@@ -65,3 +65,22 @@ static func get_player_color(player_id: int) -> Color:
 	if player_id >= 0 and player_id < PLAYER_COLORS.size():
 		return PLAYER_COLORS[player_id]
 	return NEUTRAL_COLOR
+
+
+func to_dict() -> Dictionary:
+	return {
+		"id": id,
+		"player_name": player_name,
+		"is_ai": is_ai,
+		"ai_tactic": int(ai_tactic),
+		"home_system_id": home_system_id,
+		"is_eliminated": is_eliminated,
+	}
+
+
+## Reconstruct a Player from a Dictionary (tactic already concrete, no re-randomization)
+static func from_dict(d: Dictionary) -> Player:
+	var p = Player.new(d["id"], d["player_name"], d["is_ai"], d["ai_tactic"] as AiTactic)
+	p.home_system_id = d["home_system_id"]
+	p.is_eliminated = d["is_eliminated"]
+	return p

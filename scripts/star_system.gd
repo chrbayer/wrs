@@ -402,6 +402,47 @@ func get_production_mode_string() -> String:
 
 
 
+## Serialize all game-logic state to a Dictionary (for network/save)
+func to_dict() -> Dictionary:
+	return {
+		"system_id": system_id,
+		"system_name": system_name,
+		"owner_id": owner_id,
+		"fighter_count": fighter_count,
+		"bomber_count": bomber_count,
+		"production_rate": production_rate,
+		"battery_count": battery_count,
+		"production_mode": int(production_mode),
+		"bomber_production_progress": bomber_production_progress,
+		"upgrade_progress": upgrade_progress,
+		"battery_build_progress": battery_build_progress,
+		"shield_activate_progress": shield_activate_progress,
+		"shield_activate_partner_id": shield_activate_partner_id,
+		"is_rebel": is_rebel,
+		"rebel_production_decay": rebel_production_decay,
+		"position_x": global_position.x,
+		"position_y": global_position.y,
+	}
+
+
+## Apply game-logic state from a Dictionary (inverse of to_dict)
+func apply_dict(d: Dictionary) -> void:
+	owner_id = d["owner_id"]
+	fighter_count = d["fighter_count"]
+	bomber_count = d["bomber_count"]
+	production_rate = d["production_rate"]
+	battery_count = d["battery_count"]
+	production_mode = d["production_mode"] as ProductionMode
+	bomber_production_progress = d["bomber_production_progress"]
+	upgrade_progress = d["upgrade_progress"]
+	battery_build_progress = d["battery_build_progress"]
+	shield_activate_progress = d["shield_activate_progress"]
+	shield_activate_partner_id = d["shield_activate_partner_id"]
+	is_rebel = d["is_rebel"]
+	rebel_production_decay = d["rebel_production_decay"]
+	update_visuals()
+
+
 func get_distance_to(other_system: StarSystem) -> float:
 	return global_position.distance_to(other_system.global_position)
 

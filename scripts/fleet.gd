@@ -80,3 +80,23 @@ func get_info_string(current_turn: int) -> String:
 	if bomber_count > 0:
 		return "%d fighters, %d bombers, arrives in %d turns" % [fighter_count, bomber_count, turns]
 	return "%d fighters, arrives in %d turns" % [fighter_count, turns]
+
+
+func to_dict() -> Dictionary:
+	return {
+		"owner_id": owner_id,
+		"fighter_count": fighter_count,
+		"bomber_count": bomber_count,
+		"source_system_id": source_system_id,
+		"target_system_id": target_system_id,
+		"departure_turn": departure_turn,
+		"arrival_turn": arrival_turn,
+	}
+
+
+## Reconstruct a Fleet from a Dictionary (arrival_turn stored directly, no recalculation)
+static func from_dict(d: Dictionary) -> Fleet:
+	var f = Fleet.new(d["owner_id"], d["fighter_count"], d["source_system_id"],
+					  d["target_system_id"], d["departure_turn"], 0.0, d["bomber_count"])
+	f.arrival_turn = d["arrival_turn"]
+	return f
