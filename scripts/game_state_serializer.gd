@@ -28,12 +28,124 @@ static func serialize(game: Node) -> Dictionary:
 
 
 ## Serialize game state filtered for a specific player (Fog of War).
-## For now this is a stub — it returns the full state.
-## Full FoW filtering is implemented as part of FUT-22 server step 3.
+## Each player only receives data about systems/fleets/stations within their scan range
+## or previously seen (system_memory). This prevents network-inspection cheating.
 static func serialize_for_player(game: Node, player_id: int) -> Dictionary:
-	var state = serialize(game)
-	state["for_player"] = player_id
-	return state
+	var scan_radius: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
+
+	# Build scan positions: owned systems + operative stations
+	var scan_positions: Array[Vector2] = []
+	for sys in game.systems:
+		if sys.owner_id == player_id:
+			scan_positions.append(sys.global_position)
+	for station in game.stations:
+		if station["owner_id"] == player_id and station["operative"]:
+			scan_positions.append(station["position"])
+
+	# Determine which systems are currently visible
+	var visible_ids: Dictionary = {}  # system_id -> true
+	for sys in game.systems:
+		if sys.owner_id == player_id:
+			visible_ids[sys.system_id] = true
+			continue
+		for pos in scan_positions:
+			if sys.global_position.distance_to(pos) <= scan_radius:
+				visible_ids[sys.system_id] = true
+				break
+
+	# Collect system memory for this player
+	var player_memory: Dictionary = game.system_memory.get(player_id, {})
+
+	# Build filtered systems list
+	var systems_out: Array = []
+	for sys in game.systems:
+		var sd = sys.to_dict()
+		if visible_ids.has(sys.system_id):
+			if sys.owner_id != player_id:
+				# Visible but not owned: apply FoW info from memory
+				var mem = player_memory.get(sys.system_id, {})
+				sd["fighter_count"] = mem.get("fighter_count", "?")
+				sd["bomber_count"] = mem.get("bomber_count", 0)
+				sd["battery_count"] = mem.get("battery_count", -1)
+				sd["fow_visible"] = true
+			# Owned: full data included as-is
+			systems_out.append(sd)
+		elif player_memory.has(sys.system_id):
+			# Not currently visible but remembered
+			var mem = player_memory[sys.system_id]
+			sd["owner_id"] = mem.get("owner_id", sys.owner_id)
+			sd["fighter_count"] = mem.get("fighter_count", "?")
+			sd["bomber_count"] = mem.get("bomber_count", 0)
+			sd["battery_count"] = mem.get("battery_count", -1)
+			sd["fow_remembered"] = true
+			systems_out.append(sd)
+		# Completely unknown systems are not sent at all
+
+	# Known system ids for shield line filtering (visible + remembered)
+	var known_ids: Dictionary = visible_ids.duplicate()
+	for sid in player_memory:
+		known_ids[sid] = true
+
+	# Fleets: own fleets always visible; enemy fleets only if near a visible system
+	var fleets_out: Array = []
+	for f in game.fleets:
+		if f.owner_id == player_id:
+			fleets_out.append(f.to_dict())
+		elif visible_ids.has(f.target_system_id) or visible_ids.has(f.source_system_id):
+			fleets_out.append(f.to_dict())
+
+	# Stations: only if this player is in discovered_by
+	var stations_out: Array = []
+	for st in game.stations:
+		if player_id in st["discovered_by"]:
+			stations_out.append(_station_to_dict(st))
+
+	# Shield lines: only if both endpoints are known
+	var shield_lines_out: Array = []
+	for line in game.shield_lines:
+		if known_ids.has(line["system_a"]) and known_ids.has(line["system_b"]):
+			shield_lines_out.append(line.duplicate())
+
+	var shield_activations_out: Array = []
+	for act in game.shield_activations:
+		if known_ids.has(act["system_a"]) and known_ids.has(act["system_b"]):
+			shield_activations_out.append(act.duplicate())
+
+	# Standing orders: only this player's own orders
+	var standing_orders_out: Dictionary = {}
+	if game.standing_orders.has(player_id):
+		standing_orders_out[str(player_id)] = game.standing_orders[player_id].duplicate(true)
+
+	# System memory: only this player's slice
+	var memory_out: Dictionary = {}
+	var inner: Dictionary = {}
+	for sid in player_memory:
+		inner[str(sid)] = player_memory[sid].duplicate(true)
+	if not inner.is_empty():
+		memory_out[str(player_id)] = inner
+
+	# Players: full data for self; name/eliminated only for others (no AI tactic leakage)
+	var players_out: Array = []
+	for p in game.players:
+		var pd = p.to_dict()
+		if p.id != player_id:
+			pd["ai_tactic"] = int(Player.AiTactic.NONE)
+		players_out.append(pd)
+
+	return {
+		"turn": game.current_turn,
+		"current_player": game.current_player,
+		"next_station_id": game.next_station_id,
+		"for_player": player_id,
+		"players": players_out,
+		"systems": systems_out,
+		"fleets": fleets_out,
+		"stations": stations_out,
+		"shield_lines": shield_lines_out,
+		"shield_activations": shield_activations_out,
+		"standing_orders": standing_orders_out,
+		"system_memory": memory_out,
+	}
 
 
 ## Apply a previously serialized state back onto game.
