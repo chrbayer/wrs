@@ -138,9 +138,93 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 func _queue_order(player_id: int, order: Dictionary) -> void:
 	if state != SessionState.IN_PROGRESS:
 		return
+	var entry = _find_player(player_id)
+	if entry == null or entry["orders_submitted"]:
+		return
+
+	var err = _validate_order(player_id, order)
+	if err != "":
+		_send_to_player(player_id, {"type": "order_rejected", "reason": err, "order": order})
+		return
+
 	if not _pending_orders.has(player_id):
 		_pending_orders[player_id] = {"orders": []}
 	_pending_orders[player_id]["orders"].append(order)
+	_send_to_player(player_id, {"type": "order_accepted", "order": order})
+
+
+## Validate an order against the current game state.
+## Returns "" if valid, or an error string if rejected.
+func _validate_order(player_id: int, order: Dictionary) -> String:
+	if _game == null:
+		return "game not running"
+	var msg_type: String = order.get("type", "")
+	if msg_type == "set_production":
+		return _validate_set_production(player_id, order)
+	elif msg_type == "send_fleet":
+		return _validate_send_fleet(player_id, order)
+	return ""
+
+
+func _validate_set_production(player_id: int, order: Dictionary) -> String:
+	var system_id: int = order.get("system_id", -1)
+	var sys = _find_system(system_id)
+	if sys == null:
+		return "system not found"
+	if sys.owner_id != player_id:
+		return "system not owned by you"
+	var mode: int = order.get("mode", -1)
+	if mode < 0 or mode >= StarSystem.ProductionMode.size():
+		return "invalid production mode"
+	return ""
+
+
+func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
+	var source_id: int = order.get("source", -1)
+	var target_id: int = order.get("target", -1)
+	var fighters: int = order.get("fighters", 0)
+	var bombers: int = order.get("bombers", 0)
+
+	if fighters < 0 or bombers < 0:
+		return "negative ship count"
+	if fighters == 0 and bombers == 0:
+		return "empty fleet"
+
+	var src = _find_system(source_id)
+	if src == null:
+		return "source system not found"
+	if src.owner_id != player_id:
+		return "source system not owned by you"
+
+	# Count already-queued ships leaving this system this turn
+	var queued_f: int = 0
+	var queued_b: int = 0
+	if _pending_orders.has(player_id):
+		for prev in _pending_orders[player_id]["orders"]:
+			if prev.get("type") == "send_fleet" and prev.get("source") == source_id:
+				queued_f += int(prev.get("fighters", 0))
+				queued_b += int(prev.get("bombers", 0))
+
+	if src.fighter_count - queued_f < fighters:
+		return "not enough fighters"
+	if src.bomber_count - queued_b < bombers:
+		return "not enough bombers"
+
+	if _find_system(target_id) == null:
+		return "target system not found"
+	if source_id == target_id:
+		return "source and target are the same"
+
+	return ""
+
+
+func _find_system(system_id: int) -> StarSystem:
+	if _game == null:
+		return null
+	for sys in _game.systems:
+		if sys.system_id == system_id:
+			return sys
+	return null
 
 
 func _handle_end_turn(player_id: int) -> void:
