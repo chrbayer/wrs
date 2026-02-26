@@ -1,0 +1,140 @@
+extends Node
+class_name NetworkClient
+
+## FUT-22 – Client-side WebSocket connection to the game server.
+##
+## Handles connecting, sending orders, and receiving state updates.
+## Emits signals so the UI (main.gd / lobby) can react to server messages.
+
+signal connected_to_server()
+signal connection_failed()
+signal disconnected_from_server()
+signal message_received(data: Dictionary)
+
+# Emitted for specific message types (convenience shortcuts for the UI)
+signal game_joined(player_id: int, token: String, game_code: String)
+signal lobby_state_updated(players: Array, game_code: String)
+signal game_started()
+signal game_state_updated(state: Dictionary)
+signal combat_reports_received(reports: Array)
+signal waiting_for_players(ready: Array, missing: Array)
+signal game_over(winner_id: int)
+signal server_error(message: String)
+
+var _peer: WebSocketPeer = WebSocketPeer.new()
+var _connected: bool = false
+
+# Stored for reconnect
+var _session_token: String = ""
+var _server_url: String = ""
+
+
+func _process(_delta: float) -> void:
+	_peer.poll()
+	var ws_state = _peer.get_ready_state()
+	match ws_state:
+		WebSocketPeer.STATE_OPEN:
+			if not _connected:
+				_connected = true
+				connected_to_server.emit()
+			while _peer.get_available_packet_count() > 0:
+				var packet = _peer.get_packet()
+				var text = packet.get_string_from_utf8()
+				var data = JSON.parse_string(text)
+				if data != null:
+					_dispatch(data)
+		WebSocketPeer.STATE_CLOSING:
+			pass
+		WebSocketPeer.STATE_CLOSED:
+			if _connected:
+				_connected = false
+				disconnected_from_server.emit()
+
+
+# ── Connection ─────────────────────────────────────────────────────────────────
+
+func connect_to_server(url: String) -> void:
+	_server_url = url
+	var err = _peer.connect_to_url(url)
+	if err != OK:
+		push_error("NetworkClient: failed to connect to %s (error %d)" % [url, err])
+		connection_failed.emit()
+
+
+func reconnect() -> void:
+	if _server_url != "" and _session_token != "":
+		connect_to_server(_server_url)
+		# Token will be sent once connected (via connected_to_server signal handler)
+
+
+func disconnect_from_server() -> void:
+	_peer.close()
+
+
+func is_connected_to_server() -> bool:
+	return _connected
+
+
+# ── Sending orders ─────────────────────────────────────────────────────────────
+
+func send_create_game(player_name: String, settings: Dictionary) -> void:
+	_send({"type": "create_game", "player_name": player_name, "settings": settings})
+
+
+func send_join_game(game_code: String, player_name: String) -> void:
+	_send({"type": "join_game", "game_code": game_code.to_upper(), "player_name": player_name})
+
+
+func send_reconnect(token: String) -> void:
+	_send({"type": "reconnect", "token": token})
+
+
+func send_set_production(system_id: int, mode: int) -> void:
+	_send({"type": "set_production", "system_id": system_id, "mode": mode})
+
+
+func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
+	_send({"type": "send_fleet", "source": source, "target": target, "fighters": fighters, "bombers": bombers})
+
+
+func send_end_turn() -> void:
+	_send({"type": "end_turn"})
+
+
+func send_start_game() -> void:
+	_send({"type": "start_game"})
+
+
+# ── Message dispatch ───────────────────────────────────────────────────────────
+
+func _dispatch(data: Dictionary) -> void:
+	message_received.emit(data)
+	var msg_type: String = data.get("type", "")
+	match msg_type:
+		"game_joined":
+			_session_token = data.get("token", "")
+			game_joined.emit(data.get("player_id", -1), _session_token, data.get("game_code", ""))
+		"lobby_state":
+			lobby_state_updated.emit(data.get("players", []), data.get("game_code", ""))
+		"game_started":
+			game_started.emit()
+		"game_state_update":
+			game_state_updated.emit(data.get("state", {}))
+		"combat_reports":
+			combat_reports_received.emit(data.get("reports", []))
+		"waiting_for_players":
+			waiting_for_players.emit(data.get("ready", []), data.get("missing", []))
+		"game_over":
+			game_over.emit(data.get("winner_id", -1))
+		"error":
+			server_error.emit(data.get("message", "unknown error"))
+
+
+# ── Internal ───────────────────────────────────────────────────────────────────
+
+func _send(data: Dictionary) -> void:
+	if not _connected:
+		push_warning("NetworkClient: tried to send while not connected")
+		return
+	var json = JSON.stringify(data)
+	_peer.send_text(json)

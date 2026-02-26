@@ -1,0 +1,55 @@
+class_name GameBackend
+extends RefCounted
+
+## FUT-22 – Abstract backend interface (IGameBackend).
+##
+## The UI (main.gd) calls these methods instead of directly manipulating game
+## state. Single-player uses LocalGameBackend; multiplayer uses NetworkGameBackend.
+##
+## All methods that need asynchronous results should emit signals defined here
+## or in subclasses.
+
+signal state_updated()
+signal combat_reports_ready(reports: Array)
+signal game_over(winner_id: int)
+signal waiting_for_players(ready: Array, missing: Array)
+
+
+# ── Game lifecycle ─────────────────────────────────────────────────────────────
+
+## Called once after setup; subclasses initialize their specific state here.
+func start() -> void:
+	pass
+
+
+## Called to cleanly shut down (disconnect, free resources).
+func stop() -> void:
+	pass
+
+
+# ── Player orders ──────────────────────────────────────────────────────────────
+
+func set_production(system_id: int, mode: int) -> void:
+	pass
+
+
+func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
+	pass
+
+
+func end_turn() -> void:
+	pass
+
+
+# ── State access ───────────────────────────────────────────────────────────────
+
+## Returns a Dictionary with the full game state visible to the local player.
+## In single-player this is the live game object; in multiplayer it's the last
+## server-sent snapshot.
+func get_game_state() -> Dictionary:
+	return {}
+
+
+## Returns the player_id of the local human player.
+func get_local_player_id() -> int:
+	return 0
