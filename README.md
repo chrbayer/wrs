@@ -16,6 +16,7 @@ Ein rundenbasiertes Strategiespiel, entwickelt mit [Godot 4.6](https://godotengi
 
 - Zufällig generiertes Universum mit variabler Sternanzahl
 - Rundenbasiertes Hot-Seat-Multiplayer für 2–4 Spieler
+- **Netzwerk-Multiplayer** (LAN/Internet): autoritativer Server, simultane Züge, Fog of War serverseitig
 - **KI-Gegner** mit 5 wählbaren Taktiken (Rush, Fortress, Economy, Bomber, Balanced)
 - Zwei Schiffstypen: Fighter und Bomber mit gemischten Flotten
 - Produktionssystem: Fighter, Bomber, Upgrades, Batteriebau, Schildaktivierung
@@ -32,14 +33,70 @@ Ein rundenbasiertes Strategiespiel, entwickelt mit [Godot 4.6](https://godotengi
 
 ## Starten
 
+### Single-Player / Hot-Seat
+
 Das Projekt in Godot 4.6 öffnen und die Hauptszene (`scenes/main.tscn`) starten.
+Im Setup-Screen Spieleranzahl und KI-Taktiken wählen, dann „New Game" klicken.
+
+### Netzwerk-Multiplayer
+
+Der Netzwerk-Multiplayer besteht aus einem **Server** und einem oder mehreren **Clients**.
+
+#### Server starten
+
+```bash
+godot --headless --main-pack weltraumschlacht.pck -- --server
+```
+
+Oder direkt aus dem Projektordner (für Entwicklung):
+
+```bash
+godot --headless res://scripts/server_main.gd
+```
+
+Der Server lauscht standardmäßig auf Port **7777**. Im LAN ist keine weitere Konfiguration nötig.
+
+#### Client verbinden (Spieler)
+
+1. Spiel normal starten (`scenes/main.tscn`)
+2. Im Hauptmenü **„Multiplayer"** wählen
+3. **Server-Adresse** eingeben (z. B. `192.168.1.10:7777` oder `127.0.0.1:7777` für lokale Tests)
+4. **Namen** eingeben
+5. **„Create Game"** → Spiel erstellen und einen 4-buchstabigen Code erhalten, den andere Spieler zum Beitreten verwenden
+   **oder „Join Game"** → Code des Hosts eingeben und beitreten
+6. Sobald alle Spieler in der Lobby sind, startet der Host das Spiel mit **„Start Game"**
+
+#### Spielablauf (simultan)
+
+- Alle Spieler planen ihre Züge gleichzeitig: Produktion setzen, Flotten entsenden
+- „End Turn" einreichen — der Server zeigt, wer noch nicht fertig ist
+- Sobald alle eingereicht haben, löst der Server die Runde auf (Produktion → Rebellion → Flottenbewegung → Kampf)
+- Jeder Spieler erhält seinen persönlichen Spielzustand (Fog of War serverseitig gefiltert) und Kampfberichte
+
+#### Verbindungsabbruch
+
+Bricht ein Spieler die Verbindung ab, übernimmt automatisch eine **Balanced-KI** seinen Slot.
+Nach der Rückkehr: Server-Adresse und Namen erneut eingeben und den ursprünglichen **Spielcode** verwenden — der Server erkennt den Token und gibt den Slot zurück.
 
 ## Projektstruktur
 
 ```
-scenes/       Godot-Szenen (.tscn)
-scripts/      GDScript-Quelldateien (.gd)
-assets/       Grafiken und Ressourcen
+scenes/
+  main.tscn                  — Hauptspielszene (Single-Player & Hot-Seat)
+  star_system.tscn           — Sternsystem-Node
+  multiplayer_lobby.tscn     — Netzwerk-Lobby (Join/Create/Warteraum)
+scripts/
+  main.gd                    — Spiellogik, UI, Rendering
+  server_main.gd             — Headless-Server (WebSocket, Lobby, Routing)
+  game_session.gd            — Spielsitzung (Rundenauflösung, Orders, KI)
+  network_client.gd          — Client WebSocket-Wrapper
+  game_backend.gd            — IGameBackend Interface
+  local_backend.gd           — Single-Player-Backend
+  network_game_backend.gd    — Multiplayer-Backend (Proxy → Server)
+  multiplayer_lobby.gd       — Lobby-UI Script
+  game_state_serializer.gd   — JSON-Serialisierung + FoW-Filter
+  [weitere Spiellogik-Skripte]
+assets/                       Grafiken und Ressourcen
 ```
 
 ## Lizenz

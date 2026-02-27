@@ -1,6 +1,6 @@
 # FUT-22 Konzept: Client-Server-Architektur / Netzwerk-Multiplayer
 
-> Status: Konzept abgeschlossen — alle Entscheidungen getroffen
+> Status: Konzept abgeschlossen — Implementierung Schritte 1–10 vollständig (Netzwerkschicht), UI-Integration ausstehend
 
 ---
 
@@ -179,13 +179,16 @@ Bestehende Dateien bleiben **unverändert**: `combat.gd`, `ship_types.gd`, `univ
 
 ## 11. Implementierungsreihenfolge
 
-1. **Spielzustand-Serialisierung** — alle Spielobjekte JSON-serialisierbar machen
-2. **Server-Grundgerüst** — WebSocket-Server, Lobby, Game-Code-System, Spieler-Join
-3. **FoW-Filter serverseitig** — separaten gefilterten State pro Spieler berechnen
-4. **Order-Submission & Validierung** — Client schickt Züge, Server prüft und speichert
-5. **AI-Integration auf Server** — `ai_controller.gd` serverseitig für AI-Slots
-6. **Runden-Auflösung** — Server löst Runde auf, schickt Updates an alle
-7. **Kampfberichte verteilen** — korrekte Empfänger pro Report
-8. **Disconnect & Reconnect** — AI-Übernahme, Token-basierter Wiedereinstieg
-9. **`IGameBackend`-Abstraktion** — Vorbereitung für späteren lokalen Server
-10. **Lobby-UI im Client** — Erstellen/Beitreten, Wartescreen, Spielerliste
+| # | Schritt | Datei(en) | Status |
+|---|---------|-----------|--------|
+| 1 | **Spielzustand-Serialisierung** — alle Spielobjekte JSON-serialisierbar | `game_state_serializer.gd`, `to_dict()`/`apply_dict()` in `star_system.gd`, `fleet.gd`, `player.gd` | ✅ Done |
+| 2 | **Server-Grundgerüst** — WebSocket-Server, Lobby, Game-Code-System | `server_main.gd`, `game_session.gd` | ✅ Done |
+| 3 | **FoW-Filter serverseitig** — `serialize_for_player()` filtert nach Sichtbarkeit | `game_state_serializer.gd` | ✅ Done |
+| 4 | **Order-Submission & Validierung** — Client schickt Züge, Server prüft | `game_session.gd` (`_validate_order`) | ✅ Done |
+| 5 | **AI-Integration auf Server** — `ai_controller.gd` serverseitig | `game_session.gd` (`_apply_ai_orders`) | ✅ Done |
+| 6 | **Runden-Auflösung** — Server ruft `_process_turn_end()` auf | `game_session.gd` (`_resolve_turn`) | ✅ Done |
+| 7 | **Kampfberichte verteilen** — korrekte Empfänger pro Report | `game_session.gd` (`_distribute_turn_results`) | ✅ Done |
+| 8 | **Disconnect & Reconnect** — AI-Übernahme, Token-Wiedereinstieg | `game_session.gd` | ✅ Done |
+| 9 | **`IGameBackend`-Abstraktion** — Single-Player weiterhin unverändert | `game_backend.gd`, `local_backend.gd`, `network_game_backend.gd` | ✅ Done |
+| 10 | **Lobby-UI im Client** — Erstellen/Beitreten, Wartescreen, Spielerliste | `multiplayer_lobby.gd`, `multiplayer_lobby.tscn` | ✅ Done |
+| 11 | **UI-Integration** — `main.gd` nutzt `NetworkGameBackend`; Szenenumschaltung | `main.gd` (Hauptmenü + Multiplayer-Button) | ❌ Offen |

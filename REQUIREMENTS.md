@@ -410,7 +410,81 @@
 | FUT-19 | Defensive shield lines. See `FUT-19-20-PLANUNG.md`                                                 | ✅ Done |
 | FUT-20 | Space stations with graduated visibility. See `FUT-19-20-PLANUNG.md`                               | ✅ Done |
 | FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds                    | ✅ Done |
-| FUT-22 | Client-server architecture: networked multiplayer with authoritative server                        | ❌ Not implemented |
+| FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | 🔧 Partial |
+
+---
+
+## Multiplayer / Networking (FUT-22)
+
+> Architecture: Godot Headless server + Godot clients; WebSocket + JSON; authoritative server.
+> Full concept: `FUT-22-KONZEPT.md`
+
+### Architecture
+
+| ID     | Requirement                                                                                           | Status |
+|--------|-------------------------------------------------------------------------------------------------------|--------|
+| MP-01  | Game logic (production, combat, rebellion, shields, stations) shall run exclusively on the server     | 🔧 Partial |
+| MP-02  | The server shall be a Godot headless process (same codebase, `server_mode = true`)                   | ✅ Done |
+| MP-03  | Communication shall use WebSocket + JSON over port 7777 (LAN-first, internet-upgradable)              | ✅ Done |
+| MP-04  | Single-player shall remain fully playable without any network overhead (separate code path)           | ✅ Done |
+| MP-05  | Game logic shall not be duplicated: the same `.gd` files run on server and client                    | ✅ Done |
+| MP-06  | The `IGameBackend` abstraction shall allow the UI to switch between local and network play transparently | ✅ Done |
+
+### Lobby & Session
+
+| ID     | Requirement                                                                                           | Status |
+|--------|-------------------------------------------------------------------------------------------------------|--------|
+| MP-07  | The host shall create a game and receive a unique 4-letter game code                                  | ✅ Done |
+| MP-08  | Other players shall join by entering the game code and server IP                                      | ✅ Done |
+| MP-09  | The lobby shall show a live player list visible to all participants                                   | ✅ Done |
+| MP-10  | Only the host (player 0) shall be able to start the game                                              | ✅ Done |
+| MP-11  | Empty player slots shall be filled with AI opponents (tactic configurable, default: Balanced)         | ✅ Done |
+| MP-12  | Each player receives a session token at join time for reconnect authentication                        | ✅ Done |
+
+### Turn Flow (simultaneous)
+
+| ID     | Requirement                                                                                           | Status |
+|--------|-------------------------------------------------------------------------------------------------------|--------|
+| MP-13  | All human players shall plan their turn simultaneously; no player waits for others to finish deciding | ✅ Done |
+| MP-14  | The server shall accept `set_production` and `send_fleet` orders from each player during planning     | ✅ Done |
+| MP-15  | Each `send_fleet`/`set_production` order shall be validated server-side before acceptance             | ✅ Done |
+| MP-16  | Players shall submit their turn with an `end_turn` message; the server broadcasts a waiting indicator | ✅ Done |
+| MP-17  | Once all players have submitted, the server shall resolve the turn (production → rebellion → fleets → combat) | ✅ Done |
+| MP-18  | After resolution, the server shall send each player their FoW-filtered state and combat reports       | ✅ Done |
+
+### Fog of War (server-side)
+
+| ID     | Requirement                                                                                           | Status |
+|--------|-------------------------------------------------------------------------------------------------------|--------|
+| MP-19  | The server shall compute Fog of War per player before transmitting state                              | ✅ Done |
+| MP-20  | Owned systems: full data sent. Visible (in scan range) but unowned: FoW data from system_memory       | ✅ Done |
+| MP-21  | Remembered but out-of-range systems: last known snapshot included with `fow_remembered` flag          | ✅ Done |
+| MP-22  | Unknown systems shall not be transmitted at all                                                       | ✅ Done |
+| MP-23  | AI tactic of other players shall not be transmitted (set to NONE) to prevent cheating                | ✅ Done |
+
+### AI on Server
+
+| ID     | Requirement                                                                                           | Status |
+|--------|-------------------------------------------------------------------------------------------------------|--------|
+| MP-24  | AI opponents shall run exclusively on the server using the existing `AiController`                   | ✅ Done |
+| MP-25  | AI orders shall be computed and applied automatically before each turn resolution                     | ✅ Done |
+| MP-26  | A disconnected human player's slot shall be taken over by a BALANCED AI until reconnect              | ✅ Done |
+
+### Disconnect & Reconnect
+
+| ID     | Requirement                                                                                           | Status |
+|--------|-------------------------------------------------------------------------------------------------------|--------|
+| MP-27  | A disconnected player shall be replaced by a BALANCED AI immediately so the game can continue        | ✅ Done |
+| MP-28  | A reconnecting player shall authenticate with their session token and receive the current game state  | ✅ Done |
+| MP-29  | All connected players shall be notified of disconnect and reconnect events                            | ✅ Done |
+
+### Order Validation
+
+| ID     | Requirement                                                                                           | Status |
+|--------|-------------------------------------------------------------------------------------------------------|--------|
+| MP-30  | The server shall reject orders that target systems not owned by the sending player                    | ✅ Done |
+| MP-31  | The server shall reject `send_fleet` orders with more ships than available (including queued orders)  | ✅ Done |
+| MP-32  | Rejected orders shall be reported to the client with a descriptive reason                             | ✅ Done |
 
 ---
 
@@ -494,6 +568,14 @@
 | STATION_CLICK_RADIUS | 20 px | Click detection radius for stations |
 | STATION_DIAMOND_SIZE | 12 px | Visual size of station diamond shape |
 
+### Multiplayer / Networking (FUT-22) — server_main.gd / network_client.gd
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| SERVER_PORT | 7777 | Default WebSocket server port |
+| GAME_CODE_LENGTH | 4 letters | Length of the human-readable join code (uppercase, no I/O) |
+| SESSION_TOKEN_BYTES | 16 bytes | Random session token for reconnect authentication (hex-encoded) |
+
 ---
 
 ## Notes
@@ -519,3 +601,4 @@
 - **Update 2026-02-18:** Rebellion defection & no defender bonus (FUT-18 extension): Garrison fighters defect proportionally to dominance excess (up to 50%, bombers loyal). Rebellion combat uses no defender bonus (rebels are locals). RB-15, RB-16 added. New parameters: REBELLION_DEFECTION_FACTOR (0.5), REBELLION_DEFECTION_MAX (0.5).
 - **Update 2026-02-18:** Rebel status in UI (RB-17, UI-14b, UI-36): Rebel systems shown as "Rebel (+N/turn, -2/turn)" in status bar; hover adds reconquest cost hint. Normal neutral systems no longer show production rate. Fleet and standing order arrow labels now aligned beside the arrow based on angle (left/right/center depending on label side).
 - **Update 2026-02-18:** Rebel system production (FUT-18 extension): Rebel systems (`is_rebel = true`) now actively produce fighters each turn with a decaying rate (`production_rate - rebel_production_decay`, floor = `MIN_PRODUCTION_RATE`). `rebel_production_decay` increases by `REBELLION_PRODUCTION_DECAY` (2) per turn. Normal neutral systems remain non-productive. Reconquering a rebel system costs an additional -1 production point as war damage (total = -2 vs. -1 for normal neutral systems). Combat report shows actual total production loss. RB-07 updated; new requirements RB-12, RB-13, RB-14. New parameter: `REBELLION_PRODUCTION_DECAY` (2).
+- **Update 2026-02-27:** FUT-22 multiplayer infrastructure implemented (🔧 Partial). Network layer complete: WebSocket server (`server_main.gd`), session management (`game_session.gd`), client proxy (`network_client.gd`), IGameBackend abstraction (`game_backend.gd`, `local_backend.gd`, `network_game_backend.gd`), server-side FoW filtering, order validation, simultaneous turn resolution, AI/disconnect handling, and Lobby UI (`multiplayer_lobby.tscn`). Remaining: full integration of `main.gd` UI with `NetworkGameBackend` for live multiplayer play (scene-switching, state application to existing StarSystem nodes, combat report display from server data). 32 detailed requirements MP-01 to MP-32 added. New parameters: SERVER_PORT (7777), GAME_CODE_LENGTH (4), SESSION_TOKEN_BYTES (16).
