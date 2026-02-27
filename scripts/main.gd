@@ -13,6 +13,8 @@ var current_player: int = 0
 var game_started: bool = false
 var game_ended: bool = false
 var ai_paused: bool = false
+## FUT-22: when true, suppress all UI rendering and auto-AI turns (server headless mode)
+var server_mode: bool = false
 
 # Game state
 var players: Array[Player] = []
@@ -1018,6 +1020,8 @@ func _update_shield_line_memory(owned_systems: Array[StarSystem]) -> void:
 
 
 func _show_player_transition() -> void:
+	if server_mode:
+		return  # GameSession drives the turn loop on the server
 	# Skip eliminated players
 	if _is_player_eliminated(current_player):
 		_advance_to_next_player()
@@ -3219,6 +3223,9 @@ func _check_victory() -> bool:
 
 func _show_game_over(winner_id: int) -> void:
 	game_ended = true
+	if server_mode:
+		game_over.emit(winner_id)
+		return
 	# Show map from winner's perspective
 	current_player = winner_id
 	_update_fog_of_war()

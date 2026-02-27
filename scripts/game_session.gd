@@ -14,10 +14,10 @@ var state: SessionState = SessionState.LOBBY
 # Array of { peer_id, player_id, player_name, token, is_ai, disconnected, orders_submitted }
 var _players: Array = []
 
-# player_id -> pending orders for current turn (Dictionary)
+# player_id -> { "orders": Array } for current turn
 var _pending_orders: Dictionary = {}
 
-# Actual game logic node (instantiated when game starts)
+# The instantiated main.gd game node (added as child when game starts)
 var _game: Node = null
 
 # Back-reference to ServerMain for sending messages
@@ -25,6 +25,9 @@ var _server: Node = null
 
 # Maximum players (set from create_game settings)
 var _max_players: int = 4
+
+# AI tactic to use for each slot (set from lobby settings)
+var _ai_tactics: Array = []
 
 
 func init(code: String, server: Node) -> void:
@@ -79,11 +82,15 @@ func on_player_disconnected(player_id: int) -> void:
 	if entry == null:
 		return
 	entry["disconnected"] = true
-	_broadcast({"type": "player_disconnected", "player_id": player_id, "ai_takeover": state == SessionState.IN_PROGRESS})
+	_broadcast({
+		"type": "player_disconnected",
+		"player_id": player_id,
+		"ai_takeover": state == SessionState.IN_PROGRESS,
+	})
 	if state == SessionState.IN_PROGRESS:
-		# Auto-submit orders for the disconnected player (empty = no action)
+		# Auto-submit empty orders so the turn can proceed
 		if not entry["orders_submitted"]:
-			_pending_orders[player_id] = {}
+			_pending_orders[player_id] = {"orders": []}
 			entry["orders_submitted"] = true
 			_try_resolve_turn()
 
@@ -95,7 +102,6 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 			entry["peer_id"] = peer_id
 			entry["disconnected"] = false
 			_broadcast({"type": "player_reconnected", "player_id": entry["player_id"]})
-			# Send current game state to the reconnected player
 			if _game != null:
 				var state_data = GameStateSerializer.serialize_for_player(_game, entry["player_id"])
 				_send_to_player(entry["player_id"], {"type": "game_state_update", "state": state_data})
@@ -113,9 +119,7 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 	match msg_type:
 		"start_game":
 			_handle_start_game(player_id, data)
-		"set_production":
-			_queue_order(player_id, data)
-		"send_fleet":
+		"set_production", "send_fleet":
 			_queue_order(player_id, data)
 		"end_turn":
 			_handle_end_turn(player_id)
@@ -128,11 +132,40 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 		return  # Only host can start
 	if state != SessionState.LOBBY:
 		return
+
+	# Build player configs: human players first, then fill with AI
+	var player_configs: Array = []
+	for entry in _players:
+		player_configs.append({
+			"is_ai": entry["is_ai"],
+			"tactic": Player.AiTactic.NONE,
+		})
+	# Fill remaining slots with AI using tactics from settings (default: BALANCED)
+	while player_configs.size() < _max_players:
+		var slot_idx = player_configs.size()
+		var tactic = _ai_tactics[slot_idx] if slot_idx < _ai_tactics.size() else Player.AiTactic.BALANCED
+		player_configs.append({"is_ai": true, "tactic": tactic})
+
+	# Instantiate main.tscn headlessly
+	var scene = load("res://scenes/main.tscn")
+	_game = scene.instantiate()
+	_game.player_count = player_configs.size()
+	_game.server_mode = true
+	add_child(_game)
+	# Connect game_over signal to handle victory
+	_game.game_over.connect(_on_game_over)
+	_game._start_game(player_configs)
+
 	state = SessionState.IN_PROGRESS
-	# Game logic instantiation is deferred to a future implementation step
-	# (full main.gd headless integration). For now, broadcast start signal.
 	_broadcast({"type": "game_started", "game_code": game_code})
-	print("GameSession %s: game started" % game_code)
+
+	# Send initial state to all human players
+	for entry in _players:
+		if not entry["is_ai"]:
+			var state_data = GameStateSerializer.serialize_for_player(_game, entry["player_id"])
+			_send_to_player(entry["player_id"], {"type": "game_state_update", "state": state_data})
+
+	print("GameSession %s: started with %d players" % [game_code, player_configs.size()])
 
 
 func _queue_order(player_id: int, order: Dictionary) -> void:
@@ -153,8 +186,190 @@ func _queue_order(player_id: int, order: Dictionary) -> void:
 	_send_to_player(player_id, {"type": "order_accepted", "order": order})
 
 
-## Validate an order against the current game state.
-## Returns "" if valid, or an error string if rejected.
+func _handle_end_turn(player_id: int) -> void:
+	if state != SessionState.IN_PROGRESS:
+		return
+	var entry = _find_player(player_id)
+	if entry == null or entry["orders_submitted"]:
+		return
+	entry["orders_submitted"] = true
+	if not _pending_orders.has(player_id):
+		_pending_orders[player_id] = {"orders": []}
+
+	_broadcast({
+		"type": "waiting_for_players",
+		"ready": _get_submitted_player_ids(),
+		"missing": _get_missing_player_ids(),
+	})
+	_try_resolve_turn()
+
+
+# ── Turn resolution ────────────────────────────────────────────────────────────
+
+func _try_resolve_turn() -> void:
+	for entry in _players:
+		if not entry["is_ai"] and not entry["disconnected"] and not entry["orders_submitted"]:
+			return
+	_resolve_turn()
+
+
+func _resolve_turn() -> void:
+	if _game == null:
+		return
+
+	# 1. Apply human player orders
+	for entry in _players:
+		if not entry["is_ai"]:
+			var pid = entry["player_id"]
+			var orders = _pending_orders.get(pid, {}).get("orders", [])
+			_apply_human_orders(pid, orders)
+
+	# 2. Standing orders — run automatically for all players each turn
+	for entry in _players:
+		_game._execute_standing_orders(entry["player_id"])
+
+	# 3. Compute and apply AI orders (AI players + disconnected human players)
+	for entry in _players:
+		if entry["is_ai"] or entry["disconnected"]:
+			_apply_ai_orders(entry["player_id"], entry["disconnected"])
+
+	# 4. Process the turn (production, rebellion, fleet movement, combat)
+	_game._process_turn_end()
+	_game.current_turn += 1
+
+	# 5. Reset submission state
+	for entry in _players:
+		entry["orders_submitted"] = false
+	_pending_orders.clear()
+
+	# 6. Send results (game_over is handled via signal from _game.game_over)
+	if not _game.game_ended:
+		_distribute_turn_results()
+
+	print("GameSession %s: turn %d resolved" % [game_code, _game.current_turn - 1])
+
+
+func _distribute_turn_results() -> void:
+	for entry in _players:
+		if entry["disconnected"]:
+			continue
+		var pid = entry["player_id"]
+		var state_data = GameStateSerializer.serialize_for_player(_game, pid)
+		var reports = _game.pending_combat_reports.get(pid, [])
+		_send_to_player(pid, {
+			"type": "turn_resolved",
+			"state": state_data,
+			"combat_reports": reports,
+		})
+
+
+func _on_game_over(winner_id: int) -> void:
+	state = SessionState.FINISHED
+	var winner_name = ""
+	if winner_id >= 0 and winner_id < _game.players.size():
+		winner_name = _game.players[winner_id].player_name
+	_broadcast({"type": "game_over", "winner_id": winner_id, "winner_name": winner_name})
+	print("GameSession %s: game over — winner %d (%s)" % [game_code, winner_id, winner_name])
+
+
+# ── Order application ──────────────────────────────────────────────────────────
+
+func _apply_human_orders(player_id: int, orders: Array) -> void:
+	for order in orders:
+		var type = order.get("type", "")
+		if type == "set_production":
+			var sys = _find_system(order.get("system_id", -1))
+			if sys and sys.owner_id == player_id:
+				sys.set_production_mode(order.get("mode", 0) as StarSystem.ProductionMode)
+		elif type == "send_fleet":
+			_apply_send_fleet(player_id, order)
+
+
+func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
+	var source = _find_system(order.get("source", -1))
+	if source == null or source.owner_id != player_id:
+		return
+	var fighters: int = order.get("fighters", 0)
+	var bombers: int = order.get("bombers", 0)
+	if fighters > source.fighter_count or bombers > source.bomber_count:
+		return
+	var target_id: int = order.get("target", -1)
+	var target_pos: Vector2 = _game._get_entity_position(target_id)
+	if target_pos == Vector2.ZERO:
+		return
+	var distance = source.global_position.distance_to(target_pos)
+	var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
+						  _game.current_turn, distance, bombers)
+	source.remove_fighters(fighters)
+	source.remove_bombers(bombers)
+	_game.fleets_in_transit.append(fleet)
+
+
+func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
+	if player_id >= _game.players.size():
+		return
+	var player: Player = _game.players[player_id]
+	if player.is_eliminated:
+		return
+
+	# Disconnected human players get BALANCED AI
+	var tactic = Player.AiTactic.BALANCED if is_disconnected else player.ai_tactic
+
+	var decisions = AiController.execute_turn(
+		player_id, tactic,
+		_game.systems, _game.fleets_in_transit,
+		_game.system_memory, _game.shield_lines,
+		_game.shield_activations, _game.stations
+	)
+
+	# Apply production changes
+	for change in decisions["production_changes"]:
+		var sys = _game.systems[change["system_id"]]
+		if sys.owner_id != player_id:
+			continue
+		if change.has("shield_partner"):
+			var partner = _game.systems[change["shield_partner"]]
+			_game._try_activate_shield(sys, partner)
+		elif change.has("mode"):
+			sys.set_production_mode(change["mode"])
+
+	# Apply station actions
+	for action in decisions.get("station_actions", []):
+		if action["type"] == "build_station":
+			if _game._count_player_stations(player_id) < ShipTypes.MAX_STATIONS_PER_PLAYER:
+				if _game._is_valid_station_placement(action["position"]):
+					_game._place_station_for_player(action["position"], player_id)
+		elif action["type"] == "build_battery":
+			var idx = _game._find_station_by_id(action["station_id"])
+			if idx >= 0:
+				var st = _game.stations[idx]
+				if st["owner_id"] == player_id and st["operative"]:
+					if st["battery_count"] < ShipTypes.STATION_MAX_BATTERIES and not st["building_battery"]:
+						st["building_battery"] = true
+						st["battery_build_progress"] = 0
+						st["battery_material"] = 0
+
+	# Apply fleet orders
+	for order in decisions["fleet_orders"]:
+		var source = _game.systems[order["source_id"]]
+		if source.owner_id != player_id:
+			continue
+		var fighters = min(order["fighters"], source.fighter_count)
+		var bombers = min(order["bombers"], source.bomber_count)
+		if fighters <= 0 and bombers <= 0:
+			continue
+		var target_id: int = order["target_id"]
+		var target_pos: Vector2 = _game._get_entity_position(target_id)
+		var distance = source.global_position.distance_to(target_pos)
+		var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
+							  _game.current_turn, distance, bombers)
+		source.remove_fighters(fighters)
+		source.remove_bombers(bombers)
+		_game.fleets_in_transit.append(fleet)
+
+
+# ── Order validation ───────────────────────────────────────────────────────────
+
 func _validate_order(player_id: int, order: Dictionary) -> String:
 	if _game == null:
 		return "game not running"
@@ -218,56 +433,6 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 	return ""
 
 
-func _find_system(system_id: int) -> StarSystem:
-	if _game == null:
-		return null
-	for sys in _game.systems:
-		if sys.system_id == system_id:
-			return sys
-	return null
-
-
-func _handle_end_turn(player_id: int) -> void:
-	if state != SessionState.IN_PROGRESS:
-		return
-	var entry = _find_player(player_id)
-	if entry == null or entry["orders_submitted"]:
-		return
-	entry["orders_submitted"] = true
-	if not _pending_orders.has(player_id):
-		_pending_orders[player_id] = {"orders": []}
-
-	var ready = _get_submitted_player_ids()
-	var missing = _get_missing_player_ids()
-	_broadcast({
-		"type": "waiting_for_players",
-		"ready": ready,
-		"missing": missing,
-	})
-	_try_resolve_turn()
-
-
-# ── Turn resolution ────────────────────────────────────────────────────────────
-
-func _try_resolve_turn() -> void:
-	# Check if all human (non-disconnected) players have submitted
-	for entry in _players:
-		if not entry["is_ai"] and not entry["disconnected"] and not entry["orders_submitted"]:
-			return
-	_resolve_turn()
-
-
-func _resolve_turn() -> void:
-	# Full game-logic resolution will be wired in a later implementation step
-	# (requires main.gd logic to be callable headlessly).
-	# For now: reset submission flags and broadcast turn end.
-	for entry in _players:
-		entry["orders_submitted"] = false
-	_pending_orders.clear()
-	_broadcast({"type": "turn_resolved"})
-	print("GameSession %s: turn resolved" % game_code)
-
-
 # ── Broadcast helpers ──────────────────────────────────────────────────────────
 
 func _broadcast(data: Dictionary) -> void:
@@ -285,7 +450,11 @@ func _send_to_player(player_id: int, data: Dictionary) -> void:
 func _broadcast_lobby_state() -> void:
 	var player_list: Array = []
 	for entry in _players:
-		player_list.append({"player_id": entry["player_id"], "player_name": entry["player_name"], "is_ai": entry["is_ai"]})
+		player_list.append({
+			"player_id": entry["player_id"],
+			"player_name": entry["player_name"],
+			"is_ai": entry["is_ai"],
+		})
 	_broadcast({"type": "lobby_state", "players": player_list, "game_code": game_code})
 
 
@@ -319,6 +488,15 @@ func _get_missing_player_ids() -> Array:
 		if not entry["is_ai"] and not entry["disconnected"] and not entry["orders_submitted"]:
 			result.append(entry["player_id"])
 	return result
+
+
+func _find_system(system_id: int) -> StarSystem:
+	if _game == null:
+		return null
+	for sys in _game.systems:
+		if sys.system_id == system_id:
+			return sys
+	return null
 
 
 func _generate_token() -> String:
