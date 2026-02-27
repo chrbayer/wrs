@@ -1,0 +1,80 @@
+class_name NetworkGameBackend
+extends GameBackend
+
+## FUT-22 – Multiplayer backend: routes all game actions through NetworkClient to the server.
+##
+## The UI calls the same GameBackend interface as in single-player.
+## This class translates those calls into WebSocket messages and caches the last
+## received game state snapshot so the UI can read it synchronously.
+
+var _client: NetworkClient = null
+var _player_id: int = -1
+var _last_state: Dictionary = {}
+var _last_combat_reports: Array = []
+
+
+func _init(client: NetworkClient, player_id: int) -> void:
+	_client = client
+	_player_id = player_id
+	_client.game_state_updated.connect(_on_state_updated)
+	_client.combat_reports_received.connect(_on_combat_reports)
+	_client.waiting_for_players.connect(_on_waiting_for_players)
+	_client.game_over.connect(_on_game_over)
+
+
+# ── GameBackend overrides ──────────────────────────────────────────────────────
+
+func start() -> void:
+	pass  # Connection already established before this backend is created
+
+
+func stop() -> void:
+	if _client:
+		_client.disconnect_from_server()
+
+
+func set_production(system_id: int, mode: int) -> void:
+	_client.send_set_production(system_id, mode)
+
+
+func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
+	_client.send_fleet(source, target, fighters, bombers)
+
+
+func end_turn() -> void:
+	_client.send_end_turn()
+
+
+func get_game_state() -> Dictionary:
+	return _last_state
+
+
+func get_local_player_id() -> int:
+	return _player_id
+
+
+# ── Internal signal handlers ───────────────────────────────────────────────────
+
+func _on_state_updated(state: Dictionary) -> void:
+	_last_state = state
+	state_updated.emit()
+
+
+func _on_combat_reports(reports: Array) -> void:
+	_last_combat_reports = reports
+	combat_reports_ready.emit(reports)
+
+
+func _on_waiting_for_players(ready: Array, missing: Array) -> void:
+	waiting_for_players.emit(ready, missing)
+
+
+func _on_game_over(winner_id: int) -> void:
+	game_over.emit(winner_id)
+
+
+## Returns the last received combat reports and clears the buffer.
+func pop_combat_reports() -> Array:
+	var reports = _last_combat_reports.duplicate()
+	_last_combat_reports.clear()
+	return reports
