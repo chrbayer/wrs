@@ -1,6 +1,6 @@
 # FUT-22 Konzept: Client-Server-Architektur / Netzwerk-Multiplayer
 
-> Status: Konzept abgeschlossen — Implementierung Schritte 1–10 vollständig (Netzwerkschicht), UI-Integration ausstehend
+> Status: Konzept abgeschlossen — Implementierung vollständig (alle 11 Schritte)
 
 ---
 
@@ -191,4 +191,4 @@ Bestehende Dateien bleiben **unverändert**: `combat.gd`, `ship_types.gd`, `univ
 | 8 | **Disconnect & Reconnect** — AI-Übernahme, Token-Wiedereinstieg | `game_session.gd` | ✅ Done |
 | 9 | **`IGameBackend`-Abstraktion** — Single-Player weiterhin unverändert | `game_backend.gd`, `local_backend.gd`, `network_game_backend.gd` | ✅ Done |
 | 10 | **Lobby-UI im Client** — Erstellen/Beitreten, Wartescreen, Spielerliste | `multiplayer_lobby.gd`, `multiplayer_lobby.tscn` | ✅ Done |
-| 11 | **UI-Integration** — `main.gd` nutzt `NetworkGameBackend`; Szenenumschaltung | `main.gd` (Hauptmenü + Multiplayer-Button) | ❌ Offen |
+| 11 | **UI-Integration** — `main.gd` nutzt `NetworkGameBackend`; Szenenumschaltung | `main.gd` (Hauptmenü + Multiplayer-Button) | ✅ Done |

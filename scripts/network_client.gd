@@ -120,6 +120,14 @@ func _dispatch(data: Dictionary) -> void:
 			game_started.emit()
 		"game_state_update":
 			game_state_updated.emit(data.get("state", {}))
+		"turn_resolved":
+			# Server sends state + combat reports together after turn resolution
+			var state = data.get("state", {})
+			if not state.is_empty():
+				game_state_updated.emit(state)
+			var reports = data.get("combat_reports", [])
+			if not reports.is_empty():
+				combat_reports_received.emit(reports)
 		"combat_reports":
 			combat_reports_received.emit(data.get("reports", []))
 		"waiting_for_players":

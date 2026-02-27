@@ -15,6 +15,8 @@ var game_ended: bool = false
 var ai_paused: bool = false
 ## FUT-22: when true, suppress all UI rendering and auto-AI turns (server headless mode)
 var server_mode: bool = false
+## FUT-22: active network backend; nil = single-player / hot-seat
+var _network_backend: NetworkGameBackend = null
 
 # Game state
 var players: Array[Player] = []
@@ -72,6 +74,7 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var player_count_option: OptionButton = $HUD/SetupScreen/VBox/PlayerCountOption
 @onready var player_config_container: VBoxContainer = $HUD/SetupScreen/VBox/PlayerConfigContainer
 @onready var start_game_button: Button = $HUD/SetupScreen/VBox/StartGameButton
+@onready var multiplayer_button: Button = $HUD/SetupScreen/VBox/MultiplayerButton
 
 # Combat report screen
 @onready var combat_report_screen: Panel = $HUD/CombatReportScreen
@@ -510,6 +513,7 @@ func _setup_ui_connections() -> void:
 	continue_button.pressed.connect(_on_continue_pressed)
 	player_count_option.item_selected.connect(_on_player_count_changed)
 	start_game_button.pressed.connect(_on_start_game_pressed)
+	multiplayer_button.pressed.connect(_on_multiplayer_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	close_report_button.pressed.connect(_on_close_report_pressed)
 
@@ -2134,6 +2138,13 @@ func _on_end_turn_pressed() -> void:
 		selected_system = null
 	send_panel.visible = false
 	action_panel.visible = false
+
+	if _network_backend != null:
+		# Multiplayer: submit turn to server and wait
+		_network_backend.end_turn()
+		end_turn_button.disabled = true
+		end_turn_button.text = "Waiting…"
+		return
 
 	_advance_to_next_player()
 
@@ -5254,3 +5265,190 @@ func _process_station_fleet_arrivals(arriving_at_stations: Dictionary) -> void:
 func _on_restart_pressed() -> void:
 	game_over_screen.visible = false
 	_show_setup_screen()
+
+
+# ── FUT-22: Multiplayer integration ───────────────────────────────────────────
+
+func _on_multiplayer_pressed() -> void:
+	var lobby = load("res://scenes/multiplayer_lobby.tscn").instantiate()
+	add_child(lobby)
+	setup_screen.visible = false
+	lobby.game_ready.connect(_on_lobby_game_ready.bind(lobby))
+	lobby.back_pressed.connect(_on_lobby_back.bind(lobby))
+
+
+func _on_lobby_back(lobby: Node) -> void:
+	lobby.queue_free()
+	_show_setup_screen()
+
+
+func _on_lobby_game_ready(backend: NetworkGameBackend, player_id: int, lobby: Node) -> void:
+	lobby.queue_free()
+	_start_multiplayer_game(backend, player_id)
+
+
+## Initialize a multiplayer game from a network backend.
+## Creates StarSystem nodes from the first server state snapshot.
+func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> void:
+	_network_backend = backend
+	_network_backend.state_updated.connect(_on_network_state_updated)
+	_network_backend.combat_reports_ready.connect(_on_network_combat_reports)
+	_network_backend.waiting_for_players.connect(_on_network_waiting)
+	_network_backend.game_over.connect(_on_network_game_over)
+
+	var initial_state = _network_backend.get_game_state()
+	if not initial_state.is_empty():
+		_init_universe_from_state(initial_state, player_id)
+	# If state not yet available, _on_network_state_updated will handle it
+
+
+## Create a full game universe from a server-sent state snapshot.
+## Called once at game start; subsequent updates use _apply_network_state().
+func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
+	# Clear any previous game
+	for system in systems:
+		system.queue_free()
+	systems.clear()
+	fleets_in_transit.clear()
+	players.clear()
+	system_memory.clear()
+	pending_combat_reports.clear()
+	destroyed_stations.clear()
+	shield_lines.clear()
+	shield_activations.clear()
+	for station in stations:
+		if station.has("node") and station["node"]:
+			station["node"].queue_free()
+	stations.clear()
+	next_station_id = 0
+
+	# Rebuild players
+	for pd in state["players"]:
+		players.append(Player.from_dict(pd))
+	player_count = players.size()
+
+	# Rebuild StarSystem nodes sorted by system_id (systems[id] must equal id)
+	var system_dicts: Array = state["systems"].duplicate()
+	system_dicts.sort_custom(func(a, b): return a["system_id"] < b["system_id"])
+	for sd in system_dicts:
+		var node = star_system_scene.instantiate() as StarSystem
+		node.system_id = sd["system_id"]
+		node.system_name = sd["system_name"]
+		node.production_rate = sd["production_rate"]  # needed before _ready() finishes sizing
+		systems_container.add_child(node)
+		node.global_position = Vector2(sd["position_x"], sd["position_y"])
+		node.apply_dict(sd)
+		node.system_clicked.connect(_on_system_clicked)
+		node.system_double_clicked.connect(_on_system_double_clicked)
+		node.system_hover_started.connect(_on_system_hover_started)
+		node.system_hover_ended.connect(_on_system_hover_ended)
+		systems.append(node)
+
+	current_player = player_id
+	current_turn = state["turn"]
+	game_started = true
+	game_ended = false
+
+	# Apply remaining state (fleets, shields, memory, stations)
+	_apply_network_state(state)
+
+	# Show game UI
+	setup_screen.visible = false
+	$HUD/TopBar.visible = true
+	$HUD/BottomBar.visible = true
+	transition_screen.visible = false
+	end_turn_button.disabled = false
+	end_turn_button.text = "End Turn"
+	_update_ui()
+	queue_redraw()
+
+
+## Update an already-initialized game with a new server state snapshot.
+func _apply_network_state(state: Dictionary) -> void:
+	# Update system game-logic state (nodes already exist)
+	var systems_by_id: Dictionary = {}
+	for sys in systems:
+		systems_by_id[sys.system_id] = sys
+	for sd in state["systems"]:
+		var sid: int = sd["system_id"]
+		if systems_by_id.has(sid):
+			systems_by_id[sid].apply_dict(sd)
+
+	# Rebuild fleet list
+	fleets_in_transit.clear()
+	for fd in state["fleets"]:
+		fleets_in_transit.append(Fleet.from_dict(fd))
+
+	# Shield lines and activations
+	shield_lines = state["shield_lines"].duplicate(true)
+	shield_activations = state["shield_activations"].duplicate(true)
+
+	# Stations: update data, preserve existing scene nodes
+	var existing_nodes: Dictionary = {}
+	for st in stations:
+		existing_nodes[st["id"]] = st.get("node", null)
+	stations.clear()
+	for sd in state["stations"]:
+		var st = GameStateSerializer.station_from_dict(sd)
+		if existing_nodes.has(st["id"]):
+			st["node"] = existing_nodes[st["id"]]
+		stations.append(st)
+
+	# System memory and standing orders
+	system_memory = GameStateSerializer.restore_system_memory(state["system_memory"])
+	standing_orders = GameStateSerializer.restore_standing_orders(state["standing_orders"])
+
+	current_turn = state["turn"]
+
+	_update_fog_of_war()
+	_update_ui()
+	queue_redraw()
+
+
+## Called when the server sends a new game state (initial or after turn resolution).
+func _on_network_state_updated() -> void:
+	var state = _network_backend.get_game_state()
+	if state.is_empty():
+		return
+
+	if not game_started:
+		# First state received after lobby — initialize universe
+		_init_universe_from_state(state, _network_backend.get_local_player_id())
+		return
+
+	# Re-enable End Turn button after turn resolution
+	end_turn_button.disabled = false
+	end_turn_button.text = "End Turn"
+	transition_screen.visible = false
+
+	_apply_network_state(state)
+
+
+## Called when the server sends combat reports after turn resolution.
+func _on_network_combat_reports(reports: Array) -> void:
+	if reports.is_empty():
+		return
+	pending_combat_reports[current_player] = reports
+	current_report_index = 0
+	_show_combat_report()
+
+
+## Called when the server notifies that some players still haven't submitted.
+func _on_network_waiting(ready: Array, missing: Array) -> void:
+	var missing_names: Array[String] = []
+	for pid in missing:
+		if pid < players.size():
+			missing_names.append(players[pid].player_name)
+		else:
+			missing_names.append("Player %d" % (pid + 1))
+	transition_screen.visible = true
+	transition_label.text = "Waiting for:\n%s" % "\n".join(missing_names)
+	# Hide the Continue button — only the server advances the turn
+	if continue_button:
+		continue_button.visible = false
+
+
+## Called when the server signals the game is over.
+func _on_network_game_over(winner_id: int) -> void:
+	game_ended = true
+	_show_game_over(winner_id)

@@ -410,7 +410,7 @@
 | FUT-19 | Defensive shield lines. See `FUT-19-20-PLANUNG.md`                                                 | ✅ Done |
 | FUT-20 | Space stations with graduated visibility. See `FUT-19-20-PLANUNG.md`                               | ✅ Done |
 | FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds                    | ✅ Done |
-| FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | 🔧 Partial |
+| FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | ✅ Done |
 
 ---
 
@@ -423,7 +423,7 @@
 
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
-| MP-01  | Game logic (production, combat, rebellion, shields, stations) shall run exclusively on the server     | 🔧 Partial |
+| MP-01  | Game logic (production, combat, rebellion, shields, stations) shall run exclusively on the server     | ✅ Done |
 | MP-02  | The server shall be a Godot headless process (same codebase, `server_mode = true`)                   | ✅ Done |
 | MP-03  | Communication shall use WebSocket + JSON over port 7777 (LAN-first, internet-upgradable)              | ✅ Done |
 | MP-04  | Single-player shall remain fully playable without any network overhead (separate code path)           | ✅ Done |
@@ -601,4 +601,4 @@
 - **Update 2026-02-18:** Rebellion defection & no defender bonus (FUT-18 extension): Garrison fighters defect proportionally to dominance excess (up to 50%, bombers loyal). Rebellion combat uses no defender bonus (rebels are locals). RB-15, RB-16 added. New parameters: REBELLION_DEFECTION_FACTOR (0.5), REBELLION_DEFECTION_MAX (0.5).
 - **Update 2026-02-18:** Rebel status in UI (RB-17, UI-14b, UI-36): Rebel systems shown as "Rebel (+N/turn, -2/turn)" in status bar; hover adds reconquest cost hint. Normal neutral systems no longer show production rate. Fleet and standing order arrow labels now aligned beside the arrow based on angle (left/right/center depending on label side).
 - **Update 2026-02-18:** Rebel system production (FUT-18 extension): Rebel systems (`is_rebel = true`) now actively produce fighters each turn with a decaying rate (`production_rate - rebel_production_decay`, floor = `MIN_PRODUCTION_RATE`). `rebel_production_decay` increases by `REBELLION_PRODUCTION_DECAY` (2) per turn. Normal neutral systems remain non-productive. Reconquering a rebel system costs an additional -1 production point as war damage (total = -2 vs. -1 for normal neutral systems). Combat report shows actual total production loss. RB-07 updated; new requirements RB-12, RB-13, RB-14. New parameter: `REBELLION_PRODUCTION_DECAY` (2).
-- **Update 2026-02-27:** FUT-22 multiplayer infrastructure implemented (🔧 Partial). Network layer complete: WebSocket server (`server_main.gd`), session management (`game_session.gd`), client proxy (`network_client.gd`), IGameBackend abstraction (`game_backend.gd`, `local_backend.gd`, `network_game_backend.gd`), server-side FoW filtering, order validation, simultaneous turn resolution, AI/disconnect handling, and Lobby UI (`multiplayer_lobby.tscn`). Remaining: full integration of `main.gd` UI with `NetworkGameBackend` for live multiplayer play (scene-switching, state application to existing StarSystem nodes, combat report display from server data). 32 detailed requirements MP-01 to MP-32 added. New parameters: SERVER_PORT (7777), GAME_CODE_LENGTH (4), SESSION_TOKEN_BYTES (16).
+- **Update 2026-02-27:** FUT-22 multiplayer fully implemented (all 11 steps). WebSocket server (`server_main.gd`), session management with simultaneous turns (`game_session.gd`), client proxy (`network_client.gd`), IGameBackend abstraction (`game_backend.gd`, `local_backend.gd`, `network_game_backend.gd`), server-side FoW filtering, order validation, AI integration, disconnect/reconnect handling, Lobby UI (`multiplayer_lobby.tscn`), and full UI integration in `main.gd` (Multiplayer button, universe init from server state, incremental state updates, waiting indicator, combat reports from server). Single-player unchanged. 32 detailed requirements MP-01 to MP-32. New parameters: SERVER_PORT (7777), GAME_CODE_LENGTH (4), SESSION_TOKEN_BYTES (16).

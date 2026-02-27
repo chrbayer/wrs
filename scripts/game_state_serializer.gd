@@ -148,6 +148,17 @@ static func serialize_for_player(game: Node, player_id: int) -> Dictionary:
 	}
 
 
+## Public wrappers used by main.gd for multiplayer state application
+static func station_from_dict(d: Dictionary) -> Dictionary:
+	return _station_from_dict(d)
+
+static func restore_system_memory(d: Dictionary) -> Dictionary:
+	return _deserialize_system_memory(d)
+
+static func restore_standing_orders(d: Dictionary) -> Dictionary:
+	return _deserialize_standing_orders(d)
+
+
 ## Apply a previously serialized state back onto game.
 ## Reconstructs players, systems (logic only), fleets, stations (logic only).
 ## Does NOT rebuild scene-tree nodes — call game._rebuild_visuals() (or equivalent) afterwards.
