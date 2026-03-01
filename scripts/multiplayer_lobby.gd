@@ -18,6 +18,10 @@ var _game_code: String = ""
 var _is_host: bool = false
 var _slots: Array = []   # [{slot, type, tactic, claimed, player_name?}]
 
+# Used during the rejoin flow (join → reconnect → load fallback)
+var _rejoin_code: String = ""
+var _rejoin_token: String = ""
+
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
 
@@ -161,7 +165,16 @@ func _on_join_pressed() -> void:
 	if code.length() != 4:
 		connect_status_label.text = "Game code must be 4 letters."
 		return
-	_connect_and_send(player_name, false, code, {})
+	# If we have a saved token for this code, reconnect directly instead of
+	# joining as a new player. Handles both running sessions (reconnect) and
+	# sessions that were torn down after an abandon (load_game → reconnect).
+	var token_data = _load_mp_token(code)
+	if not token_data.is_empty():
+		_player_id = token_data["player_id"]
+		_game_code = code
+		_connect_for_rejoin(code, token_data["token"])
+	else:
+		_connect_and_send(player_name, false, code, {})
 
 
 func _on_back_pressed() -> void:
@@ -296,6 +309,46 @@ func _cleanup_client() -> void:
 
 
 # ── FUT-01 Phase 2: Resume saved multiplayer game ─────────────────────────────
+
+## Connect and immediately try reconnect with a saved token.
+## If the session is no longer running ("token not found"), falls back to
+## load_game → reconnect so the saved session is restored first.
+func _connect_for_rejoin(code: String, token: String) -> void:
+	_rejoin_code = code
+	_rejoin_token = token
+	connecting_label.text = "Connecting to server…"
+	_show_panel(LobbyState.CONNECTING)
+
+	_client = NetworkClient.new()
+	add_child(_client)
+	_client.connected_to_server.connect(_on_connected_for_rejoin)
+	_client.connection_failed.connect(_on_connection_failed)
+	_client.disconnected_from_server.connect(_on_disconnected)
+	_client.game_loaded.connect(_on_game_loaded)
+	_client.game_started.connect(_on_game_started)
+	_client.server_error.connect(_on_rejoin_server_error)
+
+	var raw = server_ip_input.text.strip_edges()
+	var url = raw if raw.begins_with("ws") else "ws://%s" % raw
+	_client.connect_to_server(url)
+
+
+func _on_connected_for_rejoin() -> void:
+	connecting_label.text = "Reconnecting…"
+	_client.send_reconnect(_rejoin_token)
+
+
+## Server error during rejoin: "token not found" means the session was torn down.
+## Fall back to load_game so the saved session is restored before reconnecting.
+func _on_rejoin_server_error(message: String) -> void:
+	if message == "token not found":
+		connecting_label.text = "Loading saved game…"
+		_client.server_error.disconnect(_on_rejoin_server_error)
+		_client.server_error.connect(_on_server_error)
+		_client.send_load_game(_rejoin_code)
+	else:
+		_on_server_error(message)
+
 
 func _on_resume_game_pressed() -> void:
 	var code = load_game_code_input.text.strip_edges().to_upper()
