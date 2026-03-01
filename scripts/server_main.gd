@@ -85,6 +85,13 @@ func _on_peer_connected(peer_id: int) -> void:
 	print("Server: peer %d connected" % peer_id)
 
 
+func _on_session_abandoned(code: String) -> void:
+	if _sessions.has(code):
+		_sessions[code].queue_free()
+		_sessions.erase(code)
+	print("Server: session %s abandoned and removed" % code)
+
+
 func _on_peer_disconnected(peer_id: int) -> void:
 	print("Server: peer %d disconnected" % peer_id)
 	if _peer_map.has(peer_id):
@@ -125,6 +132,7 @@ func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 	session.init(code, self)
 	add_child(session)
 	_sessions[code] = session
+	session.session_abandoned.connect(_on_session_abandoned.bind(code))
 
 	var token = session.add_player(peer_id, player_name, false, settings)
 	_peer_map[peer_id] = {"game_code": code, "player_id": 0, "token": token}

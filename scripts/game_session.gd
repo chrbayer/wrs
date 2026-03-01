@@ -8,6 +8,12 @@ class_name GameSession
 
 const DEBUG_SESSION = false  # Set true for verbose multiplayer debug output
 
+## Seconds after all human players disconnect before the session is torn down.
+const ABANDON_TIMEOUT_SEC: float = 300.0
+
+## Emitted when the abandon timer expires. ServerMain listens and frees the session.
+signal session_abandoned()
+
 enum SessionState { LOBBY, IN_PROGRESS, FINISHED }
 
 var game_code: String = ""
@@ -31,10 +37,23 @@ var _max_players: int = 4
 # Slot configuration: Array[{type: "human"|"ai", tactic: int}], index = player_id
 var _slot_configs: Array = []
 
+# Abandon timer: seconds remaining until session_abandoned fires. -1 = not running.
+var _abandon_timer: float = -1.0
+
 
 func init(code: String, server: Node) -> void:
 	game_code = code
 	_server = server
+
+
+func _process(delta: float) -> void:
+	if _abandon_timer < 0.0:
+		return
+	_abandon_timer -= delta
+	if _abandon_timer <= 0.0:
+		_abandon_timer = -1.0
+		print("GameSession %s: abandon timeout reached, shutting down" % game_code)
+		session_abandoned.emit()
 
 
 # ── Player management ──────────────────────────────────────────────────────────
@@ -122,6 +141,8 @@ func on_player_disconnected(player_id: int) -> void:
 			_pending_orders[player_id] = {"orders": []}
 			entry["orders_submitted"] = true
 			_try_resolve_turn()
+		# Start abandon timer if no human players remain connected
+		_check_abandon()
 
 
 ## Reconnect a player by token. Returns {"player_id"} or {}.
@@ -130,6 +151,10 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 		if entry["token"] == token:
 			entry["peer_id"] = peer_id
 			entry["disconnected"] = false
+			# Cancel abandon timer — at least one human is back
+			if _abandon_timer >= 0.0:
+				_abandon_timer = -1.0
+				print("GameSession %s: player reconnected, abandon timer cancelled" % game_code)
 			_broadcast({"type": "player_reconnected", "player_id": entry["player_id"]})
 			if _game != null:
 				var state_data = GameStateSerializer.serialize_for_player(_game, entry["player_id"])
@@ -571,3 +596,13 @@ func _unique_player_name(base_name: String) -> String:
 	while ("%s %d" % [base_name, suffix]) in existing:
 		suffix += 1
 	return "%s %d" % [base_name, suffix]
+
+
+## Start the abandon timer if all human players are disconnected and it isn't already running.
+func _check_abandon() -> void:
+	if _abandon_timer >= 0.0:
+		return  # already counting down
+	var any_connected = _players.any(func(e): return not e["is_ai"] and not e["disconnected"])
+	if not any_connected:
+		_abandon_timer = ABANDON_TIMEOUT_SEC
+		print("GameSession %s: all players disconnected, abandon timer started (%.0fs)" % [game_code, ABANDON_TIMEOUT_SEC])
