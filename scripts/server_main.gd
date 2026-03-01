@@ -2,39 +2,81 @@ extends Node
 
 ## FUT-22 – Godot Headless Server Entry Point
 ##
-## Start with:  godot --headless --main-pack server.pck
-## Or directly: godot --headless scripts/server_main.gd  (for development)
+## Uses raw WebSocket (TCPServer + one WebSocketPeer per connection) + JSON protocol.
+## This matches network_client.gd, which also uses WebSocketPeer + JSON directly.
+## (WebSocketMultiplayerPeer + RPC would use an incompatible Godot-internal protocol.)
 ##
-## Manages the WebSocket server, lobby (waiting for players to join),
-## and dispatches messages to the active GameSession.
+## Start with:  godot --headless -- --server
+## Or for dev:  godot --headless res://scripts/server_main.gd
 
 const PORT: int = 7777
-const MAX_PENDING_CONNECTIONS: int = 8
 
-var _server: WebSocketMultiplayerPeer = WebSocketMultiplayerPeer.new()
+var _tcp_server: TCPServer = TCPServer.new()
+var _next_peer_id: int = 1
+
+# peer_id -> WebSocketPeer
+var _peers: Dictionary = {}
+# peer_id -> "connecting" | "open"
+var _peer_states: Dictionary = {}
 
 # game_code -> GameSession
 var _sessions: Dictionary = {}
-
 # peer_id -> {game_code, player_id, token}
 var _peer_map: Dictionary = {}
 
 
 func _ready() -> void:
-	var err = _server.create_server(PORT)
+	var err = _tcp_server.listen(PORT)
 	if err != OK:
-		push_error("Server: failed to start on port %d (error %d)" % [PORT, err])
+		push_error("Server: failed to listen on port %d (error %d)" % [PORT, err])
 		get_tree().quit(1)
 		return
 	print("Server: listening on port %d" % PORT)
-	multiplayer.multiplayer_peer = _server
-	multiplayer.peer_connected.connect(_on_peer_connected)
-	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 
 
 func _process(_delta: float) -> void:
-	# Poll must be called every frame so the peer processes incoming data
-	_server.poll()
+	# Accept new TCP connections and upgrade to WebSocket
+	while _tcp_server.is_connection_available():
+		var stream = _tcp_server.take_connection()
+		var peer_id = _next_peer_id
+		_next_peer_id += 1
+		var ws = WebSocketPeer.new()
+		var err = ws.accept_stream(stream)
+		if err != OK:
+			push_warning("Server: failed to accept stream (error %d)" % err)
+			continue
+		_peers[peer_id] = ws
+		_peer_states[peer_id] = "connecting"
+
+	# Poll all open peers
+	var to_remove: Array = []
+	for peer_id in _peers:
+		var ws: WebSocketPeer = _peers[peer_id]
+		ws.poll()
+		match ws.get_ready_state():
+			WebSocketPeer.STATE_CONNECTING:
+				pass  # WebSocket handshake in progress
+			WebSocketPeer.STATE_OPEN:
+				if _peer_states[peer_id] == "connecting":
+					_peer_states[peer_id] = "open"
+					_on_peer_connected(peer_id)
+				while ws.get_available_packet_count() > 0:
+					var packet = ws.get_packet()
+					var text = packet.get_string_from_utf8()
+					var data = JSON.parse_string(text)
+					if data != null:
+						_dispatch(peer_id, data)
+					else:
+						push_warning("Server: invalid JSON from peer %d: %s" % [peer_id, text])
+			WebSocketPeer.STATE_CLOSING:
+				pass  # Let the close handshake finish
+			WebSocketPeer.STATE_CLOSED:
+				to_remove.append(peer_id)
+
+	for peer_id in to_remove:
+		_on_peer_disconnected(peer_id)
+		_peers.erase(peer_id)
+		_peer_states.erase(peer_id)
 
 
 # ── Peer lifecycle ─────────────────────────────────────────────────────────────
@@ -54,17 +96,6 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 # ── Message routing ────────────────────────────────────────────────────────────
 
-## Called by GameSession or NetworkClient via RPC — raw JSON string from a peer.
-@rpc("any_peer", "reliable")
-func receive_message(json_string: String) -> void:
-	var peer_id = multiplayer.get_remote_sender_id()
-	var data = JSON.parse_string(json_string)
-	if data == null:
-		push_warning("Server: invalid JSON from peer %d" % peer_id)
-		return
-	_dispatch(peer_id, data)
-
-
 func _dispatch(peer_id: int, data: Dictionary) -> void:
 	var msg_type: String = data.get("type", "")
 	match msg_type:
@@ -75,13 +106,12 @@ func _dispatch(peer_id: int, data: Dictionary) -> void:
 		"reconnect":
 			_handle_reconnect(peer_id, data)
 		_:
-			# Route to the session this peer belongs to
 			if _peer_map.has(peer_id):
 				var code = _peer_map[peer_id]["game_code"]
 				if _sessions.has(code):
 					_sessions[code].handle_message(peer_id, data)
 			else:
-				_send(peer_id, {"type": "error", "message": "not in a game"})
+				send_to_peer(peer_id, {"type": "error", "message": "not in a game"})
 
 
 # ── Lobby handlers ─────────────────────────────────────────────────────────────
@@ -99,7 +129,7 @@ func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 	var token = session.add_player(peer_id, player_name, false, settings)
 	_peer_map[peer_id] = {"game_code": code, "player_id": 0, "token": token}
 
-	_send(peer_id, {
+	send_to_peer(peer_id, {
 		"type": "game_joined",
 		"player_id": 0,
 		"token": token,
@@ -113,20 +143,20 @@ func _handle_join_game(peer_id: int, data: Dictionary) -> void:
 	var player_name: String = data.get("player_name", "Player")
 
 	if not _sessions.has(code):
-		_send(peer_id, {"type": "error", "message": "game not found"})
+		send_to_peer(peer_id, {"type": "error", "message": "game not found"})
 		return
 
 	var session: GameSession = _sessions[code]
 	var result = session.join_player(peer_id, player_name)
 	if result.has("error"):
-		_send(peer_id, {"type": "error", "message": result["error"]})
+		send_to_peer(peer_id, {"type": "error", "message": result["error"]})
 		return
 
 	var player_id: int = result["player_id"]
 	var token: String = result["token"]
 	_peer_map[peer_id] = {"game_code": code, "player_id": player_id, "token": token}
 
-	_send(peer_id, {
+	send_to_peer(peer_id, {
 		"type": "game_joined",
 		"player_id": player_id,
 		"token": token,
@@ -145,24 +175,26 @@ func _handle_reconnect(peer_id: int, data: Dictionary) -> void:
 			_peer_map[peer_id] = {"game_code": code, "player_id": player_id, "token": token}
 			print("Server: peer %d reconnected to game %s as player %d" % [peer_id, code, player_id])
 			return
-	_send(peer_id, {"type": "error", "message": "token not found"})
+	send_to_peer(peer_id, {"type": "error", "message": "token not found"})
+
+
+# ── Send ───────────────────────────────────────────────────────────────────────
+
+## Send a Dictionary as JSON text to a specific peer.
+func send_to_peer(peer_id: int, data: Dictionary) -> void:
+	if not _peers.has(peer_id):
+		return
+	var ws: WebSocketPeer = _peers[peer_id]
+	if ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		return
+	ws.send_text(JSON.stringify(data))
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
-## Send a Dictionary as JSON to a specific peer.
-func send_to_peer(peer_id: int, data: Dictionary) -> void:
-	_send(peer_id, data)
-
-
-func _send(peer_id: int, data: Dictionary) -> void:
-	var json = JSON.stringify(data)
-	rpc_id(peer_id, "receive_message", json)
-
-
-## Generate a unique 4-letter uppercase game code.
+## Generate a unique 4-letter uppercase game code (no I/O to avoid confusion).
 func _generate_game_code() -> String:
-	const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ"  # No I/O to avoid confusion
+	const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 	var code = ""
 	while true:
 		code = ""

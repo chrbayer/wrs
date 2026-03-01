@@ -23,6 +23,7 @@ signal server_error(message: String)
 
 var _peer: WebSocketPeer = WebSocketPeer.new()
 var _connected: bool = false
+var _connecting: bool = false  # true from connect_to_url until STATE_OPEN or STATE_CLOSED
 
 # Stored for reconnect
 var _session_token: String = ""
@@ -36,6 +37,7 @@ func _process(_delta: float) -> void:
 		WebSocketPeer.STATE_OPEN:
 			if not _connected:
 				_connected = true
+				_connecting = false
 				connected_to_server.emit()
 			while _peer.get_available_packet_count() > 0:
 				var packet = _peer.get_packet()
@@ -48,15 +50,22 @@ func _process(_delta: float) -> void:
 		WebSocketPeer.STATE_CLOSED:
 			if _connected:
 				_connected = false
+				_connecting = false
 				disconnected_from_server.emit()
+			elif _connecting:
+				# Never reached STATE_OPEN — connection was refused or timed out
+				_connecting = false
+				connection_failed.emit()
 
 
 # ── Connection ─────────────────────────────────────────────────────────────────
 
 func connect_to_server(url: String) -> void:
 	_server_url = url
+	_connecting = true
 	var err = _peer.connect_to_url(url)
 	if err != OK:
+		_connecting = false
 		push_error("NetworkClient: failed to connect to %s (error %d)" % [url, err])
 		connection_failed.emit()
 
