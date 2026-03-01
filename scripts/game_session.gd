@@ -265,10 +265,16 @@ func _resolve_turn() -> void:
 	for entry in _players:
 		_game._execute_standing_orders(entry["player_id"])
 
-	# 3. Compute and apply AI orders (AI players + disconnected human players)
-	for entry in _players:
-		if entry["is_ai"] or entry["disconnected"]:
-			_apply_ai_orders(entry["player_id"], entry["disconnected"])
+	# 3. Compute and apply AI orders (AI players + disconnected human players).
+	# _players only contains connected/disconnected humans — AI slots have no entry there.
+	# Use _game.players to iterate all player IDs and check is_ai from the game state.
+	for pid in range(_game.players.size()):
+		if _game.players[pid].is_eliminated:
+			continue
+		var entry = _find_player(pid)
+		var is_disconnected = entry != null and entry["disconnected"]
+		if _game.players[pid].is_ai or is_disconnected:
+			_apply_ai_orders(pid, is_disconnected)
 
 	# 4. Process the turn (production, rebellion, fleet movement, combat)
 	_game._process_turn_end()
