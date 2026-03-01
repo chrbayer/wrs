@@ -75,6 +75,8 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var player_config_container: VBoxContainer = $HUD/SetupScreen/VBox/PlayerConfigContainer
 @onready var start_game_button: Button = $HUD/SetupScreen/VBox/StartGameButton
 @onready var multiplayer_button: Button = $HUD/SetupScreen/VBox/MultiplayerButton
+@onready var load_game_button: Button = $HUD/SetupScreen/VBox/LoadGameButton
+@onready var save_button: Button = $HUD/TopBar/SaveButton
 
 # Combat report screen
 @onready var combat_report_screen: Panel = $HUD/CombatReportScreen
@@ -174,6 +176,14 @@ var send_target_station_idx: int = -1  # Station as fleet target
 
 # Standing orders (player_id -> Array of {source_id, target_id, fighter_garrison, bomber_garrison, split_send})
 var standing_orders: Dictionary = {}
+
+# Save / Load system (FUT-01)
+const SAVE_SLOTS: Array[String] = ["autosave", "slot_1", "slot_2", "slot_3", "slot_4", "slot_5"]
+const SAVE_SLOT_NAMES: Array[String] = ["Auto-Save", "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5"]
+var _save_load_panel: Panel = null
+var _save_load_title: Label = null
+var _save_slot_buttons: Array[Button] = []
+var _save_load_mode: String = ""  # "save" or "load"
 var order_mode: bool = false           # Order creation mode active
 var order_mode_phase: int = 0          # 0=select source, 1=select target
 var order_pending_source_id: int = -1
@@ -414,6 +424,7 @@ You can only see systems and fleets within range of your own systems and station
 
 func _ready() -> void:
 	_setup_ui_connections()
+	_create_save_load_ui()
 	_show_setup_screen()
 
 
@@ -514,6 +525,8 @@ func _setup_ui_connections() -> void:
 	player_count_option.item_selected.connect(_on_player_count_changed)
 	start_game_button.pressed.connect(_on_start_game_pressed)
 	multiplayer_button.pressed.connect(_on_multiplayer_pressed)
+	load_game_button.pressed.connect(_on_load_game_from_setup_pressed)
+	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	close_report_button.pressed.connect(_on_close_report_pressed)
 
@@ -563,6 +576,8 @@ func _show_setup_screen() -> void:
 	station_action_panel.visible = false
 	help_screen.visible = false
 	order_config_panel.visible = false
+	if _save_load_panel:
+		_save_load_panel.visible = false
 	# Hide game UI during setup
 	$HUD/TopBar.visible = false
 	$HUD/BottomBar.visible = false
@@ -1662,7 +1677,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 	if event.is_action_pressed("ui_cancel"):
-		if order_config_panel.visible:
+		if _save_load_panel and _save_load_panel.visible:
+			_save_load_panel.visible = false
+		elif order_config_panel.visible:
 			_on_cancel_order_pressed()
 		elif order_mode:
 			_exit_order_mode()
@@ -2197,6 +2214,9 @@ func _advance_to_next_player() -> void:
 		_process_turn_end()
 		current_player = 0
 		current_turn += 1
+		# Auto-save after each full round (single-player only)
+		if not server_mode and _network_backend == null:
+			save_game("autosave")
 
 	# Check for game over (only early-check for all-AI games; humans see reports first)
 	if _is_all_ai():
@@ -5545,3 +5565,233 @@ func _on_network_game_over(winner_id: int) -> void:
 		_network_backend.stop()
 		_network_backend = null
 	_show_game_over(winner_id)
+
+
+# ── FUT-01: Save / Load ────────────────────────────────────────────────────────
+
+## Write the current game state to user://saves/<slot_name>.json.
+func save_game(slot_name: String) -> void:
+	if server_mode:
+		return
+	var state = GameStateSerializer.serialize(self)
+	var envelope = {
+		"save_version": ShipTypes.SAVE_VERSION,
+		"game_version": ShipTypes.GAME_VERSION,
+		"timestamp": int(Time.get_unix_time_from_system()),
+		"slot_name": slot_name,
+		"state": state,
+	}
+	DirAccess.make_dir_recursive_absolute("user://saves")
+	var path = "user://saves/%s.json" % slot_name
+	var f = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_error("save_game: could not open %s for writing" % path)
+		return
+	f.store_string(JSON.stringify(envelope, "\t"))
+
+
+## Load and restore a game from user://saves/<slot_name>.json.
+## Returns true on success.
+func load_game(slot_name: String) -> bool:
+	var path = "user://saves/%s.json" % slot_name
+	if not FileAccess.file_exists(path):
+		return false
+	var f = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var envelope = JSON.parse_string(f.get_as_text())
+	if envelope == null:
+		push_error("load_game: failed to parse %s" % path)
+		return false
+	var sv: int = int(envelope.get("save_version", 0))
+	if sv > ShipTypes.SAVE_VERSION:
+		push_error("load_game: save_version %d is newer than game (%d)" % [sv, ShipTypes.SAVE_VERSION])
+		return false
+	var migrated = SaveMigrator.migrate(envelope)
+	if migrated.is_empty():
+		push_error("load_game: migration failed for %s" % path)
+		return false
+	_start_game_from_state(migrated["state"])
+	return true
+
+
+## Restore a complete single-player game from a serialized state dictionary.
+## Mirrors _init_universe_from_state() but restores current_player from state
+## and calls _show_player_transition() instead of exposing the map directly.
+func _start_game_from_state(state: Dictionary) -> void:
+	# Clear previous game
+	for system in systems:
+		system.queue_free()
+	systems.clear()
+	fleets_in_transit.clear()
+	players.clear()
+	system_memory.clear()
+	pending_combat_reports.clear()
+	destroyed_stations.clear()
+	shield_lines.clear()
+	shield_activations.clear()
+	shield_select_source = null
+	shield_line_memory.clear()
+	for station in stations:
+		if station.has("node") and station["node"]:
+			station["node"].queue_free()
+	stations.clear()
+	station_placement_mode = false
+	next_station_id = 0
+	selected_station_idx = -1
+	send_source_station_idx = -1
+	send_target_station_idx = -1
+	_station_shield_source_idx = -1
+
+	# Rebuild players
+	for pd in state["players"]:
+		players.append(Player.from_dict(pd))
+	player_count = players.size()
+
+	# Rebuild StarSystem nodes sorted by system_id
+	var system_dicts: Array = state["systems"].duplicate()
+	system_dicts.sort_custom(func(a, b): return a["system_id"] < b["system_id"])
+	for sd in system_dicts:
+		var node = star_system_scene.instantiate() as StarSystem
+		node.system_id = sd["system_id"]
+		node.system_name = sd["system_name"]
+		node.production_rate = sd["production_rate"]
+		systems_container.add_child(node)
+		node.global_position = Vector2(sd["position_x"], sd["position_y"])
+		node.apply_dict(sd)
+		node.system_clicked.connect(_on_system_clicked)
+		node.system_double_clicked.connect(_on_system_double_clicked)
+		node.system_hover_started.connect(_on_system_hover_started)
+		node.system_hover_ended.connect(_on_system_hover_ended)
+		systems.append(node)
+
+	current_player = int(state["current_player"])
+	current_turn = int(state["turn"])
+	next_station_id = int(state.get("next_station_id", 0))
+	game_started = true
+	game_ended = false
+
+	# Restore fleets, shields, stations, system memory, standing orders
+	_apply_network_state(state)
+
+	# Show game UI
+	setup_screen.visible = false
+	if _save_load_panel:
+		_save_load_panel.visible = false
+	$HUD/TopBar.visible = true
+	$HUD/BottomBar.visible = true
+	end_turn_button.disabled = false
+	end_turn_button.text = "End Turn"
+	transition_screen.visible = false
+
+	# Resume at the saved player's turn
+	_show_player_transition()
+
+
+## Return a short info string for a save slot, or "" if the slot is empty.
+func _get_slot_info(slot_name: String) -> String:
+	var path = "user://saves/%s.json" % slot_name
+	if not FileAccess.file_exists(path):
+		return ""
+	var f = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ""
+	var envelope = JSON.parse_string(f.get_as_text())
+	if envelope == null:
+		return ""
+	var turn = int(envelope.get("state", {}).get("turn", 0))
+	var ts = int(envelope.get("timestamp", 0))
+	var dt = Time.get_datetime_dict_from_unix_time(ts)
+	return "Turn %d  %04d-%02d-%02d %02d:%02d" % [
+		turn, dt["year"], dt["month"], dt["day"], dt["hour"], dt["minute"]]
+
+
+## Build the save/load overlay panel and slot buttons (called once from _ready).
+func _create_save_load_ui() -> void:
+	_save_load_panel = Panel.new()
+	_save_load_panel.visible = false
+	_save_load_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$HUD.add_child(_save_load_panel)
+
+	var center = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_save_load_panel.add_child(center)
+
+	var inner = Panel.new()
+	inner.custom_minimum_size = Vector2(460, 0)
+	center.add_child(inner)
+
+	var margin = MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	inner.add_child(margin)
+
+	var box = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	margin.add_child(box)
+
+	_save_load_title = Label.new()
+	_save_load_title.text = "Save Game"
+	_save_load_title.add_theme_font_size_override("font_size", 28)
+	_save_load_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_save_load_title)
+
+	_save_slot_buttons.clear()
+	for i in range(SAVE_SLOTS.size()):
+		var btn = Button.new()
+		btn.text = SAVE_SLOT_NAMES[i]
+		btn.add_theme_font_size_override("font_size", 20)
+		btn.pressed.connect(_on_save_slot_pressed.bind(i))
+		box.add_child(btn)
+		_save_slot_buttons.append(btn)
+
+	var cancel_btn = Button.new()
+	cancel_btn.text = "Cancel"
+	cancel_btn.add_theme_font_size_override("font_size", 20)
+	cancel_btn.pressed.connect(_on_save_load_cancel)
+	box.add_child(cancel_btn)
+
+
+## Show the save/load panel in the given mode ("save" or "load").
+func _show_save_load_panel(mode: String) -> void:
+	_save_load_mode = mode
+	_save_load_title.text = "Save Game" if mode == "save" else "Load Game"
+	for i in range(SAVE_SLOTS.size()):
+		var info = _get_slot_info(SAVE_SLOTS[i])
+		if info.is_empty():
+			_save_slot_buttons[i].text = SAVE_SLOT_NAMES[i] + "   [empty]"
+			_save_slot_buttons[i].disabled = (mode == "load")
+		else:
+			_save_slot_buttons[i].text = SAVE_SLOT_NAMES[i] + "   " + info
+			_save_slot_buttons[i].disabled = false
+		# Auto-Save slot (index 0) cannot be written manually
+		if mode == "save" and i == 0:
+			_save_slot_buttons[i].disabled = true
+	_save_load_panel.visible = true
+
+
+func _on_save_slot_pressed(idx: int) -> void:
+	var slot_name = SAVE_SLOTS[idx]
+	_save_load_panel.visible = false
+	if _save_load_mode == "save":
+		save_game(slot_name)
+	else:
+		if not load_game(slot_name):
+			push_error("load_game: failed to load slot %s" % slot_name)
+
+
+func _on_save_load_cancel() -> void:
+	_save_load_panel.visible = false
+
+
+## Open the save panel (in-game Save button).
+func _on_save_game_pressed() -> void:
+	_show_save_load_panel("save")
+
+
+## Open the load panel from the setup screen.
+func _on_load_game_from_setup_pressed() -> void:
+	_show_save_load_panel("load")

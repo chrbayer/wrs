@@ -58,6 +58,11 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Orders"
 
+[node name="SaveButton" type="Button" parent="HUD/TopBar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Save"
+
 [node name="BuildStationButton" type="Button" parent="HUD/TopBar"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
@@ -340,6 +345,11 @@ text = "Start Game"
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Multiplayer (Network)"
+
+[node name="LoadGameButton" type="Button" parent="HUD/SetupScreen/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Load Game"
 
 [node name="CombatReportScreen" type="Panel" parent="HUD"]
 visible = false

@@ -462,11 +462,51 @@
 
 ---
 
+## Save / Load (FUT-01)
+
+> Single-player only (Phase 1). Multiplayer server-side saving is Phase 2. Full concept: `FUT-01-KONZEPT.md`
+
+### File Format & Versioning
+
+| ID    | Requirement                                                                                                   | Status |
+|-------|---------------------------------------------------------------------------------------------------------------|--------|
+| SL-01 | Save files shall use a JSON envelope with fields `save_version`, `game_version`, `timestamp`, `slot_name`, and `state` | ✅ Done |
+| SL-02 | `save_version` shall be a standalone integer constant in `ship_types.gd`, independent of the game version; it shall only be incremented for incompatible format changes (renamed/removed fields, restructured data, re-numbered enums) | ✅ Done |
+| SL-03 | Purely additive changes (new optional fields with defaults) shall not require a version increment              | ✅ Done |
+| SL-04 | `MIN_SUPPORTED_SAVE_VERSION` shall define the oldest version that can be migrated; saves older than this shall be rejected with an error | ✅ Done |
+| SL-05 | Saves with `save_version` greater than the current `SAVE_VERSION` shall be rejected with an error             | ✅ Done |
+| SL-06 | A `SaveMigrator` class shall chain-migrate save files from any supported version up to the current `SAVE_VERSION` (v → v+1 → … → SAVE_VERSION); each step is an isolated function | ✅ Done |
+
+### Slots
+
+| ID    | Requirement                                                                                                   | Status |
+|-------|---------------------------------------------------------------------------------------------------------------|--------|
+| SL-07 | The game shall maintain 6 save slots: one auto-save and five manually named slots, stored under `user://saves/` | ✅ Done |
+| SL-08 | The game shall automatically save to the auto-save slot after every full round (all players have taken their turn) in single-player mode | ✅ Done |
+| SL-09 | The auto-save slot shall not be writable via the manual save dialog                                           | ✅ Done |
+
+### UI
+
+| ID    | Requirement                                                                                                   | Status |
+|-------|---------------------------------------------------------------------------------------------------------------|--------|
+| SL-10 | An in-game "Save" button in the TopBar shall open a save dialog showing all six slots with turn number and date/time (or "[empty]" for vacant slots) | ✅ Done |
+| SL-11 | A "Load Game" button on the setup screen shall open a load dialog; empty slots shall be disabled              | ✅ Done |
+| SL-12 | The ESC key shall close the save/load dialog without taking any action                                        | ✅ Done |
+
+### Restore Behaviour
+
+| ID    | Requirement                                                                                                   | Status |
+|-------|---------------------------------------------------------------------------------------------------------------|--------|
+| SL-13 | Loading a save shall fully restore all game state: players, star systems, fleets, stations, shield lines, standing orders, system memory, and current turn/player | ✅ Done |
+| SL-14 | After loading, the player-transition screen shall appear for the restored current player, as if the turn were just starting | ✅ Done |
+
+---
+
 ## Future Requirements (Not in Original Spec)
 
 | ID     | Requirement                                                                                        | Status            |
 |--------|----------------------------------------------------------------------------------------------------|-------------------|
-| FUT-01 | Save and load game state                                                                           | ❌ Not implemented |
+| FUT-01 | Save and load game state. See SL-01 – SL-14 and `FUT-01-KONZEPT.md`                              | ✅ Done (Phase 1) |
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |

@@ -79,6 +79,11 @@ const STATION_PARTIAL_SCAN_MIN_PROGRESS: int = 2    # Min build progress for par
 const STATION_SIGNATURE_PER_SHIP: float = 10.0      # Weapon signature range per garrisoned ship (px)
 const STATION_BUILD_SIGNATURE: float = 30.0         # Detection range for stations under construction (px)
 
+# Save / Load system
+const SAVE_VERSION: int = 1          # Increment when save format changes incompatibly
+const MIN_SUPPORTED_SAVE_VERSION: int = 1  # Saves older than this cannot be migrated
+const GAME_VERSION: String = "2026-03-01"  # Human-readable build date shown in save files
+
 
 ## Get the travel speed for a fleet based on composition
 static func get_fleet_speed(fighter_count: int, bomber_count: int) -> float:
