@@ -2409,10 +2409,12 @@ func _show_combat_report() -> void:
 		combat_report_system.set_selected(false)
 		combat_report_system = null
 	combat_report_position = Vector2.ZERO
-	if report_data["system_id"] >= 0:
-		combat_report_system = systems[report_data["system_id"]]
-		combat_report_system.set_selected(true)
-		combat_report_position = combat_report_system.global_position
+	var report_sid: int = int(report_data["system_id"])
+	if report_sid >= 0:
+		combat_report_system = _find_system_node(report_sid)
+		if combat_report_system:
+			combat_report_system.set_selected(true)
+			combat_report_position = combat_report_system.global_position
 	elif report_data.has("report_position"):
 		combat_report_position = report_data["report_position"]
 
@@ -2496,8 +2498,9 @@ func _on_close_report_pressed() -> void:
 	end_turn_button.disabled = false
 	current_report_index = 0
 
-	# Check for game over after closing all reports
-	_check_victory()
+	# In multiplayer the server determines victory and sends game_over.
+	if _network_backend == null:
+		_check_victory()
 
 
 func _on_help_pressed() -> void:
@@ -3293,8 +3296,12 @@ func _draw_shield_lines() -> void:
 				var vis_b = _is_shield_endpoint_visible(mem_line["system_b"])
 				if vis_a or vis_b:
 					var dir = (pos_b - pos_a).normalized()
-					var r_a = STATION_DIAMOND_SIZE + 4 if _is_station_id(mem_line["system_a"]) else systems[mem_line["system_a"]]._get_radius()
-					var r_b = STATION_DIAMOND_SIZE + 4 if _is_station_id(mem_line["system_b"]) else systems[mem_line["system_b"]]._get_radius()
+					var sid_a: int = int(mem_line["system_a"])
+					var sid_b: int = int(mem_line["system_b"])
+					var sys_a = _find_system_node(sid_a)
+					var sys_b = _find_system_node(sid_b)
+					var r_a = STATION_DIAMOND_SIZE + 4 if _is_station_id(sid_a) else (sys_a._get_radius() if sys_a else 10.0)
+					var r_b = STATION_DIAMOND_SIZE + 4 if _is_station_id(sid_b) else (sys_b._get_radius() if sys_b else 10.0)
 					var start_pos = pos_a + dir * r_a
 					var end_pos = pos_b - dir * r_b
 					draw_line(start_pos, end_pos, Color(0.5, 0.5, 0.5, 0.3), 1.5)
@@ -3553,6 +3560,15 @@ func _check_shield_breaks() -> void:
 
 # ── Space Stations (FUT-20) ──────────────────────────────────────
 
+## Find a StarSystem node by system_id (safe for FoW-filtered arrays).
+## Uses linear search so it works even when systems[] is not indexed by system_id.
+func _find_system_node(sid: int) -> StarSystem:
+	for sys in systems:
+		if sys.system_id == sid:
+			return sys
+	return null
+
+
 ## Get position for any entity (system or station) by ID
 func _get_entity_position(entity_id: int) -> Vector2:
 	if entity_id >= STATION_ID_OFFSET:
@@ -3560,9 +3576,8 @@ func _get_entity_position(entity_id: int) -> Vector2:
 		if idx >= 0:
 			return stations[idx]["position"]
 		return Vector2.ZERO
-	if entity_id >= 0 and entity_id < systems.size():
-		return systems[entity_id].global_position
-	return Vector2.ZERO
+	var sys = _find_system_node(entity_id)
+	return sys.global_position if sys else Vector2.ZERO
 
 
 ## Get owner for any entity by ID
@@ -3572,9 +3587,8 @@ func _get_entity_owner(entity_id: int) -> int:
 		if idx >= 0:
 			return stations[idx]["owner_id"]
 		return -1
-	if entity_id >= 0 and entity_id < systems.size():
-		return systems[entity_id].owner_id
-	return -1
+	var sys = _find_system_node(entity_id)
+	return sys.owner_id if sys else -1
 
 
 ## Check if an entity ID refers to a station
@@ -3589,9 +3603,8 @@ func _get_entity_battery_count(entity_id: int) -> int:
 		if idx >= 0:
 			return stations[idx]["battery_count"]
 		return 0
-	if entity_id >= 0 and entity_id < systems.size():
-		return systems[entity_id].battery_count
-	return 0
+	var sys = _find_system_node(entity_id)
+	return sys.battery_count if sys else 0
 
 
 ## Convert ships to fighter-equivalents (FÄ): 1 bomber = 2 FÄ
@@ -4686,8 +4699,10 @@ func _draw_fleet_arrows() -> void:
 
 		# Shorten arrow end to not overlap with target
 		var target_radius: float = STATION_DIAMOND_SIZE + 5
-		if fleet.target_system_id < STATION_ID_OFFSET and fleet.target_system_id < systems.size():
-			target_radius = systems[fleet.target_system_id]._get_radius() + 10
+		if fleet.target_system_id < STATION_ID_OFFSET:
+			var tgt_sys = _find_system_node(fleet.target_system_id)
+			if tgt_sys:
+				target_radius = tgt_sys._get_radius() + 10
 		var direction = (target_pos - current_pos).normalized()
 		var arrow_end = target_pos - direction * target_radius
 
