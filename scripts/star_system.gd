@@ -227,12 +227,13 @@ func _format_intel(memory: Dictionary, is_memory: bool) -> String:
 	var has_batteries_flag = memory.get("has_batteries", battery_count > 0)
 
 	var text = ""
-	if known_fighters is int:
-		# Known counts from combat intel — show in parentheses
+	if known_fighters is int or known_fighters is float:
+		# Known counts from combat intel — show in parentheses.
+		# JSON parsing turns all numbers to float, so accept both.
 		if known_bombers > 0:
-			text = "(%d/%d)" % [known_fighters, known_bombers]
+			text = "(%d/%d)" % [int(known_fighters), int(known_bombers)]
 		else:
-			text = "(%d)" % known_fighters
+			text = "(%d)" % int(known_fighters)
 	else:
 		text = "?"
 
