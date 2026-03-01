@@ -39,6 +39,11 @@ var _abandon_timeout_sec: float = 300.0
 # Abandon timer: seconds remaining until session_abandoned fires. -1 = not running.
 var _abandon_timer: float = -1.0
 
+# Set true when this session was restored from a save file.
+# Used in reconnect_player() to send game_started instead of game_state_update
+# for the player's very first connection to this session instance.
+var _resumed_from_save: bool = false
+
 
 func init(code: String, server: Node, abandon_timeout_sec: float = 300.0) -> void:
 	game_code = code
@@ -52,6 +57,7 @@ func _process(delta: float) -> void:
 	_abandon_timer -= delta
 	if _abandon_timer <= 0.0:
 		_abandon_timer = -1.0
+		_save_mp_game()  # Persist state before tearing down
 		print("GameSession %s: abandon timeout reached, shutting down" % game_code)
 		session_abandoned.emit()
 
@@ -155,10 +161,21 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 			if _abandon_timer >= 0.0:
 				_abandon_timer = -1.0
 				print("GameSession %s: player reconnected, abandon timer cancelled" % game_code)
-			_broadcast({"type": "player_reconnected", "player_id": entry["player_id"]})
 			if _game != null:
 				var state_data = GameStateSerializer.serialize_for_player(_game, entry["player_id"])
-				_send_to_player(entry["player_id"], {"type": "game_state_update", "state": state_data})
+				# First-ever connection to a resumed session → send game_started so the
+				# lobby creates a NetworkGameBackend and transitions to the game UI.
+				# Subsequent reconnects (mid-game disconnect) → send game_state_update.
+				if _resumed_from_save and not entry.get("ever_connected", true):
+					entry["ever_connected"] = true
+					_send_to_player(entry["player_id"], {
+						"type": "game_started",
+						"game_code": game_code,
+						"state": state_data,
+					})
+				else:
+					_broadcast({"type": "player_reconnected", "player_id": entry["player_id"]})
+					_send_to_player(entry["player_id"], {"type": "game_state_update", "state": state_data})
 			return {"player_id": entry["player_id"]}
 	return {}
 
@@ -310,7 +327,10 @@ func _resolve_turn() -> void:
 		entry["orders_submitted"] = false
 	_pending_orders.clear()
 
-	# 6. Send results (game_over is handled via signal from _game.game_over)
+	# 6. Auto-save after each resolved turn
+	_save_mp_game()
+
+	# 7. Send results (game_over is handled via signal from _game.game_over)
 	if not _game.game_ended:
 		_distribute_turn_results()
 
@@ -606,3 +626,94 @@ func _check_abandon() -> void:
 	if not any_connected:
 		_abandon_timer = _abandon_timeout_sec
 		print("GameSession %s: all players disconnected, abandon timer started (%.0fs)" % [game_code, _abandon_timeout_sec])
+
+
+# ── FUT-01 Phase 2: Server-side save / resume ──────────────────────────────────
+
+## Persist full game state to user://mp_saves/<game_code>.json.
+## Called after every resolved turn and before abandon tear-down.
+func _save_mp_game() -> void:
+	if _game == null:
+		return
+	var tokens: Dictionary = {}
+	for entry in _players:
+		tokens[str(entry["player_id"])] = entry["token"]
+	var envelope = {
+		"save_version": ShipTypes.SAVE_VERSION,
+		"game_version": ShipTypes.GAME_VERSION,
+		"timestamp": int(Time.get_unix_time_from_system()),
+		"slot_name": "%s – Turn %d" % [game_code, _game.current_turn],
+		"mp_player_tokens": tokens,
+		"state": GameStateSerializer.serialize(_game),
+	}
+	DirAccess.make_dir_recursive_absolute("user://mp_saves")
+	var path = "user://mp_saves/%s.json" % game_code
+	var f = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_error("GameSession._save_mp_game: could not write %s" % path)
+		return
+	f.store_string(JSON.stringify(envelope, "\t"))
+	if DEBUG_SESSION:
+		print("[Session %s] saved to %s (turn %d)" % [game_code, path, _game.current_turn])
+
+
+## Restore a session from a save envelope (already version-checked by ServerMain).
+## Populates _game, _players (all disconnected), _slot_configs, and _max_players.
+## Returns true on success.
+func resume_from_save(envelope: Dictionary) -> bool:
+	var migrated = SaveMigrator.migrate(envelope)
+	if migrated.is_empty():
+		push_error("GameSession.resume_from_save: migration failed for %s" % game_code)
+		return false
+
+	var saved_state: Dictionary = migrated["state"]
+	var tokens: Dictionary = envelope.get("mp_player_tokens", {})
+
+	# Rebuild _players — all disconnected, marked for first-connect detection
+	_players.clear()
+	for pid_str in tokens:
+		var pid: int = int(pid_str)
+		if pid >= saved_state["players"].size():
+			continue
+		var p: Dictionary = saved_state["players"][pid]
+		if p.get("is_ai", false):
+			continue  # AI slots have no human peer
+		_players.append({
+			"peer_id": -1,
+			"player_id": pid,
+			"player_name": p.get("player_name", "Player %d" % (pid + 1)),
+			"token": tokens[pid_str],
+			"is_ai": false,
+			"disconnected": true,
+			"orders_submitted": false,
+			"ever_connected": false,  # Triggers game_started on first reconnect
+		})
+
+	_max_players = saved_state["players"].size()
+
+	# Rebuild slot configs from saved player list
+	_slot_configs.clear()
+	for p in saved_state["players"]:
+		if p.get("is_ai", false):
+			_slot_configs.append({"type": "ai", "tactic": p.get("ai_tactic", Player.AiTactic.BALANCED)})
+		else:
+			_slot_configs.append({"type": "human", "tactic": Player.AiTactic.NONE})
+
+	# Instantiate and restore the game world
+	var scene = load("res://scenes/main.tscn")
+	_game = scene.instantiate()
+	_game.player_count = _max_players
+	_game.server_mode = true
+	add_child(_game)
+	_game.game_over.connect(_on_game_over)
+	_game._start_game_from_state(saved_state)
+
+	state = SessionState.IN_PROGRESS
+	_resumed_from_save = true
+
+	# Start abandon timer immediately — players must reconnect within the window
+	_check_abandon()
+
+	print("GameSession %s: resumed from save (turn %d, %d human players)" % [
+		game_code, _game.current_turn, _players.size()])
+	return true

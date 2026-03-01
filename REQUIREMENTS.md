@@ -464,7 +464,7 @@
 
 ## Save / Load (FUT-01)
 
-> Single-player only (Phase 1). Multiplayer server-side saving is Phase 2. Full concept: `FUT-01-KONZEPT.md`
+> Phase 1: single-player. Phase 2: multiplayer server-side. Full concept: `FUT-01-KONZEPT.md`
 
 ### File Format & Versioning
 
@@ -493,12 +493,32 @@
 | SL-11 | A "Load Game" button on the setup screen shall open a load dialog; empty slots shall be disabled              | ✅ Done |
 | SL-12 | The ESC key shall close the save/load dialog without taking any action                                        | ✅ Done |
 
-### Restore Behaviour
+### Restore Behaviour (Single-Player)
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
 | SL-13 | Loading a save shall fully restore all game state: players, star systems, fleets, stations, shield lines, standing orders, system memory, and current turn/player | ✅ Done |
 | SL-14 | After loading, the player-transition screen shall appear for the restored current player, as if the turn were just starting | ✅ Done |
+
+### Multiplayer Server-Side Save (Phase 2)
+
+| ID    | Requirement                                                                                                   | Status |
+|-------|---------------------------------------------------------------------------------------------------------------|--------|
+| SL-15 | The server shall automatically save the full game state to `user://mp_saves/<game_code>.json` after each resolved turn | ✅ Done |
+| SL-16 | The server shall save the game state immediately before tearing down an abandoned session (abandon timeout) | ✅ Done |
+| SL-17 | Multiplayer save files shall include an `mp_player_tokens` field mapping player_id to session token, enabling authenticated session resumption | ✅ Done |
+| SL-18 | The client shall persist the session token and player_id for each game to `user://mp_tokens.json` when the game is joined, so sessions can later be resumed | ✅ Done |
+
+### Multiplayer Session Resumption (Phase 2)
+
+| ID    | Requirement                                                                                                   | Status |
+|-------|---------------------------------------------------------------------------------------------------------------|--------|
+| SL-19 | A client shall be able to request session resumption by sending `{"type": "load_game", "game_code": "ABCD"}` to the server | ✅ Done |
+| SL-20 | The server shall validate the save file, create a new `GameSession`, restore the game state via `SaveMigrator`, and reply with `{"type": "game_loaded", "game_code": "ABCD"}` | ✅ Done |
+| SL-21 | After receiving `game_loaded`, the client shall look up its saved token and send a `reconnect` message to authenticate and receive the current game state | ✅ Done |
+| SL-22 | The server shall send `game_started` (not `game_state_update`) for the first-ever reconnect to a resumed session, so the client lobby creates a `NetworkGameBackend` and transitions to the game UI | ✅ Done |
+| SL-23 | In a resumed session, all original human players shall be marked disconnected at startup; the server shall start the abandon timer immediately and cancel it when any player reconnects | ✅ Done |
+| SL-24 | The lobby shall expose a "Resume Saved Game" input (game code + button) on the connect panel for session resumption | ✅ Done |
 
 ---
 
@@ -506,7 +526,7 @@
 
 | ID     | Requirement                                                                                        | Status            |
 |--------|----------------------------------------------------------------------------------------------------|-------------------|
-| FUT-01 | Save and load game state. See SL-01 – SL-14 and `FUT-01-KONZEPT.md`                              | ✅ Done (Phase 1) |
+| FUT-01 | Save and load game state. See SL-01 – SL-24 and `FUT-01-KONZEPT.md`                              | ✅ Done |
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |

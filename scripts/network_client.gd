@@ -15,6 +15,7 @@ signal message_received(data: Dictionary)
 
 # Emitted for specific message types (convenience shortcuts for the UI)
 signal game_joined(player_id: int, token: String, game_code: String)
+signal game_loaded(game_code: String)
 signal lobby_state_updated(slots: Array, game_code: String)
 signal game_started()
 signal game_state_updated(state: Dictionary)
@@ -124,6 +125,10 @@ func send_start_game() -> void:
 	_send({"type": "start_game"})
 
 
+func send_load_game(game_code: String) -> void:
+	_send({"type": "load_game", "game_code": game_code.to_upper()})
+
+
 # ── Message dispatch ───────────────────────────────────────────────────────────
 
 func _dispatch(data: Dictionary) -> void:
@@ -135,6 +140,10 @@ func _dispatch(data: Dictionary) -> void:
 				print("[Net] game_joined as player_id=%d, code=%s" % [data.get("player_id", -1), data.get("game_code", "")])
 			_session_token = data.get("token", "")
 			game_joined.emit(data.get("player_id", -1), _session_token, data.get("game_code", ""))
+		"game_loaded":
+			if DEBUG_NET:
+				print("[Net] game_loaded code=%s" % data.get("game_code", ""))
+			game_loaded.emit(data.get("game_code", ""))
 		"lobby_state":
 			lobby_state_updated.emit(data.get("slots", []), data.get("game_code", ""))
 		"game_started":

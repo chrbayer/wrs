@@ -127,6 +127,8 @@ func _dispatch(peer_id: int, data: Dictionary) -> void:
 			_handle_join_game(peer_id, data)
 		"reconnect":
 			_handle_reconnect(peer_id, data)
+		"load_game":
+			_handle_load_game(peer_id, data)
 		_:
 			if _peer_map.has(peer_id):
 				var code = _peer_map[peer_id]["game_code"]
@@ -186,6 +188,59 @@ func _handle_join_game(peer_id: int, data: Dictionary) -> void:
 		"game_code": code,
 	})
 	print("Server: peer %d (%s) joined game %s as player %d" % [peer_id, player_name, code, player_id])
+
+
+## Load a previously saved multiplayer game from user://mp_saves/<code>.json.
+## Creates a new GameSession from the save and sends game_loaded to the requesting peer
+## so the client can immediately follow up with a reconnect message.
+func _handle_load_game(peer_id: int, data: Dictionary) -> void:
+	if _peer_map.has(peer_id):
+		send_to_peer(peer_id, {"type": "error", "message": "already in a game"})
+		return
+
+	var code: String = data.get("game_code", "").to_upper()
+	if code.length() != 4:
+		send_to_peer(peer_id, {"type": "error", "message": "invalid game code"})
+		return
+
+	if _sessions.has(code):
+		send_to_peer(peer_id, {"type": "error", "message": "game %s is already running" % code})
+		return
+
+	var path = "user://mp_saves/%s.json" % code
+	if not FileAccess.file_exists(path):
+		send_to_peer(peer_id, {"type": "error", "message": "no saved game with code %s" % code})
+		return
+
+	var f = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		send_to_peer(peer_id, {"type": "error", "message": "could not read save file"})
+		return
+
+	var envelope = JSON.parse_string(f.get_as_text())
+	if envelope == null:
+		send_to_peer(peer_id, {"type": "error", "message": "save file is corrupted"})
+		return
+
+	var sv: int = int(envelope.get("save_version", 0))
+	if sv > ShipTypes.SAVE_VERSION:
+		send_to_peer(peer_id, {"type": "error", "message": "save was created with a newer game version"})
+		return
+
+	var session = GameSession.new()
+	session.init(code, self, _abandon_timeout_sec)
+	add_child(session)
+	_sessions[code] = session
+	session.session_abandoned.connect(_on_session_abandoned.bind(code))
+
+	if not session.resume_from_save(envelope):
+		session.queue_free()
+		_sessions.erase(code)
+		send_to_peer(peer_id, {"type": "error", "message": "could not restore saved game"})
+		return
+
+	send_to_peer(peer_id, {"type": "game_loaded", "game_code": code})
+	print("Server: game %s loaded from save, peer %d may now reconnect" % [code, peer_id])
 
 
 func _handle_reconnect(peer_id: int, data: Dictionary) -> void:

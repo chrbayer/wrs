@@ -28,6 +28,8 @@ var _slots: Array = []   # [{slot, type, tactic, claimed, player_name?}]
 @onready var server_ip_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPInput
 @onready var player_name_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerNameInput
 @onready var game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
+@onready var load_game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/LoadRow/LoadGameCodeInput
+@onready var resume_game_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/LoadRow/ResumeGameBtn
 @onready var player_count_option: OptionButton = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerCountOption
 @onready var player_config_container: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerConfigContainer
 @onready var create_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/CreateGameBtn
@@ -60,6 +62,7 @@ func _ready() -> void:
 	server_ip_input.text = "127.0.0.1:%d" % 7777
 	create_btn.pressed.connect(_on_create_pressed)
 	join_btn.pressed.connect(_on_join_pressed)
+	resume_game_btn.pressed.connect(_on_resume_game_pressed)
 	back_btn.pressed.connect(_on_back_pressed)
 	start_game_btn.pressed.connect(_on_start_game_pressed)
 	waiting_back_btn.pressed.connect(_on_waiting_back_pressed)
@@ -220,9 +223,10 @@ func _on_disconnected() -> void:
 	_cleanup_client()
 
 
-func _on_game_joined(player_id: int, _token: String, game_code: String) -> void:
+func _on_game_joined(player_id: int, token: String, game_code: String) -> void:
 	_player_id = player_id
 	_game_code = game_code
+	_persist_mp_token(game_code, player_id, token)
 	waiting_code_label.text = "Game Code: %s" % game_code
 	start_game_btn.visible = (_player_id == 0)  # Only host sees Start button
 	waiting_status_label.text = ""
@@ -289,3 +293,87 @@ func _cleanup_client() -> void:
 	_player_id = -1
 	_game_code = ""
 	_slots.clear()
+
+
+# ── FUT-01 Phase 2: Resume saved multiplayer game ─────────────────────────────
+
+func _on_resume_game_pressed() -> void:
+	var code = load_game_code_input.text.strip_edges().to_upper()
+	if code.length() != 4:
+		connect_status_label.text = "Game code must be 4 letters."
+		return
+	_connect_and_load(code)
+
+
+## Connect to the server and send a load_game request for the given game code.
+func _connect_and_load(game_code: String) -> void:
+	connecting_label.text = "Connecting to server…"
+	_show_panel(LobbyState.CONNECTING)
+
+	_client = NetworkClient.new()
+	add_child(_client)
+	_client.connected_to_server.connect(_on_connected_for_load.bind(game_code))
+	_client.connection_failed.connect(_on_connection_failed)
+	_client.disconnected_from_server.connect(_on_disconnected)
+	_client.game_loaded.connect(_on_game_loaded)
+	_client.game_started.connect(_on_game_started)
+	_client.server_error.connect(_on_server_error)
+
+	var raw = server_ip_input.text.strip_edges()
+	var url = raw if raw.begins_with("ws") else "ws://%s" % raw
+	_client.connect_to_server(url)
+
+
+func _on_connected_for_load(game_code: String) -> void:
+	connecting_label.text = "Connected — loading game…"
+	_client.send_load_game(game_code)
+
+
+## Called when the server confirms the game was loaded from save.
+## Look up the saved token for this game and send a reconnect.
+func _on_game_loaded(game_code: String) -> void:
+	var token_data = _load_mp_token(game_code)
+	if token_data.is_empty():
+		_show_panel(LobbyState.CONNECT)
+		connect_status_label.text = "No saved credentials for game %s.\nYou must have participated in the original session." % game_code
+		_disconnect_client()
+		return
+	_player_id = token_data["player_id"]
+	_game_code = game_code
+	connecting_label.text = "Reconnecting to game %s…" % game_code
+	_client.send_reconnect(token_data["token"])
+	# Server will respond with game_started (first reconnect to resumed session)
+
+
+# ── Token persistence helpers ──────────────────────────────────────────────────
+
+const _TOKEN_FILE = "user://mp_tokens.json"
+
+
+## Save {game_code → {player_id, token}} to the local token file.
+func _persist_mp_token(game_code: String, player_id: int, token: String) -> void:
+	var all_tokens: Dictionary = _read_token_file()
+	all_tokens[game_code] = {"player_id": player_id, "token": token}
+	var f = FileAccess.open(_TOKEN_FILE, FileAccess.WRITE)
+	if f == null:
+		push_warning("MultiplayerLobby: could not write token file")
+		return
+	f.store_string(JSON.stringify(all_tokens))
+
+
+## Load the token entry for a game code. Returns {} if not found.
+func _load_mp_token(game_code: String) -> Dictionary:
+	var all_tokens = _read_token_file()
+	return all_tokens.get(game_code, {})
+
+
+func _read_token_file() -> Dictionary:
+	if not FileAccess.file_exists(_TOKEN_FILE):
+		return {}
+	var f = FileAccess.open(_TOKEN_FILE, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	if parsed is Dictionary:
+		return parsed
+	return {}
