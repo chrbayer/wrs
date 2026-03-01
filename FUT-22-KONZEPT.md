@@ -22,7 +22,7 @@
 | 2 | **Zugmodus** | Simultan — alle Spieler ziehen gleichzeitig |
 | 3 | **Single-Player-Pfad** | Getrennter Pfad für den Start; Architektur so gestaltet, dass lokaler Server später möglich |
 | 4 | **AI in Multiplayer** | Ja — AI läuft serverseitig, füllt freie Slots |
-| 5 | **Verbindungsabbruch** | AI übernimmt automatisch; Reconnect und AI-Rückgabe möglich |
+| 5 | **Verbindungsabbruch** | AI übernimmt automatisch; Reconnect und AI-Rückgabe möglich; Abandon-Timeout nach konfigurierbarer Zeit |
 | 6 | **Hosting** | Self-hosted primär (ein Spieler startet Server); Protokoll Cloud-kompatibel |
 
 ---
@@ -33,6 +33,8 @@ Godot läuft mit `--headless` als reiner Serverprozess ohne Fenster/Rendering.
 
 ```
 godot --headless --main-pack server.pck
+# Mit alternativen Parametern (z.B. für Tests):
+godot --headless --main-pack server.pck -- --port=8888 --abandon-timeout=60
 ```
 
 **Begründung:** Die Spiellogik ist komplex (Rebellion, Schildlinien, Stationen, Kampfauflösung mit vielen Parametern). Sie in zwei Sprachen zu halten wäre dauerhafter Wartungsaufwand. Mit Godot Headless laufen `combat.gd`, `ship_types.gd`, `universe_generator.gd` etc. identisch auf Server und Client — kein Code wird dupliziert.
@@ -68,6 +70,8 @@ Orders (Flotten,      ────►  Spiellogik: Produktion, Kampf, Rebellion,
 - Reconnectender Spieler authentifiziert sich mit seinem Session-Token
 - Server gibt den Slot zurück, AI wird deaktiviert
 - Spieler sieht aktuellen Spielstand
+
+**Abandon-Timeout:** Sobald *alle* menschlichen Spieler einer laufenden Session disconnected sind, startet ein Countdown (`ABANDON_TIMEOUT_SEC`, Standard 300 s). Die KI spielt währenddessen normal weiter, damit der Spielstand für einen Reconnect gültig bleibt. Meldet sich innerhalb des Fensters ein Spieler zurück, wird der Timer abgebrochen. Läuft er ab, wird die Session vollständig freigegeben. Der Timeout ist per CLI-Argument konfigurierbar: `--abandon-timeout=<Sekunden>`.
 
 ---
 
@@ -152,7 +156,7 @@ Server → Client:
 - Ein Spieler startet den Server (Knopf "Spiel hosten" im Menü oder separates Binary)
 - Andere verbinden sich per IP + Game-Code
 - Für LAN: IP im lokalen Netz, keine Port-Forwarding-Probleme
-- Für Internet: Host muss Port freigeben (z.B. 7777)
+- Für Internet: Host muss Port freigeben (Standard: 7777, konfigurierbar via `--port=<n>`)
 
 **Cloud-kompatibel:**
 - Protokoll ist identisch — ein Cloud-Server verhält sich wie ein Self-hosted Server
@@ -188,7 +192,7 @@ Bestehende Dateien bleiben **unverändert**: `combat.gd`, `ship_types.gd`, `univ
 | 5 | **AI-Integration auf Server** — `ai_controller.gd` serverseitig | `game_session.gd` (`_apply_ai_orders`) | ✅ Done |
 | 6 | **Runden-Auflösung** — Server ruft `_process_turn_end()` auf | `game_session.gd` (`_resolve_turn`) | ✅ Done |
 | 7 | **Kampfberichte verteilen** — korrekte Empfänger pro Report | `game_session.gd` (`_distribute_turn_results`) | ✅ Done |
-| 8 | **Disconnect & Reconnect** — AI-Übernahme, Token-Wiedereinstieg | `game_session.gd` | ✅ Done |
+| 8 | **Disconnect & Reconnect** — AI-Übernahme, Token-Wiedereinstieg, Abandon-Timeout | `game_session.gd`, `server_main.gd` | ✅ Done |
 | 9 | **`IGameBackend`-Abstraktion** — Single-Player weiterhin unverändert | `game_backend.gd`, `local_backend.gd`, `network_game_backend.gd` | ✅ Done |
 | 10 | **Lobby-UI im Client** — Erstellen/Beitreten, Wartescreen, Spielerliste | `multiplayer_lobby.gd`, `multiplayer_lobby.tscn` | ✅ Done |
 | 11 | **UI-Integration** — `main.gd` nutzt `NetworkGameBackend`; Szenenumschaltung | `main.gd` (Hauptmenü + Multiplayer-Button) | ✅ Done |

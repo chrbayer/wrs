@@ -9,10 +9,13 @@ extends Node
 ## Start with:  godot --headless -- --server
 ## Or for dev:  godot --headless res://scripts/server_main.gd
 
-const PORT: int = 7777
+const DEFAULT_PORT: int = 7777
+const DEFAULT_ABANDON_TIMEOUT_SEC: float = 300.0
 
 var _tcp_server: TCPServer = TCPServer.new()
 var _next_peer_id: int = 1
+var _port: int = DEFAULT_PORT
+var _abandon_timeout_sec: float = DEFAULT_ABANDON_TIMEOUT_SEC
 
 # peer_id -> WebSocketPeer
 var _peers: Dictionary = {}
@@ -26,12 +29,24 @@ var _peer_map: Dictionary = {}
 
 
 func _ready() -> void:
-	var err = _tcp_server.listen(PORT)
+	# Parse optional CLI arguments
+	var args = OS.get_cmdline_args()
+	for i in range(args.size()):
+		if args[i].begins_with("--port="):
+			_port = int(args[i].split("=")[1])
+		elif args[i] == "--port" and i + 1 < args.size():
+			_port = int(args[i + 1])
+		elif args[i].begins_with("--abandon-timeout="):
+			_abandon_timeout_sec = float(args[i].split("=")[1])
+		elif args[i] == "--abandon-timeout" and i + 1 < args.size():
+			_abandon_timeout_sec = float(args[i + 1])
+
+	var err = _tcp_server.listen(_port)
 	if err != OK:
-		push_error("Server: failed to listen on port %d (error %d)" % [PORT, err])
+		push_error("Server: failed to listen on port %d (error %d)" % [_port, err])
 		get_tree().quit(1)
 		return
-	print("Server: listening on port %d" % PORT)
+	print("Server: listening on port %d (abandon-timeout: %.0fs)" % [_port, _abandon_timeout_sec])
 
 
 func _process(_delta: float) -> void:
@@ -129,7 +144,7 @@ func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 
 	var code = _generate_game_code()
 	var session = GameSession.new()
-	session.init(code, self)
+	session.init(code, self, _abandon_timeout_sec)
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))

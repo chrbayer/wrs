@@ -386,34 +386,6 @@
 
 ---
 
-## Future Requirements (Not in Original Spec)
-
-| ID     | Requirement                                                                                        | Status            |
-|--------|----------------------------------------------------------------------------------------------------|-------------------|
-| FUT-01 | Save and load game state                                                                           | ❌ Not implemented |
-| FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
-| FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
-| FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
-| FUT-05 | Visual effects for fleet movement on the map                                                       | ❌ Not implemented |
-| FUT-06 | Game settings (combat balance, universe size, etc.)                                                | ❌ Not implemented |
-| FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
-| FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |
-| FUT-09 | Production rate upgrades                                                                           | ✅ Done |
-| FUT-10 | Defense batteries                                                                                  | ✅ Done |
-| FUT-12 | Bomber production damage on conquest and failed attacks                                            | ✅ Done |
-| FUT-13 | Production rate minimum 1                                                                          | ✅ Done |
-| FUT-14 | Mixed fleets (fighters + bombers)                                                                  | ✅ Done |
-| FUT-15 | Battery build time scales with level                                                               | ✅ Done |
-| FUT-16 | Fog of war memory with combat intel                                                                | ✅ Done |
-| FUT-17 | Fighter morale malus on long travel                                                                | ✅ Done |
-| FUT-18 | Rebellion mechanic (anti-snowball)                                                                 | ✅ Done |
-| FUT-19 | Defensive shield lines. See `FUT-19-20-PLANUNG.md`                                                 | ✅ Done |
-| FUT-20 | Space stations with graduated visibility. See `FUT-19-20-PLANUNG.md`                               | ✅ Done |
-| FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds                    | ✅ Done |
-| FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | ✅ Done |
-
----
-
 ## Multiplayer / Networking (FUT-22)
 
 > Architecture: Godot Headless server + Godot clients; WebSocket + JSON; authoritative server.
@@ -477,6 +449,8 @@
 | MP-27  | A disconnected player shall be replaced by a BALANCED AI immediately so the game can continue        | ✅ Done |
 | MP-28  | A reconnecting player shall authenticate with their session token and receive the current game state  | ✅ Done |
 | MP-29  | All connected players shall be notified of disconnect and reconnect events                            | ✅ Done |
+| MP-33  | If all human players are disconnected, the server shall keep the session alive for `ABANDON_TIMEOUT_SEC` seconds to allow reconnects, then tear it down automatically | ✅ Done |
+| MP-34  | The abandon timeout shall be configurable via the `--abandon-timeout=<seconds>` CLI argument (default: 300 s) | ✅ Done |
 
 ### Order Validation
 
@@ -485,6 +459,34 @@
 | MP-30  | The server shall reject orders that target systems not owned by the sending player                    | ✅ Done |
 | MP-31  | The server shall reject `send_fleet` orders with more ships than available (including queued orders)  | ✅ Done |
 | MP-32  | Rejected orders shall be reported to the client with a descriptive reason                             | ✅ Done |
+
+---
+
+## Future Requirements (Not in Original Spec)
+
+| ID     | Requirement                                                                                        | Status            |
+|--------|----------------------------------------------------------------------------------------------------|-------------------|
+| FUT-01 | Save and load game state                                                                           | ❌ Not implemented |
+| FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
+| FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
+| FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
+| FUT-05 | Visual effects for fleet movement on the map                                                       | ❌ Not implemented |
+| FUT-06 | Game settings (combat balance, universe size, etc.)                                                | ❌ Not implemented |
+| FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
+| FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |
+| FUT-09 | Production rate upgrades                                                                           | ✅ Done |
+| FUT-10 | Defense batteries                                                                                  | ✅ Done |
+| FUT-12 | Bomber production damage on conquest and failed attacks                                            | ✅ Done |
+| FUT-13 | Production rate minimum 1                                                                          | ✅ Done |
+| FUT-14 | Mixed fleets (fighters + bombers)                                                                  | ✅ Done |
+| FUT-15 | Battery build time scales with level                                                               | ✅ Done |
+| FUT-16 | Fog of war memory with combat intel                                                                | ✅ Done |
+| FUT-17 | Fighter morale malus on long travel                                                                | ✅ Done |
+| FUT-18 | Rebellion mechanic (anti-snowball)                                                                 | ✅ Done |
+| FUT-19 | Defensive shield lines. See `FUT-19-20-PLANUNG.md`                                                 | ✅ Done |
+| FUT-20 | Space stations with graduated visibility. See `FUT-19-20-PLANUNG.md`                               | ✅ Done |
+| FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds                    | ✅ Done |
+| FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | ✅ Done |
 
 ---
 
@@ -568,13 +570,14 @@
 | STATION_CLICK_RADIUS | 20 px | Click detection radius for stations |
 | STATION_DIAMOND_SIZE | 12 px | Visual size of station diamond shape |
 
-### Multiplayer / Networking (FUT-22) — server_main.gd / network_client.gd
+### Multiplayer / Networking (FUT-22) — server_main.gd / game_session.gd
 
 | Parameter | Value | Description |
 |-----------|-------|-------------|
-| SERVER_PORT | 7777 | Default WebSocket server port |
+| SERVER_PORT | 7777 (default) | WebSocket server port; configurable via `--port=<n>` |
 | GAME_CODE_LENGTH | 4 letters | Length of the human-readable join code (uppercase, no I/O) |
 | SESSION_TOKEN_BYTES | 16 bytes | Random session token for reconnect authentication (hex-encoded) |
+| ABANDON_TIMEOUT_SEC | 300 s (default) | Seconds to keep a session alive after all human players disconnect; configurable via `--abandon-timeout=<s>` |
 
 ---
 
@@ -602,3 +605,4 @@
 - **Update 2026-02-18:** Rebel status in UI (RB-17, UI-14b, UI-36): Rebel systems shown as "Rebel (+N/turn, -2/turn)" in status bar; hover adds reconquest cost hint. Normal neutral systems no longer show production rate. Fleet and standing order arrow labels now aligned beside the arrow based on angle (left/right/center depending on label side).
 - **Update 2026-02-18:** Rebel system production (FUT-18 extension): Rebel systems (`is_rebel = true`) now actively produce fighters each turn with a decaying rate (`production_rate - rebel_production_decay`, floor = `MIN_PRODUCTION_RATE`). `rebel_production_decay` increases by `REBELLION_PRODUCTION_DECAY` (2) per turn. Normal neutral systems remain non-productive. Reconquering a rebel system costs an additional -1 production point as war damage (total = -2 vs. -1 for normal neutral systems). Combat report shows actual total production loss. RB-07 updated; new requirements RB-12, RB-13, RB-14. New parameter: `REBELLION_PRODUCTION_DECAY` (2).
 - **Update 2026-02-27:** FUT-22 multiplayer fully implemented (all 11 steps). WebSocket server (`server_main.gd`), session management with simultaneous turns (`game_session.gd`), client proxy (`network_client.gd`), IGameBackend abstraction (`game_backend.gd`, `local_backend.gd`, `network_game_backend.gd`), server-side FoW filtering, order validation, AI integration, disconnect/reconnect handling, Lobby UI (`multiplayer_lobby.tscn`), and full UI integration in `main.gd` (Multiplayer button, universe init from server state, incremental state updates, waiting indicator, combat reports from server). Single-player unchanged. 32 detailed requirements MP-01 to MP-32. New parameters: SERVER_PORT (7777), GAME_CODE_LENGTH (4), SESSION_TOKEN_BYTES (16).
+- **Update 2026-03-01:** Session abandon timeout (MP-33, MP-34): if all human players disconnect during an active game, the server keeps the session alive for `ABANDON_TIMEOUT_SEC` seconds (default 300 s, configurable via `--abandon-timeout=<s>` CLI argument). AI continues playing normally during the wait. On reconnect the timer is cancelled; on expiry the session is freed. Server port now also configurable via `--port=<n>` (default 7777). New parameters: ABANDON_TIMEOUT_SEC (300 s), SERVER_PORT updated to default 7777. Multiplayer section moved before Future Requirements section.

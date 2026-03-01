@@ -8,9 +8,6 @@ class_name GameSession
 
 const DEBUG_SESSION = false  # Set true for verbose multiplayer debug output
 
-## Seconds after all human players disconnect before the session is torn down.
-const ABANDON_TIMEOUT_SEC: float = 300.0
-
 ## Emitted when the abandon timer expires. ServerMain listens and frees the session.
 signal session_abandoned()
 
@@ -37,13 +34,16 @@ var _max_players: int = 4
 # Slot configuration: Array[{type: "human"|"ai", tactic: int}], index = player_id
 var _slot_configs: Array = []
 
+# Configurable timeout (seconds) until an all-disconnected session is torn down.
+var _abandon_timeout_sec: float = 300.0
 # Abandon timer: seconds remaining until session_abandoned fires. -1 = not running.
 var _abandon_timer: float = -1.0
 
 
-func init(code: String, server: Node) -> void:
+func init(code: String, server: Node, abandon_timeout_sec: float = 300.0) -> void:
 	game_code = code
 	_server = server
+	_abandon_timeout_sec = abandon_timeout_sec
 
 
 func _process(delta: float) -> void:
@@ -604,5 +604,5 @@ func _check_abandon() -> void:
 		return  # already counting down
 	var any_connected = _players.any(func(e): return not e["is_ai"] and not e["disconnected"])
 	if not any_connected:
-		_abandon_timer = ABANDON_TIMEOUT_SEC
-		print("GameSession %s: all players disconnected, abandon timer started (%.0fs)" % [game_code, ABANDON_TIMEOUT_SEC])
+		_abandon_timer = _abandon_timeout_sec
+		print("GameSession %s: all players disconnected, abandon timer started (%.0fs)" % [game_code, _abandon_timeout_sec])
