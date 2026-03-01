@@ -6,6 +6,8 @@ class_name NetworkClient
 ## Handles connecting, sending orders, and receiving state updates.
 ## Emits signals so the UI (main.gd / lobby) can react to server messages.
 
+const DEBUG_NET = false  # Set true for verbose WebSocket debug output
+
 signal connected_to_server()
 signal connection_failed()
 signal disconnected_from_server()
@@ -38,10 +40,14 @@ func _process(_delta: float) -> void:
 			if not _connected:
 				_connected = true
 				_connecting = false
+				if DEBUG_NET:
+					print("[Net] Connected to server")
 				connected_to_server.emit()
 			while _peer.get_available_packet_count() > 0:
 				var packet = _peer.get_packet()
 				var text = packet.get_string_from_utf8()
+				if DEBUG_NET:
+					print("[Net] << %s" % text.left(200))
 				var data = JSON.parse_string(text)
 				if data != null:
 					_dispatch(data)
@@ -51,10 +57,14 @@ func _process(_delta: float) -> void:
 			if _connected:
 				_connected = false
 				_connecting = false
+				if DEBUG_NET:
+					print("[Net] Disconnected from server")
 				disconnected_from_server.emit()
 			elif _connecting:
 				# Never reached STATE_OPEN — connection was refused or timed out
 				_connecting = false
+				if DEBUG_NET:
+					print("[Net] Connection failed")
 				connection_failed.emit()
 
 
@@ -121,15 +131,27 @@ func _dispatch(data: Dictionary) -> void:
 	var msg_type: String = data.get("type", "")
 	match msg_type:
 		"game_joined":
+			if DEBUG_NET:
+				print("[Net] game_joined as player_id=%d, code=%s" % [data.get("player_id", -1), data.get("game_code", "")])
 			_session_token = data.get("token", "")
 			game_joined.emit(data.get("player_id", -1), _session_token, data.get("game_code", ""))
 		"lobby_state":
 			lobby_state_updated.emit(data.get("slots", []), data.get("game_code", ""))
 		"game_started":
+			if DEBUG_NET:
+				print("[Net] game_started received (has embedded state: %s)" % (not data.get("state", {}).is_empty()))
 			game_started.emit()
+			# Initial game state is embedded in game_started to guarantee atomic delivery
+			var initial_state: Dictionary = data.get("state", {})
+			if not initial_state.is_empty():
+				game_state_updated.emit(initial_state)
 		"game_state_update":
+			if DEBUG_NET:
+				print("[Net] game_state_update received")
 			game_state_updated.emit(data.get("state", {}))
 		"turn_resolved":
+			if DEBUG_NET:
+				print("[Net] turn_resolved received")
 			# Server sends state + combat reports together after turn resolution
 			var state = data.get("state", {})
 			if not state.is_empty():
@@ -142,8 +164,12 @@ func _dispatch(data: Dictionary) -> void:
 		"waiting_for_players":
 			waiting_for_players.emit(data.get("ready", []), data.get("missing", []))
 		"game_over":
+			if DEBUG_NET:
+				print("[Net] game_over winner_id=%d" % data.get("winner_id", -1))
 			game_over.emit(data.get("winner_id", -1))
 		"error":
+			if DEBUG_NET:
+				print("[Net] server error: %s" % data.get("message", ""))
 			server_error.emit(data.get("message", "unknown error"))
 
 
@@ -154,4 +180,6 @@ func _send(data: Dictionary) -> void:
 		push_warning("NetworkClient: tried to send while not connected")
 		return
 	var json = JSON.stringify(data)
+	if DEBUG_NET:
+		print("[Net] >> %s" % json.left(200))
 	_peer.send_text(json)

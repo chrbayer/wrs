@@ -6,6 +6,8 @@ class_name GameSession
 ## Manages the player list, turn state, order collection, and round resolution.
 ## The session is owned by ServerMain and lives as a child node.
 
+const DEBUG_SESSION = false  # Set true for verbose multiplayer debug output
+
 enum SessionState { LOBBY, IN_PROGRESS, FINISHED }
 
 var game_code: String = ""
@@ -78,22 +80,28 @@ func join_player(peer_id: int, player_name: String) -> Dictionary:
 			break
 	if target_slot == -1:
 		return {"error": "no open slots"}
+	# Ensure unique player name
+	var unique_name = _unique_player_name(player_name)
 	var token = _generate_token()
 	_players.append({
 		"peer_id": peer_id,
 		"player_id": target_slot,
-		"player_name": player_name,
+		"player_name": unique_name,
 		"token": token,
 		"is_ai": false,
 		"disconnected": false,
 		"orders_submitted": false,
 	})
+	if DEBUG_SESSION:
+		print("[Session %s] Player %d joined as '%s'" % [game_code, target_slot, unique_name])
 	_broadcast_lobby_state()
 	return {"player_id": target_slot, "token": token}
 
 
 ## Handle peer disconnect: free slot in lobby, AI takeover in-game.
 func on_player_disconnected(player_id: int) -> void:
+	if DEBUG_SESSION:
+		print("[Session %s] Player %d disconnected (state=%s)" % [game_code, player_id, SessionState.keys()[state]])
 	if state == SessionState.LOBBY:
 		# In the lobby: free the slot so another player can join
 		_players = _players.filter(func(e): return e["player_id"] != player_id)
@@ -178,14 +186,19 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	_game._start_game(player_configs)
 
 	state = SessionState.IN_PROGRESS
-	_broadcast({"type": "game_started", "game_code": game_code})
 
-	# Send initial state to all human players
+	# Send per-player game_started with embedded initial state (single message, no race condition)
 	for entry in _players:
-		if not entry["is_ai"]:
+		if not entry["is_ai"] and not entry["disconnected"]:
 			var state_data = GameStateSerializer.serialize_for_player(_game, entry["player_id"])
-			_send_to_player(entry["player_id"], {"type": "game_state_update", "state": state_data})
+			_send_to_player(entry["player_id"], {
+				"type": "game_started",
+				"game_code": game_code,
+				"state": state_data,
+			})
 
+	if DEBUG_SESSION:
+		print("[Session %s] started with %d players, state sent per-player" % [game_code, player_configs.size()])
 	print("GameSession %s: started with %d players" % [game_code, player_configs.size()])
 
 
@@ -267,6 +280,11 @@ func _resolve_turn() -> void:
 	if not _game.game_ended:
 		_distribute_turn_results()
 
+	if DEBUG_SESSION:
+		print("[Session %s] Turn %d resolved, distributing results to %d players" % [
+			game_code, _game.current_turn - 1,
+			_players.filter(func(e): return not e["disconnected"] and not e["is_ai"]).size()
+		])
 	print("GameSession %s: turn %d resolved" % [game_code, _game.current_turn - 1])
 
 
@@ -531,3 +549,16 @@ func _generate_token() -> String:
 	for i in range(16):
 		bytes.append(randi() % 256)
 	return bytes.hex_encode()
+
+
+## Returns player_name unchanged if unique, otherwise appends " 2", " 3", … until unique.
+func _unique_player_name(base_name: String) -> String:
+	var existing: Array = []
+	for e in _players:
+		existing.append(e["player_name"])
+	if not (base_name in existing):
+		return base_name
+	var suffix = 2
+	while ("%s %d" % [base_name, suffix]) in existing:
+		suffix += 1
+	return "%s %d" % [base_name, suffix]
