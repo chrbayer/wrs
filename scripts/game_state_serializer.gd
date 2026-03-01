@@ -18,7 +18,7 @@ static func serialize(game: Node) -> Dictionary:
 		"next_station_id": game.next_station_id,
 		"players": _serialize_players(game.players),
 		"systems": _serialize_systems(game.systems),
-		"fleets": _serialize_fleets(game.fleets),
+		"fleets": _serialize_fleets(game.fleets_in_transit),
 		"stations": _serialize_stations(game.stations),
 		"shield_lines": game.shield_lines.duplicate(true),
 		"shield_activations": game.shield_activations.duplicate(true),
@@ -88,7 +88,7 @@ static func serialize_for_player(game: Node, player_id: int) -> Dictionary:
 
 	# Fleets: own fleets always visible; enemy fleets only if near a visible system
 	var fleets_out: Array = []
-	for f in game.fleets:
+	for f in game.fleets_in_transit:
 		if f.owner_id == player_id:
 			fleets_out.append(f.to_dict())
 		elif visible_ids.has(f.target_system_id) or visible_ids.has(f.source_system_id):
@@ -182,9 +182,9 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 			systems_by_id[sid].apply_dict(sd)
 
 	# Fleets
-	game.fleets.clear()
+	game.fleets_in_transit.clear()
 	for fd in data["fleets"]:
-		game.fleets.append(Fleet.from_dict(fd))
+		game.fleets_in_transit.append(Fleet.from_dict(fd))
 
 	# Stations (logic fields only — "node" field preserved from existing list)
 	var existing_nodes: Dictionary = {}

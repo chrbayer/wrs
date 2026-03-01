@@ -242,12 +242,13 @@ func _on_game_started() -> void:
 
 
 func _on_server_error(message: String) -> void:
-	if _state == LobbyState.CONNECTING:
+	if _state == LobbyState.WAITING:
+		waiting_status_label.text = "Server: %s" % message
+	else:
+		# CONNECTING or CONNECT — always show in the connect panel
 		_show_panel(LobbyState.CONNECT)
 		connect_status_label.text = "Error: %s" % message
-		_cleanup_client()
-	else:
-		waiting_status_label.text = "Server: %s" % message
+		_disconnect_client()
 
 
 # ── UI helpers ─────────────────────────────────────────────────────────────────
