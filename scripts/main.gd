@@ -1360,6 +1360,8 @@ func _position_action_panel() -> void:
 func _on_produce_fighters_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
+		if _network_backend != null:
+			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.FIGHTERS)
 		_show_owned_system_info(selected_system)
 		action_panel.visible = false
 
@@ -1367,6 +1369,8 @@ func _on_produce_fighters_pressed() -> void:
 func _on_produce_bombers_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.BOMBERS)
+		if _network_backend != null:
+			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.BOMBERS)
 		_show_owned_system_info(selected_system)
 		action_panel.visible = false
 
@@ -1374,6 +1378,8 @@ func _on_produce_bombers_pressed() -> void:
 func _on_upgrade_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.UPGRADE)
+		if _network_backend != null:
+			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.UPGRADE)
 		_show_owned_system_info(selected_system)
 		action_panel.visible = false
 
@@ -1381,6 +1387,8 @@ func _on_upgrade_pressed() -> void:
 func _on_build_battery_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.BATTERY_BUILD)
+		if _network_backend != null:
+			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.BATTERY_BUILD)
 		_show_owned_system_info(selected_system)
 		action_panel.visible = false
 
@@ -2044,6 +2052,10 @@ func _on_send_all_confirmed() -> void:
 		src["fighter_count"] = max(0, src["fighter_count"] - available_f)
 		src["bomber_count"] = max(0, src["bomber_count"] - available_b)
 
+	# Multiplayer: send as a single order (server creates one fleet)
+	if _network_backend != null:
+		_network_backend.send_fleet(_get_send_source_id(), _get_send_target_id(), available_f, available_b)
+
 	send_panel.visible = false
 	show_fleet_arrow = false
 	queue_redraw()
@@ -2105,6 +2117,11 @@ func _on_send_confirmed() -> void:
 		src["fighter_count"] = max(0, src["fighter_count"] - fighters)
 		src["bomber_count"] = max(0, src["bomber_count"] - bombers)
 	fleets_in_transit.append(fleet)
+
+	# Multiplayer: notify server. Local state is optimistic and will be
+	# reconciled when the server sends back the post-turn state.
+	if _network_backend != null:
+		_network_backend.send_fleet(source_id, target_id, fighters, bombers)
 
 	# Update UI
 	send_panel.visible = false
