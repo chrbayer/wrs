@@ -5398,7 +5398,9 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 
 ## Update an already-initialized game with a new server state snapshot.
 func _apply_network_state(state: Dictionary) -> void:
-	# Update system game-logic state (nodes already exist)
+	# Update system game-logic state; create nodes for newly-visible systems.
+	# In multiplayer the server sends only FoW-visible systems, so new systems
+	# can appear in later updates when the player's scan range expands.
 	var systems_by_id: Dictionary = {}
 	for sys in systems:
 		systems_by_id[sys.system_id] = sys
@@ -5406,6 +5408,20 @@ func _apply_network_state(state: Dictionary) -> void:
 		var sid: int = sd["system_id"]
 		if systems_by_id.has(sid):
 			systems_by_id[sid].apply_dict(sd)
+		else:
+			# Newly visible system — create a StarSystem node for it
+			var node = star_system_scene.instantiate() as StarSystem
+			node.system_id = sid
+			node.system_name = sd["system_name"]
+			node.production_rate = sd["production_rate"]
+			systems_container.add_child(node)
+			node.global_position = Vector2(sd["position_x"], sd["position_y"])
+			node.apply_dict(sd)
+			node.system_clicked.connect(_on_system_clicked)
+			node.system_double_clicked.connect(_on_system_double_clicked)
+			node.system_hover_started.connect(_on_system_hover_started)
+			node.system_hover_ended.connect(_on_system_hover_ended)
+			systems.append(node)
 
 	# Rebuild fleet list
 	fleets_in_transit.clear()
