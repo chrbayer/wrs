@@ -1639,8 +1639,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				queue_redraw()
 
 	# Order arrow click/double-click detection
+	# Skip when in target-selection phase (phase 1): the click targets a system, not an arrow.
+	# Source-side detection (phase 0) is fine because each source uniquely identifies one order.
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		if game_started and not game_ended and not transition_screen.visible and not order_config_panel.visible and not send_panel.visible:
+		if game_started and not game_ended and not transition_screen.visible and not order_config_panel.visible and not send_panel.visible and not (order_mode and order_mode_phase == 1):
 			var mouse_pos = get_global_mouse_position()
 			var order_idx = _get_order_at_position(mouse_pos)
 			if order_idx >= 0:
@@ -4914,7 +4916,6 @@ func _create_order_fleet_waves(player_id: int, send_f: int, send_b: int, source_
 func _draw_standing_order_arrows() -> void:
 	if not standing_orders.has(current_player):
 		return
-	var player_color = players[current_player].color
 
 	for i in range(standing_orders[current_player].size()):
 		var order = standing_orders[current_player][i]
@@ -4931,16 +4932,20 @@ func _draw_standing_order_arrows() -> void:
 		var is_sel: bool = (i == selected_order_idx)
 		var is_hov: bool = (i == hovered_order_idx)
 
-		# Arrow styling (like fleet arrows)
-		var alpha: float = FLEET_ARROW_ALPHA
-		var width: float = FLEET_ARROW_WIDTH
+		# Color by travel distance (same as normal send-fleet arrows)
+		var travel_turns = Fleet.calculate_travel_time(total_dist, 1, 0)
+		var color_index = clampi(travel_turns - 1, 0, ARROW_COLORS.size() - 1)
+		var base_color = ARROW_COLORS[color_index]
+
+		# Width and alpha by selection state (same base as normal arrows)
+		var alpha: float = 0.7
+		var width: float = ARROW_WIDTH
 		if is_sel:
-			alpha = 0.9
-			width = 3.0
+			alpha = 0.95
+			width = ARROW_WIDTH + 1.0
 		elif is_hov:
-			alpha = 0.75
-			width = 2.5
-		var arrow_color = Color(player_color.r, player_color.g, player_color.b, alpha)
+			alpha = 0.85
+		var arrow_color = Color(base_color.r, base_color.g, base_color.b, alpha)
 
 		# Shorten arrow end to not overlap with target
 		var target_radius: float = STATION_DIAMOND_SIZE + 5
@@ -4951,10 +4956,10 @@ func _draw_standing_order_arrows() -> void:
 		# Draw line
 		draw_line(source_pos, arrow_end, arrow_color, width)
 
-		# Draw arrow head (same style as fleet arrows)
-		var head_base = arrow_end - direction * FLEET_ARROW_HEAD_SIZE
-		var head_left = head_base + perpendicular * FLEET_ARROW_HEAD_SIZE * 0.5
-		var head_right = head_base - perpendicular * FLEET_ARROW_HEAD_SIZE * 0.5
+		# Draw arrow head (same size as normal send-fleet arrows)
+		var head_base = arrow_end - direction * ARROW_HEAD_SIZE
+		var head_left = head_base + perpendicular * ARROW_HEAD_SIZE * 0.5
+		var head_right = head_base - perpendicular * ARROW_HEAD_SIZE * 0.5
 		draw_colored_polygon(PackedVector2Array([arrow_end, head_left, head_right]), arrow_color)
 
 		# Glow effect for selected order
@@ -4967,9 +4972,9 @@ func _draw_standing_order_arrows() -> void:
 				draw_line(source_pos, arrow_end, gc, gw)
 			# Glow on arrow head
 			var glow_head_color = Color(glow_color.r, glow_color.g, glow_color.b, 0.2)
-			var glow_head_base = arrow_end - direction * (FLEET_ARROW_HEAD_SIZE + 3)
-			var glow_head_left = glow_head_base + perpendicular * (FLEET_ARROW_HEAD_SIZE * 0.5 + 3)
-			var glow_head_right = glow_head_base - perpendicular * (FLEET_ARROW_HEAD_SIZE * 0.5 + 3)
+			var glow_head_base = arrow_end - direction * (ARROW_HEAD_SIZE + 3)
+			var glow_head_left = glow_head_base + perpendicular * (ARROW_HEAD_SIZE * 0.5 + 3)
+			var glow_head_right = glow_head_base - perpendicular * (ARROW_HEAD_SIZE * 0.5 + 3)
 			draw_colored_polygon(PackedVector2Array([arrow_end, glow_head_left, glow_head_right]), glow_head_color)
 
 		# Label beside the arrow: only show garrison types that are set
@@ -4982,7 +4987,7 @@ func _draw_standing_order_arrows() -> void:
 			label_parts.append("B:%d" % bg)
 		if label_parts.size() > 0:
 			var label_text = " ".join(label_parts)
-			var label_color = Color(player_color.r, player_color.g, player_color.b, 0.95)
+			var label_color = Color(base_color.r, base_color.g, base_color.b, 0.95)
 			var mid_pos = source_pos.lerp(arrow_end, 0.5)
 			var label_pos = _find_label_position(mid_pos, perpendicular, 16.0)
 			var text_w = ThemeDB.fallback_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
