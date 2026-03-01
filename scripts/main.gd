@@ -5297,6 +5297,7 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 	_network_backend.game_over.connect(_on_network_game_over)
 
 	var initial_state = _network_backend.get_game_state()
+	print("[MP] _start_multiplayer_game player=%d state_empty=%s" % [player_id, initial_state.is_empty()])
 	if not initial_state.is_empty():
 		_init_universe_from_state(initial_state, player_id)
 	# If state not yet available, _on_network_state_updated will handle it
@@ -5305,6 +5306,7 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 ## Create a full game universe from a server-sent state snapshot.
 ## Called once at game start; subsequent updates use _apply_network_state().
 func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
+	print("[MP] _init_universe_from_state player=%d systems=%d" % [player_id, state.get("systems", []).size()])
 	# Clear any previous game
 	for system in systems:
 		system.queue_free()
@@ -5359,6 +5361,11 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	transition_screen.visible = false
 	end_turn_button.disabled = false
 	end_turn_button.text = "End Turn"
+	var vp = get_viewport().get_visible_rect()
+	print("[MP] viewport=%s" % vp)
+	for s in systems:
+		print("[MP] system %d pos=%s owner=%d" % [s.system_id, s.global_position, s.owner_id])
+	print("[MP] _init_universe_from_state complete: %d systems built" % systems.size())
 	_update_ui()
 	queue_redraw()
 
@@ -5408,6 +5415,7 @@ func _apply_network_state(state: Dictionary) -> void:
 ## Called when the server sends a new game state (initial or after turn resolution).
 func _on_network_state_updated() -> void:
 	var state = _network_backend.get_game_state()
+	print("[MP] _on_network_state_updated game_started=%s state_empty=%s" % [game_started, state.is_empty()])
 	if state.is_empty():
 		return
 
