@@ -13,7 +13,7 @@ signal message_received(data: Dictionary)
 
 # Emitted for specific message types (convenience shortcuts for the UI)
 signal game_joined(player_id: int, token: String, game_code: String)
-signal lobby_state_updated(players: Array, game_code: String)
+signal lobby_state_updated(slots: Array, game_code: String)
 signal game_started()
 signal game_state_updated(state: Dictionary)
 signal combat_reports_received(reports: Array)
@@ -124,7 +124,7 @@ func _dispatch(data: Dictionary) -> void:
 			_session_token = data.get("token", "")
 			game_joined.emit(data.get("player_id", -1), _session_token, data.get("game_code", ""))
 		"lobby_state":
-			lobby_state_updated.emit(data.get("players", []), data.get("game_code", ""))
+			lobby_state_updated.emit(data.get("slots", []), data.get("game_code", ""))
 		"game_started":
 			game_started.emit()
 		"game_state_update":

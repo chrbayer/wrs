@@ -26,8 +26,8 @@ var _server: Node = null
 # Maximum players (set from create_game settings)
 var _max_players: int = 4
 
-# AI tactic to use for each slot (set from lobby settings)
-var _ai_tactics: Array = []
+# Slot configuration: Array[{type: "human"|"ai", tactic: int}], index = player_id
+var _slot_configs: Array = []
 
 
 func init(code: String, server: Node) -> void:
@@ -40,6 +40,15 @@ func init(code: String, server: Node) -> void:
 ## Add the host player (player_id = 0). Returns session token.
 func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictionary) -> String:
 	_max_players = settings.get("max_players", 4)
+	var slots_raw = settings.get("slots", [])
+	_slot_configs = []
+	for i in range(_max_players):
+		if i < slots_raw.size():
+			_slot_configs.append(slots_raw[i])
+		else:
+			_slot_configs.append({"type": "human", "tactic": Player.AiTactic.BALANCED})
+	# Slot 0 is always the host (human)
+	_slot_configs[0] = {"type": "human", "tactic": Player.AiTactic.NONE}
 	var token = _generate_token()
 	_players.append({
 		"peer_id": peer_id,
@@ -58,14 +67,21 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 func join_player(peer_id: int, player_name: String) -> Dictionary:
 	if state != SessionState.LOBBY:
 		return {"error": "game already started"}
-	if _players.size() >= _max_players:
-		return {"error": "game is full"}
-
-	var player_id = _players.size()
+	# Find the next unclaimed human slot (slot 0 is always host)
+	var claimed: Dictionary = {}
+	for e in _players:
+		claimed[e["player_id"]] = true
+	var target_slot = -1
+	for i in range(1, _slot_configs.size()):
+		if _slot_configs[i]["type"] == "human" and not claimed.has(i):
+			target_slot = i
+			break
+	if target_slot == -1:
+		return {"error": "no open slots"}
 	var token = _generate_token()
 	_players.append({
 		"peer_id": peer_id,
-		"player_id": player_id,
+		"player_id": target_slot,
 		"player_name": player_name,
 		"token": token,
 		"is_ai": false,
@@ -73,11 +89,16 @@ func join_player(peer_id: int, player_name: String) -> Dictionary:
 		"orders_submitted": false,
 	})
 	_broadcast_lobby_state()
-	return {"player_id": player_id, "token": token}
+	return {"player_id": target_slot, "token": token}
 
 
-## Handle peer disconnect: mark disconnected, AI takeover if game running.
+## Handle peer disconnect: free slot in lobby, AI takeover in-game.
 func on_player_disconnected(player_id: int) -> void:
+	if state == SessionState.LOBBY:
+		# In the lobby: free the slot so another player can join
+		_players = _players.filter(func(e): return e["player_id"] != player_id)
+		_broadcast_lobby_state()
+		return
 	var entry = _find_player(player_id)
 	if entry == null:
 		return
@@ -133,18 +154,18 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	if state != SessionState.LOBBY:
 		return
 
-	# Build player configs: human players first, then fill with AI
+	# Build player configs from slot configuration
 	var player_configs: Array = []
-	for entry in _players:
-		player_configs.append({
-			"is_ai": entry["is_ai"],
-			"tactic": Player.AiTactic.NONE,
-		})
-	# Fill remaining slots with AI using tactics from settings (default: BALANCED)
-	while player_configs.size() < _max_players:
-		var slot_idx = player_configs.size()
-		var tactic = _ai_tactics[slot_idx] if slot_idx < _ai_tactics.size() else Player.AiTactic.BALANCED
-		player_configs.append({"is_ai": true, "tactic": tactic})
+	for i in range(_max_players):
+		if i < _slot_configs.size() and _slot_configs[i]["type"] == "ai":
+			player_configs.append({"is_ai": true, "tactic": _slot_configs[i].get("tactic", Player.AiTactic.BALANCED)})
+		else:
+			var entry = _find_player(i)
+			if entry != null:
+				player_configs.append({"is_ai": false, "tactic": Player.AiTactic.NONE})
+			else:
+				# Unoccupied human slot → balanced AI
+				player_configs.append({"is_ai": true, "tactic": Player.AiTactic.BALANCED})
 
 	# Instantiate main.tscn headlessly
 	var scene = load("res://scenes/main.tscn")
@@ -448,14 +469,20 @@ func _send_to_player(player_id: int, data: Dictionary) -> void:
 
 
 func _broadcast_lobby_state() -> void:
-	var player_list: Array = []
-	for entry in _players:
-		player_list.append({
-			"player_id": entry["player_id"],
-			"player_name": entry["player_name"],
-			"is_ai": entry["is_ai"],
-		})
-	_broadcast({"type": "lobby_state", "players": player_list, "game_code": game_code})
+	var claimed: Dictionary = {}
+	for e in _players:
+		claimed[e["player_id"]] = {"player_name": e["player_name"]}
+	var slots_out: Array = []
+	for i in range(_slot_configs.size()):
+		var cfg = _slot_configs[i]
+		var slot = {"slot": i, "type": cfg["type"], "tactic": cfg.get("tactic", 0)}
+		if claimed.has(i):
+			slot["player_name"] = claimed[i]["player_name"]
+			slot["claimed"] = true
+		else:
+			slot["claimed"] = false
+		slots_out.append(slot)
+	_broadcast({"type": "lobby_state", "slots": slots_out, "game_code": game_code})
 
 
 # ── Utilities ──────────────────────────────────────────────────────────────────

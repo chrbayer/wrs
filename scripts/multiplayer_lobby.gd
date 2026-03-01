@@ -16,7 +16,7 @@ var _client: NetworkClient = null
 var _player_id: int = -1
 var _game_code: String = ""
 var _is_host: bool = false
-var _players: Array = []   # [{player_id, player_name, is_ai}]
+var _slots: Array = []   # [{slot, type, tactic, claimed, player_name?}]
 
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
@@ -28,6 +28,8 @@ var _players: Array = []   # [{player_id, player_name, is_ai}]
 @onready var server_ip_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPInput
 @onready var player_name_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerNameInput
 @onready var game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
+@onready var player_count_option: OptionButton = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerCountOption
+@onready var player_config_container: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerConfigContainer
 @onready var create_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/CreateGameBtn
 @onready var join_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/JoinGameBtn
 @onready var back_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/BackBtn
@@ -41,6 +43,17 @@ var _players: Array = []   # [{player_id, player_name, is_ai}]
 
 @onready var connecting_label: Label = $Background/Center/Panel/MarginContainer/VBox/ConnectingPanel/ConnectingLabel
 
+# Tactic name lookup for display
+const TACTIC_NAMES: Dictionary = {
+	Player.AiTactic.NONE: "None",
+	Player.AiTactic.RANDOM: "Random",
+	Player.AiTactic.RUSH: "Rush",
+	Player.AiTactic.FORTRESS: "Fortress",
+	Player.AiTactic.ECONOMY: "Economy",
+	Player.AiTactic.BOMBER: "Bomber",
+	Player.AiTactic.BALANCED: "Balanced",
+}
+
 
 func _ready() -> void:
 	_show_panel(LobbyState.CONNECT)
@@ -50,6 +63,14 @@ func _ready() -> void:
 	back_btn.pressed.connect(_on_back_pressed)
 	start_game_btn.pressed.connect(_on_start_game_pressed)
 	waiting_back_btn.pressed.connect(_on_waiting_back_pressed)
+
+	# Populate player-count dropdown
+	player_count_option.clear()
+	for n in [2, 3, 4]:
+		player_count_option.add_item("%d Players" % n, n)
+	player_count_option.select(0)  # Default: 2 players
+	player_count_option.item_selected.connect(func(_i): _rebuild_slot_config_rows(_get_selected_player_count()))
+	_rebuild_slot_config_rows(2)
 
 
 # ── Panel switching ────────────────────────────────────────────────────────────
@@ -61,13 +82,72 @@ func _show_panel(new_state: LobbyState) -> void:
 	connecting_panel.visible = (new_state == LobbyState.CONNECTING)
 
 
+# ── Slot config UI ─────────────────────────────────────────────────────────────
+
+func _get_selected_player_count() -> int:
+	return player_count_option.get_item_id(player_count_option.selected)
+
+
+func _rebuild_slot_config_rows(count: int) -> void:
+	# Remove old rows
+	for child in player_config_container.get_children():
+		child.queue_free()
+
+	# One row per non-host slot (slots 1..count-1)
+	for i in range(1, count):
+		var row = HBoxContainer.new()
+		row.name = "SlotRow%d" % i
+		row.theme_override_constants = {"separation": 8}
+
+		var label = Label.new()
+		label.text = "Slot %d:" % (i + 1)
+		label.custom_minimum_size = Vector2(60, 0)
+		label.theme_override_font_sizes = {"font_size": 20}
+		row.add_child(label)
+
+		var type_opt = OptionButton.new()
+		type_opt.name = "TypeOpt"
+		type_opt.add_item("Human", 0)
+		type_opt.add_item("AI", 1)
+		type_opt.custom_minimum_size = Vector2(100, 36)
+		type_opt.theme_override_font_sizes = {"font_size": 20}
+		row.add_child(type_opt)
+
+		var tactic_opt = OptionButton.new()
+		tactic_opt.name = "TacticOpt"
+		tactic_opt.add_item("Random", Player.AiTactic.RANDOM)
+		tactic_opt.add_item("Rush", Player.AiTactic.RUSH)
+		tactic_opt.add_item("Fortress", Player.AiTactic.FORTRESS)
+		tactic_opt.add_item("Economy", Player.AiTactic.ECONOMY)
+		tactic_opt.add_item("Bomber", Player.AiTactic.BOMBER)
+		tactic_opt.add_item("Balanced", Player.AiTactic.BALANCED)
+		tactic_opt.select(tactic_opt.get_item_index(Player.AiTactic.BALANCED))
+		tactic_opt.custom_minimum_size = Vector2(120, 36)
+		tactic_opt.theme_override_font_sizes = {"font_size": 20}
+		tactic_opt.visible = false  # Hidden for Human slots
+		row.add_child(tactic_opt)
+
+		# Show/hide tactic selector based on type selection
+		type_opt.item_selected.connect(func(idx): tactic_opt.visible = (idx == 1))
+
+		player_config_container.add_child(row)
+
+
 # ── Button handlers ────────────────────────────────────────────────────────────
 
 func _on_create_pressed() -> void:
 	var player_name = player_name_input.text.strip_edges()
 	if player_name.is_empty():
 		player_name = "Player 1"
-	_connect_and_send(player_name, true, "")
+	var count = _get_selected_player_count()
+	var slots: Array = [{"type": "human"}]  # Slot 0 = host
+	for row in player_config_container.get_children():
+		var type_opt: OptionButton = row.get_node("TypeOpt")
+		var tactic_opt: OptionButton = row.get_node("TacticOpt")
+		var is_ai = type_opt.get_selected_id() == 1
+		var tactic = tactic_opt.get_selected_id() if is_ai else Player.AiTactic.NONE
+		slots.append({"type": "ai" if is_ai else "human", "tactic": tactic})
+	_connect_and_send(player_name, true, "", {"max_players": count, "slots": slots})
 
 
 func _on_join_pressed() -> void:
@@ -78,7 +158,7 @@ func _on_join_pressed() -> void:
 	if code.length() != 4:
 		connect_status_label.text = "Game code must be 4 letters."
 		return
-	_connect_and_send(player_name, false, code)
+	_connect_and_send(player_name, false, code, {})
 
 
 func _on_back_pressed() -> void:
@@ -99,14 +179,14 @@ func _on_waiting_back_pressed() -> void:
 
 # ── Connection flow ────────────────────────────────────────────────────────────
 
-func _connect_and_send(player_name: String, is_host: bool, code: String) -> void:
+func _connect_and_send(player_name: String, is_host: bool, code: String, settings: Dictionary) -> void:
 	_is_host = is_host
 	connecting_label.text = "Connecting to server…"
 	_show_panel(LobbyState.CONNECTING)
 
 	_client = NetworkClient.new()
 	add_child(_client)
-	_client.connected_to_server.connect(_on_connected.bind(player_name, is_host, code))
+	_client.connected_to_server.connect(_on_connected.bind(player_name, is_host, code, settings))
 	_client.connection_failed.connect(_on_connection_failed)
 	_client.disconnected_from_server.connect(_on_disconnected)
 	_client.game_joined.connect(_on_game_joined)
@@ -119,10 +199,10 @@ func _connect_and_send(player_name: String, is_host: bool, code: String) -> void
 	_client.connect_to_server(url)
 
 
-func _on_connected(player_name: String, is_host: bool, code: String) -> void:
+func _on_connected(player_name: String, is_host: bool, code: String, settings: Dictionary) -> void:
 	connecting_label.text = "Connected — joining…"
 	if is_host:
-		_client.send_create_game(player_name, {"max_players": 4})
+		_client.send_create_game(player_name, settings)
 	else:
 		_client.send_join_game(code, player_name)
 
@@ -149,8 +229,8 @@ func _on_game_joined(player_id: int, _token: String, game_code: String) -> void:
 	_show_panel(LobbyState.WAITING)
 
 
-func _on_lobby_state_updated(players: Array, _game_code: String) -> void:
-	_players = players
+func _on_lobby_state_updated(slots: Array, _game_code: String) -> void:
+	_slots = slots
 	_refresh_player_list()
 
 
@@ -174,10 +254,19 @@ func _on_server_error(message: String) -> void:
 
 func _refresh_player_list() -> void:
 	var lines: Array[String] = []
-	for p in _players:
-		var suffix = " (host)" if p["player_id"] == 0 else ""
-		var ai_tag = " [AI]" if p.get("is_ai", false) else ""
-		lines.append("• %s%s%s" % [p["player_name"], suffix, ai_tag])
+	for slot in _slots:
+		var idx: int = slot["slot"]
+		var slot_type: String = slot.get("type", "human")
+		if slot_type == "ai":
+			var tactic_id: int = slot.get("tactic", Player.AiTactic.BALANCED)
+			var tactic_name: String = TACTIC_NAMES.get(tactic_id, "AI")
+			lines.append("• Slot %d: AI – %s" % [idx + 1, tactic_name])
+		elif slot.get("claimed", false):
+			var name_str: String = slot.get("player_name", "?")
+			var suffix = " (host)" if idx == 0 else ""
+			lines.append("• %s%s" % [name_str, suffix])
+		else:
+			lines.append("• Slot %d: Waiting for player…" % (idx + 1))
 	player_list_label.text = "\n".join(lines)
 
 
@@ -193,4 +282,4 @@ func _cleanup_client() -> void:
 		_client = null
 	_player_id = -1
 	_game_code = ""
-	_players.clear()
+	_slots.clear()
