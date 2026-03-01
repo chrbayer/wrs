@@ -44,14 +44,16 @@ Der Netzwerk-Multiplayer besteht aus einem **Server** und einem oder mehreren **
 
 #### Server starten
 
+Aus dem Projektordner (Entwicklung):
+
 ```bash
-godot --headless --main-pack weltraumschlacht.pck -- --server
+godot --headless res://scenes/server.tscn
 ```
 
-Oder direkt aus dem Projektordner (für Entwicklung):
+Für eine exportierte Binärdatei:
 
 ```bash
-godot --headless res://scripts/server_main.gd
+./weltraumschlacht-server --headless res://scenes/server.tscn
 ```
 
 Der Server lauscht standardmäßig auf Port **7777**. Im LAN ist keine weitere Konfiguration nötig.
@@ -83,6 +85,7 @@ Nach der Rückkehr: Server-Adresse und Namen erneut eingeben und den ursprüngli
 ```
 scenes/
   main.tscn                  — Hauptspielszene (Single-Player & Hot-Seat)
+  server.tscn                — Headless-Server-Einstiegspunkt
   star_system.tscn           — Sternsystem-Node
   multiplayer_lobby.tscn     — Netzwerk-Lobby (Join/Create/Warteraum)
 scripts/
