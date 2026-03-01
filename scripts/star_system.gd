@@ -428,7 +428,9 @@ func to_dict() -> Dictionary:
 ## Apply game-logic state from a Dictionary (inverse of to_dict)
 func apply_dict(d: Dictionary) -> void:
 	owner_id = d["owner_id"]
-	fighter_count = d["fighter_count"]
+	# fighter_count may be "?" (FoW placeholder) for non-owned systems — treat as 0
+	var fc = d["fighter_count"]
+	fighter_count = fc if fc is int else 0
 	bomber_count = d["bomber_count"]
 	production_rate = d["production_rate"]
 	battery_count = d["battery_count"]
