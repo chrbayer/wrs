@@ -624,6 +624,15 @@ func _rebuild_player_config(count: int) -> void:
 		label.custom_minimum_size = Vector2(100, 0)
 		row.add_child(label)
 
+		# Name input (Human only)
+		var name_input = LineEdit.new()
+		name_input.name = "NameInput_%d" % i
+		name_input.placeholder_text = "Player %d" % (i + 1)
+		name_input.custom_minimum_size = Vector2(130, 0)
+		name_input.add_theme_font_size_override("font_size", 20)
+		name_input.visible = true
+		row.add_child(name_input)
+
 		# Human/AI option
 		var type_option = OptionButton.new()
 		type_option.add_theme_font_size_override("font_size", 20)
@@ -650,7 +659,10 @@ func _rebuild_player_config(count: int) -> void:
 		# Restore previous settings if available
 		if i < last_setup_configs.size():
 			var cfg = last_setup_configs[i]
+			if cfg.get("name", "") != "":
+				name_input.text = cfg["name"]
 			if cfg["is_ai"]:
+				name_input.visible = false
 				type_option.select(1)  # AI
 				tactic_option.visible = true
 				# Find tactic index by id
@@ -671,8 +683,12 @@ func _on_player_type_changed(_index: int, player_idx: int) -> void:
 		return
 	var type_option = row.get_node("TypeOption_%d" % player_idx) as OptionButton
 	var tactic_option = row.get_node("TacticOption_%d" % player_idx) as OptionButton
+	var name_input = row.get_node("NameInput_%d" % player_idx) as LineEdit
 	if type_option and tactic_option:
-		tactic_option.visible = (type_option.get_selected_id() == 1)
+		var is_human = type_option.get_selected_id() == 0
+		tactic_option.visible = not is_human
+		if name_input:
+			name_input.visible = is_human
 
 
 func _on_start_game_pressed() -> void:
@@ -685,9 +701,13 @@ func _on_start_game_pressed() -> void:
 		var row = player_config_container.get_child(i)
 		var type_option = row.get_node("TypeOption_%d" % i) as OptionButton
 		var tactic_option = row.get_node("TacticOption_%d" % i) as OptionButton
+		var name_input = row.get_node("NameInput_%d" % i) as LineEdit
 		var is_ai = type_option.get_selected_id() == 1
 		var tactic = tactic_option.get_selected_id() if is_ai else Player.AiTactic.NONE
-		player_configs.append({"is_ai": is_ai, "tactic": tactic})
+		var player_name = ""
+		if name_input and not is_ai:
+			player_name = name_input.text.strip_edges()
+		player_configs.append({"is_ai": is_ai, "tactic": tactic, "name": player_name})
 
 	# Remember setup for restart
 	last_setup_player_count = player_count
@@ -731,7 +751,7 @@ func _start_game(player_configs: Array = []) -> void:
 	for i in range(player_count):
 		if i < player_configs.size():
 			var cfg = player_configs[i]
-			players.append(Player.new(i, "", cfg["is_ai"], cfg["tactic"]))
+			players.append(Player.new(i, cfg.get("name", ""), cfg["is_ai"], cfg["tactic"]))
 		else:
 			players.append(Player.new(i))
 

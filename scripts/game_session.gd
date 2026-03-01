@@ -166,14 +166,14 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	var player_configs: Array = []
 	for i in range(_max_players):
 		if i < _slot_configs.size() and _slot_configs[i]["type"] == "ai":
-			player_configs.append({"is_ai": true, "tactic": _slot_configs[i].get("tactic", Player.AiTactic.BALANCED)})
+			player_configs.append({"is_ai": true, "tactic": _slot_configs[i].get("tactic", Player.AiTactic.BALANCED), "name": ""})
 		else:
 			var entry = _find_player(i)
 			if entry != null:
-				player_configs.append({"is_ai": false, "tactic": Player.AiTactic.NONE})
+				player_configs.append({"is_ai": false, "tactic": Player.AiTactic.NONE, "name": entry["player_name"]})
 			else:
 				# Unoccupied human slot → balanced AI
-				player_configs.append({"is_ai": true, "tactic": Player.AiTactic.BALANCED})
+				player_configs.append({"is_ai": true, "tactic": Player.AiTactic.BALANCED, "name": ""})
 
 	# Instantiate main.tscn headlessly
 	var scene = load("res://scenes/main.tscn")
