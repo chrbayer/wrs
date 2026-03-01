@@ -281,7 +281,7 @@ static func _station_from_dict(d: Dictionary) -> Dictionary:
 		"building_battery": d["building_battery"],
 		"battery_build_progress": d["battery_build_progress"],
 		"battery_material": d["battery_material"],
-		"discovered_by": (d["discovered_by"] as Array).duplicate(),
+		"discovered_by": (d["discovered_by"] as Array).map(func(x): return int(x)),
 		"shield_activating": d.get("shield_activating", false),
 		"shield_activate_progress": d.get("shield_activate_progress", 0),
 		"node": null,  # Reconstructed separately by game code

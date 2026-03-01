@@ -1705,7 +1705,7 @@ func _on_system_hover_started(system: StarSystem) -> void:
 			if memory["owner_id"] < 0:
 				owner_name = "Neutral"
 			else:
-				owner_name = players[memory["owner_id"]].player_name
+				owner_name = players[int(memory["owner_id"])].player_name
 		info_text = "%s - %s (last seen)" % [system.system_name, owner_name]
 	elif system.owner_id < 0:
 		if system.is_rebel:
@@ -3330,8 +3330,9 @@ func _draw_single_shield_line(line: Dictionary, is_activating: bool) -> void:
 	var density = Combat.calculate_shield_density(distance)
 
 	var base_color: Color
-	if owner_id >= 0 and owner_id < players.size():
-		base_color = players[owner_id].color
+	var owner_id_int: int = int(owner_id)
+	if owner_id_int >= 0 and owner_id_int < players.size():
+		base_color = players[owner_id_int].color
 	else:
 		base_color = Color.WHITE
 
@@ -3346,8 +3347,10 @@ func _draw_single_shield_line(line: Dictionary, is_activating: bool) -> void:
 
 	# Shorten line to endpoint radius
 	var dir = (pos_b - pos_a).normalized()
-	var radius_a = STATION_DIAMOND_SIZE + 4 if _is_station_id(id_a) else systems[id_a]._get_radius()
-	var radius_b = STATION_DIAMOND_SIZE + 4 if _is_station_id(id_b) else systems[id_b]._get_radius()
+	var sys_a = _find_system_node(int(id_a))
+	var sys_b = _find_system_node(int(id_b))
+	var radius_a = STATION_DIAMOND_SIZE + 4 if _is_station_id(id_a) else (sys_a._get_radius() if sys_a else 10.0)
+	var radius_b = STATION_DIAMOND_SIZE + 4 if _is_station_id(id_b) else (sys_b._get_radius() if sys_b else 10.0)
 	var start_pos = pos_a + dir * radius_a
 	var end_pos = pos_b - dir * radius_b
 
@@ -3893,7 +3896,7 @@ func _get_station_info_text(station: Dictionary) -> String:
 	else:
 		var owner_name = "Unknown"
 		if station["owner_id"] >= 0:
-			owner_name = players[station["owner_id"]].player_name
+			owner_name = players[int(station["owner_id"])].player_name
 		text = "%s - %s" % [sname, owner_name]
 	return text
 
@@ -4989,7 +4992,7 @@ func _draw_single_station(station: Dictionary) -> void:
 	var owned = station["owner_id"] == current_player
 
 	if station["owner_id"] >= 0 and station["owner_id"] < players.size():
-		color = players[station["owner_id"]].color
+		color = players[int(station["owner_id"])].color
 	else:
 		color = Player.get_neutral_color()
 
