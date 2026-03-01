@@ -430,7 +430,7 @@ func apply_dict(d: Dictionary) -> void:
 	owner_id = d["owner_id"]
 	# fighter_count may be "?" (FoW placeholder) for non-owned systems — treat as 0
 	var fc = d["fighter_count"]
-	fighter_count = fc if fc is int else 0
+	fighter_count = int(fc) if (fc is int or fc is float) else 0
 	bomber_count = d["bomber_count"]
 	production_rate = d["production_rate"]
 	battery_count = d["battery_count"]

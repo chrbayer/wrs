@@ -31,6 +31,8 @@ func start() -> void:
 func stop() -> void:
 	if _client:
 		_client.disconnect_from_server()
+		_client.queue_free()
+		_client = null
 
 
 func set_production(system_id: int, mode: int) -> void:

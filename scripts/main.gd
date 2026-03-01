@@ -5451,4 +5451,7 @@ func _on_network_waiting(ready: Array, missing: Array) -> void:
 ## Called when the server signals the game is over.
 func _on_network_game_over(winner_id: int) -> void:
 	game_ended = true
+	if _network_backend:
+		_network_backend.stop()
+		_network_backend = null
 	_show_game_over(winner_id)

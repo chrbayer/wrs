@@ -235,8 +235,13 @@ func _on_lobby_state_updated(slots: Array, _game_code: String) -> void:
 
 
 func _on_game_started() -> void:
-	# Hand off to the game — emit signal so parent can switch scenes
+	# Move client out of lobby BEFORE lobby.queue_free() is called by the receiver.
+	# If _client stays a child of the lobby, it gets freed along with the lobby and
+	# can no longer poll WebSocket messages (causing an empty screen).
+	remove_child(_client)
+	get_parent().add_child(_client)
 	var backend = NetworkGameBackend.new(_client, _player_id)
+	_client = null  # Lobby no longer owns the client; backend + main.gd do
 	visible = false
 	game_ready.emit(backend, _player_id)
 
