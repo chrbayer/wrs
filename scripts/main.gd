@@ -5435,6 +5435,12 @@ func _on_network_combat_reports(reports: Array) -> void:
 
 ## Called when the server notifies that some players still haven't submitted.
 func _on_network_waiting(ready: Array, missing: Array) -> void:
+	var local_id = _network_backend.get_local_player_id()
+	# Only show the waiting overlay once the local player has already submitted.
+	# If we are still in the missing list, keep the game UI active so the player
+	# can still issue orders and click End Turn.
+	if local_id in missing:
+		return
 	var missing_names: Array[String] = []
 	for pid in missing:
 		if pid < players.size():
@@ -5442,7 +5448,10 @@ func _on_network_waiting(ready: Array, missing: Array) -> void:
 		else:
 			missing_names.append("Player %d" % (pid + 1))
 	transition_screen.visible = true
-	transition_label.text = "Waiting for:\n%s" % "\n".join(missing_names)
+	if missing_names.is_empty():
+		transition_label.text = "Processing turn…"
+	else:
+		transition_label.text = "Waiting for:\n%s" % "\n".join(missing_names)
 	# Hide the Continue button — only the server advances the turn
 	if continue_button:
 		continue_button.visible = false
