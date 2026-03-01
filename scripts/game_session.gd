@@ -230,6 +230,9 @@ func _handle_end_turn(player_id: int) -> void:
 	if not _pending_orders.has(player_id):
 		_pending_orders[player_id] = {"orders": []}
 
+	if DEBUG_SESSION:
+		print("[Session %s] _handle_end_turn player=%d — ready=%s missing=%s" % [
+			game_code, player_id, _get_submitted_player_ids(), _get_missing_player_ids()])
 	_broadcast({
 		"type": "waiting_for_players",
 		"ready": _get_submitted_player_ids(),

@@ -5298,7 +5298,6 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 	_network_backend.game_over.connect(_on_network_game_over)
 
 	var initial_state = _network_backend.get_game_state()
-	print("[MP] _start_multiplayer_game player=%d state_empty=%s" % [player_id, initial_state.is_empty()])
 	if not initial_state.is_empty():
 		_init_universe_from_state(initial_state, player_id)
 	# If state not yet available, _on_network_state_updated will handle it
@@ -5307,7 +5306,6 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 ## Create a full game universe from a server-sent state snapshot.
 ## Called once at game start; subsequent updates use _apply_network_state().
 func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
-	print("[MP] _init_universe_from_state player=%d systems=%d" % [player_id, state.get("systems", []).size()])
 	# Clear any previous game
 	for system in systems:
 		system.queue_free()
@@ -5362,7 +5360,6 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	transition_screen.visible = false
 	end_turn_button.disabled = false
 	end_turn_button.text = "End Turn"
-	print("[MP] _init_universe_from_state complete: %d systems built" % systems.size())
 	_update_ui()
 	queue_redraw()
 
@@ -5412,7 +5409,6 @@ func _apply_network_state(state: Dictionary) -> void:
 ## Called when the server sends a new game state (initial or after turn resolution).
 func _on_network_state_updated() -> void:
 	var state = _network_backend.get_game_state()
-	print("[MP] _on_network_state_updated game_started=%s state_empty=%s" % [game_started, state.is_empty()])
 	if state.is_empty():
 		return
 
@@ -5440,14 +5436,18 @@ func _on_network_combat_reports(reports: Array) -> void:
 
 ## Called when the server notifies that some players still haven't submitted.
 func _on_network_waiting(ready: Array, missing: Array) -> void:
+	# JSON.parse_string converts all numbers to float — normalise to int for safe comparison
+	var missing_ids: Array[int] = []
+	for v in missing:
+		missing_ids.append(int(v))
 	var local_id = _network_backend.get_local_player_id()
 	# Only show the waiting overlay once the local player has already submitted.
 	# If we are still in the missing list, keep the game UI active so the player
 	# can still issue orders and click End Turn.
-	if local_id in missing:
+	if local_id in missing_ids:
 		return
 	var missing_names: Array[String] = []
-	for pid in missing:
+	for pid in missing_ids:
 		if pid < players.size():
 			missing_names.append(players[pid].player_name)
 		else:
