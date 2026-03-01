@@ -34,7 +34,7 @@ Godot läuft mit `--headless` als reiner Serverprozess ohne Fenster/Rendering.
 ```
 godot --headless --main-pack server.pck
 # Mit alternativen Parametern (z.B. für Tests):
-godot --headless --main-pack server.pck -- --port=8888 --abandon-timeout=60
+godot --headless --main-pack server.pck -- --port=8888 --abandon-timeout=60 --reconnect-timeout=90
 ```
 
 **Begründung:** Die Spiellogik ist komplex (Rebellion, Schildlinien, Stationen, Kampfauflösung mit vielen Parametern). Sie in zwei Sprachen zu halten wäre dauerhafter Wartungsaufwand. Mit Godot Headless laufen `combat.gd`, `ship_types.gd`, `universe_generator.gd` etc. identisch auf Server und Client — kein Code wird dupliziert.
@@ -71,7 +71,11 @@ Orders (Flotten,      ────►  Spiellogik: Produktion, Kampf, Rebellion,
 - Server gibt den Slot zurück, AI wird deaktiviert
 - Spieler sieht aktuellen Spielstand
 
-**Abandon-Timeout:** Sobald *alle* menschlichen Spieler einer laufenden Session disconnected sind, startet ein Countdown (`ABANDON_TIMEOUT_SEC`, Standard 300 s). Die KI spielt währenddessen normal weiter, damit der Spielstand für einen Reconnect gültig bleibt. Meldet sich innerhalb des Fensters ein Spieler zurück, wird der Timer abgebrochen. Läuft er ab, wird die Session vollständig freigegeben. Der Timeout ist per CLI-Argument konfigurierbar: `--abandon-timeout=<Sekunden>`.
+**Reconnect-Fenster (pro Spieler):** Nach einem Disconnect bekommt jeder Spieler ein individuelles Zeitfenster (`--reconnect-timeout=<s>`, Standard 60 s), in dem er reconnecten kann. Während dieses Fensters spielt die KI seinen Slot vorübergehend. Meldet er sich zurück, übernimmt er wieder die Kontrolle. Nach Ablauf des Fensters übernimmt die KI permanent; der Server sendet `player_ai_takeover`. Reconnects nach Ablauf werden abgelehnt. Das Fenster läuft pro Spieler getrennt.
+
+Die verbliebenen Spieler sehen im Warte-Bildschirm (`waiting_for_players`) für jeden Spieler im Reconnect-Fenster einen laufenden Countdown.
+
+**Abandon-Timeout:** Sobald kein menschlicher Spieler mehr vorhanden ist — weder verbunden noch im Reconnect-Fenster — startet ein Countdown (`ABANDON_TIMEOUT_SEC`, Standard 300 s). Die KI spielt währenddessen weiter, damit der Spielstand für einen Reconnect gültig bleibt. Läuft er ab, wird die Session vollständig freigegeben. Konfigurierbar via `--abandon-timeout=<Sekunden>`.
 
 ---
 
@@ -124,8 +128,9 @@ Server → Client:
   { "type": "game_state", "systems": [...], "fleets": [...], "turn": 5 }
   { "type": "waiting_for_players", "ready": [0, 1], "missing": [2] }
   { "type": "combat_reports", "reports": [...] }
-  { "type": "player_disconnected", "player_id": 2, "ai_takeover": true }
+  { "type": "player_disconnected", "player_id": 2, "ai_takeover": true, "reconnect_timeout": 60.0 }
   { "type": "player_reconnected", "player_id": 2 }
+  { "type": "player_ai_takeover", "player_id": 2 }
   { "type": "game_over", "winner_id": 1 }
 ```
 

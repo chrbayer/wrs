@@ -13,6 +13,9 @@ signal state_updated()
 signal combat_reports_ready(reports: Array)
 signal game_over(winner_id: int)
 signal waiting_for_players(ready: Array, missing: Array)
+signal player_disconnected(player_id: int, reconnect_timeout: float)
+signal player_reconnected(player_id: int)
+signal player_ai_takeover(player_id: int)
 
 
 # ── Game lifecycle ─────────────────────────────────────────────────────────────

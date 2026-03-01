@@ -11,11 +11,13 @@ extends Node
 
 const DEFAULT_PORT: int = 7777
 const DEFAULT_ABANDON_TIMEOUT_SEC: float = 300.0
+const DEFAULT_RECONNECT_TIMEOUT_SEC: float = 60.0
 
 var _tcp_server: TCPServer = TCPServer.new()
 var _next_peer_id: int = 1
 var _port: int = DEFAULT_PORT
 var _abandon_timeout_sec: float = DEFAULT_ABANDON_TIMEOUT_SEC
+var _reconnect_timeout_sec: float = DEFAULT_RECONNECT_TIMEOUT_SEC
 
 # peer_id -> WebSocketPeer
 var _peers: Dictionary = {}
@@ -40,13 +42,17 @@ func _ready() -> void:
 			_abandon_timeout_sec = float(args[i].split("=")[1])
 		elif args[i] == "--abandon-timeout" and i + 1 < args.size():
 			_abandon_timeout_sec = float(args[i + 1])
+		elif args[i].begins_with("--reconnect-timeout="):
+			_reconnect_timeout_sec = float(args[i].split("=")[1])
+		elif args[i] == "--reconnect-timeout" and i + 1 < args.size():
+			_reconnect_timeout_sec = float(args[i + 1])
 
 	var err = _tcp_server.listen(_port)
 	if err != OK:
 		push_error("Server: failed to listen on port %d (error %d)" % [_port, err])
 		get_tree().quit(1)
 		return
-	print("Server: listening on port %d (abandon-timeout: %.0fs)" % [_port, _abandon_timeout_sec])
+	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec])
 
 
 func _process(_delta: float) -> void:
@@ -146,7 +152,7 @@ func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 
 	var code = _generate_game_code()
 	var session = GameSession.new()
-	session.init(code, self, _abandon_timeout_sec)
+	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec)
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))
@@ -228,7 +234,7 @@ func _handle_load_game(peer_id: int, data: Dictionary) -> void:
 		return
 
 	var session = GameSession.new()
-	session.init(code, self, _abandon_timeout_sec)
+	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec)
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))

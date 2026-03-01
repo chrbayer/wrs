@@ -449,8 +449,15 @@
 | MP-27  | A disconnected player shall be replaced by a BALANCED AI immediately so the game can continue        | ✅ Done |
 | MP-28  | A reconnecting player shall authenticate with their session token and receive the current game state  | ✅ Done |
 | MP-29  | All connected players shall be notified of disconnect and reconnect events                            | ✅ Done |
-| MP-33  | If all human players are disconnected, the server shall keep the session alive for `ABANDON_TIMEOUT_SEC` seconds to allow reconnects, then tear it down automatically | ✅ Done |
+| MP-33  | If all human players are disconnected (and no reconnect window is active), the server shall keep the session alive for `ABANDON_TIMEOUT_SEC` seconds, then tear it down automatically | ✅ Done |
 | MP-34  | The abandon timeout shall be configurable via the `--abandon-timeout=<seconds>` CLI argument (default: 300 s) | ✅ Done |
+| MP-35  | Each disconnected human player shall be given a per-player reconnect window (default 60 s) during which AI plays their turns temporarily; after expiry AI permanently takes over the slot | ✅ Done |
+| MP-36  | The per-player reconnect timeout shall be configurable via `--reconnect-timeout=<seconds>` (default: 60 s) | ✅ Done |
+| MP-37  | The `player_disconnected` message shall include `reconnect_timeout` so clients can display the countdown | ✅ Done |
+| MP-38  | When the reconnect window expires the server broadcasts `player_ai_takeover`; the waiting screen on connected clients updates accordingly | ✅ Done |
+| MP-39  | A player whose reconnect window has expired (AI permanently in control) shall be rejected on reconnect attempt | ✅ Done |
+| MP-40  | The abandon timer starts only when no human player remains — neither connected nor within a reconnect window | ✅ Done |
+| MP-41  | The waiting screen shall display a live countdown for each player still in their reconnect window   | ✅ Done |
 
 ### Order Validation
 

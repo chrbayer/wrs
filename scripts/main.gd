@@ -17,6 +17,10 @@ var ai_paused: bool = false
 var server_mode: bool = false
 ## FUT-22: active network backend; nil = single-player / hot-seat
 var _network_backend: NetworkGameBackend = null
+## FUT-22: per-player reconnect countdown for waiting screen display (player_id -> seconds remaining)
+var _reconnect_countdowns: Dictionary = {}
+## FUT-22: ids of players still missing from current turn (for label refresh)
+var _waiting_missing_ids: Array[int] = []
 
 # Game state
 var players: Array[Player] = []
@@ -5371,11 +5375,16 @@ func _on_lobby_game_ready(backend: NetworkGameBackend, player_id: int, lobby: No
 ## Initialize a multiplayer game from a network backend.
 ## Creates StarSystem nodes from the first server state snapshot.
 func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> void:
+	_reconnect_countdowns.clear()
+	_waiting_missing_ids.clear()
 	_network_backend = backend
 	_network_backend.state_updated.connect(_on_network_state_updated)
 	_network_backend.combat_reports_ready.connect(_on_network_combat_reports)
 	_network_backend.waiting_for_players.connect(_on_network_waiting)
 	_network_backend.game_over.connect(_on_network_game_over)
+	_network_backend.player_disconnected.connect(_on_network_player_disconnected)
+	_network_backend.player_reconnected.connect(_on_network_player_reconnected)
+	_network_backend.player_ai_takeover.connect(_on_network_player_ai_takeover)
 
 	var initial_state = _network_backend.get_game_state()
 	if not initial_state.is_empty():
@@ -5517,6 +5526,7 @@ func _on_network_state_updated() -> void:
 	end_turn_button.disabled = false
 	end_turn_button.text = "End Turn"
 	transition_screen.visible = false
+	_waiting_missing_ids.clear()
 
 	_apply_network_state(state)
 
@@ -5542,29 +5552,78 @@ func _on_network_waiting(ready: Array, missing: Array) -> void:
 	# can still issue orders and click End Turn.
 	if local_id in missing_ids:
 		return
-	var missing_names: Array[String] = []
-	for pid in missing_ids:
-		if pid < players.size():
-			missing_names.append(players[pid].player_name)
-		else:
-			missing_names.append("Player %d" % (pid + 1))
+	_waiting_missing_ids = missing_ids
 	transition_screen.visible = true
-	if missing_names.is_empty():
-		transition_label.text = "Processing turn…"
-	else:
-		transition_label.text = "Waiting for:\n%s" % "\n".join(missing_names)
 	# Hide the Continue button — only the server advances the turn
 	if continue_button:
 		continue_button.visible = false
+	_update_waiting_label()
 
 
 ## Called when the server signals the game is over.
 func _on_network_game_over(winner_id: int) -> void:
 	game_ended = true
+	_reconnect_countdowns.clear()
+	_waiting_missing_ids.clear()
 	if _network_backend:
 		_network_backend.stop()
 		_network_backend = null
 	_show_game_over(winner_id)
+
+
+## Called when a remote player disconnects mid-game.
+func _on_network_player_disconnected(player_id: int, reconnect_timeout: float) -> void:
+	if reconnect_timeout > 0.0:
+		_reconnect_countdowns[player_id] = reconnect_timeout
+	_update_waiting_label()
+
+
+## Called when a remote player successfully reconnects.
+func _on_network_player_reconnected(player_id: int) -> void:
+	_reconnect_countdowns.erase(player_id)
+	_update_waiting_label()
+
+
+## Called when the server permanently hands a disconnected player's slot to AI.
+func _on_network_player_ai_takeover(player_id: int) -> void:
+	_reconnect_countdowns.erase(player_id)
+	_update_waiting_label()
+
+
+## Build the waiting-screen label text from missing players + reconnect countdowns.
+func _update_waiting_label() -> void:
+	if not transition_screen.visible:
+		return
+	var lines: Array[String] = []
+	if _waiting_missing_ids.is_empty() and _reconnect_countdowns.is_empty():
+		transition_label.text = "Processing turn…"
+		return
+	if not _waiting_missing_ids.is_empty():
+		var names: Array[String] = []
+		for pid in _waiting_missing_ids:
+			if pid < players.size():
+				names.append(players[pid].player_name)
+			else:
+				names.append("Player %d" % (pid + 1))
+		lines.append("Waiting for:\n%s" % "\n".join(names))
+	for pid in _reconnect_countdowns:
+		var secs: int = int(ceil(_reconnect_countdowns[pid]))
+		var pname: String = "Player %d" % (pid + 1)
+		if pid < players.size():
+			pname = players[pid].player_name
+		lines.append("%s: reconnect window %ds" % [pname, secs])
+	transition_label.text = "\n\n".join(lines)
+
+
+func _process(delta: float) -> void:
+	if server_mode or _reconnect_countdowns.is_empty():
+		return
+	for pid in _reconnect_countdowns:
+		_reconnect_countdowns[pid] -= delta
+		if _reconnect_countdowns[pid] <= 0.0:
+			_reconnect_countdowns[pid] = 0.0
+	if transition_screen.visible:
+		_update_waiting_label()
 
 
 # ── FUT-01: Save / Load ────────────────────────────────────────────────────────

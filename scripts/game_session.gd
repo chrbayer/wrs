@@ -39,19 +39,36 @@ var _abandon_timeout_sec: float = 300.0
 # Abandon timer: seconds remaining until session_abandoned fires. -1 = not running.
 var _abandon_timer: float = -1.0
 
+# Configurable timeout (seconds) before AI permanently takes over a disconnected player.
+var _reconnect_timeout_sec: float = 60.0
+# Per-player reconnect timers: player_id -> remaining seconds. Only active while > 0.
+var _reconnect_timers: Dictionary = {}
+
 # Set true when this session was restored from a save file.
 # Used in reconnect_player() to send game_started instead of game_state_update
 # for the player's very first connection to this session instance.
 var _resumed_from_save: bool = false
 
 
-func init(code: String, server: Node, abandon_timeout_sec: float = 300.0) -> void:
+func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0) -> void:
 	game_code = code
 	_server = server
 	_abandon_timeout_sec = abandon_timeout_sec
+	_reconnect_timeout_sec = reconnect_timeout_sec
 
 
 func _process(delta: float) -> void:
+	# Tick per-player reconnect timers
+	var expired: Array = []
+	for pid in _reconnect_timers:
+		_reconnect_timers[pid] -= delta
+		if _reconnect_timers[pid] <= 0.0:
+			expired.append(pid)
+	for pid in expired:
+		_reconnect_timers.erase(pid)
+		_on_reconnect_timeout(pid)
+
+	# Tick abandon timer
 	if _abandon_timer < 0.0:
 		return
 	_abandon_timer -= delta
@@ -136,27 +153,47 @@ func on_player_disconnected(player_id: int) -> void:
 	if entry == null:
 		return
 	entry["disconnected"] = true
-	_broadcast({
-		"type": "player_disconnected",
-		"player_id": player_id,
-		"ai_takeover": state == SessionState.IN_PROGRESS,
-	})
 	if state == SessionState.IN_PROGRESS:
+		# Start per-player reconnect countdown (only if not already permanently AI)
+		if not entry.get("ai_permanent", false) and _reconnect_timeout_sec > 0.0:
+			_reconnect_timers[player_id] = _reconnect_timeout_sec
+		_broadcast({
+			"type": "player_disconnected",
+			"player_id": player_id,
+			"ai_takeover": true,
+			"reconnect_timeout": _reconnect_timeout_sec,
+		})
 		# Auto-submit empty orders so the turn can proceed
 		if not entry["orders_submitted"]:
 			_pending_orders[player_id] = {"orders": []}
 			entry["orders_submitted"] = true
 			_try_resolve_turn()
-		# Start abandon timer if no human players remain connected
+		# Start abandon timer only when no human remains (connected or in reconnect window)
 		_check_abandon()
+	else:
+		_broadcast({
+			"type": "player_disconnected",
+			"player_id": player_id,
+			"ai_takeover": false,
+			"reconnect_timeout": 0.0,
+		})
 
 
 ## Reconnect a player by token. Returns {"player_id"} or {}.
 func reconnect_player(peer_id: int, token: String) -> Dictionary:
 	for entry in _players:
 		if entry["token"] == token:
+			# Reject if AI has permanently taken over this slot
+			if entry.get("ai_permanent", false):
+				return {}
 			entry["peer_id"] = peer_id
 			entry["disconnected"] = false
+			# Cancel per-player reconnect timer
+			var pid: int = entry["player_id"]
+			if _reconnect_timers.has(pid):
+				_reconnect_timers.erase(pid)
+				if DEBUG_SESSION:
+					print("[Session %s] Player %d reconnected, reconnect timer cancelled" % [game_code, pid])
 			# Cancel abandon timer — at least one human is back
 			if _abandon_timer >= 0.0:
 				_abandon_timer = -1.0
@@ -618,14 +655,29 @@ func _unique_player_name(base_name: String) -> String:
 	return "%s %d" % [base_name, suffix]
 
 
-## Start the abandon timer if all human players are disconnected and it isn't already running.
+## Called when a disconnected player's reconnect window expires.
+## Permanently assigns AI control to that slot.
+func _on_reconnect_timeout(player_id: int) -> void:
+	var entry = _find_player(player_id)
+	if entry == null:
+		return
+	entry["ai_permanent"] = true
+	_broadcast({"type": "player_ai_takeover", "player_id": player_id})
+	print("GameSession %s: reconnect timeout for player %d — AI permanent takeover" % [game_code, player_id])
+	_check_abandon()
+
+
+## Start the abandon timer if no human player remains (connected or in reconnect window).
+## Players with an active reconnect timer are still considered "present".
 func _check_abandon() -> void:
 	if _abandon_timer >= 0.0:
 		return  # already counting down
-	var any_connected = _players.any(func(e): return not e["is_ai"] and not e["disconnected"])
-	if not any_connected:
+	var any_present = _players.any(func(e):
+		return not e["is_ai"] and not e.get("ai_permanent", false)
+	)
+	if not any_present:
 		_abandon_timer = _abandon_timeout_sec
-		print("GameSession %s: all players disconnected, abandon timer started (%.0fs)" % [game_code, _abandon_timeout_sec])
+		print("GameSession %s: no humans remain, abandon timer started (%.0fs)" % [game_code, _abandon_timeout_sec])
 
 
 # ── FUT-01 Phase 2: Server-side save / resume ──────────────────────────────────
