@@ -749,13 +749,14 @@ func _start_game(player_configs: Array = []) -> void:
 
 
 func _generate_universe() -> void:
-	var viewport_size = get_viewport().get_visible_rect().size
-	# Fallback to project settings if viewport not ready
-	if viewport_size.x <= 0 or viewport_size.y <= 0:
-		viewport_size = Vector2(
-			ProjectSettings.get_setting("display/window/size/viewport_width"),
-			ProjectSettings.get_setting("display/window/size/viewport_height")
-		)
+	# Always use the project's design resolution as the world coordinate space.
+	# get_viewport().get_visible_rect() differs between server (headless, may have
+	# a larger display) and client (windowed), causing systems to be placed
+	# outside the client's visible area. ProjectSettings is identical on both.
+	var viewport_size = Vector2(
+		ProjectSettings.get_setting("display/window/size/viewport_width"),
+		ProjectSettings.get_setting("display/window/size/viewport_height")
+	)
 	var edge = UniverseGenerator.MAP_EDGE_MARGIN
 	var bottom_hud = 100  # Extra margin for bottom HUD bar
 	var bounds = Rect2(edge, edge, viewport_size.x - edge * 2, viewport_size.y - edge * 2 - bottom_hud)
@@ -5361,10 +5362,6 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	transition_screen.visible = false
 	end_turn_button.disabled = false
 	end_turn_button.text = "End Turn"
-	var vp = get_viewport().get_visible_rect()
-	print("[MP] viewport=%s" % vp)
-	for s in systems:
-		print("[MP] system %d pos=%s owner=%d" % [s.system_id, s.global_position, s.owner_id])
 	print("[MP] _init_universe_from_state complete: %d systems built" % systems.size())
 	_update_ui()
 	queue_redraw()
