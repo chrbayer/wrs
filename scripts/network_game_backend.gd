@@ -11,6 +11,8 @@ var _client: NetworkClient = null
 var _player_id: int = -1
 var _last_state: Dictionary = {}
 var _last_combat_reports: Array = []
+## Game code of the active session — set by the lobby after creating the backend.
+var game_code: String = ""
 
 
 func _init(client: NetworkClient, player_id: int) -> void:

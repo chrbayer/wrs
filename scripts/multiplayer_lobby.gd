@@ -264,6 +264,7 @@ func _on_game_started() -> void:
 	remove_child(_client)
 	get_parent().add_child(_client)
 	var backend = NetworkGameBackend.new(_client, _player_id)
+	backend.game_code = _game_code
 	_client = null  # Lobby no longer owns the client; backend + main.gd do
 	visible = false
 	game_ready.emit(backend, _player_id)
@@ -290,6 +291,9 @@ func _on_server_error(message: String) -> void:
 		waiting_status_label.text = "Server: %s" % message
 	else:
 		# CONNECTING or CONNECT — always show in the connect panel
+		# If a rejoin flow exhausted all options, the save is gone → remove stale tokens
+		if not _rejoin_code.is_empty():
+			_remove_mp_token(_rejoin_code)
 		_show_panel(LobbyState.CONNECT)
 		connect_status_label.text = "Error: %s" % message
 		_disconnect_client()
@@ -346,6 +350,7 @@ func _cleanup_client() -> void:
 	_player_id = -1
 	_game_code = ""
 	_pending_join_code = ""
+	_rejoin_code = ""
 	_rejoin_token_queue.clear()
 	_slots.clear()
 
@@ -367,6 +372,7 @@ func _on_game_state_updated_for_reconnect(state: Dictionary) -> void:
 	# (e.g. a wrong token was tried first and the token queue corrected it).
 	var actual_player_id: int = state.get("for_player", _player_id)
 	var backend = NetworkGameBackend.new(_client, actual_player_id)
+	backend.game_code = _game_code
 	backend.load_initial_state(state)
 	_client = null
 	visible = false
@@ -488,6 +494,15 @@ func _persist_mp_token(game_code: String, player_id: int, token: String) -> void
 		push_warning("MultiplayerLobby: could not write token file")
 		return
 	f.store_string(JSON.stringify(all_tokens))
+
+
+## Remove all token entries for a game code (game finished or save gone).
+func _remove_mp_token(code: String) -> void:
+	var all_tokens = _read_token_file()
+	if all_tokens.erase(code):
+		var f = FileAccess.open(_TOKEN_FILE, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(all_tokens))
 
 
 ## Load all token entries for a game code. Returns {player_id_str: token} or {} if not found.

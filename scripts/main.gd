@@ -21,6 +21,8 @@ var _network_backend: NetworkGameBackend = null
 var _reconnect_countdowns: Dictionary = {}
 ## FUT-22: ids of players still missing from current turn (for label refresh)
 var _waiting_missing_ids: Array[int] = []
+## FUT-22: game code of the active multiplayer session (for token cleanup on game_over)
+var _mp_game_code: String = ""
 
 # Game state
 var players: Array[Player] = []
@@ -5388,6 +5390,7 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 	_reconnect_countdowns.clear()
 	_waiting_missing_ids.clear()
 	_network_backend = backend
+	_mp_game_code = backend.game_code
 	save_button.visible = false  # Server handles persistence; local save is meaningless in MP
 	_network_backend.state_updated.connect(_on_network_state_updated)
 	_network_backend.combat_reports_ready.connect(_on_network_combat_reports)
@@ -5576,10 +5579,29 @@ func _on_network_game_over(winner_id: int) -> void:
 	game_ended = true
 	_reconnect_countdowns.clear()
 	_waiting_missing_ids.clear()
+	# Remove local token — the game is finished, no reconnect possible anymore
+	if not _mp_game_code.is_empty():
+		_remove_mp_token(_mp_game_code)
+		_mp_game_code = ""
 	if _network_backend:
 		_network_backend.stop()
 		_network_backend = null
 	_show_game_over(winner_id)
+
+
+## Remove all saved tokens for a multiplayer game code from the local token cache.
+func _remove_mp_token(code: String) -> void:
+	const TOKEN_FILE = "user://mp_tokens.json"
+	if not FileAccess.file_exists(TOKEN_FILE):
+		return
+	var f = FileAccess.open(TOKEN_FILE, FileAccess.READ)
+	if f == null:
+		return
+	var parsed = JSON.parse_string(f.get_as_text())
+	if parsed is Dictionary and parsed.erase(code):
+		var fw = FileAccess.open(TOKEN_FILE, FileAccess.WRITE)
+		if fw:
+			fw.store_string(JSON.stringify(parsed))
 
 
 ## Called when a remote player disconnects mid-game.

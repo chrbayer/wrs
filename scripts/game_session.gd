@@ -434,6 +434,15 @@ func _on_game_over(winner_id: int) -> void:
 		winner_name = _game.players[winner_id].player_name
 	_broadcast({"type": "game_over", "winner_id": winner_id, "winner_name": winner_name})
 	print("GameSession %s: game over — winner %d (%s)" % [game_code, winner_id, winner_name])
+	# Game is finished — delete the save file so clients know resume is no longer possible
+	_delete_mp_save()
+
+
+func _delete_mp_save() -> void:
+	var path = "user://mp_saves/%s.json" % game_code
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+		print("GameSession %s: save file deleted (game over)" % game_code)
 
 
 # ── Order application ──────────────────────────────────────────────────────────
