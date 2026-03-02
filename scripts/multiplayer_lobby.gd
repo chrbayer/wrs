@@ -37,6 +37,8 @@ var _pending_join_code: String = ""
 @onready var game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
 @onready var load_game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/LoadRow/LoadGameCodeInput
 @onready var resume_game_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/LoadRow/ResumeGameBtn
+@onready var saved_games_section: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection
+@onready var saved_games_list: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection/SavedGamesScroll/SavedGamesList
 @onready var player_count_option: OptionButton = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerCountOption
 @onready var player_config_container: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerConfigContainer
 @onready var create_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/CreateGameBtn
@@ -90,6 +92,8 @@ func _show_panel(new_state: LobbyState) -> void:
 	connect_panel.visible = (new_state == LobbyState.CONNECT)
 	waiting_panel.visible = (new_state == LobbyState.WAITING)
 	connecting_panel.visible = (new_state == LobbyState.CONNECTING)
+	if new_state == LobbyState.CONNECT:
+		_populate_saved_games_list()
 
 
 # ── Slot config UI ─────────────────────────────────────────────────────────────
@@ -428,6 +432,43 @@ func _on_game_loaded(game_code: String) -> void:
 	_client.server_error.connect(_on_rejoin_server_error)
 	_try_next_rejoin_token()
 	# Server will respond with game_started (first reconnect to resumed session)
+
+
+# ── Saved games list ───────────────────────────────────────────────────────────
+
+## Populate the saved-games section from the local token cache.
+## Each entry is a button that fills the code field and immediately starts resume.
+func _populate_saved_games_list() -> void:
+	for child in saved_games_list.get_children():
+		child.queue_free()
+
+	var all_tokens = _read_token_file()
+	# Filter to entries with the new format ({player_id_str: token})
+	var valid: Array = []
+	for code in all_tokens:
+		var entry = all_tokens[code]
+		if entry is Dictionary and not entry.has("token"):
+			valid.append(code)
+
+	saved_games_section.visible = not valid.is_empty()
+	for code in valid:
+		var token_map: Dictionary = all_tokens[code]
+		var player_ids: Array = []
+		for pid_str in token_map:
+			player_ids.append(int(pid_str) + 1)  # display as 1-based
+		player_ids.sort()
+		var player_str = ", ".join(player_ids.map(func(n): return "P%d" % n))
+
+		var btn = Button.new()
+		btn.text = "%s  (%s)" % [code, player_str]
+		btn.custom_minimum_size = Vector2(0, 36)
+		btn.add_theme_font_size_override("font_size", 20)
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.pressed.connect(func():
+			load_game_code_input.text = code
+			_on_resume_game_pressed()
+		)
+		saved_games_list.add_child(btn)
 
 
 # ── Token persistence helpers ──────────────────────────────────────────────────
