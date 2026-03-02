@@ -1086,6 +1086,11 @@ func _show_player_transition() -> void:
 		selected_system.set_selected(false)
 		selected_system = null
 	send_panel.visible = false
+	show_fleet_arrow = false
+	send_source_system = null
+	send_target_system = null
+	send_source_station_idx = -1
+	send_target_station_idx = -1
 	action_panel.visible = false
 	station_action_panel.visible = false
 	order_config_panel.visible = false
