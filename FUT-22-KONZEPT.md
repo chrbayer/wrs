@@ -1,6 +1,6 @@
 # FUT-22 Konzept: Client-Server-Architektur / Netzwerk-Multiplayer
 
-> Status: Konzept abgeschlossen — Implementierung vollständig (alle 11 Schritte)
+> Status: Phase 1 (LAN) vollständig implementiert (alle 11 Schritte) — Phase 2 & 3 geplant
 
 ---
 
@@ -138,38 +138,180 @@ Server → Client:
 
 ## 8. Authentication & Datensicherheit
 
-### Phase 1: LAN (einfach)
+### Phase 1: LAN — implementiert ✅
 
 1. Server generiert 4-buchstabigen Game-Code (z.B. `KPQZ`)
 2. Host teilt Code + IP mit Mitspielern
 3. Kein Passwort, kein Account
 4. Server validiert alle Orders (kein Senden von fremden Systemen etc.)
-5. Session-Token pro Spieler für Reconnect
+5. Session-Token pro Spieler für Reconnect (128 Bit Entropie, in `user://mp_tokens.json`)
+6. Tokens werden beim Spielende serverseitig (Save-Datei) und clientseitig gelöscht
 
-### Phase 2: Internet (nachrüstbar)
+### Phase 2: Internet — nicht implementiert
 
-- WSS (WebSocket over TLS) für Transportverschlüsselung
-- Session-Tokens bereits in Phase 1 vorhanden — weiterverwendbar
-- Optional: Passwortschutz für Game-Session
-- Kein OAuth/Account-System — ephemere Token für Spieldauer reichen
+FUT-22 Phase 1 reicht für LAN im Vertrauensnetz. Für Internetbetrieb fehlen:
+
+- **Transportverschlüsselung** — alle Spielzustände, Tokens und Orders laufen aktuell unverschlüsselt über `ws://`
+- **Session-Passwortschutz** — jeder der den Game-Code kennt, kann beitreten
+- **Rate-Limiting** — kein Schutz gegen Brute-Force auf Game-Codes oder Tokens
+
+#### WSS: WebSocket over TLS
+
+Godot's `WebSocketServer` unterstützt TLS nativ via `TLSOptions`. Neue CLI-Parameter:
+
+```
+--tls-cert=<path>     Pfad zum TLS-Zertifikat (PEM, z.B. Let's Encrypt fullchain.pem)
+--tls-key=<path>      Pfad zum privaten Schlüssel (PEM)
+```
+
+Sind beide angegeben, wechselt der Server auf `wss://`; sonst bleibt er bei `ws://` (LAN-kompatibel). Der Client erkennt automatisch am URL-Schema, ob TLS aktiv ist.
+
+**Zertifikat:** Self-signed für LAN-Tests; Let's Encrypt (Certbot/ACME) für öffentliche Server.
+
+#### Game-Passwortschutz
+
+Optionales Passwort, vom Host beim Erstellen gesetzt. Protokoll-Erweiterung:
+
+```
+create_game:  { ..., "password": "optional" }
+join_game:    { ..., "password": "optional" }
+
+Fehlerantwort: { "type": "error", "message": "wrong password" }
+               { "type": "error", "message": "password required" }
+```
+
+Das Passwort wird nicht persistiert — beim Laden einer gespeicherten Session setzt der Host es neu.
+
+#### Rate-Limiting
+
+Einfaches Verbindungs-Throttling gegen Brute-Force (falscher Game-Code, falsches Passwort, ungültiger Token):
+
+- Max. `MAX_FAILED_ATTEMPTS` (10) Fehlversuche pro IP in `ATTEMPT_WINDOW_SEC` (60 s)
+- Überschreitung: Verbindung sofort getrennt
+
+#### Betroffene Dateien (Phase 2)
+
+| Datei | Änderung |
+|-------|----------|
+| `scripts/server_main.gd` | TLS-Setup, Rate-Limiting |
+| `scripts/game_session.gd` | Passwort-Feld, Prüfung bei Join/Reconnect |
+| `scripts/network_client.gd` | WSS-Unterstützung |
+| `scripts/multiplayer_lobby.gd` | Passwort-Eingabefeld, WSS-Checkbox |
+| `scenes/multiplayer_lobby.tscn` | Neue UI-Elemente |
 
 ---
 
 ## 9. Hosting
 
-**Self-hosted (primär):**
+### Self-hosted (primär) — implementiert ✅
+
 - Ein Spieler startet den Server (Knopf "Spiel hosten" im Menü oder separates Binary)
 - Andere verbinden sich per IP + Game-Code
 - Für LAN: IP im lokalen Netz, keine Port-Forwarding-Probleme
 - Für Internet: Host muss Port freigeben (Standard: 7777, konfigurierbar via `--port=<n>`)
 
-**Cloud-kompatibel:**
-- Protokoll ist identisch — ein Cloud-Server verhält sich wie ein Self-hosted Server
-- Zukünftig: Lobby-Server der Game-Codes zu IPs auflöst (verhindert manuelle IP-Eingabe)
+### Cloud-Hosting & Lobby-Server — nicht implementiert
+
+Aktuell muss der Host seine IP-Adresse manuell mitteilen — unpraktisch im Internet (wechselnde IPs, NAT). Ein Lobby-Server löst dieses Problem.
+
+#### Modell A: Zentraler Cloud-Spielserver (primäres Ziel)
+
+Ein fest gehosteter Server mit bekannter Domain. Spieler geben nur den Game-Code ein, keine IP.
+
+**Mehrere parallele Spiele — bereits unterstützt:** Die Serverarchitektur war von Anfang an für Parallelspiele ausgelegt. `server_main.gd` verwaltet beliebig viele Sessions gleichzeitig:
+
+- `_sessions: Dictionary` — `game_code → GameSession` — unbegrenzt viele Sessions
+- `_peer_map` — routet jeden Peer per `game_code` zur richtigen Session
+- `_generate_game_code()` — prüft bereits auf Kollisionen mit laufenden Sessions
+- Jede `GameSession` ist ein eigenständiger Szenen-Node ohne geteilten Zustand
+
+Es ist **kein Code-Aufwand** nötig, damit ein Cloud-Server mehrere Gruppen gleichzeitig bedient. Der gesamte Aufwand für Modell A beschränkt sich auf:
+
+| Schritt | Aufwand |
+|---------|---------|
+| Server öffentlich erreichbar (Domain + Port) | Infrastruktur |
+| WSS/TLS (Phase 2) | ~50 Zeilen |
+| „Öffentlicher Server"-Button in Lobby-UI | ~10 Zeilen + UI |
+| `server_config.gd` mit konfigurierbarer Domain | ~5 Zeilen |
+| Optionales `MAX_SESSIONS`-Limit | ~5 Zeilen |
+
+```
+Spieler A (Client)        Spieler B (Client)
+       │  wss://wrs.example.com:7777  │
+       └──────────────┬───────────────┘
+                      │
+              ┌───────▼────────┐
+              │  Cloud-Server  │
+              │  (Godot Head.) │
+              └────────────────┘
+```
+
+**Deployment via Docker:**
+
+```dockerfile
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y libgl1 libgles2 libx11-6
+COPY server.pck /app/server.pck
+COPY godot-headless /app/godot
+EXPOSE 7777
+ENTRYPOINT ["/app/godot", "--headless", "--main-pack", "/app/server.pck", "--",
+            "--port=7777", "--tls-cert=/certs/fullchain.pem", "--tls-key=/certs/privkey.pem"]
+```
+
+TLS-Zertifikat via Let's Encrypt, als Volume `/certs/` gemounted. Empfohlene Mindest-VM: 1 vCPU, 512 MB RAM.
+
+**Client-Änderung:** „Öffentlicher Server"-Option in der Lobby-UI. Konfigurierbare Konstante in einer neuen `server_config.gd`:
+
+```gdscript
+const PUBLIC_SERVER_HOST: String = "wrs.example.com"
+const PUBLIC_SERVER_PORT: int = 7777
+const PUBLIC_SERVER_TLS: bool = true
+```
+
+**Session-Restore nach Server-Restart:** Beim Start liest `server_main.gd` alle `user://mp_saves/*.json` ein und stellt Sessions wieder her. Clients reconnecten wie gewohnt via Token.
+
+#### Modell B: Lobby-Relay + Self-hosted Server (Erweiterungsoption)
+
+Separater leichtgewichtiger Dienst, der laufende Self-hosted Server registriert und Game-Codes zu Verbindungsadressen auflöst. Relevant wenn mehrere unabhängige Server-Instanzen unterstützt werden sollen (Community-Hosting, Turniere).
+
+```
+Self-hosted Server A          Self-hosted Server B
+   wrs-clan.dyndns.org          192.168.1.5:7777
+          │  register { code, url }  │
+          └──────────┬───────────────┘
+                     │
+             ┌───────▼──────────┐
+             │   Lobby-Server   │   REST-API (außerhalb Godot)
+             │  code → url Map  │
+             └───────┬──────────┘
+                     │  resolve(code) → url
+              ┌──────▼──────┐
+              │   Client    │
+              └─────────────┘
+```
+
+Neue CLI-Parameter (Server, Modell B):
+
+| Argument | Beschreibung |
+|----------|--------------|
+| `--lobby-url=<url>` | URL des Lobby-Servers (aktiviert Modell B) |
+| `--lobby-secret=<token>` | Auth-Token für Lobby-Registrierung |
+| `--public-host=<host>` | Öffentlich erreichbare Adresse dieses Servers |
+
+#### Betroffene Dateien (Cloud-Hosting)
+
+| Datei | Änderung | Modell |
+|-------|----------|--------|
+| `scripts/multiplayer_lobby.gd` | „Öffentlicher Server"-Option | A |
+| `scenes/multiplayer_lobby.tscn` | UI-Erweiterung | A |
+| `scripts/server_main.gd` | Session-Restore, Lobby-Registrierung | A + B |
+| neu: `scripts/server_config.gd` | Konfigurierbare Server-Konstanten | A |
+| neu: `Dockerfile` | Container-Build | A |
+| neu: `lobby_server/` | Eigenständiger Relay-Dienst (separates Repo) | B |
 
 ---
 
-## 10. Neue Dateien (Übersicht)
+## 10. Neue Dateien (Übersicht, Phase 1)
 
 ```
 scripts/
@@ -186,7 +328,7 @@ Bestehende Dateien bleiben **unverändert**: `combat.gd`, `ship_types.gd`, `univ
 
 ---
 
-## 11. Implementierungsreihenfolge
+## 11. Implementierungsreihenfolge (Phase 1 — abgeschlossen)
 
 | # | Schritt | Datei(en) | Status |
 |---|---------|-----------|--------|
@@ -201,3 +343,24 @@ Bestehende Dateien bleiben **unverändert**: `combat.gd`, `ship_types.gd`, `univ
 | 9 | **`IGameBackend`-Abstraktion** — Single-Player weiterhin unverändert | `game_backend.gd`, `local_backend.gd`, `network_game_backend.gd` | ✅ Done |
 | 10 | **Lobby-UI im Client** — Erstellen/Beitreten, Wartescreen, Spielerliste | `multiplayer_lobby.gd`, `multiplayer_lobby.tscn` | ✅ Done |
 | 11 | **UI-Integration** — `main.gd` nutzt `NetworkGameBackend`; Szenenumschaltung | `main.gd` (Hauptmenü + Multiplayer-Button) | ✅ Done |
+
+## 12. Implementierungsreihenfolge (Phase 2: Sicherheit)
+
+| # | Schritt | Priorität |
+|---|---------|-----------|
+| 1 | WSS-Unterstützung Server + Client (`--tls-cert`, `--tls-key`) | Hoch — Pflicht für Internetbetrieb |
+| 2 | Game-Passwortschutz (Create/Join) | Mittel |
+| 3 | Rate-Limiting gegen Brute-Force | Mittel |
+| 4 | Token-Expiry-Timestamp bei Server-Restart | Niedrig |
+
+## 13. Implementierungsreihenfolge (Phase 3: Cloud-Hosting)
+
+| # | Schritt | Modell | Priorität |
+|---|---------|--------|-----------|
+| 1 | `server_config.gd` mit konfigurierbarer Public-Server-URL | A | Hoch |
+| 2 | „Öffentlicher Server"-Option in Lobby-UI | A | Hoch |
+| 3 | `Dockerfile` + Deployment-Anleitung | A | Hoch |
+| 4 | Session-Restore nach Server-Restart | A + B | Mittel |
+| 5 | Lobby-Relay-Dienst (separates Repo) | B | Niedrig |
+| 6 | Server-Registrierung bei Lobby | B | Niedrig |
+| 7 | Client-seitige Lobby-Auflösung | B | Niedrig |
