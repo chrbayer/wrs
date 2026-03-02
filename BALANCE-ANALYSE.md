@@ -91,10 +91,14 @@ Batterien skalieren linear -- sie werden nie ineffizienter. Das Wellen-Splitting
 
 **Trigger:** Power Score eines Spielers > Durchschnitt × 1.3 (gewichtete Summe: Systemanzahl × 4.0, Kampfkraft × 0.1, Produktion × 0.5).
 
-**Beispiel (4 Spieler, 35 Systeme total):**
-- Chance pro ungeschutztem System = (power_ratio - 1.3) × 0.3
-- Bei power_ratio 1.5: Chance = (1.5 - 1.3) × 0.3 = 6% pro System
-- Bei power_ratio 2.0: Chance = (2.0 - 1.3) × 0.3 = 21% pro System
+**Formel:** `effective_chance = (power_ratio − 1.3) × 0.3 × size_factor × (1 − battery_reduction)`
+
+`size_factor = production_rate_system / Ø_production_rate_player` — große Systeme rebellieren wahrscheinlicher als kleine.
+
+**Beispiel (4 Spieler, 35 Systeme, Ø-Produktionsrate 5):**
+- Kleines System (Rate 2, size_factor 0.4): Bei power_ratio 1.5: 6% × 0.4 = **2.4%**
+- Durchschnittssystem (Rate 5, size_factor 1.0): Bei power_ratio 1.5: **6%**; bei 2.0: **21%**
+- Großes System (Rate 10, size_factor 2.0): Bei power_ratio 1.5: 6% × 2.0 = **12%**; bei 2.0: **42%**
 
 **Rebellionsstärke:** `prod_rate × 3` neutrale Fighter + desertierte Garrison-Fighter, ohne Defender-Bonus.
 

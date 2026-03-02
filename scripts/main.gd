@@ -3250,9 +3250,12 @@ func _process_rebellions() -> void:
 			if count <= 1:
 				continue
 
-			# Batteries below max reduce rebellion chance proportionally
+			# Batteries below max reduce rebellion chance proportionally.
+			# Larger systems (higher production_rate) rebel more easily than small ones.
+			var avg_production: float = production_total[player_id] / float(count) if count > 0 else 1.0
+			var size_factor: float = system.production_rate / avg_production if avg_production > 0.0 else 1.0
 			var battery_reduction: float = float(system.battery_count) / float(ShipTypes.MAX_BATTERIES)
-			var effective_chance: float = rebellion_chance * (1.0 - battery_reduction)
+			var effective_chance: float = rebellion_chance * size_factor * (1.0 - battery_reduction)
 			if randf() < effective_chance:
 				# Garrison fighters defect proportional to dominance (bombers stay loyal)
 				var defectors: int = int(floor(system.fighter_count * defection_fraction))
