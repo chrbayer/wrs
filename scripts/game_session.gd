@@ -160,21 +160,18 @@ func on_player_disconnected(player_id: int) -> void:
 		_broadcast({
 			"type": "player_disconnected",
 			"player_id": player_id,
-			"ai_takeover": true,
 			"reconnect_timeout": _reconnect_timeout_sec,
 		})
-		# Auto-submit empty orders so the turn can proceed
-		if not entry["orders_submitted"]:
-			_pending_orders[player_id] = {"orders": []}
-			entry["orders_submitted"] = true
-			_try_resolve_turn()
+		# Do NOT auto-submit here — the turn waits for the reconnect window.
+		# If the player had already submitted before disconnecting, this call
+		# may allow the turn to resolve immediately (all others ready).
+		_try_resolve_turn()
 		# Start abandon timer only when no human remains (connected or in reconnect window)
 		_check_abandon()
 	else:
 		_broadcast({
 			"type": "player_disconnected",
 			"player_id": player_id,
-			"ai_takeover": false,
 			"reconnect_timeout": 0.0,
 		})
 
@@ -323,8 +320,13 @@ func _handle_end_turn(player_id: int) -> void:
 # ── Turn resolution ────────────────────────────────────────────────────────────
 
 func _try_resolve_turn() -> void:
+	# Skip AI slots and players whose reconnect window has expired (permanent AI).
+	# Connected players AND disconnected players still inside their reconnect window
+	# must submit before the turn resolves.
 	for entry in _players:
-		if not entry["is_ai"] and not entry["disconnected"] and not entry["orders_submitted"]:
+		if entry["is_ai"] or entry.get("ai_permanent", false):
+			continue
+		if not entry["orders_submitted"]:
 			return
 	_resolve_turn()
 
@@ -621,7 +623,9 @@ func _get_submitted_player_ids() -> Array:
 func _get_missing_player_ids() -> Array:
 	var result: Array = []
 	for entry in _players:
-		if not entry["is_ai"] and not entry["disconnected"] and not entry["orders_submitted"]:
+		# Include connected players and disconnected players still in their
+		# reconnect window — both are blocking turn resolution.
+		if not entry["is_ai"] and not entry.get("ai_permanent", false) and not entry["orders_submitted"]:
 			result.append(entry["player_id"])
 	return result
 
@@ -664,6 +668,12 @@ func _on_reconnect_timeout(player_id: int) -> void:
 	entry["ai_permanent"] = true
 	_broadcast({"type": "player_ai_takeover", "player_id": player_id})
 	print("GameSession %s: reconnect timeout for player %d — AI permanent takeover" % [game_code, player_id])
+	# Now that AI has permanently taken over, auto-submit empty orders so the
+	# turn can proceed (AI decisions are applied in _resolve_turn step 3).
+	if state == SessionState.IN_PROGRESS and not entry["orders_submitted"]:
+		_pending_orders[player_id] = {"orders": []}
+		entry["orders_submitted"] = true
+	_try_resolve_turn()
 	_check_abandon()
 
 
