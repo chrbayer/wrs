@@ -188,6 +188,10 @@ var _save_load_panel: Panel = null
 var _save_load_title: Label = null
 var _save_slot_buttons: Array[Button] = []
 var _save_load_mode: String = ""  # "save" or "load"
+var _quit_pending: bool = false   # true when save panel was opened from quit dialog
+var _quit_confirm_panel: Panel = null
+var _quit_save_btn: Button = null
+var _quit_nosave_btn: Button = null
 var order_mode: bool = false           # Order creation mode active
 var order_mode_phase: int = 0          # 0=select source, 1=select target
 var order_pending_source_id: int = -1
@@ -427,8 +431,10 @@ You can only see systems and fleets within range of your own systems and station
 
 
 func _ready() -> void:
+	get_tree().set_auto_accept_quit(false)
 	_setup_ui_connections()
 	_create_save_load_ui()
+	_create_quit_confirm_ui()
 	_show_setup_screen()
 
 
@@ -1681,8 +1687,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 	if event.is_action_pressed("ui_cancel"):
-		if _save_load_panel and _save_load_panel.visible:
+		if _quit_confirm_panel and _quit_confirm_panel.visible:
+			_on_quit_cancel_pressed()
+		elif _save_load_panel and _save_load_panel.visible:
 			_save_load_panel.visible = false
+			_quit_pending = false
 		elif order_config_panel.visible:
 			_on_cancel_order_pressed()
 		elif order_mode:
@@ -5837,6 +5846,9 @@ func _on_save_slot_pressed(idx: int) -> void:
 	_save_load_panel.visible = false
 	if _save_load_mode == "save":
 		save_game(slot_name)
+		if _quit_pending:
+			_quit_pending = false
+			get_tree().quit()
 	else:
 		if not load_game(slot_name):
 			push_error("load_game: failed to load slot %s" % slot_name)
@@ -5844,6 +5856,7 @@ func _on_save_slot_pressed(idx: int) -> void:
 
 func _on_save_load_cancel() -> void:
 	_save_load_panel.visible = false
+	_quit_pending = false
 
 
 ## Open the save panel (in-game Save button).
@@ -5854,3 +5867,104 @@ func _on_save_game_pressed() -> void:
 ## Open the load panel from the setup screen.
 func _on_load_game_from_setup_pressed() -> void:
 	_show_save_load_panel("load")
+
+
+# ── Quit confirmation ─────────────────────────────────────────────────────────
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_on_quit_requested()
+
+
+## Intercept window close and ask the player whether to save first.
+func _on_quit_requested() -> void:
+	# Server mode and headless runs have no save dialog
+	if server_mode:
+		get_tree().quit()
+		return
+	# Already showing the dialog — ignore repeated close requests
+	if _quit_confirm_panel and _quit_confirm_panel.visible:
+		return
+	# No active game → quit immediately
+	if not game_started or game_ended:
+		get_tree().quit()
+		return
+	# Multiplayer: offer disconnect confirmation (no local save)
+	if _network_backend != null:
+		_quit_save_btn.visible = false
+		_quit_nosave_btn.text = "Leave & disconnect"
+	else:
+		# Single-player: offer save-before-quit
+		_quit_save_btn.visible = true
+		_quit_nosave_btn.text = "Quit without saving"
+	_quit_confirm_panel.visible = true
+
+
+func _on_quit_save_pressed() -> void:
+	_quit_confirm_panel.visible = false
+	_quit_pending = true
+	_show_save_load_panel("save")
+
+
+func _on_quit_nosave_pressed() -> void:
+	_quit_confirm_panel.visible = false
+	if _network_backend != null:
+		_network_backend.stop()
+		_network_backend = null
+	get_tree().quit()
+
+
+func _on_quit_cancel_pressed() -> void:
+	_quit_confirm_panel.visible = false
+
+
+## Build the quit-confirmation overlay panel (called once from _ready).
+func _create_quit_confirm_ui() -> void:
+	_quit_confirm_panel = Panel.new()
+	_quit_confirm_panel.visible = false
+	_quit_confirm_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$HUD.add_child(_quit_confirm_panel)
+
+	var center = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_quit_confirm_panel.add_child(center)
+
+	var inner = Panel.new()
+	inner.custom_minimum_size = Vector2(420, 0)
+	center.add_child(inner)
+
+	var margin = MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 24)
+	inner.add_child(margin)
+
+	var box = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	margin.add_child(box)
+
+	var title = Label.new()
+	title.text = "Quit game?"
+	title.add_theme_font_size_override("font_size", 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+
+	_quit_save_btn = Button.new()
+	_quit_save_btn.text = "Save & Quit"
+	_quit_save_btn.add_theme_font_size_override("font_size", 22)
+	_quit_save_btn.pressed.connect(_on_quit_save_pressed)
+	box.add_child(_quit_save_btn)
+
+	_quit_nosave_btn = Button.new()
+	_quit_nosave_btn.text = "Quit without saving"
+	_quit_nosave_btn.add_theme_font_size_override("font_size", 22)
+	_quit_nosave_btn.pressed.connect(_on_quit_nosave_pressed)
+	box.add_child(_quit_nosave_btn)
+
+	var cancel_btn = Button.new()
+	cancel_btn.text = "Cancel"
+	cancel_btn.add_theme_font_size_override("font_size", 22)
+	cancel_btn.pressed.connect(_on_quit_cancel_pressed)
+	box.add_child(cancel_btn)
