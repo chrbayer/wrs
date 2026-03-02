@@ -41,6 +41,7 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var star_count_label: Label = $HUD/TopBar/StarCountLabel
 @onready var ship_count_label: Label = $HUD/TopBar/ShipCountLabel
 @onready var production_label: Label = $HUD/TopBar/ProductionLabel
+@onready var dominance_label: Label = $HUD/TopBar/DominanceLabel
 @onready var end_turn_button: Button = $HUD/TopBar/EndTurnButton
 @onready var fleet_info_label: Label = $HUD/BottomBar/FleetInfoLabel
 @onready var system_info_label: Label = $HUD/BottomBar/SystemInfoLabel
@@ -1159,6 +1160,21 @@ func _update_ui() -> void:
 	ship_count_label.text = "Ships: %d" % total_ships
 	production_label.text = "Production: +%d" % total_production
 
+	# Dominance relative to the average active player (100 % = average, ≥130 % = rebellion risk)
+	var dom = _get_player_dominance(current_player)
+	if dom < 0.0:
+		dominance_label.text = "Dominance: -"
+		dominance_label.remove_theme_color_override("font_color")
+	else:
+		var pct = int(round(dom * 100.0))
+		dominance_label.text = "Dominance: %d%%" % pct
+		if dom >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
+			dominance_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25))
+		elif dom >= 1.0:
+			dominance_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.2))
+		else:
+			dominance_label.remove_theme_color_override("font_color")
+
 	# Update build station button
 	var station_count = _count_player_stations(current_player)
 	build_station_btn.text = "Build Station (%d/%d)" % [station_count, ShipTypes.MAX_STATIONS_PER_PLAYER]
@@ -1198,6 +1214,49 @@ func _get_player_total_ships(player_id: int) -> int:
 		if fleet.owner_id == player_id:
 			total += fleet.fighter_count + fleet.bomber_count
 	return total
+
+
+## Returns the dominance ratio for player_id (1.0 = average, ≥1.3 = rebellion risk).
+## Returns -1.0 if fewer than 2 active players exist (dominance is undefined then).
+## Uses the same weighted power formula as _process_rebellions().
+func _get_player_dominance(player_id: int) -> float:
+	var active: Array[int] = []
+	for i in range(player_count):
+		if not _is_player_eliminated(i):
+			active.append(i)
+	if active.size() < 2:
+		return -1.0
+
+	var power_scores: Dictionary = {}
+	for pid in active:
+		var sys_count: int = 0
+		var combat: float = 0.0
+		var prod: int = 0
+		for sys in systems:
+			if sys.owner_id == pid:
+				sys_count += 1
+				combat += sys.fighter_count + sys.bomber_count * (ShipTypes.BOMBER_ATTACK / ShipTypes.FIGHTER_ATTACK)
+				prod += sys.production_rate
+		for fleet in fleets_in_transit:
+			if fleet.owner_id == pid:
+				combat += fleet.fighter_count + fleet.bomber_count * (ShipTypes.BOMBER_ATTACK / ShipTypes.FIGHTER_ATTACK)
+		for station in stations:
+			if station["operative"] and station["owner_id"] == pid:
+				combat += station["fighter_count"] + station["bomber_count"] * (ShipTypes.BOMBER_ATTACK / ShipTypes.FIGHTER_ATTACK)
+		power_scores[pid] = (
+			sys_count * ShipTypes.REBELLION_DOMINANCE_WEIGHT_SYSTEMS
+			+ combat * ShipTypes.REBELLION_DOMINANCE_WEIGHT_COMBAT
+			+ prod * ShipTypes.REBELLION_DOMINANCE_WEIGHT_PRODUCTION
+		)
+
+	var total_power: float = 0.0
+	for pid in power_scores:
+		total_power += power_scores[pid]
+	var avg_power: float = total_power / float(active.size())
+
+	if avg_power <= 0.0:
+		return -1.0
+	return power_scores.get(player_id, 0.0) / avg_power
 
 
 func _on_system_clicked(system: StarSystem) -> void:

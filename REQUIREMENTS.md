@@ -193,6 +193,7 @@
 | RB-15 | When a rebellion triggers, a fraction of garrison fighters defect to the rebel side: `floor(garrison_fighters × clamp((power_ratio - REBELLION_DOMINANCE_FACTOR) × REBELLION_DEFECTION_FACTOR, 0, REBELLION_DEFECTION_MAX))`. Bombers remain loyal (do not defect) | ✅ Done |
 | RB-16 | Rebellion combat uses no defender bonus (defender_bonus = 1.0 instead of DEFENDER_BONUS). Rebels are the locals — the garrison has no home-field advantage | ✅ Done |
 | RB-17 | Rebel systems shall be identified in the status bar and hover info. Status bar shows: `"<name> - Rebel (+<eff_rate>/turn, -<decay>/turn)"`. Hover additionally shows the reconquest cost: `"(reconquer costs -2 prod)"`. Normal neutral systems show no production rate (they do not produce) | ✅ Done |
+| RB-18 | The top status bar shall display the current player's dominance ratio (player power / avg active player power × 100 %). Default colour when below 100 %; orange when ≥ 100 %; red when ≥ `REBELLION_DOMINANCE_FACTOR` (rebellion risk). Shows "–" when only one active player remains | ✅ Done |
 
 ---
 
