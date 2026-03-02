@@ -577,6 +577,7 @@ func _setup_ui_connections() -> void:
 
 
 func _show_setup_screen() -> void:
+	save_button.visible = true
 	setup_screen.visible = true
 	transition_screen.visible = false
 	game_over_screen.visible = false
@@ -5387,6 +5388,7 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 	_reconnect_countdowns.clear()
 	_waiting_missing_ids.clear()
 	_network_backend = backend
+	save_button.visible = false  # Server handles persistence; local save is meaningless in MP
 	_network_backend.state_updated.connect(_on_network_state_updated)
 	_network_backend.combat_reports_ready.connect(_on_network_combat_reports)
 	_network_backend.waiting_for_players.connect(_on_network_waiting)
