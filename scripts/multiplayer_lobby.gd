@@ -20,7 +20,8 @@ var _slots: Array = []   # [{slot, type, tactic, claimed, player_name?}]
 
 # Used during the rejoin flow (join → reconnect → load fallback)
 var _rejoin_code: String = ""
-var _rejoin_token: String = ""
+# Ordered list of {player_id, token} to try during reconnect
+var _rejoin_token_queue: Array = []
 # Game code of the most recent join attempt — for "game already started" fallback
 var _pending_join_code: String = ""
 
@@ -266,18 +267,20 @@ func _on_game_started() -> void:
 
 func _on_server_error(message: String) -> void:
 	# If joining failed because the game is already in progress, try to
-	# reconnect using the saved session token (same connection, no new TCP handshake).
+	# reconnect using saved session tokens (same connection, no new TCP handshake).
+	# Multiple tokens may exist for the same game code (e.g. two players on one device).
 	if message == "game already started" and not _pending_join_code.is_empty():
-		var token_data = _load_mp_token(_pending_join_code)
-		if not token_data.is_empty():
-			_player_id = token_data["player_id"]
-			_game_code = _pending_join_code
+		var token_map = _load_mp_token(_pending_join_code)  # {player_id_str: token}
+		if not token_map.is_empty():
+			# Build an ordered queue by player_id
+			_rejoin_token_queue.clear()
+			for pid_str in token_map:
+				_rejoin_token_queue.append({"player_id": int(pid_str), "token": token_map[pid_str]})
+			_rejoin_token_queue.sort_custom(func(a, b): return a["player_id"] < b["player_id"])
 			_rejoin_code = _pending_join_code
-			connecting_label.text = "Reconnecting to game…"
-			_show_panel(LobbyState.CONNECTING)
 			_client.server_error.disconnect(_on_server_error)
 			_client.server_error.connect(_on_rejoin_server_error)
-			_client.send_reconnect(token_data["token"])
+			_try_next_rejoin_token()
 			return
 	if _state == LobbyState.WAITING:
 		waiting_status_label.text = "Server: %s" % message
@@ -286,6 +289,24 @@ func _on_server_error(message: String) -> void:
 		_show_panel(LobbyState.CONNECT)
 		connect_status_label.text = "Error: %s" % message
 		_disconnect_client()
+
+
+## Pop the next token from the queue and send a reconnect request.
+func _try_next_rejoin_token() -> void:
+	if _rejoin_token_queue.is_empty():
+		# All tokens exhausted — fall back to load_game
+		connecting_label.text = "Loading saved game…"
+		if _client.server_error.is_connected(_on_rejoin_server_error):
+			_client.server_error.disconnect(_on_rejoin_server_error)
+		_client.server_error.connect(_on_server_error)
+		_client.send_load_game(_rejoin_code)
+		return
+	var entry = _rejoin_token_queue.pop_front()
+	_player_id = entry["player_id"]
+	_game_code = _rejoin_code
+	connecting_label.text = "Reconnecting to game…"
+	_show_panel(LobbyState.CONNECTING)
+	_client.send_reconnect(entry["token"])
 
 
 # ── UI helpers ─────────────────────────────────────────────────────────────────
@@ -321,6 +342,7 @@ func _cleanup_client() -> void:
 	_player_id = -1
 	_game_code = ""
 	_pending_join_code = ""
+	_rejoin_token_queue.clear()
 	_slots.clear()
 
 
@@ -336,21 +358,22 @@ func _on_game_state_updated_for_reconnect(state: Dictionary) -> void:
 	_client.game_state_updated.disconnect(_on_game_state_updated_for_reconnect)
 	remove_child(_client)
 	get_parent().add_child(_client)
-	var backend = NetworkGameBackend.new(_client, _player_id)
+	# Use the authoritative player_id embedded in the state by the server.
+	# This is the ground truth even if the locally cached _player_id was wrong
+	# (e.g. a wrong token was tried first and the token queue corrected it).
+	var actual_player_id: int = state.get("for_player", _player_id)
+	var backend = NetworkGameBackend.new(_client, actual_player_id)
 	backend.load_initial_state(state)
 	_client = null
 	visible = false
-	game_ready.emit(backend, _player_id)
+	game_ready.emit(backend, actual_player_id)
 
 
-## Server error during rejoin: "token not found" means the session was torn down.
-## Fall back to load_game so the saved session is restored before reconnecting.
+## Server error during rejoin: try next queued token, or fall back to load_game.
 func _on_rejoin_server_error(message: String) -> void:
 	if message == "token not found":
-		connecting_label.text = "Loading saved game…"
-		_client.server_error.disconnect(_on_rejoin_server_error)
-		_client.server_error.connect(_on_server_error)
-		_client.send_load_game(_rejoin_code)
+		# Try next stored token; _try_next_rejoin_token falls back to load_game when queue is empty
+		_try_next_rejoin_token()
 	else:
 		_on_server_error(message)
 
@@ -388,18 +411,22 @@ func _on_connected_for_load(game_code: String) -> void:
 
 
 ## Called when the server confirms the game was loaded from save.
-## Look up the saved token for this game and send a reconnect.
+## Build the token queue and start trying tokens (same flow as join→reconnect fallback).
 func _on_game_loaded(game_code: String) -> void:
-	var token_data = _load_mp_token(game_code)
-	if token_data.is_empty():
+	var token_map = _load_mp_token(game_code)
+	if token_map.is_empty():
 		_show_panel(LobbyState.CONNECT)
 		connect_status_label.text = "No saved credentials for game %s.\nYou must have participated in the original session." % game_code
 		_disconnect_client()
 		return
-	_player_id = token_data["player_id"]
-	_game_code = game_code
-	connecting_label.text = "Reconnecting to game %s…" % game_code
-	_client.send_reconnect(token_data["token"])
+	_rejoin_token_queue.clear()
+	for pid_str in token_map:
+		_rejoin_token_queue.append({"player_id": int(pid_str), "token": token_map[pid_str]})
+	_rejoin_token_queue.sort_custom(func(a, b): return a["player_id"] < b["player_id"])
+	_rejoin_code = game_code
+	_client.server_error.disconnect(_on_server_error)
+	_client.server_error.connect(_on_rejoin_server_error)
+	_try_next_rejoin_token()
 	# Server will respond with game_started (first reconnect to resumed session)
 
 
@@ -408,10 +435,13 @@ func _on_game_loaded(game_code: String) -> void:
 const _TOKEN_FILE = "user://mp_tokens.json"
 
 
-## Save {game_code → {player_id, token}} to the local token file.
+## Save {game_code → {player_id_str → token}} to the local token file.
+## Multiple player_ids can be stored per game_code (e.g. two players on one device).
 func _persist_mp_token(game_code: String, player_id: int, token: String) -> void:
 	var all_tokens: Dictionary = _read_token_file()
-	all_tokens[game_code] = {"player_id": player_id, "token": token}
+	if not all_tokens.has(game_code) or not (all_tokens[game_code] is Dictionary):
+		all_tokens[game_code] = {}
+	all_tokens[game_code][str(player_id)] = token
 	var f = FileAccess.open(_TOKEN_FILE, FileAccess.WRITE)
 	if f == null:
 		push_warning("MultiplayerLobby: could not write token file")
@@ -419,10 +449,14 @@ func _persist_mp_token(game_code: String, player_id: int, token: String) -> void
 	f.store_string(JSON.stringify(all_tokens))
 
 
-## Load the token entry for a game code. Returns {} if not found.
+## Load all token entries for a game code. Returns {player_id_str: token} or {} if not found.
 func _load_mp_token(game_code: String) -> Dictionary:
 	var all_tokens = _read_token_file()
-	return all_tokens.get(game_code, {})
+	var entry = all_tokens.get(game_code, {})
+	# Backward-compat: old format was {player_id: N, token: "..."} — discard it
+	if entry.has("token"):
+		return {}
+	return entry
 
 
 func _read_token_file() -> Dictionary:
