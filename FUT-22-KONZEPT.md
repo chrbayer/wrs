@@ -34,7 +34,7 @@ Godot läuft mit `--headless` als reiner Serverprozess ohne Fenster/Rendering.
 ```
 godot --headless --main-pack server.pck
 # Mit alternativen Parametern (z.B. für Tests):
-godot --headless --main-pack server.pck -- --port=8888 --abandon-timeout=60 --reconnect-timeout=90
+godot --headless --main-pack server.pck -- --port=8888 --abandon-timeout=60 --reconnect-timeout=90 --inactivity-timeout=120
 ```
 
 **Begründung:** Die Spiellogik ist komplex (Rebellion, Schildlinien, Stationen, Kampfauflösung mit vielen Parametern). Sie in zwei Sprachen zu halten wäre dauerhafter Wartungsaufwand. Mit Godot Headless laufen `combat.gd`, `ship_types.gd`, `universe_generator.gd` etc. identisch auf Server und Client — kein Code wird dupliziert.

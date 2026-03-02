@@ -458,6 +458,10 @@
 | MP-39  | A player whose reconnect window has expired (AI permanently in control) shall be rejected on reconnect attempt | ✅ Done |
 | MP-40  | The abandon timer starts only when no human player remains — neither connected nor within a reconnect window | ✅ Done |
 | MP-41  | The waiting screen shall display a live countdown for each player still in their reconnect window   | ✅ Done |
+| MP-42  | The server shall support an `--inactivity-timeout=<s>` parameter (default 0 = disabled). If a connected human player does not submit their turn within this time they are kicked and AI takes over permanently | ✅ Done |
+| MP-43  | On inactivity kick the server sends `{"type":"error","message":"kicked for inactivity"}` to the kicked peer, then broadcasts `player_disconnected` (reconnect_timeout=0) and `player_ai_takeover` to all remaining players | ✅ Done |
+| MP-44  | Inactivity timers reset at game start and after each resolved turn; submitting end_turn cancels the timer | ✅ Done |
+| MP-45  | Reconnecting mid-game (re)starts the inactivity timer for the reconnected player if they have not yet submitted | ✅ Done |
 
 ### Order Validation
 

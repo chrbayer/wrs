@@ -44,17 +44,24 @@ var _reconnect_timeout_sec: float = 60.0
 # Per-player reconnect timers: player_id -> remaining seconds. Only active while > 0.
 var _reconnect_timers: Dictionary = {}
 
+# Configurable inactivity timeout (seconds) — 0 = disabled.
+# If a connected player does not submit their turn within this time, they are kicked.
+var _inactivity_timeout_sec: float = 0.0
+# Per-player inactivity timers: player_id -> remaining seconds. Only active while > 0.
+var _inactivity_timers: Dictionary = {}
+
 # Set true when this session was restored from a save file.
 # Used in reconnect_player() to send game_started instead of game_state_update
 # for the player's very first connection to this session instance.
 var _resumed_from_save: bool = false
 
 
-func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0) -> void:
+func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0, inactivity_timeout_sec: float = 0.0) -> void:
 	game_code = code
 	_server = server
 	_abandon_timeout_sec = abandon_timeout_sec
 	_reconnect_timeout_sec = reconnect_timeout_sec
+	_inactivity_timeout_sec = inactivity_timeout_sec
 
 
 func _process(delta: float) -> void:
@@ -67,6 +74,16 @@ func _process(delta: float) -> void:
 	for pid in expired:
 		_reconnect_timers.erase(pid)
 		_on_reconnect_timeout(pid)
+
+	# Tick per-player inactivity timers
+	var inactive: Array = []
+	for pid in _inactivity_timers:
+		_inactivity_timers[pid] -= delta
+		if _inactivity_timers[pid] <= 0.0:
+			inactive.append(pid)
+	for pid in inactive:
+		_inactivity_timers.erase(pid)
+		_on_inactivity_timeout(pid)
 
 	# Tick abandon timer
 	if _abandon_timer < 0.0:
@@ -150,9 +167,13 @@ func on_player_disconnected(player_id: int) -> void:
 		_broadcast_lobby_state()
 		return
 	var entry = _find_player(player_id)
-	if entry == null:
+	# Guard: already marked disconnected (e.g. kicked by inactivity timeout)
+	if entry == null or entry["disconnected"]:
 		return
 	entry["disconnected"] = true
+	# Cancel inactivity timer — no longer relevant once the player is gone
+	if _inactivity_timers.has(player_id):
+		_inactivity_timers.erase(player_id)
 	if state == SessionState.IN_PROGRESS:
 		# Start per-player reconnect countdown (only if not already permanently AI)
 		if not entry.get("ai_permanent", false) and _reconnect_timeout_sec > 0.0:
@@ -191,6 +212,9 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 				_reconnect_timers.erase(pid)
 				if DEBUG_SESSION:
 					print("[Session %s] Player %d reconnected, reconnect timer cancelled" % [game_code, pid])
+			# (Re)start inactivity timer if the player still needs to submit this turn
+			if _inactivity_timeout_sec > 0.0 and state == SessionState.IN_PROGRESS and not entry["orders_submitted"]:
+				_inactivity_timers[pid] = _inactivity_timeout_sec
 			# Cancel abandon timer — at least one human is back
 			if _abandon_timer >= 0.0:
 				_abandon_timer = -1.0
@@ -273,6 +297,9 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 				"state": state_data,
 			})
 
+	# Start inactivity timers for the first turn
+	_start_inactivity_timers()
+
 	if DEBUG_SESSION:
 		print("[Session %s] started with %d players, state sent per-player" % [game_code, player_configs.size()])
 	print("GameSession %s: started with %d players" % [game_code, player_configs.size()])
@@ -305,6 +332,9 @@ func _handle_end_turn(player_id: int) -> void:
 	entry["orders_submitted"] = true
 	if not _pending_orders.has(player_id):
 		_pending_orders[player_id] = {"orders": []}
+	# Player submitted on time — cancel their inactivity timer
+	if _inactivity_timers.has(player_id):
+		_inactivity_timers.erase(player_id)
 
 	if DEBUG_SESSION:
 		print("[Session %s] _handle_end_turn player=%d — ready=%s missing=%s" % [
@@ -393,6 +423,8 @@ func _distribute_turn_results() -> void:
 			"state": state_data,
 			"combat_reports": reports,
 		})
+	# (Re)start inactivity timers for the next turn
+	_start_inactivity_timers()
 
 
 func _on_game_over(winner_id: int) -> void:
@@ -675,6 +707,45 @@ func _on_reconnect_timeout(player_id: int) -> void:
 		entry["orders_submitted"] = true
 	_try_resolve_turn()
 	_check_abandon()
+
+
+## Called when a connected player fails to submit their turn within _inactivity_timeout_sec.
+## Sends an error, kicks the WebSocket connection, and assigns AI permanently.
+func _on_inactivity_timeout(player_id: int) -> void:
+	var entry = _find_player(player_id)
+	if entry == null or entry.get("ai_permanent", false):
+		return
+	print("GameSession %s: inactivity timeout for player %d — kicking and AI takeover" % [game_code, player_id])
+	# Notify the player before closing the connection
+	_send_to_player(player_id, {"type": "error", "message": "kicked for inactivity"})
+	# Kick: forcefully close the WebSocket connection
+	_server.kick_peer(entry["peer_id"])
+	# Mark permanently as AI and disconnected
+	entry["ai_permanent"] = true
+	entry["disconnected"] = true
+	# Broadcast disconnect and permanent takeover to remaining players
+	_broadcast({
+		"type": "player_disconnected",
+		"player_id": player_id,
+		"reconnect_timeout": 0.0,
+	})
+	_broadcast({"type": "player_ai_takeover", "player_id": player_id})
+	# Auto-submit empty orders so the turn is not blocked
+	if state == SessionState.IN_PROGRESS and not entry["orders_submitted"]:
+		_pending_orders[player_id] = {"orders": []}
+		entry["orders_submitted"] = true
+	_try_resolve_turn()
+	_check_abandon()
+
+
+## (Re)start inactivity timers for all connected, unsubmitted human players.
+## Called at game start and after each turn's results are distributed.
+func _start_inactivity_timers() -> void:
+	if _inactivity_timeout_sec <= 0.0:
+		return
+	for entry in _players:
+		if not entry["is_ai"] and not entry["disconnected"] and not entry.get("ai_permanent", false) and not entry["orders_submitted"]:
+			_inactivity_timers[entry["player_id"]] = _inactivity_timeout_sec
 
 
 ## Start the abandon timer if no human player remains (connected or in reconnect window).
