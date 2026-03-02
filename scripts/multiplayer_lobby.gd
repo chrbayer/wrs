@@ -21,6 +21,8 @@ var _slots: Array = []   # [{slot, type, tactic, claimed, player_name?}]
 # Used during the rejoin flow (join → reconnect → load fallback)
 var _rejoin_code: String = ""
 var _rejoin_token: String = ""
+# Game code of the most recent join attempt — for "game already started" fallback
+var _pending_join_code: String = ""
 
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
@@ -165,16 +167,11 @@ func _on_join_pressed() -> void:
 	if code.length() != 4:
 		connect_status_label.text = "Game code must be 4 letters."
 		return
-	# If we have a saved token for this code, reconnect directly instead of
-	# joining as a new player. Handles both running sessions (reconnect) and
-	# sessions that were torn down after an abandon (load_game → reconnect).
-	var token_data = _load_mp_token(code)
-	if not token_data.is_empty():
-		_player_id = token_data["player_id"]
-		_game_code = code
-		_connect_for_rejoin(code, token_data["token"])
-	else:
-		_connect_and_send(player_name, false, code, {})
+	# Always attempt a normal join first.  If the server responds with
+	# "game already started" and we have a saved token, _on_server_error
+	# will automatically fall back to a reconnect on the same connection.
+	_pending_join_code = code
+	_connect_and_send(player_name, false, code, {})
 
 
 func _on_back_pressed() -> void:
@@ -208,6 +205,7 @@ func _connect_and_send(player_name: String, is_host: bool, code: String, setting
 	_client.game_joined.connect(_on_game_joined)
 	_client.lobby_state_updated.connect(_on_lobby_state_updated)
 	_client.game_started.connect(_on_game_started)
+	_client.game_state_updated.connect(_on_game_state_updated_for_reconnect)
 	_client.server_error.connect(_on_server_error)
 
 	var raw = server_ip_input.text.strip_edges()
@@ -255,6 +253,9 @@ func _on_game_started() -> void:
 	# Move client out of lobby BEFORE lobby.queue_free() is called by the receiver.
 	# If _client stays a child of the lobby, it gets freed along with the lobby and
 	# can no longer poll WebSocket messages (causing an empty screen).
+	# Disconnect the mid-game-reconnect handler so it doesn't fire on future updates.
+	if _client.game_state_updated.is_connected(_on_game_state_updated_for_reconnect):
+		_client.game_state_updated.disconnect(_on_game_state_updated_for_reconnect)
 	remove_child(_client)
 	get_parent().add_child(_client)
 	var backend = NetworkGameBackend.new(_client, _player_id)
@@ -264,6 +265,20 @@ func _on_game_started() -> void:
 
 
 func _on_server_error(message: String) -> void:
+	# If joining failed because the game is already in progress, try to
+	# reconnect using the saved session token (same connection, no new TCP handshake).
+	if message == "game already started" and not _pending_join_code.is_empty():
+		var token_data = _load_mp_token(_pending_join_code)
+		if not token_data.is_empty():
+			_player_id = token_data["player_id"]
+			_game_code = _pending_join_code
+			_rejoin_code = _pending_join_code
+			connecting_label.text = "Reconnecting to game…"
+			_show_panel(LobbyState.CONNECTING)
+			_client.server_error.disconnect(_on_server_error)
+			_client.server_error.connect(_on_rejoin_server_error)
+			_client.send_reconnect(token_data["token"])
+			return
 	if _state == LobbyState.WAITING:
 		waiting_status_label.text = "Server: %s" % message
 	else:
@@ -305,37 +320,27 @@ func _cleanup_client() -> void:
 		_client = null
 	_player_id = -1
 	_game_code = ""
+	_pending_join_code = ""
 	_slots.clear()
 
 
 # ── FUT-01 Phase 2: Resume saved multiplayer game ─────────────────────────────
 
-## Connect and immediately try reconnect with a saved token.
-## If the session is no longer running ("token not found"), falls back to
-## load_game → reconnect so the saved session is restored first.
-func _connect_for_rejoin(code: String, token: String) -> void:
-	_rejoin_code = code
-	_rejoin_token = token
-	connecting_label.text = "Connecting to server…"
-	_show_panel(LobbyState.CONNECTING)
-
-	_client = NetworkClient.new()
-	add_child(_client)
-	_client.connected_to_server.connect(_on_connected_for_rejoin)
-	_client.connection_failed.connect(_on_connection_failed)
-	_client.disconnected_from_server.connect(_on_disconnected)
-	_client.game_loaded.connect(_on_game_loaded)
-	_client.game_started.connect(_on_game_started)
-	_client.server_error.connect(_on_rejoin_server_error)
-
-	var raw = server_ip_input.text.strip_edges()
-	var url = raw if raw.begins_with("ws") else "ws://%s" % raw
-	_client.connect_to_server(url)
-
-
-func _on_connected_for_rejoin() -> void:
-	connecting_label.text = "Reconnecting…"
-	_client.send_reconnect(_rejoin_token)
+## Called when a reconnect to a running game succeeds and the server sends
+## game_state_update (not game_started).  Transitions the lobby to the game
+## view exactly like _on_game_started, but pre-loads the received state into
+## the backend so main.gd can read it via get_game_state() immediately.
+func _on_game_state_updated_for_reconnect(state: Dictionary) -> void:
+	if _client == null:
+		return  # Already transitioned via _on_game_started; ignore
+	_client.game_state_updated.disconnect(_on_game_state_updated_for_reconnect)
+	remove_child(_client)
+	get_parent().add_child(_client)
+	var backend = NetworkGameBackend.new(_client, _player_id)
+	backend.load_initial_state(state)
+	_client = null
+	visible = false
+	game_ready.emit(backend, _player_id)
 
 
 ## Server error during rejoin: "token not found" means the session was torn down.

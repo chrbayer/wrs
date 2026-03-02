@@ -78,6 +78,13 @@ func _on_game_over(winner_id: int) -> void:
 	game_over.emit(winner_id)
 
 
+## Pre-populate the initial game state when reconnecting mid-game.
+## Called by the lobby before game_ready is emitted, so main.gd can read the
+## state synchronously via get_game_state() in _start_multiplayer_game().
+func load_initial_state(state: Dictionary) -> void:
+	_last_state = state
+
+
 ## Returns the last received combat reports and clears the buffer.
 func pop_combat_reports() -> Array:
 	var reports = _last_combat_reports.duplicate()
