@@ -1,6 +1,6 @@
 # FUT-22 Konzept: Client-Server-Architektur / Netzwerk-Multiplayer
 
-> Status: Phase 1 (LAN) vollständig implementiert (alle 11 Schritte) — Phase 2 & 3 geplant
+> Status: Phase 1 (LAN) vollständig implementiert (alle 11 Schritte) · Phase 2 (Sicherheit) vollständig implementiert — Phase 3 (Cloud-Hosting) geplant
 
 ---
 
@@ -35,6 +35,8 @@ Godot läuft mit `--headless` als reiner Serverprozess ohne Fenster/Rendering.
 godot --headless --main-pack server.pck
 # Mit alternativen Parametern (z.B. für Tests):
 godot --headless --main-pack server.pck -- --port=8888 --abandon-timeout=60 --reconnect-timeout=90 --inactivity-timeout=120
+# Mit TLS (wss://) und Token-Expiry (7 Tage):
+godot --headless --main-pack server.pck -- --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem --token-expiry=604800
 ```
 
 **Begründung:** Die Spiellogik ist komplex (Rebellion, Schildlinien, Stationen, Kampfauflösung mit vielen Parametern). Sie in zwei Sprachen zu halten wäre dauerhafter Wartungsaufwand. Mit Godot Headless laufen `combat.gd`, `ship_types.gd`, `universe_generator.gd` etc. identisch auf Server und Client — kein Code wird dupliziert.
@@ -116,12 +118,13 @@ Godot hat eingebauten WebSocket-Support. JSON ist lesbar und debuggbar — kein 
 
 ```
 Client → Server:
-  { "type": "create_game", "player_name": "Alice", "settings": {...} }
-  { "type": "join_game", "game_code": "KPQZ", "player_name": "Bob" }
+  { "type": "create_game", "player_name": "Alice", "settings": { "max_players": 4, "slots": [...], "password": "optional" } }
+  { "type": "join_game", "game_code": "KPQZ", "player_name": "Bob", "password": "optional" }
+  { "type": "load_game", "game_code": "KPQZ", "settings": { "password": "optional" } }
   { "type": "set_production", "system_id": 3, "mode": "BOMBERS" }
   { "type": "send_fleet", "source": 3, "target": 7, "fighters": 10, "bombers": 2 }
   { "type": "end_turn" }
-  { "type": "reconnect", "token": "abc123" }
+  { "type": "reconnect", "token": "abc123" }   ← kein Passwort nötig (Token = Auth)
 
 Server → Client:
   { "type": "game_joined", "player_id": 1, "token": "abc123", "game_code": "KPQZ" }
@@ -147,57 +150,73 @@ Server → Client:
 5. Session-Token pro Spieler für Reconnect (128 Bit Entropie, in `user://mp_tokens.json`)
 6. Tokens werden beim Spielende serverseitig (Save-Datei) und clientseitig gelöscht
 
-### Phase 2: Internet — nicht implementiert
+### Phase 2: Internet — implementiert ✅
 
-FUT-22 Phase 1 reicht für LAN im Vertrauensnetz. Für Internetbetrieb fehlen:
+FUT-22 Phase 1 reichte für LAN im Vertrauensnetz. Für Internetbetrieb wurden implementiert:
 
-- **Transportverschlüsselung** — alle Spielzustände, Tokens und Orders laufen aktuell unverschlüsselt über `ws://`
-- **Session-Passwortschutz** — jeder der den Game-Code kennt, kann beitreten
-- **Rate-Limiting** — kein Schutz gegen Brute-Force auf Game-Codes oder Tokens
+- **Transportverschlüsselung** ✅ — `wss://` via `TLSOptions`; LAN (`ws://`) bleibt unverändert funktionsfähig
+- **Session-Passwortschutz** ✅ — optionales Passwort beim Erstellen; Reconnect via Token benötigt kein Passwort
+- **Rate-Limiting** ✅ — IP-basiertes Sliding-Window gegen Brute-Force auf Passwörter und Tokens
+- **Token-Expiry** ✅ — Reconnect-Tokens aus wiederhergestellten Sessions werden nach konfigurierbarer Zeit ungültig
 
 #### WSS: WebSocket over TLS
 
-Godot's `WebSocketServer` unterstützt TLS nativ via `TLSOptions`. Neue CLI-Parameter:
+Godot's `WebSocketServer` unterstützt TLS nativ via `TLSOptions`. CLI-Parameter:
 
 ```
 --tls-cert=<path>     Pfad zum TLS-Zertifikat (PEM, z.B. Let's Encrypt fullchain.pem)
 --tls-key=<path>      Pfad zum privaten Schlüssel (PEM)
 ```
 
-Sind beide angegeben, wechselt der Server auf `wss://`; sonst bleibt er bei `ws://` (LAN-kompatibel). Der Client erkennt automatisch am URL-Schema, ob TLS aktiv ist.
+Sind beide angegeben, wechselt der Server auf `wss://`; sonst bleibt er bei `ws://` (LAN-kompatibel). Der Client (`network_client.gd`) erkennt automatisch am URL-Schema, ob TLS aktiv ist — `connect_to_url()` unterstützt beide Schemas nativ. Die Lobby-UI verwendet das Präfix des eingegebenen Server-Feldes (`wss://host` → TLS, sonst `ws://`).
 
 **Zertifikat:** Self-signed für LAN-Tests; Let's Encrypt (Certbot/ACME) für öffentliche Server.
 
 #### Game-Passwortschutz
 
-Optionales Passwort, vom Host beim Erstellen gesetzt. Protokoll-Erweiterung:
+Optionales Passwort, vom Host beim Erstellen in `settings.password` gesetzt. Serverseitig in `GameSession._password` gespeichert (nicht persistiert — beim Laden einer gespeicherten Session setzt der Host es neu via `load_game` settings).
 
 ```
-create_game:  { ..., "password": "optional" }
+create_game:  { ..., "settings": { ..., "password": "optional" } }
 join_game:    { ..., "password": "optional" }
+load_game:    { ..., "settings": { "password": "optional" } }
+reconnect:    { "token": "..." }  ← kein Passwort nötig
 
 Fehlerantwort: { "type": "error", "message": "wrong password" }
-               { "type": "error", "message": "password required" }
 ```
 
-Das Passwort wird nicht persistiert — beim Laden einer gespeicherten Session setzt der Host es neu.
+Die Lobby zeigt ein Passwortfeld (`secret = true`) unter dem Spielernamen. Falsche-Passwort-Fehler focussieren das Feld automatisch.
 
 #### Rate-Limiting
 
-Einfaches Verbindungs-Throttling gegen Brute-Force (falscher Game-Code, falsches Passwort, ungültiger Token):
+IP-basiertes Sliding-Window gegen Brute-Force auf Passwörter und Session-Tokens:
 
-- Max. `MAX_FAILED_ATTEMPTS` (10) Fehlversuche pro IP in `ATTEMPT_WINDOW_SEC` (60 s)
-- Überschreitung: Verbindung sofort getrennt
+- Max. `MAX_FAILED_ATTEMPTS` (10) Credential-Fehler pro IP in `ATTEMPT_WINDOW_SEC` (60 s)
+- Fehlversuche werden gezählt bei: falschem Passwort (join), ungültigem Token (reconnect)
+- Überschreitung: neue Verbindungen von dieser IP werden sofort getrennt (`"rate limited"`)
+
+#### Token-Expiry bei Server-Restart
+
+Wenn der Server neu startet und eine gespeicherte Session wiederherstellt, können Tokens aus der Save-Datei weiterhin für Reconnects genutzt werden. Mit `--token-expiry` werden solche Tokens nach einer konfigurierbaren Zeit ungültig:
+
+```
+--token-expiry=<seconds>   Maximales Alter eines Save-Timestamps für Reconnects (0 = deaktiviert)
+```
+
+- Prüfung erfolgt erst nach dem Auffinden des Tokens — keine False Positives bei fremden Sessions
+- Reconnect gibt `{"type":"error","message":"token expired"}` zurück (kein Brute-Force-Zähler)
+- Der Client zeigt die Fehlermeldung an und entfernt die gespeicherten Tokens für dieses Spiel
+- Sinnvoller Richtwert: `604800` (7 Tage); Standard: `0` (abwärtskompatibel, kein Ablauf)
 
 #### Betroffene Dateien (Phase 2)
 
-| Datei | Änderung |
-|-------|----------|
-| `scripts/server_main.gd` | TLS-Setup, Rate-Limiting |
-| `scripts/game_session.gd` | Passwort-Feld, Prüfung bei Join/Reconnect |
-| `scripts/network_client.gd` | WSS-Unterstützung |
-| `scripts/multiplayer_lobby.gd` | Passwort-Eingabefeld, WSS-Checkbox |
-| `scenes/multiplayer_lobby.tscn` | Neue UI-Elemente |
+| Datei | Änderung | Status |
+|-------|----------|--------|
+| `scripts/server_main.gd` | TLS-Variablen + CLI-Parsing, `accept_stream` mit TLS, Passwort-Extraktion in join/load, Rate-Limiting, `--token-expiry` CLI-Parsing, `_handle_reconnect` routet "token expired" separat | ✅ Done |
+| `scripts/game_session.gd` | `_password`, `_token_expiry_sec`, `_save_timestamp`; `init()` + `reconnect_player()` + `resume_from_save()` erweitert | ✅ Done |
+| `scripts/network_client.gd` | `send_join_game` + password-Parameter (wss:// bereits nativ unterstützt) | ✅ Done |
+| `scripts/multiplayer_lobby.gd` | `password_input` (`@onready`), Passwort in create/join settings, Fehlerbehandlung "wrong password" | ✅ Done |
+| `scenes/multiplayer_lobby.tscn` | `PasswordLabel` + `PasswordInput` (secret=true) nach `PlayerNameInput` | ✅ Done |
 
 ---
 
@@ -344,14 +363,14 @@ Bestehende Dateien bleiben **unverändert**: `combat.gd`, `ship_types.gd`, `univ
 | 10 | **Lobby-UI im Client** — Erstellen/Beitreten, Wartescreen, Spielerliste | `multiplayer_lobby.gd`, `multiplayer_lobby.tscn` | ✅ Done |
 | 11 | **UI-Integration** — `main.gd` nutzt `NetworkGameBackend`; Szenenumschaltung | `main.gd` (Hauptmenü + Multiplayer-Button) | ✅ Done |
 
-## 12. Implementierungsreihenfolge (Phase 2: Sicherheit)
+## 12. Implementierungsreihenfolge (Phase 2: Sicherheit — abgeschlossen ✅)
 
-| # | Schritt | Priorität |
-|---|---------|-----------|
-| 1 | WSS-Unterstützung Server + Client (`--tls-cert`, `--tls-key`) | Hoch — Pflicht für Internetbetrieb |
-| 2 | Game-Passwortschutz (Create/Join) | Mittel |
-| 3 | Rate-Limiting gegen Brute-Force | Mittel |
-| 4 | Token-Expiry-Timestamp bei Server-Restart | Niedrig |
+| # | Schritt | Status |
+|---|---------|--------|
+| 1 | WSS-Unterstützung Server + Client (`--tls-cert`, `--tls-key`) | ✅ Done |
+| 2 | Game-Passwortschutz (Create/Join) | ✅ Done |
+| 3 | Rate-Limiting gegen Brute-Force | ✅ Done |
+| 4 | Token-Expiry-Timestamp bei Server-Restart (`--token-expiry=<s>`) | ✅ Done |
 
 ## 13. Implementierungsreihenfolge (Phase 3: Cloud-Hosting)
 

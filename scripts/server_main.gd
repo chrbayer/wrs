@@ -13,6 +13,9 @@ const DEFAULT_PORT: int = 7777
 const DEFAULT_ABANDON_TIMEOUT_SEC: float = 300.0
 const DEFAULT_RECONNECT_TIMEOUT_SEC: float = 60.0
 const DEFAULT_INACTIVITY_TIMEOUT_SEC: float = 0.0
+const DEFAULT_TOKEN_EXPIRY_SEC: float = 0.0  # 0 = disabled
+const MAX_FAILED_ATTEMPTS: int = 10
+const ATTEMPT_WINDOW_SEC: float = 60.0
 
 var _tcp_server: TCPServer = TCPServer.new()
 var _next_peer_id: int = 1
@@ -20,6 +23,10 @@ var _port: int = DEFAULT_PORT
 var _abandon_timeout_sec: float = DEFAULT_ABANDON_TIMEOUT_SEC
 var _reconnect_timeout_sec: float = DEFAULT_RECONNECT_TIMEOUT_SEC
 var _inactivity_timeout_sec: float = DEFAULT_INACTIVITY_TIMEOUT_SEC
+var _token_expiry_sec: float = DEFAULT_TOKEN_EXPIRY_SEC
+var _tls_cert_path: String = ""
+var _tls_key_path: String = ""
+var _tls_options: TLSOptions = null
 
 # peer_id -> WebSocketPeer
 var _peers: Dictionary = {}
@@ -30,6 +37,10 @@ var _peer_states: Dictionary = {}
 var _sessions: Dictionary = {}
 # peer_id -> {game_code, player_id, token}
 var _peer_map: Dictionary = {}
+# ip -> Array[float] (timestamps of failed auth attempts)
+var _failed_attempts: Dictionary = {}
+# peer_id -> ip_string
+var _peer_ips: Dictionary = {}
 
 
 func _ready() -> void:
@@ -52,13 +63,35 @@ func _ready() -> void:
 			_inactivity_timeout_sec = float(args[i].split("=")[1])
 		elif args[i] == "--inactivity-timeout" and i + 1 < args.size():
 			_inactivity_timeout_sec = float(args[i + 1])
+		elif args[i].begins_with("--tls-cert="):
+			_tls_cert_path = args[i].substr(11)
+		elif args[i] == "--tls-cert" and i + 1 < args.size():
+			_tls_cert_path = args[i + 1]
+		elif args[i].begins_with("--tls-key="):
+			_tls_key_path = args[i].substr(10)
+		elif args[i] == "--tls-key" and i + 1 < args.size():
+			_tls_key_path = args[i + 1]
+		elif args[i].begins_with("--token-expiry="):
+			_token_expiry_sec = float(args[i].split("=")[1])
+		elif args[i] == "--token-expiry" and i + 1 < args.size():
+			_token_expiry_sec = float(args[i + 1])
+
+	if _tls_cert_path != "" and _tls_key_path != "":
+		var cert = X509Certificate.new()
+		var key = CryptoKey.new()
+		if cert.load(_tls_cert_path) == OK and key.load(_tls_key_path) == OK:
+			_tls_options = TLSOptions.server(key, cert)
+			print("Server: TLS enabled (wss://)")
+		else:
+			push_error("Server: failed to load TLS cert/key — falling back to ws://")
 
 	var err = _tcp_server.listen(_port)
 	if err != OK:
 		push_error("Server: failed to listen on port %d (error %d)" % [_port, err])
 		get_tree().quit(1)
 		return
-	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs, inactivity-timeout: %.0fs)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec])
+	var expiry_str = "disabled" if _token_expiry_sec <= 0.0 else "%.0fs" % _token_expiry_sec
+	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs, inactivity-timeout: %.0fs, token-expiry: %s)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, expiry_str])
 
 
 func _process(_delta: float) -> void:
@@ -67,8 +100,17 @@ func _process(_delta: float) -> void:
 		var stream = _tcp_server.take_connection()
 		var peer_id = _next_peer_id
 		_next_peer_id += 1
+		_peer_ips[peer_id] = stream.get_connected_host()
 		var ws = WebSocketPeer.new()
-		var err = ws.accept_stream(stream)
+		var underlying: StreamPeer = stream
+		if _tls_options != null:
+			var tls = StreamPeerTLS.new()
+			var tls_err = tls.accept_stream(stream, _tls_options)
+			if tls_err != OK:
+				push_warning("Server: failed to accept TLS stream (error %d)" % tls_err)
+				continue
+			underlying = tls
+		var err = ws.accept_stream(underlying)
 		if err != OK:
 			push_warning("Server: failed to accept stream (error %d)" % err)
 			continue
@@ -109,6 +151,10 @@ func _process(_delta: float) -> void:
 # ── Peer lifecycle ─────────────────────────────────────────────────────────────
 
 func _on_peer_connected(peer_id: int) -> void:
+	if _is_rate_limited(peer_id):
+		send_to_peer(peer_id, {"type": "error", "message": "rate limited"})
+		kick_peer(peer_id)
+		return
 	print("Server: peer %d connected" % peer_id)
 
 
@@ -120,6 +166,7 @@ func _on_session_abandoned(code: String) -> void:
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	_peer_ips.erase(peer_id)
 	print("Server: peer %d disconnected" % peer_id)
 	if _peer_map.has(peer_id):
 		var info = _peer_map[peer_id]
@@ -158,7 +205,7 @@ func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 
 	var code = _generate_game_code()
 	var session = GameSession.new()
-	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec)
+	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, _token_expiry_sec)
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))
@@ -178,14 +225,17 @@ func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 func _handle_join_game(peer_id: int, data: Dictionary) -> void:
 	var code: String = data.get("game_code", "").to_upper()
 	var player_name: String = data.get("player_name", "Player")
+	var password: String = data.get("password", "")
 
 	if not _sessions.has(code):
 		send_to_peer(peer_id, {"type": "error", "message": "game not found"})
 		return
 
 	var session: GameSession = _sessions[code]
-	var result = session.join_player(peer_id, player_name)
+	var result = session.join_player(peer_id, player_name, password)
 	if result.has("error"):
+		if result["error"] in ["wrong password", "password required"]:
+			_record_failed_attempt(peer_id)
 		send_to_peer(peer_id, {"type": "error", "message": result["error"]})
 		return
 
@@ -240,7 +290,7 @@ func _handle_load_game(peer_id: int, data: Dictionary) -> void:
 		return
 
 	var session = GameSession.new()
-	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec)
+	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, _token_expiry_sec)
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))
@@ -251,6 +301,7 @@ func _handle_load_game(peer_id: int, data: Dictionary) -> void:
 		send_to_peer(peer_id, {"type": "error", "message": "could not restore saved game"})
 		return
 
+	session._password = data.get("settings", {}).get("password", "").strip_edges()
 	send_to_peer(peer_id, {"type": "game_loaded", "game_code": code})
 	print("Server: game %s loaded from save, peer %d may now reconnect" % [code, peer_id])
 
@@ -265,6 +316,11 @@ func _handle_reconnect(peer_id: int, data: Dictionary) -> void:
 			_peer_map[peer_id] = {"game_code": code, "player_id": player_id, "token": token}
 			print("Server: peer %d reconnected to game %s as player %d" % [peer_id, code, player_id])
 			return
+		elif result.has("error"):
+			# Token found in this session but rejected (e.g. expired) — report and stop
+			send_to_peer(peer_id, {"type": "error", "message": result["error"]})
+			return
+	_record_failed_attempt(peer_id)
 	send_to_peer(peer_id, {"type": "error", "message": "token not found"})
 
 
@@ -300,3 +356,21 @@ func _generate_game_code() -> String:
 		if not _sessions.has(code):
 			break
 	return code
+
+
+func _is_rate_limited(peer_id: int) -> bool:
+	var ip = _peer_ips.get(peer_id, "")
+	var now = Time.get_unix_time_from_system()
+	var attempts: Array = _failed_attempts.get(ip, [])
+	attempts = attempts.filter(func(t): return now - t < ATTEMPT_WINDOW_SEC)
+	_failed_attempts[ip] = attempts
+	return attempts.size() >= MAX_FAILED_ATTEMPTS
+
+
+func _record_failed_attempt(peer_id: int) -> void:
+	var ip = _peer_ips.get(peer_id, "")
+	if ip == "":
+		return
+	if not _failed_attempts.has(ip):
+		_failed_attempts[ip] = []
+	_failed_attempts[ip].append(Time.get_unix_time_from_system())

@@ -34,6 +34,7 @@ var _pending_join_code: String = ""
 
 @onready var server_ip_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPInput
 @onready var player_name_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerNameInput
+@onready var password_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PasswordInput
 @onready var game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
 @onready var load_game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/LoadRow/LoadGameCodeInput
 @onready var resume_game_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/LoadRow/ResumeGameBtn
@@ -161,7 +162,8 @@ func _on_create_pressed() -> void:
 		var is_ai = type_opt.get_selected_id() == 1
 		var tactic = tactic_opt.get_selected_id() if is_ai else Player.AiTactic.NONE
 		slots.append({"type": "ai" if is_ai else "human", "tactic": tactic})
-	_connect_and_send(player_name, true, "", {"max_players": count, "slots": slots})
+	var settings = {"max_players": count, "slots": slots, "password": password_input.text.strip_edges()}
+	_connect_and_send(player_name, true, "", settings)
 
 
 func _on_join_pressed() -> void:
@@ -176,7 +178,7 @@ func _on_join_pressed() -> void:
 	# "game already started" and we have a saved token, _on_server_error
 	# will automatically fall back to a reconnect on the same connection.
 	_pending_join_code = code
-	_connect_and_send(player_name, false, code, {})
+	_connect_and_send(player_name, false, code, {"password": password_input.text.strip_edges()})
 
 
 func _on_back_pressed() -> void:
@@ -223,7 +225,7 @@ func _on_connected(player_name: String, is_host: bool, code: String, settings: D
 	if is_host:
 		_client.send_create_game(player_name, settings)
 	else:
-		_client.send_join_game(code, player_name)
+		_client.send_join_game(code, player_name, settings.get("password", ""))
 
 
 func _on_connection_failed() -> void:
@@ -271,6 +273,12 @@ func _on_game_started() -> void:
 
 
 func _on_server_error(message: String) -> void:
+	if message in ["wrong password", "password required"]:
+		_show_panel(LobbyState.CONNECT)
+		connect_status_label.text = "Error: %s" % message
+		password_input.grab_focus()
+		_disconnect_client()
+		return
 	# If joining failed because the game is already in progress, try to
 	# reconnect using saved session tokens (same connection, no new TCP handshake).
 	# Multiple tokens may exist for the same game code (e.g. two players on one device).

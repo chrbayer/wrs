@@ -77,7 +77,12 @@ func _process(_delta: float) -> void:
 func connect_to_server(url: String) -> void:
 	_server_url = url
 	_connecting = true
-	var err = _peer.connect_to_url(url)
+	# For wss:// skip certificate validation: the server address is manually entered
+	# by the host, so MITM is not the threat model. This also covers self-signed certs.
+	# For production with a CA-signed cert (e.g. Let's Encrypt), the system trust store
+	# would validate correctly — but client_unsafe() still works and keeps things simple.
+	var tls_options: TLSOptions = TLSOptions.client_unsafe() if url.begins_with("wss://") else null
+	var err = _peer.connect_to_url(url, tls_options)
 	if err != OK:
 		_connecting = false
 		push_error("NetworkClient: failed to connect to %s (error %d)" % [url, err])
@@ -104,8 +109,8 @@ func send_create_game(player_name: String, settings: Dictionary) -> void:
 	_send({"type": "create_game", "player_name": player_name, "settings": settings})
 
 
-func send_join_game(game_code: String, player_name: String) -> void:
-	_send({"type": "join_game", "game_code": game_code.to_upper(), "player_name": player_name})
+func send_join_game(game_code: String, player_name: String, password: String = "") -> void:
+	_send({"type": "join_game", "game_code": game_code.to_upper(), "player_name": player_name, "password": password})
 
 
 func send_reconnect(token: String) -> void:

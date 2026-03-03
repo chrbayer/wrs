@@ -55,13 +55,18 @@ var _inactivity_timers: Dictionary = {}
 # for the player's very first connection to this session instance.
 var _resumed_from_save: bool = false
 
+var _password: String = ""
+var _token_expiry_sec: float = 0.0  # 0 = disabled; applies only to resumed sessions
+var _save_timestamp: float = 0.0    # Unix timestamp from the save envelope
 
-func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0, inactivity_timeout_sec: float = 0.0) -> void:
+
+func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0, inactivity_timeout_sec: float = 0.0, token_expiry_sec: float = 0.0) -> void:
 	game_code = code
 	_server = server
 	_abandon_timeout_sec = abandon_timeout_sec
 	_reconnect_timeout_sec = reconnect_timeout_sec
 	_inactivity_timeout_sec = inactivity_timeout_sec
+	_token_expiry_sec = token_expiry_sec
 
 
 func _process(delta: float) -> void:
@@ -101,6 +106,7 @@ func _process(delta: float) -> void:
 ## Add the host player (player_id = 0). Returns session token.
 func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictionary) -> String:
 	_max_players = settings.get("max_players", 4)
+	_password = settings.get("password", "").strip_edges()
 	var slots_raw = settings.get("slots", [])
 	_slot_configs = []
 	for i in range(_max_players):
@@ -125,9 +131,11 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 
 
 ## Add a joining player. Returns {"player_id", "token"} or {"error"}.
-func join_player(peer_id: int, player_name: String) -> Dictionary:
+func join_player(peer_id: int, player_name: String, password: String = "") -> Dictionary:
 	if state != SessionState.LOBBY:
 		return {"error": "game already started"}
+	if _password != "" and password != _password:
+		return {"error": "wrong password"}
 	# Find the next unclaimed human slot (slot 0 is always host)
 	var claimed: Dictionary = {}
 	for e in _players:
@@ -197,13 +205,18 @@ func on_player_disconnected(player_id: int) -> void:
 		})
 
 
-## Reconnect a player by token. Returns {"player_id"} or {}.
+## Reconnect a player by token. Returns {"player_id"}, {"error": "..."}, or {}.
 func reconnect_player(peer_id: int, token: String) -> Dictionary:
 	for entry in _players:
 		if entry["token"] == token:
 			# Reject if AI has permanently taken over this slot
 			if entry.get("ai_permanent", false):
 				return {}
+			# Reject if the session was resumed from a save whose timestamp is too old
+			if _resumed_from_save and _token_expiry_sec > 0.0 and _save_timestamp > 0.0:
+				var age = Time.get_unix_time_from_system() - _save_timestamp
+				if age > _token_expiry_sec:
+					return {"error": "token expired"}
 			entry["peer_id"] = peer_id
 			entry["disconnected"] = false
 			# Cancel per-player reconnect timer
@@ -810,6 +823,7 @@ func resume_from_save(envelope: Dictionary) -> bool:
 
 	var saved_state: Dictionary = migrated["state"]
 	var tokens: Dictionary = envelope.get("mp_player_tokens", {})
+	_save_timestamp = float(envelope.get("timestamp", 0))
 
 	# Rebuild _players — all disconnected, marked for first-connect detection
 	_players.clear()

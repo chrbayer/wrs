@@ -57,6 +57,16 @@ placeholder_text = "Player"
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
+[node name="PasswordLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+text = "Game Password (optional)"
+theme_override_font_sizes/font_size = 20
+
+[node name="PasswordInput" type="LineEdit" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+placeholder_text = "Passwort (optional)"
+secret = true
+custom_minimum_size = Vector2(0, 40)
+theme_override_font_sizes/font_size = 20
+
 [node name="PlayerCountLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
 text = "Number of Players"
 theme_override_font_sizes/font_size = 20
