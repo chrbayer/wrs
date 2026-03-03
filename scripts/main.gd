@@ -916,7 +916,10 @@ func _update_fog_of_war() -> void:
 					"fighter_count": "?" if owner_changed else existing.get("fighter_count", "?"),
 					"bomber_count": 0 if owner_changed else existing.get("bomber_count", 0),
 					"battery_count": -1 if owner_changed else existing.get("battery_count", -1),
-					"has_batteries": system.battery_count > 0
+					# In multiplayer the node's battery_count is -1 (FoW-filtered by server).
+					# Preserve has_batteries from existing memory (set by server) so the
+					# [] indicator displays correctly even when the exact count is hidden.
+					"has_batteries": (false if owner_changed else existing.get("has_batteries", system.battery_count > 0))
 				}
 				var mem = system_memory[current_player][system.system_id]
 				system.show_hidden_info(mem)
