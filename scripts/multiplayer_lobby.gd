@@ -289,22 +289,30 @@ func _on_server_error(message: String) -> void:
 		password_input.grab_focus()
 		_disconnect_client()
 		return
-	# If joining failed because the game is already in progress, try to
-	# reconnect using saved session tokens (same connection, no new TCP handshake).
-	# Multiple tokens may exist for the same game code (e.g. two players on one device).
+	# If joining failed because the game is already in progress, attempt reconnect —
+	# but ONLY if this client already received a game_joined in the current session
+	# (_player_id >= 0).  Without that guard, clients running from the same directory
+	# share user://mp_tokens.json and a fresh joiner would accidentally reconnect
+	# using another client's token (always ending up as the same player).
+	# Only try OUR token (keyed by _player_id), not every token in the file.
 	if message == "game already started" and not _pending_join_code.is_empty():
-		var token_map = _load_mp_token(_pending_join_code)  # {player_id_str: token}
-		if not token_map.is_empty():
-			# Build an ordered queue by player_id
-			_rejoin_token_queue.clear()
-			for pid_str in token_map:
-				_rejoin_token_queue.append({"player_id": int(pid_str), "token": token_map[pid_str]})
-			_rejoin_token_queue.sort_custom(func(a, b): return a["player_id"] < b["player_id"])
-			_rejoin_code = _pending_join_code
-			_client.server_error.disconnect(_on_server_error)
-			_client.server_error.connect(_on_rejoin_server_error)
-			_try_next_rejoin_token()
-			return
+		if _player_id >= 0:
+			var token_map = _load_mp_token(_pending_join_code)
+			var my_token: String = token_map.get(str(_player_id), "")
+			if not my_token.is_empty():
+				_rejoin_token_queue.clear()
+				_rejoin_token_queue.append({"player_id": _player_id, "token": my_token})
+				_rejoin_code = _pending_join_code
+				_client.server_error.disconnect(_on_server_error)
+				_client.server_error.connect(_on_rejoin_server_error)
+				_try_next_rejoin_token()
+				return
+		# No prior player assignment in this session → can't join a running game.
+		# Users who disconnected mid-game should use "Resume Saved Game" instead.
+		_show_panel(LobbyState.CONNECT)
+		connect_status_label.text = "Game %s has already started.\nUse 'Resume Saved Game' to rejoin." % _pending_join_code
+		_disconnect_client()
+		return
 	if _state == LobbyState.WAITING:
 		waiting_status_label.text = "Server: %s" % message
 	else:
