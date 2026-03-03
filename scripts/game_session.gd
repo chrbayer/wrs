@@ -233,7 +233,7 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 				_abandon_timer = -1.0
 				print("GameSession %s: player reconnected, abandon timer cancelled" % game_code)
 			if _game != null:
-				var state_data = GameStateSerializer.serialize_for_player(_game, entry["player_id"])
+				var state_data = _state_for(entry["player_id"])
 				# First-ever connection to a resumed session → send game_started so the
 				# lobby creates a NetworkGameBackend and transitions to the game UI.
 				# Subsequent reconnects (mid-game disconnect) → send game_state_update.
@@ -303,7 +303,7 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	# Send per-player game_started with embedded initial state (single message, no race condition)
 	for entry in _players:
 		if not entry["is_ai"] and not entry["disconnected"]:
-			var state_data = GameStateSerializer.serialize_for_player(_game, entry["player_id"])
+			var state_data = _state_for(entry["player_id"])
 			_send_to_player(entry["player_id"], {
 				"type": "game_started",
 				"game_code": game_code,
@@ -429,7 +429,7 @@ func _distribute_turn_results() -> void:
 		if entry["disconnected"]:
 			continue
 		var pid = entry["player_id"]
-		var state_data = GameStateSerializer.serialize_for_player(_game, pid)
+		var state_data = _state_for(pid)
 		var reports = _game.pending_combat_reports.get(pid, [])
 		_send_to_player(pid, {
 			"type": "turn_resolved",
@@ -622,6 +622,15 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 		return "source and target are the same"
 
 	return ""
+
+
+## Serialize game state for player_id, ensuring system_memory is up to date first.
+## The server never calls _update_fog_of_war() (UI function), so memory for human
+## players must be refreshed here so that previously-seen-but-now-hidden systems
+## are included in the state as "remembered" rather than dropped entirely.
+func _state_for(pid: int) -> Dictionary:
+	_game.update_system_memory_for_player(pid)
+	return GameStateSerializer.serialize_for_player(_game, pid)
 
 
 # ── Broadcast helpers ──────────────────────────────────────────────────────────
