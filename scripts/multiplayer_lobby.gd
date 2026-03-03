@@ -24,6 +24,10 @@ var _rejoin_code: String = ""
 var _rejoin_token_queue: Array = []
 # Game code of the most recent join attempt — for "game already started" fallback
 var _pending_join_code: String = ""
+# Game code of the most recent load_game request (for stale-token cleanup)
+var _pending_load_code: String = ""
+# True once a WebSocket connection to the server was established in the current flow
+var _server_reachable: bool = false
 
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
@@ -231,6 +235,7 @@ func _connect_and_send(player_name: String, is_host: bool, code: String, setting
 
 
 func _on_connected(player_name: String, is_host: bool, code: String, settings: Dictionary) -> void:
+	_server_reachable = true
 	connecting_label.text = "Connected — joining…"
 	if is_host:
 		_client.send_create_game(player_name, settings)
@@ -313,13 +318,17 @@ func _on_server_error(message: String) -> void:
 		connect_status_label.text = "Game %s has already started.\nUse 'Resume Saved Game' to rejoin." % _pending_join_code
 		_disconnect_client()
 		return
+	# If the server is reachable and confirms the game no longer exists, remove the
+	# stale token so it disappears from the saved-games list.
+	# Only act when the server proved the game is truly gone (not just "wrong token").
+	if _server_reachable and "no saved game" in message:
+		var stale = _rejoin_code if not _rejoin_code.is_empty() else _pending_load_code
+		if not stale.is_empty():
+			_remove_mp_token(stale)
+
 	if _state == LobbyState.WAITING:
 		waiting_status_label.text = "Server: %s" % message
 	else:
-		# CONNECTING or CONNECT — always show in the connect panel
-		# If a rejoin flow exhausted all options, the save is gone → remove stale tokens
-		if not _rejoin_code.is_empty():
-			_remove_mp_token(_rejoin_code)
 		_show_panel(LobbyState.CONNECT)
 		connect_status_label.text = "Error: %s" % message
 		_disconnect_client()
@@ -358,15 +367,19 @@ func _on_secure_toggled(pressed: bool) -> void:
 	server_ip_input.text_changed.disconnect(_on_server_ip_changed)
 	server_ip_input.text = ("wss://" if pressed else "ws://") + raw
 	server_ip_input.text_changed.connect(_on_server_ip_changed)
+	if _state == LobbyState.CONNECT:
+		_populate_saved_games_list()
 
 
-## URL field edited by the user → sync checkbox to the typed scheme.
+## URL field edited by the user → sync checkbox and refresh saved games list.
 func _on_server_ip_changed(text: String) -> void:
 	var t = text.strip_edges()
 	if t.begins_with("wss://"):
 		secure_checkbox.button_pressed = true
 	elif t.begins_with("ws://"):
 		secure_checkbox.button_pressed = false
+	if _state == LobbyState.CONNECT:
+		_populate_saved_games_list()
 
 
 func _build_server_url() -> String:
@@ -408,8 +421,10 @@ func _cleanup_client() -> void:
 	_player_id = -1
 	_game_code = ""
 	_pending_join_code = ""
+	_pending_load_code = ""
 	_rejoin_code = ""
 	_rejoin_token_queue.clear()
+	_server_reachable = false
 	_slots.clear()
 
 
@@ -456,6 +471,7 @@ func _on_resume_game_pressed() -> void:
 
 ## Connect to the server and send a load_game request for the given game code.
 func _connect_and_load(game_code: String) -> void:
+	_pending_load_code = game_code
 	connecting_label.text = "Connecting to server…"
 	_show_panel(LobbyState.CONNECTING)
 
@@ -473,6 +489,7 @@ func _connect_and_load(game_code: String) -> void:
 
 
 func _on_connected_for_load(game_code: String) -> void:
+	_server_reachable = true
 	connecting_label.text = "Connected — loading game…"
 	_client.send_load_game(game_code)
 
@@ -500,22 +517,39 @@ func _on_game_loaded(game_code: String) -> void:
 # ── Saved games list ───────────────────────────────────────────────────────────
 
 ## Populate the saved-games section from the local token cache.
-## Each entry is a button that fills the code field and immediately starts resume.
+## Only shows entries whose stored server URL matches the current server field.
+## Each entry is a button that immediately starts the resume flow.
 func _populate_saved_games_list() -> void:
 	for child in saved_games_list.get_children():
 		child.queue_free()
 
+	var current_server = _build_server_url()
 	var all_tokens = _read_token_file()
-	# Filter to entries with the new format ({player_id_str: token})
-	var valid: Array = []
+	var valid: Array = []  # [{code, token_map}]
 	for code in all_tokens:
 		var entry = all_tokens[code]
-		if entry is Dictionary and not entry.has("token"):
-			valid.append(code)
+		if not (entry is Dictionary) or entry.has("token"):
+			continue  # skip invalid / very old format
+		var token_map: Dictionary
+		var entry_server: String
+		if entry.has("tokens"):
+			token_map = entry["tokens"]
+			entry_server = entry.get("server", "")
+		else:
+			token_map = entry          # old flat format, no server stored
+			entry_server = ""
+		if token_map.is_empty():
+			continue
+		# Filter: only show entries for the current server.
+		# Old entries without a stored server are always shown (no server to compare).
+		if not entry_server.is_empty() and entry_server != current_server:
+			continue
+		valid.append({"code": code, "token_map": token_map})
 
 	saved_games_section.visible = not valid.is_empty()
-	for code in valid:
-		var token_map: Dictionary = all_tokens[code]
+	for item in valid:
+		var code: String = item["code"]
+		var token_map: Dictionary = item["token_map"]
 		var player_ids: Array = []
 		for pid_str in token_map:
 			player_ids.append(int(pid_str) + 1)  # display as 1-based
@@ -539,13 +573,24 @@ func _populate_saved_games_list() -> void:
 const _TOKEN_FILE = "user://mp_tokens.json"
 
 
-## Save {game_code → {player_id_str → token}} to the local token file.
-## Multiple player_ids can be stored per game_code (e.g. two players on one device).
+## Save {game_code → {server, tokens: {player_id_str → token}}} to the local token file.
+## Migrates old flat {player_id_str: token} entries on write.
 func _persist_mp_token(game_code: String, player_id: int, token: String) -> void:
 	var all_tokens: Dictionary = _read_token_file()
-	if not all_tokens.has(game_code) or not (all_tokens[game_code] is Dictionary):
-		all_tokens[game_code] = {}
-	all_tokens[game_code][str(player_id)] = token
+	var entry = all_tokens.get(game_code, {})
+	var new_entry: Dictionary
+	if entry.has("tokens"):
+		new_entry = entry.duplicate(true)
+	elif entry.has("token"):
+		new_entry = {}  # very old single-token format — discard
+	else:
+		# Old flat {pid_str: token} format — migrate
+		new_entry = {"tokens": entry.duplicate()}
+	new_entry["server"] = _build_server_url()
+	if not new_entry.has("tokens"):
+		new_entry["tokens"] = {}
+	new_entry["tokens"][str(player_id)] = token
+	all_tokens[game_code] = new_entry
 	var f = FileAccess.open(_TOKEN_FILE, FileAccess.WRITE)
 	if f == null:
 		push_warning("MultiplayerLobby: could not write token file")
@@ -562,14 +607,15 @@ func _remove_mp_token(code: String) -> void:
 			f.store_string(JSON.stringify(all_tokens))
 
 
-## Load all token entries for a game code. Returns {player_id_str: token} or {} if not found.
+## Load token map for a game code. Returns {player_id_str: token} or {} if not found.
 func _load_mp_token(game_code: String) -> Dictionary:
 	var all_tokens = _read_token_file()
 	var entry = all_tokens.get(game_code, {})
-	# Backward-compat: old format was {player_id: N, token: "..."} — discard it
-	if entry.has("token"):
+	if entry.has("token"):    # very old single-token format
 		return {}
-	return entry
+	if entry.has("tokens"):   # current format {server, tokens}
+		return entry["tokens"]
+	return entry              # old flat {pid_str: token} format
 
 
 func _read_token_file() -> Dictionary:
