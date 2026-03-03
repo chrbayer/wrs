@@ -70,10 +70,17 @@ const TACTIC_NAMES: Dictionary = {
 
 func _ready() -> void:
 	_show_panel(LobbyState.CONNECT)
-	server_ip_input.text = "127.0.0.1:%d" % 7777
 	# Default to wss:// when the process was started with TLS cert args
-	var args = OS.get_cmdline_args()
-	secure_checkbox.button_pressed = args.any(func(a): return a.begins_with("--tls-cert"))
+	var has_cert := false
+	for a in OS.get_cmdline_args():
+		if a.begins_with("--tls-cert"):
+			has_cert = true
+			break
+	secure_checkbox.button_pressed = has_cert
+	server_ip_input.text = ("wss://" if has_cert else "ws://") + "127.0.0.1:7777"
+	# Bidirectional sync: checkbox ↔ URL scheme prefix
+	secure_checkbox.toggled.connect(_on_secure_toggled)
+	server_ip_input.text_changed.connect(_on_server_ip_changed)
 	create_btn.pressed.connect(_on_create_pressed)
 	join_btn.pressed.connect(_on_join_pressed)
 	resume_game_btn.pressed.connect(_on_resume_game_pressed)
@@ -332,6 +339,28 @@ func _try_next_rejoin_token() -> void:
 
 ## Build the WebSocket URL from the server field and the Secure checkbox.
 ## Any scheme prefix typed manually is stripped; the checkbox is authoritative.
+## Checkbox toggled by the user → rewrite the URL field with the matching scheme.
+func _on_secure_toggled(pressed: bool) -> void:
+	var raw = server_ip_input.text.strip_edges()
+	if raw.begins_with("wss://"):
+		raw = raw.substr(6)
+	elif raw.begins_with("ws://"):
+		raw = raw.substr(5)
+	# Temporarily disconnect to avoid re-triggering _on_server_ip_changed → toggled loop
+	server_ip_input.text_changed.disconnect(_on_server_ip_changed)
+	server_ip_input.text = ("wss://" if pressed else "ws://") + raw
+	server_ip_input.text_changed.connect(_on_server_ip_changed)
+
+
+## URL field edited by the user → sync checkbox to the typed scheme.
+func _on_server_ip_changed(text: String) -> void:
+	var t = text.strip_edges()
+	if t.begins_with("wss://"):
+		secure_checkbox.button_pressed = true
+	elif t.begins_with("ws://"):
+		secure_checkbox.button_pressed = false
+
+
 func _build_server_url() -> String:
 	var raw = server_ip_input.text.strip_edges()
 	if raw.begins_with("wss://"):
