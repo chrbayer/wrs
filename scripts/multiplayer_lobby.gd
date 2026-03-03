@@ -28,6 +28,10 @@ var _pending_join_code: String = ""
 var _pending_load_code: String = ""
 # True once a WebSocket connection to the server was established in the current flow
 var _server_reachable: bool = false
+# Guards the load_game fallback in _try_next_rejoin_token against infinite loops:
+# set to true the first time we fall back to send_load_game; if all tokens still
+# fail after that, we show an error instead of sending load_game again.
+var _has_tried_load_game_fallback: bool = false
 
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
@@ -337,7 +341,15 @@ func _on_server_error(message: String) -> void:
 ## Pop the next token from the queue and send a reconnect request.
 func _try_next_rejoin_token() -> void:
 	if _rejoin_token_queue.is_empty():
-		# All tokens exhausted — fall back to load_game
+		if _has_tried_load_game_fallback:
+			# Already tried load_game once and all tokens still failed.
+			# Prevent an infinite loop: show an error and give up.
+			_show_panel(LobbyState.CONNECT)
+			connect_status_label.text = "Could not reconnect to game %s.\nUse 'Join Game' if you haven't played this session before." % _rejoin_code
+			_disconnect_client()
+			return
+		# All tokens exhausted — fall back to load_game (may need to load from disk)
+		_has_tried_load_game_fallback = true
 		connecting_label.text = "Loading saved game…"
 		if _client.server_error.is_connected(_on_rejoin_server_error):
 			_client.server_error.disconnect(_on_rejoin_server_error)
@@ -425,6 +437,7 @@ func _cleanup_client() -> void:
 	_rejoin_code = ""
 	_rejoin_token_queue.clear()
 	_server_reachable = false
+	_has_tried_load_game_fallback = false
 	_slots.clear()
 
 

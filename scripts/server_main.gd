@@ -266,7 +266,10 @@ func _handle_load_game(peer_id: int, data: Dictionary) -> void:
 		return
 
 	if _sessions.has(code):
-		send_to_peer(peer_id, {"type": "error", "message": "game %s is already running" % code})
+		# Session already running in memory (not yet saved/ended).
+		# Tell the client to use its stored token to reconnect — same response as
+		# after a successful save-load so the lobby's reconnect flow takes over.
+		send_to_peer(peer_id, {"type": "game_loaded", "game_code": code})
 		return
 
 	var path = "user://mp_saves/%s.json" % code
