@@ -9,3 +9,8 @@
 
 # VS Code
 *.code-workspace
+
+# TLS test certificates (never commit private keys)
+*.pem
+*.key
+*.crt
