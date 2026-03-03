@@ -131,12 +131,14 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 
 
 ## Add a joining player. Returns {"player_id", "token"} or {"error"}.
+## Also handles mid-game join: if the game is already running and the requested slot
+## was configured as human but started as an AI placeholder (no _players entry),
+## the joining human takes over that slot immediately.
 func join_player(peer_id: int, player_name: String, password: String = "") -> Dictionary:
-	if state != SessionState.LOBBY:
-		return {"error": "game already started"}
 	if _password != "" and password != _password:
 		return {"error": "wrong password"}
-	# Find the next unclaimed human slot (slot 0 is always host)
+
+	# Find the first unclaimed human-configured slot (slot 0 is always host)
 	var claimed: Dictionary = {}
 	for e in _players:
 		claimed[e["player_id"]] = true
@@ -145,24 +147,63 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 		if _slot_configs[i]["type"] == "human" and not claimed.has(i):
 			target_slot = i
 			break
-	if target_slot == -1:
-		return {"error": "no open slots"}
-	# Ensure unique player name
-	var unique_name = _unique_player_name(player_name)
-	var token = _generate_token()
-	_players.append({
-		"peer_id": peer_id,
-		"player_id": target_slot,
-		"player_name": unique_name,
-		"token": token,
-		"is_ai": false,
-		"disconnected": false,
-		"orders_submitted": false,
-	})
-	if DEBUG_SESSION:
-		print("[Session %s] Player %d joined as '%s'" % [game_code, target_slot, unique_name])
-	_broadcast_lobby_state()
-	return {"player_id": target_slot, "token": token}
+
+	if state == SessionState.LOBBY:
+		if target_slot == -1:
+			return {"error": "no open slots"}
+		var unique_name = _unique_player_name(player_name)
+		var token = _generate_token()
+		_players.append({
+			"peer_id": peer_id,
+			"player_id": target_slot,
+			"player_name": unique_name,
+			"token": token,
+			"is_ai": false,
+			"disconnected": false,
+			"orders_submitted": false,
+		})
+		if DEBUG_SESSION:
+			print("[Session %s] Player %d joined lobby as '%s'" % [game_code, target_slot, unique_name])
+		_broadcast_lobby_state()
+		return {"player_id": target_slot, "token": token}
+
+	if state == SessionState.IN_PROGRESS:
+		# Allow joining a running game when there is a human-configured slot that was
+		# started as an AI placeholder because no human joined before game start.
+		if target_slot == -1:
+			return {"error": "no open slots"}
+		var unique_name = _unique_player_name(player_name)
+		var token = _generate_token()
+		_players.append({
+			"peer_id": peer_id,
+			"player_id": target_slot,
+			"player_name": unique_name,
+			"token": token,
+			"is_ai": false,
+			"disconnected": false,
+			"orders_submitted": false,
+		})
+		# Convert the AI placeholder in the game state to a human player
+		if target_slot < _game.players.size():
+			_game.players[target_slot].is_ai = false
+			_game.players[target_slot].player_name = unique_name
+		# Start inactivity timer for the new player
+		if _inactivity_timeout_sec > 0.0:
+			_inactivity_timers[target_slot] = _inactivity_timeout_sec
+		# game_started must arrive AFTER game_joined (sent by server_main after we return).
+		# Defer so server_main's send_to_peer(game_joined) buffers first.
+		var state_data = _state_for(target_slot)
+		call_deferred("_send_to_player", target_slot, {
+			"type": "game_started",
+			"game_code": game_code,
+			"state": state_data,
+		})
+		# Notify the other players
+		_broadcast({"type": "player_reconnected", "player_id": target_slot})
+		print("GameSession %s: player %d joined running game as '%s'" % [game_code, target_slot, unique_name])
+		return {"player_id": target_slot, "token": token}
+
+	return {"error": "game already started"}
 
 
 ## Handle peer disconnect: free slot in lobby, AI takeover in-game.
