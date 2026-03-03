@@ -137,6 +137,7 @@ static func serialize_for_player(game: Node, player_id: int) -> Dictionary:
 		"current_player": game.current_player,
 		"next_station_id": game.next_station_id,
 		"for_player": player_id,
+		"dominance": game._get_player_dominance(player_id),
 		"players": players_out,
 		"systems": systems_out,
 		"fleets": fleets_out,

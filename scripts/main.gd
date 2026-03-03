@@ -19,6 +19,8 @@ var server_mode: bool = false
 var _network_backend: NetworkGameBackend = null
 ## FUT-22: per-player reconnect countdown for waiting screen display (player_id -> seconds remaining)
 var _reconnect_countdowns: Dictionary = {}
+## FUT-22: dominance ratio received from server (server has full state; -2.0 = not yet received)
+var _server_dominance: float = -2.0
 ## FUT-22: ids of players still missing from current turn (for label refresh)
 var _waiting_missing_ids: Array[int] = []
 ## FUT-22: game code of the active multiplayer session (for token cleanup on game_over)
@@ -933,6 +935,48 @@ func _update_fog_of_war() -> void:
 	_update_visibility_texture(owned_systems)
 
 
+## Data-only equivalent of _update_fog_of_war() for server-side use (no UI/visual calls).
+## Called from game_session.gd before AiController.execute_turn() so AI has system_memory populated.
+func update_system_memory_for_player(player_id: int) -> void:
+	if not system_memory.has(player_id):
+		system_memory[player_id] = {}
+
+	var scan_positions: Array[Vector2] = []
+	for sys in systems:
+		if sys.owner_id == player_id:
+			scan_positions.append(sys.global_position)
+	for station in stations:
+		if station["owner_id"] == player_id and station["operative"]:
+			scan_positions.append(station["position"])
+
+	for system in systems:
+		var visible = system.owner_id == player_id
+		if not visible:
+			for pos in scan_positions:
+				if system.global_position.distance_to(pos) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+					visible = true
+					break
+		if visible:
+			if system.owner_id == player_id:
+				system_memory[player_id][system.system_id] = {
+					"owner_id": system.owner_id,
+					"fighter_count": system.fighter_count,
+					"bomber_count": system.bomber_count,
+					"battery_count": system.battery_count,
+					"has_batteries": system.battery_count > 0,
+				}
+			else:
+				var existing = system_memory[player_id].get(system.system_id, {})
+				var owner_changed = existing.get("owner_id", -2) != system.owner_id
+				system_memory[player_id][system.system_id] = {
+					"owner_id": system.owner_id,
+					"fighter_count": "?" if owner_changed else existing.get("fighter_count", "?"),
+					"bomber_count": 0 if owner_changed else existing.get("bomber_count", 0),
+					"battery_count": -1 if owner_changed else existing.get("battery_count", -1),
+					"has_batteries": system.battery_count > 0,
+				}
+
+
 func _update_visibility_texture(owned_systems: Array[StarSystem]) -> void:
 	var viewport_size = get_viewport().get_visible_rect().size
 	var img = Image.create(int(viewport_size.x), int(viewport_size.y), false, Image.FORMAT_RGBA8)
@@ -1166,7 +1210,8 @@ func _update_ui() -> void:
 	production_label.text = "Production: +%d" % total_production
 
 	# Dominance relative to the average active player (100 % = average, ≥130 % = rebellion risk)
-	var dom = _get_player_dominance(current_player)
+	# In multiplayer the server computes dominance over the full (non-FoW) game state; use that.
+	var dom: float = _server_dominance if (_network_backend != null and _server_dominance > -2.0) else _get_player_dominance(current_player)
 	if dom < 0.0:
 		dominance_label.text = "Dominance: -"
 		dominance_label.remove_theme_color_override("font_color")
@@ -5584,6 +5629,10 @@ func _apply_network_state(state: Dictionary) -> void:
 	# System memory and standing orders
 	system_memory = GameStateSerializer.restore_system_memory(state["system_memory"])
 	standing_orders = GameStateSerializer.restore_standing_orders(state["standing_orders"])
+
+	# Cache server-computed dominance (server has full game state; client has FoW-filtered view)
+	if state.has("dominance"):
+		_server_dominance = float(state["dominance"])
 
 	current_turn = state["turn"]
 

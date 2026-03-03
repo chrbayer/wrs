@@ -501,6 +501,11 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 	# Disconnected human players get BALANCED AI
 	var tactic = Player.AiTactic.BALANCED if is_disconnected else player.ai_tactic
 
+	# Ensure system_memory is populated for this player before the AI reads it.
+	# On the headless server _update_fog_of_war() is never called (it's a UI function),
+	# so AI players start with empty memory and never issue fleet orders.
+	_game.update_system_memory_for_player(player_id)
+
 	var decisions = AiController.execute_turn(
 		player_id, tactic,
 		_game.systems, _game.fleets_in_transit,
