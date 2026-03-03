@@ -32,7 +32,8 @@ var _pending_join_code: String = ""
 @onready var waiting_panel: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/WaitingPanel
 @onready var connecting_panel: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectingPanel
 
-@onready var server_ip_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPInput
+@onready var server_ip_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow/ServerIPInput
+@onready var secure_checkbox: CheckBox = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow/SecureCheckBox
 @onready var player_name_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerNameInput
 @onready var password_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PasswordInput
 @onready var game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
@@ -70,6 +71,9 @@ const TACTIC_NAMES: Dictionary = {
 func _ready() -> void:
 	_show_panel(LobbyState.CONNECT)
 	server_ip_input.text = "127.0.0.1:%d" % 7777
+	# Default to wss:// when the process was started with TLS cert args
+	var args = OS.get_cmdline_args()
+	secure_checkbox.button_pressed = args.any(func(a): return a.begins_with("--tls-cert"))
 	create_btn.pressed.connect(_on_create_pressed)
 	join_btn.pressed.connect(_on_join_pressed)
 	resume_game_btn.pressed.connect(_on_resume_game_pressed)
@@ -215,8 +219,7 @@ func _connect_and_send(player_name: String, is_host: bool, code: String, setting
 	_client.game_state_updated.connect(_on_game_state_updated_for_reconnect)
 	_client.server_error.connect(_on_server_error)
 
-	var raw = server_ip_input.text.strip_edges()
-	var url = raw if raw.begins_with("ws") else "ws://%s" % raw
+	var url = _build_server_url()
 	_client.connect_to_server(url)
 
 
@@ -325,7 +328,17 @@ func _try_next_rejoin_token() -> void:
 	_client.send_reconnect(entry["token"])
 
 
-# ── UI helpers ─────────────────────────────────────────────────────────────────
+# ── UI helpers ─────────────────────────────────────────────────────────────
+
+## Build the WebSocket URL from the server field and the Secure checkbox.
+## Any scheme prefix typed manually is stripped; the checkbox is authoritative.
+func _build_server_url() -> String:
+	var raw = server_ip_input.text.strip_edges()
+	if raw.begins_with("wss://"):
+		raw = raw.substr(6)
+	elif raw.begins_with("ws://"):
+		raw = raw.substr(5)
+	return ("wss://" if secure_checkbox.button_pressed else "ws://") + raw────
 
 func _refresh_player_list() -> void:
 	var lines: Array[String] = []
@@ -418,8 +431,7 @@ func _connect_and_load(game_code: String) -> void:
 	_client.game_started.connect(_on_game_started)
 	_client.server_error.connect(_on_server_error)
 
-	var raw = server_ip_input.text.strip_edges()
-	var url = raw if raw.begins_with("ws") else "ws://%s" % raw
+	var url = _build_server_url()
 	_client.connect_to_server(url)
 
 

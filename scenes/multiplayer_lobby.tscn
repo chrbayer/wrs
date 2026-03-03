@@ -43,8 +43,17 @@ theme_override_constants/separation = 10
 text = "Server Address (IP:Port)"
 theme_override_font_sizes/font_size = 20
 
-[node name="ServerIPInput" type="LineEdit" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="ServerIPRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+theme_override_constants/separation = 8
+
+[node name="ServerIPInput" type="LineEdit" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow"]
 placeholder_text = "127.0.0.1:7777"
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 40)
+theme_override_font_sizes/font_size = 20
+
+[node name="SecureCheckBox" type="CheckBox" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow"]
+text = "Secure (wss://)"
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
