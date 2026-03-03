@@ -338,7 +338,7 @@ func _build_server_url() -> String:
 		raw = raw.substr(6)
 	elif raw.begins_with("ws://"):
 		raw = raw.substr(5)
-	return ("wss://" if secure_checkbox.button_pressed else "ws://") + raw────
+	return ("wss://" if secure_checkbox.button_pressed else "ws://") + raw
 
 func _refresh_player_list() -> void:
 	var lines: Array[String] = []
