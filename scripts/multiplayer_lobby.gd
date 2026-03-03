@@ -77,8 +77,8 @@ const TACTIC_NAMES: Dictionary = {
 
 
 func _ready() -> void:
-	_show_panel(LobbyState.CONNECT)
-	# Default to wss:// when the process was started with TLS cert args
+	# Configure secure checkbox and URL before showing the panel so that
+	# _populate_saved_games_list() (called from _show_panel) uses the correct scheme.
 	var has_cert := false
 	for a in OS.get_cmdline_args():
 		if a.begins_with("--tls-cert"):
@@ -89,6 +89,7 @@ func _ready() -> void:
 	# Bidirectional sync: checkbox ↔ URL scheme prefix
 	secure_checkbox.toggled.connect(_on_secure_toggled)
 	server_ip_input.text_changed.connect(_on_server_ip_changed)
+	_show_panel(LobbyState.CONNECT)
 	create_btn.pressed.connect(_on_create_pressed)
 	join_btn.pressed.connect(_on_join_pressed)
 	resume_game_btn.pressed.connect(_on_resume_game_pressed)
