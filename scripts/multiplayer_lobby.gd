@@ -343,11 +343,19 @@ func _on_server_error(message: String) -> void:
 func _try_next_rejoin_token() -> void:
 	if _rejoin_token_queue.is_empty():
 		if _has_tried_load_game_fallback:
-			# All tokens exhausted after load_game — nothing more to try.
-			# Tell the user to join manually via the Join field.
-			_show_panel(LobbyState.CONNECT)
-			connect_status_label.text = "Reconnect failed. To join as a new player, enter the code in the Join field."
-			_disconnect_client()
+			# All reconnect tokens exhausted after load_game fallback.
+			# Attempt a fresh join — the server will either accept it (free slot
+			# available for mid-game join) or return a specific error directly
+			# (e.g. "no more free slots").  This avoids the misleading
+			# "Reconnect failed" detour when the real answer is "no slots left".
+			if _client.server_error.is_connected(_on_rejoin_server_error):
+				_client.server_error.disconnect(_on_rejoin_server_error)
+			_client.server_error.connect(_on_server_error)
+			_pending_join_code = _rejoin_code
+			var pname = player_name_input.text.strip_edges()
+			if pname.is_empty():
+				pname = "Player"
+			_client.send_join_game(_rejoin_code, pname, password_input.text.strip_edges())
 			return
 		# All tokens exhausted — fall back to load_game (may need to load from disk)
 		_has_tried_load_game_fallback = true
