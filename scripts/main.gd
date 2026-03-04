@@ -313,6 +313,24 @@ Je höher die Dominanz, desto gefährlicher die Rebellion:
 Du siehst nur Systeme und Flotten in Sichtweite deiner eigenen Systeme und Stationen (250 Pixel). Entfernte Systeme zeigen die letzte bekannte Information.
 
 
+= MEHRSPIELER =
+
+Verbinde dich mit einem WRS-Server (Adresse und Port eingeben; "Secure" für verschlüsseltes wss:// aktivieren).
+
+Spiel erstellen: Spielernamen und Konfiguration (Slots, optionales Passwort) eingeben → "Create Game". Auf weitere Spieler warten oder allein gegen KI starten.
+
+Spiel beitreten: 4-stelligen Code und Namen eingeben → "Join Game".
+• Wenn du diesen Code bereits gespielt hast, erkennt der Button das gespeicherte Token und verbindet sich automatisch wieder.
+• Einem laufenden Spiel beitreten ist möglich, solange noch menschlich konfigurierte Plätze frei sind.
+• Gespeicherte Spiele: Die Liste zeigt frühere Sitzungen auf diesem Server — Klick startet die Wiederverbindung direkt.
+
+Trennung & Wiederverbindung:
+• Bei Verbindungsverlust einfach erneut "Join Game" mit demselben Code — das Token wird lokal gespeichert.
+• Wenn alle Spieler gleichzeitig trennen, friert das Spiel ein (keine KI-Übernahme). Der Server wartet auf Wiederverbindung (Standard: 5 Minuten), dann wird das Spiel gespeichert und beendet.
+
+Nebel des Krieges im Mehrspieler: Feindliche Truppenzahlen sind verborgen (?). Wenn bekannt ist, dass ein System Batterien hat, wird [?] angezeigt.
+
+
 = STEUERUNG =
 
 • Klick auf System — Auswählen / Info anzeigen
@@ -422,6 +440,24 @@ The higher the dominance, the more dangerous the rebellion:
 = FOG OF WAR =
 
 You can only see systems and fleets within range of your own systems and stations (250 pixels). Distant systems show last known information.
+
+
+= MULTIPLAYER =
+
+Connect to a WRS server (enter address and port; enable "Secure" for encrypted wss://).
+
+Create game: Enter your player name and configuration (slots, optional password) → "Create Game". Wait for more players or start alone against AI.
+
+Join game: Enter the 4-letter code and your name → "Join Game".
+• If you have previously played this code, the button detects your stored token and reconnects automatically.
+• Joining a running game is possible as long as human-configured slots are still open.
+• Saved games: The list shows previous sessions on this server — clicking one reconnects immediately.
+
+Disconnect & reconnect:
+• If you lose your connection, simply click "Join Game" again with the same code — your token is saved locally.
+• If all players disconnect simultaneously, the game freezes (no AI takeover). The server waits for reconnect (default: 5 minutes), then saves and ends the session.
+
+Fog of War in multiplayer: Enemy unit counts are hidden (?). If a system is known to have batteries, [?] is shown.
 
 
 = CONTROLS =
