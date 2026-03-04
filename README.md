@@ -75,10 +75,41 @@ Der Server lauscht standardmäßig auf Port **7777**. Im LAN ist keine weitere K
 - Sobald alle eingereicht haben, löst der Server die Runde auf (Produktion → Rebellion → Flottenbewegung → Kampf)
 - Jeder Spieler erhält seinen persönlichen Spielzustand (Fog of War serverseitig gefiltert) und Kampfberichte
 
-#### Verbindungsabbruch
+#### Verbindungsabbruch & Wiederverbindung
 
-Bricht ein Spieler die Verbindung ab, übernimmt automatisch eine **Balanced-KI** seinen Slot.
-Nach der Rückkehr: Server-Adresse und Namen erneut eingeben und den ursprünglichen **Spielcode** verwenden — der Server erkennt den Token und gibt den Slot zurück.
+- **Ein Spieler trennt die Verbindung:** Eine Balanced-KI übernimmt vorübergehend seinen Slot. Nach Rückkehr einfach erneut „Join Game" mit dem ursprünglichen Code eingeben — der gespeicherte Token wird automatisch erkannt und der Slot zurückgegeben.
+- **Alle Spieler trennen gleichzeitig:** Das Spiel friert ein (keine KI-Übernahme). Der Server wartet 5 Minuten (konfigurierbar) auf Wiederverbindung. Bei Ablauf wird der Spielstand gespeichert und die Sitzung beendet.
+
+#### Einem laufenden Spiel beitreten
+
+Solange noch menschlich konfigurierte Slots frei sind (beim Start noch nicht belegt), kann ein neuer Spieler auch nach Spielbeginn beitreten. Einfach Code + Name eingeben und „Join Game" klicken.
+
+---
+
+## Datenspeicherung
+
+Alle Daten werden im Godot-Benutzerdatenverzeichnis abgelegt (`user://`):
+
+| Betriebssystem | Pfad |
+|---|---|
+| Linux | `~/.local/share/godot/app_userdata/Weltraumschlacht/` |
+| Windows | `%APPDATA%\Godot\app_userdata\Weltraumschlacht\` |
+| macOS | `~/Library/Application Support/Godot/app_userdata/Weltraumschlacht/` |
+
+### Server
+
+| Datei/Verzeichnis | Inhalt |
+|---|---|
+| `mp_saves/<CODE>.json` | Gespeicherter Multiplayer-Spielstand pro Sitzungscode (wird nach jeder Runde aktualisiert; bei Abandon-Timeout überschrieben) |
+
+### Client
+
+| Datei/Verzeichnis | Inhalt |
+|---|---|
+| `saves/<Name>.json` | Single-Player-Spielstände (manuell gespeichert/geladen) |
+| `mp_tokens.json` | Multiplayer-Sitzungstokens: enthält für jeden Spielcode den Server-URL und den eigenen Token zur Wiederverbindung; veraltete Einträge werden automatisch entfernt, sobald der Server bestätigt, dass die Sitzung nicht mehr existiert |
+
+> **Hinweis:** In Godot ist `user://` am Projektnamen gebunden, nicht am Startverzeichnis. Laufen Server und Client auf demselben Rechner (auch aus verschiedenen Verzeichnissen), teilen sie sich dasselbe `user://`-Verzeichnis. Das ist unkritisch, da Server nur `mp_saves/` und Clients nur `saves/` und `mp_tokens.json` nutzen.
 
 ## Projektstruktur
 
