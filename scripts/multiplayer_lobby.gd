@@ -30,8 +30,12 @@ var _pending_load_code: String = ""
 var _server_reachable: bool = false
 # Guards the load_game fallback in _try_next_rejoin_token against infinite loops:
 # set to true the first time we fall back to send_load_game; if all tokens still
-# fail after that, we show an error instead of sending load_game again.
+# fail after that, fall through to a fresh join_game attempt.
 var _has_tried_load_game_fallback: bool = false
+# Player name and password saved at join time so the token-exhaustion fallback
+# can attempt a fresh join_game without prompting the user again.
+var _rejoin_player_name: String = ""
+var _rejoin_password: String = ""
 
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
@@ -45,8 +49,6 @@ var _has_tried_load_game_fallback: bool = false
 @onready var player_name_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerNameInput
 @onready var password_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PasswordInput
 @onready var game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
-@onready var load_game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/LoadRow/LoadGameCodeInput
-@onready var resume_game_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/LoadRow/ResumeGameBtn
 @onready var saved_games_section: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection
 @onready var saved_games_list: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection/SavedGamesScroll/SavedGamesList
 @onready var player_count_option: OptionButton = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerCountOption
@@ -92,7 +94,6 @@ func _ready() -> void:
 	_show_panel(LobbyState.CONNECT)
 	create_btn.pressed.connect(_on_create_pressed)
 	join_btn.pressed.connect(_on_join_pressed)
-	resume_game_btn.pressed.connect(_on_resume_game_pressed)
 	back_btn.pressed.connect(_on_back_pressed)
 	start_game_btn.pressed.connect(_on_start_game_pressed)
 	waiting_back_btn.pressed.connect(_on_waiting_back_pressed)
@@ -194,11 +195,17 @@ func _on_join_pressed() -> void:
 	if code.length() != 4:
 		connect_status_label.text = "Game code must be 4 letters."
 		return
-	# Always attempt a normal join first.  If the server responds with
-	# "game already started" and we have a saved token, _on_server_error
-	# will automatically fall back to a reconnect on the same connection.
-	_pending_join_code = code
-	_connect_and_send(player_name, false, code, {"password": password_input.text.strip_edges()})
+	var password = password_input.text.strip_edges()
+	# If we have stored tokens for this game, go through the reconnect/load flow.
+	# Otherwise attempt a fresh join (also acts as fallback if reconnect fails).
+	var token_map = _load_mp_token(code)
+	if not token_map.is_empty():
+		_rejoin_player_name = player_name
+		_rejoin_password = password
+		_connect_and_load(code)
+	else:
+		_pending_join_code = code
+		_connect_and_send(player_name, false, code, {"password": password})
 
 
 func _on_back_pressed() -> void:
@@ -317,10 +324,9 @@ func _on_server_error(message: String) -> void:
 				_client.server_error.connect(_on_rejoin_server_error)
 				_try_next_rejoin_token()
 				return
-		# No prior player assignment in this session → can't join a running game.
-		# Users who disconnected mid-game should use "Resume Saved Game" instead.
+		# No prior player assignment in this session → the game has ended.
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = "Game %s has already started.\nUse 'Resume Saved Game' to rejoin." % _pending_join_code
+		connect_status_label.text = "Game %s has already ended." % _pending_join_code
 		_disconnect_client()
 		return
 	# If the server is reachable and confirms the game no longer exists, remove the
@@ -343,11 +349,14 @@ func _on_server_error(message: String) -> void:
 func _try_next_rejoin_token() -> void:
 	if _rejoin_token_queue.is_empty():
 		if _has_tried_load_game_fallback:
-			# Already tried load_game once and all tokens still failed.
-			# Prevent an infinite loop: show an error and give up.
-			_show_panel(LobbyState.CONNECT)
-			connect_status_label.text = "Could not reconnect to game %s.\nUse 'Join Game' if you haven't played this session before." % _rejoin_code
-			_disconnect_client()
+			# All tokens exhausted after load_game — fall back to a fresh join_game.
+			# This handles shared-token-file clients: their stored tokens are wrong,
+			# so we just join as a new player instead of showing an error.
+			if _client.server_error.is_connected(_on_rejoin_server_error):
+				_client.server_error.disconnect(_on_rejoin_server_error)
+			_client.server_error.connect(_on_server_error)
+			_pending_join_code = _rejoin_code
+			_client.send_join_game(_rejoin_code, _rejoin_player_name, _rejoin_password)
 			return
 		# All tokens exhausted — fall back to load_game (may need to load from disk)
 		_has_tried_load_game_fallback = true
@@ -439,6 +448,8 @@ func _cleanup_client() -> void:
 	_rejoin_token_queue.clear()
 	_server_reachable = false
 	_has_tried_load_game_fallback = false
+	_rejoin_player_name = ""
+	_rejoin_password = ""
 	_slots.clear()
 
 
@@ -474,13 +485,6 @@ func _on_rejoin_server_error(message: String) -> void:
 	else:
 		_on_server_error(message)
 
-
-func _on_resume_game_pressed() -> void:
-	var code = load_game_code_input.text.strip_edges().to_upper()
-	if code.length() != 4:
-		connect_status_label.text = "Game code must be 4 letters."
-		return
-	_connect_and_load(code)
 
 
 ## Connect to the server and send a load_game request for the given game code.
@@ -576,8 +580,8 @@ func _populate_saved_games_list() -> void:
 		btn.add_theme_font_size_override("font_size", 20)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.pressed.connect(func():
-			load_game_code_input.text = code
-			_on_resume_game_pressed()
+			game_code_input.text = code
+			_on_join_pressed()
 		)
 		saved_games_list.add_child(btn)
 
