@@ -32,10 +32,6 @@ var _server_reachable: bool = false
 # set to true the first time we fall back to send_load_game; if all tokens still
 # fail after that, fall through to a fresh join_game attempt.
 var _has_tried_load_game_fallback: bool = false
-# Player name and password saved at join time so the token-exhaustion fallback
-# can attempt a fresh join_game without prompting the user again.
-var _rejoin_player_name: String = ""
-var _rejoin_password: String = ""
 
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
@@ -195,17 +191,10 @@ func _on_join_pressed() -> void:
 	if code.length() != 4:
 		connect_status_label.text = "Game code must be 4 letters."
 		return
-	var password = password_input.text.strip_edges()
-	# If we have stored tokens for this game, go through the reconnect/load flow.
-	# Otherwise attempt a fresh join (also acts as fallback if reconnect fails).
-	var token_map = _load_mp_token(code)
-	if not token_map.is_empty():
-		_rejoin_player_name = player_name
-		_rejoin_password = password
-		_connect_and_load(code)
-	else:
-		_pending_join_code = code
-		_connect_and_send(player_name, false, code, {"password": password})
+	# Typing a code and clicking Join always means a fresh join — no token check.
+	# Reconnecting to a saved session is done via the saved-games list below.
+	_pending_join_code = code
+	_connect_and_send(player_name, false, code, {"password": password_input.text.strip_edges()})
 
 
 func _on_back_pressed() -> void:
@@ -300,6 +289,11 @@ func _on_game_started() -> void:
 
 
 func _on_server_error(message: String) -> void:
+	if message == "already connected":
+		_show_panel(LobbyState.CONNECT)
+		connect_status_label.text = "This session is already active in another window."
+		_disconnect_client()
+		return
 	if message in ["wrong password", "password required"]:
 		_show_panel(LobbyState.CONNECT)
 		connect_status_label.text = "Error: %s" % message
@@ -349,14 +343,11 @@ func _on_server_error(message: String) -> void:
 func _try_next_rejoin_token() -> void:
 	if _rejoin_token_queue.is_empty():
 		if _has_tried_load_game_fallback:
-			# All tokens exhausted after load_game — fall back to a fresh join_game.
-			# This handles shared-token-file clients: their stored tokens are wrong,
-			# so we just join as a new player instead of showing an error.
-			if _client.server_error.is_connected(_on_rejoin_server_error):
-				_client.server_error.disconnect(_on_rejoin_server_error)
-			_client.server_error.connect(_on_server_error)
-			_pending_join_code = _rejoin_code
-			_client.send_join_game(_rejoin_code, _rejoin_player_name, _rejoin_password)
+			# All tokens exhausted after load_game — nothing more to try.
+			# Tell the user to join manually via the Join field.
+			_show_panel(LobbyState.CONNECT)
+			connect_status_label.text = "Reconnect failed. To join as a new player, enter the code in the Join field."
+			_disconnect_client()
 			return
 		# All tokens exhausted — fall back to load_game (may need to load from disk)
 		_has_tried_load_game_fallback = true
@@ -448,8 +439,6 @@ func _cleanup_client() -> void:
 	_rejoin_token_queue.clear()
 	_server_reachable = false
 	_has_tried_load_game_fallback = false
-	_rejoin_player_name = ""
-	_rejoin_password = ""
 	_slots.clear()
 
 
@@ -580,8 +569,7 @@ func _populate_saved_games_list() -> void:
 		btn.add_theme_font_size_override("font_size", 20)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.pressed.connect(func():
-			game_code_input.text = code
-			_on_join_pressed()
+			_connect_and_load(code)
 		)
 		saved_games_list.add_child(btn)
 

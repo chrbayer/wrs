@@ -263,7 +263,7 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 			# Reject if the player is still actively connected (not disconnected).
 			# Prevents a shared-token-file client from hijacking another player's slot.
 			if not entry["disconnected"]:
-				return {}
+				return {"error": "already connected"}
 			# Reject if the session was resumed from a save whose timestamp is too old
 			if _resumed_from_save and _token_expiry_sec > 0.0 and _save_timestamp > 0.0:
 				var age = Time.get_unix_time_from_system() - _save_timestamp

@@ -121,7 +121,7 @@ theme_override_constants/separation = 4
 visible = false
 
 [node name="SavedGamesLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection"]
-text = "Saved Games (click to resume):"
+text = "Saved sessions — click to reconnect:"
 theme_override_font_sizes/font_size = 20
 
 [node name="SavedGamesScroll" type="ScrollContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection"]
