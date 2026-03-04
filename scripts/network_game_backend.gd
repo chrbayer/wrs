@@ -25,6 +25,7 @@ func _init(client: NetworkClient, player_id: int) -> void:
 	_client.player_disconnected.connect(func(pid, timeout): player_disconnected.emit(pid, timeout))
 	_client.player_reconnected.connect(func(pid): player_reconnected.emit(pid))
 	_client.player_ai_takeover.connect(func(pid): player_ai_takeover.emit(pid))
+	_client.player_self_eliminated.connect(func(): player_self_eliminated.emit())
 
 
 # ── GameBackend overrides ──────────────────────────────────────────────────────

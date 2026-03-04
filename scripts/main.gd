@@ -2705,8 +2705,12 @@ func _on_close_report_pressed() -> void:
 	current_report_index = 0
 
 	# In multiplayer the server determines victory and sends game_over.
-	if _network_backend == null:
-		_check_victory()
+	# Also check if the local player was eliminated (had combat reports but no winner yet).
+	if _network_backend != null:
+		if players[current_player].is_eliminated:
+			_show_eliminated()
+		return
+	_check_victory()
 
 
 func _on_help_pressed() -> void:
@@ -5550,6 +5554,7 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 	_network_backend.player_disconnected.connect(_on_network_player_disconnected)
 	_network_backend.player_reconnected.connect(_on_network_player_reconnected)
 	_network_backend.player_ai_takeover.connect(_on_network_player_ai_takeover)
+	_network_backend.player_self_eliminated.connect(_on_network_player_self_eliminated)
 
 	var initial_state = _network_backend.get_game_state()
 	if not initial_state.is_empty():
@@ -5742,6 +5747,24 @@ func _on_network_game_over(winner_id: int) -> void:
 		_network_backend.stop()
 		_network_backend = null
 	_show_game_over(winner_id)
+
+
+## Called when the server tells this client it has been eliminated (game still ongoing).
+func _on_network_player_self_eliminated() -> void:
+	_show_eliminated()
+
+
+## Show an "eliminated" screen for the local player in a multiplayer game.
+## The game is not over yet (other players continue); this player has no more assets.
+func _show_eliminated() -> void:
+	if game_ended:
+		return  # game_over already fired; don't double-show
+	game_ended = true
+	transition_screen.visible = false
+	combat_report_screen.visible = false
+	game_over_screen.visible = true
+	winner_label.text = "You have been eliminated!"
+	winner_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3, 1.0))
 
 
 ## Remove all saved tokens for a multiplayer game code from the local token cache.

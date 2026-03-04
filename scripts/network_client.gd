@@ -26,6 +26,7 @@ signal server_error(message: String)
 signal player_disconnected(player_id: int, reconnect_timeout: float)
 signal player_reconnected(player_id: int)
 signal player_ai_takeover(player_id: int)
+signal player_self_eliminated()
 
 var _peer: WebSocketPeer = WebSocketPeer.new()
 var _connected: bool = false
@@ -176,6 +177,10 @@ func _dispatch(data: Dictionary) -> void:
 			var reports = data.get("combat_reports", [])
 			if not reports.is_empty():
 				combat_reports_received.emit(reports)
+			# Eliminated with no reports: signal immediately so the UI can react.
+			# With reports: main.gd checks is_eliminated after the last report is dismissed.
+			if data.get("eliminated", false) and reports.is_empty():
+				player_self_eliminated.emit()
 		"combat_reports":
 			combat_reports_received.emit(data.get("reports", []))
 		"waiting_for_players":

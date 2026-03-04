@@ -16,6 +16,7 @@ signal waiting_for_players(ready: Array, missing: Array)
 signal player_disconnected(player_id: int, reconnect_timeout: float)
 signal player_reconnected(player_id: int)
 signal player_ai_takeover(player_id: int)
+signal player_self_eliminated()
 
 
 # ── Game lifecycle ─────────────────────────────────────────────────────────────

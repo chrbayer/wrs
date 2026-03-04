@@ -464,6 +464,15 @@ func _resolve_turn() -> void:
 	# 4. Process the turn (production, rebellion, fleet movement, combat)
 	_game._process_turn_end()
 	_game.current_turn += 1
+	# Mark any newly eliminated players (no systems, fleets, or stations).
+	# is_eliminated is included in the state snapshot sent to clients.
+	for _pid in range(_game.players.size()):
+		if not _game.players[_pid].is_eliminated and _game._is_player_eliminated(_pid):
+			_game.players[_pid].is_eliminated = true
+			print("GameSession %s: player %d has been eliminated" % [game_code, _pid])
+	# Check victory: emits game_over signal (→ _on_game_over) when a winner is found.
+	# Must be called here because the client-side check inside main.gd is skipped in server_mode.
+	_game._check_victory()
 
 	# 5. Reset submission state
 	for entry in _players:
@@ -492,11 +501,14 @@ func _distribute_turn_results() -> void:
 		var pid = entry["player_id"]
 		var state_data = _state_for(pid)
 		var reports = _game.pending_combat_reports.get(pid, [])
-		_send_to_player(pid, {
+		var msg: Dictionary = {
 			"type": "turn_resolved",
 			"state": state_data,
 			"combat_reports": reports,
-		})
+		}
+		if _game.players[pid].is_eliminated:
+			msg["eliminated"] = true
+		_send_to_player(pid, msg)
 	# (Re)start inactivity timers for the next turn
 	_start_inactivity_timers()
 
