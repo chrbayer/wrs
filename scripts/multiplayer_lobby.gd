@@ -468,8 +468,10 @@ func _on_game_state_updated_for_reconnect(state: Dictionary) -> void:
 
 ## Server error during rejoin: try next queued token, or fall back to load_game.
 func _on_rejoin_server_error(message: String) -> void:
-	if message == "token not found":
-		# Try next stored token; _try_next_rejoin_token falls back to load_game when queue is empty
+	if message in ["token not found", "already connected"]:
+		# "token not found": this token is invalid — try the next one.
+		# "already connected": this player slot is occupied by another window on the same
+		# machine (shared token file); try the next token which may belong to a free slot.
 		_try_next_rejoin_token()
 	else:
 		_on_server_error(message)
