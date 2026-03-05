@@ -14,3 +14,6 @@
 *.pem
 *.key
 *.crt
+
+# Server build output
+exports/

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Start the Weltraumschlacht server.
+# Usage:
+#   ./start_server.sh [options]
+#
+# Options (all optional):
+#   --port PORT            WebSocket port (default: 7777)
+#   --tls-cert FILE        Path to TLS certificate (enables WSS)
+#   --tls-key FILE         Path to TLS private key (required with --tls-cert)
+#   --password PASS        Require password to create/join games
+#   --abandon-timeout S    Seconds until an all-disconnected game is abandoned (default: 300)
+#   --reconnect-timeout S  Seconds a disconnected player can reconnect (default: 60)
+#   --inactivity-timeout S Seconds until an idle player is kicked (default: 0 = disabled)
+#   --token-expiry S       Seconds until saved-game tokens expire (default: 0 = never)
+#
+# Examples:
+#   ./start_server.sh
+#   ./start_server.sh --port 8888 --password secret
+#   ./start_server.sh --tls-cert /etc/ssl/server.crt --tls-key /etc/ssl/server.key
+
+set -euo pipefail
+
+BINARY="$(dirname "$0")/exports/wrs_server"
+
+if [[ ! -x "$BINARY" ]]; then
+    echo "ERROR: Server binary not found at $BINARY"
+    echo "Run ./build_server.sh first."
+    exit 1
+fi
+
+exec "$BINARY" --headless "$@"
