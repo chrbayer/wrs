@@ -499,6 +499,7 @@ func _connect_and_load(game_code: String) -> void:
 	_client.disconnected_from_server.connect(_on_disconnected)
 	_client.game_loaded.connect(_on_game_loaded)
 	_client.game_started.connect(_on_game_started)
+	_client.game_state_updated.connect(_on_game_state_updated_for_reconnect)
 	_client.server_error.connect(_on_server_error)
 
 	var url = _build_server_url()
