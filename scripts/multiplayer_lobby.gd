@@ -18,6 +18,12 @@ var _game_code: String = ""
 var _is_host: bool = false
 var _slots: Array = []   # [{slot, type, tactic, claimed, player_name?}]
 
+# Game settings (FUT-06)
+var _mp_galaxy_size: String = "medium"
+var _mp_combat_balance: String = "standard"
+var _mp_fow_enabled: bool = true
+var _mp_victory_condition: String = "conquest"
+
 # Used during the rejoin flow (join → reconnect → load fallback)
 var _rejoin_code: String = ""
 # Ordered list of {player_id, token} to try during reconnect
@@ -50,6 +56,19 @@ var _has_tried_load_game_fallback: bool = false
 @onready var player_count_option: OptionButton = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerCountOption
 @onready var player_config_container: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerConfigContainer
 @onready var create_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/CreateGameBtn
+
+# Game Options buttons (FUT-06)
+@onready var mp_galaxy_s_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxySBtn
+@onready var mp_galaxy_m_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxyMBtn
+@onready var mp_galaxy_l_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxyLBtn
+@onready var mp_combat_a_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatABtn
+@onready var mp_combat_s_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatSBtn
+@onready var mp_combat_d_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatDBtn
+@onready var mp_fow_on_btn:   Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOnBtn
+@onready var mp_fow_off_btn:  Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOffBtn
+@onready var mp_victory_conq_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryConqBtn
+@onready var mp_victory_d75_btn:  Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD75Btn
+@onready var mp_victory_d60_btn:  Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD60Btn
 @onready var join_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/JoinGameBtn
 @onready var back_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/BackBtn
 @onready var connect_status_label: Label = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/StatusLabel
@@ -96,6 +115,22 @@ func _ready() -> void:
 	back_btn.pressed.connect(_on_back_pressed)
 	start_game_btn.pressed.connect(_on_start_game_pressed)
 	waiting_back_btn.pressed.connect(_on_waiting_back_pressed)
+	# Game Options (FUT-06)
+	mp_galaxy_s_btn.pressed.connect(func(): _mp_select_galaxy("small"))
+	mp_galaxy_m_btn.pressed.connect(func(): _mp_select_galaxy("medium"))
+	mp_galaxy_l_btn.pressed.connect(func(): _mp_select_galaxy("large"))
+	mp_combat_a_btn.pressed.connect(func(): _mp_select_combat("aggressive"))
+	mp_combat_s_btn.pressed.connect(func(): _mp_select_combat("standard"))
+	mp_combat_d_btn.pressed.connect(func(): _mp_select_combat("defensive"))
+	mp_fow_on_btn.pressed.connect(func():  _mp_select_fow(true))
+	mp_fow_off_btn.pressed.connect(func(): _mp_select_fow(false))
+	mp_victory_conq_btn.pressed.connect(func(): _mp_select_victory("conquest"))
+	mp_victory_d75_btn.pressed.connect(func():  _mp_select_victory("dom75"))
+	mp_victory_d60_btn.pressed.connect(func():  _mp_select_victory("dom60"))
+	_mp_select_galaxy("medium")
+	_mp_select_combat("standard")
+	_mp_select_fow(true)
+	_mp_select_victory("conquest")
 
 	# Populate player-count dropdown
 	player_count_option.clear()
@@ -182,7 +217,15 @@ func _on_create_pressed() -> void:
 		var is_ai = type_opt.get_selected_id() == 1
 		var tactic = tactic_opt.get_selected_id() if is_ai else Player.AiTactic.NONE
 		slots.append({"type": "ai" if is_ai else "human", "tactic": tactic})
-	var settings = {"max_players": count, "slots": slots, "password": password_input.text.strip_edges()}
+	var settings = {
+		"max_players":    count,
+		"slots":          slots,
+		"password":       password_input.text.strip_edges(),
+		"galaxy_size":    _mp_galaxy_size,
+		"combat_balance": _mp_combat_balance,
+		"fow":            _mp_fow_enabled,
+		"victory":        _mp_victory_condition,
+	}
 	_connect_and_send(player_name, true, "", settings)
 
 
@@ -593,6 +636,35 @@ func _populate_saved_games_list() -> void:
 			_connect_and_load(code)
 		)
 		saved_games_list.add_child(btn)
+
+
+# ── FUT-06: Game Options helpers ───────────────────────────────────────────────
+
+func _mp_select_galaxy(size: String) -> void:
+	_mp_galaxy_size = size
+	mp_galaxy_s_btn.button_pressed = (size == "small")
+	mp_galaxy_m_btn.button_pressed = (size == "medium")
+	mp_galaxy_l_btn.button_pressed = (size == "large")
+
+
+func _mp_select_combat(mode: String) -> void:
+	_mp_combat_balance = mode
+	mp_combat_a_btn.button_pressed = (mode == "aggressive")
+	mp_combat_s_btn.button_pressed = (mode == "standard")
+	mp_combat_d_btn.button_pressed = (mode == "defensive")
+
+
+func _mp_select_fow(enabled: bool) -> void:
+	_mp_fow_enabled = enabled
+	mp_fow_on_btn.button_pressed  = enabled
+	mp_fow_off_btn.button_pressed = not enabled
+
+
+func _mp_select_victory(mode: String) -> void:
+	_mp_victory_condition = mode
+	mp_victory_conq_btn.button_pressed = (mode == "conquest")
+	mp_victory_d75_btn.button_pressed  = (mode == "dom75")
+	mp_victory_d60_btn.button_pressed  = (mode == "dom60")
 
 
 # ── Token persistence helpers ──────────────────────────────────────────────────

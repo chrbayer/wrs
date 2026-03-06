@@ -30,7 +30,10 @@ static func serialize(game: Node) -> Dictionary:
 ## Serialize game state filtered for a specific player (Fog of War).
 ## Each player only receives data about systems/fleets/stations within their scan range
 ## or previously seen (system_memory). This prevents network-inspection cheating.
-static func serialize_for_player(game: Node, player_id: int) -> Dictionary:
+## When fow_enabled = false the full unfiltered state is returned (all players see everything).
+static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool = true) -> Dictionary:
+	if not fow_enabled:
+		return serialize(game)
 	var scan_radius: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
 
 	# Build scan positions: owned systems + operative stations

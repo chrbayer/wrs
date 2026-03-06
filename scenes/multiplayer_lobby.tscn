@@ -96,6 +96,101 @@ custom_minimum_size = Vector2(0, 8)
 [node name="PlayerConfigContainer" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
 theme_override_constants/separation = 6
 
+[node name="MPGameOptions" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+theme_override_constants/separation = 6
+
+[node name="GameOptionsLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_font_sizes/font_size = 18
+text = "─── Game Options ───"
+horizontal_alignment = 1
+
+[node name="GalaxyRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="GalaxyLbl" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
+theme_override_font_sizes/font_size = 20
+text = "Galaxy:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="GalaxySBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Small"
+
+[node name="GalaxyMBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Medium"
+
+[node name="GalaxyLBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Large"
+
+[node name="CombatRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="CombatLbl" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
+theme_override_font_sizes/font_size = 20
+text = "Combat:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="CombatABtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Aggressive"
+
+[node name="CombatSBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Standard"
+
+[node name="CombatDBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Defensive"
+
+[node name="FowRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="FowLbl" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
+theme_override_font_sizes/font_size = 20
+text = "Fog of War:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="FowOnBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="FowOffBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="VictoryRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="VictoryLbl" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
+theme_override_font_sizes/font_size = 20
+text = "Victory:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="VictoryConqBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Conquest"
+
+[node name="VictoryD75Btn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "75% Dom."
+
+[node name="VictoryD60Btn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "60% Dom."
+
 [node name="CreateGameBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
 text = "Create Game (Host)"
 custom_minimum_size = Vector2(0, 48)

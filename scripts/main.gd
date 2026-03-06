@@ -10,6 +10,12 @@ var player_count: int = 2
 var system_count: int = 20
 var current_turn: int = 1
 var current_player: int = 0
+
+# Game settings (FUT-06)
+var game_galaxy_size: String = "medium"
+var game_defender_bonus: float = ShipTypes.DEFENDER_BONUS
+var game_fow_enabled: bool = true
+var game_victory_condition: String = "conquest"
 var game_started: bool = false
 var game_ended: bool = false
 var ai_paused: bool = false
@@ -83,6 +89,19 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var player_count_option: OptionButton = $HUD/SetupScreen/VBox/PlayerCountOption
 @onready var player_config_container: VBoxContainer = $HUD/SetupScreen/VBox/PlayerConfigContainer
 @onready var start_game_button: Button = $HUD/SetupScreen/VBox/StartGameButton
+
+# Game Options buttons (FUT-06)
+@onready var galaxy_s_btn: Button = $HUD/SetupScreen/VBox/GameOptions/GalaxyRow/GalaxySBtn
+@onready var galaxy_m_btn: Button = $HUD/SetupScreen/VBox/GameOptions/GalaxyRow/GalaxyMBtn
+@onready var galaxy_l_btn: Button = $HUD/SetupScreen/VBox/GameOptions/GalaxyRow/GalaxyLBtn
+@onready var combat_a_btn: Button = $HUD/SetupScreen/VBox/GameOptions/CombatRow/CombatABtn
+@onready var combat_s_btn: Button = $HUD/SetupScreen/VBox/GameOptions/CombatRow/CombatSBtn
+@onready var combat_d_btn: Button = $HUD/SetupScreen/VBox/GameOptions/CombatRow/CombatDBtn
+@onready var fow_on_btn:   Button = $HUD/SetupScreen/VBox/GameOptions/FowRow/FowOnBtn
+@onready var fow_off_btn:  Button = $HUD/SetupScreen/VBox/GameOptions/FowRow/FowOffBtn
+@onready var victory_conq_btn: Button = $HUD/SetupScreen/VBox/GameOptions/VictoryRow/VictoryConqBtn
+@onready var victory_d75_btn:  Button = $HUD/SetupScreen/VBox/GameOptions/VictoryRow/VictoryD75Btn
+@onready var victory_d60_btn:  Button = $HUD/SetupScreen/VBox/GameOptions/VictoryRow/VictoryD60Btn
 @onready var multiplayer_button: Button = $HUD/SetupScreen/VBox/MultiplayerButton
 @onready var load_game_button: Button = $HUD/SetupScreen/VBox/LoadGameButton
 @onready var save_button: Button = $HUD/TopBar/SaveButton
@@ -577,6 +596,22 @@ func _setup_ui_connections() -> void:
 	start_game_button.pressed.connect(_on_start_game_pressed)
 	multiplayer_button.pressed.connect(_on_multiplayer_pressed)
 	load_game_button.pressed.connect(_on_load_game_from_setup_pressed)
+	# Game Options (FUT-06)
+	galaxy_s_btn.pressed.connect(func(): _select_galaxy("small"))
+	galaxy_m_btn.pressed.connect(func(): _select_galaxy("medium"))
+	galaxy_l_btn.pressed.connect(func(): _select_galaxy("large"))
+	combat_a_btn.pressed.connect(func(): _select_combat("aggressive"))
+	combat_s_btn.pressed.connect(func(): _select_combat("standard"))
+	combat_d_btn.pressed.connect(func(): _select_combat("defensive"))
+	fow_on_btn.pressed.connect(func():  _select_fow(true))
+	fow_off_btn.pressed.connect(func(): _select_fow(false))
+	victory_conq_btn.pressed.connect(func(): _select_victory("conquest"))
+	victory_d75_btn.pressed.connect(func():  _select_victory("dom75"))
+	victory_d60_btn.pressed.connect(func():  _select_victory("dom60"))
+	_select_galaxy("medium")
+	_select_combat("standard")
+	_select_fow(true)
+	_select_victory("conquest")
 	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	close_report_button.pressed.connect(_on_close_report_pressed)
@@ -760,7 +795,9 @@ func _on_player_type_changed(_index: int, player_idx: int) -> void:
 
 func _on_start_game_pressed() -> void:
 	player_count = player_count_option.get_selected_id()
-	system_count = 15 + (player_count * 5)  # Scale with players
+	var _size_bases = {"small": 8, "medium": 15, "large": 22}
+	var _size_per_player = {"small": 3, "medium": 5, "large": 7}
+	system_count = _size_bases.get(game_galaxy_size, 15) + player_count * _size_per_player.get(game_galaxy_size, 5)
 
 	# Read player configs from UI
 	var player_configs = []
@@ -3434,35 +3471,43 @@ func _format_fb(fighters: int, bombers: int) -> String:
 
 
 func _check_victory() -> bool:
-	# Count systems per player
-	var system_counts: Dictionary = {}
-	for i in range(player_count):
-		system_counts[i] = 0
+	if game_victory_condition == "conquest":
+		var system_counts: Dictionary = {}
+		for i in range(player_count):
+			system_counts[i] = 0
+		for system in systems:
+			if system.owner_id >= 0:
+				system_counts[system.owner_id] += 1
+		var players_with_systems: Array[int] = []
+		for player_id in system_counts:
+			if system_counts[player_id] > 0:
+				players_with_systems.append(player_id)
+		# Fleets keep a player alive — stations do NOT (can't produce without a home system)
+		for fleet in fleets_in_transit:
+			if fleet.owner_id not in players_with_systems:
+				players_with_systems.append(fleet.owner_id)
+		if players_with_systems.size() == 1:
+			_show_game_over(players_with_systems[0])
+			return true
+		return false
 
+	# Dominance victory: basis = ALL map systems (incl. neutral + rebel)
+	var threshold := 0.75 if game_victory_condition == "dom75" else 0.60
+	var total_prod := 0.0
+	for system in systems:
+		total_prod += system.production_rate
+	if total_prod <= 0.0:
+		return false
+	var prod_per_player: Dictionary = {}
+	for i in range(player_count):
+		prod_per_player[i] = 0.0
 	for system in systems:
 		if system.owner_id >= 0:
-			system_counts[system.owner_id] += 1
-
-	# Check if only one player has systems
-	var players_with_systems: Array[int] = []
-	for player_id in system_counts:
-		if system_counts[player_id] > 0:
-			players_with_systems.append(player_id)
-
-	# Also check if players have stations
-	for station in stations:
-		if station["owner_id"] >= 0 and station["owner_id"] not in players_with_systems:
-			players_with_systems.append(station["owner_id"])
-
-	# Also check if players have fleets
-	for fleet in fleets_in_transit:
-		if fleet.owner_id not in players_with_systems:
-			players_with_systems.append(fleet.owner_id)
-
-	if players_with_systems.size() == 1:
-		_show_game_over(players_with_systems[0])
-		return true
-
+			prod_per_player[system.owner_id] += system.production_rate
+	for pid in prod_per_player:
+		if prod_per_player[pid] / total_prod >= threshold:
+			_show_game_over(pid)
+			return true
 	return false
 
 
@@ -4778,7 +4823,7 @@ func _resolve_station_combat(station: Dictionary, arriving_fleets: Dictionary) -
 			var combat_result = Combat.resolve_combat(
 				wave["fighters"], wave["bombers"], attacker_id,
 				result["remaining_fighters"], result["remaining_bombers"], result["winner"],
-				0, wave["fighter_morale"]
+				0, wave["fighter_morale"], game_defender_bonus
 			)
 			result["attacker_fighter_losses"] += combat_result.attacker_fighter_losses
 			result["attacker_bomber_losses"] += combat_result.attacker_bomber_losses
@@ -5519,6 +5564,36 @@ func _on_restart_pressed() -> void:
 	_show_setup_screen()
 
 
+# ── FUT-06: Game Options helpers ───────────────────────────────────────────────
+
+func _select_galaxy(size: String) -> void:
+	game_galaxy_size = size
+	galaxy_s_btn.button_pressed = (size == "small")
+	galaxy_m_btn.button_pressed = (size == "medium")
+	galaxy_l_btn.button_pressed = (size == "large")
+
+
+func _select_combat(mode: String) -> void:
+	var bonus_map = {"aggressive": 1.0, "standard": ShipTypes.DEFENDER_BONUS, "defensive": 2.0}
+	game_defender_bonus = bonus_map.get(mode, ShipTypes.DEFENDER_BONUS)
+	combat_a_btn.button_pressed = (mode == "aggressive")
+	combat_s_btn.button_pressed = (mode == "standard")
+	combat_d_btn.button_pressed = (mode == "defensive")
+
+
+func _select_fow(enabled: bool) -> void:
+	game_fow_enabled = enabled
+	fow_on_btn.button_pressed  = enabled
+	fow_off_btn.button_pressed = not enabled
+
+
+func _select_victory(mode: String) -> void:
+	game_victory_condition = mode
+	victory_conq_btn.button_pressed = (mode == "conquest")
+	victory_d75_btn.button_pressed  = (mode == "dom75")
+	victory_d60_btn.button_pressed  = (mode == "dom60")
+
+
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────
 
 func _on_multiplayer_pressed() -> void:
@@ -5849,6 +5924,12 @@ func save_game(slot_name: String) -> void:
 		"game_version": ShipTypes.GAME_VERSION,
 		"timestamp": int(Time.get_unix_time_from_system()),
 		"slot_name": slot_name,
+		"game_settings": {
+			"galaxy_size":    game_galaxy_size,
+			"defender_bonus": game_defender_bonus,
+			"fow":            game_fow_enabled,
+			"victory":        game_victory_condition,
+		},
 		"state": state,
 	}
 	DirAccess.make_dir_recursive_absolute("user://saves")
@@ -5881,6 +5962,11 @@ func load_game(slot_name: String) -> bool:
 	if migrated.is_empty():
 		push_error("load_game: migration failed for %s" % path)
 		return false
+	var gs = migrated.get("game_settings", {})
+	game_galaxy_size       = gs.get("galaxy_size", "medium")
+	game_defender_bonus    = gs.get("defender_bonus", ShipTypes.DEFENDER_BONUS)
+	game_fow_enabled       = gs.get("fow", true)
+	game_victory_condition = gs.get("victory", "conquest")
 	_start_game_from_state(migrated["state"])
 	return true
 

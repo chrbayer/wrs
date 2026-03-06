@@ -341,6 +341,122 @@ theme_override_constants/separation = 8
 custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 
+[node name="GameOptions" type="VBoxContainer" parent="HUD/SetupScreen/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="GameOptionsLabel" type="Label" parent="HUD/SetupScreen/VBox/GameOptions"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "─── Game Options ───"
+horizontal_alignment = 1
+
+[node name="GalaxyRow" type="HBoxContainer" parent="HUD/SetupScreen/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GalaxyLbl" type="Label" parent="HUD/SetupScreen/VBox/GameOptions/GalaxyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Galaxy:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="GalaxySBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/GalaxyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Small"
+
+[node name="GalaxyMBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/GalaxyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Medium"
+
+[node name="GalaxyLBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/GalaxyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Large"
+
+[node name="CombatRow" type="HBoxContainer" parent="HUD/SetupScreen/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CombatLbl" type="Label" parent="HUD/SetupScreen/VBox/GameOptions/CombatRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Combat:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="CombatABtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/CombatRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Aggressive"
+
+[node name="CombatSBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/CombatRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Standard"
+
+[node name="CombatDBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/CombatRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Defensive"
+
+[node name="FowRow" type="HBoxContainer" parent="HUD/SetupScreen/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FowLbl" type="Label" parent="HUD/SetupScreen/VBox/GameOptions/FowRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Fog of War:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="FowOnBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/FowRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="FowOffBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/FowRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="VictoryRow" type="HBoxContainer" parent="HUD/SetupScreen/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="VictoryLbl" type="Label" parent="HUD/SetupScreen/VBox/GameOptions/VictoryRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Victory:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="VictoryConqBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/VictoryRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Conquest"
+
+[node name="VictoryD75Btn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/VictoryRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "75% Dom."
+
+[node name="VictoryD60Btn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/VictoryRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "60% Dom."
+
 [node name="StartGameButton" type="Button" parent="HUD/SetupScreen/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32

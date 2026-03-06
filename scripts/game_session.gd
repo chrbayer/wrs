@@ -59,6 +59,12 @@ var _password: String = ""
 var _token_expiry_sec: float = 0.0  # 0 = disabled; applies only to resumed sessions
 var _save_timestamp: float = 0.0    # Unix timestamp from the save envelope
 
+# Game settings (FUT-06)
+var _galaxy_size: String = "medium"
+var _combat_balance: String = "standard"
+var _fow_enabled: bool = true
+var _victory_condition: String = "conquest"
+
 
 func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0, inactivity_timeout_sec: float = 0.0, token_expiry_sec: float = 0.0) -> void:
 	game_code = code
@@ -107,6 +113,10 @@ func _process(delta: float) -> void:
 func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictionary) -> String:
 	_max_players = settings.get("max_players", 4)
 	_password = settings.get("password", "").strip_edges()
+	_galaxy_size      = settings.get("galaxy_size", "medium")
+	_combat_balance   = settings.get("combat_balance", "standard")
+	_fow_enabled      = settings.get("fow", true)
+	_victory_condition = settings.get("victory", "conquest")
 	var slots_raw = settings.get("slots", [])
 	_slot_configs = []
 	for i in range(_max_players):
@@ -353,6 +363,13 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	var scene = load("res://scenes/main.tscn")
 	_game = scene.instantiate()
 	_game.player_count = player_configs.size()
+	var _sz_bases = {"small": 8, "medium": 15, "large": 22}
+	var _sz_per = {"small": 3, "medium": 5, "large": 7}
+	_game.system_count = _sz_bases.get(_galaxy_size, 15) + player_configs.size() * _sz_per.get(_galaxy_size, 5)
+	var _bal_map = {"aggressive": 1.0, "standard": ShipTypes.DEFENDER_BONUS, "defensive": 2.0}
+	_game.game_defender_bonus    = _bal_map.get(_combat_balance, ShipTypes.DEFENDER_BONUS)
+	_game.game_fow_enabled       = _fow_enabled
+	_game.game_victory_condition = _victory_condition
 	_game.server_mode = true
 	add_child(_game)
 	# Connect game_over signal to handle victory
@@ -703,7 +720,7 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 ## are included in the state as "remembered" rather than dropped entirely.
 func _state_for(pid: int) -> Dictionary:
 	_game.update_system_memory_for_player(pid)
-	return GameStateSerializer.serialize_for_player(_game, pid)
+	return GameStateSerializer.serialize_for_player(_game, pid, _fow_enabled)
 
 
 # ── Broadcast helpers ──────────────────────────────────────────────────────────
@@ -734,7 +751,17 @@ func _broadcast_lobby_state() -> void:
 		else:
 			slot["claimed"] = false
 		slots_out.append(slot)
-	_broadcast({"type": "lobby_state", "slots": slots_out, "game_code": game_code})
+	_broadcast({
+		"type": "lobby_state",
+		"slots": slots_out,
+		"game_code": game_code,
+		"game_settings": {
+			"galaxy_size":    _galaxy_size,
+			"combat_balance": _combat_balance,
+			"fow":            _fow_enabled,
+			"victory":        _victory_condition,
+		},
+	})
 
 
 # ── Utilities ──────────────────────────────────────────────────────────────────
@@ -886,6 +913,12 @@ func _save_mp_game() -> void:
 		"timestamp": int(Time.get_unix_time_from_system()),
 		"slot_name": "%s – Turn %d" % [game_code, _game.current_turn],
 		"mp_player_tokens": tokens,
+		"game_settings": {
+			"galaxy_size":    _galaxy_size,
+			"combat_balance": _combat_balance,
+			"fow":            _fow_enabled,
+			"victory":        _victory_condition,
+		},
 		"state": GameStateSerializer.serialize(_game),
 	}
 	DirAccess.make_dir_recursive_absolute("user://mp_saves")
@@ -911,6 +944,12 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	var saved_state: Dictionary = migrated["state"]
 	var tokens: Dictionary = envelope.get("mp_player_tokens", {})
 	_save_timestamp = float(envelope.get("timestamp", 0))
+
+	var gs = envelope.get("game_settings", {})
+	_galaxy_size       = gs.get("galaxy_size", "medium")
+	_combat_balance    = gs.get("combat_balance", "standard")
+	_fow_enabled       = gs.get("fow", true)
+	_victory_condition = gs.get("victory", "conquest")
 
 	# Rebuild _players — all disconnected, marked for first-connect detection
 	_players.clear()
@@ -946,6 +985,10 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	var scene = load("res://scenes/main.tscn")
 	_game = scene.instantiate()
 	_game.player_count = _max_players
+	var _bal_map = {"aggressive": 1.0, "standard": ShipTypes.DEFENDER_BONUS, "defensive": 2.0}
+	_game.game_defender_bonus    = _bal_map.get(_combat_balance, ShipTypes.DEFENDER_BONUS)
+	_game.game_fow_enabled       = _fow_enabled
+	_game.game_victory_condition = _victory_condition
 	_game.server_mode = true
 	add_child(_game)
 	_game.game_over.connect(_on_game_over)

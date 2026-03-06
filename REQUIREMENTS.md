@@ -326,11 +326,27 @@
 
 | ID   | Requirement                                                                  | Status |
 |------|------------------------------------------------------------------------------|--------|
-| V-01 | A player wins by controlling all star systems                                | ✅ Done |
+| V-01 | A player wins by controlling all star systems (conquest mode)                | ✅ Done |
 | ~~V-02~~ | ~~A player is eliminated when they control no systems and have no fleets~~ | ~~Done~~ |
-| V-02a | A player is eliminated when they control no systems, have no stations, and have no fleets | ✅ Done |
+| ~~V-02a~~ | ~~A player is eliminated when they control no systems, have no stations, and have no fleets~~ | ~~Done~~ |
+| V-02b | A player is eliminated when they control no systems and have no fleets in transit. Stations do not prevent elimination (they cannot produce ships without a home system) | ✅ Done |
 | V-03 | The game shall display a victory screen when a player wins                   | ✅ Done |
 | V-04 | Human players shall see all pending combat reports before the victory screen is shown | ✅ Done |
+
+## Game Settings (FUT-06)
+
+| ID    | Requirement                                                                 | Status |
+|-------|-----------------------------------------------------------------------------|--------|
+| GS-01 | The setup screen shall offer a Galaxy Size option: Small (`8+n×3`), Medium (`15+n×5`, default), Large (`22+n×7`) — where n = player count | ✅ Done |
+| GS-02 | The setup screen shall offer a Combat Balance option: Aggressive (`defender_bonus=1.0`), Standard (default, `1.5`), Defensive (`2.0`) | ✅ Done |
+| GS-03 | The setup screen shall offer a Fog of War toggle: On (default) / Off. In multiplayer, FoW-Off sends the full unfiltered game state to all players | ✅ Done |
+| GS-04 | The setup screen shall offer a Victory Condition option: Conquest (default), Dominance 75 %, Dominance 60 % | ✅ Done |
+| GS-05 | Dominance victory is triggered when one player controls ≥ the threshold of the total map production rate (all systems including neutral and rebel). Basis = full map, not only owned systems | ✅ Done |
+| GS-06 | All game settings shall be transmitted to the server in the `create_game` settings dict and stored in `GameSession` | ✅ Done |
+| GS-07 | Game settings shall be included in the `lobby_state` broadcast so joining players can see the settings before the game starts | ✅ Done |
+| GS-08 | Game settings shall be saved in the save envelope (`game_settings` block) for both single-player and multiplayer saves | ✅ Done |
+| GS-09 | On server restart, `resume_from_save()` shall restore game settings from the save envelope with safe defaults for missing fields | ✅ Done |
+| GS-10 | Default values for all settings shall reproduce the current unmodified game behaviour | ✅ Done |
 
 ---
 
