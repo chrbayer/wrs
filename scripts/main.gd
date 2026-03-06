@@ -5713,16 +5713,24 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 
 ## Update an already-initialized game with a new server state snapshot.
 func _apply_network_state(state: Dictionary) -> void:
+	# Restore system memory first — needed for show_remembered_info() below.
+	system_memory = GameStateSerializer.restore_system_memory(state["system_memory"])
+	standing_orders = GameStateSerializer.restore_standing_orders(state["standing_orders"])
+
 	# Update system game-logic state; create nodes for newly-visible systems.
-	# In multiplayer the server sends only FoW-visible systems, so new systems
-	# can appear in later updates when the player's scan range expands.
+	# The server controls FoW completely: it sends only what this player may see.
+	# Visual state is driven by server-sent flags (fow_visible / fow_remembered),
+	# so no client-side FoW recomputation is needed.
 	var systems_by_id: Dictionary = {}
 	for sys in systems:
 		systems_by_id[sys.system_id] = sys
+	var player_memory: Dictionary = system_memory.get(current_player, {})
 	for sd in state["systems"]:
 		var sid: int = sd["system_id"]
+		var sys: StarSystem
 		if systems_by_id.has(sid):
-			systems_by_id[sid].apply_dict(sd)
+			sys = systems_by_id[sid]
+			sys.apply_dict(sd)
 		else:
 			# Newly visible system — create a StarSystem node for it
 			var node = star_system_scene.instantiate() as StarSystem
@@ -5737,6 +5745,18 @@ func _apply_network_state(state: Dictionary) -> void:
 			node.system_hover_started.connect(_on_system_hover_started)
 			node.system_hover_ended.connect(_on_system_hover_ended)
 			systems.append(node)
+			sys = node
+		# Apply visual state based on server-sent FoW flags.
+		# fow_remembered: seen before, now out of range — show grayed memory.
+		# fow_visible: in range but not owned — show with hidden troop counts.
+		# neither flag: own system or FoW disabled (full data) — show fully.
+		var mem: Dictionary = player_memory.get(sid, {})
+		if sd.get("fow_remembered", false):
+			sys.show_remembered_info(mem)
+		elif sd.get("fow_visible", false):
+			sys.show_hidden_info(mem)
+		else:
+			sys.show_system()
 
 	# Rebuild fleet list
 	fleets_in_transit.clear()
@@ -5758,17 +5778,14 @@ func _apply_network_state(state: Dictionary) -> void:
 			st["node"] = existing_nodes[st["id"]]
 		stations.append(st)
 
-	# System memory and standing orders
-	system_memory = GameStateSerializer.restore_system_memory(state["system_memory"])
-	standing_orders = GameStateSerializer.restore_standing_orders(state["standing_orders"])
-
 	# Cache server-computed dominance (server has full game state; client has FoW-filtered view)
 	if state.has("dominance"):
 		_server_dominance = float(state["dominance"])
 
 	current_turn = state["turn"]
 
-	_update_fog_of_war()
+	# FoW visual state is already applied per-system above from server flags.
+	# _update_fog_of_war() is only for the local single-player path.
 	_update_ui()
 	queue_redraw()
 
