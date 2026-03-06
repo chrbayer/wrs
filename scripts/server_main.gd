@@ -83,7 +83,9 @@ func _ready() -> void:
 			_tls_options = TLSOptions.server(key, cert)
 			print("Server: TLS enabled (wss://)")
 		else:
-			push_error("Server: failed to load TLS cert/key — falling back to ws://")
+			push_error("Server: failed to load TLS cert/key — aborting (will not fall back to plain ws://)")
+			get_tree().quit(1)
+			return
 
 	var err = _tcp_server.listen(_port)
 	if err != OK:
