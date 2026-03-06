@@ -32,6 +32,10 @@ var _tls_options: TLSOptions = null
 var _peers: Dictionary = {}
 # peer_id -> "connecting" | "open"
 var _peer_states: Dictionary = {}
+# peer_id -> StreamPeerTLS — TLS connections awaiting completed handshake.
+# Peers stay here until STATUS_CONNECTED, then are promoted to _peers.
+# Plain-text connections that reach a TLS-only server are detected here and dropped.
+var _pending_tls: Dictionary = {}
 
 # game_code -> GameSession
 var _sessions: Dictionary = {}
@@ -97,27 +101,54 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	# Accept new TCP connections and upgrade to WebSocket
+	# Accept new TCP connections
 	while _tcp_server.is_connection_available():
 		var stream = _tcp_server.take_connection()
 		var peer_id = _next_peer_id
 		_next_peer_id += 1
 		_peer_ips[peer_id] = stream.get_connected_host()
-		var ws = WebSocketPeer.new()
-		var underlying: StreamPeer = stream
 		if _tls_options != null:
+			# TLS: start the handshake and park the peer until it completes.
+			# accept_stream() returns OK immediately even for plain-WS clients;
+			# the actual failure only surfaces during polling. We must NOT create
+			# the WebSocketPeer yet — plain connections are rejected in the
+			# _pending_tls polling loop below.
 			var tls = StreamPeerTLS.new()
-			var tls_err = tls.accept_stream(stream, _tls_options)
-			if tls_err != OK:
-				push_warning("Server: failed to accept TLS stream (error %d)" % tls_err)
-				continue
-			underlying = tls
-		var err = ws.accept_stream(underlying)
-		if err != OK:
-			push_warning("Server: failed to accept stream (error %d)" % err)
-			continue
-		_peers[peer_id] = ws
-		_peer_states[peer_id] = "connecting"
+			if tls.accept_stream(stream, _tls_options) != OK:
+				push_warning("Server: could not start TLS for peer %d — dropping" % peer_id)
+				_peer_ips.erase(peer_id)
+			else:
+				_pending_tls[peer_id] = tls
+		else:
+			# Plain WS: accept directly.
+			var ws = WebSocketPeer.new()
+			if ws.accept_stream(stream) != OK:
+				push_warning("Server: failed to accept WS stream for peer %d" % peer_id)
+				_peer_ips.erase(peer_id)
+			else:
+				_peers[peer_id] = ws
+				_peer_states[peer_id] = "connecting"
+
+	# Advance TLS handshakes; promote to WebSocket once confirmed
+	var tls_done: Array = []
+	for peer_id in _pending_tls:
+		var tls: StreamPeerTLS = _pending_tls[peer_id]
+		tls.poll()
+		match tls.get_status():
+			StreamPeerTLS.STATUS_CONNECTED:
+				var ws = WebSocketPeer.new()
+				if ws.accept_stream(tls) != OK:
+					push_warning("Server: failed to accept WS after TLS for peer %d" % peer_id)
+				else:
+					_peers[peer_id] = ws
+					_peer_states[peer_id] = "connecting"
+				tls_done.append(peer_id)
+			StreamPeerTLS.STATUS_ERROR, StreamPeerTLS.STATUS_ERROR_HOSTNAME_MISMATCH:
+				push_warning("Server: TLS handshake failed for peer %d (plain WS on WSS port?) — dropping" % peer_id)
+				_peer_ips.erase(peer_id)
+				tls_done.append(peer_id)
+	for peer_id in tls_done:
+		_pending_tls.erase(peer_id)
 
 	# Poll all open peers
 	var to_remove: Array = []
