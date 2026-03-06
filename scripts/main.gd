@@ -6125,7 +6125,9 @@ func _create_quit_confirm_ui() -> void:
 	_quit_confirm_panel = Panel.new()
 	_quit_confirm_panel.visible = false
 	_quit_confirm_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	$HUD.add_child(_quit_confirm_panel)
+	# Add to TransitionLayer (layer 10) so it renders above the hotseat
+	# transition screen (also in TransitionLayer) and above HUD (layer 1).
+	$TransitionLayer.add_child(_quit_confirm_panel)
 
 	var center = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
