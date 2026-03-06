@@ -42,27 +42,40 @@ Im Setup-Screen Spieleranzahl und KI-Taktiken wählen, dann „New Game" klicken
 
 Der Netzwerk-Multiplayer besteht aus einem **Server** und einem oder mehreren **Clients**.
 
-#### Server starten
+#### Öffentlicher Cloud-Server (empfohlen)
 
-Aus dem Projektordner (Entwicklung):
+Unter `wrs.criby.de:7778` läuft ein fest gehosteter Server. Kein eigener Server nötig — einfach in der Lobby auf **„Use Public Server"** klicken, Namen eingeben und Spiel erstellen oder beitreten.
 
-```bash
-godot --headless res://scenes/server.tscn
-```
+#### Eigenen Server starten (LAN / selbst gehostet)
 
-Für eine exportierte Binärdatei:
+Exportierte Binärdatei:
 
 ```bash
-./weltraumschlacht-server --headless res://scenes/server.tscn
+./start_server.sh
+# Mit TLS (WSS):
+./start_server.sh --tls-cert /etc/ssl/fullchain.pem --tls-key /etc/ssl/privkey.pem
 ```
 
-Der Server lauscht standardmäßig auf Port **7777**. Im LAN ist keine weitere Konfiguration nötig.
+Via Docker:
+
+```bash
+docker run -d --name wrs-server \
+  -v /opt/wrs/saves:/data \
+  -v /opt/wrs/certs:/certs:ro \
+  -p 7778:7778 \
+  chrbayer/wrs-server:latest \
+  -- --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem \
+     --token-expiry=604800 --max-sessions=20
+```
+
+Der Server lauscht standardmäßig auf Port **7778**. Im LAN ist keine weitere TLS-Konfiguration nötig.
 
 #### Client verbinden (Spieler)
 
 1. Spiel normal starten (`scenes/main.tscn`)
 2. Im Hauptmenü **„Multiplayer"** wählen
-3. **Server-Adresse** eingeben (z. B. `192.168.1.10:7777` oder `127.0.0.1:7777` für lokale Tests)
+3. **„Use Public Server"** klicken (füllt `wss://wrs.criby.de:7778` automatisch aus)
+   — oder **Server-Adresse** manuell eingeben (z. B. `ws://192.168.1.10:7778` für LAN)
 4. **Namen** eingeben
 5. **„Create Game"** → Spiel erstellen und einen 4-buchstabigen Code erhalten, den andere Spieler zum Beitreten verwenden
    **oder „Join Game"** → Code des Hosts eingeben und beitreten
@@ -128,6 +141,7 @@ scripts/
   local_backend.gd           — Single-Player-Backend
   network_game_backend.gd    — Multiplayer-Backend (Proxy → Server)
   multiplayer_lobby.gd       — Lobby-UI Script
+  server_config.gd           — Öffentlicher Server Konstanten (URL, Port, TLS)
   game_state_serializer.gd   — JSON-Serialisierung + FoW-Filter
   [weitere Spiellogik-Skripte]
 assets/                       Grafiken und Ressourcen

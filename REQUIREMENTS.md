@@ -398,7 +398,7 @@
 |--------|-------------------------------------------------------------------------------------------------------|--------|
 | MP-01  | Game logic (production, combat, rebellion, shields, stations) shall run exclusively on the server     | ✅ Done |
 | MP-02  | The server shall be a Godot headless process (same codebase, `server_mode = true`)                   | ✅ Done |
-| MP-03  | Communication shall use WebSocket + JSON over port 7777 (LAN-first, internet-upgradable)              | ✅ Done |
+| MP-03  | Communication shall use WebSocket + JSON over port 7778 (LAN-first, internet-upgradable)              | ✅ Done |
 | MP-04  | Single-player shall remain fully playable without any network overhead (separate code path)           | ✅ Done |
 | MP-05  | Game logic shall not be duplicated: the same `.gd` files run on server and client                    | ✅ Done |
 | MP-06  | The `IGameBackend` abstraction shall allow the UI to switch between local and network play transparently | ✅ Done |
@@ -492,6 +492,14 @@
 | MP-54  | A new player may join a running game (`IN_PROGRESS`) if a human-configured slot was started as an AI placeholder (no human joined before game start); the server converts that slot from AI to human, issues a token, and sends `game_joined` + (deferred) `game_started` to the new client | ✅ Done |
 | MP-55  | When all human players disconnect simultaneously, AI takeover is suspended (reconnect timers are cleared) and the abandon timer starts immediately; no turns are resolved while no human is connected; on reconnect the abandon timer is cancelled and reconnect timers are re-armed for any remaining disconnected players | ✅ Done |
 | MP-56  | The lobby Join button auto-detects whether reconnect or a fresh join is needed: if a stored token exists for the entered game code the reconnect/load flow is used; otherwise a fresh `join_game` is sent; when the reconnect flow exhausts all tokens it falls through to a fresh `join_game` automatically; the separate "Resume Saved Game" button and code field are removed | ✅ Done |
+
+### Cloud-Hosting (Phase 3)
+
+| ID     | Requirement                                                                                           | Status |
+|--------|-------------------------------------------------------------------------------------------------------|--------|
+| MP-57  | The lobby shall display a "Use Public Server" button that auto-fills the server address field with `ServerConfig.PUBLIC_SERVER_HOST:PORT` and sets the Secure checkbox to `ServerConfig.PUBLIC_SERVER_TLS`; the button is hidden when `PUBLIC_SERVER_HOST` is empty | ✅ Done |
+| MP-58  | At startup the server shall scan `user://mp_saves/` and restore any saved sessions found there; restored sessions immediately start their abandon timer so disconnected slots are taken over by AI; clients can reconnect via their stored token | ✅ Done |
+| MP-59  | The server shall support a `--max-sessions=<n>` CLI argument (default 0 = unlimited); when the limit is reached, `create_game` requests are rejected with `{"type":"error","message":"server full"}` | ✅ Done |
 
 ---
 
@@ -706,7 +714,7 @@
 
 | Parameter | Value | Description |
 |-----------|-------|-------------|
-| SERVER_PORT | 7777 (default) | WebSocket server port; configurable via `--port=<n>` |
+| SERVER_PORT | 7778 (default) | WebSocket server port; configurable via `--port=<n>` |
 | GAME_CODE_LENGTH | 4 letters | Length of the human-readable join code (uppercase, no I/O) |
 | SESSION_TOKEN_BYTES | 16 bytes | Random session token for reconnect authentication (hex-encoded) |
 | ABANDON_TIMEOUT_SEC | 300 s (default) | Seconds to keep a session alive after all human players disconnect; configurable via `--abandon-timeout=<s>` |

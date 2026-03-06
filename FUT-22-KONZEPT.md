@@ -1,6 +1,6 @@
 # FUT-22 Konzept: Client-Server-Architektur / Netzwerk-Multiplayer
 
-> Status: Phase 1 (LAN) vollständig implementiert (alle 11 Schritte) · Phase 2 (Sicherheit) vollständig implementiert — Phase 3 (Cloud-Hosting) geplant
+> Status: Phase 1 (LAN) vollständig implementiert (alle 11 Schritte) · Phase 2 (Sicherheit) vollständig implementiert · Phase 3 (Cloud-Hosting, Modell A) vollständig implementiert — Phase 4 (Modell B: Lobby-Relay) geplant
 
 ---
 
@@ -227,13 +227,11 @@ Wenn der Server neu startet und eine gespeicherte Session wiederherstellt, könn
 - Ein Spieler startet den Server (Knopf "Spiel hosten" im Menü oder separates Binary)
 - Andere verbinden sich per IP + Game-Code
 - Für LAN: IP im lokalen Netz, keine Port-Forwarding-Probleme
-- Für Internet: Host muss Port freigeben (Standard: 7777, konfigurierbar via `--port=<n>`)
+- Für Internet: Host muss Port freigeben (Standard: 7778, konfigurierbar via `--port=<n>`)
 
-### Cloud-Hosting & Lobby-Server — nicht implementiert
+### Cloud-Hosting & Lobby-Server
 
-Aktuell muss der Host seine IP-Adresse manuell mitteilen — unpraktisch im Internet (wechselnde IPs, NAT). Ein Lobby-Server löst dieses Problem.
-
-#### Modell A: Zentraler Cloud-Spielserver (primäres Ziel)
+#### Modell A: Zentraler Cloud-Spielserver (✅ implementiert)
 
 Ein fest gehosteter Server mit bekannter Domain. Spieler geben nur den Game-Code ein, keine IP.
 
@@ -256,7 +254,7 @@ Es ist **kein Code-Aufwand** nötig, damit ein Cloud-Server mehrere Gruppen glei
 
 ```
 Spieler A (Client)        Spieler B (Client)
-       │  wss://wrs.example.com:7777  │
+       │  wss://wrs.example.com:7778  │
        └──────────────┬───────────────┘
                       │
               ┌───────▼────────┐
@@ -269,13 +267,34 @@ Spieler A (Client)        Spieler B (Client)
 
 ```dockerfile
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y libgl1 libgles2 libx11-6
-COPY server.pck /app/server.pck
-COPY godot-headless /app/godot
-EXPOSE 7777
-ENTRYPOINT ["/app/godot", "--headless", "--main-pack", "/app/server.pck", "--",
-            "--port=7777", "--tls-cert=/certs/fullchain.pem", "--tls-key=/certs/privkey.pem"]
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      libgl1 libgles2 libx11-6 libxext6 \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY exports/wrs_server /app/wrs_server
+RUN chmod +x /app/wrs_server
+# Godot 4 schreibt user:// nach $XDG_DATA_HOME/godot/app_userdata/<projekt>/
+# Mit XDG_DATA_HOME=/data und Volume /data bleiben Saves außerhalb des Containers —
+# Container-Updates (Neubauen des Images) zerstören keine laufenden Spielsessions.
+ENV XDG_DATA_HOME=/data
+VOLUME /data
+EXPOSE 7778
+ENTRYPOINT ["/app/wrs_server", "--headless"]
 ```
+
+**Beispiel-Run:**
+```bash
+docker run -d \
+  -v /opt/wrs/saves:/data \
+  -v /etc/letsencrypt/live/wrs.criby.de:/certs:ro \
+  -p 7778:7778 \
+  wrs-server \
+  -- --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem \
+     --token-expiry=604800 --max-sessions=20
+```
+
+Build-Skript: `./build_docker.sh [TAG]` — ruft `build_server.sh` auf, dann `docker build`.
 
 TLS-Zertifikat via Let's Encrypt, als Volume `/certs/` gemounted. Empfohlene Mindest-VM: 1 vCPU, 512 MB RAM.
 
@@ -283,7 +302,7 @@ TLS-Zertifikat via Let's Encrypt, als Volume `/certs/` gemounted. Empfohlene Min
 
 ```gdscript
 const PUBLIC_SERVER_HOST: String = "wrs.example.com"
-const PUBLIC_SERVER_PORT: int = 7777
+const PUBLIC_SERVER_PORT: int = 7778
 const PUBLIC_SERVER_TLS: bool = true
 ```
 
@@ -372,14 +391,22 @@ Bestehende Dateien bleiben **unverändert**: `combat.gd`, `ship_types.gd`, `univ
 | 3 | Rate-Limiting gegen Brute-Force | ✅ Done |
 | 4 | Token-Expiry-Timestamp bei Server-Restart (`--token-expiry=<s>`) | ✅ Done |
 
-## 13. Implementierungsreihenfolge (Phase 3: Cloud-Hosting)
+## 13. Implementierungsreihenfolge (Phase 3: Cloud-Hosting — ✅ abgeschlossen)
+
+| # | Schritt | Modell | Status |
+|---|---------|--------|--------|
+| 1 | `server_config.gd` mit konfigurierbarer Public-Server-URL | A | ✅ Done |
+| 2 | „Öffentlicher Server"-Button in Lobby-UI | A | ✅ Done |
+| 3 | `Dockerfile` + `build_docker.sh` + Deployment-Anleitung | A | ✅ Done |
+| 4 | Session-Restore beim Serverstart (`_restore_sessions()`) | A + B | ✅ Done |
+| 5 | `--max-sessions`-Limit für Cloud-Betrieb | A | ✅ Done |
+
+## 14. Phase 4: Modell B — Lobby-Relay (Low-Prio, separates Repo)
+
+Separater leichtgewichtiger Dienst für mehrere unabhängige Self-hosted Server. Relevant für Community-Hosting und Turniere.
 
 | # | Schritt | Modell | Priorität |
 |---|---------|--------|-----------|
-| 1 | `server_config.gd` mit konfigurierbarer Public-Server-URL | A | Hoch |
-| 2 | „Öffentlicher Server"-Option in Lobby-UI | A | Hoch |
-| 3 | `Dockerfile` + Deployment-Anleitung | A | Hoch |
-| 4 | Session-Restore nach Server-Restart | A + B | Mittel |
-| 5 | Lobby-Relay-Dienst (separates Repo) | B | Niedrig |
-| 6 | Server-Registrierung bei Lobby | B | Niedrig |
-| 7 | Client-seitige Lobby-Auflösung | B | Niedrig |
+| 1 | Lobby-Relay-Dienst (REST-API, separates Repo) | B | Niedrig |
+| 2 | Server-Registrierung bei Lobby (`--lobby-url`, `--lobby-secret`, `--public-host`) | B | Niedrig |
+| 3 | Client-seitige Lobby-Auflösung (Game-Code → Server-URL) | B | Niedrig |

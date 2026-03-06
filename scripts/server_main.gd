@@ -9,7 +9,7 @@ extends Node
 ## Start with:  godot --headless -- --server
 ## Or for dev:  godot --headless res://scripts/server_main.gd
 
-const DEFAULT_PORT: int = 7777
+const DEFAULT_PORT: int = 7778
 const DEFAULT_ABANDON_TIMEOUT_SEC: float = 300.0
 const DEFAULT_RECONNECT_TIMEOUT_SEC: float = 60.0
 const DEFAULT_INACTIVITY_TIMEOUT_SEC: float = 0.0
@@ -27,6 +27,7 @@ var _token_expiry_sec: float = DEFAULT_TOKEN_EXPIRY_SEC
 var _tls_cert_path: String = ""
 var _tls_key_path: String = ""
 var _tls_options: TLSOptions = null
+var _max_sessions: int = 0   # 0 = unlimited
 
 # peer_id -> WebSocketPeer
 var _peers: Dictionary = {}
@@ -48,8 +49,11 @@ var _peer_ips: Dictionary = {}
 
 
 func _ready() -> void:
-	# Parse optional CLI arguments
-	var args = OS.get_cmdline_args()
+	# Parse optional CLI arguments.
+	# get_cmdline_args()      = args before '--' (or all args if no '--' present)
+	# get_cmdline_user_args() = args after  '--' (used by Docker / direct binary calls)
+	# Concatenate both so the server works regardless of whether '--' is used.
+	var args = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	for i in range(args.size()):
 		if args[i].begins_with("--port="):
 			_port = int(args[i].split("=")[1])
@@ -79,6 +83,10 @@ func _ready() -> void:
 			_token_expiry_sec = float(args[i].split("=")[1])
 		elif args[i] == "--token-expiry" and i + 1 < args.size():
 			_token_expiry_sec = float(args[i + 1])
+		elif args[i].begins_with("--max-sessions="):
+			_max_sessions = int(args[i].split("=")[1])
+		elif args[i] == "--max-sessions" and i + 1 < args.size():
+			_max_sessions = int(args[i + 1])
 
 	if _tls_cert_path != "" and _tls_key_path != "":
 		var cert = X509Certificate.new()
@@ -97,7 +105,9 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var expiry_str = "disabled" if _token_expiry_sec <= 0.0 else "%.0fs" % _token_expiry_sec
-	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs, inactivity-timeout: %.0fs, token-expiry: %s)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, expiry_str])
+	var max_sessions_str = "unlimited" if _max_sessions <= 0 else str(_max_sessions)
+	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs, inactivity-timeout: %.0fs, token-expiry: %s, max-sessions: %s)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, expiry_str, max_sessions_str])
+	_restore_sessions()
 
 
 func _process(_delta: float) -> void:
@@ -243,6 +253,10 @@ func _dispatch(peer_id: int, data: Dictionary) -> void:
 # ── Lobby handlers ─────────────────────────────────────────────────────────────
 
 func _handle_create_game(peer_id: int, data: Dictionary) -> void:
+	if _max_sessions > 0 and _sessions.size() >= _max_sessions:
+		send_to_peer(peer_id, {"type": "error", "message": "server full"})
+		return
+
 	var player_name: String = data.get("player_name", "Player")
 	var settings: Dictionary = data.get("settings", {})
 
@@ -390,6 +404,40 @@ func send_to_peer(peer_id: int, data: Dictionary) -> void:
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
+
+## Restore sessions saved to user://mp_saves/ from a previous server run.
+## Called once at startup after the TCP server begins listening.
+func _restore_sessions() -> void:
+	var dir = DirAccess.open("user://mp_saves")
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var count := 0
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".json"):
+			var code := file_name.get_basename().to_upper()
+			var path := "user://mp_saves/%s" % file_name
+			var text := FileAccess.get_file_as_string(path)
+			var envelope = JSON.parse_string(text)
+			if envelope is Dictionary:
+				var session := GameSession.new()
+				session.init(code, self, _abandon_timeout_sec,
+						_reconnect_timeout_sec, _inactivity_timeout_sec,
+						_token_expiry_sec)
+				add_child(session)
+				_sessions[code] = session
+				session.session_abandoned.connect(_on_session_abandoned.bind(code))
+				if session.resume_from_save(envelope):
+					count += 1
+					print("Server: restored session %s" % code)
+				else:
+					session.queue_free()
+					_sessions.erase(code)
+		file_name = dir.get_next()
+	if count > 0:
+		print("Server: %d session(s) restored from saves" % count)
+
 
 ## Generate a unique 4-letter uppercase game code (no I/O to avoid confusion).
 func _generate_game_code() -> String:

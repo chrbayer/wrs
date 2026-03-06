@@ -57,6 +57,12 @@ text = "Secure (wss://)"
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
+[node name="PublicServerBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+text = "Use Public Server"
+custom_minimum_size = Vector2(0, 40)
+theme_override_font_sizes/font_size = 20
+visible = false
+
 [node name="PlayerNameLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
 text = "Your Name"
 theme_override_font_sizes/font_size = 20

@@ -61,6 +61,7 @@ var _has_tried_load_game_fallback: bool = false
 @onready var waiting_status_label: Label = $Background/Center/Panel/MarginContainer/VBox/WaitingPanel/StatusLabel
 
 @onready var connecting_label: Label = $Background/Center/Panel/MarginContainer/VBox/ConnectingPanel/ConnectingLabel
+@onready var public_server_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PublicServerBtn
 
 # Tactic name lookup for display
 const TACTIC_NAMES: Dictionary = {
@@ -83,10 +84,12 @@ func _ready() -> void:
 			has_cert = true
 			break
 	secure_checkbox.button_pressed = has_cert
-	server_ip_input.text = ("wss://" if has_cert else "ws://") + "127.0.0.1:7777"
+	server_ip_input.text = ("wss://" if has_cert else "ws://") + "127.0.0.1:7778"
 	# Bidirectional sync: checkbox ↔ URL scheme prefix
 	secure_checkbox.toggled.connect(_on_secure_toggled)
 	server_ip_input.text_changed.connect(_on_server_ip_changed)
+	public_server_btn.visible = ServerConfig.PUBLIC_SERVER_HOST != ""
+	public_server_btn.pressed.connect(_on_use_public_server_pressed)
 	_show_panel(LobbyState.CONNECT)
 	create_btn.pressed.connect(_on_create_pressed)
 	join_btn.pressed.connect(_on_join_pressed)
@@ -195,6 +198,13 @@ func _on_join_pressed() -> void:
 	# Reconnecting to a saved session is done via the saved-games list below.
 	_pending_join_code = code
 	_connect_and_send(player_name, false, code, {"password": password_input.text.strip_edges()})
+
+
+func _on_use_public_server_pressed() -> void:
+	var scheme = "wss://" if ServerConfig.PUBLIC_SERVER_TLS else "ws://"
+	server_ip_input.text = "%s%s:%d" % [scheme, ServerConfig.PUBLIC_SERVER_HOST,
+			ServerConfig.PUBLIC_SERVER_PORT]
+	secure_checkbox.button_pressed = ServerConfig.PUBLIC_SERVER_TLS
 
 
 func _on_back_pressed() -> void:

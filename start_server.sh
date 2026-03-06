@@ -4,7 +4,7 @@
 #   ./start_server.sh [options]
 #
 # Options (all optional):
-#   --port PORT            WebSocket port (default: 7777)
+#   --port PORT            WebSocket port (default: 7778)
 #   --tls-cert FILE        Path to TLS certificate (enables WSS)
 #   --tls-key FILE         Path to TLS private key (required with --tls-cert)
 #   --password PASS        Require password to create/join games
@@ -12,6 +12,7 @@
 #   --reconnect-timeout S  Seconds a disconnected player can reconnect (default: 60)
 #   --inactivity-timeout S Seconds until an idle player is kicked (default: 0 = disabled)
 #   --token-expiry S       Seconds until saved-game tokens expire (default: 0 = never)
+#   --max-sessions S       Maximum number of simultaneous sessions (default: 0 = unlimited)
 #
 # Examples:
 #   ./start_server.sh
