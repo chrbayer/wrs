@@ -935,6 +935,22 @@ func _generate_universe() -> void:
 
 
 func _update_fog_of_war() -> void:
+	# FoW disabled (FUT-06b): show all systems fully, populate memory with real data
+	# so hover/status info displays actual troop counts instead of "?".
+	if not game_fow_enabled:
+		if not system_memory.has(current_player):
+			system_memory[current_player] = {}
+		for system in systems:
+			system.show_system()
+			system_memory[current_player][system.system_id] = {
+				"owner_id":      system.owner_id,
+				"fighter_count": system.fighter_count,
+				"bomber_count":  system.bomber_count,
+				"battery_count": system.battery_count,
+				"has_batteries": system.battery_count > 0,
+			}
+		return
+
 	# Initialize memory for current player if needed
 	if not system_memory.has(current_player):
 		system_memory[current_player] = {}
