@@ -640,31 +640,36 @@ func _populate_saved_games_list() -> void:
 
 # ── FUT-06: Game Options helpers ───────────────────────────────────────────────
 
+func _opt_btn(btn: Button, selected: bool) -> void:
+	btn.button_pressed = selected
+	btn.modulate = Color(1, 1, 1) if selected else Color(0.45, 0.45, 0.45)
+
+
 func _mp_select_galaxy(size: String) -> void:
 	_mp_galaxy_size = size
-	mp_galaxy_s_btn.button_pressed = (size == "small")
-	mp_galaxy_m_btn.button_pressed = (size == "medium")
-	mp_galaxy_l_btn.button_pressed = (size == "large")
+	_opt_btn(mp_galaxy_s_btn, size == "small")
+	_opt_btn(mp_galaxy_m_btn, size == "medium")
+	_opt_btn(mp_galaxy_l_btn, size == "large")
 
 
 func _mp_select_combat(mode: String) -> void:
 	_mp_combat_balance = mode
-	mp_combat_a_btn.button_pressed = (mode == "aggressive")
-	mp_combat_s_btn.button_pressed = (mode == "standard")
-	mp_combat_d_btn.button_pressed = (mode == "defensive")
+	_opt_btn(mp_combat_a_btn, mode == "aggressive")
+	_opt_btn(mp_combat_s_btn, mode == "standard")
+	_opt_btn(mp_combat_d_btn, mode == "defensive")
 
 
 func _mp_select_fow(enabled: bool) -> void:
 	_mp_fow_enabled = enabled
-	mp_fow_on_btn.button_pressed  = enabled
-	mp_fow_off_btn.button_pressed = not enabled
+	_opt_btn(mp_fow_on_btn,  enabled)
+	_opt_btn(mp_fow_off_btn, not enabled)
 
 
 func _mp_select_victory(mode: String) -> void:
 	_mp_victory_condition = mode
-	mp_victory_conq_btn.button_pressed = (mode == "conquest")
-	mp_victory_d75_btn.button_pressed  = (mode == "dom75")
-	mp_victory_d60_btn.button_pressed  = (mode == "dom60")
+	_opt_btn(mp_victory_conq_btn, mode == "conquest")
+	_opt_btn(mp_victory_d75_btn,  mode == "dom75")
+	_opt_btn(mp_victory_d60_btn,  mode == "dom60")
 
 
 # ── Token persistence helpers ──────────────────────────────────────────────────

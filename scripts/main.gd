@@ -5566,32 +5566,37 @@ func _on_restart_pressed() -> void:
 
 # ── FUT-06: Game Options helpers ───────────────────────────────────────────────
 
+func _opt_btn(btn: Button, selected: bool) -> void:
+	btn.button_pressed = selected
+	btn.modulate = Color(1, 1, 1) if selected else Color(0.45, 0.45, 0.45)
+
+
 func _select_galaxy(size: String) -> void:
 	game_galaxy_size = size
-	galaxy_s_btn.button_pressed = (size == "small")
-	galaxy_m_btn.button_pressed = (size == "medium")
-	galaxy_l_btn.button_pressed = (size == "large")
+	_opt_btn(galaxy_s_btn, size == "small")
+	_opt_btn(galaxy_m_btn, size == "medium")
+	_opt_btn(galaxy_l_btn, size == "large")
 
 
 func _select_combat(mode: String) -> void:
 	var bonus_map = {"aggressive": 1.0, "standard": Combat.DEFENDER_BONUS, "defensive": 2.0}
 	game_defender_bonus = bonus_map.get(mode, Combat.DEFENDER_BONUS)
-	combat_a_btn.button_pressed = (mode == "aggressive")
-	combat_s_btn.button_pressed = (mode == "standard")
-	combat_d_btn.button_pressed = (mode == "defensive")
+	_opt_btn(combat_a_btn, mode == "aggressive")
+	_opt_btn(combat_s_btn, mode == "standard")
+	_opt_btn(combat_d_btn, mode == "defensive")
 
 
 func _select_fow(enabled: bool) -> void:
 	game_fow_enabled = enabled
-	fow_on_btn.button_pressed  = enabled
-	fow_off_btn.button_pressed = not enabled
+	_opt_btn(fow_on_btn,  enabled)
+	_opt_btn(fow_off_btn, not enabled)
 
 
 func _select_victory(mode: String) -> void:
 	game_victory_condition = mode
-	victory_conq_btn.button_pressed = (mode == "conquest")
-	victory_d75_btn.button_pressed  = (mode == "dom75")
-	victory_d60_btn.button_pressed  = (mode == "dom60")
+	_opt_btn(victory_conq_btn, mode == "conquest")
+	_opt_btn(victory_d75_btn,  mode == "dom75")
+	_opt_btn(victory_d60_btn,  mode == "dom60")
 
 
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────
