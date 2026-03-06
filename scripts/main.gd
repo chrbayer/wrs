@@ -1538,8 +1538,12 @@ func _show_owned_system_info(system: StarSystem) -> void:
 
 func _show_action_panel(system: StarSystem) -> void:
 	# Update button states based on system state
-	produce_fighters_btn.disabled = (system.production_mode == StarSystem.ProductionMode.FIGHTERS)
-	produce_bombers_btn.disabled = (system.production_mode == StarSystem.ProductionMode.BOMBERS)
+	var _fighters_active = system.production_mode == StarSystem.ProductionMode.FIGHTERS
+	var _bombers_active  = system.production_mode == StarSystem.ProductionMode.BOMBERS
+	produce_fighters_btn.disabled = false
+	produce_bombers_btn.disabled  = false
+	produce_fighters_btn.modulate = Color(0.45, 0.45, 0.45) if _bombers_active  else Color(1, 1, 1)
+	produce_bombers_btn.modulate  = Color(0.45, 0.45, 0.45) if _fighters_active else Color(1, 1, 1)
 	upgrade_btn.disabled = (system.production_rate >= ShipTypes.MAX_PRODUCTION_RATE or
 						   system.production_mode == StarSystem.ProductionMode.UPGRADE)
 	build_battery_btn.disabled = (system.battery_count >= ShipTypes.MAX_BATTERIES or
