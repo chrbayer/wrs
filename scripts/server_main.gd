@@ -32,10 +32,10 @@ var _tls_options: TLSOptions = null
 var _peers: Dictionary = {}
 # peer_id -> "connecting" | "open"
 var _peer_states: Dictionary = {}
-# peer_id -> StreamPeerTLS — TLS connections awaiting completed handshake.
-# Peers stay here until STATUS_CONNECTED, then are promoted to _peers.
-# Plain-text connections that reach a TLS-only server are detected here and dropped.
+# peer_id -> {tls: StreamPeerTLS, since: int} awaiting TLS handshake completion.
+# Only populated when _tls_options != null. Plain-WS clients fail here and are dropped.
 var _pending_tls: Dictionary = {}
+const TLS_HANDSHAKE_TIMEOUT_FRAMES: int = 300  # ~5 s at 60 fps
 
 # game_code -> GameSession
 var _sessions: Dictionary = {}
@@ -108,45 +108,55 @@ func _process(_delta: float) -> void:
 		_next_peer_id += 1
 		_peer_ips[peer_id] = stream.get_connected_host()
 		if _tls_options != null:
-			# TLS: start the handshake and park the peer until it completes.
+			# TLS mode: start handshake, park peer until handshake completes.
 			# accept_stream() returns OK immediately even for plain-WS clients;
-			# the actual failure only surfaces during polling. We must NOT create
-			# the WebSocketPeer yet — plain connections are rejected in the
-			# _pending_tls polling loop below.
-			var tls = StreamPeerTLS.new()
+			# the actual failure surfaces during polling via get_status().
+			var tls := StreamPeerTLS.new()
 			if tls.accept_stream(stream, _tls_options) != OK:
 				push_warning("Server: could not start TLS for peer %d — dropping" % peer_id)
+				tls.disconnect_from_stream()
 				_peer_ips.erase(peer_id)
 			else:
-				_pending_tls[peer_id] = tls
+				_pending_tls[peer_id] = {"tls": tls, "since": Engine.get_process_frames()}
 		else:
-			# Plain WS: accept directly.
-			var ws = WebSocketPeer.new()
+			var ws := WebSocketPeer.new()
 			if ws.accept_stream(stream) != OK:
 				push_warning("Server: failed to accept WS stream for peer %d" % peer_id)
+				stream.disconnect_from_host()
 				_peer_ips.erase(peer_id)
 			else:
 				_peers[peer_id] = ws
 				_peer_states[peer_id] = "connecting"
 
-	# Advance TLS handshakes; promote to WebSocket once confirmed
+	# Advance TLS handshakes; promote to WebSocket once the handshake is confirmed.
+	# Using if/elif instead of match to avoid GDScript cross-class enum quirks.
 	var tls_done: Array = []
 	for peer_id in _pending_tls:
-		var tls: StreamPeerTLS = _pending_tls[peer_id]
+		var entry: Dictionary = _pending_tls[peer_id]
+		var tls: StreamPeerTLS = entry["tls"]
 		tls.poll()
-		match tls.get_status():
-			StreamPeerTLS.STATUS_CONNECTED:
-				var ws = WebSocketPeer.new()
-				if ws.accept_stream(tls) != OK:
-					push_warning("Server: failed to accept WS after TLS for peer %d" % peer_id)
-				else:
-					_peers[peer_id] = ws
-					_peer_states[peer_id] = "connecting"
-				tls_done.append(peer_id)
-			StreamPeerTLS.STATUS_ERROR, StreamPeerTLS.STATUS_ERROR_HOSTNAME_MISMATCH:
-				push_warning("Server: TLS handshake failed for peer %d (plain WS on WSS port?) — dropping" % peer_id)
-				_peer_ips.erase(peer_id)
-				tls_done.append(peer_id)
+		var status: int = tls.get_status()
+		if status == StreamPeerTLS.STATUS_CONNECTED:
+			var ws := WebSocketPeer.new()
+			if ws.accept_stream(tls) != OK:
+				push_warning("Server: failed to start WS after TLS for peer %d — dropping" % peer_id)
+				tls.disconnect_from_stream()
+			else:
+				_peers[peer_id] = ws
+				_peer_states[peer_id] = "connecting"
+			tls_done.append(peer_id)
+		elif status == StreamPeerTLS.STATUS_ERROR \
+				or status == StreamPeerTLS.STATUS_ERROR_HOSTNAME_MISMATCH \
+				or status == StreamPeerTLS.STATUS_DISCONNECTED:
+			push_warning("Server: TLS failed for peer %d (status %d) — dropping" % [peer_id, status])
+			tls.disconnect_from_stream()
+			_peer_ips.erase(peer_id)
+			tls_done.append(peer_id)
+		elif Engine.get_process_frames() - entry["since"] > TLS_HANDSHAKE_TIMEOUT_FRAMES:
+			push_warning("Server: TLS handshake timeout for peer %d — dropping" % peer_id)
+			tls.disconnect_from_stream()
+			_peer_ips.erase(peer_id)
+			tls_done.append(peer_id)
 	for peer_id in tls_done:
 		_pending_tls.erase(peer_id)
 
