@@ -22,6 +22,7 @@ const PLAYER_COLORS = [
 ]
 
 const NEUTRAL_COLOR = Color(0.5, 0.5, 0.5)  # Gray for neutral systems
+const REBEL_COLOR = Color(1.0, 0.5, 0.1)   # Orange for rebel systems
 
 
 const TACTIC_NAMES = {
@@ -59,6 +60,10 @@ func _init(player_id: int, name: String = "", p_is_ai: bool = false, p_ai_tactic
 
 static func get_neutral_color() -> Color:
 	return NEUTRAL_COLOR
+
+
+static func get_rebel_color() -> Color:
+	return REBEL_COLOR
 
 
 static func get_player_color(player_id: int) -> Color:

@@ -103,7 +103,7 @@ func _create_sprite_visual() -> void:
 func _get_owner_color() -> Color:
 	var color: Color
 	if owner_id < 0:
-		color = Player.get_neutral_color()
+		color = Player.get_rebel_color() if is_rebel else Player.get_neutral_color()
 	else:
 		color = Player.get_player_color(owner_id)
 	# Desaturate and darken for remembered (fog of war) systems

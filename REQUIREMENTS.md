@@ -194,6 +194,7 @@
 | RB-16 | Rebellion combat uses no defender bonus (defender_bonus = 1.0 instead of DEFENDER_BONUS). Rebels are the locals — the garrison has no home-field advantage | ✅ Done |
 | RB-17 | Rebel systems shall be identified in the status bar and hover info. Status bar shows: `"<name> - Rebel (+<eff_rate>/turn, -<decay>/turn)"`. Hover additionally shows the reconquest cost: `"(reconquer costs -2 prod)"`. Normal neutral systems show no production rate (they do not produce) | ✅ Done |
 | RB-18 | The top status bar shall display the current player's dominance ratio (player power / avg active player power × 100 %). Default colour when below 100 %; orange when ≥ 100 %; red when ≥ `REBELLION_DOMINANCE_FACTOR` (rebellion risk). Shows "–" when only one active player remains | ✅ Done |
+| RB-19 | Rebel systems are visually distinct from neutral (never-owned) systems: rebel stars render in orange (`REBEL_COLOR = Color(1.0, 0.5, 0.1)`), neutral stars in gray (`NEUTRAL_COLOR`). `REBELLION_PRODUCTION_DECAY = 1` (reduced from 2) to slow production collapse and give players time to recapture | ✅ Done |
 
 ---
 
