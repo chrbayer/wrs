@@ -1,6 +1,6 @@
 # FUT-06 Konzept: Spieleinstellungen (Game Settings)
 
-> Status: Konzept — nicht implementiert
+> Status: vollständig implementiert (inkl. FUT-06b: FoW-Off für Einzelspieler/Hotseat)
 
 ---
 
@@ -580,6 +580,8 @@ var settings = {
 
 ---
 
-## Noch nicht in Scope (FUT-06b)
+## FUT-06b: FoW-Aus für Einzelspieler / Hot-Seat (✅ implementiert)
 
-- **FoW-Aus für Einzelspieler / Hot-Seat:** Erfordert Änderungen in der Rendering-Pipeline von `main.gd` (Sichtbarkeits-Flags `fow_visible`, `is_remembered` für alle Systeme überschreiben). Separates Sub-Feature.
+- Früher Return-Zweig am Anfang von `_update_fog_of_war()` in `main.gd`
+- Bei `game_fow_enabled == false`: alle Systeme werden als voll sichtbar markiert (`show_system()`); `system_memory[current_player]` wird mit echten Truppenzahlen befüllt (kein „?").
+- Requirement: GS-11

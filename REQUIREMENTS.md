@@ -347,6 +347,7 @@
 | GS-08 | Game settings shall be saved in the save envelope (`game_settings` block) for both single-player and multiplayer saves | ✅ Done |
 | GS-09 | On server restart, `resume_from_save()` shall restore game settings from the save envelope with safe defaults for missing fields | ✅ Done |
 | GS-10 | Default values for all settings shall reproduce the current unmodified game behaviour | ✅ Done |
+| GS-11 | FoW-Off shall also apply in single-player and hotseat modes: all systems are fully visible and `system_memory` is populated with real troop counts (no "?" placeholders) | ✅ Done |
 
 ---
 
@@ -589,7 +590,7 @@
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
 | FUT-05 | Enemy fleets in transit shall be visible on the map (as arrows) if they are heading toward or through a system within the current player's sight range; ship counts shown; own fleets already implemented via FUT-02 | ❌ Not implemented |
-| FUT-06 | Game settings (combat balance, universe size, etc.)                                                | ❌ Not implemented |
+| FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition). See `FUT-06-KONZEPT.md` and GS-01–GS-11 | ✅ Done |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |
 | FUT-09 | Production rate upgrades                                                                           | ✅ Done |
