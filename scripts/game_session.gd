@@ -366,8 +366,8 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	var _sz_bases = {"small": 8, "medium": 15, "large": 22}
 	var _sz_per = {"small": 3, "medium": 5, "large": 7}
 	_game.system_count = _sz_bases.get(_galaxy_size, 15) + player_configs.size() * _sz_per.get(_galaxy_size, 5)
-	var _bal_map = {"aggressive": 1.0, "standard": ShipTypes.DEFENDER_BONUS, "defensive": 2.0}
-	_game.game_defender_bonus    = _bal_map.get(_combat_balance, ShipTypes.DEFENDER_BONUS)
+	var _bal_map = {"aggressive": 1.0, "standard": Combat.DEFENDER_BONUS, "defensive": 2.0}
+	_game.game_defender_bonus    = _bal_map.get(_combat_balance, Combat.DEFENDER_BONUS)
 	_game.game_fow_enabled       = _fow_enabled
 	_game.game_victory_condition = _victory_condition
 	_game.server_mode = true
@@ -985,8 +985,8 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	var scene = load("res://scenes/main.tscn")
 	_game = scene.instantiate()
 	_game.player_count = _max_players
-	var _bal_map = {"aggressive": 1.0, "standard": ShipTypes.DEFENDER_BONUS, "defensive": 2.0}
-	_game.game_defender_bonus    = _bal_map.get(_combat_balance, ShipTypes.DEFENDER_BONUS)
+	var _bal_map = {"aggressive": 1.0, "standard": Combat.DEFENDER_BONUS, "defensive": 2.0}
+	_game.game_defender_bonus    = _bal_map.get(_combat_balance, Combat.DEFENDER_BONUS)
 	_game.game_fow_enabled       = _fow_enabled
 	_game.game_victory_condition = _victory_condition
 	_game.server_mode = true

@@ -13,7 +13,7 @@ var current_player: int = 0
 
 # Game settings (FUT-06)
 var game_galaxy_size: String = "medium"
-var game_defender_bonus: float = ShipTypes.DEFENDER_BONUS
+var game_defender_bonus: float = Combat.DEFENDER_BONUS
 var game_fow_enabled: bool = true
 var game_victory_condition: String = "conquest"
 var game_started: bool = false
@@ -5574,8 +5574,8 @@ func _select_galaxy(size: String) -> void:
 
 
 func _select_combat(mode: String) -> void:
-	var bonus_map = {"aggressive": 1.0, "standard": ShipTypes.DEFENDER_BONUS, "defensive": 2.0}
-	game_defender_bonus = bonus_map.get(mode, ShipTypes.DEFENDER_BONUS)
+	var bonus_map = {"aggressive": 1.0, "standard": Combat.DEFENDER_BONUS, "defensive": 2.0}
+	game_defender_bonus = bonus_map.get(mode, Combat.DEFENDER_BONUS)
 	combat_a_btn.button_pressed = (mode == "aggressive")
 	combat_s_btn.button_pressed = (mode == "standard")
 	combat_d_btn.button_pressed = (mode == "defensive")
@@ -5964,7 +5964,7 @@ func load_game(slot_name: String) -> bool:
 		return false
 	var gs = migrated.get("game_settings", {})
 	game_galaxy_size       = gs.get("galaxy_size", "medium")
-	game_defender_bonus    = gs.get("defender_bonus", ShipTypes.DEFENDER_BONUS)
+	game_defender_bonus    = gs.get("defender_bonus", Combat.DEFENDER_BONUS)
 	game_fow_enabled       = gs.get("fow", true)
 	game_victory_condition = gs.get("victory", "conquest")
 	_start_game_from_state(migrated["state"])
