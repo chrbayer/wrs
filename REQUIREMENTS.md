@@ -571,7 +571,7 @@
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
-| FUT-05 | Visual effects for fleet movement on the map                                                       | ❌ Not implemented |
+| FUT-05 | Enemy fleets in transit shall be visible on the map (as arrows) if they are heading toward or through a system within the current player's sight range; ship counts shown; own fleets already implemented via FUT-02 | ❌ Not implemented |
 | FUT-06 | Game settings (combat balance, universe size, etc.)                                                | ❌ Not implemented |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |
