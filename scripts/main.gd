@@ -682,8 +682,7 @@ func _show_setup_screen() -> void:
 	_resize_setup_screen()
 
 	# Set language button initial state
-	$HUD/SetupScreen/VBox/LanguageBox/DeutschButton.disabled = (help_language == "de")
-	$HUD/SetupScreen/VBox/LanguageBox/EnglishButton.disabled = (help_language == "en")
+	_update_language_buttons()
 
 
 func _on_player_count_changed(_index: int) -> void:
@@ -2766,14 +2765,19 @@ func _on_close_help_pressed() -> void:
 
 func _on_language_de_pressed() -> void:
 	help_language = "de"
-	$HUD/SetupScreen/VBox/LanguageBox/DeutschButton.disabled = true
-	$HUD/SetupScreen/VBox/LanguageBox/EnglishButton.disabled = false
+	_update_language_buttons()
 
 
 func _on_language_en_pressed() -> void:
 	help_language = "en"
-	$HUD/SetupScreen/VBox/LanguageBox/EnglishButton.disabled = true
-	$HUD/SetupScreen/VBox/LanguageBox/DeutschButton.disabled = false
+	_update_language_buttons()
+
+
+func _update_language_buttons() -> void:
+	var de_btn: Button = $HUD/SetupScreen/VBox/LanguageBox/DeutschButton
+	var en_btn: Button = $HUD/SetupScreen/VBox/LanguageBox/EnglishButton
+	_opt_btn(de_btn, help_language == "de")
+	_opt_btn(en_btn, help_language == "en")
 
 
 ## Standing orders — Order mode toggle
