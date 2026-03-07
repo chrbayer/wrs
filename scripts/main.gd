@@ -1557,35 +1557,30 @@ func _show_owned_system_info(system: StarSystem) -> void:
 
 
 func _show_action_panel(system: StarSystem) -> void:
-	# Update button states based on system state
-	var _fighters_active  = system.production_mode == StarSystem.ProductionMode.FIGHTERS
-	var _bombers_active   = system.production_mode == StarSystem.ProductionMode.BOMBERS
-	var _upgrading        = system.production_mode == StarSystem.ProductionMode.UPGRADE
-	var _building_battery = system.production_mode == StarSystem.ProductionMode.BATTERY_BUILD
-	var _activating_shield = system.production_mode == StarSystem.ProductionMode.SHIELD_ACTIVATE
+	# Active mode = bright, all others = dim; truly unavailable = dim + disabled.
+	# Same scheme as language/settings buttons (_opt_btn).
+	var mode := system.production_mode
+	const BRIGHT := Color(1, 1, 1)
+	const DIM    := Color(0.45, 0.45, 0.45)
 
-	# Fighters / Bombers: dim inactive button, never disabled
 	produce_fighters_btn.disabled = false
+	produce_fighters_btn.modulate = BRIGHT if mode == StarSystem.ProductionMode.FIGHTERS else DIM
 	produce_bombers_btn.disabled  = false
-	produce_fighters_btn.modulate = Color(0.45, 0.45, 0.45) if _bombers_active  else Color(1, 1, 1)
-	produce_bombers_btn.modulate  = Color(0.45, 0.45, 0.45) if _fighters_active else Color(1, 1, 1)
+	produce_bombers_btn.modulate  = BRIGHT if mode == StarSystem.ProductionMode.BOMBERS  else DIM
 
-	# Upgrade: dim when active mode; disabled only when truly at max
 	var _at_max_rate = system.production_rate >= ShipTypes.MAX_PRODUCTION_RATE
 	upgrade_btn.disabled = _at_max_rate
-	upgrade_btn.modulate = Color(0.45, 0.45, 0.45) if (_upgrading or _at_max_rate) else Color(1, 1, 1)
+	upgrade_btn.modulate = BRIGHT if mode == StarSystem.ProductionMode.UPGRADE else DIM
 
-	# Battery: dim when active mode; disabled only when truly at max
 	var _at_max_batteries = system.battery_count >= ShipTypes.MAX_BATTERIES
 	build_battery_btn.disabled = _at_max_batteries
-	build_battery_btn.modulate = Color(0.45, 0.45, 0.45) if (_building_battery or _at_max_batteries) else Color(1, 1, 1)
+	build_battery_btn.modulate = BRIGHT if mode == StarSystem.ProductionMode.BATTERY_BUILD else DIM
 
-	# Shield: dim when active mode; disabled when truly unavailable (not enough batteries / line limit)
 	var shield_line_count = _count_shield_lines_for_system(system.system_id)
 	var _shield_unavailable = (system.battery_count < ShipTypes.SHIELD_MIN_BATTERIES or
 							   shield_line_count >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM)
 	activate_shield_btn.disabled = _shield_unavailable
-	activate_shield_btn.modulate = Color(0.45, 0.45, 0.45) if (_activating_shield or _shield_unavailable) else Color(1, 1, 1)
+	activate_shield_btn.modulate = BRIGHT if mode == StarSystem.ProductionMode.SHIELD_ACTIVATE else DIM
 
 	# Update button text to show current state
 	produce_fighters_btn.text = "Produce Fighters"
@@ -4309,20 +4304,22 @@ func _show_station_action_panel(station_idx: int) -> void:
 
 	station_title_label.text = station.get("name", "Station")
 
-	# Battery button: dim when active; disabled only when truly at max
+	# Active = bright, inactive = dim, unavailable = dim + disabled.
+	const BRIGHT := Color(1, 1, 1)
+	const DIM    := Color(0.45, 0.45, 0.45)
+
 	var _station_building = station["building_battery"]
 	var _station_batt_max = station["battery_count"] >= ShipTypes.STATION_MAX_BATTERIES
 	station_battery_btn.disabled = _station_batt_max
-	station_battery_btn.modulate = Color(0.45, 0.45, 0.45) if (_station_building or _station_batt_max) else Color(1, 1, 1)
+	station_battery_btn.modulate = BRIGHT if _station_building else DIM
 	station_battery_btn.text = "Build Battery (%d/%d)" % [station["battery_count"], ShipTypes.STATION_MAX_BATTERIES]
 
-	# Shield button: dim when active; disabled when truly unavailable
 	var _station_activating = station.get("shield_activating", false)
 	var _station_shield_unavailable = not station["operative"] \
 		or station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES \
 		or _count_shield_lines_for_station(station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM
 	station_shield_btn.disabled = _station_shield_unavailable
-	station_shield_btn.modulate = Color(0.45, 0.45, 0.45) if (_station_activating or _station_shield_unavailable) else Color(1, 1, 1)
+	station_shield_btn.modulate = BRIGHT if _station_activating else DIM
 	station_shield_btn.text = "Activate Shield (%d/%d)" % [
 		_count_shield_lines_for_station(station_idx), ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
 
