@@ -351,6 +351,21 @@
 
 ---
 
+## Enemy Fleet Visibility (FUT-05)
+
+| ID    | Requirement                                                                 | Status |
+|-------|-----------------------------------------------------------------------------|--------|
+| EF-01 | An enemy fleet in transit shall be shown on the map if its source system or target system is within the current player's scan range (`MAX_SYSTEM_DISTANCE`) | ❌ Not implemented |
+| EF-02 | The scan range for fleet visibility shall use the same definition as the FoW system: radius `MAX_SYSTEM_DISTANCE` around owned systems and operative stations | ❌ Not implemented |
+| EF-03 | Ship counts shall be displayed on enemy fleet arrows in the same format as own fleets (`xF yB` label at the arrow midpoint) | ❌ Not implemented |
+| EF-04 | Enemy fleet arrows shall use `FLEET_ARROW_ENEMY_ALPHA = 0.35` (vs. 0.6 for own fleets); all other visual properties (color coding, shape) are identical | ❌ Not implemented |
+| EF-05 | When FoW is disabled (`game_fow_enabled = false`), all enemy fleets shall be visible regardless of position | ❌ Not implemented |
+| EF-06 | In hotseat mode, enemy fleet visibility shall be evaluated per active player using the same FoW rules as single-player | ❌ Not implemented |
+| EF-07 | In multiplayer, the server already sends only FoW-filtered enemy fleets; the client shall populate `_fow_visible_system_ids` from the received state (systems without `fow_remembered` flag) so `_draw_fleet_arrows()` can use the same code path as single-player | ❌ Not implemented |
+| EF-08 | `_fow_visible_system_ids` (Dictionary system_id→true) shall be maintained by `_update_fog_of_war()` (SP/hotseat) and `_apply_network_state()` (MP); `_draw_fleet_arrows()` shall read exclusively from this cache | ❌ Not implemented |
+
+---
+
 ## User Interface
 
 | ID    | Requirement                                                        | Status |
@@ -589,7 +604,7 @@
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
-| FUT-05 | Enemy fleets in transit shall be visible on the map (as arrows) if they are heading toward or through a system within the current player's sight range; ship counts shown; own fleets already implemented via FUT-02 | ❌ Not implemented |
+| FUT-05 | Enemy fleets in transit shall be visible on the map (as arrows) if source or target system is within the current player's sight range; ship counts shown. See `FUT-05-KONZEPT.md` and EF-01–EF-08 | ❌ Not implemented |
 | FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition). See `FUT-06-KONZEPT.md` and GS-01–GS-11 | ✅ Done |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |

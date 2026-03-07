@@ -113,9 +113,11 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var close_report_button: Button = $HUD/CombatReportScreen/VBox/ContentBox/CloseReportButton
 
 # Game over screen
+@onready var game_over_blocker: ColorRect = $HUD/GameOverBlocker
 @onready var game_over_screen: Panel = $HUD/GameOverScreen
 @onready var winner_label: Label = $HUD/GameOverScreen/VBox/WinnerLabel
 @onready var restart_button: Button = $HUD/GameOverScreen/VBox/RestartButton
+@onready var quit_button: Button = $HUD/GameOverScreen/VBox/QuitButton
 
 # Help screen
 @onready var help_screen: Panel = $HUD/HelpScreen
@@ -614,6 +616,7 @@ func _setup_ui_connections() -> void:
 	_select_victory("conquest")
 	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
+	quit_button.pressed.connect(func(): get_tree().quit())
 	close_report_button.pressed.connect(_on_close_report_pressed)
 
 	# Action panel connections
@@ -656,6 +659,7 @@ func _show_setup_screen() -> void:
 	save_button.visible = true
 	setup_screen.visible = true
 	transition_screen.visible = false
+	game_over_blocker.visible = false
 	game_over_screen.visible = false
 	combat_report_screen.visible = false
 	send_panel.visible = false
@@ -3546,6 +3550,7 @@ func _show_game_over(winner_id: int) -> void:
 	_update_ui()
 	queue_redraw()
 	transition_screen.visible = false
+	game_over_blocker.visible = true
 	game_over_screen.visible = true
 	winner_label.text = "%s Wins!" % players[winner_id].player_name
 	winner_label.add_theme_color_override("font_color", players[winner_id].color)
@@ -5883,6 +5888,7 @@ func _show_eliminated() -> void:
 	game_ended = true
 	transition_screen.visible = false
 	combat_report_screen.visible = false
+	game_over_blocker.visible = true
 	game_over_screen.visible = true
 	winner_label.text = "You have been eliminated!"
 	winner_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3, 1.0))
