@@ -577,12 +577,9 @@ func _draw() -> void:
 		draw_colored_polygon(head_points, arrow_color)
 
 
-## Highlight/unhighlight a button (cyan tint for active modes)
+## Highlight/unhighlight a button — active=bright, inactive=dim
 func _set_button_highlighted(btn: Button, active: bool) -> void:
-	if active:
-		btn.modulate = Color(0.4, 1.0, 1.0)  # Cyan tint
-	else:
-		btn.modulate = Color(1.0, 1.0, 1.0)  # Normal
+	btn.modulate = Color(1, 1, 1) if active else Color(0.45, 0.45, 0.45)
 
 
 func _setup_ui_connections() -> void:
