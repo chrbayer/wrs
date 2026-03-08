@@ -21,7 +21,7 @@
 
 ---
 
-## Phase 1 — Stationäre Radar-Blips (SP/Hotseat)
+## Phase 1 — Stationäre Radar-Blips (SP/Hotseat) ✅ Implementiert
 
 **Ziel:** Feindliche Flotten werden von eigenen Sternen und Stationen als Blips detektiert
 und auf der Karte angezeigt. Patrouillen und Abfangen noch nicht.
@@ -37,19 +37,20 @@ const SENSOR_MAX_RADIUS:         float = 220.0
 const SENSOR_SIZE_RATIO_STAR:    float = 0.50
 const SENSOR_SIZE_RATIO_STATION: float = 0.65
 const FLEET_BLIP_RADIUS:         float = 5.0
-const FLEET_BLIP_COLOR_NOW:      Color = Color(1.0, 0.5, 0.5, 0.85)
-const FLEET_BLIP_COLOR_PREV:     Color = Color(0.6, 0.6, 0.6, 0.45)
-const INTERCEPT_RADIUS:          float = 25.0   # für Phase 5, jetzt schon eintragen
+const INTERCEPT_RADIUS:          float = 25.0   # für Phase 5, jetzt schon eingetragen
+# Blip-Farbe = Spielerfarbe des Besitzers (kein statischer Farbwert nötig)
 ```
 
 ### 1.2 Neue Variable und Hilfsfunktionen (`main.gd`)
 
-- `var _fleet_blip_memory: Dictionary = {}`
+- `var _fleet_blip_memory: Dictionary = {}` — fleet_key → {pos, turn, size_hint, owner_id}
 - `_fleet_key(fleet)` — normaler Transit-Zweig (ohne Patrol)
 - `_fleet_size_hint(signature)` — Kategorien klein/mittel/groß/massiv
 - `_closest_point_on_segment(p, a, b)` — Punkt nächster Annäherung
 - `_get_fleet_segment(fleet)` — Transit-Zweig (source→target system)
 - `_get_sensor_sources()` — Sterne + Stationen (Patrol-Zweig folgt Phase 4c)
+- `_purge_blip_memory()` — Einträge älter als Vorrunde entfernen
+- `_draw_fleet_blips()` — Blips mit Spielerfarbe und Pulsing zeichnen
 
 ### 1.3 Integration in `_update_fog_of_war()` (`main.gd`)
 
@@ -60,46 +61,53 @@ if game_fow_enabled:
     # Radar-Scan für feindliche Transitflotten
     var sources = _get_sensor_sources()
     for fleet in fleets_in_transit:
-        if fleet.owner_id == current_player or fleet.is_patrol:
+        if fleet.owner_id == current_player:
             continue
-        # ... Segment-Sensor-Prüfung, Memory-Eintrag setzen
+        # Segment-Sensor-Prüfung; Memory-Eintrag mit pos/turn/size_hint/owner_id setzen
 else:
     # FoW-Off: alle Feindflotten als Blips ohne Radius-Check
     for fleet in fleets_in_transit:
-        if fleet.owner_id == current_player or fleet.is_patrol:
+        if fleet.owner_id == current_player:
             continue
-        # ... Memory-Eintrag mit seg["end"] setzen
+        # Memory-Eintrag mit seg["end"] und owner_id setzen
 ```
 
-Memory-Cleanup (ältere als Vorrunde) am Ende derselben Funktion.
+Memory-Cleanup (`_purge_blip_memory()`) am Ende derselben Funktion.
 
 ### 1.4 Blips zeichnen (`main.gd`)
 
-In `_draw_fleet_arrows()` oder eigenem `_draw_fleet_blips()`:
+`_draw_fleet_blips()`, aufgerufen nach `_draw_fleet_arrows()`:
 
 ```gdscript
 for key in _fleet_blip_memory:
-    var e = _fleet_blip_memory[key]
-    if e["turn"] == current_turn:
-        draw_circle(e["pos"], ShipTypes.FLEET_BLIP_RADIUS, ShipTypes.FLEET_BLIP_COLOR_NOW)
-    elif e["turn"] == current_turn - 1:
-        draw_circle(e["pos"], ShipTypes.FLEET_BLIP_RADIUS * 0.8, ShipTypes.FLEET_BLIP_COLOR_PREV)
+    var entry = _fleet_blip_memory[key]
+    var base_color: Color = players[entry["owner_id"]].color
+    if entry["turn"] == current_turn:
+        var pulse: float = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006)
+        draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS,
+                    Color(base_color.r, base_color.g, base_color.b, pulse))
+    elif entry["turn"] == current_turn - 1:
+        draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS * 0.8,
+                    Color(base_color.r, base_color.g, base_color.b, 0.45))
 ```
+
+Pulsing-Animation: `_process()` ruft `queue_redraw()` auf solange current-turn-Blips vorhanden.
 
 ### 1.5 Tooltip (`main.gd`)
 
-In `_on_map_mouse_moved()` (o.ä.): bei Mausnähe zu einem Blip-Eintrag
-Tooltip-Text aus `size_hint` ableiten (siehe Konzept-B-Tabelle).
+In `_unhandled_input()` Mouse-Motion-Handler: bei Mausnähe (≤ FLEET_BLIP_RADIUS + 8) zu einem
+Blip-Eintrag Tooltip-Text aus `size_hint` ableiten (klein/mittel/groß/massiv oder „unbekannte Flotte").
 
 ### Testkriterien Phase 1
 
-- [ ] Große Feindflotte (80 Schiffe) fliegt an eigenem Stern vorbei → roter Blip
-- [ ] Kleine Feindflotte (5 Schiffe) → kein Blip (Radius zu klein)
-- [ ] Zwei aufeinanderfolgende Runden im Sensorbereich → grauer + roter Blip
-- [ ] Station detektiert Flotte, die Stern nicht erkennen würde
-- [ ] FoW-Off → alle Feindflotten als Blips ohne Radius-Check
-- [ ] Nach 2 Runden ohne Detektion: Memory-Eintrag bereinigt, kein Blip mehr
-- [ ] Tooltip zeigt korrekte Größenkategorie
+- [x] Große Feindflotte (80 Schiffe) fliegt an eigenem Stern vorbei → pulsierender Blip in Spielerfarbe
+- [x] Kleine Feindflotte (5 Schiffe) → kein Blip (Sensorradius zu klein)
+- [x] Zwei aufeinanderfolgende Runden im Sensorbereich → gedimmter Blip (Vorrunde) + pulsierender Blip (aktuelle Runde)
+- [x] Station detektiert Flotte, die Stern nicht erkennen würde
+- [x] FoW-Off → alle Feindflotten als Blips ohne Radius-Check
+- [x] Nach 2 Runden ohne Detektion: Memory-Eintrag bereinigt, kein Blip mehr
+- [x] Tooltip zeigt korrekte Größenkategorie
+- [x] Besitzerfarbe korrekt: Blip in Farbe des Flottenbesitzers, nicht in eigener Spielerfarbe
 
 ---
 
@@ -115,7 +123,7 @@ Tooltip-Text aus `size_hint` ableiten (siehe Konzept-B-Tabelle).
 Format im Save-Dict:
 ```json
 "fleet_blip_memory": {
-  "2_5_8_3": {"pos": [340.0, 215.0], "turn": 7, "size_hint": "mittel"}
+  "2_5_8_3": {"pos": [340.0, 215.0], "turn": 7, "size_hint": "mittel", "owner_id": 2}
 }
 ```
 
@@ -146,7 +154,7 @@ Nach Rundenauflösung: für jeden Spieler Sensorberechnung durchführen,
 Im Spieler-State: erkannte Feindflotten als Blip-Einträge senden:
 ```json
 "fleet_blips": [
-  {"key": "2_5_8_3", "pos": [340.0, 215.0], "turn": 7, "size_hint": "mittel"}
+  {"key": "2_5_8_3", "pos": [340.0, 215.0], "turn": 7, "size_hint": "mittel", "owner_id": 2}
 ]
 ```
 
@@ -162,6 +170,7 @@ for entry in state.get("fleet_blips", []):
         "pos": Vector2(entry["pos"][0], entry["pos"][1]),
         "turn": entry["turn"],
         "size_hint": entry["size_hint"],
+        "owner_id": entry["owner_id"],
     }
 ```
 

@@ -207,6 +207,10 @@ var send_target_station_idx: int = -1  # Station as fleet target
 # Standing orders (player_id -> Array of {source_id, target_id, fighter_garrison, bomber_garrison, split_send})
 var standing_orders: Dictionary = {}
 
+# Radar blip memory (FUT-05): fleet_key → {pos: Vector2, turn: int, size_hint: String, owner_id: int}
+var _fleet_blip_memory: Dictionary = {}
+var _blip_tooltip_active: bool = false
+
 # Save / Load system (FUT-01)
 const SAVE_SLOTS: Array[String] = ["autosave", "slot_1", "slot_2", "slot_3", "slot_4", "slot_5"]
 const SAVE_SLOT_NAMES: Array[String] = ["Auto-Save", "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5"]
@@ -531,6 +535,7 @@ func _draw() -> void:
 					draw_colored_polygon(PackedVector2Array([aend, hb + perp * FLEET_ARROW_HEAD_SIZE * 0.5, hb - perp * FLEET_ARROW_HEAD_SIZE * 0.5]), preview_color)
 		else:
 			_draw_fleet_arrows()
+			_draw_fleet_blips()
 
 	# Draw enemy scan zone overlay when in station placement mode
 	if station_placement_mode and enemy_scan_texture:
@@ -838,6 +843,7 @@ func _start_game(player_configs: Array = []) -> void:
 	shield_activations.clear()
 	shield_select_source = null
 	shield_line_memory.clear()
+	_fleet_blip_memory.clear()
 
 	# Clear stations
 	for station in stations:
@@ -950,6 +956,16 @@ func _update_fog_of_war() -> void:
 				"battery_count": system.battery_count,
 				"has_batteries": system.battery_count > 0,
 			}
+		# FoW-Off: blips for all enemy fleets at current position, no size info
+		for fleet in fleets_in_transit:
+			if fleet.owner_id == current_player:
+				continue
+			var seg = _get_fleet_segment(fleet)
+			if not seg.is_empty():
+				_fleet_blip_memory[_fleet_key(fleet)] = {
+					"pos": seg["end"], "turn": current_turn, "size_hint": "", "owner_id": fleet.owner_id
+				}
+		_purge_blip_memory()
 		return
 
 	# Initialize memory for current player if needed
@@ -1025,6 +1041,33 @@ func _update_fog_of_war() -> void:
 
 	# Update visibility overlay texture
 	_update_visibility_texture(owned_systems)
+
+	# Radar-Blips: scan for enemy fleets within sensor range of own systems/stations
+	var sources = _get_sensor_sources()
+	for fleet in fleets_in_transit:
+		if fleet.owner_id == current_player:
+			continue
+		var seg = _get_fleet_segment(fleet)
+		if seg.is_empty():
+			continue
+		var signature := fleet.fighter_count + fleet.bomber_count * 1.5
+		var best_blip_pos := Vector2.ZERO
+		var best_hint := ""
+		for src in sources:
+			var r_detect := minf(src["base"] + src["per_ship"] * signature, ShipTypes.SENSOR_MAX_RADIUS)
+			var closest := _closest_point_on_segment(src["pos"], seg["start"], seg["end"])
+			var dist: float = (src["pos"] as Vector2).distance_to(closest)
+			if dist > r_detect:
+				continue
+			if best_blip_pos == Vector2.ZERO:
+				best_blip_pos = closest
+			if best_hint == "" and dist <= r_detect * src["size_ratio"]:
+				best_hint = _fleet_size_hint(signature)
+		if best_blip_pos != Vector2.ZERO:
+			_fleet_blip_memory[_fleet_key(fleet)] = {
+				"pos": best_blip_pos, "turn": current_turn, "size_hint": best_hint, "owner_id": fleet.owner_id
+			}
+	_purge_blip_memory()
 
 
 ## Data-only equivalent of _update_fog_of_war() for server-side use (no UI/visual calls).
@@ -1866,8 +1909,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-	# Order arrow hover detection
+	# Order arrow hover detection + blip tooltip
 	if event is InputEventMouseMotion and game_started and not game_ended and not transition_screen.visible:
+		# Blip tooltip: show size hint when mouse is near a radar blip
+		if not selected_system and not action_panel.visible and not send_panel.visible and not order_config_panel.visible:
+			var mouse_pos := get_global_mouse_position()
+			var blip_text := ""
+			for key in _fleet_blip_memory:
+				var entry = _fleet_blip_memory[key]
+				if mouse_pos.distance_to(entry["pos"]) <= ShipTypes.FLEET_BLIP_RADIUS + 8.0:
+					match entry.get("size_hint", ""):
+						"klein":  blip_text = "Kleiner Verband detektiert"
+						"mittel": blip_text = "Mittleres Geschwader detektiert"
+						"groß":   blip_text = "Großer Verband detektiert"
+						"massiv": blip_text = "Massive Flotte detektiert"
+						_:        blip_text = "Unbekannte Flotte detektiert"
+					break
+			if blip_text != "":
+				system_info_label.text = blip_text
+				_blip_tooltip_active = true
+			elif _blip_tooltip_active:
+				system_info_label.text = ""
+				_blip_tooltip_active = false
+		elif _blip_tooltip_active:
+			_blip_tooltip_active = false
+
 		if order_mode and not order_config_panel.visible:
 			var mouse_pos = get_global_mouse_position()
 			var new_hover = _get_order_at_position(mouse_pos)
@@ -5047,6 +5113,25 @@ func _draw_fleet_arrows() -> void:
 
 
 ## Find a label position near a point, offset perpendicular to the arrow.
+# Note: _draw_fleet_blips() is called separately after _draw_fleet_arrows() — see _draw() / queue_redraw path.
+
+
+func _draw_fleet_blips() -> void:
+	for key in _fleet_blip_memory:
+		var entry = _fleet_blip_memory[key]
+		var owner_id: int = entry.get("owner_id", -1)
+		var base_color: Color = players[owner_id].color if players.has(owner_id) else Color(1, 1, 1)
+		if entry["turn"] == current_turn:
+			# Pulsing: alpha oscillates between 0.5 and 1.0
+			var pulse: float = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006)
+			var blip_color := Color(base_color.r, base_color.g, base_color.b, pulse)
+			draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS, blip_color)
+		elif entry["turn"] == current_turn - 1:
+			var blip_color := Color(base_color.r, base_color.g, base_color.b, 0.45)
+			draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS * 0.8, blip_color)
+
+
+## Find a label position near a point, offset perpendicular to the arrow.
 ## Tries both sides and further offsets to avoid overlapping systems/stations.
 func _find_label_position(base_pos: Vector2, perp_dir: Vector2, base_offset: float) -> Vector2:
 	var candidates = [
@@ -5601,6 +5686,74 @@ func _on_restart_pressed() -> void:
 	_show_setup_screen()
 
 
+# ── FUT-05: Radar-Blip helpers ──────────────────────────────────────────────────
+
+func _fleet_key(fleet: Fleet) -> String:
+	return "%d_%d_%d_%d" % [fleet.owner_id, fleet.source_system_id,
+							fleet.target_system_id, fleet.departure_turn]
+
+
+func _fleet_size_hint(signature: float) -> String:
+	if signature < 10.0: return "klein"
+	if signature < 30.0: return "mittel"
+	if signature < 60.0: return "groß"
+	return "massiv"
+
+
+## Returns the point on segment (a→b) closest to p.
+func _closest_point_on_segment(p: Vector2, a: Vector2, b: Vector2) -> Vector2:
+	var ab := b - a
+	var len_sq := ab.dot(ab)
+	if len_sq < 0.0001:
+		return a
+	return a + ab * clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
+
+
+## Returns {start, end} world positions for fleet's movement segment this turn.
+## Returns empty dict if source or target position is unknown.
+func _get_fleet_segment(fleet: Fleet) -> Dictionary:
+	var src_pos := _get_entity_position(fleet.source_system_id)
+	var tgt_pos := _get_entity_position(fleet.target_system_id)
+	if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
+		return {}
+	var total := float(fleet.arrival_turn - fleet.departure_turn)
+	var p_end   := clampf(float(current_turn     - fleet.departure_turn) / total, 0.0, 1.0) if total > 0 else 1.0
+	var p_start := clampf(float(current_turn - 1 - fleet.departure_turn) / total, 0.0, 1.0) if total > 0 else 0.0
+	return {"start": src_pos.lerp(tgt_pos, p_start), "end": src_pos.lerp(tgt_pos, p_end)}
+
+
+## Returns list of sensor source dicts for current player (stars + operative stations).
+func _get_sensor_sources() -> Array:
+	var sources: Array = []
+	for sys in systems:
+		if sys.owner_id == current_player:
+			sources.append({
+				"pos": sys.global_position,
+				"base": ShipTypes.SENSOR_BASE_STAR,
+				"per_ship": ShipTypes.SENSOR_PER_SHIP_STAR,
+				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STAR,
+			})
+	for station in stations:
+		if station["owner_id"] == current_player and station["operative"]:
+			sources.append({
+				"pos": station["position"],
+				"base": ShipTypes.SENSOR_BASE_STATION,
+				"per_ship": ShipTypes.SENSOR_PER_SHIP_STATION,
+				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STATION,
+			})
+	return sources
+
+
+## Removes blip memory entries older than the previous turn.
+func _purge_blip_memory() -> void:
+	var to_erase: Array = []
+	for key in _fleet_blip_memory:
+		if _fleet_blip_memory[key]["turn"] < current_turn - 1:
+			to_erase.append(key)
+	for key in to_erase:
+		_fleet_blip_memory.erase(key)
+
+
 # ── FUT-06: Game Options helpers ───────────────────────────────────────────────
 
 func _opt_btn(btn: Button, selected: bool) -> void:
@@ -5962,6 +6115,16 @@ func _update_waiting_label() -> void:
 
 
 func _process(delta: float) -> void:
+	# Animate radar blip pulsing
+	if not server_mode and not _fleet_blip_memory.is_empty():
+		var has_current := false
+		for key in _fleet_blip_memory:
+			if _fleet_blip_memory[key]["turn"] == current_turn:
+				has_current = true
+				break
+		if has_current:
+			queue_redraw()
+
 	if server_mode or _reconnect_countdowns.is_empty():
 		return
 	for pid in _reconnect_countdowns:

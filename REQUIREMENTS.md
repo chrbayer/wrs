@@ -351,18 +351,55 @@
 
 ---
 
-## Enemy Fleet Visibility (FUT-05)
+## Enemy Fleet Visibility / Radar Blips (FUT-05)
+
+> Implementation: Concept B (radar snapshot model). See `FUT-05-KONZEPT-B.md` and `FUT-05-IMPLEMENTIERUNG.md`.
+
+### Sensor model
 
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
-| EF-01 | An enemy fleet in transit shall be shown on the map if its source system or target system is within the current player's scan range (`MAX_SYSTEM_DISTANCE`) | ❌ Not implemented |
-| EF-02 | The scan range for fleet visibility shall use the same definition as the FoW system: radius `MAX_SYSTEM_DISTANCE` around owned systems and operative stations | ❌ Not implemented |
-| EF-03 | Ship counts shall be displayed on enemy fleet arrows in the same format as own fleets (`xF yB` label at the arrow midpoint) | ❌ Not implemented |
-| EF-04 | Enemy fleet arrows shall use `FLEET_ARROW_ENEMY_ALPHA = 0.35` (vs. 0.6 for own fleets); all other visual properties (color coding, shape) are identical | ❌ Not implemented |
-| EF-05 | When FoW is disabled (`game_fow_enabled = false`), all enemy fleets shall be visible regardless of position | ❌ Not implemented |
-| EF-06 | In hotseat mode, enemy fleet visibility shall be evaluated per active player using the same FoW rules as single-player | ❌ Not implemented |
-| EF-07 | In multiplayer, the server already sends only FoW-filtered enemy fleets; the client shall populate `_fow_visible_system_ids` from the received state (systems without `fow_remembered` flag) so `_draw_fleet_arrows()` can use the same code path as single-player | ❌ Not implemented |
-| EF-08 | `_fow_visible_system_ids` (Dictionary system_id→true) shall be maintained by `_update_fog_of_war()` (SP/hotseat) and `_apply_network_state()` (MP); `_draw_fleet_arrows()` shall read exclusively from this cache | ❌ Not implemented |
+| EF-01 | Enemy fleets in transit shall be detectable as radar blips by the current player's stars and stations using a segment-based sensor sweep (minimum distance from sensor to the fleet's travel segment this turn ≤ sensor radius) | ✅ Phase 1 done |
+| EF-02 | Sensor radius: `min(BASE + PER_SHIP × signature, SENSOR_MAX_RADIUS)` where signature = `fighter_count + bomber_count × 1.5` | ✅ Phase 1 done |
+| EF-03 | Star sensor parameters: `SENSOR_BASE_STAR = 50`, `SENSOR_PER_SHIP_STAR = 1.5`, `SENSOR_SIZE_RATIO_STAR = 0.50`, `SENSOR_MAX_RADIUS = 220` | ✅ Phase 1 done |
+| EF-04 | Station sensor parameters: `SENSOR_BASE_STATION = 90`, `SENSOR_PER_SHIP_STATION = 2.5`, `SENSOR_SIZE_RATIO_STATION = 0.65` | ✅ Phase 1 done |
+| EF-05 | A size hint (klein / mittel / groß / massiv) shall be determined when the fleet's closest approach distance is within `sensor_radius × SIZE_RATIO` of the sensor | ✅ Phase 1 done |
+| EF-06 | Patrol sensor parameters (Phase 4c): `SENSOR_BASE_PATROL = 40`, `SENSOR_PER_SHIP_PATROL = 1.2`, `SENSOR_SIZE_RATIO_PATROL = 0.45` | ❌ Phase 4c |
+
+### Blip memory and display
+
+| ID    | Requirement                                                                 | Status |
+|-------|-----------------------------------------------------------------------------|--------|
+| EF-07 | Detected fleet positions shall be stored in `_fleet_blip_memory` (fleet_key → pos, turn, size_hint, owner_id); entries older than the previous turn shall be purged | ✅ Phase 1 done |
+| EF-08 | Current-turn blips shall be drawn in the owner's player color with a pulsing alpha (0.5–1.0 sine wave) at radius `FLEET_BLIP_RADIUS = 5.0` | ✅ Phase 1 done |
+| EF-09 | Previous-turn blips shall be drawn in the owner's player color at alpha 0.45 and radius `FLEET_BLIP_RADIUS × 0.8` (position is the last known detection point, not updated) | ✅ Phase 1 done |
+| EF-10 | Hovering over a blip shall show a tooltip with the detected size category, or "unbekannte Flotte" if no size hint is available | ✅ Phase 1 done |
+| EF-11 | When FoW is disabled, all enemy transit fleets shall appear as blips at their current end-of-segment position, without sensor radius check | ✅ Phase 1 done |
+| EF-12 | In hotseat mode, blip detection shall be evaluated independently per active player (same rules as single-player) | ✅ Phase 1 done |
+
+### Save / Load (Phase 2)
+
+| ID    | Requirement                                                                 | Status |
+|-------|-----------------------------------------------------------------------------|--------|
+| EF-13 | `_fleet_blip_memory` shall be serialized to the save file; entries older than the previous turn shall be discarded on load | ❌ Phase 2 |
+
+### Multiplayer (Phase 3)
+
+| ID    | Requirement                                                                 | Status |
+|-------|-----------------------------------------------------------------------------|--------|
+| EF-14 | In multiplayer, the server shall compute radar blip detection per player after each turn and transmit only detected positions, size hints, and owner_id — no source/target system info | ❌ Phase 3 |
+| EF-15 | The client shall populate `_fleet_blip_memory` from the server's blip data in `_apply_network_state()` | ❌ Phase 3 |
+
+### Patrol (Phase 4) and Interception (Phase 5)
+
+| ID    | Requirement                                                                 | Status |
+|-------|-----------------------------------------------------------------------------|--------|
+| EF-16 | Patrol fleets shall fly an A↔W↔A route continuously until cancelled; waypoint W is a free-space coordinate | ❌ Phase 4a |
+| EF-17 | Own patrol fleets shall contribute a FoW sensor footprint around their current midpoint position | ❌ Phase 4b |
+| EF-18 | Patrol fleets shall act as mobile radar sensors for enemy fleets (Phase 4c parameters) | ❌ Phase 4c |
+| EF-19 | Players shall be able to dispatch and cancel patrol fleets via the map UI | ❌ Phase 4d |
+| EF-20 | An intercept fleet dispatched to a free-space coordinate shall resolve combat against any enemy fleet within `INTERCEPT_RADIUS = 25` during the designated intercept turn; the intercept fleet is always destroyed regardless of outcome | ❌ Phase 5a |
+| EF-21 | Players shall be able to dispatch intercept fleets via the map UI; the estimated intercept turn shall be displayed | ❌ Phase 5b |
 
 ---
 
@@ -604,7 +641,7 @@
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
-| FUT-05 | Enemy fleets in transit shall be visible on the map (as arrows) if source or target system is within the current player's sight range; ship counts shown. See `FUT-05-KONZEPT.md` and EF-01–EF-08 | ❌ Not implemented |
+| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). Phase 1 (stationary blips SP/Hotseat) done. See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | 🔄 Phase 1 done |
 | FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition). See `FUT-06-KONZEPT.md` and GS-01–GS-11 | ✅ Done |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |

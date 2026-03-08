@@ -207,10 +207,11 @@ const SENSOR_SIZE_RATIO_STATION: float = 0.65
 const SENSOR_SIZE_RATIO_PATROL:  float = 0.45
 
 const FLEET_BLIP_RADIUS:       float = 5.0    # Punkt-Radius
-const FLEET_BLIP_COLOR_NOW:    Color = Color(1.0, 0.5, 0.5, 0.85)   # aktuell: rot-weiß
-const FLEET_BLIP_COLOR_PREV:   Color = Color(0.6, 0.6, 0.6, 0.45)   # Vorrunde: grau
+# Blip-Farbe = Spielerfarbe des Besitzers (kein statischer Farbwert nötig)
+# Aktuelle Sichtung: pulsierender Alpha (0.5–1.0, ~6 Hz)
+# Vorherige Sichtung: statische Spielerfarbe, Alpha 0.45, Radius ×0.8
 
-# Blip-Speicher: fleet_key → {pos: Vector2, turn: int, size_hint: String}
+# Blip-Speicher: fleet_key → {pos: Vector2, turn: int, size_hint: String, owner_id: int}
 var _fleet_blip_memory: Dictionary = {}
 ```
 
@@ -359,10 +360,16 @@ func _draw_fleet_arrows() -> void:
     # Blips aus Memory zeichnen (FoW-Off befüllt Memory ohne Radius-Check)
     for key in _fleet_blip_memory:
         var entry = _fleet_blip_memory[key]
+        var base_color: Color = players[entry["owner_id"]].color
         if entry["turn"] == current_turn:
-            draw_circle(entry["pos"], FLEET_BLIP_RADIUS, FLEET_BLIP_COLOR_NOW)
+            # Pulsierendes Alpha (0.5–1.0, ~6 Hz) in Spielerfarbe
+            var pulse: float = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006)
+            draw_circle(entry["pos"], FLEET_BLIP_RADIUS,
+                        Color(base_color.r, base_color.g, base_color.b, pulse))
         elif entry["turn"] == current_turn - 1:
-            draw_circle(entry["pos"], FLEET_BLIP_RADIUS * 0.8, FLEET_BLIP_COLOR_PREV)
+            # Statische Spielerfarbe, gedimmt
+            draw_circle(entry["pos"], FLEET_BLIP_RADIUS * 0.8,
+                        Color(base_color.r, base_color.g, base_color.b, 0.45))
         # Ältere Einträge nicht zeichnen; werden beim nächsten FoW-Update bereinigt
 
     # Veraltete Einträge bereinigen (älter als Vorrunde)

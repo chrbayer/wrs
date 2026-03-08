@@ -79,6 +79,20 @@ const STATION_PARTIAL_SCAN_MIN_PROGRESS: int = 2    # Min build progress for par
 const STATION_SIGNATURE_PER_SHIP: float = 10.0      # Weapon signature range per garrisoned ship (px)
 const STATION_BUILD_SIGNATURE: float = 30.0         # Detection range for stations under construction (px)
 
+# Radar sensor constants (FUT-05 Konzept B)
+const SENSOR_BASE_STAR:          float = 50.0
+const SENSOR_PER_SHIP_STAR:      float = 1.5
+const SENSOR_BASE_STATION:       float = 90.0
+const SENSOR_PER_SHIP_STATION:   float = 2.5
+const SENSOR_BASE_PATROL:        float = 40.0
+const SENSOR_PER_SHIP_PATROL:    float = 1.2
+const SENSOR_MAX_RADIUS:         float = 220.0
+const SENSOR_SIZE_RATIO_STAR:    float = 0.50
+const SENSOR_SIZE_RATIO_STATION: float = 0.65
+const SENSOR_SIZE_RATIO_PATROL:  float = 0.45
+const FLEET_BLIP_RADIUS:         float = 5.0
+const INTERCEPT_RADIUS:          float = 25.0
+
 # Save / Load system
 const SAVE_VERSION: int = 1          # Increment when save format changes incompatibly
 const MIN_SUPPORTED_SAVE_VERSION: int = 1  # Saves older than this cannot be migrated
