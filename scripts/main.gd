@@ -209,6 +209,8 @@ var standing_orders: Dictionary = {}
 
 # Radar blip memory (FUT-05): fleet_key → {pos: Vector2, turn: int, size_hint: String, owner_id: int}
 var _fleet_blip_memory: Dictionary = {}
+# Server-side multi-player blip memory (FUT-05 Phase 3): player_id → {fleet_key → entry}
+var _mp_blip_memory: Dictionary = {}
 var _blip_tooltip_active: bool = false
 
 # Save / Load system (FUT-01)
@@ -844,6 +846,7 @@ func _start_game(player_configs: Array = []) -> void:
 	shield_select_source = null
 	shield_line_memory.clear()
 	_fleet_blip_memory.clear()
+	_mp_blip_memory.clear()
 
 	# Clear stations
 	for station in stations:
@@ -1110,6 +1113,67 @@ func update_system_memory_for_player(player_id: int) -> void:
 					"battery_count": -1 if owner_changed else existing.get("battery_count", -1),
 					"has_batteries": system.battery_count > 0,
 				}
+
+
+## Server-side radar scan for one player (FUT-05 Phase 3).
+## Populates _mp_blip_memory[player_id] with detections for current_turn.
+## Mirrors the FoW-On radar scan in _update_fog_of_war() but works for any player_id.
+## Called from game_session.gd via _state_for() before serializing state for that player.
+func update_blip_memory_for_player(player_id: int) -> void:
+	if not _mp_blip_memory.has(player_id):
+		_mp_blip_memory[player_id] = {}
+
+	# Build sensor sources for this player (stars + operative stations)
+	var sources: Array = []
+	for sys in systems:
+		if sys.owner_id == player_id:
+			sources.append({
+				"pos": sys.global_position,
+				"base": ShipTypes.SENSOR_BASE_STAR,
+				"per_ship": ShipTypes.SENSOR_PER_SHIP_STAR,
+				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STAR,
+			})
+	for station in stations:
+		if station["owner_id"] == player_id and station["operative"]:
+			sources.append({
+				"pos": station["position"],
+				"base": ShipTypes.SENSOR_BASE_STATION,
+				"per_ship": ShipTypes.SENSOR_PER_SHIP_STATION,
+				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STATION,
+			})
+
+	# Scan all enemy transit fleets
+	for fleet in fleets_in_transit:
+		if fleet.owner_id == player_id:
+			continue
+		var seg = _get_fleet_segment(fleet)
+		if seg.is_empty():
+			continue
+		var signature := fleet.fighter_count + fleet.bomber_count * 1.5
+		var best_blip_pos := Vector2.ZERO
+		var best_hint := ""
+		for src in sources:
+			var r_detect := minf(src["base"] + src["per_ship"] * signature, ShipTypes.SENSOR_MAX_RADIUS)
+			var closest := _closest_point_on_segment(src["pos"], seg["start"], seg["end"])
+			var dist: float = (src["pos"] as Vector2).distance_to(closest)
+			if dist > r_detect:
+				continue
+			if best_blip_pos == Vector2.ZERO:
+				best_blip_pos = closest
+			if best_hint == "" and dist <= r_detect * src["size_ratio"]:
+				best_hint = _fleet_size_hint(signature)
+		if best_blip_pos != Vector2.ZERO:
+			_mp_blip_memory[player_id][_fleet_key(fleet)] = {
+				"pos": best_blip_pos, "turn": current_turn, "size_hint": best_hint, "owner_id": fleet.owner_id
+			}
+
+	# Purge entries older than previous turn for this player
+	var to_erase: Array = []
+	for key in _mp_blip_memory[player_id]:
+		if _mp_blip_memory[player_id][key]["turn"] < current_turn - 1:
+			to_erase.append(key)
+	for key in to_erase:
+		_mp_blip_memory[player_id].erase(key)
 
 
 func _update_visibility_texture(owned_systems: Array[StarSystem]) -> void:

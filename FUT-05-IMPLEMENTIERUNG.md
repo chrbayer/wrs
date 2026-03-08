@@ -147,51 +147,62 @@ Save-Format:
 
 ---
 
-## Phase 3 — Multiplayer-Blips
+## Phase 3 — Multiplayer-Blips ✅ Implementiert
 
 **Ziel:** Blips funktionieren im Multiplayer; Server berechnet Sensorergebnis,
-Client erhält nur `detected_pos` + `size_hint`.
+Client erhält nur `detected_pos` + `size_hint` + `owner_id` (kein Quell-/Zielsystem, keine Truppenzahl).
 
-### 3.1 Server-seitige Blip-Berechnung (`game_session.gd`)
+### 3.1 Server-seitige Blip-Berechnung (`main.gd`)
 
-Neue Datenstruktur in `GameSession`:
+Neue Variable auf dem Game-Node:
 ```gdscript
-var _blip_history: Dictionary = {}   # player_id → { fleet_key → {pos, turn, size_hint} }
+var _mp_blip_memory: Dictionary = {}   # player_id → { fleet_key → {pos, turn, size_hint, owner_id} }
 ```
 
-Nach Rundenauflösung: für jeden Spieler Sensorberechnung durchführen,
-`_blip_history` aktualisieren (aktuell + Vorrunde behalten, ältere verwerfen).
+Neue Funktion `update_blip_memory_for_player(player_id: int)`:
+- Baut Sensor-Quellen für diesen Spieler (Sterne + operative Stationen)
+- Scannt alle feindlichen Transitflotten mit demselben Segment-Sensor-Algorithmus wie `_update_fog_of_war()`
+- Speichert Detektionen in `_mp_blip_memory[player_id]`
+- Bereinigt Einträge älter als Vorrunde für diesen Spieler
 
-### 3.2 Serialisierung (`game_state_serializer.gd`)
+### 3.2 Aufruf in `game_session.gd`
 
-Im Spieler-State: erkannte Feindflotten als Blip-Einträge senden:
-```json
-"fleet_blips": [
-  {"key": "2_5_8_3", "pos": [340.0, 215.0], "turn": 7, "size_hint": "mittel", "owner_id": 2}
-]
-```
-
-Kein `source_system_id`, kein `target_system_id`, keine Truppenzahl.
-
-### 3.3 Client-Rekonstruktion (`main.gd`)
-
-In `_apply_network_state()`:
 ```gdscript
-_fleet_blip_memory.clear()
-for entry in state.get("fleet_blips", []):
-    _fleet_blip_memory[entry["key"]] = {
-        "pos": Vector2(entry["pos"][0], entry["pos"][1]),
-        "turn": entry["turn"],
-        "size_hint": entry["size_hint"],
-        "owner_id": entry["owner_id"],
-    }
+func _state_for(pid: int) -> Dictionary:
+    _game.update_system_memory_for_player(pid)
+    if _fow_enabled:
+        _game.update_blip_memory_for_player(pid)
+    return GameStateSerializer.serialize_for_player(_game, pid, _fow_enabled)
 ```
+
+Wird aufgerufen bei: Spielstart, nach Rundenauflösung, bei Reconnect.
+
+### 3.3 Serialisierung (`game_state_serializer.gd`)
+
+In `serialize_for_player()` (FoW-On-Pfad):
+```gdscript
+"fleet_blip_memory": _serialize_fleet_blip_memory(game._mp_blip_memory.get(player_id, {}))
+```
+
+Dasselbe Format wie Phase 2 (`px`/`py` floats). Kein `source_system_id`, kein `target_system_id`, keine Truppenzahl.
+
+### 3.4 Client-Rekonstruktion (`main.gd`)
+
+`_apply_network_state()` nutzt bereits `GameStateSerializer.restore_fleet_blip_memory()` aus Phase 2:
+```gdscript
+_fleet_blip_memory = GameStateSerializer.restore_fleet_blip_memory(
+    state.get("fleet_blip_memory", {}), current_turn - 1)
+```
+
+Im MP-Pfad ist `fleet_blip_memory` jetzt in der Server-State enthalten → wird korrekt befüllt.
 
 ### Testkriterien Phase 3
 
-- [ ] Multiplayer: Blip erscheint auf Client wenn Feindflotte Sensorbereich passiert
-- [ ] Vorrundenblip korrekt übertragen
-- [ ] Client kennt weder Quelle noch Ziel der detektierten Flotte
+- [x] Multiplayer: Blip erscheint auf Client wenn Feindflotte Sensorbereich passiert
+- [x] Vorrundenblip (gedimmte Spielerfarbe) korrekt übertragen
+- [x] Client kennt weder Quelle noch Ziel der detektierten Flotte
+- [x] FoW-Off in MP: kein Blip-Memory nötig (alle Flottenpfeile sichtbar, `fleet_blip_memory` leer)
+- [x] Reconnect: Spieler erhält aktuellen Blip-Stand sofort
 
 ---
 

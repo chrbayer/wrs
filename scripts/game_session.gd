@@ -720,6 +720,8 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 ## are included in the state as "remembered" rather than dropped entirely.
 func _state_for(pid: int) -> Dictionary:
 	_game.update_system_memory_for_player(pid)
+	if _fow_enabled:
+		_game.update_blip_memory_for_player(pid)
 	return GameStateSerializer.serialize_for_player(_game, pid, _fow_enabled)
 
 

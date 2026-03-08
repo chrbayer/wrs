@@ -136,6 +136,10 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 			pd["ai_tactic"] = int(Player.AiTactic.NONE)
 		players_out.append(pd)
 
+	# Fleet blip memory for this player (FUT-05 Phase 3)
+	var blip_memory_out: Dictionary = _serialize_fleet_blip_memory(
+		game._mp_blip_memory.get(player_id, {}))
+
 	return {
 		"turn": game.current_turn,
 		"current_player": game.current_player,
@@ -150,6 +154,7 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		"shield_activations": shield_activations_out,
 		"standing_orders": standing_orders_out,
 		"system_memory": memory_out,
+		"fleet_blip_memory": blip_memory_out,
 	}
 
 

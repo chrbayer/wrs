@@ -387,8 +387,8 @@
 
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
-| EF-14 | In multiplayer, the server shall compute radar blip detection per player after each turn and transmit only detected positions, size hints, and owner_id — no source/target system info | ❌ Phase 3 |
-| EF-15 | The client shall populate `_fleet_blip_memory` from the server's blip data in `_apply_network_state()` | ❌ Phase 3 |
+| EF-14 | In multiplayer, the server shall compute radar blip detection per player after each turn and transmit only detected positions, size hints, and owner_id — no source/target system info | ✅ Phase 3 done |
+| EF-15 | The client shall populate `_fleet_blip_memory` from the server's blip data in `_apply_network_state()` | ✅ Phase 3 done |
 
 ### Patrol (Phase 4) and Interception (Phase 5)
 
@@ -641,7 +641,7 @@
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
-| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). Phases 1+2 done. See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | 🔄 Phase 1+2 done |
+| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). Phases 1–3 done. See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | 🔄 Phase 1–3 done |
 | FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition). See `FUT-06-KONZEPT.md` and GS-01–GS-11 | ✅ Done |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |
