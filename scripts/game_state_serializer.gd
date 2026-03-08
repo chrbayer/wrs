@@ -24,6 +24,7 @@ static func serialize(game: Node) -> Dictionary:
 		"shield_activations": game.shield_activations.duplicate(true),
 		"standing_orders": _serialize_standing_orders(game.standing_orders),
 		"system_memory": _serialize_system_memory(game.system_memory),
+		"fleet_blip_memory": _serialize_fleet_blip_memory(game._fleet_blip_memory),
 	}
 
 
@@ -162,6 +163,10 @@ static func restore_system_memory(d: Dictionary) -> Dictionary:
 static func restore_standing_orders(d: Dictionary) -> Dictionary:
 	return _deserialize_standing_orders(d)
 
+## Restore fleet blip memory, discarding entries older than min_turn.
+static func restore_fleet_blip_memory(d: Dictionary, min_turn: int) -> Dictionary:
+	return _deserialize_fleet_blip_memory(d, min_turn)
+
 
 ## Apply a previously serialized state back onto game.
 ## Reconstructs players, systems (logic only), fleets, stations (logic only).
@@ -210,6 +215,10 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 
 	# System memory
 	game.system_memory = _deserialize_system_memory(data["system_memory"])
+
+	# Fleet blip memory (FUT-05 Phase 2)
+	var min_turn: int = int(data["turn"]) - 1
+	game._fleet_blip_memory = _deserialize_fleet_blip_memory(data.get("fleet_blip_memory", {}), min_turn)
 
 
 # ── Players ────────────────────────────────────────────────────────────────────
@@ -330,4 +339,38 @@ static func _deserialize_system_memory(d: Dictionary) -> Dictionary:
 		for skey in d[pkey]:
 			inner[int(skey)] = (d[pkey][skey] as Dictionary).duplicate(true)
 		out[int(pkey)] = inner
+	return out
+
+
+# ── Fleet Blip Memory ──────────────────────────────────────────────────────────
+# Structure: { fleet_key (String) : { px, py, turn, size_hint, owner_id } }
+# Vector2 pos is stored as two floats px/py for JSON compatibility.
+
+static func _serialize_fleet_blip_memory(mem: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key in mem:
+		var e: Dictionary = mem[key]
+		out[key] = {
+			"px": e["pos"].x,
+			"py": e["pos"].y,
+			"turn": e["turn"],
+			"size_hint": e.get("size_hint", ""),
+			"owner_id": e.get("owner_id", -1),
+		}
+	return out
+
+
+static func _deserialize_fleet_blip_memory(d: Dictionary, min_turn: int) -> Dictionary:
+	var out: Dictionary = {}
+	for key in d:
+		var e: Dictionary = d[key]
+		var turn: int = int(e["turn"])
+		if turn < min_turn:
+			continue  # Too old — would be purged anyway on next FoW update
+		out[key] = {
+			"pos": Vector2(float(e["px"]), float(e["py"])),
+			"turn": turn,
+			"size_hint": str(e.get("size_hint", "")),
+			"owner_id": int(e.get("owner_id", -1)),
+		}
 	return out

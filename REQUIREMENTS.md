@@ -381,7 +381,7 @@
 
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
-| EF-13 | `_fleet_blip_memory` shall be serialized to the save file; entries older than the previous turn shall be discarded on load | ❌ Phase 2 |
+| EF-13 | `_fleet_blip_memory` shall be serialized to the save file; entries older than the previous turn shall be discarded on load | ✅ Phase 2 done |
 
 ### Multiplayer (Phase 3)
 
@@ -641,7 +641,7 @@
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
-| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). Phase 1 (stationary blips SP/Hotseat) done. See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | 🔄 Phase 1 done |
+| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). Phases 1+2 done. See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | 🔄 Phase 1+2 done |
 | FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition). See `FUT-06-KONZEPT.md` and GS-01–GS-11 | ✅ Done |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |

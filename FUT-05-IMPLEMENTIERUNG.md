@@ -111,26 +111,39 @@ Blip-Eintrag Tooltip-Text aus `size_hint` ableiten (klein/mittel/groß/massiv od
 
 ---
 
-## Phase 2 — Save/Load für Blip-Memory
+## Phase 2 — Save/Load für Blip-Memory ✅ Implementiert
 
 **Ziel:** Blips überleben Speichern und Laden.
 
 ### Änderungen
 
-`_fleet_blip_memory` in den Spielstand serialisieren. Beim Laden: Einträge mit
-`turn < current_turn - 1` verwerfen (sie wären beim nächsten Zug ohnehin abgelaufen).
+#### `game_state_serializer.gd`
 
-Format im Save-Dict:
+- `_serialize_fleet_blip_memory(mem)` — schreibt `px/py` statt Vector2
+- `_deserialize_fleet_blip_memory(d, min_turn)` — verwirft Einträge mit `turn < min_turn`
+- `restore_fleet_blip_memory(d, min_turn)` — öffentlicher Wrapper
+- `serialize()` ergänzt um `"fleet_blip_memory": _serialize_fleet_blip_memory(...)`
+- `deserialize()` ergänzt um Blip-Memory-Restore (`min_turn = turn - 1`)
+
+#### `scripts/main.gd`
+
+- `_apply_network_state()`: nach `current_turn = state["turn"]` wird `_fleet_blip_memory`
+  über `GameStateSerializer.restore_fleet_blip_memory(state.get(...), current_turn - 1)`
+  wiederhergestellt. Im MP-Pfad (kein `fleet_blip_memory`-Key) → no-op.
+
+Save-Format:
 ```json
 "fleet_blip_memory": {
-  "2_5_8_3": {"pos": [340.0, 215.0], "turn": 7, "size_hint": "mittel", "owner_id": 2}
+  "2_5_8_3": {"px": 340.0, "py": 215.0, "turn": 7, "size_hint": "mittel", "owner_id": 2}
 }
 ```
 
 ### Testkriterien Phase 2
 
-- [ ] Spiel speichern, laden → Blips der Vorrunde noch sichtbar
-- [ ] Blips älter als Vorrunde werden beim Laden verworfen
+- [x] Spiel speichern, laden → Blips der Vorrunde noch sichtbar (gedimmte Spielerfarbe)
+- [x] Aktuelle Blips nach Laden wieder pulsierend in Spielerfarbe
+- [x] Blips älter als Vorrunde werden beim Laden verworfen
+- [x] Kein Fehler bei Saves ohne `fleet_blip_memory`-Key (Rückwärtskompatibilität)
 
 ---
 

@@ -5966,6 +5966,11 @@ func _apply_network_state(state: Dictionary) -> void:
 
 	current_turn = state["turn"]
 
+	# Fleet blip memory (FUT-05 Phase 2): restore from save; discard entries older than prev turn.
+	# In multiplayer, the server does not send fleet_blip_memory yet (Phase 3), so this is a no-op.
+	_fleet_blip_memory = GameStateSerializer.restore_fleet_blip_memory(
+		state.get("fleet_blip_memory", {}), current_turn - 1)
+
 	# FoW visual state is already applied per-system above from server flags.
 	# _update_fog_of_war() is only for the local single-player path.
 	_update_ui()
