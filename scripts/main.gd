@@ -69,7 +69,19 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var upgrade_btn: Button = $HUD/ActionPanel/VBox/UpgradeBtn
 @onready var build_battery_btn: Button = $HUD/ActionPanel/VBox/BuildBatteryBtn
 @onready var activate_shield_btn: Button = $HUD/ActionPanel/VBox/ActivateShieldBtn
+@onready var patrol_btn: Button = $HUD/ActionPanel/VBox/PatrolBtn
+@onready var cancel_patrol_btn: Button = $HUD/ActionPanel/VBox/CancelPatrolBtn
 @onready var action_close_btn: Button = $HUD/ActionPanel/VBox/CloseBtn
+
+# Patrol panel
+@onready var patrol_panel: Panel = $HUD/PatrolPanel
+@onready var patrol_fighter_slider: HSlider = $HUD/PatrolPanel/VBox/PatrolFighterSlider
+@onready var patrol_bomber_slider: HSlider = $HUD/PatrolPanel/VBox/PatrolBomberSlider
+@onready var patrol_count_label: Label = $HUD/PatrolPanel/VBox/PatrolCountLabel
+@onready var patrol_bomber_info_label: Label = $HUD/PatrolPanel/VBox/PatrolBomberInfoLabel
+@onready var patrol_cyclic_check: CheckBox = $HUD/PatrolPanel/VBox/PatrolCyclicCheck
+@onready var patrol_confirm_btn: Button = $HUD/PatrolPanel/VBox/PatrolButtonContainer/PatrolConfirmBtn
+@onready var patrol_cancel_btn: Button = $HUD/PatrolPanel/VBox/PatrolButtonContainer/PatrolCancelBtn
 
 # Station UI
 @onready var build_station_btn: Button = $HUD/TopBar/BuildStationButton
@@ -228,6 +240,11 @@ var _quit_save_btn: Button = null
 var _quit_nosave_btn: Button = null
 var order_mode: bool = false           # Order creation mode active
 var order_mode_phase: int = 0          # 0=select source, 1=select target
+
+# Patrol mode state (Phase 4d)
+var patrol_mode: bool = false          # True while player is placing patrol waypoint
+var patrol_source_system: StarSystem = null  # System from which patrol is dispatched
+var patrol_waypoint_preview: Vector2 = Vector2.ZERO  # Mouse position preview
 var order_pending_source_id: int = -1
 var selected_order_idx: int = -1       # Selected order arrow on map (-1=none)
 var hovered_order_idx: int = -1        # Hovered order arrow on map (-1=none)
@@ -541,6 +558,7 @@ func _draw() -> void:
 		else:
 			_draw_fleet_arrows()
 			_draw_fleet_blips()
+		_draw_patrol_routes()
 
 	# Draw enemy scan zone overlay when in station placement mode
 	if station_placement_mode and enemy_scan_texture:
@@ -632,7 +650,15 @@ func _setup_ui_connections() -> void:
 	upgrade_btn.pressed.connect(_on_upgrade_pressed)
 	build_battery_btn.pressed.connect(_on_build_battery_pressed)
 	activate_shield_btn.pressed.connect(_on_activate_shield_pressed)
+	patrol_btn.pressed.connect(_on_patrol_pressed)
+	cancel_patrol_btn.pressed.connect(_on_cancel_patrol_pressed)
 	action_close_btn.pressed.connect(_on_action_close_pressed)
+
+	# Patrol panel connections
+	patrol_fighter_slider.value_changed.connect(_on_patrol_slider_changed)
+	patrol_bomber_slider.value_changed.connect(_on_patrol_slider_changed)
+	patrol_confirm_btn.pressed.connect(_on_patrol_confirm_pressed)
+	patrol_cancel_btn.pressed.connect(_on_patrol_cancel_pressed)
 
 	# Station UI connections
 	build_station_btn.pressed.connect(_on_build_station_pressed)
@@ -671,6 +697,7 @@ func _show_setup_screen() -> void:
 	combat_report_screen.visible = false
 	send_panel.visible = false
 	action_panel.visible = false
+	patrol_panel.visible = false
 	station_action_panel.visible = false
 	help_screen.visible = false
 	order_config_panel.visible = false
@@ -1383,6 +1410,7 @@ func _show_player_transition() -> void:
 	send_source_station_idx = -1
 	send_target_station_idx = -1
 	action_panel.visible = false
+	patrol_panel.visible = false
 	station_action_panel.visible = false
 	order_config_panel.visible = false
 	shield_select_source = null
@@ -1395,6 +1423,8 @@ func _show_player_transition() -> void:
 	selected_order_idx = -1
 	hovered_order_idx = -1
 	order_editing_idx = -1
+	patrol_mode = false
+	patrol_source_system = null
 	_set_button_highlighted(orders_button, false)
 	_set_button_highlighted(build_station_btn, false)
 
@@ -1614,6 +1644,9 @@ func _on_system_clicked(system: StarSystem) -> void:
 		selected_system = null
 		send_panel.visible = false
 		action_panel.visible = false
+		patrol_panel.visible = false
+		patrol_mode = false
+		patrol_source_system = null
 		show_fleet_arrow = false
 		queue_redraw()
 		system_info_label.text = ""
@@ -1627,6 +1660,9 @@ func _on_system_clicked(system: StarSystem) -> void:
 	system.set_selected(true)
 	send_panel.visible = false
 	action_panel.visible = false
+	patrol_panel.visible = false
+	patrol_mode = false
+	patrol_source_system = null
 	station_action_panel.visible = false
 	show_fleet_arrow = false
 	queue_redraw()
@@ -1740,6 +1776,26 @@ func _show_action_panel(system: StarSystem) -> void:
 	upgrade_btn.text = "Upgrade Production (%d/%d)" % [system.production_rate, ShipTypes.MAX_PRODUCTION_RATE]
 	build_battery_btn.text = "Build Battery (%d/%d)" % [system.battery_count, ShipTypes.MAX_BATTERIES]
 	activate_shield_btn.text = "Activate Shield (%d/%d)" % [shield_line_count, ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
+
+	# Patrol buttons: show cancel only if there are active patrols from this system
+	var patrols = _get_patrols_from_system(system.system_id)
+	var has_patrols = not patrols.is_empty()
+	var all_returning = has_patrols and patrols.all(func(f): return not f.cyclic)
+	patrol_btn.modulate = DIM
+	patrol_btn.disabled = false
+	if all_returning:
+		# All patrols already ordered home — show status label
+		cancel_patrol_btn.text = "(Return in Progress)"
+		cancel_patrol_btn.disabled = true
+		cancel_patrol_btn.modulate = DIM
+		cancel_patrol_btn.visible = true
+	elif has_patrols:
+		cancel_patrol_btn.text = "Order Return"
+		cancel_patrol_btn.disabled = false
+		cancel_patrol_btn.modulate = BRIGHT
+		cancel_patrol_btn.visible = true
+	else:
+		cancel_patrol_btn.visible = false
 
 	# Position action panel
 	_position_action_panel()
@@ -2021,6 +2077,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
+	# Patrol mode: click to set waypoint
+	if patrol_mode and event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			patrol_waypoint_preview = get_global_mouse_position()
+			_open_patrol_panel(patrol_waypoint_preview)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			patrol_mode = false
+			patrol_source_system = null
+			queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
+
+	# Patrol mode: update preview line on mouse move
+	if patrol_mode and event is InputEventMouseMotion:
+		patrol_waypoint_preview = get_global_mouse_position()
+		queue_redraw()
+
 	# Order arrow hover detection + blip tooltip
 	if event is InputEventMouseMotion and game_started and not game_ended and not transition_screen.visible:
 		# Blip tooltip: show size hint when mouse is near a radar blip
@@ -2105,6 +2180,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif shield_select_source:
 			shield_select_source = null
 			system_info_label.text = ""
+		elif patrol_panel.visible:
+			_on_patrol_cancel_pressed()
+		elif patrol_mode:
+			patrol_mode = false
+			patrol_source_system = null
+			queue_redraw()
 		elif send_panel.visible:
 			_on_send_cancelled()
 		elif station_action_panel.visible:
@@ -2130,6 +2211,195 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_action_close_pressed() -> void:
 	action_panel.visible = false
+	patrol_panel.visible = false
+	patrol_mode = false
+	patrol_source_system = null
+
+
+## Returns all patrol fleets (in transit) whose home system is `system_id`.
+## A patrol's home is: source_system_id when outbound, target_system_id when inbound.
+func _get_patrols_from_system(system_id: int) -> Array:
+	var result: Array = []
+	for fleet in fleets_in_transit:
+		if not fleet.is_patrol or fleet.owner_id != current_player:
+			continue
+		var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
+		if home_id == system_id:
+			result.append(fleet)
+	return result
+
+
+## Called when the "Patrol" button in the action panel is pressed.
+## Enters patrol placement mode: player clicks a waypoint on the map.
+func _on_patrol_pressed() -> void:
+	if not selected_system or selected_system.owner_id != current_player:
+		return
+	patrol_source_system = selected_system
+	patrol_mode = true
+	action_panel.visible = false
+	patrol_waypoint_preview = patrol_source_system.global_position
+	system_info_label.text = "Click to set patrol waypoint — Right-click or Escape to cancel"
+	queue_redraw()
+
+
+## Called when the "Order Return" button in the action panel is pressed.
+## Sets cyclic=false on all patrols from the selected system so they fly home and land.
+func _on_cancel_patrol_pressed() -> void:
+	if not selected_system:
+		return
+	var patrols = _get_patrols_from_system(selected_system.system_id)
+	for fleet in patrols:
+		fleet.cyclic = false
+	# Refresh action panel to reflect new state
+	_show_action_panel(selected_system)
+
+
+## Opens the patrol configuration panel at the given world-space waypoint.
+func _open_patrol_panel(waypoint: Vector2) -> void:
+	if not patrol_source_system:
+		return
+	var sys := patrol_source_system
+	# Configure sliders
+	patrol_fighter_slider.max_value = sys.fighter_count
+	patrol_fighter_slider.value = min(sys.fighter_count, patrol_fighter_slider.max_value)
+	patrol_bomber_slider.max_value = sys.bomber_count
+	patrol_bomber_slider.value = 0
+	patrol_cyclic_check.button_pressed = true
+	_update_patrol_count_label()
+
+	# Position panel near waypoint but clamped to viewport
+	var vp_size = get_viewport().get_visible_rect().size
+	var panel_size = patrol_panel.size
+	if panel_size == Vector2.ZERO:
+		panel_size = patrol_panel.custom_minimum_size
+	var margin := 20.0
+	var panel_pos = waypoint + Vector2(20, -panel_size.y / 2.0)
+	panel_pos.x = clamp(panel_pos.x, margin, vp_size.x - panel_size.x - margin)
+	panel_pos.y = clamp(panel_pos.y, margin, vp_size.y - panel_size.y - margin)
+	patrol_panel.position = panel_pos
+
+	patrol_panel.visible = true
+	patrol_mode = false  # Waypoint locked; no more preview movement
+
+
+func _update_patrol_count_label() -> void:
+	var f := int(patrol_fighter_slider.value)
+	var b := int(patrol_bomber_slider.value)
+	if b > 0:
+		patrol_count_label.text = "%d fighters + %d bombers" % [f, b]
+	else:
+		patrol_count_label.text = "%d fighters" % f
+
+
+func _on_patrol_slider_changed(_value: float) -> void:
+	_update_patrol_count_label()
+
+
+## Called when the "Confirm" button in the patrol panel is pressed.
+## Dispatches the patrol fleet.
+func _on_patrol_confirm_pressed() -> void:
+	if not patrol_source_system:
+		patrol_panel.visible = false
+		return
+	var sys := patrol_source_system
+	var fighters := int(patrol_fighter_slider.value)
+	var bombers := int(patrol_bomber_slider.value)
+	if fighters + bombers <= 0:
+		patrol_panel.visible = false
+		return
+	# Clamp to available ships
+	fighters = min(fighters, sys.fighter_count)
+	bombers = min(bombers, sys.bomber_count)
+	if fighters + bombers <= 0:
+		patrol_panel.visible = false
+		return
+
+	# Deduct from system
+	sys.fighter_count -= fighters
+	sys.bomber_count -= bombers
+
+	# Create patrol fleet
+	var home_pos := sys.global_position
+	var dist := home_pos.distance_to(patrol_waypoint_preview)
+	var fleet := Fleet.new(current_player, fighters, sys.system_id, -1,
+						   current_turn, dist, bombers)
+	fleet.is_patrol = true
+	fleet.waypoint = patrol_waypoint_preview
+	fleet.outbound = true
+	fleet.cyclic = patrol_cyclic_check.button_pressed
+	fleets_in_transit.append(fleet)
+
+	patrol_panel.visible = false
+	patrol_source_system = null
+
+	# Refresh UI
+	_show_owned_system_info(sys)
+	_update_fog_of_war()
+	queue_redraw()
+
+
+## Called when the "Cancel" button in the patrol panel is pressed.
+func _on_patrol_cancel_pressed() -> void:
+	patrol_panel.visible = false
+	patrol_source_system = null
+	patrol_mode = false
+	queue_redraw()
+
+
+## Draw patrol route dashed lines and the placement preview line.
+func _draw_patrol_routes() -> void:
+	if server_mode or not game_started:
+		return
+	const DASH_LEN := 10.0
+	const GAP_LEN := 6.0
+	const LINE_W := 2.0
+
+	# Draw existing patrol routes visible to current player
+	for fleet in fleets_in_transit:
+		if not fleet.is_patrol:
+			continue
+		if fleet.owner_id != current_player:
+			# Only show own patrols (enemy patrols are shown as blips)
+			continue
+		var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
+		var home_sys := _find_system_node(home_id)
+		if home_sys == null:
+			continue
+		var home_pos := home_sys.global_position
+		var wp := fleet.waypoint
+		var pcolor := players[fleet.owner_id].color
+		var line_color := Color(pcolor.r, pcolor.g, pcolor.b, 0.7 if fleet.cyclic else 0.4)
+
+		_draw_dashed_line(home_pos, wp, line_color, DASH_LEN, GAP_LEN, LINE_W)
+
+		# Label at waypoint: "P" (cyclic) or "P→" (returning)
+		var label := "P" if fleet.cyclic else "P→"
+		draw_string(ThemeDB.fallback_font, wp + Vector2(8, -8), label,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, 14, line_color)
+
+	# Draw placement preview line
+	if patrol_mode and patrol_source_system:
+		var src := patrol_source_system.global_position
+		var dst := patrol_waypoint_preview
+		var pcolor := players[current_player].color
+		var preview_color := Color(pcolor.r, pcolor.g, pcolor.b, 0.5)
+		_draw_dashed_line(src, dst, preview_color, DASH_LEN, GAP_LEN, LINE_W)
+
+
+## Draw a dashed line from `from` to `to`.
+func _draw_dashed_line(from: Vector2, to: Vector2, color: Color,
+					   dash_len: float, gap_len: float, width: float) -> void:
+	var dir := (to - from)
+	var total := dir.length()
+	if total < 1.0:
+		return
+	dir = dir / total
+	var step := dash_len + gap_len
+	var pos := 0.0
+	while pos < total:
+		var dash_end: float = min(pos + dash_len, total)
+		draw_line(from + dir * pos, from + dir * dash_end, color, width)
+		pos += step
 
 
 func _on_system_hover_started(system: StarSystem) -> void:
@@ -3252,9 +3522,17 @@ func _process_turn_end() -> void:
 		if fleet.has_arrived(current_turn + 1):  # +1 because turn increments after this
 			# Patrol fleets loop back immediately — no combat or attrition at waypoint
 			if fleet.is_patrol:
-				_requeue_patrol_fleet(fleet)
-				remaining_fleets.append(fleet)
-				continue
+				# Non-cyclic inbound fleet arriving home: land normally
+				if not fleet.outbound and not fleet.cyclic:
+					fleet.is_patrol = false
+					# source_system_id was -1 (waypoint sentinel); set to target so
+					# shield attrition gets a degenerate (zero-length) segment → no damage.
+					fleet.source_system_id = fleet.target_system_id
+					# Fall through to normal arrival processing below
+				else:
+					_requeue_patrol_fleet(fleet)
+					remaining_fleets.append(fleet)
+					continue
 			# Apply shield attrition before arrival
 			_apply_shield_attrition(fleet)
 			# Drop fleets reduced to 0 ships by shields

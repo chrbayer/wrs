@@ -402,6 +402,9 @@
 | EF-17 | Own patrol fleets shall contribute a FoW sensor footprint around their current midpoint position | ✅ Phase 4b done |
 | EF-18 | Patrol fleets shall act as mobile radar sensors for enemy fleets (Phase 4c parameters) | ✅ Phase 4c done |
 | EF-19 | Players shall be able to dispatch and cancel patrol fleets via the map UI | ❌ Phase 4d |
+| EF-19a | Patrol fleets can be dispatched as cyclic (loops indefinitely, default) or one-shot (A→W→A once, then lands at home); controlled by `fleet.cyclic: bool` and a checkbox in the dispatch panel | ❌ Phase 4d |
+| EF-19b | Cancelling a patrol ("Rückkehr anordnen") sets `fleet.cyclic = false`; the fleet completes its current leg and returns home on the next inbound leg — ships are not immediately refunded | ❌ Phase 4d |
+| EF-19c | Own patrol routes shall be drawn as dashed lines A↔W in player color with a "P" label (cyclic) or dimmed "P→" (returning); a live preview line follows the cursor during waypoint selection | ❌ Phase 4d |
 | EF-20 | An intercept fleet dispatched to a free-space coordinate shall resolve combat against any enemy fleet within `INTERCEPT_RADIUS = 25` during the designated intercept turn; the intercept fleet is always destroyed regardless of outcome | ❌ Phase 5a |
 | EF-21 | Players shall be able to dispatch intercept fleets via the map UI; the estimated intercept turn shall be displayed | ❌ Phase 5b |
 

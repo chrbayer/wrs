@@ -186,7 +186,7 @@ text = "Cancel"
 
 [node name="ActionPanel" type="Panel" parent="HUD"]
 visible = false
-custom_minimum_size = Vector2(280, 310)
+custom_minimum_size = Vector2(280, 430)
 theme_override_styles/panel = SubResource("StyleBoxFlat_dialog")
 
 [node name="VBox" type="VBoxContainer" parent="HUD/ActionPanel"]
@@ -230,10 +230,99 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Activate Shield (0/2)"
 
+[node name="PatrolBtn" type="Button" parent="HUD/ActionPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Patrol"
+
+[node name="CancelPatrolBtn" type="Button" parent="HUD/ActionPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Order Return"
+visible = false
+
 [node name="CloseBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Close"
+
+[node name="PatrolPanel" type="Panel" parent="HUD"]
+visible = false
+custom_minimum_size = Vector2(320, 280)
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/PatrolPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = -20.0
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Send Patrol"
+horizontal_alignment = 1
+
+[node name="PatrolFighterLabel" type="Label" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Fighters:"
+
+[node name="PatrolFighterSlider" type="HSlider" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+min_value = 0.0
+max_value = 100.0
+value = 0.0
+
+[node name="PatrolBomberLabel" type="Label" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Bombers:"
+
+[node name="PatrolBomberSlider" type="HSlider" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+min_value = 0.0
+max_value = 100.0
+value = 0.0
+
+[node name="PatrolCountLabel" type="Label" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "0 ships"
+horizontal_alignment = 1
+
+[node name="PatrolBomberInfoLabel" type="Label" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Bombers: wider sensor range, slower speed"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="PatrolCyclicCheck" type="CheckBox" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+button_pressed = true
+text = "Continuous Patrol"
+
+[node name="PatrolButtonContainer" type="HBoxContainer" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PatrolConfirmBtn" type="Button" parent="HUD/PatrolPanel/VBox/PatrolButtonContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Confirm"
+
+[node name="PatrolCancelBtn" type="Button" parent="HUD/PatrolPanel/VBox/PatrolButtonContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Cancel"
 
 [node name="StationActionPanel" type="Panel" parent="HUD"]
 visible = false

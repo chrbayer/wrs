@@ -304,21 +304,304 @@ kein Sonderfall nötig, da der Scan alle feindlichen `fleets_in_transit` erfasst
 
 ## Phase 4d — Patrouille: UI
 
-**Ziel:** Spieler kann eine Patrouille mit Wegpunkt-Klick auf der Karte entsenden.
+**Ziel:** Spieler kann eine Patrouille entsenden (cyclic oder einmalig) und geordnet abbrechen.
 
-### Änderungen `main.gd` + `main.tscn`
+---
 
-- Neuer Modus: „Patrouille entsenden" (Button im System-Popup oder separater Modus)
-- Nach Klick auf System: Modus aktivieren, nächster Klick auf Karte = Wegpunkt W
-- Patrouillengröße konfigurieren (wie beim normalen Flottenversand)
-- Patrouille auf der Karte darstellen: z.B. gestrichelter Pfeil A↔W mit „P"-Label
-- Patrouille abbrechen: Button im System-Popup
+### Design-Entscheidungen
+
+**Cyclisch vs. einmalig:**
+Eine Checkbox „Dauerpatrouille" im `patrol_panel` (default: an) steuert das neue Feld
+`fleet.cyclic: bool`. Wenn an: Flotte dreht am Wegpunkt und zu Hause immer wieder um
+(bisheriges Verhalten). Wenn aus: Flotte fliegt A→W→A einmal, landet dann wie eine normale
+Flotte am Heimatstern.
+
+**Abbrechen = geordnete Rückkehr:**
+„Rückkehr anordnen" setzt `fleet.cyclic = false` für alle Patrouillen dieses Sterns.
+Schiffe werden **nicht** sofort gutgeschrieben — die Flotte fliegt ihr aktuelles Bein
+fertig und kommt dann nach Hause. Outbound-Flotten drehen noch am Wegpunkt um (Inbound-Bein
+bleibt, aber dann kein erneutes Outbound mehr). Inbound-Flotten kommen beim nächsten
+Zugende normal an. Der Button zeigt „Rückkehr anordnen" wenn cyclic, „(Rückkehr läuft)"
+wenn bereits non-cyclic.
+
+**Wie erkennt man den Heimatstern einer Patrouille?**
+- Outbound-Bein: `fleet.source_system_id == system.system_id`
+- Inbound-Bein:  `fleet.target_system_id == system.system_id`
+
+**Bomber = besserer Scan, aber langsamer:**
+Keine neue Mechanik nötig — die Sensor-Konstanten gewichten Bomber bereits mit
+`signature = fighter_count + bomber_count × 1.5`, Bomber-Flotten sind durch `BOMBER_SPEED`
+langsamer. Im `patrol_panel` wird ein Info-Label angezeigt, das bei Bomber-Anteil auf den
+Tradeoff hinweist: _„Bomber: größerer Sensorradius, niedrigere Geschwindigkeit"_.
+
+**Einstiegspunkt:** Button „Patrouille" in `action_panel`, sichtbar für eigene Sterne
+mit verfügbaren Schiffen.
+
+**Ablauf entsenden:**
+1. Eigenen Stern anklicken → action_panel
+2. „Patrouille" → `patrol_mode = true`, `patrol_panel` öffnet sich mit Slidern + Checkbox
+3. Schiffzahl einstellen, „Dauerpatrouille"-Checkbox setzen, dann Karte anklicken
+4. Waypoint W gesetzt → Patrouille startet sofort
+
+**Ablauf geordnet abbrechen:**
+1. Heimatstern anklicken → action_panel
+2. „Rückkehr anordnen" → setzt `fleet.cyclic = false` für alle Patrouillen dieses Sterns
+3. Schiffe kommen beim nächsten Heimankommen normal an, kein erneutes Starten
+
+---
+
+### Datenmodell-Erweiterung (`fleet.gd`)
+
+```gdscript
+var cyclic: bool = true   # true = Dauerpatrouille; false = einmalig (A→W→A, dann fertig)
+```
+
+In `to_dict()` / `from_dict()`: `cyclic` bei `is_patrol = true` mitserialisiseren.
+
+**`_requeue_patrol_fleet()` in `main.gd` — Logik für non-cyclic:**
+
+```gdscript
+func _requeue_patrol_fleet(fleet: Fleet) -> void:
+    # ... bestehende Logik zum Bein wechseln ...
+
+    # Non-cyclic inbound-Bein: kein erneutes Starten nach Heimankunft
+    # (wird in _process_turn_end behandelt, nicht hier)
+```
+
+**`_process_turn_end()` — Anpassung für non-cyclic:**
+
+```gdscript
+if fleet.is_patrol:
+    if fleet.outbound or fleet.cyclic:
+        # Bein wechseln und weiter in fleets_in_transit
+        _requeue_patrol_fleet(fleet)
+        remaining_fleets.append(fleet)
+    else:
+        # Non-cyclic, inbound, gerade angekommen → als normale Flotte landen
+        fleet.is_patrol = false
+        # fall-through zur normalen Ankunftsverarbeitung (Schiffe dem Stern gutschreiben)
+    if fleet.is_patrol:
+        continue
+```
+
+---
+
+### Neue State-Variablen (`main.gd`)
+
+```gdscript
+var patrol_mode: bool = false
+var patrol_source_system: StarSystem = null
+```
+
+---
+
+### Neue UI-Elemente (`main.tscn`)
+
+**In `action_panel` VBox — zwei neue Buttons:**
+```
+patrol_btn:        Button  „Patrouille"
+cancel_patrol_btn: Button  „Rückkehr anordnen"  /  „(Rückkehr läuft)"
+```
+
+**Neues `patrol_panel: Panel`** (analog `send_panel`):
+```
+patrol_panel
+└── VBox
+    ├── TitleLabel                  „Patrouille entsenden"
+    ├── InfoLabel                   „Klick auf Karte = Wegpunkt (ESC = Abbruch)"
+    ├── FighterLabel                „Jäger: X"
+    ├── patrol_fighter_slider       HSlider
+    ├── BomberLabel                 „Bomber: X"           (hidden wenn 0)
+    ├── patrol_bomber_slider        HSlider               (hidden wenn 0)
+    ├── bomber_info_label           „Bomber: stärker Scan, langsamer"  (hidden wenn 0)
+    ├── patrol_cyclic_check         CheckBox  „Dauerpatrouille"  (default: on)
+    └── CancelButton                „Abbrechen"
+```
+
+---
+
+### Neue / geänderte Funktionen (`main.gd`)
+
+#### `_get_patrols_from_system(system_id: int) -> Array[Fleet]` — neu
+
+```gdscript
+func _get_patrols_from_system(system_id: int) -> Array[Fleet]:
+    var result: Array[Fleet] = []
+    for f in fleets_in_transit:
+        if not f.is_patrol:
+            continue
+        if f.outbound and f.source_system_id == system_id:
+            result.append(f)
+        elif not f.outbound and f.target_system_id == system_id:
+            result.append(f)
+    return result
+```
+
+#### `_show_action_panel(system)` — erweitern
+
+```gdscript
+patrol_btn.visible = (system.owner_id == current_player
+        and system.fighter_count + system.bomber_count > 0)
+
+var patrols = _get_patrols_from_system(system.system_id)
+cancel_patrol_btn.visible = system.owner_id == current_player and patrols.size() > 0
+var returning = patrols.all(func(f): return not f.cyclic)
+cancel_patrol_btn.text = "(Rückkehr läuft)" if returning else "Rückkehr anordnen"
+cancel_patrol_btn.disabled = returning
+```
+
+#### `_on_patrol_pressed()` — neu
+
+```gdscript
+func _on_patrol_pressed() -> void:
+    patrol_source_system = selected_system
+    patrol_mode = true
+    action_panel.visible = false
+    patrol_fighter_slider.max_value = patrol_source_system.fighter_count
+    patrol_fighter_slider.value = ceili(patrol_source_system.fighter_count / 2.0)
+    patrol_bomber_slider.max_value = patrol_source_system.bomber_count
+    patrol_bomber_slider.value = ceili(patrol_source_system.bomber_count / 2.0)
+    var has_bombers := patrol_source_system.bomber_count > 0
+    patrol_bomber_slider.visible = has_bombers
+    bomber_info_label.visible = has_bombers
+    patrol_cyclic_check.button_pressed = true
+    patrol_panel.visible = true
+    _position_panel_near_system(patrol_panel, patrol_source_system)
+    queue_redraw()
+```
+
+#### `_on_cancel_patrol_pressed()` — neu
+
+```gdscript
+func _on_cancel_patrol_pressed() -> void:
+    var patrols = _get_patrols_from_system(selected_system.system_id)
+    for f in patrols:
+        f.cyclic = false   # kein sofortiger Refund — Schiffe kommen selbst zurück
+    _show_action_panel(selected_system)
+    queue_redraw()
+```
+
+#### `_confirm_patrol(waypoint: Vector2)` — neu
+
+```gdscript
+func _confirm_patrol(waypoint: Vector2) -> void:
+    var fighters := int(patrol_fighter_slider.value)
+    var bombers  := int(patrol_bomber_slider.value)
+    if fighters + bombers == 0:
+        return
+    var dist := patrol_source_system.global_position.distance_to(waypoint)
+
+    var fleet := Fleet.new(current_player, fighters,
+            patrol_source_system.system_id, -1, current_turn, dist, bombers)
+    fleet.is_patrol = true
+    fleet.waypoint  = waypoint
+    fleet.outbound  = true
+    fleet.cyclic    = patrol_cyclic_check.button_pressed
+
+    patrol_source_system.fighter_count -= fighters
+    patrol_source_system.bomber_count  -= bombers
+    fleets_in_transit.append(fleet)
+
+    patrol_mode = false
+    patrol_panel.visible = false
+    patrol_source_system = null
+    queue_redraw()
+```
+
+#### `_unhandled_input()` — Karten-Klick
+
+```gdscript
+if patrol_mode and event is InputEventMouseButton:
+    if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        _confirm_patrol(get_global_mouse_position())
+        get_viewport().set_input_as_handled()
+        return
+```
+
+#### ESC-Behandlung
+
+```gdscript
+if patrol_mode:
+    patrol_mode = false
+    patrol_panel.visible = false
+    patrol_source_system = null
+    queue_redraw()
+    return
+```
+
+---
+
+### Zeichnen (`_draw()` / `_draw_patrol_routes()`) — neu
+
+```gdscript
+func _draw_patrol_routes() -> void:
+    for fleet in fleets_in_transit:
+        if not fleet.is_patrol or fleet.owner_id != current_player:
+            continue
+        var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
+        var home_sys := _find_system_node(home_id)
+        if home_sys == null:
+            continue
+        var a   := home_sys.global_position
+        var w   := fleet.waypoint
+        var col := players[fleet.owner_id].color
+
+        # Gestrichelte Linie A↔W (gedimmt wenn non-cyclic = auf Rückkehr)
+        var alpha := 0.35 if not fleet.cyclic else 0.55
+        _draw_dashed_line(a, w, Color(col.r, col.g, col.b, alpha), 8.0, 6.0, 1.5)
+
+        # Pfeilspitze am Waypoint
+        _draw_arrow_head(w, (w - a).normalized(), Color(col.r, col.g, col.b, alpha + 0.15), 7.0)
+
+        # Label: „P" (cyclic) oder „P→" (non-cyclic = Rückkehr)
+        var label := "P" if fleet.cyclic else "P→"
+        draw_string(get_theme_default_font(), a.lerp(w, 0.5) + Vector2(6, -4),
+                label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+
+# Hilfsfunktionen (neu anlegen falls nicht vorhanden):
+# _draw_dashed_line(from, to, color, dash, gap, width)
+# _draw_arrow_head(tip, dir, color, size)
+```
+
+`_draw_patrol_routes()` in `_draw()` nach `_draw_fleet_arrows()` aufrufen.
+
+---
+
+### Vorschau während Patrol-Modus
+
+In `_draw()`, wenn `patrol_mode == true`:
+```gdscript
+if patrol_mode and patrol_source_system != null:
+    var mouse := get_global_mouse_position()
+    _draw_dashed_line(patrol_source_system.global_position, mouse,
+            Color(1, 1, 1, 0.4), 8.0, 6.0, 1.5)
+```
+
+`_process()` ruft `queue_redraw()` auf während `patrol_mode == true` (Maus-Tracking).
+
+---
+
+### Serialisierung
+
+`fleet.cyclic` wird in `to_dict()` / `from_dict()` mitgenommen (Teil des
+`is_patrol`-Blocks in Phase 4a). Kein separater Aufwand außer dem neuen Feld.
+
+---
 
 ### Testkriterien Phase 4d
 
-- [ ] Wegpunkt per Klick setzen, Patrouille startet
-- [ ] Patrouille auf Karte erkennbar (visuell unterscheidbar von Transitflotte)
-- [ ] Patrouille abbrechbar; Schiffe kehren nach A zurück (oder bleiben in A, je nach Design)
+- [ ] Wegpunkt per Klick setzen, Patrouille startet — Schiffe vom Stern abgezogen
+- [ ] Dauerpatrouille (cyclic): Flotte dreht am Waypoint und zu Hause immer wieder um
+- [ ] Einmalige Patrouille (cyclic aus): Flotte fliegt A→W→A, landet dann am Heimatstern
+- [ ] Gestrichelte Linie A↔W in Spielerfarbe + „P"-Label (cyclic) bzw. „P→" (Rückkehr)
+- [ ] Non-cyclic: Linie gedimmt, kein erneutes Outbound nach Heimankunft
+- [ ] Vorschaulinie folgt Maus während patrol_mode aktiv
+- [ ] ESC bricht patrol_mode ab, Schiffe bleiben am Stern
+- [ ] „Rückkehr anordnen" setzt cyclic = false — Schiffe kommen selbst zurück, kein Sofortrefund
+- [ ] Button zeigt „(Rückkehr läuft)" und ist deaktiviert wenn bereits non-cyclic
+- [ ] Mehrere Patrouillen desselben Sterns möglich und gleichzeitig sichtbar
+- [ ] Bomber-Info-Label erscheint wenn Bomber im Slider; Scan/Geschwindigkeit-Tradeoff
+- [ ] Patrouille wird korrekt gespeichert/geladen inkl. cyclic-Flag
 
 ---
 

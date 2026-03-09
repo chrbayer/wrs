@@ -11,15 +11,17 @@ var target_system_id: int
 var departure_turn: int
 var arrival_turn: int
 
-## Patrol fleet fields (Phase 4a)
-## is_patrol: true for patrol fleets that loop A↔W↔A indefinitely.
+## Patrol fleet fields (Phase 4a/4d)
+## is_patrol: true for patrol fleets that loop A↔W↔A.
 ## waypoint:  free-space Vector2 target point (world coordinates).
 ## outbound:  true = flying toward waypoint; false = flying back to home system.
+## cyclic:    true = loops indefinitely; false = completes current leg pair then lands.
 ## Convention: outbound leg uses source_system_id=home, target_system_id=-1;
 ##             inbound  leg uses source_system_id=-1,    target_system_id=home.
 var is_patrol: bool = false
 var waypoint:  Vector2 = Vector2.ZERO
 var outbound:  bool = true
+var cyclic:    bool = true
 
 ## Legacy constant for backwards compatibility
 const TRAVEL_SPEED: float = 150.0
@@ -107,6 +109,7 @@ func to_dict() -> Dictionary:
 		d["waypoint_x"] = waypoint.x
 		d["waypoint_y"] = waypoint.y
 		d["outbound"] = outbound
+		d["cyclic"] = cyclic
 	return d
 
 
@@ -119,4 +122,5 @@ static func from_dict(d: Dictionary) -> Fleet:
 		f.is_patrol = true
 		f.waypoint = Vector2(d.get("waypoint_x", 0.0), d.get("waypoint_y", 0.0))
 		f.outbound = d.get("outbound", true)
+		f.cyclic = d.get("cyclic", true)
 	return f
