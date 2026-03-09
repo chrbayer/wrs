@@ -11,6 +11,16 @@ var target_system_id: int
 var departure_turn: int
 var arrival_turn: int
 
+## Patrol fleet fields (Phase 4a)
+## is_patrol: true for patrol fleets that loop A↔W↔A indefinitely.
+## waypoint:  free-space Vector2 target point (world coordinates).
+## outbound:  true = flying toward waypoint; false = flying back to home system.
+## Convention: outbound leg uses source_system_id=home, target_system_id=-1;
+##             inbound  leg uses source_system_id=-1,    target_system_id=home.
+var is_patrol: bool = false
+var waypoint:  Vector2 = Vector2.ZERO
+var outbound:  bool = true
+
 ## Legacy constant for backwards compatibility
 const TRAVEL_SPEED: float = 150.0
 
@@ -83,7 +93,7 @@ func get_info_string(current_turn: int) -> String:
 
 
 func to_dict() -> Dictionary:
-	return {
+	var d := {
 		"owner_id": owner_id,
 		"fighter_count": fighter_count,
 		"bomber_count": bomber_count,
@@ -92,6 +102,12 @@ func to_dict() -> Dictionary:
 		"departure_turn": departure_turn,
 		"arrival_turn": arrival_turn,
 	}
+	if is_patrol:
+		d["is_patrol"] = true
+		d["waypoint_x"] = waypoint.x
+		d["waypoint_y"] = waypoint.y
+		d["outbound"] = outbound
+	return d
 
 
 ## Reconstruct a Fleet from a Dictionary (arrival_turn stored directly, no recalculation)
@@ -99,4 +115,8 @@ static func from_dict(d: Dictionary) -> Fleet:
 	var f = Fleet.new(d["owner_id"], d["fighter_count"], d["source_system_id"],
 					  d["target_system_id"], d["departure_turn"], 0.0, d["bomber_count"])
 	f.arrival_turn = d["arrival_turn"]
+	if d.get("is_patrol", false):
+		f.is_patrol = true
+		f.waypoint = Vector2(d.get("waypoint_x", 0.0), d.get("waypoint_y", 0.0))
+		f.outbound = d.get("outbound", true)
 	return f

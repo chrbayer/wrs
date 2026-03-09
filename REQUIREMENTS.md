@@ -364,7 +364,7 @@
 | EF-03 | Star sensor parameters: `SENSOR_BASE_STAR = 50`, `SENSOR_PER_SHIP_STAR = 1.5`, `SENSOR_SIZE_RATIO_STAR = 0.50`, `SENSOR_MAX_RADIUS = 220` | ✅ Phase 1 done |
 | EF-04 | Station sensor parameters: `SENSOR_BASE_STATION = 90`, `SENSOR_PER_SHIP_STATION = 2.5`, `SENSOR_SIZE_RATIO_STATION = 0.65` | ✅ Phase 1 done |
 | EF-05 | A size hint (klein / mittel / groß / massiv) shall be determined when the fleet's closest approach distance is within `sensor_radius × SIZE_RATIO` of the sensor | ✅ Phase 1 done |
-| EF-06 | Patrol sensor parameters (Phase 4c): `SENSOR_BASE_PATROL = 40`, `SENSOR_PER_SHIP_PATROL = 1.2`, `SENSOR_SIZE_RATIO_PATROL = 0.45` | ❌ Phase 4c |
+| EF-06 | Patrol sensor parameters (Phase 4c): `SENSOR_BASE_PATROL = 40`, `SENSOR_PER_SHIP_PATROL = 1.2`, `SENSOR_SIZE_RATIO_PATROL = 0.45` | ✅ Phase 4c done |
 
 ### Blip memory and display
 
@@ -398,9 +398,9 @@
 
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
-| EF-16 | Patrol fleets shall fly an A↔W↔A route continuously until cancelled; waypoint W is a free-space coordinate | ❌ Phase 4a |
-| EF-17 | Own patrol fleets shall contribute a FoW sensor footprint around their current midpoint position | ❌ Phase 4b |
-| EF-18 | Patrol fleets shall act as mobile radar sensors for enemy fleets (Phase 4c parameters) | ❌ Phase 4c |
+| EF-16 | Patrol fleets shall fly an A↔W↔A route continuously until cancelled; waypoint W is a free-space coordinate | ✅ Phase 4a done |
+| EF-17 | Own patrol fleets shall contribute a FoW sensor footprint around their current midpoint position | ✅ Phase 4b done |
+| EF-18 | Patrol fleets shall act as mobile radar sensors for enemy fleets (Phase 4c parameters) | ✅ Phase 4c done |
 | EF-19 | Players shall be able to dispatch and cancel patrol fleets via the map UI | ❌ Phase 4d |
 | EF-20 | An intercept fleet dispatched to a free-space coordinate shall resolve combat against any enemy fleet within `INTERCEPT_RADIUS = 25` during the designated intercept turn; the intercept fleet is always destroyed regardless of outcome | ❌ Phase 5a |
 | EF-21 | Players shall be able to dispatch intercept fleets via the map UI; the estimated intercept turn shall be displayed | ❌ Phase 5b |

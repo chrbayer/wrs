@@ -39,7 +39,7 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		return s
 	var scan_radius: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
 
-	# Build scan positions: owned systems + operative stations
+	# Build scan positions: owned systems + operative stations + own patrol fleets
 	var scan_positions: Array[Vector2] = []
 	for sys in game.systems:
 		if sys.owner_id == player_id:
@@ -47,6 +47,11 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 	for station in game.stations:
 		if station["owner_id"] == player_id and station["operative"]:
 			scan_positions.append(station["position"])
+	for f in game.fleets_in_transit:
+		if f.is_patrol and f.owner_id == player_id:
+			var seg: Dictionary = game._get_fleet_segment(f)
+			if not seg.is_empty():
+				scan_positions.append(seg["start"].lerp(seg["end"], 0.5))
 
 	# Determine which systems are currently visible
 	var visible_ids: Dictionary = {}  # system_id -> true

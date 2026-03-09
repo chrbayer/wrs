@@ -979,11 +979,21 @@ func _update_fog_of_war() -> void:
 				# Trail: dim blip at previous turn's position
 				var total := fleet.arrival_turn - fleet.departure_turn
 				if total > 1 and current_turn - 1 > fleet.departure_turn:
-					var src_pos := _get_entity_position(fleet.source_system_id)
-					var tgt_pos := _get_entity_position(fleet.target_system_id)
+					var trail_src: Vector2
+					var trail_tgt: Vector2
+					if fleet.is_patrol:
+						if fleet.outbound:
+							trail_src = _get_entity_position(fleet.source_system_id)
+							trail_tgt = fleet.waypoint
+						else:
+							trail_src = fleet.waypoint
+							trail_tgt = _get_entity_position(fleet.target_system_id)
+					else:
+						trail_src = _get_entity_position(fleet.source_system_id)
+						trail_tgt = _get_entity_position(fleet.target_system_id)
 					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
 					_fleet_blip_memory["dim_" + key] = {
-						"pos": src_pos.lerp(tgt_pos, p_prev), "turn": current_turn - 1,
+						"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
 						"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
 					}
 		_purge_blip_memory()
@@ -999,13 +1009,18 @@ func _update_fog_of_war() -> void:
 		if system.owner_id == current_player:
 			owned_systems.append(system)
 
-	# Collect scan positions (owned systems + operative stations)
+	# Collect scan positions (owned systems + operative stations + own patrol fleets)
 	var scan_positions: Array[Vector2] = []
 	for sys in owned_systems:
 		scan_positions.append(sys.global_position)
 	for station in stations:
 		if station["owner_id"] == current_player and station["operative"]:
 			scan_positions.append(station["position"])
+	for fleet in fleets_in_transit:
+		if fleet.is_patrol and fleet.owner_id == current_player:
+			var seg = _get_fleet_segment(fleet)
+			if not seg.is_empty():
+				scan_positions.append(seg["start"].lerp(seg["end"], 0.5))
 
 	# Update visibility based on current player
 	for system in systems:
@@ -1104,6 +1119,11 @@ func update_system_memory_for_player(player_id: int) -> void:
 	for station in stations:
 		if station["owner_id"] == player_id and station["operative"]:
 			scan_positions.append(station["position"])
+	for fleet in fleets_in_transit:
+		if fleet.is_patrol and fleet.owner_id == player_id:
+			var seg = _get_fleet_segment(fleet)
+			if not seg.is_empty():
+				scan_positions.append(seg["start"].lerp(seg["end"], 0.5))
 
 	for system in systems:
 		var visible = system.owner_id == player_id
@@ -1141,7 +1161,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 	if not _mp_blip_memory.has(player_id):
 		_mp_blip_memory[player_id] = {}
 
-	# Build sensor sources for this player (stars + operative stations)
+	# Build sensor sources for this player (stars + operative stations + own patrol fleets)
 	var sources: Array = []
 	for sys in systems:
 		if sys.owner_id == player_id:
@@ -1159,6 +1179,16 @@ func update_blip_memory_for_player(player_id: int) -> void:
 				"per_ship": ShipTypes.SENSOR_PER_SHIP_STATION,
 				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STATION,
 			})
+	for fleet in fleets_in_transit:
+		if fleet.is_patrol and fleet.owner_id == player_id:
+			var seg = _get_fleet_segment(fleet)
+			if not seg.is_empty():
+				sources.append({
+					"pos": seg["start"].lerp(seg["end"], 0.5),
+					"base": ShipTypes.SENSOR_BASE_PATROL,
+					"per_ship": ShipTypes.SENSOR_PER_SHIP_PATROL,
+					"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_PATROL,
+				})
 
 	# Scan all enemy transit fleets
 	for fleet in fleets_in_transit:
@@ -3220,6 +3250,11 @@ func _process_turn_end() -> void:
 
 	for fleet in fleets_in_transit:
 		if fleet.has_arrived(current_turn + 1):  # +1 because turn increments after this
+			# Patrol fleets loop back immediately — no combat or attrition at waypoint
+			if fleet.is_patrol:
+				_requeue_patrol_fleet(fleet)
+				remaining_fleets.append(fleet)
+				continue
 			# Apply shield attrition before arrival
 			_apply_shield_attrition(fleet)
 			# Drop fleets reduced to 0 ships by shields
@@ -3509,6 +3544,33 @@ func _reset_shield_activate_endpoint(entity_id: int) -> void:
 	else:
 		if entity_id >= 0 and entity_id < systems.size():
 			systems[entity_id].set_production_mode(StarSystem.ProductionMode.FIGHTERS)
+
+
+## Flip a patrol fleet to its next leg and recalculate arrival_turn.
+## Outbound (A→W): on arrival at waypoint, switch to inbound (W→A).
+## Inbound  (W→A): on arrival at home,    switch to outbound (A→W).
+## departure_turn is set to current_turn so the fleet re-enters transit next turn.
+func _requeue_patrol_fleet(fleet: Fleet) -> void:
+	var home_pos: Vector2
+	var dist: float
+	if fleet.outbound:
+		# Arriving at waypoint → start inbound leg
+		var home_id := fleet.source_system_id
+		home_pos = _get_entity_position(home_id)
+		dist = fleet.waypoint.distance_to(home_pos) if home_pos != Vector2.ZERO else 1.0
+		fleet.source_system_id = -1
+		fleet.target_system_id = home_id
+		fleet.outbound = false
+	else:
+		# Arriving at home → start outbound leg
+		var home_id := fleet.target_system_id
+		home_pos = _get_entity_position(home_id)
+		dist = home_pos.distance_to(fleet.waypoint) if home_pos != Vector2.ZERO else 1.0
+		fleet.source_system_id = home_id
+		fleet.target_system_id = -1
+		fleet.outbound = true
+	fleet.departure_turn = current_turn
+	fleet.arrival_turn = fleet.departure_turn + fleet.get_travel_time(dist)
 
 
 ## Apply shield attrition to a fleet that is about to arrive.
@@ -5845,6 +5907,9 @@ func _on_restart_pressed() -> void:
 # ── FUT-05: Radar-Blip helpers ──────────────────────────────────────────────────
 
 func _fleet_key(fleet: Fleet) -> String:
+	if fleet.is_patrol:
+		return "%d_patrol_%d_%d_%d" % [fleet.owner_id,
+				int(fleet.waypoint.x), int(fleet.waypoint.y), fleet.departure_turn]
 	return "%d_%d_%d_%d" % [fleet.owner_id, fleet.source_system_id,
 							fleet.target_system_id, fleet.departure_turn]
 
@@ -5868,17 +5933,29 @@ func _closest_point_on_segment(p: Vector2, a: Vector2, b: Vector2) -> Vector2:
 ## Returns {start, end} world positions for fleet's movement segment this turn.
 ## Returns empty dict if source or target position is unknown.
 func _get_fleet_segment(fleet: Fleet) -> Dictionary:
-	var src_pos := _get_entity_position(fleet.source_system_id)
-	var tgt_pos := _get_entity_position(fleet.target_system_id)
-	if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
-		return {}
+	var src_pos: Vector2
+	var tgt_pos: Vector2
+	if fleet.is_patrol:
+		if fleet.outbound:
+			src_pos = _get_entity_position(fleet.source_system_id)
+			tgt_pos = fleet.waypoint
+		else:
+			src_pos = fleet.waypoint
+			tgt_pos = _get_entity_position(fleet.target_system_id)
+		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
+			return {}
+	else:
+		src_pos = _get_entity_position(fleet.source_system_id)
+		tgt_pos = _get_entity_position(fleet.target_system_id)
+		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
+			return {}
 	var total := float(fleet.arrival_turn - fleet.departure_turn)
 	var p_end   := clampf(float(current_turn     - fleet.departure_turn) / total, 0.0, 1.0) if total > 0 else 1.0
 	var p_start := clampf(float(current_turn - 1 - fleet.departure_turn) / total, 0.0, 1.0) if total > 0 else 0.0
 	return {"start": src_pos.lerp(tgt_pos, p_start), "end": src_pos.lerp(tgt_pos, p_end)}
 
 
-## Returns list of sensor source dicts for current player (stars + operative stations).
+## Returns list of sensor source dicts for current player (stars + operative stations + own patrol fleets).
 func _get_sensor_sources() -> Array:
 	var sources: Array = []
 	for sys in systems:
@@ -5897,6 +5974,16 @@ func _get_sensor_sources() -> Array:
 				"per_ship": ShipTypes.SENSOR_PER_SHIP_STATION,
 				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STATION,
 			})
+	for fleet in fleets_in_transit:
+		if fleet.is_patrol and fleet.owner_id == current_player:
+			var seg = _get_fleet_segment(fleet)
+			if not seg.is_empty():
+				sources.append({
+					"pos": seg["start"].lerp(seg["end"], 0.5),
+					"base": ShipTypes.SENSOR_BASE_PATROL,
+					"per_ship": ShipTypes.SENSOR_PER_SHIP_PATROL,
+					"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_PATROL,
+				})
 	return sources
 
 
@@ -6165,10 +6252,20 @@ func _apply_network_state(state: Dictionary) -> void:
 				# Trail: dim blip at previous turn's position (if fleet was already in transit last turn)
 				var total := fleet.arrival_turn - fleet.departure_turn
 				if total > 1 and current_turn - 1 > fleet.departure_turn:
-					var src_pos := _get_entity_position(fleet.source_system_id)
-					var tgt_pos := _get_entity_position(fleet.target_system_id)
+					var trail_src: Vector2
+					var trail_tgt: Vector2
+					if fleet.is_patrol:
+						if fleet.outbound:
+							trail_src = _get_entity_position(fleet.source_system_id)
+							trail_tgt = fleet.waypoint
+						else:
+							trail_src = fleet.waypoint
+							trail_tgt = _get_entity_position(fleet.target_system_id)
+					else:
+						trail_src = _get_entity_position(fleet.source_system_id)
+						trail_tgt = _get_entity_position(fleet.target_system_id)
 					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
-					var dim_pos := src_pos.lerp(tgt_pos, p_prev)
+					var dim_pos := trail_src.lerp(trail_tgt, p_prev)
 					_fleet_blip_memory["dim_" + key] = {
 						"pos": dim_pos, "turn": current_turn - 1,
 						"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,

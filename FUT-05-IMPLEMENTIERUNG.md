@@ -12,9 +12,9 @@
 | 1 | Stationäre Radar-Blips (SP/Hotseat) | main.gd |
 | 2 | Save/Load für Blip-Memory | main.gd, local_backend.gd |
 | 3 | Multiplayer-Blips | game_state_serializer.gd, game_session.gd |
-| 4a | Patrouille: Datenmodell + Routing | fleet.gd, game_session.gd |
-| 4b | Patrouille: FoW-Sichtfeld | main.gd |
-| 4c | Patrouille: Radar-Sensor | main.gd |
+| 4a | Patrouille: Datenmodell + Routing | fleet.gd, game_session.gd | ✅ |
+| 4b | Patrouille: FoW-Sichtfeld | main.gd | ✅ |
+| 4c | Patrouille: Radar-Sensor | main.gd | ✅ |
 | 4d | Patrouille: UI | main.gd, main.tscn |
 | 5a | Abfangen: Datenmodell + Kollision | fleet.gd, game_session.gd |
 | 5b | Abfangen: UI | main.gd, main.tscn |
@@ -246,22 +246,24 @@ Bei Ankunft in A (inbound, `outbound == false` nach Umschalten):
 
 ---
 
-## Phase 4b — Patrouille: FoW-Sichtfeld
+## Phase 4b — Patrouille: FoW-Sichtfeld ✅ Implementiert
 
 **Ziel:** Patrouille deckt Systeme im dunklen Raum auf (FoW-Sichtfeld um aktuelle Position).
 
 ### Änderungen `main.gd`
 
-In `_update_fog_of_war()`: eigene Patrouillen zu `scan_positions` hinzufügen.
-Position = Mitte des zurückgelegten Segments (konsistent mit Radar-Sweep):
+In `_update_fog_of_war()`, `update_system_memory_for_player()`: eigene Patrouillen zu
+`scan_positions` hinzufügen. Position = Mitte des zurückgelegten Segments:
 
 ```gdscript
 for fleet in fleets_in_transit:
-    if fleet.owner_id == current_player and fleet.is_patrol:
+    if fleet.is_patrol and fleet.owner_id == current_player:
         var seg = _get_fleet_segment(fleet)
         if not seg.is_empty():
             scan_positions.append(seg["start"].lerp(seg["end"], 0.5))
 ```
+
+Gleiches Muster in `game_state_serializer.gd` `serialize_for_player()` für MP FoW-Filter.
 
 ### Testkriterien Phase 4b
 
@@ -271,26 +273,26 @@ for fleet in fleets_in_transit:
 
 ---
 
-## Phase 4c — Patrouille: Radar-Sensor
+## Phase 4c — Patrouille: Radar-Sensor ✅ Implementiert
 
 **Ziel:** Patrouille detektiert feindliche Flotten in ihrem Sensorbereich.
 
 ### Änderungen `ship_types.gd`
 
+Bereits vorhanden (eingetragen bei Phase 1):
 ```gdscript
-const SENSOR_BASE_PATROL:      float = 40.0
-const SENSOR_PER_SHIP_PATROL:  float = 1.2
+const SENSOR_BASE_PATROL:       float = 40.0
+const SENSOR_PER_SHIP_PATROL:   float = 1.2
 const SENSOR_SIZE_RATIO_PATROL: float = 0.45
 ```
 
 ### Änderungen `main.gd`
 
-In `_get_sensor_sources()`: Patrol-Zweig ergänzen (bereits im Konzept beschrieben).
-
-In `_fleet_key()`: `is_patrol`-Check bereits aus Phase 4a vorhanden.
+In `_get_sensor_sources()` und `update_blip_memory_for_player()`: Patrol-Zweig ergänzt.
+Position = Segment-Mittelpunkt (konsistent mit Phase 4b scan_positions).
 
 Feindliche Patrouillen werden wie normale Transitflotten als Blips detektiert —
-kein Sonderfall nötig, da der Scan alle feindlichen Flotten erfasst.
+kein Sonderfall nötig, da der Scan alle feindlichen `fleets_in_transit` erfasst.
 
 ### Testkriterien Phase 4c
 
