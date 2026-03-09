@@ -105,6 +105,8 @@ Blip-Eintrag Tooltip-Text aus `size_hint` ableiten (klein/mittel/groß/massiv od
 - [x] Zwei aufeinanderfolgende Runden im Sensorbereich → gedimmter Blip (Vorrunde) + pulsierender Blip (aktuelle Runde)
 - [x] Station detektiert Flotte, die Stern nicht erkennen würde
 - [x] FoW-Off → alle Feindflotten als Blips ohne Radius-Check
+- [x] FoW-Off, Mehrrunden-Transit → aktiver Blip an aktueller Position + dim Blip (Trail) an Vorrundenposition
+- [x] FoW-Off, Flotte kommt an → dim Blip an letzter Transitposition bleibt eine Runde, danach nichts
 - [x] Nach 2 Runden ohne Detektion: Memory-Eintrag bereinigt, kein Blip mehr
 - [x] Tooltip zeigt korrekte Größenkategorie
 - [x] Besitzerfarbe korrekt: Blip in Farbe des Flottenbesitzers, nicht in eigener Spielerfarbe
@@ -201,7 +203,8 @@ Im MP-Pfad ist `fleet_blip_memory` jetzt in der Server-State enthalten → wird 
 - [x] Multiplayer: Blip erscheint auf Client wenn Feindflotte Sensorbereich passiert
 - [x] Vorrundenblip (gedimmte Spielerfarbe) korrekt übertragen
 - [x] Client kennt weder Quelle noch Ziel der detektierten Flotte
-- [x] FoW-Off in MP: kein Blip-Memory nötig (alle Flottenpfeile sichtbar, `fleet_blip_memory` leer)
+- [x] FoW-Off in MP: aktive Blips werden client-seitig aus `fleets_in_transit` generiert; Trail-Dim und Arrival-Dim gelten identisch wie in SP/Hotseat (EF-11a/EF-11b)
+- [x] FoW-Off in MP: Server schreibt Arrival-Dim-Blip in `fleet_blip_memory` für Flotten, die in der nächsten Runde ankommen; `game_session` bereinigt Blip-Memory nach jedem Turn-Advance
 - [x] Reconnect: Spieler erhält aktuellen Blip-Stand sofort
 
 ---

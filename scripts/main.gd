@@ -212,6 +212,8 @@ var _fleet_blip_memory: Dictionary = {}
 # Server-side multi-player blip memory (FUT-05 Phase 3): player_id → {fleet_key → entry}
 var _mp_blip_memory: Dictionary = {}
 var _blip_tooltip_active: bool = false
+var _blip_draw_happened: bool = true  # True until first apply; reset after each apply, set by _draw()
+
 
 # Save / Load system (FUT-01)
 const SAVE_SLOTS: Array[String] = ["autosave", "slot_1", "slot_2", "slot_3", "slot_4", "slot_5"]
@@ -507,6 +509,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
+	_blip_draw_happened = true  # At least one draw occurred since last apply
 	# Draw cached visibility overlay texture
 	if visibility_texture and not transition_screen.visible and not setup_screen.visible and not game_over_screen.visible:
 		draw_texture(visibility_texture, Vector2.ZERO)
@@ -959,15 +962,30 @@ func _update_fog_of_war() -> void:
 				"battery_count": system.battery_count,
 				"has_batteries": system.battery_count > 0,
 			}
-		# FoW-Off: blips for all enemy fleets at current position, no size info
+		# FoW-Off: blips for all enemy fleets with size hint
 		for fleet in fleets_in_transit:
 			if fleet.owner_id == current_player:
 				continue
+			if fleet.arrival_turn == current_turn:
+				continue  # Arriving this turn: let previous-turn entry age to dim naturally
 			var seg = _get_fleet_segment(fleet)
 			if not seg.is_empty():
-				_fleet_blip_memory[_fleet_key(fleet)] = {
-					"pos": seg["end"], "turn": current_turn, "size_hint": "", "owner_id": fleet.owner_id
+				var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+				var key := _fleet_key(fleet)
+				_fleet_blip_memory[key] = {
+					"pos": seg["end"], "turn": current_turn,
+					"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
 				}
+				# Trail: dim blip at previous turn's position
+				var total := fleet.arrival_turn - fleet.departure_turn
+				if total > 1 and current_turn - 1 > fleet.departure_turn:
+					var src_pos := _get_entity_position(fleet.source_system_id)
+					var tgt_pos := _get_entity_position(fleet.target_system_id)
+					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
+					_fleet_blip_memory["dim_" + key] = {
+						"pos": src_pos.lerp(tgt_pos, p_prev), "turn": current_turn - 1,
+						"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+					}
 		_purge_blip_memory()
 		return
 
@@ -1981,13 +1999,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			var blip_text := ""
 			for key in _fleet_blip_memory:
 				var entry = _fleet_blip_memory[key]
+				if entry.get("owner_id", -1) == current_player:
+					continue  # Own-fleet blips are not drawn, so no tooltip either
 				if mouse_pos.distance_to(entry["pos"]) <= ShipTypes.FLEET_BLIP_RADIUS + 8.0:
 					match entry.get("size_hint", ""):
-						"klein":  blip_text = "Kleiner Verband detektiert"
-						"mittel": blip_text = "Mittleres Geschwader detektiert"
-						"groß":   blip_text = "Großer Verband detektiert"
-						"massiv": blip_text = "Massive Flotte detektiert"
-						_:        blip_text = "Unbekannte Flotte detektiert"
+						"klein":  blip_text = "Small squadron detected"
+						"mittel": blip_text = "Medium fleet detected"
+						"groß":   blip_text = "Large fleet detected"
+						"massiv": blip_text = "Massive fleet detected"
+						_:        blip_text = "Unknown fleet detected"
 					break
 			if blip_text != "":
 				system_info_label.text = blip_text
@@ -3225,6 +3245,72 @@ func _process_turn_end() -> void:
 				arriving_fleets[target_id].append(fleet)
 		else:
 			remaining_fleets.append(fleet)
+
+	# Arrival blips (EF-16): write a dim blip for every fleet that arrives this turn so
+	# the opponent sees a trail even if the client joined/reconnected after the last transit turn.
+	# For 1-step flights the fleet was never visible in transit → use midpoint as position.
+	# For multi-step flights use the last in-transit position (one step before arrival).
+	# turn = current_turn (before increment) → next turn it appears as dim, purged the turn after.
+	# Server mode: write to _fleet_blip_memory (FoW-Off path) AND _mp_blip_memory (FoW-On path).
+	for fleet in fleets_in_transit:
+		# Write dim blip only for fleets arriving EXACTLY next turn (not for already-arrived
+		# fleets still lingering in fleets_in_transit before the resolution loop runs).
+		if fleet.arrival_turn != current_turn + 1:
+			continue
+		var src_pos := _get_entity_position(fleet.source_system_id)
+		var tgt_pos := _get_entity_position(fleet.target_system_id)
+		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
+			continue
+		var key := _fleet_key(fleet)
+		var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+		# Position: last in-transit position — where the opponent last saw this fleet.
+		# For 1-step flights (never visible in transit) use the midpoint.
+		var total := fleet.arrival_turn - fleet.departure_turn
+		var blip_pos: Vector2
+		if total <= 1:
+			blip_pos = src_pos.lerp(tgt_pos, 0.5)
+		else:
+			var p := clampf(float(current_turn - fleet.departure_turn) / float(total), 0.0, 1.0)
+			blip_pos = src_pos.lerp(tgt_pos, p)
+		if server_mode:
+			# Server mode: game_fow_enabled may not match the session's _fow_enabled flag,
+			# so write to both dicts — the serializer picks the right one per player.
+			# _fleet_blip_memory  → used by serialize() for the FoW-Off path
+			# _mp_blip_memory[id] → used by serialize_for_player() for the FoW-On path
+			_fleet_blip_memory[key] = {
+				"pos": blip_pos, "turn": current_turn,
+				"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+			}
+			for p in players:
+				if p.id == fleet.owner_id or p.is_eliminated:
+					continue
+				if not _mp_blip_memory.has(p.id):
+					_mp_blip_memory[p.id] = {}
+				_mp_blip_memory[p.id][key] = {
+					"pos": blip_pos, "turn": current_turn,
+					"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+				}
+		elif not game_fow_enabled:
+			# FoW-Off, SP/Hotseat: the active blip from the previous turn already stays in
+			# _fleet_blip_memory as a dim blip (not purged until current_turn - 1 passes).
+			# Only force-write for 1-step fleets that were never visible in transit.
+			if total <= 1:
+				_fleet_blip_memory[key] = {
+					"pos": blip_pos, "turn": current_turn,
+					"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+				}
+		else:
+			# FoW-On, SP/Hotseat: for 1-step flights always add a dim blip (never visible
+			# in transit). For multi-step, only update if previously detected (don't reveal
+			# fleets that were outside sensor range the whole time).
+			if total <= 1:
+				var hint: String = _fleet_blip_memory.get(key, {}).get("size_hint", "")
+				_fleet_blip_memory[key] = {
+					"pos": blip_pos, "turn": current_turn,
+					"size_hint": hint, "owner_id": fleet.owner_id,
+				}
+			# multi-step FoW-On: existing detection entry in _fleet_blip_memory already
+			# acts as dim blip (turn stays at last-detected-turn, survives purge for 1 turn)
 
 	fleets_in_transit = remaining_fleets
 
@@ -5181,18 +5267,24 @@ func _draw_fleet_arrows() -> void:
 
 
 func _draw_fleet_blips() -> void:
-	for key in _fleet_blip_memory:
-		var entry = _fleet_blip_memory[key]
-		var owner_id: int = entry.get("owner_id", -1)
-		var base_color: Color = players[owner_id].color if players.has(owner_id) else Color(1, 1, 1)
-		if entry["turn"] == current_turn:
-			# Pulsing: alpha oscillates between 0.5 and 1.0
-			var pulse: float = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006)
-			var blip_color := Color(base_color.r, base_color.g, base_color.b, pulse)
-			draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS, blip_color)
-		elif entry["turn"] == current_turn - 1:
-			var blip_color := Color(base_color.r, base_color.g, base_color.b, 0.45)
-			draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS * 0.8, blip_color)
+	var pulse: float = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006)
+	# Two-pass draw: dim (previous-turn) first, active (current-turn) on top.
+	# This ensures an active blip always wins over a dim blip at the same position.
+	for pass_turn in [current_turn - 1, current_turn]:
+		for key in _fleet_blip_memory:
+			var entry = _fleet_blip_memory[key]
+			if entry["turn"] != pass_turn:
+				continue
+			var owner_id: int = entry.get("owner_id", -1)
+			if owner_id == current_player:
+				continue  # Never show blips for own fleets (stale hotseat entries)
+			var base_color: Color = players[owner_id].color if owner_id >= 0 and owner_id < players.size() else Color(1, 1, 1)
+			if pass_turn == current_turn:
+				draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS,
+							Color(base_color.r, base_color.g, base_color.b, pulse))
+			else:
+				draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS * 0.8,
+							Color(base_color.r, base_color.g, base_color.b, 0.45))
 
 
 ## Find a label position near a point, offset perpendicular to the arrow.
@@ -5940,6 +6032,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 
 	current_player = player_id
 	current_turn = state["turn"]
+	game_fow_enabled = state.get("fow_enabled", true)
 	game_started = true
 	game_ended = false
 
@@ -6029,11 +6122,80 @@ func _apply_network_state(state: Dictionary) -> void:
 		_server_dominance = float(state["dominance"])
 
 	current_turn = state["turn"]
+	if state.has("fow_enabled"):
+		game_fow_enabled = state["fow_enabled"]
 
-	# Fleet blip memory (FUT-05 Phase 2): restore from save; discard entries older than prev turn.
-	# In multiplayer, the server does not send fleet_blip_memory yet (Phase 3), so this is a no-op.
+	# Fleet blip memory (FUT-05 Phase 2/3): restore from save or from server-computed blips.
+	# If two server states arrive in the same Godot frame (before _draw() fires), rescue
+	# any dim blips from the first state so they survive into the second state's render.
+	var _rescued_dim_blips: Dictionary = {}
+	if not server_mode and not _blip_draw_happened and not game_fow_enabled:
+		for key in _fleet_blip_memory:
+			var entry = _fleet_blip_memory[key]
+			if entry["turn"] != current_turn - 1:
+				continue  # Not a dim blip in the current (unrendered) state
+			if entry.get("owner_id", -1) == current_player:
+				continue
+			_rescued_dim_blips[key] = entry
+	if not server_mode:
+		_blip_draw_happened = false
+
+	# Save previous blip state first — used below to create dim trail for FoW-Off arrivals.
+	var _prev_blip_memory: Dictionary = _fleet_blip_memory.duplicate()
+	var _raw_server_blips: Dictionary = state.get("fleet_blip_memory", {})
 	_fleet_blip_memory = GameStateSerializer.restore_fleet_blip_memory(
-		state.get("fleet_blip_memory", {}), current_turn - 1)
+		_raw_server_blips, current_turn - 1)
+
+	# FoW-Off in MP: add a current-turn active blip for every in-transit enemy fleet.
+	# Skip fleets that arrive THIS turn: let their previous-turn active entry age to dim.
+	if not game_fow_enabled:
+		for fleet in fleets_in_transit:
+			if fleet.owner_id == current_player:
+				continue
+			if fleet.arrival_turn == current_turn:
+				continue
+			var seg = _get_fleet_segment(fleet)
+			if not seg.is_empty():
+				var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+				var key := _fleet_key(fleet)
+				_fleet_blip_memory[key] = {
+					"pos": seg["end"], "turn": current_turn,
+					"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+				}
+				# Trail: dim blip at previous turn's position (if fleet was already in transit last turn)
+				var total := fleet.arrival_turn - fleet.departure_turn
+				if total > 1 and current_turn - 1 > fleet.departure_turn:
+					var src_pos := _get_entity_position(fleet.source_system_id)
+					var tgt_pos := _get_entity_position(fleet.target_system_id)
+					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
+					var dim_pos := src_pos.lerp(tgt_pos, p_prev)
+					_fleet_blip_memory["dim_" + key] = {
+						"pos": dim_pos, "turn": current_turn - 1,
+						"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+					}
+
+	# FoW-Off in MP: promote previous-turn active blip to dim for any fleet that is no
+	# longer in transit (arrived). Runs after the active loop so _fleet_blip_memory.has(key)
+	# correctly skips in-transit fleets — their key was just written by the active loop.
+	if not game_fow_enabled:
+		for key in _prev_blip_memory:
+			var entry = _prev_blip_memory[key]
+			if entry["turn"] != current_turn - 1:
+				continue  # Too old — don't promote
+			if _fleet_blip_memory.has(key):
+				continue  # Active loop or server already wrote an entry for this key
+			if entry.get("owner_id", -1) == current_player:
+				continue  # Never show own-fleet blips
+			_fleet_blip_memory[key] = entry  # dim entry (turn = current_turn - 1)
+
+	# Inject rescued dim blips (from a skipped frame) if nothing else provided them.
+	if not game_fow_enabled:
+		for key in _rescued_dim_blips:
+			if _fleet_blip_memory.has(key):
+				continue
+			var rescued = _rescued_dim_blips[key].duplicate()
+			rescued["turn"] = current_turn - 1
+			_fleet_blip_memory[key] = rescued
 
 	# FoW visual state is already applied per-system above from server flags.
 	# _update_fog_of_war() is only for the local single-player path.

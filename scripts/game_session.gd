@@ -481,6 +481,11 @@ func _resolve_turn() -> void:
 	# 4. Process the turn (production, rebellion, fleet movement, combat)
 	_game._process_turn_end()
 	_game.current_turn += 1
+	# Purge stale blip entries now that current_turn advanced.
+	# _fleet_blip_memory (FoW-Off) and _mp_blip_memory (FoW-On per-player) both
+	# use turn < current_turn - 1 as the purge threshold, so entries written by
+	# _process_turn_end() survive exactly one turn before being dropped.
+	_game._purge_blip_memory()
 	# Mark any newly eliminated players (no systems, fleets, or stations).
 	# is_eliminated is included in the state snapshot sent to clients.
 	for _pid in range(_game.players.size()):

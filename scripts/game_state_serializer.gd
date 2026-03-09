@@ -34,7 +34,9 @@ static func serialize(game: Node) -> Dictionary:
 ## When fow_enabled = false the full unfiltered state is returned (all players see everything).
 static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool = true) -> Dictionary:
 	if not fow_enabled:
-		return serialize(game)
+		var s := serialize(game)
+		s["fow_enabled"] = false
+		return s
 	var scan_radius: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
 
 	# Build scan positions: owned systems + operative stations
@@ -145,6 +147,7 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		"current_player": game.current_player,
 		"next_station_id": game.next_station_id,
 		"for_player": player_id,
+		"fow_enabled": true,
 		"dominance": game._get_player_dominance(player_id),
 		"players": players_out,
 		"systems": systems_out,

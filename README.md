@@ -10,7 +10,7 @@ Ein rundenbasiertes Strategiespiel, entwickelt mit [Godot 4.6](https://godotengi
 - **Fighter** sind schnelle Kampfschiffe, deren Moral bei langen Reisen sinkt.
 - **Bomber** sind langsamer, treffen dafür härter, widerstehen Schilden und beschädigen die feindliche Produktion.
 - **Kampf**: Verteidiger erhalten einen Bonus (1,5×). Batterien feuern vor dem Schiffskampf. Große Flotten werden in Wellen aufgeteilt.
-- **Fog of War**: Nur Systeme in Reichweite eigener Sterne/Stationen sind sichtbar. Zuvor gesehene Systeme bleiben ausgegraut in Erinnerung.
+- **Fog of War**: Nur Systeme in Reichweite eigener Sterne/Stationen sind sichtbar. Zuvor gesehene Systeme bleiben ausgegraut in Erinnerung. Feindliche Transitflotten, die den Sensorradius eigener Systeme passieren, erscheinen als **Radar-Blips** (pulsierend = aktuell, gedimmt = Vorrunde).
 
 ## Features
 
@@ -26,7 +26,7 @@ Ein rundenbasiertes Strategiespiel, entwickelt mit [Godot 4.6](https://godotengi
 - Graduierte Stations-Sichtbarkeit: Waffensignatur skaliert mit Garnisonsgröße
 - **Rebellionsmechanik** als Anti-Snowball: Rebellensysteme produzieren aktiv Fighter (sinkende Rate, Untergrenze 1), Rückeroberung kostet -2 Produktion (statt normal -1)
 - Fighter-Moral bei Fernangriffen
-- Fog of War mit Erinnerungssystem und Kampf-Intel
+- Fog of War mit Erinnerungssystem, Kampf-Intel und Radar-Blips für feindliche Transitflotten
 - Kampfberichte mit Systemhervorhebung
 - Flottenentsendung mit Reisezeitanzeige (farbcodierte Pfeile)
 - Schildkreuzungs-Vorschau im Flottenentsende-Dialog

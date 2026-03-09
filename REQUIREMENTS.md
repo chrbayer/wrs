@@ -375,6 +375,8 @@
 | EF-09 | Previous-turn blips shall be drawn in the owner's player color at alpha 0.45 and radius `FLEET_BLIP_RADIUS × 0.8` (position is the last known detection point, not updated) | ✅ Phase 1 done |
 | EF-10 | Hovering over a blip shall show a tooltip with the detected size category, or "unbekannte Flotte" if no size hint is available | ✅ Phase 1 done |
 | EF-11 | When FoW is disabled, all enemy transit fleets shall appear as blips at their current end-of-segment position, without sensor radius check | ✅ Phase 1 done |
+| EF-11a | When FoW is disabled, a fleet in transit for more than one turn shall also produce a dim blip (alpha 0.45, radius × 0.8) at its previous turn's interpolated position, creating a one-turn trail | ✅ Done |
+| EF-11b | When FoW is disabled, a fleet that arrives at its destination shall leave a dim blip at its last transit position for one turn, then vanish completely | ✅ Done |
 | EF-12 | In hotseat mode, blip detection shall be evaluated independently per active player (same rules as single-player) | ✅ Phase 1 done |
 
 ### Save / Load (Phase 2)
@@ -389,6 +391,8 @@
 |-------|-----------------------------------------------------------------------------|--------|
 | EF-14 | In multiplayer, the server shall compute radar blip detection per player after each turn and transmit only detected positions, size hints, and owner_id — no source/target system info | ✅ Phase 3 done |
 | EF-15 | The client shall populate `_fleet_blip_memory` from the server's blip data in `_apply_network_state()` | ✅ Phase 3 done |
+| EF-15a | In FoW-Off MP, the client shall generate active blips client-side from `fleets_in_transit`; the server writes arrival dim blips into `fleet_blip_memory` for fleets arriving next turn | ✅ Done |
+| EF-15b | EF-11a and EF-11b (trail and arrival dim blips) shall apply identically in SP, Hotseat, and MP FoW-Off | ✅ Done |
 
 ### Patrol (Phase 4) and Interception (Phase 5)
 
