@@ -650,7 +650,7 @@
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
-| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | ✅ Phase 1–4d done |
+| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | ✅ Phase 1–5b done |
 | FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition). See `FUT-06-KONZEPT.md` and GS-01–GS-11 | ✅ Done |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |

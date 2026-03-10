@@ -200,6 +200,8 @@ var pending_combat_reports: Dictionary = {}
 var current_report_index: int = 0
 var combat_report_system: StarSystem = null
 var combat_report_position: Vector2 = Vector2.ZERO
+# Intercept markers that persist until their associated combat report is dismissed
+var _pending_intercept_markers: Array = []  # [{pos, owner_id}]
 
 # Destroyed station tombstones for loss reports (station_id -> {name, position})
 var destroyed_stations: Dictionary = {}
@@ -900,6 +902,7 @@ func _start_game(player_configs: Array = []) -> void:
 	players.clear()
 	system_memory.clear()
 	pending_combat_reports.clear()
+	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
 	shield_activations.clear()
@@ -2262,9 +2265,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				var ships := "%d F" % hit.fighter_count
 				if hit.bomber_count > 0:
 					ships += " + %d B" % hit.bomber_count
-				var mode := "continuous" if hit.cyclic else "ordered home"
+				var mode := "continuous" if hit.cyclic else "finishing route"
 				var hint := " — double-click to order return" if hit.cyclic else ""
-				system_info_label.text = "Patrol [%s] — %s — %s%s" % [ships, leg, mode, hint]
+				var home_pos_h := _get_entity_position(hit.source_system_id if hit.outbound else hit.target_system_id)
+				var turns_home_h := hit.get_turns_remaining(current_turn)
+				if hit.outbound and home_pos_h != Vector2.ZERO:
+					var dist_wp_home_h := hit.waypoint.distance_to(home_pos_h)
+					turns_home_h += Fleet.calculate_travel_time(dist_wp_home_h, hit.fighter_count, hit.bomber_count)
+				system_info_label.text = "Patrol [%s] — %s — %s — home in %d%s" % [ships, leg, mode, turns_home_h, hint]
 			queue_redraw()
 
 	# Order arrow hover detection + blip tooltip
@@ -2463,9 +2471,14 @@ func _show_patrol_selection_info() -> void:
 	if fleet.bomber_count > 0:
 		ships += ", %d bombers" % fleet.bomber_count
 	var turns := fleet.get_turns_remaining(current_turn)
-	var mode := "continuous" if fleet.cyclic else "ordered home"
+	var mode := "continuous" if fleet.cyclic else "finishing route"
 	var hint := "  (double-click to order return)" if fleet.cyclic else ""
-	system_info_label.text = "Patrol selected [%s] — %s — %d turns remaining — %s%s" % [ships, leg, turns, mode, hint]
+	var home_pos_s := _get_entity_position(fleet.source_system_id if fleet.outbound else fleet.target_system_id)
+	var turns_home_s := turns
+	if fleet.outbound and home_pos_s != Vector2.ZERO:
+		var dist_wp_home_s := fleet.waypoint.distance_to(home_pos_s)
+		turns_home_s += Fleet.calculate_travel_time(dist_wp_home_s, fleet.fighter_count, fleet.bomber_count)
+	system_info_label.text = "Patrol selected [%s] — %s — %d turns remaining — %s — home in %d%s" % [ships, leg, turns, mode, turns_home_s, hint]
 
 
 ## Called when the "Patrol" button in the action panel is pressed.
@@ -2527,7 +2540,7 @@ func _open_patrol_panel(waypoint: Vector2) -> void:
 	var panel_size = patrol_panel.size
 	if panel_size == Vector2.ZERO:
 		panel_size = patrol_panel.custom_minimum_size
-	var max_total: int = sys.fighter_count + sys.bomber_count
+	var max_total: int = mini(sys.fighter_count + sys.bomber_count, ShipTypes.MAX_FLEET_SIZE)
 	var max_sensor_r := minf(ShipTypes.SENSOR_MAX_RADIUS,
 							 ShipTypes.SENSOR_BASE_PATROL + max_total * ShipTypes.SENSOR_PER_SHIP_PATROL)
 	var margin := 20.0
@@ -2766,6 +2779,7 @@ func _draw_patrol_routes_on(c: Node2D) -> void:
 		_draw_dashed_line_on(c, home_pos, wp, line_color, DASH_LEN, GAP_LEN, LINE_W)
 
 		# ── Waypoint marker ────────────────────────────────────────────────
+		# Cyclic = filled circle (●), one-shot = ring (◎, outer + inner cutout)
 		var wp_fill_alpha := 0.85 if fleet.cyclic else 0.5
 		if is_hovered:
 			wp_fill_alpha = 1.0
@@ -2773,12 +2787,9 @@ func _draw_patrol_routes_on(c: Node2D) -> void:
 		var wp_rim   := Color(1.0, 1.0, 1.0, 0.9 if is_hovered else 0.6)
 		c.draw_circle(wp, PATROL_WP_RADIUS + 2.0, wp_rim)
 		c.draw_circle(wp, PATROL_WP_RADIUS, wp_fill)
-		var wp_label := "P" if fleet.cyclic else "R"
-		var font := ThemeDB.fallback_font
-		var font_size := 13
-		var text_size := font.get_string_size(wp_label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		c.draw_string(font, wp - text_size * 0.5 + Vector2(0, text_size.y * 0.3),
-					  wp_label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 1, 1, 1.0))
+		if not fleet.cyclic:
+			# Hollow centre for one-shot: cut out with background color approximation
+			c.draw_circle(wp, PATROL_WP_RADIUS * 0.5, Color(0.08, 0.08, 0.12, 1.0))
 
 		# ── Current fleet position marker ──────────────────────────────────
 		var seg := _get_fleet_segment(fleet)
@@ -2806,6 +2817,17 @@ func _draw_patrol_routes_on(c: Node2D) -> void:
 				c.draw_circle(fleet_pos, sensor_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
 				c.draw_arc(fleet_pos, sensor_r, 0.0, TAU, 48,
 						   Color(pcolor.r, pcolor.g, pcolor.b, 0.25), 1.5)
+
+	# Draw persistent intercept markers (remain until combat report is dismissed)
+	for m in _pending_intercept_markers:
+		var ip: Vector2 = m["pos"]
+		var pid: int = m["owner_id"]
+		var pcolor := players[pid].color if pid >= 0 and pid < players.size() else Color(1, 1, 1)
+		c.draw_circle(ip, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.08))
+		c.draw_arc(ip, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 2.0)
+		var r2m := ShipTypes.INTERCEPT_RADIUS * 0.45
+		c.draw_line(ip + Vector2(-r2m, -r2m), ip + Vector2(r2m, r2m), Color(pcolor.r, pcolor.g, pcolor.b, 0.8), 2.5)
+		c.draw_line(ip + Vector2(r2m, -r2m), ip + Vector2(-r2m, r2m), Color(pcolor.r, pcolor.g, pcolor.b, 0.8), 2.5)
 
 	# Draw dispatched intercept fleet routes
 	for fleet in fleets_in_transit:
@@ -2865,9 +2887,9 @@ func _draw_patrol_routes_on(c: Node2D) -> void:
 			c.draw_arc(dst, PATROL_WP_RADIUS, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 2.0)
 		var total_prev: int
 		if patrol_mode:
-			total_prev = patrol_source_system.fighter_count + patrol_source_system.bomber_count
+			total_prev = mini(patrol_source_system.fighter_count + patrol_source_system.bomber_count, ShipTypes.MAX_FLEET_SIZE)
 		else:
-			total_prev = int(patrol_fighter_slider.value) + int(patrol_bomber_slider.value)
+			total_prev = mini(int(patrol_fighter_slider.value) + int(patrol_bomber_slider.value), ShipTypes.MAX_FLEET_SIZE)
 		if total_prev == 0:
 			total_prev = 1
 		var scan_r := minf(ShipTypes.SENSOR_MAX_RADIUS,
@@ -3512,7 +3534,15 @@ func _show_combat_report() -> void:
 	# Build structured report text
 	var report_text = ""
 
-	if report_data.get("is_station_loss", false):
+	if report_data.get("is_no_contact", false):
+		report_text += "INTERCEPT FLEET LOST\n"
+		report_text += "%s  •  %s\n\n" % [
+			report_data["attacker_name"],
+			_format_fb(report_data["attacker_fighters"], report_data["attacker_bombers"])
+		]
+		report_text += "No enemy fleet in intercept radius.\nAll ships lost."
+
+	elif report_data.get("is_station_loss", false):
 		# Station loss report (SS-39): fleet arrived at destroyed station
 		report_text += "FLEET LOST\n"
 		report_text += "%s  •  %s\n\n" % [
@@ -3691,6 +3721,19 @@ func _on_close_report_pressed() -> void:
 		combat_report_system.set_selected(false)
 		combat_report_system = null
 	combat_report_position = Vector2.ZERO
+
+	# Remove persistent intercept marker associated with this report
+	if pending_combat_reports.has(current_player):
+		var rpt = pending_combat_reports[current_player][current_report_index]
+		if rpt.get("is_intercept_report", false):
+			var ipos := Vector2(rpt.get("intercept_pos_x", 0.0), rpt.get("intercept_pos_y", 0.0))
+			var iowner: int = rpt.get("intercept_owner_id", -1)
+			for i in range(_pending_intercept_markers.size() - 1, -1, -1):
+				var m = _pending_intercept_markers[i]
+				if m["owner_id"] == iowner and m["pos"].distance_to(ipos) < 1.0:
+					_pending_intercept_markers.remove_at(i)
+					break
+			queue_redraw()
 
 	# Move to next report
 	current_report_index += 1
@@ -3976,6 +4019,7 @@ func _get_order_at_position(mouse_pos: Vector2) -> int:
 func _process_turn_end() -> void:
 	# Clear previous combat reports and destroyed station tombstones
 	pending_combat_reports.clear()
+	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 
 	# 0. Process shield activations
@@ -4385,16 +4429,33 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 	var loc := intercept.intercept_point
 	var loc_label := "Deep Space (%.0f, %.0f)" % [loc.x, loc.y]
 
+	# Register persistent marker — removed when its combat report is closed
+	var marker := {"pos": loc, "owner_id": intercept.owner_id}
+	_pending_intercept_markers.append(marker)
+
+	var had_contact := false
+
 	for target in all_fleets:
 		if target.owner_id == intercept.owner_id:
 			continue
 		if target.is_intercept and target.has_arrived(intercept_turn):
-			continue  # other intercept fleet arriving same turn — skip (both destroyed)
-		var tgt_pos := _get_fleet_pos_at_turn(target, intercept_turn)
-		if tgt_pos == Vector2.ZERO:
+			continue  # other intercept fleet arriving same turn — skip
+		# Segment-based detection: check if the path the target flies THIS turn
+		# passes through the intercept circle (not just its endpoint position).
+		var tgt_prev := _get_fleet_pos_at_turn(target, intercept_turn - 1)
+		var tgt_curr := _get_fleet_pos_at_turn(target, intercept_turn)
+		if tgt_curr == Vector2.ZERO:
 			continue
-		if loc.distance_to(tgt_pos) > ShipTypes.INTERCEPT_RADIUS:
+		# If prev is unknown (just departed), use current position as point check
+		var seg_dist: float
+		if tgt_prev == Vector2.ZERO or tgt_prev == tgt_curr:
+			seg_dist = loc.distance_to(tgt_curr)
+		else:
+			seg_dist = _point_to_segment_distance(loc, tgt_prev, tgt_curr)
+		if seg_dist > ShipTypes.INTERCEPT_RADIUS:
 			continue
+
+		had_contact = true
 
 		# Engage — no defender bonus in free space, no batteries
 		var result = Combat.resolve_combat(
@@ -4402,31 +4463,33 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 			target.fighter_count, target.bomber_count, target.owner_id,
 			0, intercept.get_fighter_morale(), 1.0)
 
-		var stages = result["stages"]
-		var last = stages[stages.size() - 1]
-		target.fighter_count = last["remaining_fighters"]
-		target.bomber_count  = last["remaining_bombers"]
+		target.fighter_count = result.remaining_fighters
+		target.bomber_count  = result.remaining_bombers
 
-		# Build combat report for both players
 		var report_data := {
 			"system_name": loc_label,
 			"system_id": -1,
+			"report_position": loc,
+			"is_intercept_report": true,
+			"intercept_pos_x": loc.x,
+			"intercept_pos_y": loc.y,
+			"intercept_owner_id": intercept.owner_id,
 			"defender_name": _get_owner_name(target.owner_id),
-			"defender_fighters": target.fighter_count + last["defender_fighter_losses"],
-			"defender_bombers": target.bomber_count + last["defender_bomber_losses"],
-			"defender_fighter_losses": last["defender_fighter_losses"],
-			"defender_bomber_losses": last["defender_bomber_losses"],
+			"defender_fighters": result.remaining_fighters + result.defender_fighter_losses,
+			"defender_bombers": result.remaining_bombers + result.defender_bomber_losses,
+			"defender_fighter_losses": result.defender_fighter_losses,
+			"defender_bomber_losses": result.defender_bomber_losses,
 			"attacker_name": _get_owner_name(intercept.owner_id),
 			"attacker_fighters": intercept.fighter_count,
 			"attacker_bombers": intercept.bomber_count,
-			"attacker_fighter_losses": last["attacker_fighter_losses"],
-			"attacker_bomber_losses": last["attacker_bomber_losses"],
-			"attacker_fighter_morale": last["attacker_fighter_morale"],
+			"attacker_fighter_losses": result.attacker_fighter_losses,
+			"attacker_bomber_losses": result.attacker_bomber_losses,
+			"attacker_fighter_morale": intercept.get_fighter_morale(),
 			"battery_fighter_kills": 0,
 			"battery_bomber_kills": 0,
-			"winner_name": _get_owner_name(last["stage_winner"]),
-			"remaining_fighters": last["remaining_fighters"],
-			"remaining_bombers": last["remaining_bombers"],
+			"winner_name": _get_owner_name(result.winner_id),
+			"remaining_fighters": result.remaining_fighters,
+			"remaining_bombers": result.remaining_bombers,
 			"batteries_before": 0,
 			"batteries_after": 0,
 			"production_damage": 0,
@@ -4439,6 +4502,25 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 			if not pending_combat_reports.has(pid):
 				pending_combat_reports[pid] = []
 			pending_combat_reports[pid].append(report_data)
+
+	# Always generate a report for the intercept fleet owner (even on no contact)
+	if not had_contact:
+		var no_contact_report := {
+			"system_name": loc_label,
+			"system_id": -1,
+			"report_position": loc,
+			"is_intercept_report": true,
+			"intercept_pos_x": loc.x,
+			"intercept_pos_y": loc.y,
+			"intercept_owner_id": intercept.owner_id,
+			"is_no_contact": true,
+			"attacker_name": _get_owner_name(intercept.owner_id),
+			"attacker_fighters": intercept.fighter_count,
+			"attacker_bombers": intercept.bomber_count,
+		}
+		if not pending_combat_reports.has(intercept.owner_id):
+			pending_combat_reports[intercept.owner_id] = []
+		pending_combat_reports[intercept.owner_id].append(no_contact_report)
 
 
 ## Apply shield attrition to a fleet that is about to arrive.
@@ -6964,6 +7046,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	players.clear()
 	system_memory.clear()
 	pending_combat_reports.clear()
+	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
 	shield_activations.clear()
@@ -7139,6 +7222,9 @@ func _apply_network_state(state: Dictionary) -> void:
 						else:
 							trail_src = fleet.waypoint
 							trail_tgt = _get_entity_position(fleet.target_system_id)
+					elif fleet.is_intercept:
+						trail_src = _get_entity_position(fleet.source_system_id)
+						trail_tgt = fleet.intercept_point
 					else:
 						trail_src = _get_entity_position(fleet.source_system_id)
 						trail_tgt = _get_entity_position(fleet.target_system_id)
@@ -7203,6 +7289,13 @@ func _on_network_combat_reports(reports: Array) -> void:
 	if reports.is_empty():
 		return
 	pending_combat_reports[current_player] = reports
+	# Populate persistent intercept markers from JSON-safe fields in the received reports
+	_pending_intercept_markers.clear()
+	for rpt in reports:
+		if rpt.get("is_intercept_report", false):
+			var ipos := Vector2(rpt.get("intercept_pos_x", 0.0), rpt.get("intercept_pos_y", 0.0))
+			var iowner: int = int(rpt.get("intercept_owner_id", -1))
+			_pending_intercept_markers.append({"pos": ipos, "owner_id": iowner})
 	current_report_index = 0
 	_show_combat_report()
 
@@ -7407,6 +7500,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	players.clear()
 	system_memory.clear()
 	pending_combat_reports.clear()
+	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
 	shield_activations.clear()

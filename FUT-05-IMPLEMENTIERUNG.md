@@ -9,15 +9,15 @@
 
 | Phase | Inhalt | Scope |
 |-------|--------|-------|
-| 1 | Stationäre Radar-Blips (SP/Hotseat) | main.gd |
-| 2 | Save/Load für Blip-Memory | main.gd, local_backend.gd |
-| 3 | Multiplayer-Blips | game_state_serializer.gd, game_session.gd |
+| 1 | Stationäre Radar-Blips (SP/Hotseat) | main.gd | ✅ |
+| 2 | Save/Load für Blip-Memory | main.gd, local_backend.gd | ✅ |
+| 3 | Multiplayer-Blips | game_state_serializer.gd, game_session.gd | ✅ |
 | 4a | Patrouille: Datenmodell + Routing | fleet.gd, game_session.gd | ✅ |
 | 4b | Patrouille: FoW-Sichtfeld | main.gd | ✅ |
 | 4c | Patrouille: Radar-Sensor | main.gd | ✅ |
-| 4d | Patrouille: UI | main.gd, main.tscn |
-| 5a | Abfangen: Datenmodell + Kollision | fleet.gd, game_session.gd |
-| 5b | Abfangen: UI | main.gd, main.tscn |
+| 4d | Patrouille: UI | main.gd, main.tscn | ✅ |
+| 5a | Abfangen: Datenmodell + Kollision | fleet.gd, game_session.gd | ✅ |
+| 5b | Abfangen: UI | main.gd, main.tscn | ✅ |
 
 ---
 
@@ -302,7 +302,7 @@ kein Sonderfall nötig, da der Scan alle feindlichen `fleets_in_transit` erfasst
 
 ---
 
-## Phase 4d — Patrouille: UI
+## Phase 4d — Patrouille: UI ✅ Implementiert
 
 **Ziel:** Spieler kann eine Patrouille entsenden (cyclic oder einmalig) und geordnet abbrechen.
 
@@ -605,7 +605,7 @@ if patrol_mode and patrol_source_system != null:
 
 ---
 
-## Phase 5a — Abfangen: Datenmodell + Kollision
+## Phase 5a — Abfangen: Datenmodell + Kollision ✅ Implementiert
 
 **Ziel:** Abfangflotten existieren, Kollisionserkennung im freien Raum funktioniert.
 Noch kein UI; Abfangflotten per Code/Debug-Eingabe erstellen.
@@ -654,7 +654,7 @@ Wenn `intercept_turn` erreicht ohne Treffer: Abfangflotte vernichtet.
 
 ---
 
-## Phase 5b — Abfangen: UI
+## Phase 5b — Abfangen: UI ✅ Implementiert
 
 **Ziel:** Spieler kann eine Abfangflotte zu einer Kartenkoordinate schicken.
 
