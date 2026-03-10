@@ -399,12 +399,14 @@
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
 | EF-16 | Patrol fleets shall fly an A↔W↔A route continuously until cancelled; waypoint W is a free-space coordinate | ✅ Phase 4a done |
-| EF-17 | Own patrol fleets shall contribute a FoW sensor footprint around their current midpoint position | ✅ Phase 4b done |
+| EF-17 | Each turn, own patrol fleets scan the segment actually flown that turn (`lerp(origin, dest, prog_prev)` → `lerp(origin, dest, prog_curr)`) with radius `SENSOR_BASE_PATROL + ships × SENSOR_PER_SHIP_PATROL`; previously scanned areas remain in FoW memory but are not re-checked | ✅ Phase 4b/4d done |
 | EF-18 | Patrol fleets shall act as mobile radar sensors for enemy fleets (Phase 4c parameters) | ✅ Phase 4c done |
-| EF-19 | Players shall be able to dispatch and cancel patrol fleets via the map UI | ❌ Phase 4d |
-| EF-19a | Patrol fleets can be dispatched as cyclic (loops indefinitely, default) or one-shot (A→W→A once, then lands at home); controlled by `fleet.cyclic: bool` and a checkbox in the dispatch panel | ❌ Phase 4d |
-| EF-19b | Cancelling a patrol ("Rückkehr anordnen") sets `fleet.cyclic = false`; the fleet completes its current leg and returns home on the next inbound leg — ships are not immediately refunded | ❌ Phase 4d |
-| EF-19c | Own patrol routes shall be drawn as dashed lines A↔W in player color with a "P" label (cyclic) or dimmed "P→" (returning); a live preview line follows the cursor during waypoint selection | ❌ Phase 4d |
+| EF-19 | Players shall be able to dispatch and cancel patrol fleets via the map UI | ✅ Phase 4d done |
+| EF-19a | Patrol fleets can be dispatched as cyclic (loops indefinitely, default) or one-shot (A→W→A once, then lands at home); controlled by `fleet.cyclic: bool` and a checkbox in the dispatch panel | ✅ Phase 4d done |
+| EF-19b | Cancelling a cyclic patrol (double-click on waypoint marker) sets `fleet.cyclic = false`; the fleet completes its current leg and returns home on the next inbound leg — ships are not immediately refunded | ✅ Phase 4d done |
+| EF-19c | Own patrol routes are drawn as dashed lines A↔W in player color; current position shown as triangle marker, waypoint as circle; status bar shows leg/mode; live preview with scan-radius circle follows cursor during waypoint placement | ✅ Phase 4d done |
+| EF-19d | FoW-On blip detection writes a `dim_` trail entry (previous turn's interpolated position) for every detected fleet, so a one-turn ghost blip is visible even when the fleet stays in sensor range; applies in SP and MP | ✅ Phase 4d done |
+| EF-19e | Blips are rendered above patrol overlay elements (z-index 10 > 5 > 0); patrol routes above stars | ✅ Phase 4d done |
 | EF-20 | An intercept fleet dispatched to a free-space coordinate shall resolve combat against any enemy fleet within `INTERCEPT_RADIUS = 25` during the designated intercept turn; the intercept fleet is always destroyed regardless of outcome | ❌ Phase 5a |
 | EF-21 | Players shall be able to dispatch intercept fleets via the map UI; the estimated intercept turn shall be displayed | ❌ Phase 5b |
 
@@ -648,7 +650,7 @@
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
-| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). Phases 1–3 done. See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | 🔄 Phase 1–3 done |
+| FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | ✅ Phase 1–4d done |
 | FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition). See `FUT-06-KONZEPT.md` and GS-01–GS-11 | ✅ Done |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |

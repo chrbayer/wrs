@@ -73,12 +73,20 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var cancel_patrol_btn: Button = $HUD/ActionPanel/VBox/CancelPatrolBtn
 @onready var action_close_btn: Button = $HUD/ActionPanel/VBox/CloseBtn
 
+# Patrol overlay (drawn above stars, z_index=5)
+@onready var _patrol_overlay: Node2D = $PatrolOverlay
+# Blip overlay (drawn above patrol elements, z_index=10)
+@onready var _blip_overlay: Node2D = $BlipOverlay
+
 # Patrol panel
 @onready var patrol_panel: Panel = $HUD/PatrolPanel
 @onready var patrol_fighter_slider: HSlider = $HUD/PatrolPanel/VBox/PatrolFighterSlider
 @onready var patrol_bomber_slider: HSlider = $HUD/PatrolPanel/VBox/PatrolBomberSlider
 @onready var patrol_count_label: Label = $HUD/PatrolPanel/VBox/PatrolCountLabel
 @onready var patrol_bomber_info_label: Label = $HUD/PatrolPanel/VBox/PatrolBomberInfoLabel
+@onready var patrol_fighter_label: Label = $HUD/PatrolPanel/VBox/PatrolFighterLabel
+@onready var patrol_bomber_label: Label = $HUD/PatrolPanel/VBox/PatrolBomberLabel
+@onready var patrol_dist_label: Label = $HUD/PatrolPanel/VBox/PatrolDistLabel
 @onready var patrol_cyclic_check: CheckBox = $HUD/PatrolPanel/VBox/PatrolCyclicCheck
 @onready var patrol_confirm_btn: Button = $HUD/PatrolPanel/VBox/PatrolButtonContainer/PatrolConfirmBtn
 @onready var patrol_cancel_btn: Button = $HUD/PatrolPanel/VBox/PatrolButtonContainer/PatrolCancelBtn
@@ -245,6 +253,8 @@ var order_mode_phase: int = 0          # 0=select source, 1=select target
 var patrol_mode: bool = false          # True while player is placing patrol waypoint
 var patrol_source_system: StarSystem = null  # System from which patrol is dispatched
 var patrol_waypoint_preview: Vector2 = Vector2.ZERO  # Mouse position preview
+var hovered_patrol_fleet: Fleet = null   # Patrol fleet whose waypoint is under the mouse
+var selected_patrol_fleet: Fleet = null  # Patrol fleet selected by single click (shows sensor circle)
 var order_pending_source_id: int = -1
 var selected_order_idx: int = -1       # Selected order arrow on map (-1=none)
 var hovered_order_idx: int = -1        # Hovered order arrow on map (-1=none)
@@ -557,8 +567,6 @@ func _draw() -> void:
 					draw_colored_polygon(PackedVector2Array([aend, hb + perp * FLEET_ARROW_HEAD_SIZE * 0.5, hb - perp * FLEET_ARROW_HEAD_SIZE * 0.5]), preview_color)
 		else:
 			_draw_fleet_arrows()
-			_draw_fleet_blips()
-		_draw_patrol_routes()
 
 	# Draw enemy scan zone overlay when in station placement mode
 	if station_placement_mode and enemy_scan_texture:
@@ -1036,18 +1044,38 @@ func _update_fog_of_war() -> void:
 		if system.owner_id == current_player:
 			owned_systems.append(system)
 
-	# Collect scan positions (owned systems + operative stations + own patrol fleets)
-	var scan_positions: Array[Vector2] = []
+	# Collect scan sources: {pos, radius} — owned systems/stations use MAX_SYSTEM_DISTANCE,
+	# patrol fleets use their actual sensor radius (SENSOR_BASE_PATROL + ships * PER_SHIP).
+	var scan_sources: Array = []
 	for sys in owned_systems:
-		scan_positions.append(sys.global_position)
+		scan_sources.append({"pos": sys.global_position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in stations:
 		if station["owner_id"] == current_player and station["operative"]:
-			scan_positions.append(station["position"])
+			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
+	# Patrol fleets scan the already-traveled portion of their path this turn.
+	# Scan only the delta segment flown this turn: prev_pos → current_pos.
+	var patrol_corridors: Array = []  # {start, end, radius}
 	for fleet in fleets_in_transit:
 		if fleet.is_patrol and fleet.owner_id == current_player:
-			var seg = _get_fleet_segment(fleet)
-			if not seg.is_empty():
-				scan_positions.append(seg["start"].lerp(seg["end"], 0.5))
+			var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
+			var home_pos := _get_entity_position(home_id)
+			if home_pos == Vector2.ZERO:
+				continue
+			var total_p: int = fleet.fighter_count + fleet.bomber_count
+			var r := minf(ShipTypes.SENSOR_MAX_RADIUS,
+						  ShipTypes.SENSOR_BASE_PATROL + total_p * ShipTypes.SENSOR_PER_SHIP_PATROL)
+			var tt := float(fleet.arrival_turn - fleet.departure_turn)
+			var prog_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / tt, 0.0, 1.0) if tt > 0.0 else 0.0
+			var prog_curr := clampf(float(current_turn - fleet.departure_turn) / tt, 0.0, 1.0) if tt > 0.0 else 1.0
+			var seg_start: Vector2
+			var seg_end: Vector2
+			if fleet.outbound:
+				seg_start = home_pos.lerp(fleet.waypoint, prog_prev)
+				seg_end = home_pos.lerp(fleet.waypoint, prog_curr)
+			else:
+				seg_start = fleet.waypoint.lerp(home_pos, prog_prev)
+				seg_end = fleet.waypoint.lerp(home_pos, prog_curr)
+			patrol_corridors.append({"start": seg_start, "end": seg_end, "radius": r})
 
 	# Update visibility based on current player
 	for system in systems:
@@ -1057,11 +1085,17 @@ func _update_fog_of_war() -> void:
 		if system.owner_id == current_player:
 			system_visible = true
 		else:
-			# Check if any scan source is within visibility range
-			for scan_pos in scan_positions:
-				if system.global_position.distance_to(scan_pos) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+			# Check point scan sources (owned stars + stations)
+			for src in scan_sources:
+				if system.global_position.distance_to(src["pos"]) <= src["radius"]:
 					system_visible = true
 					break
+			# Check patrol corridors (full path sweep)
+			if not system_visible:
+				for corridor in patrol_corridors:
+					if _point_to_segment_distance(system.global_position, corridor["start"], corridor["end"]) <= corridor["radius"]:
+						system_visible = true
+						break
 
 		if system_visible:
 			system.show_system()
@@ -1130,6 +1164,26 @@ func _update_fog_of_war() -> void:
 			_fleet_blip_memory[_fleet_key(fleet)] = {
 				"pos": best_blip_pos, "turn": current_turn, "size_hint": best_hint, "owner_id": fleet.owner_id
 			}
+			# Trail: dim blip at previous turn's position (mirrors FoW-Off path)
+			var total_tt := fleet.arrival_turn - fleet.departure_turn
+			if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
+				var trail_src: Vector2
+				var trail_tgt: Vector2
+				if fleet.is_patrol:
+					if fleet.outbound:
+						trail_src = _get_entity_position(fleet.source_system_id)
+						trail_tgt = fleet.waypoint
+					else:
+						trail_src = fleet.waypoint
+						trail_tgt = _get_entity_position(fleet.target_system_id)
+				else:
+					trail_src = _get_entity_position(fleet.source_system_id)
+					trail_tgt = _get_entity_position(fleet.target_system_id)
+				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
+				_fleet_blip_memory["dim_" + _fleet_key(fleet)] = {
+					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
+					"size_hint": best_hint, "owner_id": fleet.owner_id,
+				}
 	_purge_blip_memory()
 
 
@@ -1139,26 +1193,48 @@ func update_system_memory_for_player(player_id: int) -> void:
 	if not system_memory.has(player_id):
 		system_memory[player_id] = {}
 
-	var scan_positions: Array[Vector2] = []
+	var scan_sources: Array = []
 	for sys in systems:
 		if sys.owner_id == player_id:
-			scan_positions.append(sys.global_position)
+			scan_sources.append({"pos": sys.global_position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in stations:
 		if station["owner_id"] == player_id and station["operative"]:
-			scan_positions.append(station["position"])
+			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
+	var patrol_corridors_m: Array = []
 	for fleet in fleets_in_transit:
 		if fleet.is_patrol and fleet.owner_id == player_id:
-			var seg = _get_fleet_segment(fleet)
-			if not seg.is_empty():
-				scan_positions.append(seg["start"].lerp(seg["end"], 0.5))
+			var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
+			var home_pos := _get_entity_position(home_id)
+			if home_pos == Vector2.ZERO:
+				continue
+			var total_p: int = fleet.fighter_count + fleet.bomber_count
+			var r := minf(ShipTypes.SENSOR_MAX_RADIUS,
+						  ShipTypes.SENSOR_BASE_PATROL + total_p * ShipTypes.SENSOR_PER_SHIP_PATROL)
+			var tt := float(fleet.arrival_turn - fleet.departure_turn)
+			var pp := clampf(float(current_turn - 1 - fleet.departure_turn) / tt, 0.0, 1.0) if tt > 0.0 else 0.0
+			var pc := clampf(float(current_turn - fleet.departure_turn) / tt, 0.0, 1.0) if tt > 0.0 else 1.0
+			var seg_s: Vector2
+			var seg_e: Vector2
+			if fleet.outbound:
+				seg_s = home_pos.lerp(fleet.waypoint, pp)
+				seg_e = home_pos.lerp(fleet.waypoint, pc)
+			else:
+				seg_s = fleet.waypoint.lerp(home_pos, pp)
+				seg_e = fleet.waypoint.lerp(home_pos, pc)
+			patrol_corridors_m.append({"start": seg_s, "end": seg_e, "radius": r})
 
 	for system in systems:
 		var visible = system.owner_id == player_id
 		if not visible:
-			for pos in scan_positions:
-				if system.global_position.distance_to(pos) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+			for src in scan_sources:
+				if system.global_position.distance_to(src["pos"]) <= src["radius"]:
 					visible = true
 					break
+			if not visible:
+				for corridor in patrol_corridors_m:
+					if _point_to_segment_distance(system.global_position, corridor["start"], corridor["end"]) <= corridor["radius"]:
+						visible = true
+						break
 		if visible:
 			if system.owner_id == player_id:
 				system_memory[player_id][system.system_id] = {
@@ -1241,6 +1317,26 @@ func update_blip_memory_for_player(player_id: int) -> void:
 			_mp_blip_memory[player_id][_fleet_key(fleet)] = {
 				"pos": best_blip_pos, "turn": current_turn, "size_hint": best_hint, "owner_id": fleet.owner_id
 			}
+			# Trail: dim blip at previous turn's position (mirrors SP fix)
+			var total_tt := fleet.arrival_turn - fleet.departure_turn
+			if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
+				var trail_src: Vector2
+				var trail_tgt: Vector2
+				if fleet.is_patrol:
+					if fleet.outbound:
+						trail_src = _get_entity_position(fleet.source_system_id)
+						trail_tgt = fleet.waypoint
+					else:
+						trail_src = fleet.waypoint
+						trail_tgt = _get_entity_position(fleet.target_system_id)
+				else:
+					trail_src = _get_entity_position(fleet.source_system_id)
+					trail_tgt = _get_entity_position(fleet.target_system_id)
+				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
+				_mp_blip_memory[player_id]["dim_" + _fleet_key(fleet)] = {
+					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
+					"size_hint": best_hint, "owner_id": fleet.owner_id,
+				}
 
 	# Purge entries older than previous turn for this player
 	var to_erase: Array = []
@@ -1425,6 +1521,8 @@ func _show_player_transition() -> void:
 	order_editing_idx = -1
 	patrol_mode = false
 	patrol_source_system = null
+	hovered_patrol_fleet = null
+	selected_patrol_fleet = null
 	_set_button_highlighted(orders_button, false)
 	_set_button_highlighted(build_station_btn, false)
 
@@ -1777,25 +1875,14 @@ func _show_action_panel(system: StarSystem) -> void:
 	build_battery_btn.text = "Build Battery (%d/%d)" % [system.battery_count, ShipTypes.MAX_BATTERIES]
 	activate_shield_btn.text = "Activate Shield (%d/%d)" % [shield_line_count, ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
 
-	# Patrol buttons: show cancel only if there are active patrols from this system
-	var patrols = _get_patrols_from_system(system.system_id)
-	var has_patrols = not patrols.is_empty()
-	var all_returning = has_patrols and patrols.all(func(f): return not f.cyclic)
-	patrol_btn.modulate = DIM
-	patrol_btn.disabled = false
-	if all_returning:
-		# All patrols already ordered home — show status label
-		cancel_patrol_btn.text = "(Return in Progress)"
-		cancel_patrol_btn.disabled = true
-		cancel_patrol_btn.modulate = DIM
-		cancel_patrol_btn.visible = true
-	elif has_patrols:
-		cancel_patrol_btn.text = "Order Return"
-		cancel_patrol_btn.disabled = false
-		cancel_patrol_btn.modulate = BRIGHT
-		cancel_patrol_btn.visible = true
+	# Patrol button: disabled when FoW is off (no sensor purpose without FoW)
+	if not game_fow_enabled:
+		patrol_btn.disabled = true
+		patrol_btn.modulate = DIM
 	else:
-		cancel_patrol_btn.visible = false
+		patrol_btn.disabled = false
+		patrol_btn.modulate = DIM
+	cancel_patrol_btn.visible = false
 
 	# Position action panel
 	_position_action_panel()
@@ -2091,10 +2178,36 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-	# Patrol mode: update preview line on mouse move
+	# Patrol mode: update preview line + status bar distance on mouse move
 	if patrol_mode and event is InputEventMouseMotion:
 		patrol_waypoint_preview = get_global_mouse_position()
+		if patrol_source_system:
+			var dist := patrol_source_system.global_position.distance_to(patrol_waypoint_preview)
+			var sys := patrol_source_system
+			var f := sys.fighter_count
+			var b := sys.bomber_count if f == 0 else 0
+			if f == 0 and b == 0:
+				f = 1  # fallback so calculate_travel_time doesn't divide by zero
+			var turns := Fleet.calculate_travel_time(dist, f, b)
+			system_info_label.text = "Click to set patrol waypoint — %d turns away — Right-click or Escape to cancel" % turns
 		queue_redraw()
+
+	# Patrol waypoint hover detection
+	if not patrol_mode and event is InputEventMouseMotion and game_started and not game_ended and not transition_screen.visible:
+		var mouse_pos := get_global_mouse_position()
+		var hit := _get_patrol_at_waypoint(mouse_pos)
+		if hit != hovered_patrol_fleet:
+			hovered_patrol_fleet = hit
+			if hit != null:
+				var home_id := hit.source_system_id if hit.outbound else hit.target_system_id
+				var leg := "outbound" if hit.outbound else "returning home"
+				var ships := "%d F" % hit.fighter_count
+				if hit.bomber_count > 0:
+					ships += " + %d B" % hit.bomber_count
+				var mode := "continuous" if hit.cyclic else "ordered home"
+				var hint := " — double-click to order return" if hit.cyclic else ""
+				system_info_label.text = "Patrol [%s] — %s — %s%s" % [ships, leg, mode, hint]
+			queue_redraw()
 
 	# Order arrow hover detection + blip tooltip
 	if event is InputEventMouseMotion and game_started and not game_ended and not transition_screen.visible:
@@ -2131,6 +2244,35 @@ func _unhandled_input(event: InputEvent) -> void:
 				if hovered_order_idx < 0 and selected_order_idx < 0:
 					system_info_label.text = "ORDER MODE: Click an owned system/station as source..."
 				queue_redraw()
+
+	# Patrol waypoint click / double-click detection
+	if not patrol_mode and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if game_started and not game_ended and not transition_screen.visible:
+			var mouse_pos := get_global_mouse_position()
+			var hit := _get_patrol_at_waypoint(mouse_pos)
+			if hit != null:
+				if event.double_click:
+					if hit.cyclic:
+						hit.cyclic = false
+						system_info_label.text = "Patrol ordered to return home."
+					else:
+						system_info_label.text = "Patrol already returning home."
+					queue_redraw()
+				else:
+					# Single click: select/deselect
+					if selected_patrol_fleet == hit:
+						selected_patrol_fleet = null
+					else:
+						selected_patrol_fleet = hit
+					_show_patrol_selection_info()
+					queue_redraw()
+				get_viewport().set_input_as_handled()
+				return
+			else:
+				# Clicked elsewhere — deselect patrol
+				if selected_patrol_fleet != null:
+					selected_patrol_fleet = null
+					queue_redraw()
 
 	# Order arrow click/double-click detection
 	# Skip when in target-selection phase (phase 1): the click targets a system, not an arrow.
@@ -2180,6 +2322,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif shield_select_source:
 			shield_select_source = null
 			system_info_label.text = ""
+		elif selected_patrol_fleet != null:
+			selected_patrol_fleet = null
+			system_info_label.text = ""
+			queue_redraw()
 		elif patrol_panel.visible:
 			_on_patrol_cancel_pressed()
 		elif patrol_mode:
@@ -2229,6 +2375,32 @@ func _get_patrols_from_system(system_id: int) -> Array:
 	return result
 
 
+## Returns the patrol fleet (owned by current_player) whose waypoint marker
+## contains `pos`, or null if none.
+func _get_patrol_at_waypoint(pos: Vector2) -> Fleet:
+	for fleet in fleets_in_transit:
+		if not fleet.is_patrol or fleet.owner_id != current_player:
+			continue
+		if pos.distance_to(fleet.waypoint) <= PATROL_WP_RADIUS + 4.0:
+			return fleet
+	return null
+
+
+## Show patrol fleet info in status bar for the currently selected patrol.
+func _show_patrol_selection_info() -> void:
+	if selected_patrol_fleet == null:
+		return
+	var fleet := selected_patrol_fleet
+	var leg := "outbound" if fleet.outbound else "returning home"
+	var ships := "%d fighters" % fleet.fighter_count
+	if fleet.bomber_count > 0:
+		ships += ", %d bombers" % fleet.bomber_count
+	var turns := fleet.get_turns_remaining(current_turn)
+	var mode := "continuous" if fleet.cyclic else "ordered home"
+	var hint := "  (double-click to order return)" if fleet.cyclic else ""
+	system_info_label.text = "Patrol selected [%s] — %s — %d turns remaining — %s%s" % [ships, leg, turns, mode, hint]
+
+
 ## Called when the "Patrol" button in the action panel is pressed.
 ## Enters patrol placement mode: player clicks a waypoint on the map.
 func _on_patrol_pressed() -> void:
@@ -2259,21 +2431,44 @@ func _open_patrol_panel(waypoint: Vector2) -> void:
 	if not patrol_source_system:
 		return
 	var sys := patrol_source_system
-	# Configure sliders
-	patrol_fighter_slider.max_value = sys.fighter_count
-	patrol_fighter_slider.value = min(sys.fighter_count, patrol_fighter_slider.max_value)
-	patrol_bomber_slider.max_value = sys.bomber_count
-	patrol_bomber_slider.value = 0
+	# Show/hide fighter row
+	var has_fighters := sys.fighter_count > 0
+	patrol_fighter_label.visible = has_fighters
+	patrol_fighter_slider.visible = has_fighters
+	if has_fighters:
+		patrol_fighter_slider.max_value = sys.fighter_count
+		patrol_fighter_slider.value = sys.fighter_count
+	else:
+		patrol_fighter_slider.max_value = 0
+		patrol_fighter_slider.value = 0
+	# Show/hide bomber row
+	var has_bombers := sys.bomber_count > 0
+	patrol_bomber_label.visible = has_bombers
+	patrol_bomber_slider.visible = has_bombers
+	patrol_bomber_info_label.visible = has_bombers
+	if has_bombers:
+		patrol_bomber_slider.max_value = sys.bomber_count
+		patrol_bomber_slider.value = 0
+	else:
+		patrol_bomber_slider.max_value = 0
+		patrol_bomber_slider.value = 0
 	patrol_cyclic_check.button_pressed = true
 	_update_patrol_count_label()
 
-	# Position panel near waypoint but clamped to viewport
+	# Position panel outside the maximum possible sensor radius
 	var vp_size = get_viewport().get_visible_rect().size
 	var panel_size = patrol_panel.size
 	if panel_size == Vector2.ZERO:
 		panel_size = patrol_panel.custom_minimum_size
+	var max_total: int = sys.fighter_count + sys.bomber_count
+	var max_sensor_r := minf(ShipTypes.SENSOR_MAX_RADIUS,
+							 ShipTypes.SENSOR_BASE_PATROL + max_total * ShipTypes.SENSOR_PER_SHIP_PATROL)
 	var margin := 20.0
-	var panel_pos = waypoint + Vector2(20, -panel_size.y / 2.0)
+	var offset := max_sensor_r + 20.0
+	# Prefer right side; if that clips, try left, then just clamp
+	var panel_pos := waypoint + Vector2(offset, -panel_size.y / 2.0)
+	if panel_pos.x + panel_size.x + margin > vp_size.x:
+		panel_pos.x = waypoint.x - offset - panel_size.x
 	panel_pos.x = clamp(panel_pos.x, margin, vp_size.x - panel_size.x - margin)
 	panel_pos.y = clamp(panel_pos.y, margin, vp_size.y - panel_size.y - margin)
 	patrol_panel.position = panel_pos
@@ -2285,14 +2480,25 @@ func _open_patrol_panel(waypoint: Vector2) -> void:
 func _update_patrol_count_label() -> void:
 	var f := int(patrol_fighter_slider.value)
 	var b := int(patrol_bomber_slider.value)
-	if b > 0:
+	if f + b == 0:
+		patrol_count_label.text = "No ships selected"
+	elif b > 0:
 		patrol_count_label.text = "%d fighters + %d bombers" % [f, b]
 	else:
 		patrol_count_label.text = "%d fighters" % f
 
+	# Distance label: turns from home to waypoint
+	if patrol_source_system:
+		var dist := patrol_source_system.global_position.distance_to(patrol_waypoint_preview)
+		var turns := Fleet.calculate_travel_time(dist, f, b)
+		patrol_dist_label.text = "Waypoint: %d turns away" % turns
+	else:
+		patrol_dist_label.text = ""
+
 
 func _on_patrol_slider_changed(_value: float) -> void:
 	_update_patrol_count_label()
+	queue_redraw()
 
 
 ## Called when the "Confirm" button in the patrol panel is pressed.
@@ -2346,8 +2552,12 @@ func _on_patrol_cancel_pressed() -> void:
 	queue_redraw()
 
 
-## Draw patrol route dashed lines and the placement preview line.
-func _draw_patrol_routes() -> void:
+const PATROL_WP_RADIUS := 12.0   # Waypoint marker click/draw radius
+const PATROL_SHIP_SIZE := 9.0    # Fleet position triangle size
+
+## Draw patrol route dashed lines, waypoint markers, fleet positions, and preview line.
+## Called from PatrolOverlay._draw() — draws on canvas node `c` (z_index=5, above stars).
+func _draw_patrol_routes_on(c: Node2D) -> void:
 	if server_mode or not game_started:
 		return
 	const DASH_LEN := 10.0
@@ -2359,7 +2569,6 @@ func _draw_patrol_routes() -> void:
 		if not fleet.is_patrol:
 			continue
 		if fleet.owner_id != current_player:
-			# Only show own patrols (enemy patrols are shown as blips)
 			continue
 		var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
 		var home_sys := _find_system_node(home_id)
@@ -2368,27 +2577,78 @@ func _draw_patrol_routes() -> void:
 		var home_pos := home_sys.global_position
 		var wp := fleet.waypoint
 		var pcolor := players[fleet.owner_id].color
-		var line_color := Color(pcolor.r, pcolor.g, pcolor.b, 0.7 if fleet.cyclic else 0.4)
+		var is_hovered := (hovered_patrol_fleet == fleet)
+		var route_alpha := 0.7 if fleet.cyclic else 0.4
+		var line_color := Color(pcolor.r, pcolor.g, pcolor.b, route_alpha)
 
-		_draw_dashed_line(home_pos, wp, line_color, DASH_LEN, GAP_LEN, LINE_W)
+		_draw_dashed_line_on(c, home_pos, wp, line_color, DASH_LEN, GAP_LEN, LINE_W)
 
-		# Label at waypoint: "P" (cyclic) or "P→" (returning)
-		var label := "P" if fleet.cyclic else "P→"
-		draw_string(ThemeDB.fallback_font, wp + Vector2(8, -8), label,
-					HORIZONTAL_ALIGNMENT_LEFT, -1, 14, line_color)
+		# ── Waypoint marker ────────────────────────────────────────────────
+		var wp_fill_alpha := 0.85 if fleet.cyclic else 0.5
+		if is_hovered:
+			wp_fill_alpha = 1.0
+		var wp_fill  := Color(pcolor.r, pcolor.g, pcolor.b, wp_fill_alpha)
+		var wp_rim   := Color(1.0, 1.0, 1.0, 0.9 if is_hovered else 0.6)
+		c.draw_circle(wp, PATROL_WP_RADIUS + 2.0, wp_rim)
+		c.draw_circle(wp, PATROL_WP_RADIUS, wp_fill)
+		var wp_label := "P" if fleet.cyclic else "R"
+		var font := ThemeDB.fallback_font
+		var font_size := 13
+		var text_size := font.get_string_size(wp_label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		c.draw_string(font, wp - text_size * 0.5 + Vector2(0, text_size.y * 0.3),
+					  wp_label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 1, 1, 1.0))
 
-	# Draw placement preview line
-	if patrol_mode and patrol_source_system:
+		# ── Current fleet position marker ──────────────────────────────────
+		var seg := _get_fleet_segment(fleet)
+		if not seg.is_empty():
+			var fleet_pos: Vector2 = seg["end"]
+			var travel_dir: Vector2
+			if fleet.outbound:
+				travel_dir = (wp - home_pos).normalized()
+			else:
+				travel_dir = (home_pos - wp).normalized()
+			if travel_dir == Vector2.ZERO:
+				travel_dir = Vector2.RIGHT
+			var perp := Vector2(-travel_dir.y, travel_dir.x)
+			var tip  := fleet_pos + travel_dir * PATROL_SHIP_SIZE
+			var bl   := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) + perp * (PATROL_SHIP_SIZE * 0.55)
+			var br   := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) - perp * (PATROL_SHIP_SIZE * 0.55)
+			c.draw_colored_polygon(PackedVector2Array([tip, bl, br]), Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
+			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), 1.0)
+
+			# Sensor range circle — only when this patrol is selected
+			if selected_patrol_fleet == fleet:
+				var total_ships := fleet.fighter_count + fleet.bomber_count
+				var sensor_r := minf(ShipTypes.SENSOR_MAX_RADIUS,
+									  ShipTypes.SENSOR_BASE_PATROL + total_ships * ShipTypes.SENSOR_PER_SHIP_PATROL)
+				c.draw_circle(fleet_pos, sensor_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
+				c.draw_arc(fleet_pos, sensor_r, 0.0, TAU, 48,
+						   Color(pcolor.r, pcolor.g, pcolor.b, 0.25), 1.5)
+
+	# Draw placement preview line + scan circle
+	if (patrol_mode or patrol_panel.visible) and patrol_source_system:
 		var src := patrol_source_system.global_position
 		var dst := patrol_waypoint_preview
 		var pcolor := players[current_player].color
-		var preview_color := Color(pcolor.r, pcolor.g, pcolor.b, 0.5)
-		_draw_dashed_line(src, dst, preview_color, DASH_LEN, GAP_LEN, LINE_W)
+		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
+		if patrol_mode:
+			c.draw_arc(dst, PATROL_WP_RADIUS, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 2.0)
+		var total_prev: int
+		if patrol_mode:
+			total_prev = patrol_source_system.fighter_count + patrol_source_system.bomber_count
+		else:
+			total_prev = int(patrol_fighter_slider.value) + int(patrol_bomber_slider.value)
+		if total_prev == 0:
+			total_prev = 1
+		var scan_r := minf(ShipTypes.SENSOR_MAX_RADIUS,
+						   ShipTypes.SENSOR_BASE_PATROL + total_prev * ShipTypes.SENSOR_PER_SHIP_PATROL)
+		c.draw_circle(dst, scan_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
+		c.draw_arc(dst, scan_r, 0.0, TAU, 48, Color(pcolor.r, pcolor.g, pcolor.b, 0.3), 1.5)
 
 
-## Draw a dashed line from `from` to `to`.
-func _draw_dashed_line(from: Vector2, to: Vector2, color: Color,
-					   dash_len: float, gap_len: float, width: float) -> void:
+## Draw a dashed line on canvas node `c`.
+func _draw_dashed_line_on(c: Node2D, from: Vector2, to: Vector2, color: Color,
+						  dash_len: float, gap_len: float, width: float) -> void:
 	var dir := (to - from)
 	var total := dir.length()
 	if total < 1.0:
@@ -2398,7 +2658,7 @@ func _draw_dashed_line(from: Vector2, to: Vector2, color: Color,
 	var pos := 0.0
 	while pos < total:
 		var dash_end: float = min(pos + dash_len, total)
-		draw_line(from + dir * pos, from + dir * dash_end, color, width)
+		c.draw_line(from + dir * pos, from + dir * dash_end, color, width)
 		pos += step
 
 
@@ -3847,7 +4107,12 @@ func _requeue_patrol_fleet(fleet: Fleet) -> void:
 		fleet.source_system_id = home_id
 		fleet.target_system_id = -1
 		fleet.outbound = true
-	fleet.departure_turn = current_turn
+	if not fleet.outbound:
+		# Just arrived at waypoint (flipped outbound→inbound): 1-turn layover
+		fleet.departure_turn = current_turn + 1
+	else:
+		# Just arrived home (flipped inbound→outbound): depart immediately
+		fleet.departure_turn = current_turn
 	fleet.arrival_turn = fleet.departure_turn + fleet.get_travel_time(dist)
 
 
@@ -5603,10 +5868,12 @@ func _draw_fleet_arrows() -> void:
 
 
 ## Find a label position near a point, offset perpendicular to the arrow.
-# Note: _draw_fleet_blips() is called separately after _draw_fleet_arrows() — see _draw() / queue_redraw path.
+# Note: _draw_fleet_blips_on() is called from BlipOverlay (z_index=10), above stars and patrol elements.
 
 
-func _draw_fleet_blips() -> void:
+func _draw_fleet_blips_on(c: Node2D) -> void:
+	if server_mode or not game_started:
+		return
 	var pulse: float = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006)
 	# Two-pass draw: dim (previous-turn) first, active (current-turn) on top.
 	# This ensures an active blip always wins over a dim blip at the same position.
@@ -5620,10 +5887,10 @@ func _draw_fleet_blips() -> void:
 				continue  # Never show blips for own fleets (stale hotseat entries)
 			var base_color: Color = players[owner_id].color if owner_id >= 0 and owner_id < players.size() else Color(1, 1, 1)
 			if pass_turn == current_turn:
-				draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS,
+				c.draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS,
 							Color(base_color.r, base_color.g, base_color.b, pulse))
 			else:
-				draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS * 0.8,
+				c.draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS * 0.8,
 							Color(base_color.r, base_color.g, base_color.b, 0.45))
 
 
@@ -6721,15 +6988,10 @@ func _update_waiting_label() -> void:
 
 
 func _process(delta: float) -> void:
-	# Animate radar blip pulsing
-	if not server_mode and not _fleet_blip_memory.is_empty():
-		var has_current := false
-		for key in _fleet_blip_memory:
-			if _fleet_blip_memory[key]["turn"] == current_turn:
-				has_current = true
-				break
-		if has_current:
-			queue_redraw()
+	# Keep overlays in sync with main redraws
+	if not server_mode and game_started:
+		_patrol_overlay.queue_redraw()
+		_blip_overlay.queue_redraw()
 
 	if server_mode or _reconnect_countdowns.is_empty():
 		return

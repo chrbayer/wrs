@@ -1,6 +1,8 @@
-[gd_scene load_steps=3 format=3 uid="uid://bw8k5e3qm2hxr"]
+[gd_scene load_steps=5 format=3 uid="uid://bw8k5e3qm2hxr"]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/patrol_overlay.gd" id="2_patrol_overlay"]
+[ext_resource type="Script" path="res://scripts/blip_overlay.gd" id="3_blip_overlay"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog"]
 bg_color = Color(0.12, 0.12, 0.15, 0.95)
@@ -17,6 +19,14 @@ content_margin_bottom = 10.0
 script = ExtResource("1_main")
 
 [node name="SystemsContainer" type="Node2D" parent="."]
+
+[node name="PatrolOverlay" type="Node2D" parent="."]
+z_index = 5
+script = ExtResource("2_patrol_overlay")
+
+[node name="BlipOverlay" type="Node2D" parent="."]
+z_index = 10
+script = ExtResource("3_blip_overlay")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
@@ -293,6 +303,12 @@ value = 0.0
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "0 ships"
+horizontal_alignment = 1
+
+[node name="PatrolDistLabel" type="Label" parent="HUD/PatrolPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = ""
 horizontal_alignment = 1
 
 [node name="PatrolBomberInfoLabel" type="Label" parent="HUD/PatrolPanel/VBox"]

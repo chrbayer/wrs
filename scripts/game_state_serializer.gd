@@ -37,21 +37,37 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		var s := serialize(game)
 		s["fow_enabled"] = false
 		return s
-	var scan_radius: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
-
-	# Build scan positions: owned systems + operative stations + own patrol fleets
-	var scan_positions: Array[Vector2] = []
+	# Build point scan sources (owned stars + stations)
+	var scan_sources: Array = []
 	for sys in game.systems:
 		if sys.owner_id == player_id:
-			scan_positions.append(sys.global_position)
+			scan_sources.append({"pos": sys.global_position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in game.stations:
 		if station["owner_id"] == player_id and station["operative"]:
-			scan_positions.append(station["position"])
+			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
+	# Patrol fleets scan the already-traveled portion of their path.
+	var patrol_corridors: Array = []
 	for f in game.fleets_in_transit:
 		if f.is_patrol and f.owner_id == player_id:
-			var seg: Dictionary = game._get_fleet_segment(f)
-			if not seg.is_empty():
-				scan_positions.append(seg["start"].lerp(seg["end"], 0.5))
+			var home_id: int = f.source_system_id if f.outbound else f.target_system_id
+			var home_pos: Vector2 = game._get_entity_position(home_id)
+			if home_pos == Vector2.ZERO:
+				continue
+			var total: int = f.fighter_count + f.bomber_count
+			var r := minf(ShipTypes.SENSOR_MAX_RADIUS,
+						  ShipTypes.SENSOR_BASE_PATROL + total * ShipTypes.SENSOR_PER_SHIP_PATROL)
+			var tt := float(f.arrival_turn - f.departure_turn)
+			var pp := clampf(float(game.current_turn - 1 - f.departure_turn) / tt, 0.0, 1.0) if tt > 0.0 else 0.0
+			var pc := clampf(float(game.current_turn - f.departure_turn) / tt, 0.0, 1.0) if tt > 0.0 else 1.0
+			var seg_s: Vector2
+			var seg_e: Vector2
+			if f.outbound:
+				seg_s = home_pos.lerp(f.waypoint, pp)
+				seg_e = home_pos.lerp(f.waypoint, pc)
+			else:
+				seg_s = f.waypoint.lerp(home_pos, pp)
+				seg_e = f.waypoint.lerp(home_pos, pc)
+			patrol_corridors.append({"start": seg_s, "end": seg_e, "radius": r})
 
 	# Determine which systems are currently visible
 	var visible_ids: Dictionary = {}  # system_id -> true
@@ -59,10 +75,15 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		if sys.owner_id == player_id:
 			visible_ids[sys.system_id] = true
 			continue
-		for pos in scan_positions:
-			if sys.global_position.distance_to(pos) <= scan_radius:
+		for src in scan_sources:
+			if sys.global_position.distance_to(src["pos"]) <= src["radius"]:
 				visible_ids[sys.system_id] = true
 				break
+		if not visible_ids.has(sys.system_id):
+			for corridor in patrol_corridors:
+				if game._point_to_segment_distance(sys.global_position, corridor["start"], corridor["end"]) <= corridor["radius"]:
+					visible_ids[sys.system_id] = true
+					break
 
 	# Collect system memory for this player
 	var player_memory: Dictionary = game.system_memory.get(player_id, {})
