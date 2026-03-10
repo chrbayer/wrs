@@ -23,6 +23,13 @@ var waypoint:  Vector2 = Vector2.ZERO
 var outbound:  bool = true
 var cyclic:    bool = true
 
+## Intercept fleet fields (Phase 5a, EF-20)
+## is_intercept:     true for one-shot intercept fleets.
+## intercept_point:  free-space Vector2 destination (world coordinates).
+## Convention: source_system_id=home, target_system_id=-1.
+var is_intercept:    bool = false
+var intercept_point: Vector2 = Vector2.ZERO
+
 ## Legacy constant for backwards compatibility
 const TRAVEL_SPEED: float = 150.0
 
@@ -110,6 +117,10 @@ func to_dict() -> Dictionary:
 		d["waypoint_y"] = waypoint.y
 		d["outbound"] = outbound
 		d["cyclic"] = cyclic
+	if is_intercept:
+		d["is_intercept"] = true
+		d["intercept_point_x"] = intercept_point.x
+		d["intercept_point_y"] = intercept_point.y
 	return d
 
 
@@ -123,4 +134,7 @@ static func from_dict(d: Dictionary) -> Fleet:
 		f.waypoint = Vector2(d.get("waypoint_x", 0.0), d.get("waypoint_y", 0.0))
 		f.outbound = d.get("outbound", true)
 		f.cyclic = d.get("cyclic", true)
+	if d.get("is_intercept", false):
+		f.is_intercept = true
+		f.intercept_point = Vector2(d.get("intercept_point_x", 0.0), d.get("intercept_point_y", 0.0))
 	return f

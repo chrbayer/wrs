@@ -3780,6 +3780,10 @@ func _process_turn_end() -> void:
 
 	for fleet in fleets_in_transit:
 		if fleet.has_arrived(current_turn + 1):  # +1 because turn increments after this
+			# Intercept fleets resolve combat in free space then are always destroyed
+			if fleet.is_intercept:
+				_resolve_intercept_combat(fleet, fleets_in_transit)
+				continue  # never appended → fleet destroyed
 			# Patrol fleets loop back immediately — no combat or attrition at waypoint
 			if fleet.is_patrol:
 				# Non-cyclic inbound fleet arriving home: land normally
@@ -3886,6 +3890,9 @@ func _process_turn_end() -> void:
 			# acts as dim blip (turn stays at last-detected-turn, survives purge for 1 turn)
 
 	fleets_in_transit = remaining_fleets
+	# Remove any fleets destroyed by intercept combat
+	fleets_in_transit = fleets_in_transit.filter(
+		func(f: Fleet) -> bool: return f.fighter_count > 0 or f.bomber_count > 0)
 
 	# 3a. Process fleet arrivals at stations
 	_process_station_fleet_arrivals(arriving_at_stations)
@@ -4114,6 +4121,94 @@ func _requeue_patrol_fleet(fleet: Fleet) -> void:
 		# Just arrived home (flipped inbound→outbound): depart immediately
 		fleet.departure_turn = current_turn
 	fleet.arrival_turn = fleet.departure_turn + fleet.get_travel_time(dist)
+
+
+## Returns the interpolated world position of a fleet at a given turn.
+func _get_fleet_pos_at_turn(fleet: Fleet, at_turn: int) -> Vector2:
+	var src_pos: Vector2
+	var tgt_pos: Vector2
+	if fleet.is_patrol:
+		if fleet.outbound:
+			src_pos = _get_entity_position(fleet.source_system_id)
+			tgt_pos = fleet.waypoint
+		else:
+			src_pos = fleet.waypoint
+			tgt_pos = _get_entity_position(fleet.target_system_id)
+	elif fleet.is_intercept:
+		src_pos = _get_entity_position(fleet.source_system_id)
+		tgt_pos = fleet.intercept_point
+	else:
+		src_pos = _get_entity_position(fleet.source_system_id)
+		tgt_pos = _get_entity_position(fleet.target_system_id)
+	if src_pos == Vector2.ZERO:
+		return Vector2.ZERO
+	var total := float(fleet.arrival_turn - fleet.departure_turn)
+	var p := clampf(float(at_turn - fleet.departure_turn) / total, 0.0, 1.0) if total > 0.0 else 1.0
+	return src_pos.lerp(tgt_pos, p)
+
+
+## Resolve free-space intercept combat (EF-20).
+## The intercept fleet engages every enemy fleet within INTERCEPT_RADIUS of its
+## intercept_point at the intercept turn.  The intercept fleet is always destroyed.
+func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> void:
+	var intercept_turn := current_turn + 1  # turn increments after _process_turn_end
+	var loc := intercept.intercept_point
+	var loc_label := "Deep Space (%.0f, %.0f)" % [loc.x, loc.y]
+
+	for target in all_fleets:
+		if target.owner_id == intercept.owner_id:
+			continue
+		if target.is_intercept and target.has_arrived(intercept_turn):
+			continue  # other intercept fleet arriving same turn — skip (both destroyed)
+		var tgt_pos := _get_fleet_pos_at_turn(target, intercept_turn)
+		if tgt_pos == Vector2.ZERO:
+			continue
+		if loc.distance_to(tgt_pos) > ShipTypes.INTERCEPT_RADIUS:
+			continue
+
+		# Engage — no defender bonus in free space, no batteries
+		var result = Combat.resolve_combat(
+			intercept.fighter_count, intercept.bomber_count, intercept.owner_id,
+			target.fighter_count, target.bomber_count, target.owner_id,
+			0, intercept.get_fighter_morale(), 1.0)
+
+		var stages = result["stages"]
+		var last = stages[stages.size() - 1]
+		target.fighter_count = last["remaining_fighters"]
+		target.bomber_count  = last["remaining_bombers"]
+
+		# Build combat report for both players
+		var report_data := {
+			"system_name": loc_label,
+			"system_id": -1,
+			"defender_name": _get_owner_name(target.owner_id),
+			"defender_fighters": target.fighter_count + last["defender_fighter_losses"],
+			"defender_bombers": target.bomber_count + last["defender_bomber_losses"],
+			"defender_fighter_losses": last["defender_fighter_losses"],
+			"defender_bomber_losses": last["defender_bomber_losses"],
+			"attacker_name": _get_owner_name(intercept.owner_id),
+			"attacker_fighters": intercept.fighter_count,
+			"attacker_bombers": intercept.bomber_count,
+			"attacker_fighter_losses": last["attacker_fighter_losses"],
+			"attacker_bomber_losses": last["attacker_bomber_losses"],
+			"attacker_fighter_morale": last["attacker_fighter_morale"],
+			"battery_fighter_kills": 0,
+			"battery_bomber_kills": 0,
+			"winner_name": _get_owner_name(last["stage_winner"]),
+			"remaining_fighters": last["remaining_fighters"],
+			"remaining_bombers": last["remaining_bombers"],
+			"batteries_before": 0,
+			"batteries_after": 0,
+			"production_damage": 0,
+			"conquest_occurred": false,
+			"conquest_production_loss": 0,
+		}
+		for pid in [intercept.owner_id, target.owner_id]:
+			if pid < 0:
+				continue
+			if not pending_combat_reports.has(pid):
+				pending_combat_reports[pid] = []
+			pending_combat_reports[pid].append(report_data)
 
 
 ## Apply shield attrition to a fleet that is about to arrive.
@@ -6455,6 +6550,9 @@ func _fleet_key(fleet: Fleet) -> String:
 	if fleet.is_patrol:
 		return "%d_patrol_%d_%d_%d" % [fleet.owner_id,
 				int(fleet.waypoint.x), int(fleet.waypoint.y), fleet.departure_turn]
+	if fleet.is_intercept:
+		return "%d_intercept_%d_%d_%d" % [fleet.owner_id,
+				int(fleet.intercept_point.x), int(fleet.intercept_point.y), fleet.departure_turn]
 	return "%d_%d_%d_%d" % [fleet.owner_id, fleet.source_system_id,
 							fleet.target_system_id, fleet.departure_turn]
 
@@ -6488,6 +6586,11 @@ func _get_fleet_segment(fleet: Fleet) -> Dictionary:
 			src_pos = fleet.waypoint
 			tgt_pos = _get_entity_position(fleet.target_system_id)
 		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
+			return {}
+	elif fleet.is_intercept:
+		src_pos = _get_entity_position(fleet.source_system_id)
+		tgt_pos = fleet.intercept_point
+		if src_pos == Vector2.ZERO:
 			return {}
 	else:
 		src_pos = _get_entity_position(fleet.source_system_id)
