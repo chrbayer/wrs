@@ -196,7 +196,7 @@ text = "Cancel"
 
 [node name="ActionPanel" type="Panel" parent="HUD"]
 visible = false
-custom_minimum_size = Vector2(280, 430)
+custom_minimum_size = Vector2(280, 470)
 theme_override_styles/panel = SubResource("StyleBoxFlat_dialog")
 
 [node name="VBox" type="VBoxContainer" parent="HUD/ActionPanel"]
@@ -250,6 +250,11 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Order Return"
 visible = false
+
+[node name="InterceptBtn" type="Button" parent="HUD/ActionPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Intercept"
 
 [node name="CloseBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
@@ -335,6 +340,77 @@ theme_override_font_sizes/font_size = 18
 text = "Confirm"
 
 [node name="PatrolCancelBtn" type="Button" parent="HUD/PatrolPanel/VBox/PatrolButtonContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Cancel"
+
+[node name="InterceptPanel" type="Panel" parent="HUD"]
+visible = false
+custom_minimum_size = Vector2(320, 240)
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/InterceptPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = -20.0
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="HUD/InterceptPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Dispatch Intercept Fleet"
+horizontal_alignment = 1
+
+[node name="InterceptFighterLabel" type="Label" parent="HUD/InterceptPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Fighters:"
+
+[node name="InterceptFighterSlider" type="HSlider" parent="HUD/InterceptPanel/VBox"]
+layout_mode = 2
+min_value = 0.0
+max_value = 100.0
+value = 0.0
+
+[node name="InterceptBomberLabel" type="Label" parent="HUD/InterceptPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Bombers:"
+
+[node name="InterceptBomberSlider" type="HSlider" parent="HUD/InterceptPanel/VBox"]
+layout_mode = 2
+min_value = 0.0
+max_value = 100.0
+value = 0.0
+
+[node name="InterceptCountLabel" type="Label" parent="HUD/InterceptPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = ""
+horizontal_alignment = 1
+
+[node name="InterceptDistLabel" type="Label" parent="HUD/InterceptPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = ""
+horizontal_alignment = 1
+
+[node name="InterceptButtonContainer" type="HBoxContainer" parent="HUD/InterceptPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="InterceptConfirmBtn" type="Button" parent="HUD/InterceptPanel/VBox/InterceptButtonContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Confirm"
+
+[node name="InterceptCancelBtn" type="Button" parent="HUD/InterceptPanel/VBox/InterceptButtonContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18

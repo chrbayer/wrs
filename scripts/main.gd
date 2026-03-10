@@ -71,6 +71,7 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var activate_shield_btn: Button = $HUD/ActionPanel/VBox/ActivateShieldBtn
 @onready var patrol_btn: Button = $HUD/ActionPanel/VBox/PatrolBtn
 @onready var cancel_patrol_btn: Button = $HUD/ActionPanel/VBox/CancelPatrolBtn
+@onready var intercept_btn: Button = $HUD/ActionPanel/VBox/InterceptBtn
 @onready var action_close_btn: Button = $HUD/ActionPanel/VBox/CloseBtn
 
 # Patrol overlay (drawn above stars, z_index=5)
@@ -90,6 +91,17 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var patrol_cyclic_check: CheckBox = $HUD/PatrolPanel/VBox/PatrolCyclicCheck
 @onready var patrol_confirm_btn: Button = $HUD/PatrolPanel/VBox/PatrolButtonContainer/PatrolConfirmBtn
 @onready var patrol_cancel_btn: Button = $HUD/PatrolPanel/VBox/PatrolButtonContainer/PatrolCancelBtn
+
+# Intercept panel
+@onready var intercept_panel: Panel = $HUD/InterceptPanel
+@onready var intercept_fighter_label: Label = $HUD/InterceptPanel/VBox/InterceptFighterLabel
+@onready var intercept_fighter_slider: HSlider = $HUD/InterceptPanel/VBox/InterceptFighterSlider
+@onready var intercept_bomber_label: Label = $HUD/InterceptPanel/VBox/InterceptBomberLabel
+@onready var intercept_bomber_slider: HSlider = $HUD/InterceptPanel/VBox/InterceptBomberSlider
+@onready var intercept_count_label: Label = $HUD/InterceptPanel/VBox/InterceptCountLabel
+@onready var intercept_dist_label: Label = $HUD/InterceptPanel/VBox/InterceptDistLabel
+@onready var intercept_confirm_btn: Button = $HUD/InterceptPanel/VBox/InterceptButtonContainer/InterceptConfirmBtn
+@onready var intercept_cancel_btn: Button = $HUD/InterceptPanel/VBox/InterceptButtonContainer/InterceptCancelBtn
 
 # Station UI
 @onready var build_station_btn: Button = $HUD/TopBar/BuildStationButton
@@ -255,6 +267,9 @@ var patrol_source_system: StarSystem = null  # System from which patrol is dispa
 var patrol_waypoint_preview: Vector2 = Vector2.ZERO  # Mouse position preview
 var hovered_patrol_fleet: Fleet = null   # Patrol fleet whose waypoint is under the mouse
 var selected_patrol_fleet: Fleet = null  # Patrol fleet selected by single click (shows sensor circle)
+var intercept_mode: bool = false
+var intercept_source_system: StarSystem = null
+var intercept_point_preview: Vector2 = Vector2.ZERO
 var order_pending_source_id: int = -1
 var selected_order_idx: int = -1       # Selected order arrow on map (-1=none)
 var hovered_order_idx: int = -1        # Hovered order arrow on map (-1=none)
@@ -660,6 +675,7 @@ func _setup_ui_connections() -> void:
 	activate_shield_btn.pressed.connect(_on_activate_shield_pressed)
 	patrol_btn.pressed.connect(_on_patrol_pressed)
 	cancel_patrol_btn.pressed.connect(_on_cancel_patrol_pressed)
+	intercept_btn.pressed.connect(_on_intercept_pressed)
 	action_close_btn.pressed.connect(_on_action_close_pressed)
 
 	# Patrol panel connections
@@ -667,6 +683,12 @@ func _setup_ui_connections() -> void:
 	patrol_bomber_slider.value_changed.connect(_on_patrol_slider_changed)
 	patrol_confirm_btn.pressed.connect(_on_patrol_confirm_pressed)
 	patrol_cancel_btn.pressed.connect(_on_patrol_cancel_pressed)
+
+	# Intercept panel connections
+	intercept_fighter_slider.value_changed.connect(_on_intercept_slider_changed)
+	intercept_bomber_slider.value_changed.connect(_on_intercept_slider_changed)
+	intercept_confirm_btn.pressed.connect(_on_intercept_confirm_pressed)
+	intercept_cancel_btn.pressed.connect(_on_intercept_cancel_pressed)
 
 	# Station UI connections
 	build_station_btn.pressed.connect(_on_build_station_pressed)
@@ -1884,6 +1906,15 @@ func _show_action_panel(system: StarSystem) -> void:
 		patrol_btn.modulate = DIM
 	cancel_patrol_btn.visible = false
 
+	# Intercept button: FoW required; system must have ships
+	var has_ships := (system.fighter_count > 0 or system.bomber_count > 0)
+	if not game_fow_enabled or not has_ships:
+		intercept_btn.disabled = true
+		intercept_btn.modulate = DIM
+	else:
+		intercept_btn.disabled = false
+		intercept_btn.modulate = DIM
+
 	# Position action panel
 	_position_action_panel()
 	action_panel.visible = true
@@ -2178,6 +2209,33 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
+	# Intercept mode: click to lock intercept point and open panel
+	if intercept_mode and event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			intercept_point_preview = get_global_mouse_position()
+			_open_intercept_panel(intercept_point_preview)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			intercept_mode = false
+			intercept_source_system = null
+			queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
+
+	# Intercept mode: update preview line + status bar on mouse move
+	if intercept_mode and event is InputEventMouseMotion:
+		intercept_point_preview = get_global_mouse_position()
+		if intercept_source_system:
+			var dist := intercept_source_system.global_position.distance_to(intercept_point_preview)
+			var f := intercept_source_system.fighter_count
+			var b := intercept_source_system.bomber_count if f == 0 else 0
+			if f == 0 and b == 0:
+				f = 1
+			var turns := Fleet.calculate_travel_time(dist, f, b)
+			system_info_label.text = "Click to set intercept point — arrives in %d turns — Right-click or Escape to cancel" % turns
+		queue_redraw()
+
 	# Patrol mode: update preview line + status bar distance on mouse move
 	if patrol_mode and event is InputEventMouseMotion:
 		patrol_waypoint_preview = get_global_mouse_position()
@@ -2332,6 +2390,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			patrol_mode = false
 			patrol_source_system = null
 			queue_redraw()
+		elif intercept_panel.visible:
+			_on_intercept_cancel_pressed()
+		elif intercept_mode:
+			intercept_mode = false
+			intercept_source_system = null
+			queue_redraw()
 		elif send_panel.visible:
 			_on_send_cancelled()
 		elif station_action_panel.visible:
@@ -2360,6 +2424,9 @@ func _on_action_close_pressed() -> void:
 	patrol_panel.visible = false
 	patrol_mode = false
 	patrol_source_system = null
+	intercept_panel.visible = false
+	intercept_mode = false
+	intercept_source_system = null
 
 
 ## Returns all patrol fleets (in transit) whose home system is `system_id`.
@@ -2552,6 +2619,121 @@ func _on_patrol_cancel_pressed() -> void:
 	queue_redraw()
 
 
+## Called when the "Intercept" button in the action panel is pressed.
+func _on_intercept_pressed() -> void:
+	if not selected_system or selected_system.owner_id != current_player:
+		return
+	intercept_source_system = selected_system
+	intercept_mode = true
+	action_panel.visible = false
+	intercept_point_preview = intercept_source_system.global_position
+	system_info_label.text = "Click to set intercept point — Right-click or Escape to cancel"
+	queue_redraw()
+
+
+## Opens the intercept configuration panel at the locked intercept point.
+func _open_intercept_panel(point: Vector2) -> void:
+	if not intercept_source_system:
+		return
+	var sys := intercept_source_system
+	var has_fighters := sys.fighter_count > 0
+	intercept_fighter_label.visible = has_fighters
+	intercept_fighter_slider.visible = has_fighters
+	if has_fighters:
+		intercept_fighter_slider.max_value = sys.fighter_count
+		intercept_fighter_slider.value = sys.fighter_count
+	else:
+		intercept_fighter_slider.max_value = 0
+		intercept_fighter_slider.value = 0
+	var has_bombers := sys.bomber_count > 0
+	intercept_bomber_label.visible = has_bombers
+	intercept_bomber_slider.visible = has_bombers
+	if has_bombers:
+		intercept_bomber_slider.max_value = sys.bomber_count
+		intercept_bomber_slider.value = 0
+	else:
+		intercept_bomber_slider.max_value = 0
+		intercept_bomber_slider.value = 0
+	_update_intercept_count_label()
+
+	var vp_size := get_viewport().get_visible_rect().size
+	var panel_size := intercept_panel.size
+	if panel_size == Vector2.ZERO:
+		panel_size = intercept_panel.custom_minimum_size
+	var margin := 20.0
+	var offset := ShipTypes.INTERCEPT_RADIUS + 60.0
+	var panel_pos := point + Vector2(offset, -panel_size.y / 2.0)
+	if panel_pos.x + panel_size.x + margin > vp_size.x:
+		panel_pos.x = point.x - offset - panel_size.x
+	panel_pos.x = clamp(panel_pos.x, margin, vp_size.x - panel_size.x - margin)
+	panel_pos.y = clamp(panel_pos.y, margin, vp_size.y - panel_size.y - margin)
+	intercept_panel.position = panel_pos
+
+	intercept_panel.visible = true
+	intercept_mode = false  # Point locked; no more preview movement
+
+
+func _update_intercept_count_label() -> void:
+	var f := int(intercept_fighter_slider.value)
+	var b := int(intercept_bomber_slider.value)
+	if f + b == 0:
+		intercept_count_label.text = "No ships selected"
+	elif b > 0:
+		intercept_count_label.text = "%d fighters + %d bombers" % [f, b]
+	else:
+		intercept_count_label.text = "%d fighters" % f
+	if intercept_source_system:
+		var dist := intercept_source_system.global_position.distance_to(intercept_point_preview)
+		var turns := Fleet.calculate_travel_time(dist, f if f > 0 else 1, b)
+		intercept_dist_label.text = "Intercept point: %d turns away (turn %d)" % [turns, current_turn + turns]
+	else:
+		intercept_dist_label.text = ""
+
+
+func _on_intercept_slider_changed(_value: float) -> void:
+	_update_intercept_count_label()
+	queue_redraw()
+
+
+## Dispatches the intercept fleet.
+func _on_intercept_confirm_pressed() -> void:
+	if not intercept_source_system:
+		intercept_panel.visible = false
+		return
+	var sys := intercept_source_system
+	var fighters := int(intercept_fighter_slider.value)
+	var bombers  := int(intercept_bomber_slider.value)
+	fighters = min(fighters, sys.fighter_count)
+	bombers  = min(bombers,  sys.bomber_count)
+	if fighters + bombers <= 0:
+		intercept_panel.visible = false
+		return
+
+	sys.fighter_count -= fighters
+	sys.bomber_count  -= bombers
+
+	var dist := sys.global_position.distance_to(intercept_point_preview)
+	var fleet := Fleet.new(current_player, fighters, sys.system_id, -1,
+						   current_turn, dist, bombers)
+	fleet.is_intercept    = true
+	fleet.intercept_point = intercept_point_preview
+	fleets_in_transit.append(fleet)
+
+	intercept_panel.visible = false
+	intercept_source_system = null
+
+	_show_owned_system_info(sys)
+	_update_fog_of_war()
+	queue_redraw()
+
+
+func _on_intercept_cancel_pressed() -> void:
+	intercept_panel.visible = false
+	intercept_source_system = null
+	intercept_mode = false
+	queue_redraw()
+
+
 const PATROL_WP_RADIUS := 12.0   # Waypoint marker click/draw radius
 const PATROL_SHIP_SIZE := 9.0    # Fleet position triangle size
 
@@ -2624,6 +2806,54 @@ func _draw_patrol_routes_on(c: Node2D) -> void:
 				c.draw_circle(fleet_pos, sensor_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
 				c.draw_arc(fleet_pos, sensor_r, 0.0, TAU, 48,
 						   Color(pcolor.r, pcolor.g, pcolor.b, 0.25), 1.5)
+
+	# Draw dispatched intercept fleet routes
+	for fleet in fleets_in_transit:
+		if not fleet.is_intercept or fleet.owner_id != current_player:
+			continue
+		var home_pos := _get_entity_position(fleet.source_system_id)
+		if home_pos == Vector2.ZERO:
+			continue
+		var ip := fleet.intercept_point
+		var pcolor := players[fleet.owner_id].color
+		_draw_dashed_line_on(c, home_pos, ip, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
+		# Intercept radius circle + X marker
+		c.draw_circle(ip, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.06))
+		c.draw_arc(ip, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.4), 1.5)
+		var r2 := ShipTypes.INTERCEPT_RADIUS * 0.45
+		c.draw_line(ip + Vector2(-r2, -r2), ip + Vector2(r2, r2), Color(pcolor.r, pcolor.g, pcolor.b, 0.75), 2.0)
+		c.draw_line(ip + Vector2(r2, -r2), ip + Vector2(-r2, r2), Color(pcolor.r, pcolor.g, pcolor.b, 0.75), 2.0)
+		# Arrival turn label
+		var font := ThemeDB.fallback_font
+		var font_size := 13
+		var label_txt := "T%d" % fleet.arrival_turn
+		var text_size := font.get_string_size(label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		c.draw_string(font, ip + Vector2(ShipTypes.INTERCEPT_RADIUS + 4.0, text_size.y * 0.4),
+					  label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(pcolor.r, pcolor.g, pcolor.b, 0.9))
+		# Current fleet position triangle
+		var seg := _get_fleet_segment(fleet)
+		if not seg.is_empty():
+			var fleet_pos: Vector2 = seg["end"]
+			var travel_dir := (ip - home_pos).normalized()
+			if travel_dir == Vector2.ZERO:
+				travel_dir = Vector2.RIGHT
+			var perp := Vector2(-travel_dir.y, travel_dir.x)
+			var tip := fleet_pos + travel_dir * PATROL_SHIP_SIZE
+			var bl  := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) + perp * (PATROL_SHIP_SIZE * 0.55)
+			var br  := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) - perp * (PATROL_SHIP_SIZE * 0.55)
+			c.draw_colored_polygon(PackedVector2Array([tip, bl, br]), Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
+			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), 1.0)
+
+	# Draw intercept placement preview
+	if (intercept_mode or intercept_panel.visible) and intercept_source_system:
+		var src := intercept_source_system.global_position
+		var dst := intercept_point_preview
+		var pcolor := players[current_player].color
+		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
+		c.draw_circle(dst, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.06))
+		c.draw_arc(dst, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.55), 2.0)
+		if intercept_mode:
+			c.draw_circle(dst, 4.0, Color(pcolor.r, pcolor.g, pcolor.b, 0.8))
 
 	# Draw placement preview line + scan circle
 	if (patrol_mode or patrol_panel.visible) and patrol_source_system:
