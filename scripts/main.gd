@@ -278,6 +278,11 @@ var hovered_order_idx: int = -1        # Hovered order arrow on map (-1=none)
 var order_editing_idx: int = -1        # Index of order being edited in config panel (-1=new)
 var order_split_send: bool = true      # Split send toggle state (default: on)
 
+# ── Touch input (FUT-23) ────────────────────────────────────────────────────
+var _touch_mode: bool = false          # True when touchscreen detected
+var _touch_start_pos: Vector2 = Vector2.ZERO   # Screen position of finger-down
+var _touch_start_time: int = 0                  # Timestamp (msec) of finger-down
+
 # AI turn delay timer
 var ai_delay_timer: Timer = null
 const AI_TURN_DELAY: float = 0.3
@@ -546,6 +551,7 @@ Fog of War in multiplayer: Enemy unit counts are hidden (?). If a system is know
 
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
+	_touch_mode = DisplayServer.is_touchscreen_available()
 	_setup_ui_connections()
 	_create_save_load_ui()
 	_create_quit_confirm_ui()
@@ -1000,6 +1006,10 @@ func _generate_universe() -> void:
 		system.system_double_clicked.connect(_on_system_double_clicked)
 		system.system_hover_started.connect(_on_system_hover_started)
 		system.system_hover_ended.connect(_on_system_hover_ended)
+		# In touch mode: disable Area2D input pickup to prevent double-handling
+		# (touch taps are handled manually in _handle_touch_tap)
+		if _touch_mode:
+			system.get_node("Area2D").input_pickable = false
 
 		systems_container.add_child(system)
 		systems.append(system)
@@ -2174,6 +2184,12 @@ func _count_shield_structures(adj: Dictionary) -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# ── Touch input (Phase 1: single-tap select/deselect) ──────────────────
+	if _touch_mode and event is InputEventScreenTouch:
+		_on_screen_touch(event)
+		get_viewport().set_input_as_handled()
+		return
+
 	if event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
 		if _is_all_ai() and game_started and not game_ended:
 			ai_paused = !ai_paused
@@ -2422,6 +2438,89 @@ func _unhandled_input(event: InputEvent) -> void:
 			system_info_label.text = ""
 			queue_redraw()
 		get_viewport().set_input_as_handled()
+
+
+## ── Touch input handlers (FUT-23 Phase 1) ──────────────────────────────────
+
+const _TOUCH_TAP_MAX_MS:   int   = 300    # Max duration for a tap (ms)
+const _TOUCH_TAP_MAX_MOVE: float = 10.0   # Max movement for a tap (px)
+
+## Called on InputEventScreenTouch in touch mode.
+func _on_screen_touch(event: InputEventScreenTouch) -> void:
+	if event.pressed:
+		_touch_start_pos  = event.position
+		_touch_start_time = Time.get_ticks_msec()
+	else:
+		var elapsed: int   = Time.get_ticks_msec() - _touch_start_time
+		var moved:   float = event.position.distance_to(_touch_start_pos)
+		if elapsed <= _TOUCH_TAP_MAX_MS and moved <= _TOUCH_TAP_MAX_MOVE:
+			_handle_touch_tap(event.position)
+
+
+## Resolves a confirmed tap at screen position `screen_pos`.
+## Checks systems → stations → patrol waypoints → order arrows → empty space.
+func _handle_touch_tap(screen_pos: Vector2) -> void:
+	if not game_started or game_ended or transition_screen.visible:
+		return
+
+	# Convert screen position to world position (identity transform in Phase 1;
+	# will route through MapContainer.get_local_mouse_position() in Phase 3)
+	var world_pos := screen_pos
+
+	# 1. Hit-test star systems
+	for system in systems:
+		var col: CollisionShape2D = system.get_node("Area2D/CollisionShape2D")
+		var radius: float = (col.shape as CircleShape2D).radius if col.shape is CircleShape2D else 20.0
+		if system.global_position.distance_to(world_pos) <= radius:
+			_on_system_clicked(system)
+			return
+
+	# 2. Hit-test stations
+	for i in range(stations.size()):
+		var st = stations[i]
+		if not _is_station_visible_to(st, current_player):
+			continue
+		if st["position"].distance_to(world_pos) <= 20.0:
+			_on_station_clicked(i)
+			return
+
+	# 3. Hit-test patrol waypoints
+	if not patrol_mode:
+		var patrol_hit := _get_patrol_at_waypoint(world_pos)
+		if patrol_hit != null:
+			if selected_patrol_fleet == patrol_hit:
+				selected_patrol_fleet = null
+			else:
+				selected_patrol_fleet = patrol_hit
+			_show_patrol_selection_info()
+			queue_redraw()
+			return
+
+	# 4. Hit-test order arrows
+	if not order_config_panel.visible and not send_panel.visible and not (order_mode and order_mode_phase == 1):
+		var order_idx := _get_order_at_position(world_pos)
+		if order_idx >= 0:
+			if selected_order_idx == order_idx:
+				selected_order_idx = -1
+			else:
+				selected_order_idx = order_idx
+			queue_redraw()
+			return
+
+	# 5. Empty space — deselect everything
+	if selected_system != null:
+		selected_system = null
+		action_panel.visible = false
+		send_panel.visible = false
+		system_info_label.text = ""
+		queue_redraw()
+	if selected_patrol_fleet != null:
+		selected_patrol_fleet = null
+		queue_redraw()
+	if selected_station_idx >= 0:
+		selected_station_idx = -1
+		station_action_panel.visible = false
+		queue_redraw()
 
 
 func _on_action_close_pressed() -> void:
