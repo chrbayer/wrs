@@ -463,6 +463,7 @@
 | UI-34 | An "Orders" button toggles order mode; clicking source then target opens a config panel for recurring fleet transfers with garrison thresholds. Each source can have only one order. Fighters/bombers are sent separately by default. Double-click target for instant order. | ✅ Done |
 | UI-35 | Standing orders are shown as arrows on the map (only visible in order mode) with hover info, click to select (glow effect), and double-click to edit | ✅ Done |
 | UI-36 | Fleet arrow and standing order arrow labels shall be positioned beside the arrow, not on it. The horizontal text anchor is adjusted based on the arrow angle: labels to the right of the arrow are left-aligned; labels to the left are right-aligned; labels above/below (nearly horizontal arrows) are centered | ✅ Done |
+| UI-37 | Button colour scheme (all interactive buttons): active/selected = cyan `Color(0,1,1)`; available/selectable = white `Color(1,1,1)`; not available = dimmed `Color(0.45,0.45,0.45)` + `disabled=true` | ✅ Done |
 
 ---
 
@@ -685,6 +686,7 @@
 | AN-06 | Single-finger drag on empty space also pans the map (no selection active) | ❌ |
 | AN-07 | Long-press on a star system shows a context tooltip with system details | ❌ |
 | AN-08 | All existing mouse/keyboard interactions remain functional (desktop unchanged) | ❌ |
+| AN-09 | Long-press replaces double-click in touch mode (e.g. open send-fleet dialog, order patrol return); double-tap remains as fallback | ❌ |
 
 #### UI Scaling & Layout
 

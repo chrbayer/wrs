@@ -630,9 +630,9 @@ func _draw() -> void:
 		draw_colored_polygon(head_points, arrow_color)
 
 
-## Highlight/unhighlight a button — active=bright, inactive=dim
+## Highlight/unhighlight a button — active=cyan, inactive=white
 func _set_button_highlighted(btn: Button, active: bool) -> void:
-	btn.modulate = Color(1, 1, 1) if active else Color(0.45, 0.45, 0.45)
+	btn.modulate = BTN_ACTIVE if active else BTN_AVAILABLE
 
 
 func _setup_ui_connections() -> void:
@@ -1868,30 +1868,27 @@ func _show_owned_system_info(system: StarSystem) -> void:
 
 
 func _show_action_panel(system: StarSystem) -> void:
-	# Active mode = bright, all others = dim; truly unavailable = dim + disabled.
-	# Same scheme as language/settings buttons (_opt_btn).
+	# Cyan = active mode, white = available, dim+disabled = unavailable.
 	var mode := system.production_mode
-	const BRIGHT := Color(1, 1, 1)
-	const DIM    := Color(0.45, 0.45, 0.45)
 
 	produce_fighters_btn.disabled = false
-	produce_fighters_btn.modulate = BRIGHT if mode == StarSystem.ProductionMode.FIGHTERS else DIM
+	produce_fighters_btn.modulate = BTN_ACTIVE if mode == StarSystem.ProductionMode.FIGHTERS else BTN_AVAILABLE
 	produce_bombers_btn.disabled  = false
-	produce_bombers_btn.modulate  = BRIGHT if mode == StarSystem.ProductionMode.BOMBERS  else DIM
+	produce_bombers_btn.modulate  = BTN_ACTIVE if mode == StarSystem.ProductionMode.BOMBERS  else BTN_AVAILABLE
 
 	var _at_max_rate = system.production_rate >= ShipTypes.MAX_PRODUCTION_RATE
 	upgrade_btn.disabled = _at_max_rate
-	upgrade_btn.modulate = BRIGHT if mode == StarSystem.ProductionMode.UPGRADE else DIM
+	upgrade_btn.modulate = BTN_ACTIVE if mode == StarSystem.ProductionMode.UPGRADE else (BTN_DIM if _at_max_rate else BTN_AVAILABLE)
 
 	var _at_max_batteries = system.battery_count >= ShipTypes.MAX_BATTERIES
 	build_battery_btn.disabled = _at_max_batteries
-	build_battery_btn.modulate = BRIGHT if mode == StarSystem.ProductionMode.BATTERY_BUILD else DIM
+	build_battery_btn.modulate = BTN_ACTIVE if mode == StarSystem.ProductionMode.BATTERY_BUILD else (BTN_DIM if _at_max_batteries else BTN_AVAILABLE)
 
 	var shield_line_count = _count_shield_lines_for_system(system.system_id)
 	var _shield_unavailable = (system.battery_count < ShipTypes.SHIELD_MIN_BATTERIES or
 							   shield_line_count >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM)
 	activate_shield_btn.disabled = _shield_unavailable
-	activate_shield_btn.modulate = BRIGHT if mode == StarSystem.ProductionMode.SHIELD_ACTIVATE else DIM
+	activate_shield_btn.modulate = BTN_ACTIVE if mode == StarSystem.ProductionMode.SHIELD_ACTIVATE else (BTN_DIM if _shield_unavailable else BTN_AVAILABLE)
 
 	# Update button text to show current state
 	produce_fighters_btn.text = "Produce Fighters"
@@ -1903,20 +1900,20 @@ func _show_action_panel(system: StarSystem) -> void:
 	# Patrol button: disabled when FoW is off (no sensor purpose without FoW)
 	if not game_fow_enabled:
 		patrol_btn.disabled = true
-		patrol_btn.modulate = DIM
+		patrol_btn.modulate = BTN_DIM
 	else:
 		patrol_btn.disabled = false
-		patrol_btn.modulate = DIM
+		patrol_btn.modulate = BTN_AVAILABLE
 	cancel_patrol_btn.visible = false
 
 	# Intercept button: FoW required; system must have ships
 	var has_ships := (system.fighter_count > 0 or system.bomber_count > 0)
 	if not game_fow_enabled or not has_ships:
 		intercept_btn.disabled = true
-		intercept_btn.modulate = DIM
+		intercept_btn.modulate = BTN_DIM
 	else:
 		intercept_btn.disabled = false
-		intercept_btn.modulate = DIM
+		intercept_btn.modulate = BTN_AVAILABLE
 
 	# Position action panel
 	_position_action_panel()
@@ -5529,14 +5526,10 @@ func _show_station_action_panel(station_idx: int) -> void:
 
 	station_title_label.text = station.get("name", "Station")
 
-	# Active = bright, inactive = dim, unavailable = dim + disabled.
-	const BRIGHT := Color(1, 1, 1)
-	const DIM    := Color(0.45, 0.45, 0.45)
-
 	var _station_building = station["building_battery"]
 	var _station_batt_max = station["battery_count"] >= ShipTypes.STATION_MAX_BATTERIES
 	station_battery_btn.disabled = _station_batt_max
-	station_battery_btn.modulate = BRIGHT if _station_building else DIM
+	station_battery_btn.modulate = BTN_ACTIVE if _station_building else (BTN_DIM if _station_batt_max else BTN_AVAILABLE)
 	station_battery_btn.text = "Build Battery (%d/%d)" % [station["battery_count"], ShipTypes.STATION_MAX_BATTERIES]
 
 	var _station_activating = station.get("shield_activating", false)
@@ -5544,7 +5537,7 @@ func _show_station_action_panel(station_idx: int) -> void:
 		or station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES \
 		or _count_shield_lines_for_station(station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM
 	station_shield_btn.disabled = _station_shield_unavailable
-	station_shield_btn.modulate = BRIGHT if _station_activating else DIM
+	station_shield_btn.modulate = BTN_ACTIVE if _station_activating else (BTN_DIM if _station_shield_unavailable else BTN_AVAILABLE)
 	station_shield_btn.text = "Activate Shield (%d/%d)" % [
 		_count_shield_lines_for_station(station_idx), ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
 
@@ -6959,9 +6952,17 @@ func _purge_blip_memory() -> void:
 
 # ── FUT-06: Game Options helpers ───────────────────────────────────────────────
 
+## Button colour scheme:
+##   selected/active  → cyan  Color(0, 1, 1)
+##   available        → white Color(1, 1, 1)
+##   unavailable      → dim   Color(0.45, 0.45, 0.45)
+const BTN_ACTIVE    := Color(0.0, 1.0, 1.0)   # cyan  — currently selected
+const BTN_AVAILABLE := Color(1.0, 1.0, 1.0)   # white — selectable
+const BTN_DIM       := Color(0.45, 0.45, 0.45) # dim   — not available
+
 func _opt_btn(btn: Button, selected: bool) -> void:
 	btn.button_pressed = selected
-	btn.modulate = Color(1, 1, 1) if selected else Color(0.45, 0.45, 0.45)
+	btn.modulate = BTN_ACTIVE if selected else BTN_AVAILABLE
 
 
 func _select_galaxy(size: String) -> void:
