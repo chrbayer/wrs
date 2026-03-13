@@ -2,8 +2,9 @@ class_name TouchHandler
 extends Node
 
 ## Centralised touch gesture state machine for FUT-23.
-## Emits high-level signals (tap, double_tap, long_press, drag_*)
-## so main.gd can respond without caring about raw InputEventScreenTouch/Drag.
+## Emits high-level signals (tap, double_tap, long_press, drag_*,
+## pinch_*, two_finger_pan_delta) so main.gd can respond without
+## caring about raw InputEventScreenTouch/Drag.
 ##
 ## Usage: instantiate as a child of Main, call process_event() from
 ## _unhandled_input when _touch_mode is true.
@@ -22,9 +23,13 @@ signal long_press(screen_pos: Vector2)
 signal drag_begin(screen_pos: Vector2)
 signal drag_delta(delta: Vector2)
 signal drag_end()
+signal pinch_begin(center: Vector2, distance: float)
+signal pinch_update(center: Vector2, distance: float)
+signal pinch_end()
+signal two_finger_pan_delta(delta: Vector2)
 
 # ── State ────────────────────────────────────────────────────────────────────
-enum _State { IDLE, ONE_DOWN, DRAGGING }
+enum _State { IDLE, ONE_DOWN, DRAGGING, TWO_DOWN }
 
 var _state: _State = _State.IDLE
 
@@ -33,6 +38,12 @@ var _touch_index: int       = -1
 var _touch_start_pos:  Vector2 = Vector2.ZERO
 var _touch_start_time: int     = 0
 var _touch_last_pos:   Vector2 = Vector2.ZERO
+
+## Two-finger tracking (pinch / two-finger pan)
+var _second_index: int     = -1
+var _second_pos:   Vector2 = Vector2.ZERO
+var _pinch_last_distance: float = 0.0
+var _pinch_last_center:   Vector2 = Vector2.ZERO
 
 ## Previous tap data for double-tap detection
 var _last_tap_pos:  Vector2 = Vector2.ZERO
@@ -62,40 +73,74 @@ func process_event(event: InputEvent) -> void:
 
 func _handle_touch(event: InputEventScreenTouch) -> void:
 	if event.pressed:
-		# Only track the first finger for tap/long-press/drag
 		if _state == _State.IDLE:
-			_touch_index     = event.index
+			# First finger down — start one-finger tracking
+			_touch_index      = event.index
 			_touch_start_pos  = event.position
 			_touch_last_pos   = event.position
 			_touch_start_time = Time.get_ticks_msec()
 			_state = _State.ONE_DOWN
 			_long_press_timer.start()
-	else:
-		# Finger released — only process if it is our tracked finger
-		if event.index != _touch_index:
-			return
-		_long_press_timer.stop()
-
-		match _state:
-			_State.ONE_DOWN:
-				var elapsed: int   = Time.get_ticks_msec() - _touch_start_time
-				var moved:   float = event.position.distance_to(_touch_start_pos)
-				if elapsed <= TAP_MAX_MS and moved <= TAP_MAX_MOVE_PX:
-					_emit_tap(_touch_start_pos)
-				_reset()
-			_State.DRAGGING:
+		elif _state in [_State.ONE_DOWN, _State.DRAGGING]:
+			# Second finger down — switch to two-finger mode
+			_long_press_timer.stop()
+			if _state == _State.DRAGGING:
 				emit_signal("drag_end")
+			_second_index = event.index
+			_second_pos   = event.position
+			_state = _State.TWO_DOWN
+			var center := (_touch_last_pos + _second_pos) * 0.5
+			var dist   := _touch_last_pos.distance_to(_second_pos)
+			_pinch_last_distance = dist
+			_pinch_last_center   = center
+			emit_signal("pinch_begin", center, dist)
+	else:
+		# Finger released
+		if _state == _State.TWO_DOWN:
+			if event.index == _touch_index or event.index == _second_index:
+				emit_signal("pinch_end")
 				_reset()
+		elif event.index == _touch_index:
+			_long_press_timer.stop()
+			match _state:
+				_State.ONE_DOWN:
+					var elapsed: int   = Time.get_ticks_msec() - _touch_start_time
+					var moved:   float = event.position.distance_to(_touch_start_pos)
+					if elapsed <= TAP_MAX_MS and moved <= TAP_MAX_MOVE_PX:
+						_emit_tap(_touch_start_pos)
+					_reset()
+				_State.DRAGGING:
+					emit_signal("drag_end")
+					_reset()
 
 
 func _handle_drag(event: InputEventScreenDrag) -> void:
+	if _state == _State.TWO_DOWN:
+		# Update whichever finger moved
+		if event.index == _touch_index:
+			_touch_last_pos = event.position
+		elif event.index == _second_index:
+			_second_pos = event.position
+		else:
+			return
+		var center := (_touch_last_pos + _second_pos) * 0.5
+		var dist   := _touch_last_pos.distance_to(_second_pos)
+		# Pan delta = movement of midpoint
+		var pan_delta := center - _pinch_last_center
+		if pan_delta.length() > 0.5:
+			emit_signal("two_finger_pan_delta", pan_delta)
+		# Pinch update
+		emit_signal("pinch_update", center, dist)
+		_pinch_last_distance = dist
+		_pinch_last_center   = center
+		return
+
 	if event.index != _touch_index:
 		return
 	match _state:
 		_State.ONE_DOWN:
 			var moved: float = event.position.distance_to(_touch_start_pos)
 			if moved > TAP_MAX_MOVE_PX:
-				# Movement threshold crossed — become a drag
 				_long_press_timer.stop()
 				_state = _State.DRAGGING
 				emit_signal("drag_begin", _touch_start_pos)
@@ -107,7 +152,7 @@ func _handle_drag(event: InputEventScreenDrag) -> void:
 
 func _on_long_press_timeout() -> void:
 	if _state == _State.ONE_DOWN:
-		_state = _State.IDLE   # consume — no tap will fire
+		_state = _State.IDLE
 		_touch_index = -1
 		emit_signal("long_press", _touch_start_pos)
 
@@ -118,7 +163,6 @@ func _emit_tap(pos: Vector2) -> void:
 	var dist_last:  float = pos.distance_to(_last_tap_pos)
 
 	if since_last <= DOUBLE_TAP_MS and dist_last <= DOUBLE_TAP_DIST_PX:
-		# Double-tap confirmed — clear last-tap so a third tap starts fresh
 		_last_tap_time = 0
 		emit_signal("double_tap", pos)
 	else:
@@ -128,5 +172,6 @@ func _emit_tap(pos: Vector2) -> void:
 
 
 func _reset() -> void:
-	_state = _State.IDLE
-	_touch_index = -1
+	_state        = _State.IDLE
+	_touch_index  = -1
+	_second_index = -1

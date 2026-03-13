@@ -43,7 +43,8 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 
 # UI references
 @onready var hud: CanvasLayer = $HUD
-@onready var systems_container: Node2D = $SystemsContainer
+@onready var map_container: Node2D = $MapContainer
+@onready var systems_container: Node2D = $MapContainer/SystemsContainer
 @onready var turn_label: Label = $HUD/TopBar/TurnLabel
 @onready var player_label: Label = $HUD/TopBar/PlayerLabel
 @onready var star_count_label: Label = $HUD/TopBar/StarCountLabel
@@ -75,9 +76,9 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var action_close_btn: Button = $HUD/ActionPanel/VBox/CloseBtn
 
 # Patrol overlay (drawn above stars, z_index=5)
-@onready var _patrol_overlay: Node2D = $PatrolOverlay
+@onready var _patrol_overlay: Node2D = $MapContainer/PatrolOverlay
 # Blip overlay (drawn above patrol elements, z_index=10)
-@onready var _blip_overlay: Node2D = $BlipOverlay
+@onready var _blip_overlay: Node2D = $MapContainer/BlipOverlay
 
 # Patrol panel
 @onready var patrol_panel: Panel = $HUD/PatrolPanel
@@ -281,6 +282,14 @@ var order_split_send: bool = true      # Split send toggle state (default: on)
 # ── Touch input (FUT-23) ────────────────────────────────────────────────────
 var _touch_mode: bool = false          # True when touchscreen detected
 var _touch_handler: TouchHandler = null  # Gesture state machine (Phase 2+)
+
+# ── Map pan / zoom (FUT-23 Phase 3) ─────────────────────────────────────────
+const MAP_ZOOM_MIN: float = 0.25
+const MAP_ZOOM_MAX: float = 4.0
+const MAP_ZOOM_STEP: float = 0.1     # Mouse-wheel zoom step per tick
+var _map_zoom: float   = 1.0
+var _map_offset: Vector2 = Vector2.ZERO
+var _pinch_prev_distance: float = 0.0  # reset by pinch_begin, updated by pinch_update
 
 # AI turn delay timer
 var ai_delay_timer: Timer = null
@@ -557,6 +566,10 @@ func _ready() -> void:
 		_touch_handler.tap.connect(_handle_touch_tap)
 		_touch_handler.double_tap.connect(_handle_touch_double_tap)
 		_touch_handler.long_press.connect(_handle_touch_long_press)
+		_touch_handler.pinch_begin.connect(func(_c, d): _pinch_prev_distance = d)
+		_touch_handler.pinch_update.connect(_on_pinch_update)
+		_touch_handler.pinch_end.connect(func(): _pinch_prev_distance = 0.0)
+		_touch_handler.two_finger_pan_delta.connect(_on_two_finger_pan)
 	_setup_ui_connections()
 	_create_save_load_ui()
 	_create_quit_confirm_ui()
@@ -2189,9 +2202,25 @@ func _count_shield_structures(adj: Dictionary) -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# ── Touch input (Phase 2: gesture state machine) ───────────────────────
+	# ── Touch input (Phase 2+: gesture state machine) ──────────────────────
 	if _touch_mode and (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		_touch_handler.process_event(event)
+		get_viewport().set_input_as_handled()
+		return
+
+	# ── Desktop map zoom (mouse wheel) + pan (middle-mouse drag) ───────────
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			_zoom_around_point(get_viewport().get_mouse_position(), _map_zoom * (1.0 + MAP_ZOOM_STEP))
+			get_viewport().set_input_as_handled()
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			_zoom_around_point(get_viewport().get_mouse_position(), _map_zoom * (1.0 - MAP_ZOOM_STEP))
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+		_map_offset += event.relative
+		_apply_map_transform()
 		get_viewport().set_input_as_handled()
 		return
 
@@ -2208,7 +2237,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Station placement mode: click to place
 	if station_placement_mode and event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			var mouse_pos = get_global_mouse_position()
+			var mouse_pos = _map_to_world(get_viewport().get_mouse_position())
 			if _is_valid_station_placement(mouse_pos):
 				_place_station(mouse_pos)
 			else:
@@ -2219,7 +2248,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Patrol mode: click to set waypoint
 	if patrol_mode and event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			patrol_waypoint_preview = get_global_mouse_position()
+			patrol_waypoint_preview = _map_to_world(get_viewport().get_mouse_position())
 			_open_patrol_panel(patrol_waypoint_preview)
 			get_viewport().set_input_as_handled()
 			return
@@ -2233,7 +2262,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Intercept mode: click to lock intercept point and open panel
 	if intercept_mode and event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			intercept_point_preview = get_global_mouse_position()
+			intercept_point_preview = _map_to_world(get_viewport().get_mouse_position())
 			_open_intercept_panel(intercept_point_preview)
 			get_viewport().set_input_as_handled()
 			return
@@ -2246,7 +2275,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	# Intercept mode: update preview line + status bar on mouse move
 	if intercept_mode and event is InputEventMouseMotion:
-		intercept_point_preview = get_global_mouse_position()
+		intercept_point_preview = _map_to_world(get_viewport().get_mouse_position())
 		if intercept_source_system:
 			var dist := intercept_source_system.global_position.distance_to(intercept_point_preview)
 			var f := intercept_source_system.fighter_count
@@ -2259,7 +2288,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	# Patrol mode: update preview line + status bar distance on mouse move
 	if patrol_mode and event is InputEventMouseMotion:
-		patrol_waypoint_preview = get_global_mouse_position()
+		patrol_waypoint_preview = _map_to_world(get_viewport().get_mouse_position())
 		if patrol_source_system:
 			var dist := patrol_source_system.global_position.distance_to(patrol_waypoint_preview)
 			var sys := patrol_source_system
@@ -2273,7 +2302,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	# Patrol waypoint hover detection
 	if not patrol_mode and event is InputEventMouseMotion and game_started and not game_ended and not transition_screen.visible:
-		var mouse_pos := get_global_mouse_position()
+		var mouse_pos := _map_to_world(get_viewport().get_mouse_position())
 		var hit := _get_patrol_at_waypoint(mouse_pos)
 		if hit != hovered_patrol_fleet:
 			hovered_patrol_fleet = hit
@@ -2297,7 +2326,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and game_started and not game_ended and not transition_screen.visible:
 		# Blip tooltip: show size hint when mouse is near a radar blip
 		if not selected_system and not action_panel.visible and not send_panel.visible and not order_config_panel.visible:
-			var mouse_pos := get_global_mouse_position()
+			var mouse_pos := _map_to_world(get_viewport().get_mouse_position())
 			var blip_text := ""
 			for key in _fleet_blip_memory:
 				var entry = _fleet_blip_memory[key]
@@ -2321,7 +2350,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_blip_tooltip_active = false
 
 		if order_mode and not order_config_panel.visible:
-			var mouse_pos = get_global_mouse_position()
+			var mouse_pos = _map_to_world(get_viewport().get_mouse_position())
 			var new_hover = _get_order_at_position(mouse_pos)
 			if new_hover != hovered_order_idx:
 				hovered_order_idx = new_hover
@@ -2332,7 +2361,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Patrol waypoint click / double-click detection
 	if not patrol_mode and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if game_started and not game_ended and not transition_screen.visible:
-			var mouse_pos := get_global_mouse_position()
+			var mouse_pos := _map_to_world(get_viewport().get_mouse_position())
 			var hit := _get_patrol_at_waypoint(mouse_pos)
 			if hit != null:
 				if event.double_click:
@@ -2363,7 +2392,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Source-side detection (phase 0) is fine because each source uniquely identifies one order.
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if game_started and not game_ended and not transition_screen.visible and not order_config_panel.visible and not send_panel.visible and not (order_mode and order_mode_phase == 1):
-			var mouse_pos = get_global_mouse_position()
+			var mouse_pos = _map_to_world(get_viewport().get_mouse_position())
 			var order_idx = _get_order_at_position(mouse_pos)
 			if order_idx >= 0:
 				if event.double_click:
@@ -2445,6 +2474,45 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## ── Map pan / zoom helpers (FUT-23 Phase 3) ────────────────────────────────
+
+## Convert a screen-space position to world (map) coordinates.
+func _map_to_world(screen_pos: Vector2) -> Vector2:
+	return (screen_pos - _map_offset) / _map_zoom
+
+## Convert a world position to screen-space coordinates.
+func _world_to_screen(world_pos: Vector2) -> Vector2:
+	return world_pos * _map_zoom + _map_offset
+
+## Apply the current _map_zoom / _map_offset to MapContainer.
+func _apply_map_transform() -> void:
+	map_container.scale    = Vector2(_map_zoom, _map_zoom)
+	map_container.position = _map_offset
+	queue_redraw()
+
+## Zoom around a screen-space pivot point, clamping to [MAP_ZOOM_MIN, MAP_ZOOM_MAX].
+func _zoom_around_point(screen_pivot: Vector2, new_zoom: float) -> void:
+	new_zoom = clampf(new_zoom, MAP_ZOOM_MIN, MAP_ZOOM_MAX)
+	var world_pivot := _map_to_world(screen_pivot)
+	_map_zoom   = new_zoom
+	_map_offset = screen_pivot - world_pivot * _map_zoom
+	_apply_map_transform()
+
+## Two-finger pinch handler (connected to TouchHandler.pinch_update).
+func _on_pinch_update(center: Vector2, distance: float) -> void:
+	if _pinch_prev_distance <= 0.0:
+		_pinch_prev_distance = distance
+		return
+	var scale_factor: float = distance / _pinch_prev_distance if _pinch_prev_distance > 0.0 else 1.0
+	_pinch_prev_distance = distance
+	_zoom_around_point(center, _map_zoom * scale_factor)
+
+## Two-finger pan handler (connected to TouchHandler.two_finger_pan_delta).
+func _on_two_finger_pan(delta: Vector2) -> void:
+	_map_offset += delta
+	_apply_map_transform()
+
+
 ## ── Touch input handlers (FUT-23 Phase 1 + 2) ──────────────────────────────
 
 
@@ -2454,9 +2522,7 @@ func _handle_touch_tap(screen_pos: Vector2) -> void:
 	if not game_started or game_ended or transition_screen.visible:
 		return
 
-	# Convert screen position to world position (identity transform in Phase 1;
-	# will route through MapContainer.get_local_mouse_position() in Phase 3)
-	var world_pos := screen_pos
+	var world_pos := _map_to_world(screen_pos)
 
 	# 1. Hit-test star systems
 	for system in systems:
@@ -2519,7 +2585,7 @@ func _handle_touch_tap(screen_pos: Vector2) -> void:
 func _handle_touch_double_tap(screen_pos: Vector2) -> void:
 	if not game_started or game_ended or transition_screen.visible:
 		return
-	var world_pos := screen_pos
+	var world_pos := _map_to_world(screen_pos)
 
 	# Systems
 	for system in systems:
@@ -2554,7 +2620,7 @@ func _handle_touch_double_tap(screen_pos: Vector2) -> void:
 func _handle_touch_long_press(screen_pos: Vector2) -> void:
 	if not game_started or game_ended or transition_screen.visible:
 		return
-	var world_pos := screen_pos
+	var world_pos := _map_to_world(screen_pos)
 
 	# Patrol waypoint — order finishing route (= set cyclic=false)
 	if not patrol_mode:

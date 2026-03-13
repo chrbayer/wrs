@@ -18,13 +18,15 @@ content_margin_bottom = 10.0
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
 
-[node name="SystemsContainer" type="Node2D" parent="."]
+[node name="MapContainer" type="Node2D" parent="."]
 
-[node name="PatrolOverlay" type="Node2D" parent="."]
+[node name="SystemsContainer" type="Node2D" parent="MapContainer"]
+
+[node name="PatrolOverlay" type="Node2D" parent="MapContainer"]
 z_index = 5
 script = ExtResource("2_patrol_overlay")
 
-[node name="BlipOverlay" type="Node2D" parent="."]
+[node name="BlipOverlay" type="Node2D" parent="MapContainer"]
 z_index = 10
 script = ExtResource("3_blip_overlay")
 
