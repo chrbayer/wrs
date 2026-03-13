@@ -30,6 +30,7 @@ Ein rundenbasiertes Strategiespiel, entwickelt mit [Godot 4.6](https://godotengi
 - Kampfberichte mit Systemhervorhebung
 - Flottenentsendung mit Reisezeitanzeige (farbcodierte Pfeile)
 - Schildkreuzungs-Vorschau im Flottenentsende-Dialog
+- **Android/Touch:** Vollständige Touch-Bedienung (Tap, Doppeltap, Long-Press, Pinch-Zoom, Zwei-Finger-Pan); UI skaliert automatisch mit DPI; APK-Export via `build_android.sh`
 
 ## Starten
 
@@ -37,6 +38,37 @@ Ein rundenbasiertes Strategiespiel, entwickelt mit [Godot 4.6](https://godotengi
 
 Das Projekt in Godot 4.6 öffnen und die Hauptszene (`scenes/main.tscn`) starten.
 Im Setup-Screen Spieleranzahl und KI-Taktiken wählen, dann „New Game" klicken.
+
+### Android (APK)
+
+```bash
+# Release-APK (ohne Signierung):
+./build_android.sh
+
+# Release-APK mit Keystore-Signierung (Umgebungsvariablen):
+WRS_KEYSTORE_PATH=/path/to/release.keystore \
+WRS_KEYSTORE_ALIAS=wrs \
+WRS_KEYSTORE_PASS=geheim \
+./build_android.sh
+
+# Debug-APK:
+./build_android.sh --debug
+```
+
+Ausgabe: `exports/wrs.apk` (Release) bzw. `exports/wrs_debug.apk` (Debug).
+
+**Touch-Steuerung** (wird automatisch erkannt, wenn ein Touchscreen verfügbar ist):
+
+| Geste | Aktion |
+|-------|--------|
+| Tap | System/Station/Waypoint auswählen |
+| Doppeltap auf System | Fleet-Dialog öffnen |
+| Doppeltap auf leere Fläche | Zoom-to-Fit (alle Systeme einpassen) |
+| Long-Press | Fleet-Dialog / Patrol-Return (ersetzt Doppelklick) |
+| Pinch | Karte zoomen |
+| Zwei-Finger-Drag | Karte verschieben |
+| Ein-Finger-Drag (leere Fläche) | Karte verschieben |
+| Ein-Finger-Drag (Patrol-/Intercept-Modus) | Wegpunkt verschieben → Finger heben bestätigt |
 
 ### Netzwerk-Multiplayer
 
@@ -133,18 +165,24 @@ scenes/
   star_system.tscn           — Sternsystem-Node
   multiplayer_lobby.tscn     — Netzwerk-Lobby (Join/Create/Warteraum)
 scripts/
-  main.gd                    — Spiellogik, UI, Rendering
+  main.gd                    — Spiellogik, UI, Rendering; Touch-Modus & Map-Pan/Zoom
+  touch_handler.gd           — Touchgesten-State-Machine (tap/pinch/drag/long-press)
   server_main.gd             — Headless-Server (WebSocket, Lobby, Routing)
   game_session.gd            — Spielsitzung (Rundenauflösung, Orders, KI)
   network_client.gd          — Client WebSocket-Wrapper
   game_backend.gd            — IGameBackend Interface
   local_backend.gd           — Single-Player-Backend
   network_game_backend.gd    — Multiplayer-Backend (Proxy → Server)
-  multiplayer_lobby.gd       — Lobby-UI Script
-  server_config.gd           — Öffentlicher Server Konstanten (URL, Port, TLS)
+  multiplayer_lobby.gd       — Lobby-UI Script (Touch-Scaling, Virtuelle Tastatur)
+  server_config.gd           — Öffentlicher Server-Konstanten (URL, Port, TLS)
   game_state_serializer.gd   — JSON-Serialisierung + FoW-Filter
   [weitere Spiellogik-Skripte]
-assets/                       Grafiken und Ressourcen
+build_android.sh             — Android-APK-Export (Release/Debug)
+build_client.sh              — Linux-Client-Export
+build_server.sh              — Linux-Server-Export
+build_docker.sh              — Docker-Image-Build für den Cloud-Server
+export_presets.cfg           — Godot-Exportpresets (Linux Server/Client, Android)
+assets/                      — Grafiken und Ressourcen
 ```
 
 ## Lizenz

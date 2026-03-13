@@ -6,7 +6,7 @@ Rundenbasiertes 2D-Weltraumstrategie-Spiel in Godot 4.6 / GDScript.
 
 ```
 scripts/
-  main.gd                  — Spiellogik, UI, Rendering (~5000 Zeilen); server_mode flag
+  main.gd                  — Spiellogik, UI, Rendering (~5500 Zeilen); touch_mode, map pan/zoom
   star_system.gd           — Sternsystem-Node (Produktion, Visuals, to_dict/apply_dict)
   fleet.gd                 — Flotten-Datenklasse (to_dict/from_dict)
   ship_types.gd            — Alle Konstanten (ShipTypes)
@@ -14,6 +14,8 @@ scripts/
   player.gd                — Spielerdaten, KI-Taktiken (to_dict/from_dict)
   ai_controller.gd         — KI-Logik
   universe_generator.gd    — Kartengenerierung
+  touch_handler.gd         — Touchgesten-State-Machine: tap/double_tap/long_press/drag/pinch (FUT-23)
+  save_migrator.gd         — Spielstand-Migration zwischen Versionen
   game_state_serializer.gd — JSON-Serialisierung + FoW-Filter (FUT-22)
   server_main.gd           — WebSocket-Server, Lobby, Peer-Routing (FUT-22)
   game_session.gd          — Spielsitzung: Rundenauflösung, Orders, AI (FUT-22)
@@ -21,11 +23,14 @@ scripts/
   game_backend.gd          — IGameBackend Interface (FUT-22)
   local_backend.gd         — LocalGameBackend: Single-Player (FUT-22)
   network_game_backend.gd  — NetworkGameBackend: Multiplayer-Proxy (FUT-22)
-  multiplayer_lobby.gd     — Lobby-UI Script (FUT-22)
+  multiplayer_lobby.gd     — Lobby-UI Script; Touch-Scaling, Virtuelle Tastatur (FUT-22/23)
+  server_config.gd         — Öffentlicher Server-Konstanten (Host, Port, TLS) (FUT-22 Phase 3)
 scenes/
-  main.tscn                — Hauptszene
+  main.tscn                — Hauptszene; MapContainer Node2D für Pan/Zoom (FUT-23)
   star_system.tscn         — Sternsystem-Szene
   multiplayer_lobby.tscn   — Lobby-Szene: Join/Create/Warteraum (FUT-22)
+build_android.sh           — Android-APK-Export (Release/Debug, Keystore via Env-Vars) (FUT-23)
+export_presets.cfg         — Godot-Exportpresets: Linux Server, Linux Client, Android (FUT-23)
 ```
 
 Alle Konstanten leben in `ship_types.gd` (ShipTypes-Klasse). Neue Spielparameter immer dort eintragen.
@@ -58,7 +63,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 
 | Datei | Inhalt |
 |-------|--------|
-| `REQUIREMENTS.md` | Vollständige Requirements (primäre Quelle), inkl. MP-01–MP-32 (FUT-22) |
+| `REQUIREMENTS.md` | Vollständige Requirements (primäre Quelle), inkl. MP-01–MP-46 (FUT-22), AN-01–AN-29 (FUT-23) |
 | `BALANCE-ANALYSE.md` | Balance-Analyse aller Mechaniken |
 | `FUT-07-14-BEWERTUNG.md` | Detailbewertung FUT-07 bis FUT-14 |
 | `FUT-19-20-PLANUNG.md` | Planungsdokument Schildlinien + Stationen |
@@ -68,9 +73,18 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 
 **Nach Codeänderungen immer** `REQUIREMENTS.md` und ggf. weitere Docs anpassen.
 
+## Spielmechanik — Touch-Steuerung (FUT-23)
+
+- **Touch-Modus:** `_touch_mode` wird in `_ready()` via `DisplayServer.is_touchscreen_available()` gesetzt; Desktop bleibt unverändert.
+- **MapContainer:** Alle Karten-Nodes (`SystemsContainer`, `PatrolOverlay`, `BlipOverlay`) sind Kinder von `MapContainer` (Node2D). Pan/Zoom via `_map_zoom`/`_map_offset` → `_apply_map_transform()`. HUD liegt auf CanvasLayer, unberührt.
+- **Koordinaten:** `_map_to_world(screen_pos)` = `(screen_pos - _map_offset) / _map_zoom`. Touch-Hit-Tests immer in Worldspace (`system.position`, nicht `system.global_position`).
+- **FoW-Textur:** Wird in Screenspace erzeugt (mit `sys.global_position`). In `_draw()` wird sie via `draw_texture_rect` mit gespeichertem Erzeugungstransform (`_fow_gen_zoom`/`_fow_gen_offset`) korrekt reprojiziert, ohne Neuberechnung bei Pan/Zoom.
+- **Gesten:** `TouchHandler`-Node: tap → select, double_tap → open panel, long_press → open panel (ersetzt Doppelklick AN-09), pinch → zoom, two_finger_pan/drag → pan.
+- **Bounds:** `_clamp_map_offset()` verhindert Off-Screen-Pan. `_zoom_to_fit()` passt Zoom auf alle Systeme an (Spielstart, Doppeltap auf leere Fläche).
+
 ## Workflow
 
-- Branch: `feature/fut-22-multiplayer`
+- Branch: `feature/fut-23-touch-controls`
 - `ToDo.md` **nie committen** — immer aus `git add` ausschließen
 - Commit-Stil: kurze imperative Zeile, dann Aufzählung der Änderungen (siehe `git log`)
 - Sprache der Commits: Englisch

@@ -668,7 +668,7 @@
 | FUT-20 | Space stations with graduated visibility. See `FUT-19-20-PLANUNG.md`                               | ✅ Done |
 | FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds                    | ✅ Done |
 | FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | ✅ Done |
-| FUT-23 | Android port: touch controls, responsive UI scaling, APK export pipeline                           | ✅ Phase 1–6 done |
+| FUT-23 | Android port: touch controls, responsive UI scaling, APK export pipeline                           | ✅ Done (Phase 1–8) |
 
 ---
 
@@ -708,6 +708,16 @@
 | AN-22 | Release APK is signed with a release keystore (path/alias configurable via environment variables) | ✅ Phase 6 |
 | AN-23 | The APK includes only the client scene (`main.tscn`); the server binary is Linux-only | ✅ Phase 6 |
 | AN-24 | `AndroidManifest` declares `INTERNET` permission for multiplayer WebSocket connections | ✅ Phase 6 |
+
+#### Map & Rendering Polish
+
+| ID | Requirement | Status |
+|----|-------------|--------|
+| AN-25 | The Fog of War and enemy-scan overlay textures stay correctly aligned with the star systems after any pan or zoom gesture, without being regenerated each frame | ✅ Phase 7 |
+| AN-26 | The map cannot be panned completely off-screen; at least 80 px of the system bounding box always remains visible | ✅ Phase 8 |
+| AN-27 | Double-tap on empty map space zooms to fit all systems in the viewport; the game also auto-fits on start and load in touch mode | ✅ Phase 8 |
+| AN-28 | All touch hit-tests (tap, double-tap, long-press, drag-begin) use world-space coordinates and are correct at every zoom level | ✅ Phase 8 |
+| AN-29 | Station placement mode can be confirmed by tap in touch mode (equivalent to mouse-click) | ✅ Phase 8 |
 
 ---
 
