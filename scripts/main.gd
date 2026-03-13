@@ -219,6 +219,10 @@ var last_setup_configs: Array = []  # [{is_ai, tactic}, ...]
 # Cached visibility overlay texture
 var visibility_texture: ImageTexture = null
 const VISIBILITY_COLOR = Color(0.3, 0.6, 1.0, 0.08)
+# Map transform at the time the FoW/scan textures were generated —
+# used to re-project them correctly after pan/zoom without regenerating.
+var _fow_gen_zoom:   float   = 1.0
+var _fow_gen_offset: Vector2 = Vector2.ZERO
 
 # Cached enemy scan zone texture (for station placement mode)
 var enemy_scan_texture: ImageTexture = null
@@ -586,9 +590,12 @@ func _ready() -> void:
 
 func _draw() -> void:
 	_blip_draw_happened = true  # At least one draw occurred since last apply
-	# Draw cached visibility overlay texture
+	# Draw cached visibility overlay texture, reprojected for current pan/zoom.
 	if visibility_texture and not transition_screen.visible and not setup_screen.visible and not game_over_screen.visible:
-		draw_texture(visibility_texture, Vector2.ZERO)
+		var tex_zoom := _map_zoom / _fow_gen_zoom
+		var tex_offset := _map_offset - _fow_gen_offset * tex_zoom
+		draw_texture_rect(visibility_texture,
+			Rect2(tex_offset, visibility_texture.get_size() * tex_zoom), false)
 
 	# Draw shield lines after visibility overlay, before fleet arrow
 	if game_started and not setup_screen.visible:
@@ -619,7 +626,10 @@ func _draw() -> void:
 
 	# Draw enemy scan zone overlay when in station placement mode
 	if station_placement_mode and enemy_scan_texture:
-		draw_texture(enemy_scan_texture, Vector2.ZERO)
+		var tex_zoom := _map_zoom / _fow_gen_zoom
+		var tex_offset := _map_offset - _fow_gen_offset * tex_zoom
+		draw_texture_rect(enemy_scan_texture,
+			Rect2(tex_offset, enemy_scan_texture.get_size() * tex_zoom), false)
 
 	if show_fleet_arrow and (_get_send_source_pos() != Vector2.ZERO) and (_get_send_target_pos() != Vector2.ZERO):
 		var start_pos = _get_send_source_pos()
@@ -1409,6 +1419,9 @@ func update_blip_memory_for_player(player_id: int) -> void:
 
 
 func _update_visibility_texture(owned_systems: Array[StarSystem]) -> void:
+	# Record the map transform so _draw() can reproject the texture after pan/zoom.
+	_fow_gen_zoom   = _map_zoom
+	_fow_gen_offset = _map_offset
 	var viewport_size = get_viewport().get_visible_rect().size
 	var img = Image.create(int(viewport_size.x), int(viewport_size.y), false, Image.FORMAT_RGBA8)
 
@@ -2563,6 +2576,12 @@ func _on_touch_drag_delta(delta: Vector2) -> void:
 ## Single-finger drag end.
 func _on_touch_drag_end() -> void:
 	_single_finger_pan = false
+	# In placement modes a drag-to-position then finger-up confirms placement.
+	if patrol_mode and patrol_source_system:
+		_open_patrol_panel(patrol_waypoint_preview)
+		return
+	if intercept_mode and intercept_source_system:
+		_open_intercept_panel(intercept_point_preview)
 
 
 ## ── UI scaling for touch (FUT-23 Phase 5) ──────────────────────────────────
@@ -2630,6 +2649,16 @@ func _handle_touch_tap(screen_pos: Vector2) -> void:
 		return
 
 	var world_pos := _map_to_world(screen_pos)
+
+	# 0. Placement modes: tap confirms the placement point
+	if patrol_mode:
+		patrol_waypoint_preview = world_pos
+		_open_patrol_panel(patrol_waypoint_preview)
+		return
+	if intercept_mode:
+		intercept_point_preview = world_pos
+		_open_intercept_panel(intercept_point_preview)
+		return
 
 	# 1. Hit-test star systems
 	for system in systems:
