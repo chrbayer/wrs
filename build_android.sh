@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Build the Weltraumschlacht Android APK.
+#
+# Usage:
+#   ./build_android.sh            # release build → exports/wrs.apk
+#   ./build_android.sh --debug    # debug build   → exports/wrs_debug.apk
+#
+# Keystore (release only) — set via environment variables:
+#   WRS_KEYSTORE_PATH     path to .keystore / .jks file
+#   WRS_KEYSTORE_ALIAS    key alias inside the keystore
+#   WRS_KEYSTORE_PASS     keystore + key password
+#
+# If WRS_KEYSTORE_PATH is unset the APK is built unsigned (debug or CI).
+
+set -euo pipefail
+
+DIR="$(dirname "$0")"
+PROJECT="$DIR/project.godot"
+PRESETS="$DIR/export_presets.cfg"
+OUT_DIR="$DIR/exports"
+mkdir -p "$OUT_DIR"
+
+DEBUG=false
+for arg in "$@"; do
+    case "$arg" in
+        --debug) DEBUG=true ;;
+    esac
+done
+
+# ── Temporarily point the preset at main.tscn (client scene) ─────────────────
+ORIGINAL_SCENE=$(grep 'run/main_scene=' "$PROJECT" | sed 's/run\/main_scene="\(.*\)"/\1/')
+restore_scene() { sed -i "s|run/main_scene=.*|run/main_scene=\"$ORIGINAL_SCENE\"|" "$PROJECT"; }
+trap restore_scene EXIT
+
+sed -i "s|run/main_scene=.*|run/main_scene=\"res://scenes/main.tscn\"|" "$PROJECT"
+
+# ── Optionally inject keystore into preset (patched in-place, restored later) ─
+PRESETS_MODIFIED=false
+
+if ! $DEBUG && [[ -n "${WRS_KEYSTORE_PATH:-}" ]]; then
+    ALIAS="${WRS_KEYSTORE_ALIAS:-wrs}"
+    PASS="${WRS_KEYSTORE_PASS:-}"
+
+    # Backup original preset
+    cp "$PRESETS" "$PRESETS.bak"
+    PRESETS_MODIFIED=true
+
+    sed -i \
+        -e "s|^keystore/release=.*|keystore/release=\"$WRS_KEYSTORE_PATH\"|" \
+        -e "s|^keystore/release_user=.*|keystore/release_user=\"$ALIAS\"|" \
+        -e "s|^keystore/release_password=.*|keystore/release_password=\"$PASS\"|" \
+        -e "s|^package/signed=.*|package/signed=true|" \
+        "$PRESETS"
+fi
+
+restore_presets() {
+    restore_scene
+    if $PRESETS_MODIFIED; then
+        mv "$PRESETS.bak" "$PRESETS"
+    fi
+}
+trap restore_presets EXIT
+
+# ── Export ────────────────────────────────────────────────────────────────────
+if $DEBUG; then
+    OUT="$OUT_DIR/wrs_debug.apk"
+    echo "Building Android DEBUG APK…"
+    godot --headless --export-debug "Android" "$OUT"
+else
+    OUT="$OUT_DIR/wrs.apk"
+    echo "Building Android RELEASE APK…"
+    godot --headless --export-release "Android" "$OUT"
+fi
+
+echo "Done: $OUT"

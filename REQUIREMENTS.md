@@ -668,7 +668,7 @@
 | FUT-20 | Space stations with graduated visibility. See `FUT-19-20-PLANUNG.md`                               | ✅ Done |
 | FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds                    | ✅ Done |
 | FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | ✅ Done |
-| FUT-23 | Android port: touch controls, responsive UI scaling, APK export pipeline                           | ❌ Not implemented |
+| FUT-23 | Android port: touch controls, responsive UI scaling, APK export pipeline                           | ✅ Phase 1–6 done |
 
 ---
 
@@ -678,36 +678,36 @@
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| AN-01 | Tap on a star system selects it (equivalent to mouse click) | ❌ |
-| AN-02 | Double-tap on a star system opens the send-fleet dialog (equivalent to double-click) | ❌ |
-| AN-03 | Tap on empty space deselects the current selection | ❌ |
-| AN-04 | Pinch gesture zooms the map in/out | ❌ |
-| AN-05 | Two-finger drag pans the map | ❌ |
-| AN-06 | Single-finger drag on empty space also pans the map (no selection active) | ❌ |
-| AN-07 | Long-press on a star system shows a context tooltip with system details | ❌ |
-| AN-08 | All existing mouse/keyboard interactions remain functional (desktop unchanged) | ❌ |
-| AN-09 | Long-press replaces double-click in touch mode (e.g. open send-fleet dialog, order patrol return); double-tap remains as fallback | ❌ |
+| AN-01 | Tap on a star system selects it (equivalent to mouse click) | ✅ Phase 1 |
+| AN-02 | Double-tap on a star system opens the send-fleet dialog (equivalent to double-click) | ✅ Phase 2 |
+| AN-03 | Tap on empty space deselects the current selection | ✅ Phase 1 |
+| AN-04 | Pinch gesture zooms the map in/out | ✅ Phase 3 |
+| AN-05 | Two-finger drag pans the map | ✅ Phase 3 |
+| AN-06 | Single-finger drag on empty space also pans the map (no selection active) | ✅ Phase 4 |
+| AN-07 | Long-press on a star system shows a context tooltip with system details | ✅ Phase 2 |
+| AN-08 | All existing mouse/keyboard interactions remain functional (desktop unchanged) | ✅ Phase 1 |
+| AN-09 | Long-press replaces double-click in touch mode (e.g. open send-fleet dialog, order patrol return); double-tap remains as fallback | ✅ Phase 2 |
 
 #### UI Scaling & Layout
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| AN-10 | All buttons and interactive elements meet a minimum touch target size of 48 × 48 dp | ❌ |
-| AN-11 | Font sizes scale with screen DPI so text is legible on small screens | ❌ |
-| AN-12 | HUD panels (top bar, bottom bar, send panel) reflow or resize for narrow screens (< 600 dp width) | ❌ |
-| AN-13 | Combat report screen and setup screen are fully operable with touch only | ❌ |
-| AN-14 | Multiplayer lobby (join/create panels) is fully operable with the on-screen keyboard | ❌ |
-| AN-15 | The game detects touch capability at runtime (`DisplayServer.is_touchscreen_available()`) and activates touch mode accordingly; desktop layout unchanged | ❌ |
+| AN-10 | All buttons and interactive elements meet a minimum touch target size of 48 × 48 dp | ✅ Phase 5 |
+| AN-11 | Font sizes scale with screen DPI so text is legible on small screens | ✅ Phase 5 |
+| AN-12 | HUD panels (top bar, bottom bar, send panel) reflow or resize for narrow screens (< 600 dp width) | ✅ Phase 5 |
+| AN-13 | Combat report screen and setup screen are fully operable with touch only | ✅ Phase 5 |
+| AN-14 | Multiplayer lobby (join/create panels) is fully operable with the on-screen keyboard | ✅ Phase 5 |
+| AN-15 | The game detects touch capability at runtime (`DisplayServer.is_touchscreen_available()`) and activates touch mode accordingly; desktop layout unchanged | ✅ Phase 1 |
 
 #### Build & Export
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| AN-20 | `build_android.sh` script exports a release APK using Godot's Android export preset | ❌ |
-| AN-21 | The Android export preset configures `min_sdk_version = 24`, `target_sdk_version = 34` | ❌ |
-| AN-22 | Release APK is signed with a release keystore (path/alias configurable via environment variables) | ❌ |
-| AN-23 | The APK includes only the client scene (`main.tscn`); the server binary is Linux-only | ❌ |
-| AN-24 | `AndroidManifest` declares `INTERNET` permission for multiplayer WebSocket connections | ❌ |
+| AN-20 | `build_android.sh` script exports a release APK using Godot's Android export preset | ✅ Phase 6 |
+| AN-21 | The Android export preset configures `min_sdk_version = 24`, `target_sdk_version = 34` | ✅ Phase 6 |
+| AN-22 | Release APK is signed with a release keystore (path/alias configurable via environment variables) | ✅ Phase 6 |
+| AN-23 | The APK includes only the client scene (`main.tscn`); the server binary is Linux-only | ✅ Phase 6 |
+| AN-24 | `AndroidManifest` declares `INTERNET` permission for multiplayer WebSocket connections | ✅ Phase 6 |
 
 ---
 
