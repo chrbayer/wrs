@@ -290,6 +290,7 @@ const MAP_ZOOM_STEP: float = 0.1     # Mouse-wheel zoom step per tick
 var _map_zoom: float   = 1.0
 var _map_offset: Vector2 = Vector2.ZERO
 var _pinch_prev_distance: float = 0.0  # reset by pinch_begin, updated by pinch_update
+var _single_finger_pan: bool = false   # True while a 1-finger drag is panning the map
 
 # AI turn delay timer
 var ai_delay_timer: Timer = null
@@ -566,6 +567,9 @@ func _ready() -> void:
 		_touch_handler.tap.connect(_handle_touch_tap)
 		_touch_handler.double_tap.connect(_handle_touch_double_tap)
 		_touch_handler.long_press.connect(_handle_touch_long_press)
+		_touch_handler.drag_begin.connect(_on_touch_drag_begin)
+		_touch_handler.drag_delta.connect(_on_touch_drag_delta)
+		_touch_handler.drag_end.connect(_on_touch_drag_end)
 		_touch_handler.pinch_begin.connect(func(_c, d): _pinch_prev_distance = d)
 		_touch_handler.pinch_update.connect(_on_pinch_update)
 		_touch_handler.pinch_end.connect(func(): _pinch_prev_distance = 0.0)
@@ -2511,6 +2515,50 @@ func _on_pinch_update(center: Vector2, distance: float) -> void:
 func _on_two_finger_pan(delta: Vector2) -> void:
 	_map_offset += delta
 	_apply_map_transform()
+
+## Single-finger drag begin (AN-06): pan map unless in a placement mode.
+func _on_touch_drag_begin(screen_pos: Vector2) -> void:
+	# In placement modes the drag updates the preview point, not the map.
+	if patrol_mode or intercept_mode:
+		return
+	# Hit-test: if the drag started on an interactive element, don't pan.
+	var world_pos := _map_to_world(screen_pos)
+	for system in systems:
+		var col: CollisionShape2D = system.get_node("Area2D/CollisionShape2D")
+		var radius: float = (col.shape as CircleShape2D).radius if col.shape is CircleShape2D else 20.0
+		if system.global_position.distance_to(world_pos) <= radius:
+			return
+	if _get_patrol_at_waypoint(world_pos) != null:
+		return
+	_single_finger_pan = true
+
+## Single-finger drag delta: pan map or update placement preview.
+func _on_touch_drag_delta(delta: Vector2) -> void:
+	if patrol_mode and patrol_source_system:
+		# Update waypoint preview by converting the delta to world-space movement
+		patrol_waypoint_preview += delta / _map_zoom
+		var dist := patrol_source_system.global_position.distance_to(patrol_waypoint_preview)
+		var sys := patrol_source_system
+		var f := maxi(sys.fighter_count, 1)
+		var turns := Fleet.calculate_travel_time(dist, f, sys.bomber_count if f == sys.fighter_count else 0)
+		system_info_label.text = "Click to set patrol waypoint — %d turns — Right-click or Escape to cancel" % turns
+		queue_redraw()
+		return
+	if intercept_mode and intercept_source_system:
+		intercept_point_preview += delta / _map_zoom
+		var dist := intercept_source_system.global_position.distance_to(intercept_point_preview)
+		var f := maxi(intercept_source_system.fighter_count, 1)
+		var turns := Fleet.calculate_travel_time(dist, f, 0)
+		system_info_label.text = "Click to set intercept point — arrives in %d turns — Right-click or Escape to cancel" % turns
+		queue_redraw()
+		return
+	if _single_finger_pan:
+		_map_offset += delta
+		_apply_map_transform()
+
+## Single-finger drag end.
+func _on_touch_drag_end() -> void:
+	_single_finger_pan = false
 
 
 ## ── Touch input handlers (FUT-23 Phase 1 + 2) ──────────────────────────────
