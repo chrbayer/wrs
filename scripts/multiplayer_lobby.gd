@@ -47,7 +47,7 @@ var _has_tried_load_game_fallback: bool = false
 @onready var connecting_panel: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectingPanel
 
 @onready var server_ip_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow/ServerIPInput
-@onready var secure_checkbox: CheckBox = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow/SecureCheckBox
+@onready var secure_checkbox: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow/SecureCheckBox
 @onready var player_name_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerNameInput
 @onready var password_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PasswordInput
 @onready var game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
@@ -103,7 +103,7 @@ func _ready() -> void:
 		if a.begins_with("--tls-cert"):
 			has_cert = true
 			break
-	secure_checkbox.button_pressed = has_cert
+	_opt_btn(secure_checkbox, has_cert)
 	server_ip_input.text = ("wss://" if has_cert else "ws://") + "127.0.0.1:7778"
 	# Bidirectional sync: checkbox ↔ URL scheme prefix
 	secure_checkbox.toggled.connect(_on_secure_toggled)
@@ -251,7 +251,7 @@ func _on_use_public_server_pressed() -> void:
 	var scheme = "wss://" if ServerConfig.PUBLIC_SERVER_TLS else "ws://"
 	server_ip_input.text = "%s%s:%d" % [scheme, ServerConfig.PUBLIC_SERVER_HOST,
 			ServerConfig.PUBLIC_SERVER_PORT]
-	secure_checkbox.button_pressed = ServerConfig.PUBLIC_SERVER_TLS
+	_opt_btn(secure_checkbox, ServerConfig.PUBLIC_SERVER_TLS)
 
 
 func _on_back_pressed() -> void:
@@ -436,6 +436,7 @@ func _try_next_rejoin_token() -> void:
 ## Any scheme prefix typed manually is stripped; the checkbox is authoritative.
 ## Checkbox toggled by the user → rewrite the URL field with the matching scheme.
 func _on_secure_toggled(pressed: bool) -> void:
+	_opt_btn(secure_checkbox, pressed)
 	var raw = server_ip_input.text.strip_edges()
 	if raw.begins_with("wss://"):
 		raw = raw.substr(6)
@@ -449,13 +450,13 @@ func _on_secure_toggled(pressed: bool) -> void:
 		_populate_saved_games_list()
 
 
-## URL field edited by the user → sync checkbox and refresh saved games list.
+## URL field edited by the user → sync button color and refresh saved games list.
 func _on_server_ip_changed(text: String) -> void:
 	var t = text.strip_edges()
 	if t.begins_with("wss://"):
-		secure_checkbox.button_pressed = true
+		_opt_btn(secure_checkbox, true)
 	elif t.begins_with("ws://"):
-		secure_checkbox.button_pressed = false
+		_opt_btn(secure_checkbox, false)
 	if _state == LobbyState.CONNECT:
 		_populate_saved_games_list()
 
@@ -646,7 +647,7 @@ func _populate_saved_games_list() -> void:
 
 func _opt_btn(btn: Button, selected: bool) -> void:
 	btn.button_pressed = selected
-	btn.modulate = Color(1, 1, 1) if selected else Color(0.45, 0.45, 0.45)
+	btn.modulate = Color(0, 1, 1) if selected else Color(1, 1, 1)
 
 
 func _mp_select_galaxy(size: String) -> void:
