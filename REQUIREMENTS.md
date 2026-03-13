@@ -675,7 +675,7 @@
 | ID | Requirement | Status |
 |----|-------------|--------|
 | AN-20 | `build_android.sh` script exports a release APK using Godot's Android export preset | ✅ Phase 6 |
-| AN-21 | The Android export preset configures `min_sdk_version = 24`, `target_sdk_version = 34` | ✅ Phase 6 |
+| AN-21 | The Android export preset configures `min_sdk_version = 24`, `target_sdk_version = 35` | ✅ Phase 6 |
 | AN-22 | Release APK is signed with a release keystore (path/alias configurable via environment variables) | ✅ Phase 6 |
 | AN-23 | The APK includes only the client scene (`main.tscn`); the server binary is Linux-only | ✅ Phase 6 |
 | AN-24 | `AndroidManifest` declares `INTERNET` permission for multiplayer WebSocket connections | ✅ Phase 6 |

@@ -121,24 +121,24 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 
 # Setup screen
 @onready var setup_screen: Panel = $HUD/SetupScreen
-@onready var player_count_option: OptionButton = $HUD/SetupScreen/VBox/PlayerCountOption
-@onready var player_config_container: VBoxContainer = $HUD/SetupScreen/VBox/PlayerConfigContainer
-@onready var start_game_button: Button = $HUD/SetupScreen/VBox/StartGameButton
+@onready var player_count_option: OptionButton = $HUD/SetupScreen/Scroll/VBox/PlayerCountOption
+@onready var player_config_container: VBoxContainer = $HUD/SetupScreen/Scroll/VBox/PlayerConfigContainer
+@onready var start_game_button: Button = $HUD/SetupScreen/Scroll/VBox/StartGameButton
 
 # Game Options buttons (FUT-06)
-@onready var galaxy_s_btn: Button = $HUD/SetupScreen/VBox/GameOptions/GalaxyRow/GalaxySBtn
-@onready var galaxy_m_btn: Button = $HUD/SetupScreen/VBox/GameOptions/GalaxyRow/GalaxyMBtn
-@onready var galaxy_l_btn: Button = $HUD/SetupScreen/VBox/GameOptions/GalaxyRow/GalaxyLBtn
-@onready var combat_a_btn: Button = $HUD/SetupScreen/VBox/GameOptions/CombatRow/CombatABtn
-@onready var combat_s_btn: Button = $HUD/SetupScreen/VBox/GameOptions/CombatRow/CombatSBtn
-@onready var combat_d_btn: Button = $HUD/SetupScreen/VBox/GameOptions/CombatRow/CombatDBtn
-@onready var fow_on_btn:   Button = $HUD/SetupScreen/VBox/GameOptions/FowRow/FowOnBtn
-@onready var fow_off_btn:  Button = $HUD/SetupScreen/VBox/GameOptions/FowRow/FowOffBtn
-@onready var victory_conq_btn: Button = $HUD/SetupScreen/VBox/GameOptions/VictoryRow/VictoryConqBtn
-@onready var victory_d75_btn:  Button = $HUD/SetupScreen/VBox/GameOptions/VictoryRow/VictoryD75Btn
-@onready var victory_d60_btn:  Button = $HUD/SetupScreen/VBox/GameOptions/VictoryRow/VictoryD60Btn
-@onready var multiplayer_button: Button = $HUD/SetupScreen/VBox/MultiplayerButton
-@onready var load_game_button: Button = $HUD/SetupScreen/VBox/LoadGameButton
+@onready var galaxy_s_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow/GalaxySBtn
+@onready var galaxy_m_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow/GalaxyMBtn
+@onready var galaxy_l_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow/GalaxyLBtn
+@onready var combat_a_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow/CombatABtn
+@onready var combat_s_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow/CombatSBtn
+@onready var combat_d_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow/CombatDBtn
+@onready var fow_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow/FowOnBtn
+@onready var fow_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow/FowOffBtn
+@onready var victory_conq_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryConqBtn
+@onready var victory_d75_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryD75Btn
+@onready var victory_d60_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryD60Btn
+@onready var multiplayer_button: Button = $HUD/SetupScreen/Scroll/VBox/MultiplayerButton
+@onready var load_game_button: Button = $HUD/SetupScreen/Scroll/VBox/LoadGameButton
 @onready var save_button: Button = $HUD/TopBar/SaveButton
 
 # Combat report screen
@@ -287,6 +287,8 @@ var order_split_send: bool = true      # Split send toggle state (default: on)
 
 # ── Touch input (FUT-23) ────────────────────────────────────────────────────
 var _touch_mode: bool = false          # True when touchscreen detected
+var _touch_ui_scaled: bool = false     # True after _apply_touch_ui_scaling() ran once
+var _name_dialog_target: LineEdit = null  # Target LineEdit for touch name-entry overlay
 var _touch_handler: TouchHandler = null  # Gesture state machine (Phase 2+)
 
 # ── Map pan / zoom (FUT-23 Phase 3) ─────────────────────────────────────────
@@ -586,6 +588,8 @@ func _ready() -> void:
 	_show_setup_screen()
 	if _touch_mode:
 		_apply_touch_ui_scaling()
+		# Re-fit after two frames so layout engine has processed scaled min-sizes
+		_resize_setup_screen_after_scale.call_deferred()
 
 
 func _draw() -> void:
@@ -743,8 +747,8 @@ func _setup_ui_connections() -> void:
 	# Help screen connections
 	help_button.pressed.connect(_on_help_pressed)
 	close_help_button.pressed.connect(_on_close_help_pressed)
-	$HUD/SetupScreen/VBox/LanguageBox/DeutschButton.pressed.connect(_on_language_de_pressed)
-	$HUD/SetupScreen/VBox/LanguageBox/EnglishButton.pressed.connect(_on_language_en_pressed)
+	$HUD/SetupScreen/Scroll/VBox/LanguageBox/DeutschButton.pressed.connect(_on_language_de_pressed)
+	$HUD/SetupScreen/Scroll/VBox/LanguageBox/EnglishButton.pressed.connect(_on_language_en_pressed)
 
 	# Standing orders connections
 	orders_button.pressed.connect(_on_orders_pressed)
@@ -791,7 +795,12 @@ func _show_setup_screen() -> void:
 	# Select the right player count in the dropdown (index = count - 2)
 	player_count_option.select(count - 2)
 	_rebuild_player_config(count)
-	_resize_setup_screen()
+	# Defer resize; when touch scaling already applied, wait extra frames for
+	# layout engine to process the freshly set custom_minimum_size values.
+	if _touch_mode and _touch_ui_scaled:
+		_resize_setup_screen_after_scale.call_deferred()
+	else:
+		call_deferred("_resize_setup_screen")
 
 	# Set language button initial state
 	_update_language_buttons()
@@ -800,18 +809,32 @@ func _show_setup_screen() -> void:
 func _on_player_count_changed(_index: int) -> void:
 	var count = player_count_option.get_selected_id()
 	_rebuild_player_config(count)
-	_resize_setup_screen()
+	if _touch_mode and _touch_ui_scaled:
+		_resize_setup_screen_after_scale.call_deferred()
+	else:
+		call_deferred("_resize_setup_screen")
 
 
 func _resize_setup_screen() -> void:
-	var vbox = setup_screen.get_node("VBox")
+	var vbox = setup_screen.get_node("Scroll/VBox")
 	var padding = Vector2(60, 60)  # 30px on each side
 	var needed = vbox.get_combined_minimum_size() + padding
 	needed.x = max(needed.x, 560.0)
+	# Cap to viewport so the panel never exceeds the screen
+	var vp := get_viewport().get_visible_rect().size
+	needed.x = minf(needed.x, vp.x - 20.0)
+	needed.y = minf(needed.y, vp.y - 20.0)
 	setup_screen.offset_left = -needed.x / 2.0
 	setup_screen.offset_right = needed.x / 2.0
 	setup_screen.offset_top = -needed.y / 2.0
 	setup_screen.offset_bottom = needed.y / 2.0
+
+
+## Async resize: wait two frames so the layout engine processes scaled min-sizes.
+func _resize_setup_screen_after_scale() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_resize_setup_screen()
 
 
 func _rebuild_player_config(count: int) -> void:
@@ -843,6 +866,7 @@ func _rebuild_player_config(count: int) -> void:
 		name_input.placeholder_text = "Player %d" % (i + 1)
 		name_input.custom_minimum_size = Vector2(130, 0)
 		name_input.add_theme_font_size_override("font_size", 20)
+		name_input.virtual_keyboard_enabled = true
 		name_input.visible = true
 		row.add_child(name_input)
 
@@ -888,6 +912,11 @@ func _rebuild_player_config(count: int) -> void:
 		type_option.item_selected.connect(_on_player_type_changed.bind(i))
 
 		player_config_container.add_child(row)
+
+	# Re-apply touch scaling to freshly created rows when already in touch mode.
+	if _touch_mode and _touch_ui_scaled:
+		var s := _compute_ui_scale()
+		_scale_node_tree(player_config_container, s, 48.0 * s)
 
 
 func _on_player_type_changed(_index: int, player_idx: int) -> void:
@@ -2225,11 +2254,29 @@ func _count_shield_structures(adj: Dictionary) -> int:
 	return count
 
 
+func _input(event: InputEvent) -> void:
+	# On touch devices: intercept screen-touch on setup screen to force
+	# LineEdit focus + virtual keyboard.
+	if _touch_mode and setup_screen.visible \
+			and event is InputEventScreenTouch and event.pressed:
+		for le in _get_all_ui_children(setup_screen):
+			if le is LineEdit and le.is_visible_in_tree():
+				var le_edit := le as LineEdit
+				var r: Rect2 = le_edit.get_global_rect()
+				if r.has_point(event.position):
+					_show_name_dialog(le_edit)
+					get_viewport().set_input_as_handled()
+					return
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# ── Touch input (Phase 2+: gesture state machine) ──────────────────────
+	# Only consume touch when the game is running — during setup/lobby screens
+	# the GUI (LineEdit, Buttons) must receive the events to gain focus.
 	if _touch_mode and (event is InputEventScreenTouch or event is InputEventScreenDrag):
-		_touch_handler.process_event(event)
-		get_viewport().set_input_as_handled()
+		if game_started and not setup_screen.visible:
+			_touch_handler.process_event(event)
+			get_viewport().set_input_as_handled()
 		return
 
 	# ── Desktop map zoom (mouse wheel) + pan (middle-mouse drag) ───────────
@@ -2639,38 +2686,199 @@ func _compute_ui_scale() -> float:
 ## Only called when _touch_mode is true.
 func _apply_touch_ui_scaling() -> void:
 	var s: float = _compute_ui_scale()
-	var min_target: float = 48.0 * s   # Minimum touch target dimension (AN-10)
+	# TopBar/BottomBar use a reduced scale so they fit horizontally.
+	# Interactive panels (SetupScreen, dialogs) use the full scale.
+	var s_bar: float = minf(s, 1.3)
+	var min_target: float = 48.0 * s
 
-	# Scale every descendant of HUD that is a Button, Label, HSlider, or CheckBox
-	_scale_node_tree(hud, s, min_target)
+	# Scale HUD bars with reduced factor so they stay compact
+	_scale_node_tree(top_bar, s_bar, 0.0)
+	_scale_node_tree(bottom_bar, s_bar, 0.0)
 
-	# Narrow-screen reflow (AN-12): hide lower-priority TopBar labels when < 600dp
+	# Scale all other HUD descendants (panels, dialogs) with full factor
+	for child in hud.get_children():
+		var n := child as Node
+		if n == top_bar or n == bottom_bar:
+			continue
+		_scale_node_tree(n, s, min_target)
+
+	# TopBar reflow: hide secondary labels when they would overflow.
+	# Check against actual viewport width in canvas units.
 	var vp_w: float = get_viewport().get_visible_rect().size.x
-	var dp_w: float = vp_w / s
-	if dp_w < 600.0:
+	# Each visible label/button in the TopBar is roughly font_size * 6 wide.
+	# Hide secondary info labels to make room; always keep Turn/Player/EndTurn.
+	var approx_bar_used: float = 0.0
+	for child in top_bar.get_children():
+		if child is Control and child.visible:
+			approx_bar_used += child.get_combined_minimum_size().x + 30
+	if approx_bar_used > vp_w * 0.95:
 		star_count_label.visible   = false
 		ship_count_label.visible   = false
 		production_label.visible   = false
 		dominance_label.visible    = false
+
+	_touch_ui_scaled = true
 
 
 ## Recursively scale font sizes, minimum sizes, and touch targets for all
 ## relevant control nodes under `root`.
 func _scale_node_tree(root: Node, s: float, min_target: float) -> void:
 	for node in _get_all_ui_children(root):
-		if node is Button or node is CheckBox:
+		if node is OptionButton:
 			var fs: int = node.get_theme_font_size("font_size")
 			if fs > 0:
 				node.add_theme_font_size_override("font_size", int(fs * s))
-			node.custom_minimum_size = Vector2(
-				maxf(node.custom_minimum_size.x, min_target),
-				maxf(node.custom_minimum_size.y, min_target))
+				node.get_popup().add_theme_font_size_override("font_size", int(fs * s))
+			if min_target > 0.0:
+				node.custom_minimum_size.y = maxf(node.custom_minimum_size.y, min_target)
+		elif node is Button or node is CheckBox:
+			var fs: int = node.get_theme_font_size("font_size")
+			if fs > 0:
+				node.add_theme_font_size_override("font_size", int(fs * s))
+			if min_target > 0.0:
+				node.custom_minimum_size = Vector2(
+					maxf(node.custom_minimum_size.x, min_target),
+					maxf(node.custom_minimum_size.y, min_target))
+		elif node is LineEdit:
+			var fs: int = node.get_theme_font_size("font_size")
+			if fs > 0:
+				node.add_theme_font_size_override("font_size", int(fs * s))
+			if min_target > 0.0:
+				node.custom_minimum_size.y = maxf(node.custom_minimum_size.y, min_target)
+			node.virtual_keyboard_enabled = true
 		elif node is Label:
 			var fs: int = node.get_theme_font_size("font_size")
 			if fs > 0:
 				node.add_theme_font_size_override("font_size", int(fs * s))
 		elif node is HSlider or node is VSlider:
 			node.custom_minimum_size.y = maxf(node.custom_minimum_size.y, 44.0 * s)
+
+
+## Touch name-entry overlay — on-screen keyboard (pure Godot buttons, no Android IME).
+var _name_overlay: CanvasLayer = null
+var _name_overlay_text: String = ""
+var _name_overlay_label: Label = null   # shows current text + cursor
+
+const _KB_ROWS: Array = [
+	["Q","W","E","R","T","Y","U","I","O","P"],
+	["A","S","D","F","G","H","J","K","L"],
+	["Z","X","C","V","B","N","M","⌫"],
+]
+
+func _ensure_name_dialog() -> void:
+	if _name_overlay != null:
+		return
+
+	_name_overlay = CanvasLayer.new()
+	_name_overlay.layer = 200
+	_name_overlay.visible = false
+
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.7)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_name_overlay.add_child(bg)
+
+	var root_vbox := VBoxContainer.new()
+	root_vbox.add_theme_constant_override("separation", 0)
+	root_vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_name_overlay.add_child(root_vbox)
+
+	# Top spacer (pushes keyboard toward center/bottom)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_child(spacer)
+
+	var panel := PanelContainer.new()
+	root_vbox.add_child(panel)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left","margin_right","margin_top","margin_bottom"]:
+		margin.add_theme_constant_override(side, 20)
+	panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	margin.add_child(vbox)
+
+	# Title
+	var title := Label.new()
+	title.text = "Enter Player Name"
+	title.add_theme_font_size_override("font_size", 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+
+	# Text display
+	var text_lbl := Label.new()
+	text_lbl.add_theme_font_size_override("font_size", 32)
+	text_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text_lbl.custom_minimum_size = Vector2(0, 50)
+	text_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	vbox.add_child(text_lbl)
+	_name_overlay_label = text_lbl
+
+	# Keyboard rows
+	for row_chars in _KB_ROWS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		vbox.add_child(row)
+		for ch in row_chars:
+			var btn := Button.new()
+			btn.text = ch
+			btn.custom_minimum_size = Vector2(72, 60)
+			btn.add_theme_font_size_override("font_size", 24)
+			row.add_child(btn)
+			var ch_ref: String = ch
+			btn.pressed.connect(func():
+				if ch_ref == "⌫":
+					if _name_overlay_text.length() > 0:
+						_name_overlay_text = _name_overlay_text.left(_name_overlay_text.length() - 1)
+				else:
+					_name_overlay_text += ch_ref
+				_name_overlay_label.text = _name_overlay_text + "|")
+
+	# Space / OK / Cancel row
+	var action_row := HBoxContainer.new()
+	action_row.add_theme_constant_override("separation", 10)
+	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(action_row)
+
+	var space_btn := Button.new()
+	space_btn.text = "SPACE"
+	space_btn.custom_minimum_size = Vector2(180, 60)
+	space_btn.add_theme_font_size_override("font_size", 22)
+	action_row.add_child(space_btn)
+	space_btn.pressed.connect(func(): _name_overlay_text += " "; _name_overlay_label.text = _name_overlay_text + "|")
+
+	var ok_btn := Button.new()
+	ok_btn.text = "OK"
+	ok_btn.custom_minimum_size = Vector2(110, 60)
+	ok_btn.add_theme_font_size_override("font_size", 24)
+	action_row.add_child(ok_btn)
+	ok_btn.pressed.connect(func():
+		if is_instance_valid(_name_dialog_target):
+			_name_dialog_target.text = _name_overlay_text
+		_name_dialog_target = null
+		_name_overlay.visible = false)
+
+	var cancel_btn := Button.new()
+	cancel_btn.text = "Cancel"
+	cancel_btn.custom_minimum_size = Vector2(110, 60)
+	cancel_btn.add_theme_font_size_override("font_size", 24)
+	action_row.add_child(cancel_btn)
+	cancel_btn.pressed.connect(func():
+		_name_dialog_target = null
+		_name_overlay.visible = false)
+
+	add_child(_name_overlay)
+
+
+func _show_name_dialog(target: LineEdit) -> void:
+	_ensure_name_dialog()
+	_name_dialog_target = target
+	_name_overlay_text = target.text
+	_name_overlay_label.text = _name_overlay_text + "|"
+	_name_overlay.visible = true
 
 
 ## Return all descendant nodes of `root` as a flat array.
@@ -4198,8 +4406,8 @@ func _on_language_en_pressed() -> void:
 
 
 func _update_language_buttons() -> void:
-	var de_btn: Button = $HUD/SetupScreen/VBox/LanguageBox/DeutschButton
-	var en_btn: Button = $HUD/SetupScreen/VBox/LanguageBox/EnglishButton
+	var de_btn: Button = $HUD/SetupScreen/Scroll/VBox/LanguageBox/DeutschButton
+	var en_btn: Button = $HUD/SetupScreen/Scroll/VBox/LanguageBox/EnglishButton
 	_opt_btn(de_btn, help_language == "de")
 	_opt_btn(en_btn, help_language == "en")
 

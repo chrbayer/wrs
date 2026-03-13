@@ -465,191 +465,196 @@ offset_top = -300.0
 offset_right = 280.0
 offset_bottom = 300.0
 
-[node name="VBox" type="VBoxContainer" parent="HUD/SetupScreen"]
+[node name="Scroll" type="ScrollContainer" parent="HUD/SetupScreen"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 30.0
-offset_top = 30.0
-offset_right = -30.0
-offset_bottom = -30.0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = -16.0
+horizontal_scroll_mode = 0
+scroll_deadzone = 20
+
+[node name="VBox" type="VBoxContainer" parent="HUD/SetupScreen/Scroll"]
+size_flags_horizontal = 3
 theme_override_constants/separation = 20
 
-[node name="TitleLabel" type="Label" parent="HUD/SetupScreen/VBox"]
+[node name="TitleLabel" type="Label" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 52
 text = "Weltraumschlacht"
 horizontal_alignment = 1
 
-[node name="SubtitleLabel" type="Label" parent="HUD/SetupScreen/VBox"]
+[node name="SubtitleLabel" type="Label" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "Space Battle"
 horizontal_alignment = 1
 
-[node name="LanguageBox" type="HBoxContainer" parent="HUD/SetupScreen/VBox"]
+[node name="LanguageBox" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 alignment = 1
 theme_override_constants/separation = 20
 
-[node name="DeutschButton" type="Button" parent="HUD/SetupScreen/VBox/LanguageBox"]
+[node name="DeutschButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox/LanguageBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Deutsch"
 
-[node name="EnglishButton" type="Button" parent="HUD/SetupScreen/VBox/LanguageBox"]
+[node name="EnglishButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox/LanguageBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "English"
 
-[node name="Spacer" type="Control" parent="HUD/SetupScreen/VBox"]
+[node name="Spacer" type="Control" parent="HUD/SetupScreen/Scroll/VBox"]
 custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 
-[node name="PlayerCountLabel" type="Label" parent="HUD/SetupScreen/VBox"]
+[node name="PlayerCountLabel" type="Label" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "Number of Players:"
 
-[node name="PlayerCountOption" type="OptionButton" parent="HUD/SetupScreen/VBox"]
+[node name="PlayerCountOption" type="OptionButton" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 
-[node name="PlayerConfigContainer" type="VBoxContainer" parent="HUD/SetupScreen/VBox"]
+[node name="PlayerConfigContainer" type="VBoxContainer" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Spacer2" type="Control" parent="HUD/SetupScreen/VBox"]
+[node name="Spacer2" type="Control" parent="HUD/SetupScreen/Scroll/VBox"]
 custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 
-[node name="GameOptions" type="VBoxContainer" parent="HUD/SetupScreen/VBox"]
+[node name="GameOptions" type="VBoxContainer" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="GameOptionsLabel" type="Label" parent="HUD/SetupScreen/VBox/GameOptions"]
+[node name="GameOptionsLabel" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "─── Game Options ───"
 horizontal_alignment = 1
 
-[node name="GalaxyRow" type="HBoxContainer" parent="HUD/SetupScreen/VBox/GameOptions"]
+[node name="GalaxyRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="GalaxyLbl" type="Label" parent="HUD/SetupScreen/VBox/GameOptions/GalaxyRow"]
+[node name="GalaxyLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Galaxy:"
 custom_minimum_size = Vector2(110, 0)
 
-[node name="GalaxySBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/GalaxyRow"]
+[node name="GalaxySBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Small"
 
-[node name="GalaxyMBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/GalaxyRow"]
+[node name="GalaxyMBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Medium"
 
-[node name="GalaxyLBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/GalaxyRow"]
+[node name="GalaxyLBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Large"
 
-[node name="CombatRow" type="HBoxContainer" parent="HUD/SetupScreen/VBox/GameOptions"]
+[node name="CombatRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="CombatLbl" type="Label" parent="HUD/SetupScreen/VBox/GameOptions/CombatRow"]
+[node name="CombatLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Combat:"
 custom_minimum_size = Vector2(110, 0)
 
-[node name="CombatABtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/CombatRow"]
+[node name="CombatABtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Aggressive"
 
-[node name="CombatSBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/CombatRow"]
+[node name="CombatSBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Standard"
 
-[node name="CombatDBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/CombatRow"]
+[node name="CombatDBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Defensive"
 
-[node name="FowRow" type="HBoxContainer" parent="HUD/SetupScreen/VBox/GameOptions"]
+[node name="FowRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="FowLbl" type="Label" parent="HUD/SetupScreen/VBox/GameOptions/FowRow"]
+[node name="FowLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Fog of War:"
 custom_minimum_size = Vector2(110, 0)
 
-[node name="FowOnBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/FowRow"]
+[node name="FowOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "On"
 
-[node name="FowOffBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/FowRow"]
+[node name="FowOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
 
-[node name="VictoryRow" type="HBoxContainer" parent="HUD/SetupScreen/VBox/GameOptions"]
+[node name="VictoryRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="VictoryLbl" type="Label" parent="HUD/SetupScreen/VBox/GameOptions/VictoryRow"]
+[node name="VictoryLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Victory:"
 custom_minimum_size = Vector2(110, 0)
 
-[node name="VictoryConqBtn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/VictoryRow"]
+[node name="VictoryConqBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Conquest"
 
-[node name="VictoryD75Btn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/VictoryRow"]
+[node name="VictoryD75Btn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "75% Dom."
 
-[node name="VictoryD60Btn" type="Button" parent="HUD/SetupScreen/VBox/GameOptions/VictoryRow"]
+[node name="VictoryD60Btn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "60% Dom."
 
-[node name="StartGameButton" type="Button" parent="HUD/SetupScreen/VBox"]
+[node name="StartGameButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "Start Game"
 
-[node name="MultiplayerButton" type="Button" parent="HUD/SetupScreen/VBox"]
+[node name="MultiplayerButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Multiplayer (Network)"
 
-[node name="LoadGameButton" type="Button" parent="HUD/SetupScreen/VBox"]
+[node name="LoadGameButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Load Game"

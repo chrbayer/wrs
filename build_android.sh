@@ -66,6 +66,18 @@ if $DEBUG; then
     OUT="$OUT_DIR/wrs_debug.apk"
     echo "Building Android DEBUG APK…"
     godot --headless --export-debug "Android" "$OUT"
+
+    # Sign with the Android debug keystore so the APK can be installed
+    DEBUG_KS="${ANDROID_DEBUG_KS:-$HOME/.android/debug.keystore}"
+    APKSIGNER=$(find "${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}/build-tools" -name apksigner | sort -V | tail -1)
+    if [[ -f "$DEBUG_KS" && -n "$APKSIGNER" ]]; then
+        echo "Signing with debug keystore…"
+        "$APKSIGNER" sign --ks "$DEBUG_KS" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out "$OUT" "$OUT"
+    else
+        echo "Warning: debug keystore or apksigner not found — APK may be unsigned"
+    fi
 else
     OUT="$OUT_DIR/wrs.apk"
     echo "Building Android RELEASE APK…"

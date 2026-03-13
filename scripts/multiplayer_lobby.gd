@@ -42,46 +42,46 @@ var _has_tried_load_game_fallback: bool = false
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
 
-@onready var connect_panel: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel
-@onready var waiting_panel: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/WaitingPanel
-@onready var connecting_panel: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectingPanel
+@onready var connect_panel: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel
+@onready var waiting_panel: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel
+@onready var connecting_panel: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectingPanel
 
-@onready var server_ip_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow/ServerIPInput
-@onready var secure_checkbox: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow/SecureCheckBox
-@onready var player_name_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerNameInput
-@onready var password_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PasswordInput
-@onready var game_code_input: LineEdit = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
-@onready var saved_games_section: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection
-@onready var saved_games_list: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection/SavedGamesScroll/SavedGamesList
-@onready var player_count_option: OptionButton = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerCountOption
-@onready var player_config_container: VBoxContainer = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PlayerConfigContainer
-@onready var create_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/CreateGameBtn
+@onready var server_ip_input: LineEdit = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/ServerIPRow/ServerIPInput
+@onready var secure_checkbox: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/ServerIPRow/SecureCheckBox
+@onready var player_name_input: LineEdit = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PlayerNameInput
+@onready var password_input: LineEdit = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PasswordInput
+@onready var game_code_input: LineEdit = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
+@onready var saved_games_section: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/SavedGamesSection
+@onready var saved_games_list: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/SavedGamesSection/SavedGamesScroll/SavedGamesList
+@onready var player_count_option: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PlayerCountOption
+@onready var player_config_container: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PlayerConfigContainer
+@onready var create_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/CreateGameBtn
 
 # Game Options buttons (FUT-06)
-@onready var mp_galaxy_s_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxySBtn
-@onready var mp_galaxy_m_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxyMBtn
-@onready var mp_galaxy_l_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxyLBtn
-@onready var mp_combat_a_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatABtn
-@onready var mp_combat_s_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatSBtn
-@onready var mp_combat_d_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatDBtn
-@onready var mp_fow_on_btn:   Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOnBtn
-@onready var mp_fow_off_btn:  Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOffBtn
-@onready var mp_victory_conq_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryConqBtn
-@onready var mp_victory_d75_btn:  Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD75Btn
-@onready var mp_victory_d60_btn:  Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD60Btn
-@onready var join_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow/JoinGameBtn
-@onready var back_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/BackBtn
-@onready var connect_status_label: Label = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/StatusLabel
+@onready var mp_galaxy_s_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxySBtn
+@onready var mp_galaxy_m_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxyMBtn
+@onready var mp_galaxy_l_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow/GalaxyLBtn
+@onready var mp_combat_a_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatABtn
+@onready var mp_combat_s_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatSBtn
+@onready var mp_combat_d_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatDBtn
+@onready var mp_fow_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOnBtn
+@onready var mp_fow_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOffBtn
+@onready var mp_victory_conq_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryConqBtn
+@onready var mp_victory_d75_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD75Btn
+@onready var mp_victory_d60_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD60Btn
+@onready var join_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/JoinRow/JoinGameBtn
+@onready var back_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BackBtn
+@onready var connect_status_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/StatusLabel
 
-@onready var waiting_code_label: Label = $Background/Center/Panel/MarginContainer/VBox/WaitingPanel/GameCodeLabel
-@onready var player_list_label: Label = $Background/Center/Panel/MarginContainer/VBox/WaitingPanel/PlayerListLabel
-@onready var start_game_btn: Button = $Background/Center/Panel/MarginContainer/VBox/WaitingPanel/StartGameBtn
-@onready var waiting_back_btn: Button = $Background/Center/Panel/MarginContainer/VBox/WaitingPanel/BackBtn
-@onready var waiting_status_label: Label = $Background/Center/Panel/MarginContainer/VBox/WaitingPanel/StatusLabel
+@onready var waiting_code_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/GameCodeLabel
+@onready var player_list_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/PlayerListLabel
+@onready var start_game_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/StartGameBtn
+@onready var waiting_back_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/BackBtn
+@onready var waiting_status_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/StatusLabel
 
-@onready var connecting_label: Label = $Background/Center/Panel/MarginContainer/VBox/ConnectingPanel/ConnectingLabel
-@onready var public_server_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PublicServerBtn
-@onready var _root_panel: Panel = $Background/Center/Panel
+@onready var connecting_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectingPanel/ConnectingLabel
+@onready var public_server_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PublicServerBtn
+@onready var _root_panel: PanelContainer = $Background/Center/Panel
 
 # Tactic name lookup for display
 const TACTIC_NAMES: Dictionary = {
@@ -143,6 +143,20 @@ func _ready() -> void:
 
 	if DisplayServer.is_touchscreen_available():
 		_apply_touch_ui_scaling()
+
+
+func _input(event: InputEvent) -> void:
+	if not DisplayServer.is_touchscreen_available():
+		return
+	if not (event is InputEventScreenTouch and event.pressed):
+		return
+	var fields: Array[LineEdit] = [server_ip_input, player_name_input,
+			password_input, game_code_input]
+	for le in fields:
+		if le.is_visible_in_tree() and le.get_global_rect().has_point(event.position):
+			le.grab_focus()
+			get_viewport().set_input_as_handled()
+			return
 
 
 # ── Panel switching ────────────────────────────────────────────────────────────
@@ -746,20 +760,44 @@ func _apply_touch_ui_scaling() -> void:
 	var s: float    = clampf(dpi / 160.0, 1.0, 3.0)
 	var min_t: float = 48.0 * s
 	_scale_lobby_tree(_root_panel, s, min_t)
-	# Ensure on-screen keyboard fires for LineEdit nodes (AN-14)
-	for le in [server_ip_input, player_name_input, password_input, game_code_input]:
-		le.virtual_keyboard_enabled = true
+	_resize_lobby_after_scale.call_deferred()
+
+## Wait two frames so layout engine processes scaled min-sizes, then cap
+## the inner ScrollContainer height so the Panel never exceeds the viewport.
+func _resize_lobby_after_scale() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var scroll: ScrollContainer = $Background/Center/Panel/Scroll
+	var vbox: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox
+	var margins := 48.0  # 24px top + 24px bottom
+	var content_h := vbox.get_combined_minimum_size().y + margins
+	var vp_h := get_viewport().get_visible_rect().size.y
+	scroll.custom_minimum_size.y = minf(content_h, vp_h - 40.0)
 
 func _scale_lobby_tree(root: Node, s: float, min_t: float) -> void:
 	for node in _lobby_all_children(root):
-		if node is Button or node is CheckBox:
+		if node is OptionButton:
+			var fs: int = node.get_theme_font_size("font_size")
+			if fs > 0:
+				node.add_theme_font_size_override("font_size", int(fs * s))
+				node.get_popup().add_theme_font_size_override("font_size", int(fs * s))
+			node.custom_minimum_size = Vector2(
+				maxf(node.custom_minimum_size.x, min_t),
+				maxf(node.custom_minimum_size.y, min_t))
+		elif node is Button or node is CheckBox:
 			var fs: int = node.get_theme_font_size("font_size")
 			if fs > 0:
 				node.add_theme_font_size_override("font_size", int(fs * s))
 			node.custom_minimum_size = Vector2(
 				maxf(node.custom_minimum_size.x, min_t),
 				maxf(node.custom_minimum_size.y, min_t))
-		elif node is Label or node is LineEdit:
+		elif node is LineEdit:
+			var fs: int = node.get_theme_font_size("font_size")
+			if fs > 0:
+				node.add_theme_font_size_override("font_size", int(fs * s))
+			node.custom_minimum_size.y = maxf(node.custom_minimum_size.y, min_t)
+			node.virtual_keyboard_enabled = true
+		elif node is Label:
 			var fs: int = node.get_theme_font_size("font_size")
 			if fs > 0:
 				node.add_theme_font_size_override("font_size", int(fs * s))

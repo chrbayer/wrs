@@ -5,4 +5,4 @@ extends Node2D
 ## stars, patrol routes, waypoints and fleet markers.
 
 func _draw() -> void:
-	get_parent()._draw_fleet_blips_on(self)
+	get_parent().get_parent()._draw_fleet_blips_on(self)

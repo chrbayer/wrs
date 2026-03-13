@@ -17,3 +17,9 @@
 
 # Server build output
 exports/
+
+# Android build template (installed via Godot Editor → Install Android Build Template)
+android/
+
+# Personal notes
+ToDo.md

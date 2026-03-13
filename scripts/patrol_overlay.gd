@@ -5,4 +5,4 @@ extends Node2D
 ## fleet markers appear on top of stars.
 
 func _draw() -> void:
-	get_parent()._draw_patrol_routes_on(self)
+	get_parent().get_parent()._draw_patrol_routes_on(self)

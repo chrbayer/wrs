@@ -19,272 +19,279 @@ anchor_bottom = 1.0
 [node name="Panel" type="PanelContainer" parent="Background/Center"]
 custom_minimum_size = Vector2(580, 0)
 
-[node name="MarginContainer" type="MarginContainer" parent="Background/Center/Panel"]
+[node name="Scroll" type="ScrollContainer" parent="Background/Center/Panel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+horizontal_scroll_mode = 0
+scroll_deadzone = 20
+
+[node name="MarginContainer" type="MarginContainer" parent="Background/Center/Panel/Scroll"]
 theme_override_constants/margin_left = 24
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_top = 24
 theme_override_constants/margin_bottom = 24
 
-[node name="VBox" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer"]
+[node name="VBox" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer"]
 theme_override_constants/separation = 0
 
-[node name="TitleLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox"]
+[node name="TitleLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox"]
 text = "Weltraumschlacht — Multiplayer"
 theme_override_font_sizes/font_size = 36
 horizontal_alignment = 1
 
-[node name="Spacer1" type="Control" parent="Background/Center/Panel/MarginContainer/VBox"]
+[node name="Spacer1" type="Control" parent="Background/Center/Panel/Scroll/MarginContainer/VBox"]
 custom_minimum_size = Vector2(0, 20)
 
-[node name="ConnectPanel" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox"]
+[node name="ConnectPanel" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox"]
 theme_override_constants/separation = 10
 
-[node name="ServerIPLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="ServerIPLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Server Address (IP:Port)"
 theme_override_font_sizes/font_size = 20
 
-[node name="ServerIPRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="ServerIPRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 theme_override_constants/separation = 8
 
-[node name="ServerIPInput" type="LineEdit" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow"]
+[node name="ServerIPInput" type="LineEdit" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/ServerIPRow"]
 placeholder_text = "127.0.0.1:7777"
 size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
-[node name="SecureCheckBox" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/ServerIPRow"]
+[node name="SecureCheckBox" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/ServerIPRow"]
 text = "Secure (wss://)"
 toggle_mode = true
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
-[node name="PublicServerBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="PublicServerBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Use Public Server"
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 visible = false
 
-[node name="PlayerNameLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="PlayerNameLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Your Name"
 theme_override_font_sizes/font_size = 20
 
-[node name="PlayerNameInput" type="LineEdit" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="PlayerNameInput" type="LineEdit" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 placeholder_text = "Player"
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
-[node name="PasswordLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="PasswordLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Game Password (optional)"
 theme_override_font_sizes/font_size = 20
 
-[node name="PasswordInput" type="LineEdit" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="PasswordInput" type="LineEdit" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 placeholder_text = "Passwort (optional)"
 secret = true
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
-[node name="PlayerCountLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="PlayerCountLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Number of Players"
 theme_override_font_sizes/font_size = 20
 
-[node name="PlayerCountOption" type="OptionButton" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="PlayerCountOption" type="OptionButton" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
-[node name="ConfigSpacer" type="Control" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="ConfigSpacer" type="Control" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 custom_minimum_size = Vector2(0, 8)
 
-[node name="PlayerConfigContainer" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="PlayerConfigContainer" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 theme_override_constants/separation = 6
 
-[node name="MPGameOptions" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="MPGameOptions" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 theme_override_constants/separation = 6
 
-[node name="GameOptionsLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+[node name="GameOptionsLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_font_sizes/font_size = 18
 text = "─── Game Options ───"
 horizontal_alignment = 1
 
-[node name="GalaxyRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+[node name="GalaxyRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
 
-[node name="GalaxyLbl" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
+[node name="GalaxyLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
 theme_override_font_sizes/font_size = 20
 text = "Galaxy:"
 custom_minimum_size = Vector2(110, 0)
 
-[node name="GalaxySBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
+[node name="GalaxySBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Small"
 
-[node name="GalaxyMBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
+[node name="GalaxyMBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Medium"
 
-[node name="GalaxyLBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
+[node name="GalaxyLBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Large"
 
-[node name="CombatRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+[node name="CombatRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
 
-[node name="CombatLbl" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
+[node name="CombatLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
 theme_override_font_sizes/font_size = 20
 text = "Combat:"
 custom_minimum_size = Vector2(110, 0)
 
-[node name="CombatABtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
+[node name="CombatABtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Aggressive"
 
-[node name="CombatSBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
+[node name="CombatSBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Standard"
 
-[node name="CombatDBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
+[node name="CombatDBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Defensive"
 
-[node name="FowRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+[node name="FowRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
 
-[node name="FowLbl" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
+[node name="FowLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
 theme_override_font_sizes/font_size = 20
 text = "Fog of War:"
 custom_minimum_size = Vector2(110, 0)
 
-[node name="FowOnBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
+[node name="FowOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "On"
 
-[node name="FowOffBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
+[node name="FowOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
 
-[node name="VictoryRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+[node name="VictoryRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
 
-[node name="VictoryLbl" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
+[node name="VictoryLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
 theme_override_font_sizes/font_size = 20
 text = "Victory:"
 custom_minimum_size = Vector2(110, 0)
 
-[node name="VictoryConqBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
+[node name="VictoryConqBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Conquest"
 
-[node name="VictoryD75Btn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
+[node name="VictoryD75Btn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "75% Dom."
 
-[node name="VictoryD60Btn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
+[node name="VictoryD60Btn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "60% Dom."
 
-[node name="CreateGameBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="CreateGameBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Create Game (Host)"
 custom_minimum_size = Vector2(0, 48)
 theme_override_font_sizes/font_size = 26
 
-[node name="OrLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="OrLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "— or join existing game —"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 20
 
-[node name="JoinRow" type="HBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="JoinRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 theme_override_constants/separation = 8
 
-[node name="GameCodeInput" type="LineEdit" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow"]
+[node name="GameCodeInput" type="LineEdit" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/JoinRow"]
 placeholder_text = "ABCD"
 max_length = 4
 size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 22
 
-[node name="JoinGameBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/JoinRow"]
+[node name="JoinGameBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/JoinRow"]
 text = "Join Game"
 custom_minimum_size = Vector2(120, 44)
 theme_override_font_sizes/font_size = 22
 
 
-[node name="SavedGamesSection" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="SavedGamesSection" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 theme_override_constants/separation = 4
 visible = false
 
-[node name="SavedGamesLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection"]
+[node name="SavedGamesLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/SavedGamesSection"]
 text = "Saved sessions — click to reconnect:"
 theme_override_font_sizes/font_size = 20
 
-[node name="SavedGamesScroll" type="ScrollContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection"]
+[node name="SavedGamesScroll" type="ScrollContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/SavedGamesSection"]
 custom_minimum_size = Vector2(0, 110)
 
-[node name="SavedGamesList" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel/SavedGamesSection/SavedGamesScroll"]
+[node name="SavedGamesList" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/SavedGamesSection/SavedGamesScroll"]
 theme_override_constants/separation = 4
 size_flags_horizontal = 3
 
-[node name="StatusLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="StatusLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 autowrap_mode = 3
 theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
 
-[node name="BackBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/ConnectPanel"]
+[node name="BackBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Back to Main Menu"
 custom_minimum_size = Vector2(0, 36)
 theme_override_font_sizes/font_size = 20
 
-[node name="WaitingPanel" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox"]
+[node name="WaitingPanel" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox"]
 visible = false
 theme_override_constants/separation = 10
 
-[node name="GameCodeLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/WaitingPanel"]
+[node name="GameCodeLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 text = "Game Code: ----"
 theme_override_font_sizes/font_size = 28
 horizontal_alignment = 1
 
-[node name="ShareHint" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/WaitingPanel"]
+[node name="ShareHint" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 text = "Share this code with other players."
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
 theme_override_font_sizes/font_size = 20
 
-[node name="PlayerListHeader" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/WaitingPanel"]
+[node name="PlayerListHeader" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 text = "Players in lobby:"
 theme_override_font_sizes/font_size = 22
 
-[node name="PlayerListLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/WaitingPanel"]
+[node name="PlayerListLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 text = ""
 theme_override_font_sizes/font_size = 20
 custom_minimum_size = Vector2(0, 80)
 
-[node name="StartGameBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/WaitingPanel"]
+[node name="StartGameBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 text = "Start Game"
 custom_minimum_size = Vector2(0, 44)
 theme_override_font_sizes/font_size = 28
 
-[node name="StatusLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/WaitingPanel"]
+[node name="StatusLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 autowrap_mode = 3
 theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
 
-[node name="BackBtn" type="Button" parent="Background/Center/Panel/MarginContainer/VBox/WaitingPanel"]
+[node name="BackBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 text = "Leave Game"
 custom_minimum_size = Vector2(0, 36)
 theme_override_font_sizes/font_size = 20
 
-[node name="ConnectingPanel" type="VBoxContainer" parent="Background/Center/Panel/MarginContainer/VBox"]
+[node name="ConnectingPanel" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox"]
 visible = false
 theme_override_constants/separation = 16
 
-[node name="ConnectingLabel" type="Label" parent="Background/Center/Panel/MarginContainer/VBox/ConnectingPanel"]
+[node name="ConnectingLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectingPanel"]
 text = "Connecting…"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 24
