@@ -43,6 +43,8 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 
 # UI references
 @onready var hud: CanvasLayer = $HUD
+@onready var top_bar: HBoxContainer = $HUD/TopBar
+@onready var bottom_bar: HBoxContainer = $HUD/BottomBar
 @onready var map_container: Node2D = $MapContainer
 @onready var systems_container: Node2D = $MapContainer/SystemsContainer
 @onready var turn_label: Label = $HUD/TopBar/TurnLabel
@@ -578,6 +580,8 @@ func _ready() -> void:
 	_create_save_load_ui()
 	_create_quit_confirm_ui()
 	_show_setup_screen()
+	if _touch_mode:
+		_apply_touch_ui_scaling()
 
 
 func _draw() -> void:
@@ -2559,6 +2563,61 @@ func _on_touch_drag_delta(delta: Vector2) -> void:
 ## Single-finger drag end.
 func _on_touch_drag_end() -> void:
 	_single_finger_pan = false
+
+
+## ── UI scaling for touch (FUT-23 Phase 5) ──────────────────────────────────
+
+## Compute UI scale factor from screen DPI.
+## 160 dpi = 1.0× (mdpi baseline). Clamped to [1.0, 3.0].
+func _compute_ui_scale() -> float:
+	var dpi: float = DisplayServer.screen_get_dpi()
+	return clampf(dpi / 160.0, 1.0, 3.0)
+
+## Apply touch-friendly sizing to all UI panels and bars.
+## Only called when _touch_mode is true.
+func _apply_touch_ui_scaling() -> void:
+	var s: float = _compute_ui_scale()
+	var min_target: float = 48.0 * s   # Minimum touch target dimension (AN-10)
+
+	# Scale every descendant of HUD that is a Button, Label, HSlider, or CheckBox
+	_scale_node_tree(hud, s, min_target)
+
+	# Narrow-screen reflow (AN-12): hide lower-priority TopBar labels when < 600dp
+	var vp_w: float = get_viewport().get_visible_rect().size.x
+	var dp_w: float = vp_w / s
+	if dp_w < 600.0:
+		star_count_label.visible   = false
+		ship_count_label.visible   = false
+		production_label.visible   = false
+		dominance_label.visible    = false
+
+
+## Recursively scale font sizes, minimum sizes, and touch targets for all
+## relevant control nodes under `root`.
+func _scale_node_tree(root: Node, s: float, min_target: float) -> void:
+	for node in _get_all_ui_children(root):
+		if node is Button or node is CheckBox:
+			var fs: int = node.get_theme_font_size("font_size")
+			if fs > 0:
+				node.add_theme_font_size_override("font_size", int(fs * s))
+			node.custom_minimum_size = Vector2(
+				maxf(node.custom_minimum_size.x, min_target),
+				maxf(node.custom_minimum_size.y, min_target))
+		elif node is Label:
+			var fs: int = node.get_theme_font_size("font_size")
+			if fs > 0:
+				node.add_theme_font_size_override("font_size", int(fs * s))
+		elif node is HSlider or node is VSlider:
+			node.custom_minimum_size.y = maxf(node.custom_minimum_size.y, 44.0 * s)
+
+
+## Return all descendant nodes of `root` as a flat array.
+func _get_all_ui_children(root: Node) -> Array:
+	var result: Array = []
+	for child in root.get_children():
+		result.append(child)
+		result.append_array(_get_all_ui_children(child))
+	return result
 
 
 ## ── Touch input handlers (FUT-23 Phase 1 + 2) ──────────────────────────────

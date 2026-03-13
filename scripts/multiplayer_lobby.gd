@@ -81,6 +81,7 @@ var _has_tried_load_game_fallback: bool = false
 
 @onready var connecting_label: Label = $Background/Center/Panel/MarginContainer/VBox/ConnectingPanel/ConnectingLabel
 @onready var public_server_btn: Button = $Background/Center/Panel/MarginContainer/VBox/ConnectPanel/PublicServerBtn
+@onready var _root_panel: Panel = $Background/Center/Panel
 
 # Tactic name lookup for display
 const TACTIC_NAMES: Dictionary = {
@@ -139,6 +140,9 @@ func _ready() -> void:
 	player_count_option.select(0)  # Default: 2 players
 	player_count_option.item_selected.connect(func(_i): _rebuild_slot_config_rows(_get_selected_player_count()))
 	_rebuild_slot_config_rows(2)
+
+	if DisplayServer.is_touchscreen_available():
+		_apply_touch_ui_scaling()
 
 
 # ── Panel switching ────────────────────────────────────────────────────────────
@@ -732,3 +736,38 @@ func _read_token_file() -> Dictionary:
 	if parsed is Dictionary:
 		return parsed
 	return {}
+
+
+## ── Touch UI scaling (FUT-23 Phase 5, AN-10, AN-14) ────────────────────────
+
+func _apply_touch_ui_scaling() -> void:
+	var dpi: float  = DisplayServer.screen_get_dpi()
+	var s: float    = clampf(dpi / 160.0, 1.0, 3.0)
+	var min_t: float = 48.0 * s
+	_scale_lobby_tree(_root_panel, s, min_t)
+	# Ensure on-screen keyboard fires for LineEdit nodes (AN-14)
+	for le in [server_ip_input, player_name_input, password_input, game_code_input]:
+		le.virtual_keyboard_enabled = true
+
+func _scale_lobby_tree(root: Node, s: float, min_t: float) -> void:
+	for node in _lobby_all_children(root):
+		if node is Button or node is CheckBox:
+			var fs: int = node.get_theme_font_size("font_size")
+			if fs > 0:
+				node.add_theme_font_size_override("font_size", int(fs * s))
+			node.custom_minimum_size = Vector2(
+				maxf(node.custom_minimum_size.x, min_t),
+				maxf(node.custom_minimum_size.y, min_t))
+		elif node is Label or node is LineEdit:
+			var fs: int = node.get_theme_font_size("font_size")
+			if fs > 0:
+				node.add_theme_font_size_override("font_size", int(fs * s))
+		elif node is HSlider or node is VSlider:
+			node.custom_minimum_size.y = maxf(node.custom_minimum_size.y, 44.0 * s)
+
+func _lobby_all_children(root: Node) -> Array:
+	var result: Array = []
+	for child in root.get_children():
+		result.append(child)
+		result.append_array(_lobby_all_children(child))
+	return result
