@@ -982,6 +982,9 @@ func _start_game(player_configs: Array = []) -> void:
 	game_started = true
 	game_ended = false
 
+	if _touch_mode:
+		_zoom_to_fit()
+
 	# Show transition to first player
 	_show_player_transition()
 
@@ -2505,8 +2508,48 @@ func _map_to_world(screen_pos: Vector2) -> Vector2:
 func _world_to_screen(world_pos: Vector2) -> Vector2:
 	return world_pos * _map_zoom + _map_offset
 
+## Axis-aligned bounding box of all system world positions.
+func _systems_aabb() -> Rect2:
+	if systems.is_empty():
+		return Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	var min_p := Vector2(INF, INF)
+	var max_p := Vector2(-INF, -INF)
+	for s in systems:
+		min_p = min_p.min(s.position)
+		max_p = max_p.max(s.position)
+	return Rect2(min_p, max_p - min_p)
+
+## Zoom and pan so all systems fit in the viewport with `padding` world-px margin.
+func _zoom_to_fit(padding: float = 80.0) -> void:
+	if systems.is_empty():
+		return
+	var aabb := _systems_aabb()
+	var vp   := get_viewport().get_visible_rect().size
+	var world_w := aabb.size.x + padding * 2.0
+	var world_h := aabb.size.y + padding * 2.0
+	_map_zoom   = clampf(minf(vp.x / world_w, vp.y / world_h), MAP_ZOOM_MIN, MAP_ZOOM_MAX)
+	_map_offset = vp * 0.5 - aabb.get_center() * _map_zoom
+	_apply_map_transform()
+
+## Clamp _map_offset so at least `margin` px of the systems AABB is always visible.
+func _clamp_map_offset(margin: float = 80.0) -> void:
+	if systems.is_empty():
+		return
+	var vp   := get_viewport().get_visible_rect().size
+	var aabb := _systems_aabb()
+	# Screen-space edges of the world AABB
+	var sx0 := aabb.position.x * _map_zoom + _map_offset.x
+	var sx1 := aabb.end.x      * _map_zoom + _map_offset.x
+	var sy0 := aabb.position.y * _map_zoom + _map_offset.y
+	var sy1 := aabb.end.y      * _map_zoom + _map_offset.y
+	if sx1 < margin:        _map_offset.x += margin - sx1
+	elif sx0 > vp.x - margin: _map_offset.x -= sx0 - (vp.x - margin)
+	if sy1 < margin:        _map_offset.y += margin - sy1
+	elif sy0 > vp.y - margin: _map_offset.y -= sy0 - (vp.y - margin)
+
 ## Apply the current _map_zoom / _map_offset to MapContainer.
 func _apply_map_transform() -> void:
+	_clamp_map_offset()
 	map_container.scale    = Vector2(_map_zoom, _map_zoom)
 	map_container.position = _map_offset
 	queue_redraw()
@@ -2543,7 +2586,7 @@ func _on_touch_drag_begin(screen_pos: Vector2) -> void:
 	for system in systems:
 		var col: CollisionShape2D = system.get_node("Area2D/CollisionShape2D")
 		var radius: float = (col.shape as CircleShape2D).radius if col.shape is CircleShape2D else 20.0
-		if system.global_position.distance_to(world_pos) <= radius:
+		if system.position.distance_to(world_pos) <= radius:
 			return
 	if _get_patrol_at_waypoint(world_pos) != null:
 		return
@@ -2651,6 +2694,12 @@ func _handle_touch_tap(screen_pos: Vector2) -> void:
 	var world_pos := _map_to_world(screen_pos)
 
 	# 0. Placement modes: tap confirms the placement point
+	if station_placement_mode:
+		if _is_valid_station_placement(world_pos):
+			_place_station(world_pos)
+		else:
+			system_info_label.text = "Invalid placement! Must be within range of own system/station, away from others."
+		return
 	if patrol_mode:
 		patrol_waypoint_preview = world_pos
 		_open_patrol_panel(patrol_waypoint_preview)
@@ -2664,7 +2713,7 @@ func _handle_touch_tap(screen_pos: Vector2) -> void:
 	for system in systems:
 		var col: CollisionShape2D = system.get_node("Area2D/CollisionShape2D")
 		var radius: float = (col.shape as CircleShape2D).radius if col.shape is CircleShape2D else 20.0
-		if system.global_position.distance_to(world_pos) <= radius:
+		if system.position.distance_to(world_pos) <= radius:
 			_on_system_clicked(system)
 			return
 
@@ -2727,7 +2776,7 @@ func _handle_touch_double_tap(screen_pos: Vector2) -> void:
 	for system in systems:
 		var col: CollisionShape2D = system.get_node("Area2D/CollisionShape2D")
 		var radius: float = (col.shape as CircleShape2D).radius if col.shape is CircleShape2D else 20.0
-		if system.global_position.distance_to(world_pos) <= radius:
+		if system.position.distance_to(world_pos) <= radius:
 			_on_system_double_clicked(system)
 			return
 
@@ -2748,6 +2797,10 @@ func _handle_touch_double_tap(screen_pos: Vector2) -> void:
 			selected_order_idx = order_idx
 			_open_order_config(order["source_id"], order["target_id"], order_idx)
 			queue_redraw()
+			return
+
+	# Empty space — zoom to fit all systems
+	_zoom_to_fit()
 
 
 ## Long-press: primary replacement for double-click in touch mode (AN-09).
@@ -2774,7 +2827,7 @@ func _handle_touch_long_press(screen_pos: Vector2) -> void:
 	for system in systems:
 		var col: CollisionShape2D = system.get_node("Area2D/CollisionShape2D")
 		var radius: float = (col.shape as CircleShape2D).radius if col.shape is CircleShape2D else 20.0
-		if system.global_position.distance_to(world_pos) <= radius:
+		if system.position.distance_to(world_pos) <= radius:
 			_on_system_double_clicked(system)
 			return
 
@@ -7449,6 +7502,9 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	game_started = true
 	game_ended = false
 
+	if _touch_mode:
+		_zoom_to_fit()
+
 	# Apply remaining state (fleets, shields, memory, stations)
 	_apply_network_state(state)
 
@@ -7909,6 +7965,9 @@ func _start_game_from_state(state: Dictionary) -> void:
 	next_station_id = int(state.get("next_station_id", 0))
 	game_started = true
 	game_ended = false
+
+	if _touch_mode:
+		_zoom_to_fit()
 
 	# Restore fleets, shields, stations, system memory, standing orders
 	_apply_network_state(state)
