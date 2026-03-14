@@ -102,7 +102,7 @@ size_flags_horizontal = 3
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "?"
-tooltip_text = "Show game instructions (Spielanleitung)"
+tooltip_text = "Show game instructions (Game Manual)"
 
 [node name="QuitGameButton" type="Button" parent="HUD/TopBar"]
 layout_mode = 2

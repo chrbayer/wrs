@@ -251,9 +251,9 @@ var send_target_station_idx: int = -1  # Station as fleet target
 # Standing orders (player_id -> Array of {source_id, target_id, fighter_garrison, bomber_garrison, split_send})
 var standing_orders: Dictionary = {}
 
-# Radar blip memory (FUT-05): fleet_key → {pos: Vector2, turn: int, size_hint: String, owner_id: int}
+# Radar blip memory (FUT-05): fleet_key -> {pos: Vector2, turn: int, size_hint: String, owner_id: int}
 var _fleet_blip_memory: Dictionary = {}
-# Server-side multi-player blip memory (FUT-05 Phase 3): player_id → {fleet_key → entry}
+# Server-side multi-player blip memory (FUT-05 Phase 3): player_id -> {fleet_key -> entry}
 var _mp_blip_memory: Dictionary = {}
 var _blip_tooltip_active: bool = false
 var _blip_draw_happened: bool = true  # True until first apply; reset after each apply, set by _draw()
@@ -357,18 +357,18 @@ Neutrale Systeme: Fahre mit der Maus über ein neutrales System (oder tippe es a
 	"Schiffstypen": """Fighter (Jäger):
 • Schnell (150 Pixel/Runde)
 • Standard-Angriff und Verteidigung
-• Moral sinkt nach 2 Runden Reisezeit (−0.2/Runde, min 0.5×)
+• Moral sinkt nach 2 Runden Reisezeit (-0.2/Runde, min 0.5x)
 
 Bomber:
 • Langsam (75 Pixel/Runde, halb so schnell)
-• Starker Angriff (1.5×), schwache Verteidigung (0.67×)
+• Starker Angriff (1.5x), schwache Verteidigung (0.67x)
 • Zerstören feindliche Produktionskapazität bei Eroberung (1–3 Stufen)
 • Halbe Batteriewirkung gegen Bomber""",
 
 	"Flotten & Kampf": """Flotte senden: Klicke ein eigenes System, dann ein Zielsystem. Stelle Fighter und Bomber ein und sende.
 
 Kampfmechaniken:
-• Verteidiger haben 1.5× Bonus
+• Verteidiger haben 1.5x Bonus
 • Batterien verursachen 3 Schaden pro Runde (halbe Wirkung gegen Bomber)
 • Flotten über 40 Schiffe kämpfen in Wellen
 • Pfeilfarben zeigen Reisezeit: Cyan=1, Grün=2, Gelb=3, Orange=4, Rot=5+ Runden
@@ -392,14 +392,14 @@ Kampfmechaniken:
 Blips (rote/graue Punkte auf der Karte):
 • Roter Blip = aktueller Detektionspunkt dieser Runde
 • Grauer Blip = Detektionspunkt aus der Vorrunde (für Richtungsbestimmung)
-• Zwei Blips → Geschwindigkeit und Kurs der Flotte ablesbar → Abfang möglich
+• Zwei Blips -> Geschwindigkeit und Kurs der Flotte ablesbar -> Abfang möglich
 • Blips verschwinden nach 2 Runden ohne erneute Detektion
 • Kleine Flotten (< Schwellenwert) erzeugen keinen Blip (zu schwaches Signal)
 • Auch Patrouillenflotten erzeugen Blips, wenn sie feindlichen Sensorbereich durchqueren""",
 
 	"Patrouillen": """Über den "Patrol"-Button (im Produktionspanel eines eigenen Systems) kannst du eine Patrouille entsenden.
 
-• Klicke Patrol → wähle ein Zielsystem → Patrouille pendelt zwischen Quelle und Ziel
+• Klicke Patrol -> wähle ein Zielsystem -> Patrouille pendelt zwischen Quelle und Ziel
 • Fighter: geringer Sensorradius, schnell
 • Bomber: größerer Sensorradius, langsamer — besser für Aufklärung
 • "Continuous Patrol" aktiv: Patrouille pendelt dauerhaft hin und her
@@ -409,8 +409,8 @@ Blips (rote/graue Punkte auf der Karte):
 
 	"Abfangflotten": """Wenn ein Blip eine feindliche Flotte anzeigt, kannst du eine Abfangflotte entsenden.
 
-• Klicke Intercept → wähle den Blip als Ziel → Flotte fliegt zum extrapolierten Treffpunkt
-• Mit zwei Blips (aktuelle + letzte Runde) ist der Kurs bekannt → treffsichererer Abfang
+• Klicke Intercept -> wähle den Blip als Ziel -> Flotte fliegt zum extrapolierten Treffpunkt
+• Mit zwei Blips (aktuelle + letzte Runde) ist der Kurs bekannt -> treffsichererer Abfang
 • Die Abfangflotte trifft die feindliche Flotte im freien Raum und kämpft dort
 • Bleibt kein Gegner übrig, kehrt die Abfangflotte zur Quelle zurück""",
 
@@ -438,7 +438,7 @@ Fertige Stationen können:
 
 Sichtbarkeit — Stationen sind standardmäßig unsichtbar, erkennbar durch:
 • Passiver Scan: eigene Systeme (200 px) und Stationen (250 px)
-• Flottenscan: Flottengröße > 5 Schiffe → Scanradius = (Größe − 5) × 3 px
+• Flottenscan: Flottengröße > 5 Schiffe -> Scanradius = (Größe - 5) x 3 px
 • Waffensignatur: jedes garnisionierte Schiff + 10 px; im Bau ab Fortschritt 1: 30 px Bausignatur
 • Eigene Stationen zeigen im Info-Panel ihren aktuellen Signaturradius""",
 
@@ -449,7 +449,7 @@ Je höher die Dominanz, desto gefährlicher die Rebellion:
 • Rebellen haben keinen Heimvorteil des Verteidigers — sie sind die Einheimischen.
 • Rebellensysteme produzieren jede Runde Fighter (anders als normale neutrale Systeme).
 • Die Produktionsrate sinkt um 2 pro Runde (Untergrenze: 1) — handle schnell!
-• Rückeroberung kostet −2 Produktionspunkte (normal −1, plus −1 Kriegsschaden).
+• Rückeroberung kostet -2 Produktionspunkte (normal -1, plus -1 Kriegsschaden).
 • Batterien schützen vor Rebellion (voll ausgebaute Systeme sind immun).""",
 
 	"Fog of War": """Du siehst nur Systeme und Flotten in Sichtweite deiner eigenen Systeme und Stationen (250 Pixel).
@@ -460,9 +460,9 @@ Im Mehrspieler sind feindliche Truppenzahlen immer verborgen (?). Batterien werd
 
 	"Mehrspieler": """Verbinde dich mit einem WRS-Server (Adresse und Port eingeben; "Secure" für verschlüsseltes wss:// aktivieren).
 
-Spiel erstellen: Spielernamen und Konfiguration (Slots, optionales Passwort) eingeben → "Create Game". Auf weitere Spieler warten oder allein gegen KI starten.
+Spiel erstellen: Spielernamen und Konfiguration (Slots, optionales Passwort) eingeben -> "Create Game". Auf weitere Spieler warten oder allein gegen KI starten.
 
-Spiel beitreten: 4-stelligen Code und Namen eingeben → "Join Game".
+Spiel beitreten: 4-stelligen Code und Namen eingeben -> "Join Game".
 • Wenn du diesen Code bereits gespielt hast, erkennt der Button das gespeicherte Token und verbindet sich automatisch wieder.
 • Einem laufenden Spiel beitreten ist möglich, solange noch menschlich konfigurierte Plätze frei sind.
 • Gespeicherte Spiele: Die Liste zeigt frühere Sitzungen auf diesem Server — Klick startet die Wiederverbindung direkt.
@@ -496,177 +496,177 @@ const HELP_CHAPTERS_EN: Dictionary = {
 	"Objective & Victory": """Conquer star systems and destroy all enemy fleets. The last player with systems wins.
 
 Victory conditions (selectable in setup):
-\u2022 Conquest \u2014 last player with at least one system wins
-\u2022 75% Dominance \u2014 first player to control 75% of all systems wins immediately
-\u2022 60% Dominance \u2014 first player to control 60% of all systems wins immediately""",
+- Conquest -- last player with at least one system wins
+- 75% Dominance -- first player to control 75% of all systems wins immediately
+- 60% Dominance -- first player to control 60% of all systems wins immediately""",
 
 	"Players & AI": """In the setup screen you can assign each player slot to a human or an AI.
 
 AI tactics:
-\u2022 Aggressive \u2014 attacks early and relentlessly
-\u2022 Balanced \u2014 well-rounded strategy (default)
-\u2022 Fortress \u2014 builds many batteries and shield lines, plays defensively
-\u2022 Economy \u2014 prioritises production upgrades
-\u2022 Expander \u2014 expands to neutral systems first
+- Aggressive -- attacks early and relentlessly
+- Balanced -- well-rounded strategy (default)
+- Fortress -- builds many batteries and shield lines, plays defensively
+- Economy -- prioritises production upgrades
+- Expander -- expands to neutral systems first
 
 Multiple human players on one device: use Hotseat mode (see below).""",
 
 	"Hotseat": """If multiple slots are set to "Human" and no network game is running, all players take turns on the same device.
 
-\u2022 After each turn, the handover screen appears ("Player X's Turn")
-\u2022 The next player presses "Continue" \u2014 the previous player sees nothing
-\u2022 The red X on the handover screen aborts the game and returns to the main menu""",
+- After each turn, the handover screen appears ("Player X's Turn")
+- The next player presses "Continue" -- the previous player sees nothing
+- The red X on the handover screen aborts the game and returns to the main menu""",
 
-	"Save & Load": """\u2022 "Save" button (top bar): save the game to one of several slots
-\u2022 "Load Game" in the main menu: select and load a saved game
-\u2022 When aborting (red X), you are asked whether to save first
-\u2022 Saving and loading is not available in the browser version (no local file system)""",
+	"Save & Load": """- "Save" button (top bar): save the game to one of several slots
+- "Load Game" in the main menu: select and load a saved game
+- When aborting (red X), you are asked whether to save first
+- Saving and loading is not available in the browser version (no local file system)""",
 
-	"Star Systems": """Each star system produces ships per turn. The production rate (1\u20138) can be increased with "Upgrade Production" \u2014 this takes as many turns as the current rate.
+	"Star Systems": """Each star system produces ships per turn. The production rate (1-8) can be increased with "Upgrade Production" -- this takes as many turns as the current rate.
 
 Production modes (double-click your own system):
-\u2022 Produce Fighters \u2014 Produce standard fighters
-\u2022 Produce Bombers \u2014 Produce bombers (half rate)
-\u2022 Upgrade Production \u2014 Increase production rate
-\u2022 Build Battery \u2014 Build defense battery (max 5)
+- Produce Fighters -- Produce standard fighters
+- Produce Bombers -- Produce bombers (half rate)
+- Upgrade Production -- Increase production rate
+- Build Battery -- Build defense battery (max 5)
 
 Conquered systems lose 1 production level.
 
 Neutral systems: hover over (or tap) a neutral system to see its potential production capacity.""",
 
 	"Ship Types": """Fighter:
-\u2022 Fast (150 pixels/turn)
-\u2022 Standard attack and defense
-\u2022 Morale drops after 2 turns of travel (\u22120.2/turn, min 0.5\u00d7)
+- Fast (150 pixels/turn)
+- Standard attack and defense
+- Morale drops after 2 turns of travel (-0.2/turn, min 0.5x)
 
 Bomber:
-\u2022 Slow (75 pixels/turn, half fighter speed)
-\u2022 Strong attack (1.5\u00d7), weak defense (0.67\u00d7)
-\u2022 Destroy enemy production capacity on conquest (1\u20133 levels)
-\u2022 Batteries are half as effective against bombers""",
+- Slow (75 pixels/turn, half fighter speed)
+- Strong attack (1.5x), weak defense (0.67x)
+- Destroy enemy production capacity on conquest (1-3 levels)
+- Batteries are half as effective against bombers""",
 
 	"Fleets & Combat": """Send fleet: Click your own system, then a target system. Set fighters and bombers and send.
 
 Combat mechanics:
-\u2022 Defenders get 1.5\u00d7 bonus
-\u2022 Batteries deal 3 damage per round (half effect vs bombers)
-\u2022 Fleets over 40 ships fight in waves
-\u2022 Arrow colors show travel time: Cyan=1, Green=2, Yellow=3, Orange=4, Red=5+ turns
-\u2022 Your fleets in transit are shown as arrows on the map""",
+- Defenders get 1.5x bonus
+- Batteries deal 3 damage per round (half effect vs bombers)
+- Fleets over 40 ships fight in waves
+- Arrow colors show travel time: Cyan=1, Green=2, Yellow=3, Orange=4, Red=5+ turns
+- Your fleets in transit are shown as arrows on the map""",
 
 	"Standing Orders": """The "Orders" button activates order mode.
 
-\u2022 Click source (own system/station), then target \u2014 config panel opens
-\u2022 Double-click target = instant order (send all, garrison 0)
-\u2022 Set a garrison threshold (fighters/bombers) for the source
-\u2022 Each turn, all ships above the threshold are automatically sent
-\u2022 Fighters/bombers are sent separately by default (faster fighters arrive first)
-\u2022 Each system/station can only be the source of one standing order
-\u2022 Click existing order arrows on the map to select/edit
-\u2022 Double-click an arrow = edit order
-\u2022 Orders are removed if the source system is lost
-\u2022 Arrows on the map show active standing orders (only visible in order mode)""",
+- Click source (own system/station), then target -- config panel opens
+- Double-click target = instant order (send all, garrison 0)
+- Set a garrison threshold (fighters/bombers) for the source
+- Each turn, all ships above the threshold are automatically sent
+- Fighters/bombers are sent separately by default (faster fighters arrive first)
+- Each system/station can only be the source of one standing order
+- Click existing order arrows on the map to select/edit
+- Double-click an arrow = edit order
+- Orders are removed if the source system is lost
+- Arrows on the map show active standing orders (only visible in order mode)""",
 
-	"Radar & Blips": """Your systems and stations have a sensor range (250 pixels). Enemy fleets that pass through this range are detected as blips \u2014 even if they only graze the edge without flying directly past.
+	"Radar & Blips": """Your systems and stations have a sensor range (250 pixels). Enemy fleets that pass through this range are detected as blips -- even if they only graze the edge without flying directly past.
 
 Blips (red/grey dots on the map):
-\u2022 Red blip = detection point this turn
-\u2022 Grey blip = detection point from the previous turn (for direction tracking)
-\u2022 Two blips \u2192 speed and heading of the fleet readable \u2192 interception possible
-\u2022 Blips disappear after 2 turns without a fresh detection
-\u2022 Small fleets (below threshold) produce no blip (signal too weak)
-\u2022 Patrol fleets also produce blips if they enter enemy sensor range""",
+- Red blip = detection point this turn
+- Grey blip = detection point from the previous turn (for direction tracking)
+- Two blips -> speed and heading of the fleet readable -> interception possible
+- Blips disappear after 2 turns without a fresh detection
+- Small fleets (below threshold) produce no blip (signal too weak)
+- Patrol fleets also produce blips if they enter enemy sensor range""",
 
 	"Patrols": """Use the "Patrol" button (in a system's production panel) to send out a patrol fleet.
 
-\u2022 Click Patrol \u2192 select a target system \u2192 patrol shuttles between source and target
-\u2022 Fighters: small sensor radius, fast
-\u2022 Bombers: larger sensor radius, slower \u2014 better for scouting
-\u2022 "Continuous Patrol" on: patrol shuttles back and forth indefinitely
-\u2022 "Continuous Patrol" off: patrol flies to the target once and returns
-\u2022 Patrols detect enemy fleets in open space (beyond system sensor range)
-\u2022 "Order Return" sends the active patrol back to base immediately""",
+- Click Patrol -> select a target system -> patrol shuttles between source and target
+- Fighters: small sensor radius, fast
+- Bombers: larger sensor radius, slower -- better for scouting
+- "Continuous Patrol" on: patrol shuttles back and forth indefinitely
+- "Continuous Patrol" off: patrol flies to the target once and returns
+- Patrols detect enemy fleets in open space (beyond system sensor range)
+- "Order Return" sends the active patrol back to base immediately""",
 
 	"Intercept Fleets": """When a blip reveals an enemy fleet, you can dispatch an intercept fleet.
 
-\u2022 Click Intercept \u2192 select the blip as target \u2192 fleet flies to the projected intercept point
-\u2022 With two blips (this turn + last turn) the heading is known \u2192 more accurate interception
-\u2022 The intercept fleet engages the enemy fleet in open space
-\u2022 If the enemy is destroyed, the intercept fleet returns to its source""",
+- Click Intercept -> select the blip as target -> fleet flies to the projected intercept point
+- With two blips (this turn + last turn) the heading is known -> more accurate interception
+- The intercept fleet engages the enemy fleet in open space
+- If the enemy is destroyed, the intercept fleet returns to its source""",
 
 	"Shield Lines": """Two systems (or stations) with at least 2 batteries each can activate a shield line (2 turns build time). Max 2 lines per system/station.
 
 Shield lines:
-\u2022 Deal attrition damage to enemy ships flying through
-\u2022 Can completely block passage (depends on battery strength and line length)
-\u2022 Bombers have double blockade threshold (harder to stop; half attrition damage)
-\u2022 Neighbouring systems on the line contribute their batteries to the shield's strength
+- Deal attrition damage to enemy ships flying through
+- Can completely block passage (depends on battery strength and line length)
+- Bombers have double blockade threshold (harder to stop; half attrition damage)
+- Neighbouring systems on the line contribute their batteries to the shield's strength
 
 Shield rings:
-\u2022 If three or more of your systems form a closed ring of shield lines, all systems on the ring receive a production bonus (+12%)
-\u2022 Systems fully enclosed by the ring receive an even higher bonus (+25%)""",
+- If three or more of your systems form a closed ring of shield lines, all systems on the ring receive a production bonus (+12%)
+- Systems fully enclosed by the ring receive an even higher bonus (+25%)""",
 
 	"Space Stations": """"Build Station" button (top bar) enters placement mode. Click anywhere on the map to start construction. In placement mode, enemy scan radii are shown as red circles.
 
-Material delivery: send ships to the station under construction \u2014 they are consumed as building material (total cost: 24 ship-equivalents, 8 per turn over 3 turns). Construction can also be chained from another fully built station.
+Material delivery: send ships to the station under construction -- they are consumed as building material (total cost: 24 ship-equivalents, 8 per turn over 3 turns). Construction can also be chained from another fully built station.
 
 Finished stations can:
-\u2022 Serve as fleet relays (send and receive fleets)
-\u2022 Build up to 2 defense batteries (also via material delivery)
-\u2022 Form shield lines with systems or other stations
-\u2022 Garrison ships
+- Serve as fleet relays (send and receive fleets)
+- Build up to 2 defense batteries (also via material delivery)
+- Form shield lines with systems or other stations
+- Garrison ships
 
-Visibility \u2014 stations are invisible by default, detected via:
-\u2022 Passive scan: your systems (200 px) and stations (250 px)
-\u2022 Fleet scan: fleets larger than 5 ships \u2014 range = (size \u2212 5) \u00d7 3 px
-\u2022 Weapon signature: each garrisoned ship +10 px; under construction from progress 1: 30 px build signature
-\u2022 Your own stations show their current signature range in the info panel""",
+Visibility -- stations are invisible by default, detected via:
+- Passive scan: your systems (200 px) and stations (250 px)
+- Fleet scan: fleets larger than 5 ships -- range = (size - 5) x 3 px
+- Weapon signature: each garrisoned ship +10 px; under construction from progress 1: 30 px build signature
+- Your own stations show their current signature range in the info panel""",
 
 	"Rebellion": """When a player becomes too dominant (systems, production, combat strength), neutral rebels may rise in their systems.
 
 The higher the dominance, the more dangerous the rebellion:
-\u2022 Some garrison fighters defect to the rebels (up to 50%, proportional to dominance). Bombers remain loyal.
-\u2022 Rebels have no defender bonus \u2014 they are the locals.
-\u2022 Rebel systems produce fighters every turn (unlike normal neutral systems).
-\u2022 Their production rate drops by 2 per turn (floor: 1) \u2014 act fast!
-\u2022 Reconquering costs \u22122 production (normal \u22121, plus \u22121 war damage).
-\u2022 Batteries protect against rebellion (fully upgraded systems are immune).""",
+- Some garrison fighters defect to the rebels (up to 50%, proportional to dominance). Bombers remain loyal.
+- Rebels have no defender bonus -- they are the locals.
+- Rebel systems produce fighters every turn (unlike normal neutral systems).
+- Their production rate drops by 2 per turn (floor: 1) -- act fast!
+- Reconquering costs -2 production (normal -1, plus -1 war damage).
+- Batteries protect against rebellion (fully upgraded systems are immune).""",
 
 	"Fog of War": """You can only see systems and fleets within range of your own systems and stations (250 pixels).
 
-Memory: systems you have seen before do not disappear \u2014 they show the last known state (ship count, production rate, owner). This information may be out of date.
+Memory: systems you have seen before do not disappear -- they show the last known state (ship count, production rate, owner). This information may be out of date.
 
 In multiplayer, enemy ship counts are always hidden (?). Batteries are shown as [?] when it is known that a system has them.""",
 
 	"Multiplayer": """Connect to a WRS server (enter address and port; enable "Secure" for encrypted wss://).
 
-Create game: Enter your player name and configuration (slots, optional password) \u2192 "Create Game". Wait for more players or start alone against AI.
+Create game: Enter your player name and configuration (slots, optional password) -> "Create Game". Wait for more players or start alone against AI.
 
-Join game: Enter the 4-letter code and your name \u2192 "Join Game".
-\u2022 If you have previously played this code, the button detects your stored token and reconnects automatically.
-\u2022 Joining a running game is possible as long as human-configured slots are still open.
-\u2022 Saved games: The list shows previous sessions on this server \u2014 clicking one reconnects immediately.
+Join game: Enter the 4-letter code and your name -> "Join Game".
+- If you have previously played this code, the button detects your stored token and reconnects automatically.
+- Joining a running game is possible as long as human-configured slots are still open.
+- Saved games: The list shows previous sessions on this server -- clicking one reconnects immediately.
 
 Disconnect & reconnect:
-\u2022 If you lose your connection, simply click "Join Game" again with the same code \u2014 your token is saved locally.
-\u2022 If all players disconnect simultaneously, the game freezes (no AI takeover). The server waits for reconnect (default: 5 minutes), then saves and ends the session.""",
+- If you lose your connection, simply click "Join Game" again with the same code -- your token is saved locally.
+- If all players disconnect simultaneously, the game freezes (no AI takeover). The server waits for reconnect (default: 5 minutes), then saves and ends the session.""",
 
 	"Controls": """Desktop:
-\u2022 Click on system \u2014 Select / show info
-\u2022 Click on second system \u2014 Open fleet send dialog
-\u2022 Double-click own system \u2014 Open production panel
-\u2022 "Orders" button \u2014 Toggle order mode
-\u2022 ESC \u2014 Cancel current action / close panel
-\u2022 Space \u2014 Pause/resume AI game
-\u2022 Red X (top right) \u2014 Abort game and return to main menu
+- Click on system -- Select / show info
+- Click on second system -- Open fleet send dialog
+- Double-click own system -- Open production panel
+- "Orders" button -- Toggle order mode
+- ESC -- Cancel current action / close panel
+- Space -- Pause/resume AI game
+- Red X (top right) -- Abort game and return to main menu
 
 Touch / Android:
-\u2022 Tap system \u2014 Select / show info
-\u2022 Tap second system \u2014 Open fleet send dialog
-\u2022 Double-tap / long press own system \u2014 Open production panel
-\u2022 Two-finger drag \u2014 Pan map
-\u2022 Two-finger pinch \u2014 Zoom
-\u2022 Double-tap empty area \u2014 Fit map to all systems""",
+- Tap system -- Select / show info
+- Tap second system -- Open fleet send dialog
+- Double-tap / long press own system -- Open production panel
+- Two-finger drag -- Pan map
+- Two-finger pinch -- Zoom
+- Double-tap empty area -- Fit map to all systems""",
 
 	"Web Version": """The game is also playable in the browser (wrs.criby.de). Note: saving and loading does not work in the browser (no local file system access).""",
 }
@@ -1266,7 +1266,7 @@ func _update_fog_of_war() -> void:
 		if station["owner_id"] == current_player and station["operative"]:
 			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	# Patrol fleets scan the already-traveled portion of their path this turn.
-	# Scan only the delta segment flown this turn: prev_pos → current_pos.
+	# Scan only the delta segment flown this turn: prev_pos -> current_pos.
 	var patrol_corridors: Array = []  # {start, end, radius}
 	for fleet in fleets_in_transit:
 		if fleet.is_patrol and fleet.owner_id == current_player:
@@ -2787,7 +2787,7 @@ func _on_touch_drag_end() -> void:
 ## ── UI scaling for touch (FUT-23 Phase 5) ──────────────────────────────────
 
 ## Compute UI scale factor from screen DPI.
-## 160 dpi = 1.0× (mdpi baseline). Clamped to [1.0, 3.0].
+## 160 dpi = 1.0x (mdpi baseline). Clamped to [1.0, 3.0].
 func _compute_ui_scale() -> float:
 	var dpi: float = DisplayServer.screen_get_dpi()
 	return clampf(dpi / 160.0, 1.0, 3.0)
@@ -3004,7 +3004,7 @@ func _get_all_ui_children(root: Node) -> Array:
 
 
 ## Resolves a confirmed tap at screen position `screen_pos`.
-## Checks systems → stations → patrol waypoints → order arrows → empty space.
+## Checks systems -> stations -> patrol waypoints -> order arrows -> empty space.
 func _handle_touch_tap(screen_pos: Vector2) -> void:
 	if not game_started or game_ended or transition_screen.visible:
 		return
@@ -3084,7 +3084,7 @@ func _handle_touch_tap(screen_pos: Vector2) -> void:
 
 
 ## Double-tap: same as double-click (AN-02 fallback, primary path via long-press).
-## Checks systems → stations → order arrows.
+## Checks systems -> stations -> order arrows.
 func _handle_touch_double_tap(screen_pos: Vector2) -> void:
 	if not game_started or game_ended or transition_screen.visible:
 		return
@@ -3735,7 +3735,7 @@ func _start_send_fleet(source: StarSystem, target: StarSystem) -> void:
 	_update_send_count_label()
 
 
-## Utility: Position a panel near a source→target route without overlapping the arrow or stars.
+## Utility: Position a panel near a source->target route without overlapping the arrow or stars.
 ## Resizes the panel to fit its VBox child, then tries 6 candidate positions around the source
 ## and picks the one with the best score (far from arrow line and target, not overlapping).
 func _position_panel_near_route(panel: Panel, source_pos: Vector2, target_pos: Vector2) -> void:
@@ -4505,7 +4505,7 @@ func _on_help_pressed() -> void:
 		btn.text = key
 		btn.theme_override_font_sizes["font_size"] = 15
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.size_flags_horizontal = SIZE_FILL
+		btn.size_flags_horizontal = Control.SIZE_FILL
 		btn.pressed.connect(_on_help_chapter_pressed.bind(key))
 		help_chapter_list.add_child(btn)
 	# Preserve previously selected chapter across language switches
@@ -4611,7 +4611,7 @@ func _open_order_config(source_id: int, target_id: int, edit_idx: int = -1) -> v
 	var src_name = _get_entity_display_name(source_id)
 	var tgt_name = _get_entity_display_name(target_id)
 
-	order_title_label.text = "Order: %s → %s" % [src_name, tgt_name]
+	order_title_label.text = "Order: %s -> %s" % [src_name, tgt_name]
 	fighter_garrison_label.text = "Fighter Garrison:"
 	bomber_garrison_label.text = "Bomber Garrison:"
 	split_send_button.text = "Send Fighter/Bomber separately"
@@ -4818,14 +4818,14 @@ func _process_turn_end() -> void:
 			# Intercept fleets resolve combat in free space then are always destroyed
 			if fleet.is_intercept:
 				_resolve_intercept_combat(fleet, fleets_in_transit)
-				continue  # never appended → fleet destroyed
+				continue  # never appended -> fleet destroyed
 			# Patrol fleets loop back immediately — no combat or attrition at waypoint
 			if fleet.is_patrol:
 				# Non-cyclic inbound fleet arriving home: land normally
 				if not fleet.outbound and not fleet.cyclic:
 					fleet.is_patrol = false
 					# source_system_id was -1 (waypoint sentinel); set to target so
-					# shield attrition gets a degenerate (zero-length) segment → no damage.
+					# shield attrition gets a degenerate (zero-length) segment -> no damage.
 					fleet.source_system_id = fleet.target_system_id
 					# Fall through to normal arrival processing below
 				else:
@@ -4860,9 +4860,9 @@ func _process_turn_end() -> void:
 
 	# Arrival blips (EF-16): write a dim blip for every fleet that arrives this turn so
 	# the opponent sees a trail even if the client joined/reconnected after the last transit turn.
-	# For 1-step flights the fleet was never visible in transit → use midpoint as position.
+	# For 1-step flights the fleet was never visible in transit -> use midpoint as position.
 	# For multi-step flights use the last in-transit position (one step before arrival).
-	# turn = current_turn (before increment) → next turn it appears as dim, purged the turn after.
+	# turn = current_turn (before increment) -> next turn it appears as dim, purged the turn after.
 	# Server mode: write to _fleet_blip_memory (FoW-Off path) AND _mp_blip_memory (FoW-On path).
 	for fleet in fleets_in_transit:
 		# Write dim blip only for fleets arriving EXACTLY next turn (not for already-arrived
@@ -4887,8 +4887,8 @@ func _process_turn_end() -> void:
 		if server_mode:
 			# Server mode: game_fow_enabled may not match the session's _fow_enabled flag,
 			# so write to both dicts — the serializer picks the right one per player.
-			# _fleet_blip_memory  → used by serialize() for the FoW-Off path
-			# _mp_blip_memory[id] → used by serialize_for_player() for the FoW-On path
+			# _fleet_blip_memory  -> used by serialize() for the FoW-Off path
+			# _mp_blip_memory[id] -> used by serialize_for_player() for the FoW-On path
 			_fleet_blip_memory[key] = {
 				"pos": blip_pos, "turn": current_turn,
 				"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
@@ -5127,14 +5127,14 @@ func _reset_shield_activate_endpoint(entity_id: int) -> void:
 
 
 ## Flip a patrol fleet to its next leg and recalculate arrival_turn.
-## Outbound (A→W): on arrival at waypoint, switch to inbound (W→A).
-## Inbound  (W→A): on arrival at home,    switch to outbound (A→W).
+## Outbound (A->W): on arrival at waypoint, switch to inbound (W->A).
+## Inbound  (W->A): on arrival at home,    switch to outbound (A->W).
 ## departure_turn is set to current_turn so the fleet re-enters transit next turn.
 func _requeue_patrol_fleet(fleet: Fleet) -> void:
 	var home_pos: Vector2
 	var dist: float
 	if fleet.outbound:
-		# Arriving at waypoint → start inbound leg
+		# Arriving at waypoint -> start inbound leg
 		var home_id := fleet.source_system_id
 		home_pos = _get_entity_position(home_id)
 		dist = fleet.waypoint.distance_to(home_pos) if home_pos != Vector2.ZERO else 1.0
@@ -5142,7 +5142,7 @@ func _requeue_patrol_fleet(fleet: Fleet) -> void:
 		fleet.target_system_id = home_id
 		fleet.outbound = false
 	else:
-		# Arriving at home → start outbound leg
+		# Arriving at home -> start outbound leg
 		var home_id := fleet.target_system_id
 		home_pos = _get_entity_position(home_id)
 		dist = home_pos.distance_to(fleet.waypoint) if home_pos != Vector2.ZERO else 1.0
@@ -5150,10 +5150,10 @@ func _requeue_patrol_fleet(fleet: Fleet) -> void:
 		fleet.target_system_id = -1
 		fleet.outbound = true
 	if not fleet.outbound:
-		# Just arrived at waypoint (flipped outbound→inbound): 1-turn layover
+		# Just arrived at waypoint (flipped outbound->inbound): 1-turn layover
 		fleet.departure_turn = current_turn + 1
 	else:
-		# Just arrived home (flipped inbound→outbound): depart immediately
+		# Just arrived home (flipped inbound->outbound): depart immediately
 		fleet.departure_turn = current_turn
 	fleet.arrival_turn = fleet.departure_turn + fleet.get_travel_time(dist)
 
@@ -5788,7 +5788,7 @@ func _calculate_ring_bonuses() -> Dictionary:
 
 
 ## Calculate effective battery count including shield line neighbor support.
-## Neighbors contribute their batteries × shield_density × 0.5.
+## Neighbors contribute their batteries x shield_density x 0.5.
 func _get_effective_battery_count(system: StarSystem) -> int:
 	var base = system.battery_count
 	var support = 0.0
@@ -7021,7 +7021,7 @@ func _draw_fleet_arrows() -> void:
 			var mid = current_pos.lerp(arrow_end, 0.5)
 			var label_pos = _find_label_position(mid, perpendicular, 16.0)
 			# Align text so it extends away from the arrow, not onto it.
-			# draw_string always renders left→right, so adjust x-anchor by arrow angle.
+			# draw_string always renders left->right, so adjust x-anchor by arrow angle.
 			var text_w = ThemeDB.fallback_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			var dx = label_pos.x - mid.x
 			if dx < -2.0:
@@ -7287,7 +7287,7 @@ func _draw_standing_order_arrows() -> void:
 		if is_hov or is_sel:
 			var src_name = _get_entity_display_name(order["source_id"])
 			var tgt_name = _get_entity_display_name(order["target_id"])
-			system_info_label.text = "Order: %s → %s | F-Garrison: %d, B-Garrison: %d" % [src_name, tgt_name, fg, bg]
+			system_info_label.text = "Order: %s -> %s | F-Garrison: %d, B-Garrison: %d" % [src_name, tgt_name, fg, bg]
 
 
 ## Draw a single station (diamond shape)
@@ -7633,7 +7633,7 @@ func _fleet_size_hint(signature: float) -> String:
 	return "massiv"
 
 
-## Returns the point on segment (a→b) closest to p.
+## Returns the point on segment (a->b) closest to p.
 func _closest_point_on_segment(p: Vector2, a: Vector2, b: Vector2) -> Vector2:
 	var ab := b - a
 	var len_sq := ab.dot(ab)
@@ -7717,9 +7717,9 @@ func _purge_blip_memory() -> void:
 # ── FUT-06: Game Options helpers ───────────────────────────────────────────────
 
 ## Button colour scheme:
-##   selected/active  → cyan  Color(0, 1, 1)
-##   available        → white Color(1, 1, 1)
-##   unavailable      → dim   Color(0.45, 0.45, 0.45)
+##   selected/active  -> cyan  Color(0, 1, 1)
+##   available        -> white Color(1, 1, 1)
+##   unavailable      -> dim   Color(0.45, 0.45, 0.45)
 const BTN_ACTIVE    := Color(0.0, 1.0, 1.0)   # cyan  — currently selected
 const BTN_AVAILABLE := Color(1.0, 1.0, 1.0)   # white — selectable
 const BTN_DIM       := Color(0.45, 0.45, 0.45) # dim   — not available
