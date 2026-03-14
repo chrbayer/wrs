@@ -429,7 +429,17 @@ Trennung & Wiederverbindung:
 Nebel des Krieges im Mehrspieler: Feindliche Truppenzahlen sind verborgen (?). Wenn bekannt ist, dass ein System Batterien hat, wird [?] angezeigt.
 
 
-= STEUERUNG =
+= NEUTRALE STERNSYSTEME =
+
+Fahre mit der Maus über ein neutrales System (oder tippe es an), um seine potenzielle Produktionskapazität zu sehen: "Neutral (potential: +X/turn)".
+
+
+= WEBVERSION =
+
+Das Spiel ist auch im Browser spielbar (wrs.criby.de). Speichern und Laden funktioniert im Browser jedoch nicht (keine lokale Dateisystem-Unterstützung).
+
+
+= STEUERUNG (Desktop) =
 
 • Klick auf System — Auswählen / Info anzeigen
 • Klick auf zweites System — Flotten-Sendedialog öffnen
@@ -437,6 +447,17 @@ Nebel des Krieges im Mehrspieler: Feindliche Truppenzahlen sind verborgen (?). W
 • "Orders"-Button — Dauerauftrag-Modus ein/aus
 • ESC — Aktuelle Aktion abbrechen / Panel schließen
 • Leertaste — KI-Spiel pausieren/fortsetzen
+• Rotes X (oben rechts) — Spiel abbrechen und zum Startmenü zurückkehren
+
+
+= STEUERUNG (Touch / Android) =
+
+• Tippen auf System — Auswählen / Info anzeigen
+• Tippen auf zweites System — Flotten-Sendedialog öffnen
+• Doppeltippen / Langes Drücken auf eigenes System — Produktionspanel öffnen
+• Zwei-Finger-Ziehen — Karte verschieben
+• Zwei-Finger-Pinch — Zoom
+• Doppeltippen auf leere Fläche — Karte auf alle Systeme einpassen
 """
 
 const HELP_TEXT_EN: String = """= OBJECTIVE =
@@ -558,7 +579,17 @@ Disconnect & reconnect:
 Fog of War in multiplayer: Enemy unit counts are hidden (?). If a system is known to have batteries, [?] is shown.
 
 
-= CONTROLS =
+= NEUTRAL STAR SYSTEMS =
+
+Hover over (or tap) a neutral system to see its potential production capacity: "Neutral (potential: +X/turn)".
+
+
+= WEB VERSION =
+
+The game is also playable in the browser (wrs.criby.de). Note: saving and loading does not work in the browser (no local file system access).
+
+
+= CONTROLS (Desktop) =
 
 • Click on system — Select / show info
 • Click on second system — Open fleet send dialog
@@ -566,6 +597,17 @@ Fog of War in multiplayer: Enemy unit counts are hidden (?). If a system is know
 • "Orders" button — Toggle order mode
 • ESC — Cancel current action / close panel
 • Space — Pause/resume AI game
+• Red X (top right) — Abort game and return to main menu
+
+
+= CONTROLS (Touch / Android) =
+
+• Tap system — Select / show info
+• Tap second system — Open fleet send dialog
+• Double-tap / long press own system — Open production panel
+• Two-finger drag — Pan map
+• Two-finger pinch — Zoom
+• Double-tap empty area — Fit map to all systems
 """
 
 

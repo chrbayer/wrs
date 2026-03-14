@@ -74,21 +74,25 @@ text = "Dominance: -"
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Orders"
+tooltip_text = "Toggle standing orders mode: set up recurring fleet transfers between systems"
 
 [node name="SaveButton" type="Button" parent="HUD/TopBar"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Save"
+tooltip_text = "Save the current game state to a slot"
 
 [node name="BuildStationButton" type="Button" parent="HUD/TopBar"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Build Station"
+tooltip_text = "Enter station placement mode: click on the map to start building a space station (cost: 24 resources over 3 turns)"
 
 [node name="EndTurnButton" type="Button" parent="HUD/TopBar"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "End Turn"
+tooltip_text = "End your turn and let other players / AI take their turns"
 
 [node name="HelpSpacer" type="Control" parent="HUD/TopBar"]
 layout_mode = 2
@@ -98,6 +102,7 @@ size_flags_horizontal = 3
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "?"
+tooltip_text = "Show game instructions (Spielanleitung)"
 
 [node name="QuitGameButton" type="Button" parent="HUD/TopBar"]
 layout_mode = 2
@@ -186,23 +191,27 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Send"
+tooltip_text = "Send the selected number of fighters and bombers"
 
 [node name="SendMaxButton" type="Button" parent="HUD/SendPanel/VBox/SendButtonContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Send Max"
+tooltip_text = "Send as many ships as possible (keeping garrison at 1)"
 
 [node name="SendAllButton" type="Button" parent="HUD/SendPanel/VBox/SendButtonContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Send All"
+tooltip_text = "Send all ships, leaving the system empty"
 
 [node name="CancelButton" type="Button" parent="HUD/SendPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Cancel"
+tooltip_text = "Cancel and go back to selection"
 
 [node name="ActionPanel" type="Panel" parent="HUD"]
 visible = false
@@ -229,47 +238,56 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Produce Fighters"
+tooltip_text = "Produce fighters each turn (fast, balanced attack/defense)"
 
 [node name="ProduceBombersBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Produce Bombers"
+tooltip_text = "Produce bombers each turn (slow, strong attack, reduces enemy production on conquest)"
 
 [node name="UpgradeBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Upgrade Production (3/8)"
+tooltip_text = "Increase production rate by 1 (takes as many turns as the current rate; max 8)"
 
 [node name="BuildBatteryBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Build Battery (0/5)"
+tooltip_text = "Build a defense battery (deals 3 damage/round; max 5; also protects against rebellion)"
 
 [node name="ActivateShieldBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Activate Shield (0/2)"
+tooltip_text = "Activate a shield line to another battery-equipped system (requires ≥2 batteries on each end; max 2 lines per system)"
 
 [node name="PatrolBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Patrol"
+tooltip_text = "Send a patrol fleet between two systems to intercept enemy fleets"
 
 [node name="CancelPatrolBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Order Return"
 visible = false
+tooltip_text = "Order the patrol fleet to return to its home system"
 
 [node name="InterceptBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Intercept"
+tooltip_text = "Dispatch an intercept fleet to chase and engage an approaching enemy fleet"
 
 [node name="CloseBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Close"
+tooltip_text = "Close this panel"
 
 [node name="PatrolPanel" type="Panel" parent="HUD"]
 visible = false
@@ -348,12 +366,14 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 text = "Confirm"
+tooltip_text = "Send the patrol fleet"
 
 [node name="PatrolCancelBtn" type="Button" parent="HUD/PatrolPanel/VBox/PatrolButtonContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 text = "Cancel"
+tooltip_text = "Cancel patrol setup"
 
 [node name="InterceptPanel" type="Panel" parent="HUD"]
 visible = false
@@ -419,12 +439,14 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 text = "Confirm"
+tooltip_text = "Dispatch the intercept fleet"
 
 [node name="InterceptCancelBtn" type="Button" parent="HUD/InterceptPanel/VBox/InterceptButtonContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 text = "Cancel"
+tooltip_text = "Cancel intercept"
 
 [node name="StationActionPanel" type="Panel" parent="HUD"]
 visible = false
@@ -451,16 +473,19 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Build Battery (0/2)"
+tooltip_text = "Build a defense battery on this station (max 2; consumes garrison ships as material)"
 
 [node name="ActivateShieldBtn" type="Button" parent="HUD/StationActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Activate Shield (0/2)"
+tooltip_text = "Activate a shield line from this station to another battery-equipped system or station"
 
 [node name="CloseBtn" type="Button" parent="HUD/StationActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Close"
+tooltip_text = "Close this panel"
 
 [node name="SetupScreen" type="Panel" parent="HUD"]
 anchors_preset = 8
@@ -561,18 +586,21 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Small"
+tooltip_text = "Small galaxy: fewer systems, faster games"
 
 [node name="GalaxyMBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Medium"
+tooltip_text = "Medium galaxy: balanced number of systems"
 
 [node name="GalaxyLBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Large"
+tooltip_text = "Large galaxy: more systems, longer strategic games"
 
 [node name="CombatRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
@@ -589,18 +617,21 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Aggressive"
+tooltip_text = "Aggressive combat: higher hit chance, battles resolve faster"
 
 [node name="CombatSBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Standard"
+tooltip_text = "Standard combat balance"
 
 [node name="CombatDBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Defensive"
+tooltip_text = "Defensive combat: lower hit chance, defenders have a bigger advantage"
 
 [node name="FowRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
@@ -617,12 +648,14 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "On"
+tooltip_text = "Fog of War enabled: you only see systems within range of your own systems and stations"
 
 [node name="FowOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
+tooltip_text = "Fog of War disabled: all systems and fleets are always visible"
 
 [node name="VictoryRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
@@ -639,33 +672,39 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Conquest"
+tooltip_text = "Win by controlling all star systems"
 
 [node name="VictoryD75Btn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "75% Dom."
+tooltip_text = "Win by controlling 75% of all star systems"
 
 [node name="VictoryD60Btn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "60% Dom."
+tooltip_text = "Win by controlling 60% of all star systems"
 
 [node name="StartGameButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "Start Game"
+tooltip_text = "Start a new local game with the selected settings"
 
 [node name="MultiplayerButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Multiplayer (Network)"
+tooltip_text = "Open the multiplayer lobby to create or join a network game"
 
 [node name="LoadGameButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Load Game"
+tooltip_text = "Load a previously saved game"
 
 [node name="CombatReportScreen" type="Panel" parent="HUD"]
 visible = false
@@ -751,11 +790,13 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Play Again"
+tooltip_text = "Return to the setup screen to start a new game"
 
 [node name="QuitButton" type="Button" parent="HUD/GameOverScreen/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Quit"
+tooltip_text = "Quit the application"
 
 [node name="HelpScreen" type="Panel" parent="HUD"]
 visible = false
@@ -855,6 +896,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Send Fighter/Bomber separately"
+tooltip_text = "When active: fighters and bombers are sent as separate fleets so faster fighters arrive first"
 
 [node name="ButtonContainer" type="HBoxContainer" parent="HUD/OrderConfigPanel/VBox"]
 layout_mode = 2
@@ -865,6 +907,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Save"
+tooltip_text = "Save this standing order"
 
 [node name="DeleteOrderButton" type="Button" parent="HUD/OrderConfigPanel/VBox/ButtonContainer"]
 visible = false
@@ -872,12 +915,14 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Delete"
+tooltip_text = "Delete this standing order"
 
 [node name="CancelOrderButton" type="Button" parent="HUD/OrderConfigPanel/VBox/ButtonContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Cancel"
+tooltip_text = "Cancel without saving"
 
 [node name="TransitionLayer" type="CanvasLayer" parent="."]
 layer = 10
@@ -932,3 +977,4 @@ theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
 theme_override_colors/font_hover_color = Color(0, 1, 1, 1)
 text = "X"
+tooltip_text = "Abort game and return to main menu"

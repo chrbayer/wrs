@@ -64,12 +64,14 @@ text = "Secure (wss://)"
 toggle_mode = true
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
+tooltip_text = "Use encrypted WebSocket (wss://) — required for public servers"
 
 [node name="PublicServerBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Use Public Server"
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 visible = false
+tooltip_text = "Connect to the default public Weltraumschlacht server"
 
 [node name="PlayerNameLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Your Name"
@@ -124,16 +126,19 @@ custom_minimum_size = Vector2(110, 0)
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Small"
+tooltip_text = "Small galaxy: fewer systems, faster games"
 
 [node name="GalaxyMBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Medium"
+tooltip_text = "Medium galaxy: balanced number of systems"
 
 [node name="GalaxyLBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Large"
+tooltip_text = "Large galaxy: more systems, longer strategic games"
 
 [node name="CombatRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
@@ -147,16 +152,19 @@ custom_minimum_size = Vector2(110, 0)
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Aggressive"
+tooltip_text = "Aggressive combat: higher hit chance, battles resolve faster"
 
 [node name="CombatSBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Standard"
+tooltip_text = "Standard combat balance"
 
 [node name="CombatDBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Defensive"
+tooltip_text = "Defensive combat: lower hit chance, defenders have a bigger advantage"
 
 [node name="FowRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
@@ -170,11 +178,13 @@ custom_minimum_size = Vector2(110, 0)
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "On"
+tooltip_text = "Fog of War enabled: players only see systems within range of their own systems and stations"
 
 [node name="FowOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
+tooltip_text = "Fog of War disabled: all systems and fleets are always visible to all players"
 
 [node name="VictoryRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
@@ -188,21 +198,25 @@ custom_minimum_size = Vector2(110, 0)
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Conquest"
+tooltip_text = "Win by controlling all star systems"
 
 [node name="VictoryD75Btn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "75% Dom."
+tooltip_text = "Win by controlling 75% of all star systems"
 
 [node name="VictoryD60Btn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "60% Dom."
+tooltip_text = "Win by controlling 60% of all star systems"
 
 [node name="CreateGameBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Create Game (Host)"
 custom_minimum_size = Vector2(0, 48)
 theme_override_font_sizes/font_size = 26
+tooltip_text = "Create a new multiplayer game and wait for other players to join"
 
 [node name="OrLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "— or join existing game —"
@@ -223,6 +237,7 @@ theme_override_font_sizes/font_size = 22
 text = "Join Game"
 custom_minimum_size = Vector2(120, 44)
 theme_override_font_sizes/font_size = 22
+tooltip_text = "Join the game with the entered code — reconnects automatically if you have a saved token"
 
 
 [node name="SavedGamesSection" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
@@ -248,6 +263,7 @@ theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
 text = "Back to Main Menu"
 custom_minimum_size = Vector2(0, 36)
 theme_override_font_sizes/font_size = 20
+tooltip_text = "Return to the main menu"
 
 [node name="WaitingPanel" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox"]
 visible = false
@@ -277,6 +293,7 @@ custom_minimum_size = Vector2(0, 80)
 text = "Start Game"
 custom_minimum_size = Vector2(0, 44)
 theme_override_font_sizes/font_size = 28
+tooltip_text = "Start the game now (host only) — remaining open slots will be filled by AI"
 
 [node name="StatusLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 autowrap_mode = 3
@@ -286,6 +303,7 @@ theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
 text = "Leave Game"
 custom_minimum_size = Vector2(0, 36)
 theme_override_font_sizes/font_size = 20
+tooltip_text = "Leave the current game lobby and return to the main menu"
 
 [node name="ConnectingPanel" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox"]
 visible = false
