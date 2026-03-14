@@ -85,3 +85,11 @@ else
 fi
 
 echo "Done: $OUT"
+
+# ── Upload APK to web server (same directory as the web client) ───────────────
+DEPLOY_HOST="${WRS_DEPLOY_HOST:-criby.de}"
+DEPLOY_USER="${WRS_DEPLOY_USER:-chrbayer}"
+DEPLOY_PATH="${WRS_DEPLOY_PATH:-/srv/http/main_ssl/wrs}"
+echo "Uploading $(basename "$OUT") to $DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/ …"
+rsync -av "$OUT" "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
+echo "Available at https://$DEPLOY_HOST/$(basename "$OUT")"
