@@ -370,6 +370,42 @@ Der "Orders"-Button aktiviert den Dauerauftrag-Modus.
 • Pfeile auf der Karte zeigen aktive Daueraufträge (nur im Auftragsmodus sichtbar)
 
 
+= RADAR & SENSORBLIPS =
+
+Eigene Systeme und Stationen haben einen Sensorbereich (250 Pixel). Feindliche Flotten, die diesen Bereich durchqueren, werden als Blips erkannt — auch wenn sie nie direkt an dem System vorbeiziehen, sondern nur den Bereich streifen.
+
+Blips (rote/graue Punkte auf der Karte):
+• Roter Blip = aktueller Detektionspunkt dieser Runde
+• Grauer Blip = Detektionspunkt aus der Vorrunde (für Richtungsbestimmung)
+• Zwei Blips → Geschwindigkeit und Kurs der Flotte ablesbar → Abfang möglich
+• Blips verschwinden nach 2 Runden ohne erneute Detektion
+• Kleine Flotten (< Schwellenwert) erzeugen keinen Blip (zu schwaches Signal)
+• Auch Patrouillenflotten erzeugen Blips, wenn sie feindlichen Sensorbereich durchqueren
+
+
+= PATROUILLEN =
+
+Über den "Patrol"-Button (im Produktionspanel eines eigenen Systems) kannst du eine Patrouille entsenden.
+
+• Klicke Patrol → wähle ein Zielsystem → Patrouille pendelt zwischen Quelle und Ziel
+• Fighter: geringer Sensorradius, schnell
+• Bomber: größerer Sensorradius, langsamer — besser für Aufklärung
+• "Continuous Patrol" aktiv: Patrouille pendelt dauerhaft hin und her
+• "Continuous Patrol" deaktiviert: Patrouille fliegt einmal zum Ziel und kehrt zurück
+• Patrouillen detektieren feindliche Flotten im freien Raum (außerhalb von Systemsensoren)
+• "Order Return" schickt die laufende Patrouille sofort zurück
+
+
+= ABFANGFLOTTEN (INTERCEPT) =
+
+Wenn ein Blip eine feindliche Flotte anzeigt, kannst du eine Abfangflotte entsenden.
+
+• Klicke Intercept → wähle den Blip als Ziel → Flotte fliegt zum extrapolierten Treffpunkt
+• Mit zwei Blips (aktuelle + letzte Runde) ist der Kurs bekannt → treffsichererer Abfang
+• Die Abfangflotte trifft die feindliche Flotte im freien Raum und kämpft dort
+• Bleibt kein Gegner übrig, kehrt die Abfangflotte zur Quelle zurück
+
+
 = SCHILDLINIEN =
 
 Zwei Systeme mit jeweils mind. 2 Batterien können eine Schildlinie aktivieren (2 Runden Bauzeit). Max 2 Linien pro System.
@@ -518,6 +554,42 @@ The "Orders" button activates order mode.
 • Double-click an arrow = edit order
 • Orders are removed if the source system is lost
 • Arrows on the map show active standing orders (only visible in order mode)
+
+
+= RADAR & SENSOR BLIPS =
+
+Your systems and stations have a sensor range (250 pixels). Enemy fleets that pass through this range are detected as blips — even if they only graze the edge without flying directly past.
+
+Blips (red/grey dots on the map):
+• Red blip = detection point this turn
+• Grey blip = detection point from the previous turn (for direction tracking)
+• Two blips → speed and heading of the fleet readable → interception possible
+• Blips disappear after 2 turns without a fresh detection
+• Small fleets (below threshold) produce no blip (signal too weak)
+• Patrol fleets also produce blips if they enter enemy sensor range
+
+
+= PATROLS =
+
+Use the "Patrol" button (in a system's production panel) to send out a patrol fleet.
+
+• Click Patrol → select a target system → patrol shuttles between source and target
+• Fighters: small sensor radius, fast
+• Bombers: larger sensor radius, slower — better for scouting
+• "Continuous Patrol" on: patrol shuttles back and forth indefinitely
+• "Continuous Patrol" off: patrol flies to the target once and returns
+• Patrols detect enemy fleets in open space (beyond system sensor range)
+• "Order Return" sends the active patrol back to base immediately
+
+
+= INTERCEPT FLEETS =
+
+When a blip reveals an enemy fleet, you can dispatch an intercept fleet.
+
+• Click Intercept → select the blip as target → fleet flies to the projected intercept point
+• With two blips (this turn + last turn) the heading is known → more accurate interception
+• The intercept fleet engages the enemy fleet in open space
+• If the enemy is destroyed, the intercept fleet returns to its source
 
 
 = SHIELD LINES =
