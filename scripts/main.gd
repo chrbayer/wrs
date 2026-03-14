@@ -8231,6 +8231,14 @@ func save_game(slot_name: String) -> void:
 		push_error("save_game: could not open %s for writing" % path)
 		return
 	f.store_string(JSON.stringify(envelope, "\t"))
+	_sync_web_fs()
+
+
+## Flush Emscripten's virtual FS to IndexedDB so saves survive a page reload.
+## No-op on all non-Web platforms.
+func _sync_web_fs() -> void:
+	if OS.get_name() == "Web":
+		JavaScriptBridge.eval("Module['FS'].syncfs(false, function(err){ if(err) console.error('FS sync failed:',err); });")
 
 
 ## Load and restore a game from user://saves/<slot_name>.json.

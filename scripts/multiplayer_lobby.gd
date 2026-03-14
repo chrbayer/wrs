@@ -718,6 +718,7 @@ func _persist_mp_token(game_code: String, player_id: int, token: String) -> void
 		push_warning("MultiplayerLobby: could not write token file")
 		return
 	f.store_string(JSON.stringify(all_tokens))
+	_sync_web_fs()
 
 
 ## Remove all token entries for a game code (game finished or save gone).
@@ -727,6 +728,7 @@ func _remove_mp_token(code: String) -> void:
 		var f = FileAccess.open(_TOKEN_FILE, FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify(all_tokens))
+			_sync_web_fs()
 
 
 ## Load token map for a game code. Returns {player_id_str: token} or {} if not found.
@@ -750,6 +752,13 @@ func _read_token_file() -> Dictionary:
 	if parsed is Dictionary:
 		return parsed
 	return {}
+
+
+## Flush Emscripten's virtual FS to IndexedDB so tokens survive a page reload.
+## No-op on all non-Web platforms.
+func _sync_web_fs() -> void:
+	if OS.get_name() == "Web":
+		JavaScriptBridge.eval("Module['FS'].syncfs(false, function(err){ if(err) console.error('FS sync failed:',err); });")
 
 
 ## ── Touch UI scaling (FUT-23 Phase 5, AN-10, AN-14) ────────────────────────
