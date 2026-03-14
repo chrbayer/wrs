@@ -109,7 +109,7 @@ theme_override_constants/separation = 6
 
 [node name="GameOptionsLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_font_sizes/font_size = 18
-text = "─── Game Options ───"
+text = "--- Game Options ---"
 horizontal_alignment = 1
 
 [node name="GalaxyRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]

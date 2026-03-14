@@ -160,6 +160,8 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var help_text_label: Label = $HUD/HelpScreen/VBox/ScrollContainer/HelpTextLabel
 @onready var close_help_button: Button = $HUD/HelpScreen/VBox/CloseHelpButton
 @onready var help_button: Button = $HUD/TopBar/HelpButton
+@onready var quit_game_button: Button = $HUD/TopBar/QuitGameButton
+@onready var transition_quit_btn: Button = $TransitionLayer/TransitionScreen/QuitGameButton
 
 # Order config panel
 @onready var order_config_panel: Panel = $HUD/OrderConfigPanel
@@ -264,6 +266,7 @@ var _save_load_title: Label = null
 var _save_slot_buttons: Array[Button] = []
 var _save_load_mode: String = ""  # "save" or "load"
 var _quit_pending: bool = false   # true when save panel was opened from quit dialog
+var _quit_abort_mode: bool = false # true = abort to setup, false = quit application
 var _quit_confirm_panel: Panel = null
 var _quit_save_btn: Button = null
 var _quit_nosave_btn: Button = null
@@ -746,6 +749,8 @@ func _setup_ui_connections() -> void:
 
 	# Help screen connections
 	help_button.pressed.connect(_on_help_pressed)
+	quit_game_button.pressed.connect(_on_abort_game_pressed)
+	transition_quit_btn.pressed.connect(_on_abort_game_pressed)
 	close_help_button.pressed.connect(_on_close_help_pressed)
 	$HUD/SetupScreen/Scroll/VBox/LanguageBox/DeutschButton.pressed.connect(_on_language_de_pressed)
 	$HUD/SetupScreen/Scroll/VBox/LanguageBox/EnglishButton.pressed.connect(_on_language_en_pressed)
@@ -2280,7 +2285,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	# ── Desktop map zoom (mouse wheel) + pan (middle-mouse drag) ───────────
-	if event is InputEventMouseButton:
+	if event is InputEventMouseButton and false:  # wheel zoom disabled (no scroll fallback)
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			_zoom_around_point(get_viewport().get_mouse_position(), _map_zoom * (1.0 + MAP_ZOOM_STEP))
 			get_viewport().set_input_as_handled()
@@ -4151,7 +4156,7 @@ func _show_combat_report() -> void:
 	var report_data = player_reports[current_report_index]
 
 	# Set title to system name with decorative lines
-	combat_report_title.text = "━━━ %s ━━━" % report_data["system_name"]
+	combat_report_title.text = "=== %s ===" % report_data["system_name"]
 
 	# Build structured report text
 	var report_text = ""
@@ -8293,7 +8298,10 @@ func _on_save_slot_pressed(idx: int) -> void:
 		save_game(slot_name)
 		if _quit_pending:
 			_quit_pending = false
-			get_tree().quit()
+			if _quit_abort_mode:
+				_abort_game_to_setup()
+			else:
+				get_tree().quit()
 	else:
 		if not load_game(slot_name):
 			push_error("load_game: failed to load slot %s" % slot_name)
@@ -8321,28 +8329,61 @@ func _notification(what: int) -> void:
 		_on_quit_requested()
 
 
-## Intercept window close and ask the player whether to save first.
+## Intercept window close — quit the application.
 func _on_quit_requested() -> void:
-	# Server mode and headless runs have no save dialog
 	if server_mode:
 		get_tree().quit()
 		return
-	# Already showing the dialog — ignore repeated close requests
 	if _quit_confirm_panel and _quit_confirm_panel.visible:
 		return
-	# No active game → quit immediately
 	if not game_started or game_ended:
 		get_tree().quit()
 		return
-	# Multiplayer: offer disconnect confirmation (no local save)
+	_quit_abort_mode = false
 	if _network_backend != null:
 		_quit_save_btn.visible = false
-		_quit_nosave_btn.text = "Leave & disconnect"
+		_quit_nosave_btn.text = "Leave & quit"
 	else:
-		# Single-player: offer save-before-quit
 		_quit_save_btn.visible = true
+		_quit_save_btn.text = "Save & Quit"
 		_quit_nosave_btn.text = "Quit without saving"
 	_quit_confirm_panel.visible = true
+
+
+## X button — abort current game and return to setup screen.
+func _on_abort_game_pressed() -> void:
+	if _quit_confirm_panel and _quit_confirm_panel.visible:
+		return
+	if not game_started or game_ended:
+		_abort_game_to_setup()
+		return
+	_quit_abort_mode = true
+	if _network_backend != null:
+		_quit_save_btn.visible = false
+		_quit_nosave_btn.text = "Leave & go to menu"
+	else:
+		_quit_save_btn.visible = true
+		_quit_save_btn.text = "Save & go to menu"
+		_quit_nosave_btn.text = "Abort without saving"
+	_quit_confirm_panel.visible = true
+
+
+func _abort_game_to_setup() -> void:
+	if _network_backend != null:
+		_network_backend.stop()
+		_network_backend = null
+	game_started = false
+	game_ended = false
+	# Clear star map nodes so the old galaxy doesn't show behind the setup screen
+	for child in systems_container.get_children():
+		child.queue_free()
+	systems.clear()
+	players.clear()
+	visibility_texture = null
+	queue_redraw()
+	_patrol_overlay.queue_redraw()
+	_blip_overlay.queue_redraw()
+	_show_setup_screen()
 
 
 func _on_quit_save_pressed() -> void:
@@ -8353,10 +8394,13 @@ func _on_quit_save_pressed() -> void:
 
 func _on_quit_nosave_pressed() -> void:
 	_quit_confirm_panel.visible = false
-	if _network_backend != null:
-		_network_backend.stop()
-		_network_backend = null
-	get_tree().quit()
+	if _quit_abort_mode:
+		_abort_game_to_setup()
+	else:
+		if _network_backend != null:
+			_network_backend.stop()
+			_network_backend = null
+		get_tree().quit()
 
 
 func _on_quit_cancel_pressed() -> void:

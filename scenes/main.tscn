@@ -99,6 +99,14 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "?"
 
+[node name="QuitGameButton" type="Button" parent="HUD/TopBar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
+theme_override_colors/font_hover_color = Color(0, 1, 1, 1)
+text = "X"
+tooltip_text = "Abort game"
+
 [node name="BottomBar" type="HBoxContainer" parent="HUD"]
 anchors_preset = 12
 anchor_top = 1.0
@@ -535,7 +543,7 @@ theme_override_constants/separation = 6
 [node name="GameOptionsLabel" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "─── Game Options ───"
+text = "--- Game Options ---"
 horizontal_alignment = 1
 
 [node name="GalaxyRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
@@ -913,3 +921,14 @@ offset_right = 120.0
 offset_bottom = 180.0
 theme_override_font_sizes/font_size = 24
 text = "Continue"
+
+[node name="QuitGameButton" type="Button" parent="TransitionLayer/TransitionScreen"]
+anchors_preset = 1
+anchor_right = 1.0
+offset_left = -60.0
+offset_right = 0.0
+offset_bottom = 40.0
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
+theme_override_colors/font_hover_color = Color(0, 1, 1, 1)
+text = "X"
