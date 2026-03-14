@@ -345,7 +345,7 @@ Mehrere menschliche Spieler am selben Gerät: Hotseat-Modus (s.u.).""",
 	"Speichern & Laden": """• "Save"-Button (Topzeile): Spielstand in einen von mehreren Slots speichern
 • "Load Game" im Hauptmenü: gespeichertes Spiel auswählen und laden
 • Beim Spielabbruch (rotes X) wird gefragt, ob vorher gespeichert werden soll
-• Im Browser (Webversion) ist Speichern/Laden nicht verfügbar (kein lokales Dateisystem)""",
+• Im Browser (Webversion): Speichern und Laden funktioniert (Daten werden im IndexedDB des Browsers abgelegt). Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
 
 	"Sternsysteme": """Jedes Sternsystem produziert pro Runde Schiffe. Die Produktionsrate (1–8) kann mit "Upgrade Production" erhöht werden — das dauert so viele Runden wie die aktuelle Rate.
 
@@ -510,7 +510,7 @@ Touch / Android:
 • Zwei-Finger-Pinch — Zoom
 • Doppeltippen auf leere Fläche — Karte auf alle Systeme einpassen""",
 
-	"Webversion": """Das Spiel ist auch im Browser spielbar (wrs.criby.de). Speichern und Laden funktioniert im Browser jedoch nicht (keine lokale Dateisystem-Unterstützung).""",
+	"Webversion": """Das Spiel ist auch im Browser spielbar (wrs.criby.de). Speichern und Laden funktioniert im Browser — Spielstände werden im IndexedDB des Browsers abgelegt. Hinweis: Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
 }
 
 
@@ -542,7 +542,7 @@ Multiple human players on one device: use Hotseat mode (see below).""",
 	"Save & Load": """- "Save" button (top bar): save the game to one of several slots
 - "Load Game" in the main menu: select and load a saved game
 - When aborting (red X), you are asked whether to save first
-- Saving and loading is not available in the browser version (no local file system)""",
+- Browser (web version): saving and loading works -- data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
 
 	"Star Systems": """Each star system produces ships per turn. The production rate (1-8) can be increased with "Upgrade Production" -- this takes as many turns as the current rate.
 
@@ -707,7 +707,7 @@ Touch / Android:
 - Two-finger pinch -- Zoom
 - Double-tap empty area -- Fit map to all systems""",
 
-	"Web Version": """The game is also playable in the browser (wrs.criby.de). Note: saving and loading does not work in the browser (no local file system access).""",
+	"Web Version": """The game is also playable in the browser (wrs.criby.de). Saving and loading works in the browser -- game data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
 }
 
 
