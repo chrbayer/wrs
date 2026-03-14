@@ -264,6 +264,27 @@ theme_override_font_sizes/font_size = 20
 custom_minimum_size = Vector2(160, 36)
 tooltip_text = "Time before a permanently absent player is replaced by AI"
 
+[node name="PublicRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="PublicLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PublicRow"]
+theme_override_font_sizes/font_size = 20
+text = "Public:"
+custom_minimum_size = Vector2(110, 0)
+tooltip_text = "Public games appear in the Browse Open Games list for anyone on this server"
+
+[node name="PublicOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PublicRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+tooltip_text = "This game will be listed publicly — anyone can find and join it via Browse Open Games"
+
+[node name="PublicOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PublicRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+tooltip_text = "Private game — only players who know the game code can join"
+
 [node name="CreateGameBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Create Game (Host)"
 custom_minimum_size = Vector2(0, 48)
@@ -305,6 +326,40 @@ custom_minimum_size = Vector2(0, 110)
 
 [node name="SavedGamesList" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/SavedGamesSection/SavedGamesScroll"]
 theme_override_constants/separation = 4
+size_flags_horizontal = 3
+
+[node name="BrowseSection" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
+theme_override_constants/separation = 4
+
+[node name="BrowseToggleBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection"]
+text = "Browse Open Games"
+custom_minimum_size = Vector2(0, 40)
+theme_override_font_sizes/font_size = 22
+tooltip_text = "Show public games on this server that you can join"
+
+[node name="BrowseContent" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection"]
+visible = false
+theme_override_constants/separation = 4
+
+[node name="BrowseTopRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent"]
+theme_override_constants/separation = 8
+
+[node name="BrowseStatusLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent/BrowseTopRow"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
+
+[node name="BrowseRefreshBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent/BrowseTopRow"]
+text = "Refresh"
+custom_minimum_size = Vector2(100, 36)
+theme_override_font_sizes/font_size = 20
+tooltip_text = "Reload the game list (1 s cooldown)"
+
+[node name="BrowseGamesScroll" type="ScrollContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent"]
+custom_minimum_size = Vector2(0, 160)
+
+[node name="BrowseGamesList" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent/BrowseGamesScroll"]
+theme_override_constants/separation = 6
 size_flags_horizontal = 3
 
 [node name="StatusLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]

@@ -56,6 +56,12 @@ var _inactivity_timers: Dictionary = {}
 var _resumed_from_save: bool = false
 
 var _password: String = ""
+var _public: bool = false            # FUT-25: true = appears in game browser list
+# FUT-25: Lobby timeout for public games. Chosen in add_player() based on slow_mode.
+# 0 = disabled (private games). Timer fires session_abandoned if game hasn't started.
+var _lobby_timeout_public_sec: float = 0.0       # real-time public games
+var _lobby_timeout_public_slow_sec: float = 0.0  # slow-mode public games
+var _lobby_timer: float = -1.0                   # countdown; -1 = not running
 var _token_expiry_sec: float = 0.0  # 0 = disabled; applies only to resumed sessions
 var _save_timestamp: float = 0.0    # Unix timestamp from the save envelope
 
@@ -78,13 +84,15 @@ var _fow_enabled: bool = true
 var _victory_condition: String = "conquest"
 
 
-func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0, inactivity_timeout_sec: float = 0.0, token_expiry_sec: float = 0.0) -> void:
+func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0, inactivity_timeout_sec: float = 0.0, token_expiry_sec: float = 0.0, lobby_timeout_public_sec: float = 0.0, lobby_timeout_public_slow_sec: float = 0.0) -> void:
 	game_code = code
 	_server = server
 	_abandon_timeout_sec = abandon_timeout_sec
 	_reconnect_timeout_sec = reconnect_timeout_sec
 	_inactivity_timeout_sec = inactivity_timeout_sec
 	_token_expiry_sec = token_expiry_sec
+	_lobby_timeout_public_sec = lobby_timeout_public_sec
+	_lobby_timeout_public_slow_sec = lobby_timeout_public_slow_sec
 
 
 ## FUT-28: Calculate the next UTC wall-clock deadline for the slow-mode turn.
@@ -138,6 +146,15 @@ func _process(delta: float) -> void:
 			print("GameSession %s: slow-mode deadline expired, auto-resolving turn" % game_code)
 			_resolve_turn()  # _resolve_turn() recalculates the next deadline
 
+	# FUT-25: Tick lobby timeout (public games only, LOBBY state)
+	if _lobby_timer >= 0.0 and state == SessionState.LOBBY:
+		_lobby_timer -= delta
+		if _lobby_timer <= 0.0:
+			_lobby_timer = -1.0
+			print("GameSession %s: public lobby timeout expired, closing" % game_code)
+			session_abandoned.emit()
+			return
+
 	# Tick abandon timer
 	if _abandon_timer < 0.0:
 		return
@@ -155,6 +172,7 @@ func _process(delta: float) -> void:
 func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictionary) -> String:
 	_max_players = settings.get("max_players", 4)
 	_password = settings.get("password", "").strip_edges()
+	_public = settings.get("public", false)
 	_galaxy_size      = settings.get("galaxy_size", "medium")
 	_combat_balance   = settings.get("combat_balance", "standard")
 	_fow_enabled      = settings.get("fow", true)
@@ -181,8 +199,45 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 		"disconnected": false,
 		"orders_submitted": false,
 	})
+	# FUT-25: Start lobby timeout for public games. The timer is independent of how
+	# many players join — it only stops when the game actually starts (IN_PROGRESS).
+	if _public:
+		var timeout := _lobby_timeout_public_slow_sec if _slow_mode else _lobby_timeout_public_sec
+		if timeout > 0.0:
+			_lobby_timer = timeout
+			print("GameSession %s: public lobby timeout started (%.0fs)" % [game_code, timeout])
 	_broadcast_lobby_state()
 	return token
+
+
+## FUT-25: Return a public summary of this session for the game browser.
+## Only called for sessions with _public == true and state != FINISHED.
+func get_public_info() -> Dictionary:
+	var total_human_slots: int = 0
+	for slot in _slot_configs:
+		if slot.get("type", "") == "human":
+			total_human_slots += 1
+	var claimed: Array = []
+	for entry in _players:
+		if not entry.get("is_ai", false) and not entry.get("ai_permanent", false):
+			claimed.append(entry)
+	claimed.sort_custom(func(a, b): return a["player_id"] < b["player_id"])
+	var player_names: Array = []
+	for entry in claimed:
+		player_names.append(entry["player_name"])
+	return {
+		"game_code":         game_code,
+		"state":             "lobby" if state == SessionState.LOBBY else "in_progress",
+		"password_protected": _password != "",
+		"slow_mode":         _slow_mode,
+		"galaxy_size":       _galaxy_size,
+		"combat_balance":    _combat_balance,
+		"fow":               _fow_enabled,
+		"victory":           _victory_condition,
+		"total_human_slots": total_human_slots,
+		"open_human_slots":  total_human_slots - claimed.size(),
+		"players":           player_names,
+	}
 
 
 ## Add a joining player. Returns {"player_id", "token"} or {"error"}.
@@ -446,6 +501,7 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	_game._start_game(player_configs)
 
 	state = SessionState.IN_PROGRESS
+	_lobby_timer = -1.0  # Game started — lobby timeout no longer relevant
 
 	# Send per-player game_started with embedded initial state (single message, no race condition)
 	for entry in _players:
@@ -1054,6 +1110,7 @@ func _save_mp_game() -> void:
 			"combat_balance": _combat_balance,
 			"fow":            _fow_enabled,
 			"victory":        _victory_condition,
+			"public":         _public,
 			"slow_mode":              _slow_mode,
 			"slow_turn_hour":         _slow_turn_hour,
 			"slow_ai_takeover_hours": int(_slow_ai_takeover_sec / 3600.0),
@@ -1091,6 +1148,7 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_combat_balance    = gs.get("combat_balance", "standard")
 	_fow_enabled       = gs.get("fow", true)
 	_victory_condition = gs.get("victory", "conquest")
+	_public            = gs.get("public", false)
 	_slow_mode              = gs.get("slow_mode", false)
 	_slow_turn_hour         = int(gs.get("slow_turn_hour", 23))
 	_slow_ai_takeover_sec   = float(gs.get("slow_ai_takeover_hours", 48)) * 3600.0

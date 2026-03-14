@@ -100,13 +100,15 @@ FINISHED-Sessions werden nie eingeschlossen. Reihenfolge: Einfügereihenfolge vo
 - `_handle_list_games(peer_id: int) -> void` implementieren:
   - IP-Cooldown prüfen (2 s); bei Überschreitung `{"type":"error","message":"list_games rate limited"}` senden und return.
   - `_list_games_cooldowns[ip]` auf aktuelle Zeit setzen.
-  - `_sessions` iterieren; für jede Session mit `state != FINISHED` **und `_public == true`** → `session.get_public_info()` aufrufen.
+  - `_sessions` iterieren; für jede Session mit `state == LOBBY` **und `_public == true`** → `session.get_public_info()` aufrufen.
   - `{"type": "game_list", "games": [...]}` an den anfragenden Peer senden.
 - Veraltete Einträge in `_list_games_cooldowns` ältiger als 60 s bei jeder Anfrage lazy bereinigen.
 
 ### `scripts/game_session.gd`
 
 - `var _public: bool = false` hinzufügen; wird beim Erstellen aus `settings.get("public", false)` gesetzt.
+- `_lobby_timeout_public_sec / _lobby_timeout_public_slow_sec`: werden über `init()` übergeben; in `add_player()` nach dem Einlesen der Settings wird der passende Wert als Countdown gestartet (Echtzeit oder Slow).
+- `_lobby_timer: float`: Countdown; startet bei `add_player()` wenn `_public == true`; läuft unabhängig von der Spieleranzahl; wird nur bei Spielstart (`state = IN_PROGRESS`) gestoppt.
 - `func get_public_info() -> Dictionary` hinzufügen (reine Lesefunktion, keine Zustandsänderung):
   - `state`: `"lobby"` / `"in_progress"` je nach `SessionState`.
   - `password_protected`: `_password != ""`.
@@ -176,7 +178,7 @@ Touch-Scaling erfolgt automatisch durch den bestehenden `_scale_lobby_tree()`-Me
 
 | ID | Requirement |
 |---|---|
-| GB-01 | Der Server soll ein unauthentifiziertes `list_games`-Request beantworten und mit einer `game_list`-Nachricht aller **explizit öffentlichen** (`_public == true`) Sessions im LOBBY- oder IN_PROGRESS-Zustand antworten; FINISHED-Sessions und nicht-öffentliche Sessions werden nie eingeschlossen |
+| GB-01 | Der Server soll ein unauthentifiziertes `list_games`-Request beantworten und mit einer `game_list`-Nachricht aller **explizit öffentlichen** (`_public == true`) Sessions im **LOBBY**-Zustand antworten; IN_PROGRESS-, FINISHED- und nicht-öffentliche Sessions werden nie eingeschlossen |
 | GB-02 | Jeder Eintrag in `game_list` enthält: `game_code`, `state`, `password_protected`, `open_human_slots`, `total_human_slots`, `players` (Namen) sowie die Spieleinstellungen (`galaxy_size`, `combat_balance`, `fow`, `victory`, `slow_mode`) |
 | GB-03 | Der Server soll einen IP-basierten Cooldown von 2 Sekunden zwischen `list_games`-Anfragen durchsetzen; überzählige Anfragen erhalten eine `error`-Antwort (`"list_games rate limited"`) und werden nicht als Auth-Fehler gezählt |
 | GB-04 | Die Lobby soll einen "Browse Open Games"-Toggle enthalten, der ein ausklappbares Panel zeigt; beim Öffnen wird die Spielliste vom konfigurierten Server sofort abgefragt |
@@ -184,6 +186,7 @@ Touch-Scaling erfolgt automatisch durch den bestehenden `_scale_lobby_tree()`-Me
 | GB-06 | Klick auf "Join" in einer Browse-Zeile befüllt das Game-Code-Feld und startet den Standard-Join-Flow; bei passwortgeschützten Spielen erhält das Passwort-Feld den Fokus |
 | GB-07 | Ein "Refresh"-Button im Browse-Panel lädt die Spielliste neu; ein clientseitiger Debounce von 1 Sekunde verhindert schnelle aufeinanderfolgende Anfragen |
 | GB-08 | Das CreatePanel soll eine "Public game"-Checkbox enthalten; nur wenn diese aktiv ist, wird das Spiel in der Game-Browser-Liste gelistet; Standard ist deaktiviert (privat) |
+| GB-09 | Der Server soll eine öffentliche Lobby automatisch schließen, wenn das Spiel nicht innerhalb eines konfigurierbaren Timeouts gestartet wird: Standard 30 Minuten (Echtzeit) bzw. 7 Tage (Slow Mode); private Lobbys haben keinen Timeout; der Timer startet bei Erstellung und wird nur durch Spielstart gestoppt — unabhängig von der Spieleranzahl |
 
 ---
 

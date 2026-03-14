@@ -466,11 +466,16 @@ Im Mehrspieler sind feindliche Truppenzahlen immer verborgen (?). Batterien werd
 	"Mehrspieler": """Verbinde dich mit einem WRS-Server (Adresse und Port eingeben; "Secure" für verschlüsseltes wss:// aktivieren).
 
 Spiel erstellen: Spielernamen und Konfiguration (Slots, optionales Passwort) eingeben -> "Create Game". Auf weitere Spieler warten oder allein gegen KI starten.
+• "Public game" aktivieren, damit das Spiel im Browser sichtbar ist (nur in der Lobby-Phase).
 
 Spiel beitreten: 4-stelligen Code und Namen eingeben -> "Join Game".
 • Wenn du diesen Code bereits gespielt hast, erkennt der Button das gespeicherte Token und verbindet sich automatisch wieder.
-• Einem laufenden Spiel beitreten ist möglich, solange noch menschlich konfigurierte Plätze frei sind.
 • Gespeicherte Spiele: Die Liste zeigt frühere Sitzungen auf diesem Server — Klick startet die Wiederverbindung direkt.
+
+Spiele browsen: "Browse Open Games" aufklappen, um alle öffentlichen Spiele auf diesem Server zu sehen, die sich noch in der Lobby befinden.
+• Jede Zeile zeigt Code, Passwort- und Slow-Mode-Indikator, Spieler-Namen, Spielerzahl sowie alle Einstellungen (Galaxie-Groesse, Balance, FoW, Siegbedingung).
+• "Join" tritt dem Spiel bei; bei Passwortschutz wird das Passwort-Feld fokussiert.
+• "Refresh" laedt die Liste neu (1 s Sperre zwischen Anfragen).
 
 Trennung & Wiederverbindung:
 • Bei Verbindungsverlust einfach erneut "Join Game" mit demselben Code — das Token wird lokal gespeichert.
@@ -664,11 +669,16 @@ In multiplayer, enemy ship counts are always hidden (?). Batteries are shown as 
 	"Multiplayer": """Connect to a WRS server (enter address and port; enable "Secure" for encrypted wss://).
 
 Create game: Enter your player name and configuration (slots, optional password) -> "Create Game". Wait for more players or start alone against AI.
+- Check "Public game" to make the lobby visible in the game browser.
 
 Join game: Enter the 4-letter code and your name -> "Join Game".
 - If you have previously played this code, the button detects your stored token and reconnects automatically.
-- Joining a running game is possible as long as human-configured slots are still open.
 - Saved games: The list shows previous sessions on this server -- clicking one reconnects immediately.
+
+Browse games: Open "Browse Open Games" to see all public lobbies on this server waiting for players.
+- Each row shows the game code, password/slow-mode indicators, player names, player count, and all settings (galaxy size, balance, FoW, victory condition).
+- Click "Join" to join; for password-protected games the password field is focused automatically.
+- "Refresh" reloads the list (1 s cooldown between requests).
 
 Disconnect & reconnect:
 - If you lose your connection, simply click "Join Game" again with the same code -- your token is saved locally.

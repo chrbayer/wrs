@@ -27,6 +27,10 @@ var _mp_victory_condition: String = "conquest"
 var _mp_slow_mode: bool = false
 var _mp_slow_turn_hour: int = 23        # UTC hour (default 23:00 = midnight CET winter)
 var _mp_slow_ai_takeover_hours: int = 48
+# FUT-25: game browser
+var _mp_public: bool = false
+var _browse_client: NetworkClient = null  # short-lived, only for list_games
+var _browse_last_request: float = 0.0    # Unix timestamp of last list_games request (1 s debounce)
 
 # Used during the rejoin flow (join → reconnect → load fallback)
 var _rejoin_code: String = ""
@@ -78,9 +82,17 @@ var _has_tried_load_game_fallback: bool = false
 @onready var mp_slow_options: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions
 @onready var mp_slow_hour_opt: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions/TurnTimeRow/SlowHourOpt
 @onready var mp_slow_takeover_opt: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions/AiTakeoverRow/SlowTakeoverOpt
+@onready var mp_public_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PublicRow/PublicOnBtn
+@onready var mp_public_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PublicRow/PublicOffBtn
 @onready var join_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/JoinRow/JoinGameBtn
 @onready var back_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BackBtn
 @onready var connect_status_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/StatusLabel
+# FUT-25: game browser nodes
+@onready var browse_toggle_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseToggleBtn
+@onready var browse_content: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent
+@onready var browse_status_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent/BrowseTopRow/BrowseStatusLabel
+@onready var browse_refresh_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent/BrowseTopRow/BrowseRefreshBtn
+@onready var browse_games_list: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent/BrowseGamesScroll/BrowseGamesList
 
 @onready var waiting_code_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/GameCodeLabel
 @onready var player_list_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/PlayerListLabel
@@ -133,8 +145,10 @@ func _ready() -> void:
 	mp_victory_conq_btn.pressed.connect(func(): _mp_select_victory("conquest"))
 	mp_victory_d75_btn.pressed.connect(func():  _mp_select_victory("dom75"))
 	mp_victory_d60_btn.pressed.connect(func():  _mp_select_victory("dom60"))
-	mp_slow_on_btn.pressed.connect(func():  _mp_select_slow(true))
-	mp_slow_off_btn.pressed.connect(func(): _mp_select_slow(false))
+	mp_slow_on_btn.pressed.connect(func():   _mp_select_slow(true))
+	mp_slow_off_btn.pressed.connect(func():  _mp_select_slow(false))
+	mp_public_on_btn.pressed.connect(func():  _mp_select_public(true))
+	mp_public_off_btn.pressed.connect(func(): _mp_select_public(false))
 	# Populate slow-mode sub-options
 	for h in [0, 3, 6, 9, 12, 15, 18, 20, 21, 22, 23]:
 		mp_slow_hour_opt.add_item("%02d:00 UTC" % h, h)
@@ -144,11 +158,14 @@ func _ready() -> void:
 		mp_slow_takeover_opt.add_item(entry[1], entry[0])
 	mp_slow_takeover_opt.selected = mp_slow_takeover_opt.get_item_index(48)  # default 48 h
 	mp_slow_takeover_opt.item_selected.connect(func(idx): _mp_slow_ai_takeover_hours = mp_slow_takeover_opt.get_item_id(idx))
+	browse_toggle_btn.pressed.connect(_on_browse_toggled)
+	browse_refresh_btn.pressed.connect(_on_browse_refresh_pressed)
 	_mp_select_galaxy("medium")
 	_mp_select_combat("standard")
 	_mp_select_fow(true)
 	_mp_select_victory("conquest")
 	_mp_select_slow(false)
+	_mp_select_public(false)
 	player_count_option.clear()
 	for n in [2, 3, 4]:
 		player_count_option.add_item("%d Players" % n, n)
@@ -263,6 +280,7 @@ func _on_create_pressed() -> void:
 		"combat_balance": _mp_combat_balance,
 		"fow":            _mp_fow_enabled,
 		"victory":        _mp_victory_condition,
+		"public":         _mp_public,
 		"slow_mode":              _mp_slow_mode,
 		"slow_turn_hour":         _mp_slow_turn_hour,
 		"slow_ai_takeover_hours": _mp_slow_ai_takeover_hours,
@@ -719,6 +737,154 @@ func _mp_select_slow(enabled: bool) -> void:
 	_opt_btn(mp_slow_on_btn,  enabled)
 	_opt_btn(mp_slow_off_btn, not enabled)
 	mp_slow_options.visible = enabled
+
+
+func _mp_select_public(enabled: bool) -> void:
+	_mp_public = enabled
+	_opt_btn(mp_public_on_btn,  enabled)
+	_opt_btn(mp_public_off_btn, not enabled)
+
+
+# ── FUT-25: Game browser ───────────────────────────────────────────────────────
+
+func _on_browse_toggled() -> void:
+	browse_content.visible = not browse_content.visible
+	if browse_content.visible:
+		_request_game_list()
+
+
+func _on_browse_refresh_pressed() -> void:
+	var now := Time.get_unix_time_from_system()
+	if now - _browse_last_request < 1.0:
+		return
+	_request_game_list()
+
+
+func _request_game_list() -> void:
+	_browse_last_request = Time.get_unix_time_from_system()
+	browse_status_label.text = "Fetching…"
+	for child in browse_games_list.get_children():
+		child.queue_free()
+	if _browse_client:
+		_browse_client.queue_free()
+		_browse_client = null
+	_browse_client = NetworkClient.new()
+	add_child(_browse_client)
+	_browse_client.connected_to_server.connect(func(): _browse_client.send_list_games())
+	_browse_client.game_list_received.connect(_on_game_list_received)
+	_browse_client.connection_failed.connect(func():
+		browse_status_label.text = "Could not reach server."
+		_cleanup_browse_client())
+	_browse_client.server_error.connect(func(_msg):
+		browse_status_label.text = "Server error."
+		_cleanup_browse_client())
+	_browse_client.game_list_received.connect(func(_g): _cleanup_browse_client(), CONNECT_ONE_SHOT)
+	_browse_client.connect_to_server(_build_server_url())
+
+
+func _on_game_list_received(games: Array) -> void:
+	for child in browse_games_list.get_children():
+		child.queue_free()
+	if games.is_empty():
+		browse_status_label.text = "No public games available."
+		return
+	browse_status_label.text = "%d game(s) found." % games.size()
+	for game in games:
+		browse_games_list.add_child(_build_browse_entry(game))
+
+
+func _build_browse_entry(game: Dictionary) -> Control:
+	var joinable: bool = game.get("open_human_slots", 0) > 0
+	var panel := PanelContainer.new()
+	var vbox := VBoxContainer.new()
+	vbox.theme_override_constants["separation"] = 2
+	panel.add_child(vbox)
+
+	# ── Header row ──────────────────────────────────────────────────────────────
+	var header := HBoxContainer.new()
+	header.theme_override_constants["separation"] = 8
+	vbox.add_child(header)
+
+	var code_lbl := Label.new()
+	code_lbl.text = game.get("game_code", "????")
+	code_lbl.modulate = Color(0, 1, 1) if joinable else Color(1, 1, 1)
+	code_lbl.theme_override_font_sizes["font_size"] = 22
+	header.add_child(code_lbl)
+
+	if game.get("password_protected", false):
+		var pw_lbl := Label.new()
+		pw_lbl.text = "[pw]"
+		pw_lbl.theme_override_colors["font_color"] = Color(1, 0.8, 0.2)
+		header.add_child(pw_lbl)
+
+	if game.get("slow_mode", false):
+		var slow_lbl := Label.new()
+		slow_lbl.text = "[slow]"
+		slow_lbl.theme_override_colors["font_color"] = Color(0.6, 0.8, 1.0)
+		header.add_child(slow_lbl)
+
+	var state_str: String = "Lobby" if game.get("state", "") == "lobby" else "In Progress"
+	var state_lbl := Label.new()
+	state_lbl.text = state_str
+	state_lbl.theme_override_colors["font_color"] = Color(0.7, 0.7, 0.7)
+	header.add_child(state_lbl)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND
+	header.add_child(spacer)
+
+	var slots_lbl := Label.new()
+	var total: int = game.get("total_human_slots", 0)
+	var open: int  = game.get("open_human_slots", 0)
+	slots_lbl.text = "%d/%d players" % [total - open, total]
+	slots_lbl.theme_override_colors["font_color"] = Color(0.7, 0.7, 0.7)
+	header.add_child(slots_lbl)
+
+	var join_btn_e := Button.new()
+	join_btn_e.text = "Join"
+	join_btn_e.custom_minimum_size = Vector2(80, 32)
+	if joinable:
+		join_btn_e.modulate = Color(1, 1, 1)
+		join_btn_e.pressed.connect(func():
+			game_code_input.text = game.get("game_code", "")
+			if game.get("password_protected", false):
+				password_input.grab_focus()
+			else:
+				_on_join_pressed())
+	else:
+		join_btn_e.modulate = Color(0.45, 0.45, 0.45)
+		join_btn_e.disabled = true
+	header.add_child(join_btn_e)
+
+	# ── Player names row ─────────────────────────────────────────────────────────
+	var players: Array = game.get("players", [])
+	var players_lbl := Label.new()
+	players_lbl.text = "Players: %s" % (", ".join(players) if not players.is_empty() else "—")
+	players_lbl.theme_override_colors["font_color"] = Color(0.7, 0.7, 0.7)
+	players_lbl.theme_override_font_sizes["font_size"] = 18
+	vbox.add_child(players_lbl)
+
+	# ── Settings row ─────────────────────────────────────────────────────────────
+	var galaxy_map := {"small": "Small", "medium": "Medium", "large": "Large"}
+	var balance_map := {"aggressive": "Aggressive", "standard": "Standard", "defensive": "Defensive"}
+	var victory_map := {"conquest": "Conquest", "dom75": "Dom 75%", "dom60": "Dom 60%"}
+	var galaxy_str: String  = galaxy_map.get(game.get("galaxy_size", ""), game.get("galaxy_size", "?"))
+	var balance_str: String = balance_map.get(game.get("combat_balance", ""), game.get("combat_balance", "?"))
+	var fow_str: String     = "FoW On" if game.get("fow", true) else "FoW Off"
+	var victory_str: String = victory_map.get(game.get("victory", ""), game.get("victory", "?"))
+	var settings_lbl := Label.new()
+	settings_lbl.text = "Galaxy: %s  ·  Balance: %s  ·  %s  ·  Victory: %s" % [galaxy_str, balance_str, fow_str, victory_str]
+	settings_lbl.theme_override_colors["font_color"] = Color(0.55, 0.55, 0.55)
+	settings_lbl.theme_override_font_sizes["font_size"] = 18
+	vbox.add_child(settings_lbl)
+
+	return panel
+
+
+func _cleanup_browse_client() -> void:
+	if _browse_client:
+		_browse_client.queue_free()
+		_browse_client = null
 
 
 # ── Token persistence helpers ──────────────────────────────────────────────────

@@ -14,6 +14,10 @@ const DEFAULT_ABANDON_TIMEOUT_SEC: float = 300.0
 const DEFAULT_RECONNECT_TIMEOUT_SEC: float = 60.0
 const DEFAULT_INACTIVITY_TIMEOUT_SEC: float = 0.0
 const DEFAULT_TOKEN_EXPIRY_SEC: float = 0.0  # 0 = disabled
+# FUT-25: public lobby timeouts — how long a public lobby waits for players before closing.
+# Private lobbies have no timeout. Real-time: 30 min; slow-mode: 7 days.
+const DEFAULT_LOBBY_TIMEOUT_PUBLIC_SEC: float = 1800.0       # 30 min
+const DEFAULT_LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = 604800.0  # 7 days
 const MAX_FAILED_ATTEMPTS: int = 10
 const ATTEMPT_WINDOW_SEC: float = 60.0
 
@@ -24,6 +28,8 @@ var _abandon_timeout_sec: float = DEFAULT_ABANDON_TIMEOUT_SEC
 var _reconnect_timeout_sec: float = DEFAULT_RECONNECT_TIMEOUT_SEC
 var _inactivity_timeout_sec: float = DEFAULT_INACTIVITY_TIMEOUT_SEC
 var _token_expiry_sec: float = DEFAULT_TOKEN_EXPIRY_SEC
+var _lobby_timeout_public_sec: float = DEFAULT_LOBBY_TIMEOUT_PUBLIC_SEC
+var _lobby_timeout_public_slow_sec: float = DEFAULT_LOBBY_TIMEOUT_PUBLIC_SLOW_SEC
 var _tls_cert_path: String = ""
 var _tls_key_path: String = ""
 var _tls_options: TLSOptions = null
@@ -46,6 +52,8 @@ var _peer_map: Dictionary = {}
 var _failed_attempts: Dictionary = {}
 # peer_id -> ip_string
 var _peer_ips: Dictionary = {}
+# FUT-25: ip -> float Unix timestamp of last list_games request (for cooldown)
+var _list_games_cooldowns: Dictionary = {}
 
 
 func _ready() -> void:
@@ -87,6 +95,14 @@ func _ready() -> void:
 			_max_sessions = int(args[i].split("=")[1])
 		elif args[i] == "--max-sessions" and i + 1 < args.size():
 			_max_sessions = int(args[i + 1])
+		elif args[i].begins_with("--lobby-timeout-public="):
+			_lobby_timeout_public_sec = float(args[i].split("=")[1])
+		elif args[i] == "--lobby-timeout-public" and i + 1 < args.size():
+			_lobby_timeout_public_sec = float(args[i + 1])
+		elif args[i].begins_with("--lobby-timeout-public-slow="):
+			_lobby_timeout_public_slow_sec = float(args[i].split("=")[1])
+		elif args[i] == "--lobby-timeout-public-slow" and i + 1 < args.size():
+			_lobby_timeout_public_slow_sec = float(args[i + 1])
 
 	if _tls_cert_path != "" and _tls_key_path != "":
 		var cert = X509Certificate.new()
@@ -106,7 +122,7 @@ func _ready() -> void:
 		return
 	var expiry_str = "disabled" if _token_expiry_sec <= 0.0 else "%.0fs" % _token_expiry_sec
 	var max_sessions_str = "unlimited" if _max_sessions <= 0 else str(_max_sessions)
-	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs, inactivity-timeout: %.0fs, token-expiry: %s, max-sessions: %s)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, expiry_str, max_sessions_str])
+	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs, inactivity-timeout: %.0fs, token-expiry: %s, max-sessions: %s, lobby-timeout-public: %.0fs/%.0fs)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, expiry_str, max_sessions_str, _lobby_timeout_public_sec, _lobby_timeout_public_slow_sec])
 	_restore_sessions()
 
 
@@ -233,6 +249,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 func _dispatch(peer_id: int, data: Dictionary) -> void:
 	var msg_type: String = data.get("type", "")
 	match msg_type:
+		"list_games":
+			_handle_list_games(peer_id)
 		"create_game":
 			_handle_create_game(peer_id, data)
 		"join_game":
@@ -252,6 +270,31 @@ func _dispatch(peer_id: int, data: Dictionary) -> void:
 
 # ── Lobby handlers ─────────────────────────────────────────────────────────────
 
+## FUT-25: Return the list of all public, non-finished sessions.
+## Unauthenticated — no token required. IP-based cooldown: 2 s between requests.
+func _handle_list_games(peer_id: int) -> void:
+	var ip: String = _peer_ips.get(peer_id, "")
+	var now: float = Time.get_unix_time_from_system()
+	# Lazy-clean entries older than 60 s
+	var stale: Array = []
+	for k in _list_games_cooldowns:
+		if now - _list_games_cooldowns[k] > 60.0:
+			stale.append(k)
+	for k in stale:
+		_list_games_cooldowns.erase(k)
+	# Enforce 2 s cooldown per IP
+	if _list_games_cooldowns.has(ip) and now - _list_games_cooldowns[ip] < 2.0:
+		send_to_peer(peer_id, {"type": "error", "message": "list_games rate limited"})
+		return
+	_list_games_cooldowns[ip] = now
+	var games: Array = []
+	for code in _sessions:
+		var session: GameSession = _sessions[code]
+		if session._public and session.state == GameSession.SessionState.LOBBY:
+			games.append(session.get_public_info())
+	send_to_peer(peer_id, {"type": "game_list", "games": games})
+
+
 func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 	if _max_sessions > 0 and _sessions.size() >= _max_sessions:
 		send_to_peer(peer_id, {"type": "error", "message": "server full"})
@@ -262,7 +305,7 @@ func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 
 	var code = _generate_game_code()
 	var session = GameSession.new()
-	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, _token_expiry_sec)
+	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, _token_expiry_sec, _lobby_timeout_public_sec, _lobby_timeout_public_slow_sec)
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))
@@ -350,7 +393,7 @@ func _handle_load_game(peer_id: int, data: Dictionary) -> void:
 		return
 
 	var session = GameSession.new()
-	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, _token_expiry_sec)
+	session.init(code, self, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, _token_expiry_sec, _lobby_timeout_public_sec, _lobby_timeout_public_slow_sec)
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))
@@ -424,7 +467,7 @@ func _restore_sessions() -> void:
 				var session := GameSession.new()
 				session.init(code, self, _abandon_timeout_sec,
 						_reconnect_timeout_sec, _inactivity_timeout_sec,
-						_token_expiry_sec)
+						_token_expiry_sec, _lobby_timeout_public_sec, _lobby_timeout_public_slow_sec)
 				add_child(session)
 				_sessions[code] = session
 				session.session_abandoned.connect(_on_session_abandoned.bind(code))

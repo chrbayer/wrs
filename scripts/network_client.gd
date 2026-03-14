@@ -27,6 +27,7 @@ signal player_disconnected(player_id: int, reconnect_timeout: float)
 signal player_reconnected(player_id: int)
 signal player_ai_takeover(player_id: int)
 signal player_self_eliminated()
+signal game_list_received(games: Array)
 
 var _peer: WebSocketPeer = WebSocketPeer.new()
 var _connected: bool = false
@@ -138,6 +139,10 @@ func send_reports_acked() -> void:
 	_send({"type": "reports_acked"})
 
 
+func send_list_games() -> void:
+	_send({"type": "list_games"})
+
+
 func send_start_game() -> void:
 	_send({"type": "start_game"})
 
@@ -208,6 +213,8 @@ func _dispatch(data: Dictionary) -> void:
 			if DEBUG_NET:
 				print("[Net] game_over winner_id=%d" % data.get("winner_id", -1))
 			game_over.emit(data.get("winner_id", -1))
+		"game_list":
+			game_list_received.emit(data.get("games", []))
 		"error":
 			if DEBUG_NET:
 				print("[Net] server error: %s" % data.get("message", ""))
