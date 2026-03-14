@@ -49,6 +49,8 @@ func end_turn() -> void:
 func retract_turn() -> void:
 	pass
 
+func reports_acked() -> void: pass
+
 
 # ── State access ───────────────────────────────────────────────────────────────
 

@@ -57,6 +57,10 @@ func retract_turn() -> void:
 	_client.send_retract_turn()
 
 
+func reports_acked() -> void:
+	_client.send_reports_acked()
+
+
 func get_game_state() -> Dictionary:
 	return _last_state
 

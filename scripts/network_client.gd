@@ -134,6 +134,10 @@ func send_retract_turn() -> void:
 	_send({"type": "retract_turn"})
 
 
+func send_reports_acked() -> void:
+	_send({"type": "reports_acked"})
+
+
 func send_start_game() -> void:
 	_send({"type": "start_game"})
 

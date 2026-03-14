@@ -474,6 +474,7 @@ Spiel beitreten: 4-stelligen Code und Namen eingeben -> "Join Game".
 
 Trennung & Wiederverbindung:
 • Bei Verbindungsverlust einfach erneut "Join Game" mit demselben Code — das Token wird lokal gespeichert.
+• Kampfberichte, die während der Trennung eingetreten sind, werden beim Wiederverbinden automatisch nachgeliefert.
 • Wenn alle Spieler gleichzeitig trennen, friert das Spiel ein (keine KI-Übernahme). Der Server wartet auf Wiederverbindung (Standard: 5 Minuten), dann wird das Spiel gespeichert und beendet.""",
 
 	"Slow Mode": """Beim Spiel erstellen kann unter "Turn Mode" zwischen Echtzeit und Slow Mode gewählt werden.
@@ -487,7 +488,7 @@ Slow Mode -- Ablauf:
 • Die Schaltfläche heisst "Submit Orders" statt "End Turn".
 • Nach dem Einreichen: Knopf wechselt zu "Retract Orders". Klick darauf macht die Einreichung rückgängig und erlaubt weitere Änderungen.
 • Zur Deadline: nicht eingereichte Spieler erhalten KI-Befehle für diese Runde.
-• Obere Leiste zeigt "Turn: N | Xh YYm left" nach dem Einreichen.
+• Obere Leiste zeigt "Turn: N | Xh YYm left" — sichtbar ab Rundenstart, auch vor dem Einreichen.
 • Wenn alle Spieler getrennt sind, läuft das Spiel weiter (kein Abbruch).
 • Nach konfigurierbarer Inaktivität übernimmt die KI den Platz dauerhaft.
 
@@ -671,6 +672,7 @@ Join game: Enter the 4-letter code and your name -> "Join Game".
 
 Disconnect & reconnect:
 - If you lose your connection, simply click "Join Game" again with the same code -- your token is saved locally.
+- Combat reports that occurred while you were disconnected are delivered automatically on reconnect.
 - If all players disconnect simultaneously, the game freezes (no AI takeover). The server waits for reconnect (default: 5 minutes), then saves and ends the session.""",
 
 	"Slow Mode": """When creating a game, choose "Turn Mode": Real-time or Slow Mode.
@@ -684,7 +686,7 @@ Slow Mode -- how it works:
 - The button is called "Submit Orders" instead of "End Turn".
 - After submitting: button changes to "Retract Orders". Click it to take back your submission and adjust orders.
 - At the deadline: any player who has not submitted receives AI orders for that turn.
-- Top bar shows "Turn: N | Xh YYm left" after submitting.
+- Top bar shows "Turn: N | Xh YYm left" from the start of the turn -- visible before and after submitting.
 - If all players disconnect, the game continues (no session abandon).
 - After the configured inactivity period, AI permanently takes over the slot.
 
@@ -4536,6 +4538,7 @@ func _on_close_report_pressed() -> void:
 	# In multiplayer the server determines victory and sends game_over.
 	# Also check if the local player was eliminated (had combat reports but no winner yet).
 	if _network_backend != null:
+		_network_backend.reports_acked()  # acknowledge delivery of any reconnect reports
 		if players[current_player].is_eliminated:
 			_show_eliminated()
 		return
@@ -8104,9 +8107,22 @@ func _on_network_state_updated() -> void:
 	# Re-enable End Turn button after turn resolution
 	end_turn_button.disabled = false
 	_mp_orders_submitted = false
+	_mp_deadline_unix = 0.0  # cleared until the server sends the new deadline via waiting_for_players
 	if _mp_slow_mode:
 		end_turn_button.text = "Submit Orders"
 		end_turn_button.tooltip_text = "Submit your orders for this turn (24-hour deadline starts on first submission)"
+		# Close any open panels — the turn resolved while the player was actively playing
+		send_panel.visible = false
+		action_panel.visible = false
+		patrol_panel.visible = false
+		intercept_panel.visible = false
+		station_action_panel.visible = false
+		order_config_panel.visible = false
+		selected_system = null
+		patrol_mode = false
+		intercept_mode = false
+		order_mode = false
+		station_placement_mode = false
 	else:
 		end_turn_button.text = "End Turn"
 	transition_screen.visible = false
@@ -8148,6 +8164,8 @@ func _on_network_waiting(ready: Array, missing: Array, slow_mode: bool, deadline
 			end_turn_button.text = "Submit Orders"
 			end_turn_button.disabled = false
 			end_turn_button.tooltip_text = "Submit your orders for this turn (24-hour deadline starts on first submission)"
+			_mp_deadline_tick = 0.0  # force immediate countdown display
+			_update_slow_mode_deadline_label()
 		return
 	# Local player has submitted
 	if _mp_slow_mode:
@@ -8166,16 +8184,18 @@ func _on_network_waiting(ready: Array, missing: Array, slow_mode: bool, deadline
 	_update_waiting_label()
 
 
-## FUT-28: Update the turn_label with remaining deadline time (slow mode, submitted).
+## FUT-28: Update the turn_label with remaining deadline time (slow mode).
+## Shown to all connected players regardless of submission state.
 func _update_slow_mode_deadline_label() -> void:
-	if not _mp_slow_mode or not _mp_orders_submitted or _mp_deadline_unix <= 0.0:
+	if not _mp_slow_mode or _mp_deadline_unix <= 0.0:
 		return
 	var secs_left := int(_mp_deadline_unix - Time.get_unix_time_from_system())
 	secs_left = max(0, secs_left)
 	var hours := secs_left / 3600
 	var mins  := (secs_left % 3600) / 60
 	turn_label.text = "Turn: %d  |  %dh %02dm left" % [current_turn, hours, mins]
-	end_turn_button.tooltip_text = "Retract your submission — deadline: %dh %02dm remaining" % [hours, mins]
+	if _mp_orders_submitted:
+		end_turn_button.tooltip_text = "Retract your submission — deadline: %dh %02dm remaining" % [hours, mins]
 
 
 ## Called when the server signals the game is over.
@@ -8280,8 +8300,8 @@ func _process(delta: float) -> void:
 		_patrol_overlay.queue_redraw()
 		_blip_overlay.queue_redraw()
 
-	# FUT-28: tick deadline countdown in slow mode
-	if _mp_slow_mode and _mp_orders_submitted and _mp_deadline_unix > 0.0:
+	# FUT-28: tick deadline countdown in slow mode (shown before and after submission)
+	if _mp_slow_mode and _mp_deadline_unix > 0.0:
 		_mp_deadline_tick -= delta
 		if _mp_deadline_tick <= 0.0:
 			_mp_deadline_tick = 60.0

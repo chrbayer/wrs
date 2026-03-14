@@ -65,6 +65,12 @@ var _turn_deadline_unix: float = 0.0      # Unix timestamp of next deadline
 var _slow_turn_hour: int = 23             # UTC hour for daily turn resolution (0-23)
 var _slow_ai_takeover_sec: float = 172800.0  # 48 h: inactivity before permanent AI takeover
 
+# Combat reports for players who were disconnected during turn resolution.
+# Structure: player_id (int) -> Array[Array] where each inner Array is one turn's reports.
+# Delivered on reconnect; cleared on receipt of "reports_acked" from the client.
+# When AI permanently takes over a slot, reports for that slot are discarded.
+var _reconnect_combat_reports: Dictionary = {}
+
 # Game settings (FUT-06)
 var _galaxy_size: String = "medium"
 var _combat_balance: String = "standard"
@@ -247,6 +253,14 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 			"game_code": game_code,
 			"state": state_data,
 		})
+		# Deliver only the most recent turn's combat reports — earlier turns were played by AI.
+		# Trim stored list to that last turn; fully cleared on ack.
+		if _reconnect_combat_reports.has(target_slot):
+			var turns: Array = _reconnect_combat_reports[target_slot]
+			if not turns.is_empty():
+				var last_turn: Array = turns[-1]
+				_reconnect_combat_reports[target_slot] = [last_turn]
+				call_deferred("_send_to_player", target_slot, {"type": "combat_reports", "reports": last_turn})
 		# Notify the other players
 		_broadcast({"type": "player_reconnected", "player_id": target_slot})
 		print("GameSession %s: player %d joined running game as '%s'" % [game_code, target_slot, unique_name])
@@ -358,6 +372,15 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 				else:
 					_broadcast({"type": "player_reconnected", "player_id": entry["player_id"]})
 					_send_to_player(entry["player_id"], {"type": "game_state_update", "state": state_data})
+				# Deliver all combat reports accumulated while the player was disconnected.
+				# Reports are kept until the client sends "reports_acked".
+				var pending_pid = entry["player_id"]
+				if _reconnect_combat_reports.has(pending_pid):
+					var all_reports: Array = []
+					for turn_reports in _reconnect_combat_reports[pending_pid]:
+						all_reports.append_array(turn_reports)
+					if not all_reports.is_empty():
+						_send_to_player(pending_pid, {"type": "combat_reports", "reports": all_reports})
 			return {"player_id": entry["player_id"]}
 	return {}
 
@@ -369,6 +392,10 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 	if player_id < 0:
 		return
 	var msg_type: String = data.get("type", "")
+	if msg_type == "reports_acked":
+		# Client has dismissed all combat reports — clear the stored reports for this player.
+		_reconnect_combat_reports.erase(player_id)
+		return
 	match msg_type:
 		"start_game":
 			_handle_start_game(player_id, data)
@@ -604,11 +631,17 @@ func _resolve_turn() -> void:
 
 func _distribute_turn_results() -> void:
 	for entry in _players:
-		if entry["disconnected"]:
-			continue
 		var pid = entry["player_id"]
-		var state_data = _state_for(pid)
 		var reports = _game.pending_combat_reports.get(pid, [])
+		if entry["disconnected"]:
+			# Accumulate reports across turns — delivered in full on reconnect.
+			# Skip players whose slot has been permanently taken over by AI.
+			if not entry.get("ai_permanent", false) and not reports.is_empty():
+				if not _reconnect_combat_reports.has(pid):
+					_reconnect_combat_reports[pid] = []
+				_reconnect_combat_reports[pid].append(reports)
+			continue
+		var state_data = _state_for(pid)
 		var msg: Dictionary = {
 			"type": "turn_resolved",
 			"state": state_data,
@@ -934,6 +967,8 @@ func _on_reconnect_timeout(player_id: int) -> void:
 	entry["ai_permanent"] = true
 	_broadcast({"type": "player_ai_takeover", "player_id": player_id})
 	print("GameSession %s: reconnect timeout for player %d — AI permanent takeover" % [game_code, player_id])
+	# Discard any accumulated combat reports — the slot is now permanently AI.
+	_reconnect_combat_reports.erase(player_id)
 	# Now that AI has permanently taken over, auto-submit empty orders so the
 	# turn can proceed (AI decisions are applied in _resolve_turn step 3).
 	if state == SessionState.IN_PROGRESS and not entry["orders_submitted"]:
@@ -1024,6 +1059,7 @@ func _save_mp_game() -> void:
 			"slow_ai_takeover_hours": int(_slow_ai_takeover_sec / 3600.0),
 		},
 		"turn_deadline_unix": _turn_deadline_unix,
+		"reconnect_combat_reports": _reconnect_combat_reports,
 		"state": GameStateSerializer.serialize(_game),
 	}
 	DirAccess.make_dir_recursive_absolute("user://mp_saves")
@@ -1059,6 +1095,19 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_slow_turn_hour         = int(gs.get("slow_turn_hour", 23))
 	_slow_ai_takeover_sec   = float(gs.get("slow_ai_takeover_hours", 48)) * 3600.0
 	_turn_deadline_unix     = float(envelope.get("turn_deadline_unix", 0.0))
+	# Restore pending combat reports for disconnected players
+	var saved_reports = envelope.get("reconnect_combat_reports", {})
+	_reconnect_combat_reports.clear()
+	for pid_str in saved_reports:
+		var reports_arr = saved_reports[pid_str]
+		if not (reports_arr is Array) or reports_arr.is_empty():
+			continue
+		# Backwards-compat: old saves stored a flat Array of report dicts.
+		# New format is Array[Array] (one inner Array per turn).
+		if reports_arr[0] is Dictionary:
+			_reconnect_combat_reports[int(pid_str)] = [reports_arr]
+		else:
+			_reconnect_combat_reports[int(pid_str)] = reports_arr
 	# If the deadline passed during a server restart, recalculate for the next slot
 	if _slow_mode and _turn_deadline_unix > 0.0 and Time.get_unix_time_from_system() >= _turn_deadline_unix:
 		_turn_deadline_unix = _calculate_next_deadline()
