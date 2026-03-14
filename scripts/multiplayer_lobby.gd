@@ -23,6 +23,10 @@ var _mp_galaxy_size: String = "medium"
 var _mp_combat_balance: String = "standard"
 var _mp_fow_enabled: bool = true
 var _mp_victory_condition: String = "conquest"
+# FUT-28: slow mode — daily wall-clock deadline
+var _mp_slow_mode: bool = false
+var _mp_slow_turn_hour: int = 23        # UTC hour (default 23:00 = midnight CET winter)
+var _mp_slow_ai_takeover_hours: int = 48
 
 # Used during the rejoin flow (join → reconnect → load fallback)
 var _rejoin_code: String = ""
@@ -69,6 +73,11 @@ var _has_tried_load_game_fallback: bool = false
 @onready var mp_victory_conq_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryConqBtn
 @onready var mp_victory_d75_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD75Btn
 @onready var mp_victory_d60_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD60Btn
+@onready var mp_slow_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowModeRow/SlowOnBtn
+@onready var mp_slow_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowModeRow/SlowOffBtn
+@onready var mp_slow_options: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions
+@onready var mp_slow_hour_opt: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions/TurnTimeRow/SlowHourOpt
+@onready var mp_slow_takeover_opt: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions/AiTakeoverRow/SlowTakeoverOpt
 @onready var join_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/JoinRow/JoinGameBtn
 @onready var back_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BackBtn
 @onready var connect_status_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/StatusLabel
@@ -124,10 +133,22 @@ func _ready() -> void:
 	mp_victory_conq_btn.pressed.connect(func(): _mp_select_victory("conquest"))
 	mp_victory_d75_btn.pressed.connect(func():  _mp_select_victory("dom75"))
 	mp_victory_d60_btn.pressed.connect(func():  _mp_select_victory("dom60"))
+	mp_slow_on_btn.pressed.connect(func():  _mp_select_slow(true))
+	mp_slow_off_btn.pressed.connect(func(): _mp_select_slow(false))
+	# Populate slow-mode sub-options
+	for h in [0, 3, 6, 9, 12, 15, 18, 20, 21, 22, 23]:
+		mp_slow_hour_opt.add_item("%02d:00 UTC" % h, h)
+	mp_slow_hour_opt.selected = mp_slow_hour_opt.get_item_index(23)  # default 23:00
+	mp_slow_hour_opt.item_selected.connect(func(idx): _mp_slow_turn_hour = mp_slow_hour_opt.get_item_id(idx))
+	for entry in [[24, "24 h"], [48, "48 h"], [72, "72 h"], [168, "7 days"]]:
+		mp_slow_takeover_opt.add_item(entry[1], entry[0])
+	mp_slow_takeover_opt.selected = mp_slow_takeover_opt.get_item_index(48)  # default 48 h
+	mp_slow_takeover_opt.item_selected.connect(func(idx): _mp_slow_ai_takeover_hours = mp_slow_takeover_opt.get_item_id(idx))
 	_mp_select_galaxy("medium")
 	_mp_select_combat("standard")
 	_mp_select_fow(true)
 	_mp_select_victory("conquest")
+	_mp_select_slow(false)
 	player_count_option.clear()
 	for n in [2, 3, 4]:
 		player_count_option.add_item("%d Players" % n, n)
@@ -242,6 +263,9 @@ func _on_create_pressed() -> void:
 		"combat_balance": _mp_combat_balance,
 		"fow":            _mp_fow_enabled,
 		"victory":        _mp_victory_condition,
+		"slow_mode":              _mp_slow_mode,
+		"slow_turn_hour":         _mp_slow_turn_hour,
+		"slow_ai_takeover_hours": _mp_slow_ai_takeover_hours,
 	}
 	_connect_and_send(player_name, true, "", settings)
 
@@ -688,6 +712,13 @@ func _mp_select_victory(mode: String) -> void:
 	_opt_btn(mp_victory_conq_btn, mode == "conquest")
 	_opt_btn(mp_victory_d75_btn,  mode == "dom75")
 	_opt_btn(mp_victory_d60_btn,  mode == "dom60")
+
+
+func _mp_select_slow(enabled: bool) -> void:
+	_mp_slow_mode = enabled
+	_opt_btn(mp_slow_on_btn,  enabled)
+	_opt_btn(mp_slow_off_btn, not enabled)
+	mp_slow_options.visible = enabled
 
 
 # ── Token persistence helpers ──────────────────────────────────────────────────

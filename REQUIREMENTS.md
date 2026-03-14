@@ -643,6 +643,68 @@
 
 ---
 
+## Slow Mode / Play-by-Mail (FUT-28)
+
+> Extension of FUT-22 multiplayer: turns resolve at a fixed daily UTC time instead of when all players submit.
+> Players may adjust orders freely until the deadline and retract a prior submission at any time.
+> Implementation: `game_session.gd` (server), `multiplayer_lobby.gd` (lobby UI), `main.gd` (client UI).
+
+### Turn Flow (Slow Mode)
+
+| ID    | Requirement                                                                                                                                             | Status  |
+|-------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| SM-01 | In slow mode the server shall **never** resolve the turn early, even when all human players have submitted their orders                                  | ✅ Done |
+| SM-02 | In slow mode each turn shall resolve automatically once the configured UTC deadline has passed                                                           | ✅ Done |
+| SM-03 | The server shall compute the next deadline as the next occurrence of the configured UTC hour that is at least `SLOW_MIN_DEADLINE_LEAD_SEC` (1 h) in the future | ✅ Done |
+| SM-04 | If the next occurrence of the configured UTC hour would fall within the minimum lead window, the deadline shall be pushed 24 hours forward               | ✅ Done |
+| SM-05 | When the deadline passes, the server shall auto-submit any outstanding orders for players who have not yet submitted (using whatever orders they have placed so far) and then resolve the turn | ✅ Done |
+| SM-06 | After each resolved turn the server shall recalculate the next deadline using the same algorithm (SM-03/SM-04)                                          | ✅ Done |
+
+### Lobby Configuration
+
+| ID    | Requirement                                                                                                                                             | Status  |
+|-------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| SM-07 | The game host shall be able to toggle slow mode in the multiplayer lobby before starting the game (default: off / real-time)                            | ✅ Done |
+| SM-08 | When slow mode is enabled, the lobby shall show a UTC turn-hour selector (selectable values: 0, 3, 6, 9, 12, 15, 18, 20, 21, 22, 23; default: 23)      | ✅ Done |
+| SM-09 | When slow mode is enabled, the lobby shall show an AI-takeover duration selector (selectable values: 24 h, 48 h, 72 h, 7 days; default: 48 h)          | ✅ Done |
+| SM-10 | When slow mode is disabled the turn-hour and AI-takeover controls shall be hidden                                                                       | ✅ Done |
+| SM-11 | The slow mode settings (`slow_mode`, `slow_turn_hour`, `slow_ai_takeover_hours`) shall be transmitted to the server in the `create_game` settings dict  | ✅ Done |
+
+### Order Retraction
+
+| ID    | Requirement                                                                                                                                             | Status  |
+|-------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| SM-12 | In slow mode a player shall be able to retract a prior submission at any time before the deadline                                                       | ✅ Done |
+| SM-13 | On receipt of a `retract_turn` message the server shall clear the player's submitted flag and pending orders, restart the player's inactivity timer, and broadcast an updated `waiting_for_players` status | ✅ Done |
+| SM-14 | The client shall send `{"type":"retract_turn"}` to the server when the player chooses to retract                                                        | ✅ Done |
+
+### Disconnect & Abandon (Slow Mode)
+
+| ID    | Requirement                                                                                                                                             | Status  |
+|-------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| SM-15 | In slow mode the session abandon timer shall never trigger; the game shall continue indefinitely even when all players are disconnected                 | ✅ Done |
+| SM-16 | In slow mode a disconnected player's reconnect window shall use `slow_ai_takeover_sec` instead of `reconnect_timeout_sec`; after expiry AI permanently takes over the slot | ✅ Done |
+| SM-17 | The existing per-player inactivity timer (`--inactivity-timeout`) remains active in slow mode for connected players who have not yet submitted          | ✅ Done |
+
+### Client UI (Slow Mode)
+
+| ID    | Requirement                                                                                                                                             | Status  |
+|-------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| SM-18 | In slow mode the End Turn button shall be labelled "Submit Orders" before submission and "Retract Orders" after submission                              | ✅ Done |
+| SM-19 | In slow mode the waiting / transition screen shall not appear after the player submits; the player remains on the game map and can continue to view or retract | ✅ Done |
+| SM-20 | While a slow-mode deadline is active the turn label shall display the remaining time in the format "Turn: N \| Xh YYm left"                            | ✅ Done |
+| SM-21 | The deadline countdown shall refresh every 60 seconds                                                                                                   | ✅ Done |
+| SM-22 | After turn resolution the client shall reset the submitted state and revert the button label to "Submit Orders"                                         | ✅ Done |
+
+### Persistence (Slow Mode)
+
+| ID    | Requirement                                                                                                                                             | Status  |
+|-------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| SM-23 | The server shall persist slow mode settings (`slow_turn_hour`, `slow_ai_takeover_hours`) and the current deadline (`turn_deadline_unix`) in the multiplayer save file after each resolved turn | ✅ Done |
+| SM-24 | When resuming a saved slow-mode session, if the stored deadline has already passed, the server shall recalculate the next deadline using the standard algorithm (SM-03/SM-04) | ✅ Done |
+
+---
+
 ## Android Port (FUT-23)
 
 ### Touch Controls
@@ -723,7 +785,7 @@
 | FUT-25 | Multiplayer extension: browse and join open public games without knowing the game code              | ❌ Not implemented |
 | FUT-26 | User registration and login: persistent accounts with username/password, server-side identity       | ❌ Not implemented |
 | FUT-27 | In-game chat system: text chat between human players during multiplayer games                      | ❌ Not implemented |
-| FUT-28 | Slow real-time / play-by-mail mode: 1 turn per 24 h, players may log in and adjust orders multiple times before ending their turn | ❌ Not implemented |
+| FUT-28 | Slow real-time / play-by-mail mode: turns resolve daily at a configurable UTC time; players may log in and adjust orders freely until the deadline; turn never resolves early even if all players submit; game continues without abandon if all disconnect; configurable per-player AI takeover after inactivity (default 48 h) | ✅ Done |
 | FUT-29 | Alliance system: human players (and optionally AI) can form alliances — shared vision, non-aggression, coordinated victory | ❌ Not implemented |
 
 ---
@@ -817,6 +879,14 @@
 | SESSION_TOKEN_BYTES | 16 bytes | Random session token for reconnect authentication (hex-encoded) |
 | ABANDON_TIMEOUT_SEC | 300 s (default) | Seconds to keep a session alive after all human players disconnect; configurable via `--abandon-timeout=<s>` |
 
+### Slow Mode / Play-by-Mail (FUT-28) — game_session.gd / multiplayer_lobby.gd
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| SLOW_TURN_HOUR_DEFAULT | 23 (11 PM UTC) | Default UTC hour at which the turn resolves in slow mode; configurable per game in the lobby (0–23) |
+| SLOW_AI_TAKEOVER_HOURS_DEFAULT | 48 h | Default duration after which a disconnected player's slot is permanently taken over by AI in slow mode |
+| SLOW_MIN_DEADLINE_LEAD_SEC | 3600 s (1 h) | Minimum lead time before the next deadline; if the configured hour would be sooner, the deadline is pushed 24 h forward |
+
 ---
 
 ## Notes
@@ -847,4 +917,5 @@
 - **Update 2026-03-01:** Session abandon timeout (MP-33, MP-34): if all human players disconnect during an active game, the server keeps the session alive for `ABANDON_TIMEOUT_SEC` seconds (default 300 s, configurable via `--abandon-timeout=<s>` CLI argument). AI continues playing normally during the wait. On reconnect the timer is cancelled; on expiry the session is freed. Server port now also configurable via `--port=<n>` (default 7777). New parameters: ABANDON_TIMEOUT_SEC (300 s), SERVER_PORT updated to default 7777. Multiplayer section moved before Future Requirements section.
 - **Update 2026-03-03:** FUT-22 Phase 2 security fully implemented (MP-46–MP-49). WSS/TLS: server accepts `--tls-cert` and `--tls-key` CLI args; `accept_stream` passes `TLSOptions` (null = plain WS). Game password: optional password set by host in `create_game` settings, validated in `join_player()`, lobby shows password field (`secret=true`). Rate-limiting: per-IP sliding window of 10 failed attempts in 60 s; `_is_rate_limited()`/`_record_failed_attempt()` helpers in `server_main.gd`. Token expiry: `--token-expiry=<s>` (default 0 = disabled) rejects reconnect tokens from resumed sessions whose save file is older than the configured duration; `reconnect_player()` returns `{"error":"token expired"}` which `_handle_reconnect()` routes as a distinct error. New parameters: MAX_FAILED_ATTEMPTS (10), ATTEMPT_WINDOW_SEC (60 s), DEFAULT_TOKEN_EXPIRY_SEC (0).
 - **Update 2026-03-04:** Further multiplayer improvements (MP-40 revised, MP-54–MP-56). Mid-game join (MP-54): `join_player()` now handles `IN_PROGRESS` state — finds the first unclaimed human-configured slot, converts its AI placeholder to human, and sends `game_joined` + deferred `game_started`. All-disconnect freeze (MP-55): when all humans disconnect, reconnect timers are cleared immediately (no AI takeover while nobody watches); the abandon timer starts right away; on reconnect, timers are re-armed for remaining disconnected players. MP-40 revised accordingly. Smart Join button (MP-56): the lobby Join button checks for a stored token before deciding reconnect vs. fresh join; token exhaustion falls through to `join_game` automatically; the separate Resume button and code field removed. Additional fixes: battery `[]` indicator now correctly shown for visible enemy stars in multiplayer (`has_batteries` preserved from server memory instead of recomputed from FoW-filtered `battery_count = -1`); `reconnect_player()` rejects attempts where the player entry is not marked disconnected (prevents token hijacking in shared-directory setups); `load_game` for an already-running session redirects to `game_loaded` so the client's reconnect flow takes over.
+- **Update 2026-03-14:** Slow mode / play-by-mail (FUT-28) fully implemented. Wall-clock turn resolution at a configurable daily UTC hour; players may submit and retract orders freely until the deadline; turn never resolves early even when all players have submitted; abandon timer disabled in slow mode so the game continues indefinitely without active players; per-game configurable AI takeover timeout (default 48 h) replaces the reconnect timeout in slow mode; lobby UX: slow mode toggle with UTC hour selector and AI takeover selector. 18 detailed requirements SM-01 to SM-24. New parameters: SLOW_TURN_HOUR_DEFAULT (23), SLOW_AI_TAKEOVER_HOURS_DEFAULT (48 h), SLOW_MIN_DEADLINE_LEAD_SEC (3600 s).
 - **Update 2026-03-03:** Several multiplayer bug fixes and lobby improvements (MP-50–MP-53). Bug fixes: FoW — previously-seen-but-now-hidden stars no longer vanish completely (server now maintains `system_memory` for human players via `update_system_memory_for_player()` before each `serialize_for_player()` call); dominance indicator now reflects the full game state (server computes and sends the ratio in the FoW-filtered state packet, client reads `_server_dominance` instead of computing locally on filtered data); AI players in multiplayer now issue fleet orders (server populates `system_memory` for AI players before `AiController.execute_turn()`). Lobby improvements: "Secure (wss://)" checkbox added to server address row with bidirectional URL/checkbox sync (MP-50); saved token entries now store the issuing server URL and the saved-games list is filtered to the current server with live updates (MP-51); stale tokens auto-removed when the server confirms the game no longer exists (MP-52); the "game already started" reconnect fallback now requires `_player_id >= 0` and only uses the current session's own token, preventing shared-directory clients from stealing each other's player slots (MP-53).

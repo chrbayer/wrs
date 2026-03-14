@@ -20,7 +20,7 @@ signal lobby_state_updated(slots: Array, game_code: String)
 signal game_started()
 signal game_state_updated(state: Dictionary)
 signal combat_reports_received(reports: Array)
-signal waiting_for_players(ready: Array, missing: Array)
+signal waiting_for_players(ready: Array, missing: Array, slow_mode: bool, deadline_unix: float)
 signal game_over(winner_id: int)
 signal server_error(message: String)
 signal player_disconnected(player_id: int, reconnect_timeout: float)
@@ -130,6 +130,10 @@ func send_end_turn() -> void:
 	_send({"type": "end_turn"})
 
 
+func send_retract_turn() -> void:
+	_send({"type": "retract_turn"})
+
+
 func send_start_game() -> void:
 	_send({"type": "start_game"})
 
@@ -184,7 +188,12 @@ func _dispatch(data: Dictionary) -> void:
 		"combat_reports":
 			combat_reports_received.emit(data.get("reports", []))
 		"waiting_for_players":
-			waiting_for_players.emit(data.get("ready", []), data.get("missing", []))
+			waiting_for_players.emit(
+				data.get("ready", []),
+				data.get("missing", []),
+				data.get("slow_mode", false),
+				float(data.get("deadline_unix", 0.0))
+			)
 		"player_disconnected":
 			player_disconnected.emit(int(data.get("player_id", -1)), float(data.get("reconnect_timeout", 0.0)))
 		"player_reconnected":

@@ -59,6 +59,12 @@ var _password: String = ""
 var _token_expiry_sec: float = 0.0  # 0 = disabled; applies only to resumed sessions
 var _save_timestamp: float = 0.0    # Unix timestamp from the save envelope
 
+# FUT-28: Slow mode — daily wall-clock deadline, players may adjust orders freely until then
+var _slow_mode: bool = false
+var _turn_deadline_unix: float = 0.0      # Unix timestamp of next deadline
+var _slow_turn_hour: int = 23             # UTC hour for daily turn resolution (0-23)
+var _slow_ai_takeover_sec: float = 172800.0  # 48 h: inactivity before permanent AI takeover
+
 # Game settings (FUT-06)
 var _galaxy_size: String = "medium"
 var _combat_balance: String = "standard"
@@ -73,6 +79,25 @@ func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconn
 	_reconnect_timeout_sec = reconnect_timeout_sec
 	_inactivity_timeout_sec = inactivity_timeout_sec
 	_token_expiry_sec = token_expiry_sec
+
+
+## FUT-28: Calculate the next UTC wall-clock deadline for the slow-mode turn.
+## Returns the Unix timestamp of the next occurrence of _slow_turn_hour:00 UTC
+## that is at least 1 hour in the future (to avoid firing immediately on game start).
+func _calculate_next_deadline() -> float:
+	var now := Time.get_unix_time_from_system()
+	var dt  := Time.get_datetime_dict_from_unix_time(int(now))
+	var seconds_since_midnight: int = dt["hour"] * 3600 + dt["minute"] * 60 + dt["second"]
+	var target_seconds_from_midnight: int = _slow_turn_hour * 3600
+	var deadline: float
+	if target_seconds_from_midnight > seconds_since_midnight:
+		deadline = now + (target_seconds_from_midnight - seconds_since_midnight)
+	else:
+		deadline = now + (86400 - seconds_since_midnight + target_seconds_from_midnight)
+	# Ensure at least 1 h in the future — avoid immediate fire when game starts near deadline
+	if deadline - now < 3600.0:
+		deadline += 86400.0
+	return deadline
 
 
 func _process(delta: float) -> void:
@@ -96,6 +121,17 @@ func _process(delta: float) -> void:
 		_inactivity_timers.erase(pid)
 		_on_inactivity_timeout(pid)
 
+	# FUT-28: Check slow-mode turn deadline
+	if _slow_mode and _turn_deadline_unix > 0.0 and state == SessionState.IN_PROGRESS:
+		if Time.get_unix_time_from_system() >= _turn_deadline_unix:
+			# Auto-submit any player who has not yet submitted (AI decides their moves)
+			for entry in _players:
+				if not entry["is_ai"] and not entry.get("ai_permanent", false) and not entry["orders_submitted"]:
+					_pending_orders[entry["player_id"]] = {"orders": []}
+					entry["orders_submitted"] = true
+			print("GameSession %s: slow-mode deadline expired, auto-resolving turn" % game_code)
+			_resolve_turn()  # _resolve_turn() recalculates the next deadline
+
 	# Tick abandon timer
 	if _abandon_timer < 0.0:
 		return
@@ -117,6 +153,9 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 	_combat_balance   = settings.get("combat_balance", "standard")
 	_fow_enabled      = settings.get("fow", true)
 	_victory_condition = settings.get("victory", "conquest")
+	_slow_mode              = settings.get("slow_mode", false)
+	_slow_turn_hour         = int(settings.get("slow_turn_hour", 23))
+	_slow_ai_takeover_sec   = float(settings.get("slow_ai_takeover_hours", 48)) * 3600.0
 	var slots_raw = settings.get("slots", [])
 	_slot_configs = []
 	for i in range(_max_players):
@@ -234,9 +273,10 @@ func on_player_disconnected(player_id: int) -> void:
 	if _inactivity_timers.has(player_id):
 		_inactivity_timers.erase(player_id)
 	if state == SessionState.IN_PROGRESS:
-		# Start per-player reconnect countdown (only if not already permanently AI)
-		if not entry.get("ai_permanent", false) and _reconnect_timeout_sec > 0.0:
-			_reconnect_timers[player_id] = _reconnect_timeout_sec
+		# FUT-28: In slow mode use the longer AI-takeover timeout instead of reconnect timeout
+		var timeout := _slow_ai_takeover_sec if _slow_mode else _reconnect_timeout_sec
+		if not entry.get("ai_permanent", false) and timeout > 0.0:
+			_reconnect_timers[player_id] = timeout
 		_broadcast({
 			"type": "player_disconnected",
 			"player_id": player_id,
@@ -336,6 +376,8 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 			_queue_order(player_id, data)
 		"end_turn":
 			_handle_end_turn(player_id)
+		"retract_turn":
+			_handle_retract_turn(player_id)
 		_:
 			push_warning("GameSession %s: unknown message type '%s'" % [game_code, msg_type])
 
@@ -391,6 +433,11 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	# Start inactivity timers for the first turn
 	_start_inactivity_timers()
 
+	# FUT-28: set first-turn deadline and broadcast status so clients know the mode
+	if _slow_mode:
+		_turn_deadline_unix = _calculate_next_deadline()
+	_broadcast_turn_status()
+
 	if DEBUG_SESSION:
 		print("[Session %s] started with %d players, state sent per-player" % [game_code, player_configs.size()])
 	print("GameSession %s: started with %d players" % [game_code, player_configs.size()])
@@ -430,17 +477,54 @@ func _handle_end_turn(player_id: int) -> void:
 	if DEBUG_SESSION:
 		print("[Session %s] _handle_end_turn player=%d — ready=%s missing=%s" % [
 			game_code, player_id, _get_submitted_player_ids(), _get_missing_player_ids()])
-	_broadcast({
+
+	# FUT-28 slow mode: never resolve early — just broadcast updated status and return
+	if _slow_mode:
+		_broadcast_turn_status()
+		return
+
+	_broadcast_turn_status()
+	_try_resolve_turn()
+
+
+## FUT-28: Allow a player to retract their submitted orders in slow mode.
+func _handle_retract_turn(player_id: int) -> void:
+	if not _slow_mode or state != SessionState.IN_PROGRESS:
+		return
+	var entry = _find_player(player_id)
+	if entry == null or not entry["orders_submitted"]:
+		return
+	entry["orders_submitted"] = false
+	_pending_orders.erase(player_id)
+	# Restart inactivity timer if the player is still connected
+	if _inactivity_timeout_sec > 0.0 and not entry["disconnected"]:
+		_inactivity_timers[player_id] = _inactivity_timeout_sec
+	if DEBUG_SESSION:
+		print("[Session %s] _handle_retract_turn player=%d" % [game_code, player_id])
+	_broadcast_turn_status()
+
+
+## Broadcast current submission status to all connected players.
+## Includes slow_mode flag and deadline so the client can update its UI.
+func _broadcast_turn_status() -> void:
+	var msg: Dictionary = {
 		"type": "waiting_for_players",
 		"ready": _get_submitted_player_ids(),
 		"missing": _get_missing_player_ids(),
-	})
-	_try_resolve_turn()
+	}
+	if _slow_mode:
+		msg["slow_mode"] = true
+		msg["deadline_unix"] = _turn_deadline_unix
+	_broadcast(msg)
 
 
 # ── Turn resolution ────────────────────────────────────────────────────────────
 
 func _try_resolve_turn() -> void:
+	# FUT-28: In slow mode the turn only resolves at the wall-clock deadline.
+	# Even if all players have submitted, we never resolve early.
+	if _slow_mode:
+		return
 	# Skip AI slots and players whose reconnect window has expired (permanent AI).
 	# Connected players AND disconnected players still inside their reconnect window
 	# must submit before the turn resolves.
@@ -500,6 +584,8 @@ func _resolve_turn() -> void:
 	for entry in _players:
 		entry["orders_submitted"] = false
 	_pending_orders.clear()
+	# FUT-28: calculate next wall-clock deadline for the new turn
+	_turn_deadline_unix = _calculate_next_deadline() if _slow_mode else 0.0
 
 	# 6. Auto-save after each resolved turn
 	_save_mp_game()
@@ -533,6 +619,8 @@ func _distribute_turn_results() -> void:
 		_send_to_player(pid, msg)
 	# (Re)start inactivity timers for the next turn
 	_start_inactivity_timers()
+	# FUT-28: broadcast new-turn status (all players missing, deadline not yet set)
+	_broadcast_turn_status()
 
 
 func _on_game_over(winner_id: int) -> void:
@@ -767,6 +855,9 @@ func _broadcast_lobby_state() -> void:
 			"combat_balance": _combat_balance,
 			"fow":            _fow_enabled,
 			"victory":        _victory_condition,
+			"slow_mode":              _slow_mode,
+			"slow_turn_hour":         _slow_turn_hour,
+			"slow_ai_takeover_hours": int(_slow_ai_takeover_sec / 3600.0),
 		},
 	})
 
@@ -893,7 +984,10 @@ func _start_inactivity_timers() -> void:
 
 ## Start the abandon timer if no human player is currently connected.
 ## Disconnected players do not count — the game freezes and waits for reconnect.
+## FUT-28: In slow mode the game never abandons — it continues indefinitely with AI.
 func _check_abandon() -> void:
+	if _slow_mode:
+		return
 	if _abandon_timer >= 0.0:
 		return  # already counting down
 	var any_connected = _players.any(func(e):
@@ -925,7 +1019,11 @@ func _save_mp_game() -> void:
 			"combat_balance": _combat_balance,
 			"fow":            _fow_enabled,
 			"victory":        _victory_condition,
+			"slow_mode":              _slow_mode,
+			"slow_turn_hour":         _slow_turn_hour,
+			"slow_ai_takeover_hours": int(_slow_ai_takeover_sec / 3600.0),
 		},
+		"turn_deadline_unix": _turn_deadline_unix,
 		"state": GameStateSerializer.serialize(_game),
 	}
 	DirAccess.make_dir_recursive_absolute("user://mp_saves")
@@ -957,6 +1055,13 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_combat_balance    = gs.get("combat_balance", "standard")
 	_fow_enabled       = gs.get("fow", true)
 	_victory_condition = gs.get("victory", "conquest")
+	_slow_mode              = gs.get("slow_mode", false)
+	_slow_turn_hour         = int(gs.get("slow_turn_hour", 23))
+	_slow_ai_takeover_sec   = float(gs.get("slow_ai_takeover_hours", 48)) * 3600.0
+	_turn_deadline_unix     = float(envelope.get("turn_deadline_unix", 0.0))
+	# If the deadline passed during a server restart, recalculate for the next slot
+	if _slow_mode and _turn_deadline_unix > 0.0 and Time.get_unix_time_from_system() >= _turn_deadline_unix:
+		_turn_deadline_unix = _calculate_next_deadline()
 
 	# Rebuild _players — all disconnected, marked for first-connect detection
 	_players.clear()

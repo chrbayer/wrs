@@ -212,6 +212,58 @@ toggle_mode = true
 text = "60% Dom."
 tooltip_text = "Win by controlling 60% of all star systems"
 
+[node name="SlowModeRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="SlowModeLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowModeRow"]
+theme_override_font_sizes/font_size = 20
+text = "Turn Mode:"
+custom_minimum_size = Vector2(110, 0)
+
+[node name="SlowOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowModeRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Slow (24h)"
+tooltip_text = "Slow mode: 1 turn per 24 hours, players can adjust orders any time before the deadline"
+
+[node name="SlowOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowModeRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Real-time"
+tooltip_text = "Real-time mode: turn resolves as soon as all players have submitted"
+
+[node name="SlowOptions" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+visible = false
+theme_override_constants/separation = 6
+
+[node name="TurnTimeRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions"]
+theme_override_constants/separation = 8
+
+[node name="TurnTimeLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions/TurnTimeRow"]
+theme_override_font_sizes/font_size = 20
+text = "Resolve at:"
+custom_minimum_size = Vector2(110, 0)
+tooltip_text = "UTC time at which each turn resolves daily"
+
+[node name="SlowHourOpt" type="OptionButton" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions/TurnTimeRow"]
+theme_override_font_sizes/font_size = 20
+custom_minimum_size = Vector2(160, 36)
+tooltip_text = "UTC hour for daily turn resolution (e.g. 23:00 UTC = midnight CET winter)"
+
+[node name="AiTakeoverRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions"]
+theme_override_constants/separation = 8
+
+[node name="AiTakeoverLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions/AiTakeoverRow"]
+theme_override_font_sizes/font_size = 20
+text = "AI after:"
+custom_minimum_size = Vector2(110, 0)
+tooltip_text = "If a player does not log in for this long, AI permanently takes over their slot"
+
+[node name="SlowTakeoverOpt" type="OptionButton" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/SlowOptions/AiTakeoverRow"]
+theme_override_font_sizes/font_size = 20
+custom_minimum_size = Vector2(160, 36)
+tooltip_text = "Time before a permanently absent player is replaced by AI"
+
 [node name="CreateGameBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
 text = "Create Game (Host)"
 custom_minimum_size = Vector2(0, 48)

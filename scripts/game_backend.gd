@@ -12,7 +12,7 @@ extends RefCounted
 signal state_updated()
 signal combat_reports_ready(reports: Array)
 signal game_over(winner_id: int)
-signal waiting_for_players(ready: Array, missing: Array)
+signal waiting_for_players(ready: Array, missing: Array, slow_mode: bool, deadline_unix: float)
 signal player_disconnected(player_id: int, reconnect_timeout: float)
 signal player_reconnected(player_id: int)
 signal player_ai_takeover(player_id: int)
@@ -42,6 +42,11 @@ func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
 
 
 func end_turn() -> void:
+	pass
+
+
+## FUT-28: Retract a previously submitted turn in slow mode.
+func retract_turn() -> void:
 	pass
 
 

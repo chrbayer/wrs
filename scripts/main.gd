@@ -31,6 +31,11 @@ var _server_dominance: float = -2.0
 var _waiting_missing_ids: Array[int] = []
 ## FUT-22: game code of the active multiplayer session (for token cleanup on game_over)
 var _mp_game_code: String = ""
+## FUT-28: slow mode state for the active multiplayer game
+var _mp_slow_mode: bool = false
+var _mp_orders_submitted: bool = false  # true after local player submitted in slow mode
+var _mp_deadline_unix: float = 0.0      # Unix timestamp of turn deadline (0 = not set)
+var _mp_deadline_tick: float = 0.0      # countdown timer for turn_label deadline display
 
 # Game state
 var players: Array[Player] = []
@@ -471,6 +476,23 @@ Trennung & Wiederverbindung:
 • Bei Verbindungsverlust einfach erneut "Join Game" mit demselben Code — das Token wird lokal gespeichert.
 • Wenn alle Spieler gleichzeitig trennen, friert das Spiel ein (keine KI-Übernahme). Der Server wartet auf Wiederverbindung (Standard: 5 Minuten), dann wird das Spiel gespeichert und beendet.""",
 
+	"Slow Mode": """Beim Spiel erstellen kann unter "Turn Mode" zwischen Echtzeit und Slow Mode gewählt werden.
+
+Konfiguration (nur für den Host sichtbar):
+• Resolve at (UTC): Uhrzeit, zu der jede Runde täglich aufgelöst wird (z.B. 23:00 UTC = Mitternacht CET im Winter).
+• AI after: Zeit ohne Login/Einreichen, nach der die KI einen Spieler dauerhaft übernimmt (Standard: 48h).
+
+Slow Mode -- Ablauf:
+• Jede Runde wird täglich zu der konfigurierten Uhrzeit aufgelöst -- auch wenn alle Spieler bereits eingereicht haben.
+• Die Schaltfläche heisst "Submit Orders" statt "End Turn".
+• Nach dem Einreichen: Knopf wechselt zu "Retract Orders". Klick darauf macht die Einreichung rückgängig und erlaubt weitere Änderungen.
+• Zur Deadline: nicht eingereichte Spieler erhalten KI-Befehle für diese Runde.
+• Obere Leiste zeigt "Turn: N | Xh YYm left" nach dem Einreichen.
+• Wenn alle Spieler getrennt sind, läuft das Spiel weiter (kein Abbruch).
+• Nach konfigurierbarer Inaktivität übernimmt die KI den Platz dauerhaft.
+
+Slow Mode eignet sich für Partien, bei denen Spieler nicht gleichzeitig online sein können (Play-by-Mail-Stil).""",
+
 	"Steuerung": """Desktop:
 • Klick auf System — Auswählen / Info anzeigen
 • Klick auf zweites System — Flotten-Sendedialog öffnen
@@ -650,6 +672,23 @@ Join game: Enter the 4-letter code and your name -> "Join Game".
 Disconnect & reconnect:
 - If you lose your connection, simply click "Join Game" again with the same code -- your token is saved locally.
 - If all players disconnect simultaneously, the game freezes (no AI takeover). The server waits for reconnect (default: 5 minutes), then saves and ends the session.""",
+
+	"Slow Mode": """When creating a game, choose "Turn Mode": Real-time or Slow Mode.
+
+Configuration (host only):
+- Resolve at (UTC): the UTC time at which each turn resolves daily (e.g. 23:00 UTC = midnight CET winter).
+- AI after: time without login/submission before AI permanently takes over a player's slot (default: 48 h).
+
+Slow Mode -- how it works:
+- Each turn resolves daily at the configured UTC time -- even if all players have already submitted.
+- The button is called "Submit Orders" instead of "End Turn".
+- After submitting: button changes to "Retract Orders". Click it to take back your submission and adjust orders.
+- At the deadline: any player who has not submitted receives AI orders for that turn.
+- Top bar shows "Turn: N | Xh YYm left" after submitting.
+- If all players disconnect, the game continues (no session abandon).
+- After the configured inactivity period, AI permanently takes over the slot.
+
+Slow Mode is ideal for games where players cannot be online at the same time (play-by-mail style).""",
 
 	"Controls": """Desktop:
 - Click on system -- Select / show info
@@ -4118,10 +4157,22 @@ func _on_end_turn_pressed() -> void:
 	action_panel.visible = false
 
 	if _network_backend != null:
+		# FUT-28: in slow mode, clicking while already submitted = retract
+		if _mp_slow_mode and _mp_orders_submitted:
+			_network_backend.retract_turn()
+			_mp_orders_submitted = false
+			end_turn_button.text = "Submit Orders"
+			end_turn_button.tooltip_text = "Submit your orders for this turn (24-hour deadline starts on first submission)"
+			return
 		# Multiplayer: submit turn to server and wait
 		_network_backend.end_turn()
-		end_turn_button.disabled = true
-		end_turn_button.text = "Waiting…"
+		_mp_orders_submitted = true
+		if _mp_slow_mode:
+			end_turn_button.text = "Retract Orders"
+			end_turn_button.disabled = false
+		else:
+			end_turn_button.disabled = true
+			end_turn_button.text = "Waiting..."
 		return
 
 	_advance_to_next_player()
@@ -8052,7 +8103,12 @@ func _on_network_state_updated() -> void:
 
 	# Re-enable End Turn button after turn resolution
 	end_turn_button.disabled = false
-	end_turn_button.text = "End Turn"
+	_mp_orders_submitted = false
+	if _mp_slow_mode:
+		end_turn_button.text = "Submit Orders"
+		end_turn_button.tooltip_text = "Submit your orders for this turn (24-hour deadline starts on first submission)"
+	else:
+		end_turn_button.text = "End Turn"
 	transition_screen.visible = false
 	_waiting_missing_ids.clear()
 
@@ -8075,24 +8131,51 @@ func _on_network_combat_reports(reports: Array) -> void:
 	_show_combat_report()
 
 
-## Called when the server notifies that some players still haven't submitted.
-func _on_network_waiting(ready: Array, missing: Array) -> void:
+## Called when the server notifies about submission status (FUT-22/FUT-28).
+func _on_network_waiting(ready: Array, missing: Array, slow_mode: bool, deadline_unix: float) -> void:
+	_mp_slow_mode = slow_mode
+	_mp_deadline_unix = deadline_unix
 	# JSON.parse_string converts all numbers to float — normalise to int for safe comparison
 	var missing_ids: Array[int] = []
 	for v in missing:
 		missing_ids.append(int(v))
 	var local_id = _network_backend.get_local_player_id()
-	# Only show the waiting overlay once the local player has already submitted.
-	# If we are still in the missing list, keep the game UI active so the player
-	# can still issue orders and click End Turn.
+	# If local player is still in the missing list, keep game UI active
 	if local_id in missing_ids:
+		# FUT-28: update button label when server confirms retract or new turn starts
+		if _mp_slow_mode:
+			_mp_orders_submitted = false
+			end_turn_button.text = "Submit Orders"
+			end_turn_button.disabled = false
+			end_turn_button.tooltip_text = "Submit your orders for this turn (24-hour deadline starts on first submission)"
 		return
+	# Local player has submitted
+	if _mp_slow_mode:
+		# Slow mode: don't show blocking overlay — player can still view the board
+		_mp_orders_submitted = true
+		_mp_deadline_tick = 0.0  # force immediate label update
+		_waiting_missing_ids = missing_ids
+		_update_slow_mode_deadline_label()
+		return
+	# Normal mode: show waiting overlay
 	_waiting_missing_ids = missing_ids
 	transition_screen.visible = true
 	# Hide the Continue button — only the server advances the turn
 	if continue_button:
 		continue_button.visible = false
 	_update_waiting_label()
+
+
+## FUT-28: Update the turn_label with remaining deadline time (slow mode, submitted).
+func _update_slow_mode_deadline_label() -> void:
+	if not _mp_slow_mode or not _mp_orders_submitted or _mp_deadline_unix <= 0.0:
+		return
+	var secs_left := int(_mp_deadline_unix - Time.get_unix_time_from_system())
+	secs_left = max(0, secs_left)
+	var hours := secs_left / 3600
+	var mins  := (secs_left % 3600) / 60
+	turn_label.text = "Turn: %d  |  %dh %02dm left" % [current_turn, hours, mins]
+	end_turn_button.tooltip_text = "Retract your submission — deadline: %dh %02dm remaining" % [hours, mins]
 
 
 ## Called when the server signals the game is over.
@@ -8107,6 +8190,9 @@ func _on_network_game_over(winner_id: int) -> void:
 	if _network_backend:
 		_network_backend.stop()
 		_network_backend = null
+	_mp_slow_mode = false
+	_mp_orders_submitted = false
+	_mp_deadline_unix = 0.0
 	_show_game_over(winner_id)
 
 
@@ -8193,6 +8279,13 @@ func _process(delta: float) -> void:
 	if not server_mode and game_started:
 		_patrol_overlay.queue_redraw()
 		_blip_overlay.queue_redraw()
+
+	# FUT-28: tick deadline countdown in slow mode
+	if _mp_slow_mode and _mp_orders_submitted and _mp_deadline_unix > 0.0:
+		_mp_deadline_tick -= delta
+		if _mp_deadline_tick <= 0.0:
+			_mp_deadline_tick = 60.0
+			_update_slow_mode_deadline_label()
 
 	if server_mode or _reconnect_countdowns.is_empty():
 		return
@@ -8514,6 +8607,9 @@ func _abort_game_to_setup() -> void:
 	if _network_backend != null:
 		_network_backend.stop()
 		_network_backend = null
+	_mp_slow_mode = false
+	_mp_orders_submitted = false
+	_mp_deadline_unix = 0.0
 	game_started = false
 	game_ended = false
 	# Clear star map nodes so the old galaxy doesn't show behind the setup screen

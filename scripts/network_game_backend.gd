@@ -53,6 +53,10 @@ func end_turn() -> void:
 	_client.send_end_turn()
 
 
+func retract_turn() -> void:
+	_client.send_retract_turn()
+
+
 func get_game_state() -> Dictionary:
 	return _last_state
 
@@ -73,8 +77,8 @@ func _on_combat_reports(reports: Array) -> void:
 	combat_reports_ready.emit(reports)
 
 
-func _on_waiting_for_players(ready: Array, missing: Array) -> void:
-	waiting_for_players.emit(ready, missing)
+func _on_waiting_for_players(ready: Array, missing: Array, slow_mode: bool, deadline_unix: float) -> void:
+	waiting_for_players.emit(ready, missing, slow_mode, deadline_unix)
 
 
 func _on_game_over(winner_id: int) -> void:
