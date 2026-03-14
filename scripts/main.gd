@@ -1914,7 +1914,7 @@ func _show_system_info(system: StarSystem) -> void:
 				var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
 				select_info = "%s - Rebel (+%d/turn, -%d/turn)" % [system.system_name, eff_rate, ShipTypes.REBELLION_PRODUCTION_DECAY]
 			else:
-				select_info = "%s - Neutral" % system.system_name
+				select_info = "%s - Neutral (potential: +%d/turn)" % [system.system_name, system.production_rate]
 		else:
 			select_info = "%s - %s (+%d/turn)" % [system.system_name, players[system.owner_id].player_name, system.production_rate]
 		var memory = system_memory[current_player].get(system.system_id, {})
@@ -3569,7 +3569,7 @@ func _on_system_hover_started(system: StarSystem) -> void:
 				system.system_name, eff_rate, ShipTypes.REBELLION_PRODUCTION_DECAY
 			]
 		else:
-			info_text = "%s - Neutral" % system.system_name
+			info_text = "%s - Neutral (potential: +%d/turn)" % [system.system_name, system.production_rate]
 	else:
 		info_text = "%s - %s (+%d/turn)" % [
 			system.system_name, players[system.owner_id].player_name, system.production_rate
