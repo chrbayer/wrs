@@ -312,7 +312,41 @@ var help_language: String = "de"
 
 const HELP_TEXT_DE: String = """= ZIEL DES SPIELS =
 
-Erobere alle Sternsysteme und vernichte alle feindlichen Flotten. Der letzte Spieler mit Systemen gewinnt.
+Erobere Sternsysteme und vernichte alle feindlichen Flotten. Der letzte Spieler mit Systemen gewinnt.
+
+Siegbedingungen (wählbar im Setup):
+• Conquest — letzter Spieler mit mindestens einem System gewinnt
+• 75% Dominanz — wer 75 % aller Systeme kontrolliert, gewinnt sofort
+• 60% Dominanz — wer 60 % aller Systeme kontrolliert, gewinnt sofort
+
+
+= SPIELER & KI-GEGNER =
+
+Im Setup-Bildschirm kannst du pro Spielerslot zwischen Mensch und KI wählen. KI-Taktiken:
+• Aggressive — greift früh und aggressiv an
+• Balanced — ausgewogene Strategie (Standard)
+• Fortress — baut viele Batterien und Schildlinien, defensiv
+• Economy — priorisiert Produktionsupgrades
+• Expander — expandiert zuerst zu neutralen Systemen
+
+Mehrere menschliche Spieler am selben Gerät: Hotseat-Modus (s.u.).
+
+
+= HOTSEAT-MODUS =
+
+Wenn mehrere Slots auf "Human" gestellt sind und kein Netzwerkspiel läuft, spielen alle Spieler nacheinander am selben Gerät.
+
+• Nach jedem Zug erscheint der Übergabe-Bildschirm ("Player X's Turn")
+• Der nächste Spieler drückt "Continue" — der vorherige sieht nichts mehr
+• Das rote X im Übergabe-Bildschirm bricht das Spiel ab und kehrt zum Hauptmenü zurück
+
+
+= SPEICHERN & LADEN =
+
+• "Save"-Button (Topzeile): Spielstand in einen von mehreren Slots speichern
+• "Load Game" im Hauptmenü: gespeichertes Spiel auswählen und laden
+• Beim Spielabbruch (rotes X) wird gefragt, ob vorher gespeichert werden soll
+• Im Browser (Webversion) ist Speichern/Laden nicht verfügbar (kein lokales Dateisystem)
 
 
 = STERNSYSTEME & PRODUKTION =
@@ -408,25 +442,36 @@ Wenn ein Blip eine feindliche Flotte anzeigt, kannst du eine Abfangflotte entsen
 
 = SCHILDLINIEN =
 
-Zwei Systeme mit jeweils mind. 2 Batterien können eine Schildlinie aktivieren (2 Runden Bauzeit). Max 2 Linien pro System.
+Zwei Systeme (oder Stationen) mit jeweils mind. 2 Batterien können eine Schildlinie aktivieren (2 Runden Bauzeit). Max 2 Linien pro System/Station.
 
 Schildlinien:
-• Verursachen Schaden an durchfliegenden feindlichen Schiffen
-• Können Passage komplett blockieren (abhängig von Batteriestärke)
-• Bomber haben doppelte Blockade-Schwelle (schwerer zu stoppen)
+• Verursachen Attritionsschaden an durchfliegenden feindlichen Schiffen
+• Können Passage komplett blockieren (abhängig von Batteriestärke und Linienabstand)
+• Bomber haben doppelte Blockade-Schwelle (schwerer zu stoppen; halber Attritionsschaden)
+• Benachbarte Systeme der Linie tragen ihre Batterien anteilig zum Schild bei
+
+Schildringe:
+• Bilden drei oder mehr eigene Systeme einen geschlossenen Ring aus Schildlinien, erhalten alle Systeme auf dem Ring einen Produktionsbonus (+12 %)
+• Systeme, die vollständig vom Ring eingeschlossen sind, erhalten einen noch höheren Bonus (+25 %)
 
 
 = RAUMSTATIONEN =
 
-Baue Stationen im freien Raum (Kosten: 24 Ressourcen über 3 Runden). Max 3 pro Spieler.
+Stationen bauen: "Build Station"-Button (Topzeile) aktiviert den Platzierungsmodus. Klicke auf eine freie Stelle der Karte, um den Bau zu starten. Im Platzierungsmodus werden feindliche Scanradien als rote Kreise eingeblendet.
 
-Stationen können:
-• Als Flottenrelais dienen (senden & empfangen)
-• Bis zu 2 Batterien zur Verteidigung bauen
+Materiallieferung: Sende Schiffe an die Station in Bau — sie werden als Baumaterial verbraucht (Gesamtkosten: 24 Schiffs-Äquivalente, 8 pro Runde, 3 Runden). Der Bau kann auch von einer anderen voll ausgebauten Station aus gekettet werden.
+
+Fertige Stationen können:
+• Als Flottenrelais dienen (Flotten senden und empfangen)
+• Bis zu 2 Batterien bauen (ebenfalls per Materiallieferung)
 • Schildlinien mit Systemen oder anderen Stationen bilden
 • Schiffe garnisonieren
 
-Stationen haben begrenzte Sichtbarkeit — ihre Signatur wächst mit garnionierten Schiffen.
+Sichtbarkeit von Stationen — Stationen sind standardmäßig unsichtbar und werden nur erkannt durch:
+• Passiven Scan: eigene Systeme (200 px) und Stationen (250 px) erkennen feindliche Stationen in Reichweite
+• Flottenstan: Flottengröße > 5 Schiffe → Scanradius = (Größe − 5) × 3 px
+• Waffensignatur: jedes garnisionierte Schiff erweitert die Detektionsreichweite um 10 px; Stationen im Bau (ab Fortschritt 1) erzeugen bereits 30 px Bausignatur
+• Eigene Stationen zeigen im Info-Panel ihren aktuellen Signaturradius
 
 
 = REBELLION =
@@ -444,7 +489,11 @@ Je höher die Dominanz, desto gefährlicher die Rebellion:
 
 = FOG OF WAR =
 
-Du siehst nur Systeme und Flotten in Sichtweite deiner eigenen Systeme und Stationen (250 Pixel). Entfernte Systeme zeigen die letzte bekannte Information.
+Du siehst nur Systeme und Flotten in Sichtweite deiner eigenen Systeme und Stationen (250 Pixel).
+
+Gedächtnis: Systeme, die du einmal gesehen hast, verschwinden nicht einfach — sie zeigen den letzten bekannten Zustand (Schiffszahl, Produktionsrate, Besitzer). Diese Information kann veraltet sein.
+
+Im Mehrspieler sind feindliche Truppenzahlen immer verborgen (?). Batterien werden als [?] angezeigt, wenn bekannt ist, dass das System welche hat.
 
 
 = MEHRSPIELER =
@@ -461,9 +510,6 @@ Spiel beitreten: 4-stelligen Code und Namen eingeben → "Join Game".
 Trennung & Wiederverbindung:
 • Bei Verbindungsverlust einfach erneut "Join Game" mit demselben Code — das Token wird lokal gespeichert.
 • Wenn alle Spieler gleichzeitig trennen, friert das Spiel ein (keine KI-Übernahme). Der Server wartet auf Wiederverbindung (Standard: 5 Minuten), dann wird das Spiel gespeichert und beendet.
-
-Nebel des Krieges im Mehrspieler: Feindliche Truppenzahlen sind verborgen (?). Wenn bekannt ist, dass ein System Batterien hat, wird [?] angezeigt.
-
 
 = NEUTRALE STERNSYSTEME =
 
@@ -498,7 +544,41 @@ Das Spiel ist auch im Browser spielbar (wrs.criby.de). Speichern und Laden funkt
 
 const HELP_TEXT_EN: String = """= OBJECTIVE =
 
-Conquer all star systems and destroy all enemy fleets. The last player with systems wins.
+Conquer star systems and destroy all enemy fleets. The last player with systems wins.
+
+Victory conditions (selectable in setup):
+• Conquest — last player with at least one system wins
+• 75% Dominance — first player to control 75% of all systems wins immediately
+• 60% Dominance — first player to control 60% of all systems wins immediately
+
+
+= PLAYERS & AI OPPONENTS =
+
+In the setup screen you can assign each player slot to a human or an AI. AI tactics:
+• Aggressive — attacks early and relentlessly
+• Balanced — well-rounded strategy (default)
+• Fortress — builds many batteries and shield lines, plays defensively
+• Economy — prioritises production upgrades
+• Expander — expands to neutral systems first
+
+Multiple human players on one device: use Hotseat mode (see below).
+
+
+= HOTSEAT MODE =
+
+If multiple slots are set to "Human" and no network game is running, all players take turns on the same device.
+
+• After each turn, the handover screen appears ("Player X's Turn")
+• The next player presses "Continue" — the previous player sees nothing
+• The red X on the handover screen aborts the game and returns to the main menu
+
+
+= SAVE & LOAD =
+
+• "Save" button (top bar): save the game to one of several slots
+• "Load Game" in the main menu: select and load a saved game
+• When aborting (red X), you are asked whether to save first
+• Saving and loading is not available in the browser version (no local file system)
 
 
 = STAR SYSTEMS & PRODUCTION =
@@ -594,25 +674,36 @@ When a blip reveals an enemy fleet, you can dispatch an intercept fleet.
 
 = SHIELD LINES =
 
-Two systems with at least 2 batteries each can activate a shield line (2 turns build time). Max 2 lines per system.
+Two systems (or stations) with at least 2 batteries each can activate a shield line (2 turns build time). Max 2 lines per system/station.
 
 Shield lines:
-• Deal damage to passing enemy ships
-• Can completely block passage (depending on battery strength)
-• Bombers have double blockade threshold (harder to stop)
+• Deal attrition damage to enemy ships flying through
+• Can completely block passage (depends on battery strength and line length)
+• Bombers have double blockade threshold (harder to stop; half attrition damage)
+• Neighbouring systems on the line contribute their batteries to the shield's strength
+
+Shield rings:
+• If three or more of your systems form a closed ring of shield lines, all systems on the ring receive a production bonus (+12%)
+• Systems fully enclosed by the ring receive an even higher bonus (+25%)
 
 
 = SPACE STATIONS =
 
-Build stations in open space (cost: 24 resources over 3 turns). Max 3 per player.
+Building stations: the "Build Station" button (top bar) enters placement mode. Click anywhere on the map to start construction. In placement mode, enemy scan radii are shown as red circles.
 
-Stations can:
-• Serve as fleet relays (send & receive)
-• Build up to 2 batteries for defense
+Material delivery: send ships to the station under construction — they are consumed as building material (total cost: 24 ship-equivalents, 8 per turn over 3 turns). Construction can also be chained from another fully built station.
+
+Finished stations can:
+• Serve as fleet relays (send and receive fleets)
+• Build up to 2 defense batteries (also via material delivery)
 • Form shield lines with systems or other stations
 • Garrison ships
 
-Stations have limited visibility — their signature grows with garrisoned ships.
+Station visibility — stations are invisible by default and are only detected via:
+• Passive scan: your systems (200 px) and stations (250 px) detect enemy stations in range
+• Fleet scan: fleets larger than 5 ships scan — range = (size − 5) × 3 px
+• Weapon signature: each garrisoned ship adds 10 px detection range; stations under construction (from build progress 1) emit a 30 px build signature
+• Your own stations show their current signature range in the info panel
 
 
 = REBELLION =
@@ -630,7 +721,11 @@ The higher the dominance, the more dangerous the rebellion:
 
 = FOG OF WAR =
 
-You can only see systems and fleets within range of your own systems and stations (250 pixels). Distant systems show last known information.
+You can only see systems and fleets within range of your own systems and stations (250 pixels).
+
+Memory: systems you have seen before do not disappear — they show the last known state (ship count, production rate, owner). This information may be out of date.
+
+In multiplayer, enemy ship counts are always hidden (?). Batteries are shown as [?] when it is known that a system has them.
 
 
 = MULTIPLAYER =
@@ -647,9 +742,6 @@ Join game: Enter the 4-letter code and your name → "Join Game".
 Disconnect & reconnect:
 • If you lose your connection, simply click "Join Game" again with the same code — your token is saved locally.
 • If all players disconnect simultaneously, the game freezes (no AI takeover). The server waits for reconnect (default: 5 minutes), then saves and ends the session.
-
-Fog of War in multiplayer: Enemy unit counts are hidden (?). If a system is known to have batteries, [?] is shown.
-
 
 = NEUTRAL STAR SYSTEMS =
 
