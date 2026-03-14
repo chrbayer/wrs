@@ -96,8 +96,6 @@ const TACTIC_NAMES: Dictionary = {
 
 
 func _ready() -> void:
-	# Configure secure checkbox and URL before showing the panel so that
-	# _populate_saved_games_list() (called from _show_panel) uses the correct scheme.
 	var has_cert := false
 	for a in OS.get_cmdline_args():
 		if a.begins_with("--tls-cert"):
@@ -105,7 +103,6 @@ func _ready() -> void:
 			break
 	_opt_btn(secure_checkbox, has_cert)
 	server_ip_input.text = ("wss://" if has_cert else "ws://") + "127.0.0.1:7778"
-	# Bidirectional sync: checkbox ↔ URL scheme prefix
 	secure_checkbox.toggled.connect(_on_secure_toggled)
 	server_ip_input.text_changed.connect(_on_server_ip_changed)
 	public_server_btn.visible = ServerConfig.PUBLIC_SERVER_HOST != ""
@@ -116,7 +113,6 @@ func _ready() -> void:
 	back_btn.pressed.connect(_on_back_pressed)
 	start_game_btn.pressed.connect(_on_start_game_pressed)
 	waiting_back_btn.pressed.connect(_on_waiting_back_pressed)
-	# Game Options (FUT-06)
 	mp_galaxy_s_btn.pressed.connect(func(): _mp_select_galaxy("small"))
 	mp_galaxy_m_btn.pressed.connect(func(): _mp_select_galaxy("medium"))
 	mp_galaxy_l_btn.pressed.connect(func(): _mp_select_galaxy("large"))
@@ -132,17 +128,20 @@ func _ready() -> void:
 	_mp_select_combat("standard")
 	_mp_select_fow(true)
 	_mp_select_victory("conquest")
-
-	# Populate player-count dropdown
 	player_count_option.clear()
 	for n in [2, 3, 4]:
 		player_count_option.add_item("%d Players" % n, n)
-	player_count_option.select(0)  # Default: 2 players
+	player_count_option.select(0)
 	player_count_option.item_selected.connect(func(_i): _rebuild_slot_config_rows(_get_selected_player_count()))
 	_rebuild_slot_config_rows(2)
 
 	if DisplayServer.is_touchscreen_available():
 		_apply_touch_ui_scaling()
+	else:
+		# On non-touch platforms the Scroll node has no minimum height set
+		# (touch builds get it from _resize_lobby_after_scale). Cap it to the
+		# viewport so the Panel is never zero-height on desktop/web.
+		_resize_lobby_after_scale.call_deferred()
 
 
 func _input(event: InputEvent) -> void:

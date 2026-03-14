@@ -7621,7 +7621,14 @@ func _select_victory(mode: String) -> void:
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────
 
 func _on_multiplayer_pressed() -> void:
-	var lobby = load("res://scenes/multiplayer_lobby.tscn").instantiate()
+	var packed = load("res://scenes/multiplayer_lobby.tscn")
+	if packed == null:
+		push_error("WRS: failed to load multiplayer_lobby.tscn")
+		return
+	var lobby = packed.instantiate()
+	if lobby == null:
+		push_error("WRS: failed to instantiate multiplayer lobby")
+		return
 	add_child(lobby)
 	setup_screen.visible = false
 	lobby.game_ready.connect(_on_lobby_game_ready.bind(lobby))
