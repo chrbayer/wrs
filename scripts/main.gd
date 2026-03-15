@@ -6256,9 +6256,11 @@ func save_game(slot_name: String) -> void:
 
 ## Flush Emscripten's virtual FS to IndexedDB so saves survive a page reload.
 ## No-op on all non-Web platforms.
+## Godot 4 web exports sync automatically; the manual call is a best-effort
+## fallback and silently ignored if FS is not exported by the build.
 func _sync_web_fs() -> void:
 	if OS.get_name() == "Web":
-		JavaScriptBridge.eval("Module['FS'].syncfs(false, function(err){ if(err) console.error('FS sync failed:',err); });")
+		JavaScriptBridge.eval("(function(){ var d=Object.getOwnPropertyDescriptor(Module,'FS'); if(d&&d.get) return; var fs=Module['FS']; if(fs&&fs.syncfs) fs.syncfs(false,function(err){if(err)console.error('FS sync failed:',err);}); })();")
 
 
 ## Load and restore a game from user://saves/<slot_name>.json.
