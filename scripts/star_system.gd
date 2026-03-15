@@ -421,8 +421,8 @@ func to_dict() -> Dictionary:
 		"shield_activate_partner_id": shield_activate_partner_id,
 		"is_rebel": is_rebel,
 		"rebel_production_decay": rebel_production_decay,
-		"position_x": global_position.x,
-		"position_y": global_position.y,
+		"position_x": position.x,
+		"position_y": position.y,
 	}
 
 
@@ -447,7 +447,7 @@ func apply_dict(d: Dictionary) -> void:
 
 
 func get_distance_to(other_system: StarSystem) -> float:
-	return global_position.distance_to(other_system.global_position)
+	return position.distance_to(other_system.position)
 
 
 func _on_area_2d_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:

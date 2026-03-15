@@ -67,7 +67,7 @@ static func _build_state(player_id: int, tactic: int,
 				"bomber_count": mem.get("bomber_count", 0),
 				"battery_count": mem.get("battery_count", -1),
 				"has_batteries": mem.get("has_batteries", false),
-				"position": sys.global_position,
+				"position": sys.position,
 				"production_rate": sys.production_rate,
 			})
 
@@ -106,7 +106,7 @@ static func _find_nearest(source_pos: Vector2, candidates: Array) -> Dictionary:
 	var best: Dictionary = {}
 	var best_dist: float = INF
 	for c in candidates:
-		var pos: Vector2 = c["position"] if c is Dictionary else c.global_position
+		var pos: Vector2 = c["position"] if c is Dictionary else c.position
 		var dist: float = source_pos.distance_to(pos)
 		if dist < best_dist:
 			best_dist = dist
@@ -156,7 +156,7 @@ static func _is_frontier(system: StarSystem, state: Dictionary) -> bool:
 			continue
 		if other.owner_id == state["player_id"]:
 			continue
-		if system.global_position.distance_to(other.global_position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+		if system.position.distance_to(other.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
 			return true
 	return false
 
@@ -244,7 +244,7 @@ static func _find_nearest_untargeted(source_pos: Vector2, candidates: Array, sta
 		var sid: int = c["system_id"] if c is Dictionary else c.system_id
 		if _has_fleet_targeting(state, sid):
 			continue
-		var pos: Vector2 = c["position"] if c is Dictionary else c.global_position
+		var pos: Vector2 = c["position"] if c is Dictionary else c.position
 		var dist: float = source_pos.distance_to(pos)
 		if dist < best_dist:
 			best_dist = dist
@@ -260,7 +260,7 @@ static func _find_nearest_untargeted_shield_aware(source_pos: Vector2, candidate
 		var sid: int = c["system_id"] if c is Dictionary else c.system_id
 		if _has_fleet_targeting(state, sid):
 			continue
-		var pos: Vector2 = c["position"] if c is Dictionary else c.global_position
+		var pos: Vector2 = c["position"] if c is Dictionary else c.position
 		var dist: float = source_pos.distance_to(pos)
 		var shield_cost = _ai_path_shield_cost(state, source_pos, pos)
 		var score: float = dist * shield_cost
@@ -290,7 +290,7 @@ static func _execute_early_expansion(state: Dictionary) -> Dictionary:
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
 			continue
-		var target: Dictionary = _find_nearest_untargeted(sys.global_position, neutrals, state)
+		var target: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
 		if not target.is_empty():
 			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
 			if not order.is_empty():
@@ -321,11 +321,11 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 
 		var target: Dictionary = {}
 		if neutrals.size() > 0:
-			target = _find_nearest_untargeted(sys.global_position, neutrals, state)
+			target = _find_nearest_untargeted(sys.position, neutrals, state)
 		if target.is_empty() and enemies.size() > 0 and weakest >= 0:
 			var weak_enemies: Array = enemies.filter(func(e): return e["owner_id"] == weakest)
 			if weak_enemies.size() > 0:
-				target = _find_nearest_untargeted_shield_aware(sys.global_position, weak_enemies, state)
+				target = _find_nearest_untargeted_shield_aware(sys.position, weak_enemies, state)
 		if target.is_empty():
 			continue
 
@@ -372,7 +372,7 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			continue
 		# Neutrals: expand aggressively
 		if neutrals.size() > 0:
-			var target: Dictionary = _find_nearest_untargeted(sys.global_position, neutrals, state)
+			var target: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
 			if not target.is_empty():
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
@@ -384,10 +384,10 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 		for target in enemies:
 			if _has_fleet_targeting(state, target["system_id"]):
 				continue
-			var dist: float = sys.global_position.distance_to(target["position"])
+			var dist: float = sys.position.distance_to(target["position"])
 			if dist > max_dist:
 				continue
-			var shield_cost = _ai_path_shield_cost(state, sys.global_position, target["position"])
+			var shield_cost = _ai_path_shield_cost(state, sys.position, target["position"])
 			if shield_cost > 2.0:
 				continue  # Too costly to cross enemy shields
 			if sys.fighter_count - 10 >= _estimate_strength(target) * 2.5 * shield_cost:
@@ -423,7 +423,7 @@ static func _find_fortress_shield_partner(state: Dictionary) -> Dictionary:
 		for target in candidates:
 			if source.system_id >= target.system_id:
 				continue  # Avoid duplicates
-			var dist = source.global_position.distance_to(target.global_position)
+			var dist = source.position.distance_to(target.position)
 			if dist > UniverseGenerator.MAX_SYSTEM_DISTANCE:
 				continue
 			if _ai_shield_line_exists(state, source.system_id, target.system_id):
@@ -441,7 +441,7 @@ static func _find_fortress_shield_partner(state: Dictionary) -> Dictionary:
 				continue
 			if _count_ai_shield_lines(state, other.system_id) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
 				continue
-			var dist = source.global_position.distance_to(other.global_position)
+			var dist = source.position.distance_to(other.position)
 			if dist > UniverseGenerator.MAX_SYSTEM_DISTANCE:
 				continue
 			if _ai_shield_line_exists(state, source.system_id, other.system_id):
@@ -477,7 +477,7 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 				continue
 			# Neutrals: expand aggressively
 			if neutrals.size() > 0:
-				var near: Dictionary = _find_nearest_untargeted(sys.global_position, neutrals, state)
+				var near: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
 				if not near.is_empty():
 					var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 					if not order.is_empty():
@@ -493,7 +493,7 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 			if sys.fighter_count <= 6:
 				continue
 			if targets.size() > 0:
-				var target: Dictionary = _find_nearest_untargeted(sys.global_position, targets, state)
+				var target: Dictionary = _find_nearest_untargeted(sys.position, targets, state)
 				if not target.is_empty():
 					var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.7, 0.5, 6)
 					if not order.is_empty():
@@ -526,7 +526,7 @@ static func _execute_bomber(state: Dictionary) -> Dictionary:
 			continue
 		# Neutrals: expand aggressively with fighters
 		if neutrals.size() > 0:
-			var near: Dictionary = _find_nearest_untargeted(sys.global_position, neutrals, state)
+			var near: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
 			if not near.is_empty():
 				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
@@ -579,7 +579,7 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 			continue
 		# Neutrals: expand aggressively
 		if neutrals.size() > 0:
-			var near: Dictionary = _find_nearest_untargeted(sys.global_position, neutrals, state)
+			var near: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
 			if not near.is_empty():
 				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
@@ -587,7 +587,7 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 					continue
 		# Enemies: moderate aggression
 		if enemies.size() > 0 and sys.fighter_count > 8:
-			var target: Dictionary = _find_nearest_untargeted(sys.global_position, enemies, state)
+			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
 			if not target.is_empty():
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, 8)
 				if not order.is_empty():
@@ -624,7 +624,7 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 		if sys.fighter_count <= 6 and sys.bomber_count <= 0:
 			continue
 		if targets.size() > 0:
-			var target: Dictionary = _find_nearest_untargeted(sys.global_position, targets, state)
+			var target: Dictionary = _find_nearest_untargeted(sys.position, targets, state)
 			if not target.is_empty():
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.8, 6)
 				if not order.is_empty():
@@ -715,8 +715,8 @@ static func _ai_path_shield_cost(state: Dictionary, source_pos: Vector2, target_
 		var sys_a = state["all_systems"][line["system_a"]]
 		var sys_b = state["all_systems"][line["system_b"]]
 		if Combat.segments_intersect(source_pos, target_pos,
-									 sys_a.global_position, sys_b.global_position):
-			var distance = sys_a.global_position.distance_to(sys_b.global_position)
+									 sys_a.position, sys_b.position):
+			var distance = sys_a.position.distance_to(sys_b.position)
 			var density = Combat.calculate_shield_density(distance)
 			cost += density * 3.0  # Significant penalty per crossing
 	return cost
@@ -747,7 +747,7 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 		for sys in state["owned_systems"]:
 			if sys.fighter_count <= 8:
 				continue
-			var dist = sys.global_position.distance_to(station["position"])
+			var dist = sys.position.distance_to(station["position"])
 			if dist < best_dist:
 				best_dist = dist
 				best_sys = sys
@@ -773,7 +773,7 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 		for sys in state["owned_systems"]:
 			if sys.fighter_count <= 6:
 				continue
-			var dist = sys.global_position.distance_to(station["position"])
+			var dist = sys.position.distance_to(station["position"])
 			if dist < best_dist:
 				best_dist = dist
 				best_sys = sys
@@ -798,7 +798,7 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 		for sys in state["owned_systems"]:
 			if sys.fighter_count <= 8:
 				continue
-			var dist = sys.global_position.distance_to(station["position"])
+			var dist = sys.position.distance_to(station["position"])
 			if dist > UniverseGenerator.MAX_SYSTEM_DISTANCE * 2:
 				continue
 			# Need enough to overcome garrison + batteries
@@ -872,7 +872,7 @@ static func _find_station_build_position(state: Dictionary) -> Vector2:
 	var best_enemy_dist: float = INF
 	for sys in frontier:
 		for enemy in enemies:
-			var dist = sys.global_position.distance_to(enemy["position"])
+			var dist = sys.position.distance_to(enemy["position"])
 			if dist < best_enemy_dist:
 				best_enemy_dist = dist
 				best_frontier = sys
@@ -884,19 +884,19 @@ static func _find_station_build_position(state: Dictionary) -> Vector2:
 	var nearest_enemy_pos = Vector2.ZERO
 	var min_dist = INF
 	for enemy in enemies:
-		var dist = best_frontier.global_position.distance_to(enemy["position"])
+		var dist = best_frontier.position.distance_to(enemy["position"])
 		if dist < min_dist:
 			min_dist = dist
 			nearest_enemy_pos = enemy["position"]
 
 	# Place station partway from frontier toward enemy
-	var direction = (nearest_enemy_pos - best_frontier.global_position).normalized()
+	var direction = (nearest_enemy_pos - best_frontier.position).normalized()
 	var place_dist = UniverseGenerator.MAX_SYSTEM_DISTANCE * 0.8
-	var candidate = best_frontier.global_position + direction * place_dist
+	var candidate = best_frontier.position + direction * place_dist
 
 	# Validate: minimum distance to all systems and stations
 	for sys in all_systems:
-		if candidate.distance_to(sys.global_position) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
+		if candidate.distance_to(sys.position) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
 			return Vector2.ZERO
 	for station in all_stations:
 		if candidate.distance_to(station["position"]) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
@@ -905,7 +905,7 @@ static func _find_station_build_position(state: Dictionary) -> Vector2:
 	# Validate: within range of own system or operative station
 	var in_range = false
 	for sys in state["owned_systems"]:
-		if candidate.distance_to(sys.global_position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+		if candidate.distance_to(sys.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
 			in_range = true
 			break
 	if not in_range:

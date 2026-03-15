@@ -60,7 +60,7 @@ static func on_patrol_pressed(main: Node) -> void:
 	main.patrol_source_system = main.selected_system
 	main.patrol_mode = true
 	main.action_panel.visible = false
-	main.patrol_waypoint_preview = main.patrol_source_system.global_position
+	main.patrol_waypoint_preview = main.patrol_source_system.position
 	main.system_info_label.text = "Click to set patrol waypoint — Right-click or Escape to cancel"
 	main.queue_redraw()
 
@@ -140,7 +140,7 @@ static func update_patrol_count_label(main: Node) -> void:
 
 	# Distance label: turns from home to waypoint
 	if main.patrol_source_system:
-		var dist: float = main.patrol_source_system.global_position.distance_to(main.patrol_waypoint_preview)
+		var dist: float = main.patrol_source_system.position.distance_to(main.patrol_waypoint_preview)
 		var turns: int = Fleet.calculate_travel_time(dist, f, b)
 		main.patrol_dist_label.text = "Waypoint: %d turns away" % turns
 	else:
@@ -176,7 +176,7 @@ static func on_patrol_confirm_pressed(main: Node) -> void:
 	sys.bomber_count -= bombers
 
 	# Create patrol fleet
-	var home_pos: Vector2 = sys.global_position
+	var home_pos: Vector2 = sys.position
 	var dist: float = home_pos.distance_to(main.patrol_waypoint_preview)
 	var fleet := Fleet.new(main.current_player, fighters, sys.system_id, -1,
 						   main.current_turn, dist, bombers)
@@ -210,7 +210,7 @@ static func on_intercept_pressed(main: Node) -> void:
 	main.intercept_source_system = main.selected_system
 	main.intercept_mode = true
 	main.action_panel.visible = false
-	main.intercept_point_preview = main.intercept_source_system.global_position
+	main.intercept_point_preview = main.intercept_source_system.position
 	main.system_info_label.text = "Click to set intercept point — Right-click or Escape to cancel"
 	main.queue_redraw()
 
@@ -267,7 +267,7 @@ static func update_intercept_count_label(main: Node) -> void:
 	else:
 		main.intercept_count_label.text = "%d fighters" % f
 	if main.intercept_source_system:
-		var dist: float = main.intercept_source_system.global_position.distance_to(main.intercept_point_preview)
+		var dist: float = main.intercept_source_system.position.distance_to(main.intercept_point_preview)
 		var turns: int = Fleet.calculate_travel_time(dist, f if f > 0 else 1, b)
 		main.intercept_dist_label.text = "Intercept point: %d turns away (turn %d)" % [turns, main.current_turn + turns]
 	else:
@@ -296,7 +296,7 @@ static func on_intercept_confirm_pressed(main: Node) -> void:
 	sys.fighter_count -= fighters
 	sys.bomber_count  -= bombers
 
-	var dist: float = sys.global_position.distance_to(main.intercept_point_preview)
+	var dist: float = sys.position.distance_to(main.intercept_point_preview)
 	var fleet := Fleet.new(main.current_player, fighters, sys.system_id, -1,
 						   main.current_turn, dist, bombers)
 	fleet.is_intercept    = true
@@ -337,7 +337,7 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		var home_sys: StarSystem = main._find_system_node(home_id)
 		if home_sys == null:
 			continue
-		var home_pos: Vector2 = home_sys.global_position
+		var home_pos: Vector2 = home_sys.position
 		var wp: Vector2 = fleet.waypoint
 		var pcolor: Color = main.players[fleet.owner_id].color
 		var is_hovered: bool = (main.hovered_patrol_fleet == fleet)
@@ -436,7 +436,7 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 
 	# Draw intercept placement preview
 	if (main.intercept_mode or main.intercept_panel.visible) and main.intercept_source_system:
-		var src: Vector2 = main.intercept_source_system.global_position
+		var src: Vector2 = main.intercept_source_system.position
 		var dst: Vector2 = main.intercept_point_preview
 		var pcolor: Color = main.players[main.current_player].color
 		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
@@ -447,7 +447,7 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 
 	# Draw placement preview line + scan circle
 	if (main.patrol_mode or main.patrol_panel.visible) and main.patrol_source_system:
-		var src: Vector2 = main.patrol_source_system.global_position
+		var src: Vector2 = main.patrol_source_system.position
 		var dst: Vector2 = main.patrol_waypoint_preview
 		var pcolor: Color = main.players[main.current_player].color
 		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)

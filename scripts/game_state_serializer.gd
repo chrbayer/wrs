@@ -41,7 +41,7 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 	var scan_sources: Array = []
 	for sys in game.systems:
 		if sys.owner_id == player_id:
-			scan_sources.append({"pos": sys.global_position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
+			scan_sources.append({"pos": sys.position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in game.stations:
 		if station["owner_id"] == player_id and station["operative"]:
 			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
@@ -76,12 +76,12 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 			visible_ids[sys.system_id] = true
 			continue
 		for src in scan_sources:
-			if sys.global_position.distance_to(src["pos"]) <= src["radius"]:
+			if sys.position.distance_to(src["pos"]) <= src["radius"]:
 				visible_ids[sys.system_id] = true
 				break
 		if not visible_ids.has(sys.system_id):
 			for corridor in patrol_corridors:
-				if game._point_to_segment_distance(sys.global_position, corridor["start"], corridor["end"]) <= corridor["radius"]:
+				if game._point_to_segment_distance(sys.position, corridor["start"], corridor["end"]) <= corridor["radius"]:
 					visible_ids[sys.system_id] = true
 					break
 

@@ -392,11 +392,11 @@ func _draw() -> void:
 			Rect2(tex_offset, enemy_scan_texture.get_size() * tex_zoom), false)
 
 	if show_fleet_arrow and (_get_send_source_pos() != Vector2.ZERO) and (_get_send_target_pos() != Vector2.ZERO):
-		var start_pos = _get_send_source_pos()
-		var end_pos = _get_send_target_pos()
+		var start_pos = _world_to_screen(_get_send_source_pos())
+		var end_pos   = _world_to_screen(_get_send_target_pos())
 
-		# Calculate travel time for color based on current slider values
-		var distance = start_pos.distance_to(end_pos)
+		# Calculate travel time using world-space distance (not screen-space)
+		var distance = _get_send_source_pos().distance_to(_get_send_target_pos())
 		var fighters = int(fighter_slider.value) if fighter_slider else 0
 		var bombers = int(bomber_slider.value) if bomber_slider else 0
 		var travel_turns = Fleet.calculate_travel_time(distance, fighters, bombers)
@@ -408,12 +408,12 @@ func _draw() -> void:
 
 		# Calculate direction and shorten arrow to not overlap with stars/stations
 		var direction = (end_pos - start_pos).normalized()
-		var source_radius: float = STATION_DIAMOND_SIZE + 5
+		var source_radius: float = (STATION_DIAMOND_SIZE + 5) * _map_zoom
 		if send_source_system:
-			source_radius = send_source_system._get_radius() + 10
-		var target_radius: float = STATION_DIAMOND_SIZE + 5
+			source_radius = (send_source_system._get_radius() + 10) * _map_zoom
+		var target_radius: float = (STATION_DIAMOND_SIZE + 5) * _map_zoom
 		if send_target_system:
-			target_radius = send_target_system._get_radius() + 10
+			target_radius = (send_target_system._get_radius() + 10) * _map_zoom
 
 		var arrow_start = start_pos + direction * source_radius
 		var arrow_end = end_pos - direction * target_radius
@@ -879,14 +879,14 @@ func _update_fog_of_war() -> void:
 					var trail_tgt: Vector2
 					if fleet.is_patrol:
 						if fleet.outbound:
-							trail_src = _get_entity_position(fleet.source_system_id)
+							trail_src = _get_entity_world_pos(fleet.source_system_id)
 							trail_tgt = fleet.waypoint
 						else:
 							trail_src = fleet.waypoint
-							trail_tgt = _get_entity_position(fleet.target_system_id)
+							trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 					else:
-						trail_src = _get_entity_position(fleet.source_system_id)
-						trail_tgt = _get_entity_position(fleet.target_system_id)
+						trail_src = _get_entity_world_pos(fleet.source_system_id)
+						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
 					_fleet_blip_memory["dim_" + key] = {
 						"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
@@ -909,7 +909,7 @@ func _update_fog_of_war() -> void:
 	# patrol fleets use their actual sensor radius (SENSOR_BASE_PATROL + ships * PER_SHIP).
 	var scan_sources: Array = []
 	for sys in owned_systems:
-		scan_sources.append({"pos": sys.global_position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
+		scan_sources.append({"pos": sys.position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in stations:
 		if station["owner_id"] == current_player and station["operative"]:
 			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
@@ -919,7 +919,7 @@ func _update_fog_of_war() -> void:
 	for fleet in fleets_in_transit:
 		if fleet.is_patrol and fleet.owner_id == current_player:
 			var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
-			var home_pos := _get_entity_position(home_id)
+			var home_pos := _get_entity_world_pos(home_id)
 			if home_pos == Vector2.ZERO:
 				continue
 			var total_p: int = fleet.fighter_count + fleet.bomber_count
@@ -948,13 +948,13 @@ func _update_fog_of_war() -> void:
 		else:
 			# Check point scan sources (owned stars + stations)
 			for src in scan_sources:
-				if system.global_position.distance_to(src["pos"]) <= src["radius"]:
+				if system.position.distance_to(src["pos"]) <= src["radius"]:
 					system_visible = true
 					break
 			# Check patrol corridors (full path sweep)
 			if not system_visible:
 				for corridor in patrol_corridors:
-					if _point_to_segment_distance(system.global_position, corridor["start"], corridor["end"]) <= corridor["radius"]:
+					if _point_to_segment_distance(system.position, corridor["start"], corridor["end"]) <= corridor["radius"]:
 						system_visible = true
 						break
 
@@ -1032,14 +1032,14 @@ func _update_fog_of_war() -> void:
 				var trail_tgt: Vector2
 				if fleet.is_patrol:
 					if fleet.outbound:
-						trail_src = _get_entity_position(fleet.source_system_id)
+						trail_src = _get_entity_world_pos(fleet.source_system_id)
 						trail_tgt = fleet.waypoint
 					else:
 						trail_src = fleet.waypoint
-						trail_tgt = _get_entity_position(fleet.target_system_id)
+						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 				else:
-					trail_src = _get_entity_position(fleet.source_system_id)
-					trail_tgt = _get_entity_position(fleet.target_system_id)
+					trail_src = _get_entity_world_pos(fleet.source_system_id)
+					trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
 				_fleet_blip_memory["dim_" + _fleet_key(fleet)] = {
 					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
@@ -1057,7 +1057,7 @@ func update_system_memory_for_player(player_id: int) -> void:
 	var scan_sources: Array = []
 	for sys in systems:
 		if sys.owner_id == player_id:
-			scan_sources.append({"pos": sys.global_position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
+			scan_sources.append({"pos": sys.position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in stations:
 		if station["owner_id"] == player_id and station["operative"]:
 			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
@@ -1065,7 +1065,7 @@ func update_system_memory_for_player(player_id: int) -> void:
 	for fleet in fleets_in_transit:
 		if fleet.is_patrol and fleet.owner_id == player_id:
 			var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
-			var home_pos := _get_entity_position(home_id)
+			var home_pos := _get_entity_world_pos(home_id)
 			if home_pos == Vector2.ZERO:
 				continue
 			var total_p: int = fleet.fighter_count + fleet.bomber_count
@@ -1088,12 +1088,12 @@ func update_system_memory_for_player(player_id: int) -> void:
 		var visible = system.owner_id == player_id
 		if not visible:
 			for src in scan_sources:
-				if system.global_position.distance_to(src["pos"]) <= src["radius"]:
+				if system.position.distance_to(src["pos"]) <= src["radius"]:
 					visible = true
 					break
 			if not visible:
 				for corridor in patrol_corridors_m:
-					if _point_to_segment_distance(system.global_position, corridor["start"], corridor["end"]) <= corridor["radius"]:
+					if _point_to_segment_distance(system.position, corridor["start"], corridor["end"]) <= corridor["radius"]:
 						visible = true
 						break
 		if visible:
@@ -1130,7 +1130,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 	for sys in systems:
 		if sys.owner_id == player_id:
 			sources.append({
-				"pos": sys.global_position,
+				"pos": sys.position,
 				"base": ShipTypes.SENSOR_BASE_STAR,
 				"per_ship": ShipTypes.SENSOR_PER_SHIP_STAR,
 				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STAR,
@@ -1185,14 +1185,14 @@ func update_blip_memory_for_player(player_id: int) -> void:
 				var trail_tgt: Vector2
 				if fleet.is_patrol:
 					if fleet.outbound:
-						trail_src = _get_entity_position(fleet.source_system_id)
+						trail_src = _get_entity_world_pos(fleet.source_system_id)
 						trail_tgt = fleet.waypoint
 					else:
 						trail_src = fleet.waypoint
-						trail_tgt = _get_entity_position(fleet.target_system_id)
+						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 				else:
-					trail_src = _get_entity_position(fleet.source_system_id)
-					trail_tgt = _get_entity_position(fleet.target_system_id)
+					trail_src = _get_entity_world_pos(fleet.source_system_id)
+					trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
 				_mp_blip_memory[player_id]["dim_" + _fleet_key(fleet)] = {
 					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
@@ -1300,19 +1300,19 @@ func _update_shield_line_memory(owned_systems: Array[StarSystem]) -> void:
 	# Build set of currently visible shield lines
 	var visible_lines: Array = []
 	for line in shield_lines:
-		var pos_a = _get_entity_position(line["system_a"])
-		var pos_b = _get_entity_position(line["system_b"])
+		var pos_a = _get_entity_world_pos(line["system_a"])
+		var pos_b = _get_entity_world_pos(line["system_b"])
 		# Visible if at least one endpoint is visible to current player
 		var a_visible = _get_entity_owner(line["system_a"]) == current_player
 		var b_visible = _get_entity_owner(line["system_b"]) == current_player
 		if not a_visible:
 			for owned in owned_systems:
-				if pos_a.distance_to(owned.global_position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+				if pos_a.distance_to(owned.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
 					a_visible = true
 					break
 		if not b_visible:
 			for owned in owned_systems:
-				if pos_b.distance_to(owned.global_position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+				if pos_b.distance_to(owned.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
 					b_visible = true
 					break
 		if a_visible or b_visible:
@@ -2106,7 +2106,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if intercept_mode and event is InputEventMouseMotion:
 		intercept_point_preview = _map_to_world(get_viewport().get_mouse_position())
 		if intercept_source_system:
-			var dist := intercept_source_system.global_position.distance_to(intercept_point_preview)
+			var dist := intercept_source_system.position.distance_to(intercept_point_preview)
 			var f := intercept_source_system.fighter_count
 			var b := intercept_source_system.bomber_count if f == 0 else 0
 			if f == 0 and b == 0:
@@ -2119,7 +2119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if patrol_mode and event is InputEventMouseMotion:
 		patrol_waypoint_preview = _map_to_world(get_viewport().get_mouse_position())
 		if patrol_source_system:
-			var dist := patrol_source_system.global_position.distance_to(patrol_waypoint_preview)
+			var dist := patrol_source_system.position.distance_to(patrol_waypoint_preview)
 			var sys := patrol_source_system
 			var f := sys.fighter_count
 			var b := sys.bomber_count if f == 0 else 0
@@ -2143,7 +2143,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					ships += " + %d B" % hit.bomber_count
 				var mode := "continuous" if hit.cyclic else "finishing route"
 				var hint := " — double-click to order return" if hit.cyclic else ""
-				var home_pos_h := _get_entity_position(hit.source_system_id if hit.outbound else hit.target_system_id)
+				var home_pos_h := _get_entity_world_pos(hit.source_system_id if hit.outbound else hit.target_system_id)
 				var turns_home_h := hit.get_turns_remaining(current_turn)
 				if hit.outbound and home_pos_h != Vector2.ZERO:
 					var dist_wp_home_h := hit.waypoint.distance_to(home_pos_h)
@@ -2402,7 +2402,7 @@ func _on_touch_drag_delta(delta: Vector2) -> void:
 	if patrol_mode and patrol_source_system:
 		# Update waypoint preview by converting the delta to world-space movement
 		patrol_waypoint_preview += delta / _map_zoom
-		var dist := patrol_source_system.global_position.distance_to(patrol_waypoint_preview)
+		var dist := patrol_source_system.position.distance_to(patrol_waypoint_preview)
 		var sys := patrol_source_system
 		var f := maxi(sys.fighter_count, 1)
 		var turns := Fleet.calculate_travel_time(dist, f, sys.bomber_count if f == sys.fighter_count else 0)
@@ -2411,7 +2411,7 @@ func _on_touch_drag_delta(delta: Vector2) -> void:
 		return
 	if intercept_mode and intercept_source_system:
 		intercept_point_preview += delta / _map_zoom
-		var dist := intercept_source_system.global_position.distance_to(intercept_point_preview)
+		var dist := intercept_source_system.position.distance_to(intercept_point_preview)
 		var f := maxi(intercept_source_system.fighter_count, 1)
 		var turns := Fleet.calculate_travel_time(dist, f, 0)
 		system_info_label.text = "Click to set intercept point — arrives in %d turns — Right-click or Escape to cancel" % turns
@@ -3134,8 +3134,8 @@ func _get_shield_crossings(source_pos: Vector2, target_pos: Vector2,
 	for line in shield_lines:
 		if line["owner_id"] == fleet_owner:
 			continue  # Own shield lines don't affect own fleets
-		var pos_a = _get_entity_position(line["system_a"])
-		var pos_b = _get_entity_position(line["system_b"])
+		var pos_a = _get_entity_world_pos(line["system_a"])
+		var pos_b = _get_entity_world_pos(line["system_b"])
 		if pos_a == Vector2.ZERO or pos_b == Vector2.ZERO:
 			continue
 		if Combat.segments_intersect(source_pos, target_pos, pos_a, pos_b):
@@ -3474,8 +3474,8 @@ func _execute_ai_turn() -> void:
 			continue
 
 		var target_id = order["target_id"]
-		var target_pos = _get_entity_position(target_id)
-		var distance = source.global_position.distance_to(target_pos)
+		var target_pos = _get_entity_world_pos(target_id)
+		var distance = source.position.distance_to(target_pos)
 		var fleet = Fleet.new(
 			current_player,
 			fighters,
@@ -4113,8 +4113,8 @@ func _process_turn_end() -> void:
 		# fleets still lingering in fleets_in_transit before the resolution loop runs).
 		if fleet.arrival_turn != current_turn + 1:
 			continue
-		var src_pos := _get_entity_position(fleet.source_system_id)
-		var tgt_pos := _get_entity_position(fleet.target_system_id)
+		var src_pos := _get_entity_world_pos(fleet.source_system_id)
+		var tgt_pos := _get_entity_world_pos(fleet.target_system_id)
 		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
 			continue
 		var key := _fleet_key(fleet)
@@ -4380,7 +4380,7 @@ func _requeue_patrol_fleet(fleet: Fleet) -> void:
 	if fleet.outbound:
 		# Arriving at waypoint -> start inbound leg
 		var home_id := fleet.source_system_id
-		home_pos = _get_entity_position(home_id)
+		home_pos = _get_entity_world_pos(home_id)
 		dist = fleet.waypoint.distance_to(home_pos) if home_pos != Vector2.ZERO else 1.0
 		fleet.source_system_id = -1
 		fleet.target_system_id = home_id
@@ -4388,7 +4388,7 @@ func _requeue_patrol_fleet(fleet: Fleet) -> void:
 	else:
 		# Arriving at home -> start outbound leg
 		var home_id := fleet.target_system_id
-		home_pos = _get_entity_position(home_id)
+		home_pos = _get_entity_world_pos(home_id)
 		dist = home_pos.distance_to(fleet.waypoint) if home_pos != Vector2.ZERO else 1.0
 		fleet.source_system_id = home_id
 		fleet.target_system_id = -1
@@ -4408,17 +4408,17 @@ func _get_fleet_pos_at_turn(fleet: Fleet, at_turn: int) -> Vector2:
 	var tgt_pos: Vector2
 	if fleet.is_patrol:
 		if fleet.outbound:
-			src_pos = _get_entity_position(fleet.source_system_id)
+			src_pos = _get_entity_world_pos(fleet.source_system_id)
 			tgt_pos = fleet.waypoint
 		else:
 			src_pos = fleet.waypoint
-			tgt_pos = _get_entity_position(fleet.target_system_id)
+			tgt_pos = _get_entity_world_pos(fleet.target_system_id)
 	elif fleet.is_intercept:
-		src_pos = _get_entity_position(fleet.source_system_id)
+		src_pos = _get_entity_world_pos(fleet.source_system_id)
 		tgt_pos = fleet.intercept_point
 	else:
-		src_pos = _get_entity_position(fleet.source_system_id)
-		tgt_pos = _get_entity_position(fleet.target_system_id)
+		src_pos = _get_entity_world_pos(fleet.source_system_id)
+		tgt_pos = _get_entity_world_pos(fleet.target_system_id)
 	if src_pos == Vector2.ZERO:
 		return Vector2.ZERO
 	var total := float(fleet.arrival_turn - fleet.departure_turn)
@@ -4531,15 +4531,15 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 ## Apply shield attrition to a fleet that is about to arrive.
 ## Checks all enemy shield lines the fleet's path crosses.
 func _apply_shield_attrition(fleet: Fleet) -> void:
-	var source_pos = _get_entity_position(fleet.source_system_id)
-	var target_pos = _get_entity_position(fleet.target_system_id)
+	var source_pos = _get_entity_world_pos(fleet.source_system_id)
+	var target_pos = _get_entity_world_pos(fleet.target_system_id)
 
 	for line in shield_lines:
 		if line["owner_id"] == fleet.owner_id:
 			continue  # Own shields don't affect own fleets
 
-		var pos_a = _get_entity_position(line["system_a"])
-		var pos_b = _get_entity_position(line["system_b"])
+		var pos_a = _get_entity_world_pos(line["system_a"])
+		var pos_b = _get_entity_world_pos(line["system_b"])
 		if pos_a == Vector2.ZERO or pos_b == Vector2.ZERO:
 			continue
 
@@ -5043,8 +5043,8 @@ func _get_effective_battery_count(system: StarSystem) -> int:
 		elif line["system_b"] == system.system_id and line["owner_id"] == system.owner_id:
 			neighbor_id = line["system_a"]
 		if neighbor_id >= 0 and _get_entity_owner(neighbor_id) == system.owner_id:
-			var neighbor_pos = _get_entity_position(neighbor_id)
-			var dist = system.global_position.distance_to(neighbor_pos)
+			var neighbor_pos = _get_entity_world_pos(neighbor_id)
+			var dist = system.position.distance_to(neighbor_pos)
 			var density = Combat.calculate_shield_density(dist)
 			support += _get_entity_battery_count(neighbor_id) * density * ShipTypes.SHIELD_BATTERY_SUPPORT_FACTOR
 	return base + int(support)
@@ -5105,6 +5105,18 @@ func _get_entity_position(entity_id: int) -> Vector2:
 		return Vector2.ZERO
 	var sys = _find_system_node(entity_id)
 	return sys.global_position if sys else Vector2.ZERO
+
+## World-space position of any entity (system or station).
+## Use this for game-logic and MapContainer-child drawing (BlipOverlay etc.)
+## rather than _get_entity_position(), which returns screen-space for systems.
+func _get_entity_world_pos(entity_id: int) -> Vector2:
+	if entity_id >= STATION_ID_OFFSET:
+		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+		if idx >= 0:
+			return stations[idx]["position"]
+		return Vector2.ZERO
+	var sys = _find_system_node(entity_id)
+	return sys.position if sys else Vector2.ZERO
 
 ## Get owner for any entity by ID
 func _get_entity_owner(entity_id: int) -> int:
@@ -5428,8 +5440,8 @@ func _execute_standing_orders(player_id: int) -> void:
 		if send_f + send_b <= 0:
 			continue
 
-		var source_pos: Vector2 = _get_entity_position(source_id)
-		var target_pos: Vector2 = _get_entity_position(target_id)
+		var source_pos: Vector2 = _get_entity_world_pos(source_id)
+		var target_pos: Vector2 = _get_entity_world_pos(target_id)
 		if source_pos == Vector2.ZERO or target_pos == Vector2.ZERO:
 			continue
 		var crossings = _get_shield_crossings(source_pos, target_pos, player_id, send_f, send_b)
@@ -5493,8 +5505,8 @@ func _draw_standing_order_arrows() -> void:
 		return
 	for i in range(standing_orders[current_player].size()):
 		var order = standing_orders[current_player][i]
-		var source_pos: Vector2 = _get_entity_position(order["source_id"])
-		var target_pos: Vector2 = _get_entity_position(order["target_id"])
+		var source_pos: Vector2 = _get_entity_world_pos(order["source_id"])
+		var target_pos: Vector2 = _get_entity_world_pos(order["target_id"])
 		if source_pos == Vector2.ZERO or target_pos == Vector2.ZERO:
 			continue
 		var total_dist = source_pos.distance_to(target_pos)
@@ -5610,21 +5622,21 @@ func _get_fleet_segment(fleet: Fleet) -> Dictionary:
 	var tgt_pos: Vector2
 	if fleet.is_patrol:
 		if fleet.outbound:
-			src_pos = _get_entity_position(fleet.source_system_id)
+			src_pos = _get_entity_world_pos(fleet.source_system_id)
 			tgt_pos = fleet.waypoint
 		else:
 			src_pos = fleet.waypoint
-			tgt_pos = _get_entity_position(fleet.target_system_id)
+			tgt_pos = _get_entity_world_pos(fleet.target_system_id)
 		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
 			return {}
 	elif fleet.is_intercept:
-		src_pos = _get_entity_position(fleet.source_system_id)
+		src_pos = _get_entity_world_pos(fleet.source_system_id)
 		tgt_pos = fleet.intercept_point
 		if src_pos == Vector2.ZERO:
 			return {}
 	else:
-		src_pos = _get_entity_position(fleet.source_system_id)
-		tgt_pos = _get_entity_position(fleet.target_system_id)
+		src_pos = _get_entity_world_pos(fleet.source_system_id)
+		tgt_pos = _get_entity_world_pos(fleet.target_system_id)
 		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
 			return {}
 	var total := float(fleet.arrival_turn - fleet.departure_turn)
@@ -5639,7 +5651,7 @@ func _get_sensor_sources() -> Array:
 	for sys in systems:
 		if sys.owner_id == current_player:
 			sources.append({
-				"pos": sys.global_position,
+				"pos": sys.position,
 				"base": ShipTypes.SENSOR_BASE_STAR,
 				"per_ship": ShipTypes.SENSOR_PER_SHIP_STAR,
 				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STAR,
@@ -5953,17 +5965,17 @@ func _apply_network_state(state: Dictionary) -> void:
 					var trail_tgt: Vector2
 					if fleet.is_patrol:
 						if fleet.outbound:
-							trail_src = _get_entity_position(fleet.source_system_id)
+							trail_src = _get_entity_world_pos(fleet.source_system_id)
 							trail_tgt = fleet.waypoint
 						else:
 							trail_src = fleet.waypoint
-							trail_tgt = _get_entity_position(fleet.target_system_id)
+							trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 					elif fleet.is_intercept:
-						trail_src = _get_entity_position(fleet.source_system_id)
+						trail_src = _get_entity_world_pos(fleet.source_system_id)
 						trail_tgt = fleet.intercept_point
 					else:
-						trail_src = _get_entity_position(fleet.source_system_id)
-						trail_tgt = _get_entity_position(fleet.target_system_id)
+						trail_src = _get_entity_world_pos(fleet.source_system_id)
+						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
 					var dim_pos := trail_src.lerp(trail_tgt, p_prev)
 					_fleet_blip_memory["dim_" + key] = {

@@ -45,7 +45,7 @@ static func is_station_visible_to(main: Node, station: Dictionary, player_id: in
 		for sys in main.systems:
 			if sys.owner_id == player_id:
 				var detect_range = ShipTypes.STATION_PASSIVE_SCAN_RANGE + signature
-				if station["position"].distance_to(sys.global_position) <= detect_range:
+				if station["position"].distance_to(sys.position) <= detect_range:
 					return true
 		for other in main.stations:
 			if other["owner_id"] == player_id and other["id"] != station["id"]:
@@ -76,7 +76,7 @@ static func is_station_in_scan_range(main: Node, station: Dictionary, player_id:
 	# Check distance to any owned system (reduced scan range)
 	for system in main.systems:
 		if system.owner_id == player_id:
-			if station_pos.distance_to(system.global_position) <= ShipTypes.STATION_PASSIVE_SCAN_RANGE:
+			if station_pos.distance_to(system.position) <= ShipTypes.STATION_PASSIVE_SCAN_RANGE:
 				return true
 	# Check distance to any owned station (operative = full range, partial build = half range)
 	for other in main.stations:
@@ -95,7 +95,7 @@ static func is_station_in_scan_range(main: Node, station: Dictionary, player_id:
 static func is_valid_station_placement(main: Node, pos: Vector2) -> bool:
 	# Check minimum distance to all systems
 	for system in main.systems:
-		if pos.distance_to(system.global_position) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
+		if pos.distance_to(system.position) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
 			return false
 	# Check minimum distance to all stations
 	for station in main.stations:
@@ -105,7 +105,7 @@ static func is_valid_station_placement(main: Node, pos: Vector2) -> bool:
 	var in_visible = false
 	for system in main.systems:
 		if system.owner_id == main.current_player:
-			if pos.distance_to(system.global_position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+			if pos.distance_to(system.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
 				in_visible = true
 				break
 	if not in_visible:
@@ -233,7 +233,7 @@ static func on_station_hover_started(main: Node, station_id: int) -> void:
 	if main.selected_system or main.selected_station_idx >= 0:
 		var source_pos: Vector2
 		if main.selected_system:
-			source_pos = main.selected_system.global_position
+			source_pos = main.selected_system.position
 		else:
 			source_pos = main.stations[main.selected_station_idx]["position"]
 		var distance = source_pos.distance_to(station["position"])
@@ -536,7 +536,7 @@ static func try_activate_shield_mixed_system_to_station(main: Node, source: Star
 	if station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
 		main.system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
 		return
-	var distance = source.global_position.distance_to(station["position"])
+	var distance = source.position.distance_to(station["position"])
 	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
 		main.system_info_label.text = "Too far apart"
 		return
@@ -595,7 +595,7 @@ static func try_activate_shield_mixed_station_to_system(main: Node, source_stati
 	if target.battery_count < ShipTypes.SHIELD_MIN_BATTERIES:
 		main.system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
 		return
-	var distance = station["position"].distance_to(target.global_position)
+	var distance = station["position"].distance_to(target.position)
 	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
 		main.system_info_label.text = "Too far apart"
 		return
@@ -782,7 +782,7 @@ static func start_send_fleet_from_station(main: Node, src_idx: int, target: Star
 ## Get the current send source position (system or station)
 static func get_send_source_pos(main: Node) -> Vector2:
 	if main.send_source_system:
-		return main.send_source_system.global_position
+		return main.send_source_system.position
 	if main.send_source_station_idx >= 0:
 		return main.stations[main.send_source_station_idx]["position"]
 	return Vector2.ZERO
@@ -791,7 +791,7 @@ static func get_send_source_pos(main: Node) -> Vector2:
 ## Get the current send target position (system or station)
 static func get_send_target_pos(main: Node) -> Vector2:
 	if main.send_target_system:
-		return main.send_target_system.global_position
+		return main.send_target_system.position
 	if main.send_target_station_idx >= 0:
 		return main.stations[main.send_target_station_idx]["position"]
 	return Vector2.ZERO
@@ -1243,7 +1243,7 @@ static func perform_passive_scan(main: Node, player_id: int) -> void:
 			for sys in main.systems:
 				if sys.owner_id == player_id:
 					var detect_range = ShipTypes.STATION_PASSIVE_SCAN_RANGE + signature
-					if station["position"].distance_to(sys.global_position) <= detect_range:
+					if station["position"].distance_to(sys.position) <= detect_range:
 						discovered = true
 						break
 			if not discovered:
