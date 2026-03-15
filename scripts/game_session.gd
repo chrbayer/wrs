@@ -10,6 +10,7 @@ const DEBUG_SESSION = false  # Set true for verbose multiplayer debug output
 
 ## Emitted when the abandon timer expires. ServerMain listens and frees the session.
 signal session_abandoned()
+signal lobby_timed_out()
 
 enum SessionState { LOBBY, IN_PROGRESS, FINISHED }
 
@@ -152,6 +153,7 @@ func _process(delta: float) -> void:
 		if _lobby_timer <= 0.0:
 			_lobby_timer = -1.0
 			print("GameSession %s: public lobby timeout expired, closing" % game_code)
+			lobby_timed_out.emit()
 			session_abandoned.emit()
 			return
 

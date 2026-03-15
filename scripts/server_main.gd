@@ -234,6 +234,14 @@ func _on_session_abandoned(code: String) -> void:
 	print("Server: session %s abandoned and removed" % code)
 
 
+func _on_lobby_timed_out(code: String) -> void:
+	# Notify all peers waiting in this lobby so they can return to the menu.
+	for peer_id in _peer_map:
+		if _peer_map[peer_id]["game_code"] == code:
+			send_to_peer(peer_id, {"type": "lobby_closed", "reason": "timeout"})
+	print("Server: notified lobby %s peers of timeout" % code)
+
+
 func _on_peer_disconnected(peer_id: int) -> void:
 	_peer_ips.erase(peer_id)
 	print("Server: peer %d disconnected" % peer_id)
@@ -309,6 +317,7 @@ func _handle_create_game(peer_id: int, data: Dictionary) -> void:
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))
+	session.lobby_timed_out.connect(_on_lobby_timed_out.bind(code))
 
 	var token = session.add_player(peer_id, player_name, false, settings)
 	_peer_map[peer_id] = {"game_code": code, "player_id": 0, "token": token}
@@ -397,6 +406,7 @@ func _handle_load_game(peer_id: int, data: Dictionary) -> void:
 	add_child(session)
 	_sessions[code] = session
 	session.session_abandoned.connect(_on_session_abandoned.bind(code))
+	session.lobby_timed_out.connect(_on_lobby_timed_out.bind(code))
 
 	if not session.resume_from_save(envelope):
 		session.queue_free()
@@ -471,6 +481,7 @@ func _restore_sessions() -> void:
 				add_child(session)
 				_sessions[code] = session
 				session.session_abandoned.connect(_on_session_abandoned.bind(code))
+				session.lobby_timed_out.connect(_on_lobby_timed_out.bind(code))
 				if session.resume_from_save(envelope):
 					count += 1
 					print("Server: restored session %s" % code)

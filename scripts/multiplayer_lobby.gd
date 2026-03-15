@@ -342,6 +342,7 @@ func _connect_and_send(player_name: String, is_host: bool, code: String, setting
 	_client.game_started.connect(_on_game_started)
 	_client.game_state_updated.connect(_on_game_state_updated_for_reconnect)
 	_client.server_error.connect(_on_server_error)
+	_client.lobby_closed.connect(_on_lobby_closed)
 
 	var url = _build_server_url()
 	_client.connect_to_server(url)
@@ -449,6 +450,12 @@ func _on_server_error(message: String) -> void:
 		_show_panel(LobbyState.CONNECT)
 		connect_status_label.text = "Error: %s" % message
 		_disconnect_client()
+
+
+func _on_lobby_closed(_reason: String) -> void:
+	_show_panel(LobbyState.CONNECT)
+	connect_status_label.text = "The lobby has been closed (waiting time expired)."
+	_disconnect_client()
 
 
 ## Pop the next token from the queue and send a reconnect request.
@@ -797,36 +804,36 @@ func _build_browse_entry(game: Dictionary) -> Control:
 	var joinable: bool = game.get("open_human_slots", 0) > 0
 	var panel := PanelContainer.new()
 	var vbox := VBoxContainer.new()
-	vbox.theme_override_constants["separation"] = 2
+	vbox.add_theme_constant_override("separation", 2)
 	panel.add_child(vbox)
 
 	# ── Header row ──────────────────────────────────────────────────────────────
 	var header := HBoxContainer.new()
-	header.theme_override_constants["separation"] = 8
+	header.add_theme_constant_override("separation", 8)
 	vbox.add_child(header)
 
 	var code_lbl := Label.new()
 	code_lbl.text = game.get("game_code", "????")
 	code_lbl.modulate = Color(0, 1, 1) if joinable else Color(1, 1, 1)
-	code_lbl.theme_override_font_sizes["font_size"] = 22
+	code_lbl.add_theme_font_size_override("font_size", 22)
 	header.add_child(code_lbl)
 
 	if game.get("password_protected", false):
 		var pw_lbl := Label.new()
 		pw_lbl.text = "[pw]"
-		pw_lbl.theme_override_colors["font_color"] = Color(1, 0.8, 0.2)
+		pw_lbl.add_theme_color_override("font_color", Color(1, 0.8, 0.2))
 		header.add_child(pw_lbl)
 
 	if game.get("slow_mode", false):
 		var slow_lbl := Label.new()
 		slow_lbl.text = "[slow]"
-		slow_lbl.theme_override_colors["font_color"] = Color(0.6, 0.8, 1.0)
+		slow_lbl.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
 		header.add_child(slow_lbl)
 
 	var state_str: String = "Lobby" if game.get("state", "") == "lobby" else "In Progress"
 	var state_lbl := Label.new()
 	state_lbl.text = state_str
-	state_lbl.theme_override_colors["font_color"] = Color(0.7, 0.7, 0.7)
+	state_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	header.add_child(state_lbl)
 
 	var spacer := Control.new()
@@ -837,7 +844,7 @@ func _build_browse_entry(game: Dictionary) -> Control:
 	var total: int = game.get("total_human_slots", 0)
 	var open: int  = game.get("open_human_slots", 0)
 	slots_lbl.text = "%d/%d players" % [total - open, total]
-	slots_lbl.theme_override_colors["font_color"] = Color(0.7, 0.7, 0.7)
+	slots_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	header.add_child(slots_lbl)
 
 	var join_btn_e := Button.new()
@@ -860,8 +867,8 @@ func _build_browse_entry(game: Dictionary) -> Control:
 	var players: Array = game.get("players", [])
 	var players_lbl := Label.new()
 	players_lbl.text = "Players: %s" % (", ".join(players) if not players.is_empty() else "—")
-	players_lbl.theme_override_colors["font_color"] = Color(0.7, 0.7, 0.7)
-	players_lbl.theme_override_font_sizes["font_size"] = 18
+	players_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+	players_lbl.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(players_lbl)
 
 	# ── Settings row ─────────────────────────────────────────────────────────────
@@ -874,8 +881,8 @@ func _build_browse_entry(game: Dictionary) -> Control:
 	var victory_str: String = victory_map.get(game.get("victory", ""), game.get("victory", "?"))
 	var settings_lbl := Label.new()
 	settings_lbl.text = "Galaxy: %s  ·  Balance: %s  ·  %s  ·  Victory: %s" % [galaxy_str, balance_str, fow_str, victory_str]
-	settings_lbl.theme_override_colors["font_color"] = Color(0.55, 0.55, 0.55)
-	settings_lbl.theme_override_font_sizes["font_size"] = 18
+	settings_lbl.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+	settings_lbl.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(settings_lbl)
 
 	return panel

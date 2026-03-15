@@ -28,6 +28,7 @@ signal player_reconnected(player_id: int)
 signal player_ai_takeover(player_id: int)
 signal player_self_eliminated()
 signal game_list_received(games: Array)
+signal lobby_closed(reason: String)
 
 var _peer: WebSocketPeer = WebSocketPeer.new()
 var _connected: bool = false
@@ -215,6 +216,8 @@ func _dispatch(data: Dictionary) -> void:
 			game_over.emit(data.get("winner_id", -1))
 		"game_list":
 			game_list_received.emit(data.get("games", []))
+		"lobby_closed":
+			lobby_closed.emit(data.get("reason", ""))
 		"error":
 			if DEBUG_NET:
 				print("[Net] server error: %s" % data.get("message", ""))

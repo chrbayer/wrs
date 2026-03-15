@@ -17,7 +17,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 
 [node name="Panel" type="PanelContainer" parent="Background/Center"]
-custom_minimum_size = Vector2(580, 0)
+custom_minimum_size = Vector2(720, 0)
 
 [node name="Scroll" type="ScrollContainer" parent="Background/Center/Panel"]
 anchors_preset = 15
@@ -357,6 +357,7 @@ tooltip_text = "Reload the game list (1 s cooldown)"
 
 [node name="BrowseGamesScroll" type="ScrollContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent"]
 custom_minimum_size = Vector2(0, 160)
+horizontal_scroll_mode = 0
 
 [node name="BrowseGamesList" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/BrowseSection/BrowseContent/BrowseGamesScroll"]
 theme_override_constants/separation = 6
