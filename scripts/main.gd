@@ -316,411 +316,8 @@ const AI_TURN_DELAY: float = 0.3
 # Help screen
 var help_language: String = "de"
 var _help_selected_chapter: String = ""
+## Help chapter texts are in HelpTexts.CHAPTERS_DE / HelpTexts.CHAPTERS_EN (scripts/help_texts.gd).
 
-const HELP_CHAPTERS_DE: Dictionary = {
-	"Ziel & Sieg": """Erobere Sternsysteme und vernichte alle feindlichen Flotten. Der letzte Spieler mit Systemen gewinnt.
-
-Siegbedingungen (wählbar im Setup):
-• Conquest — letzter Spieler mit mindestens einem System gewinnt
-• 75% Dominanz — wer 75 % aller Systeme kontrolliert, gewinnt sofort
-• 60% Dominanz — wer 60 % aller Systeme kontrolliert, gewinnt sofort""",
-
-	"Spieler & KI": """Im Setup-Bildschirm kannst du pro Spielerslot zwischen Mensch und KI wählen.
-
-KI-Taktiken:
-• Aggressive — greift früh und aggressiv an
-• Balanced — ausgewogene Strategie (Standard)
-• Fortress — baut viele Batterien und Schildlinien, defensiv
-• Economy — priorisiert Produktionsupgrades
-• Expander — expandiert zuerst zu neutralen Systemen
-
-Mehrere menschliche Spieler am selben Gerät: Hotseat-Modus (s.u.).""",
-
-	"Hotseat": """Wenn mehrere Slots auf "Human" gestellt sind und kein Netzwerkspiel läuft, spielen alle Spieler nacheinander am selben Gerät.
-
-• Nach jedem Zug erscheint der Übergabe-Bildschirm ("Player X's Turn")
-• Der nächste Spieler drückt "Continue" — der vorherige sieht nichts mehr
-• Das rote X im Übergabe-Bildschirm bricht das Spiel ab und kehrt zum Hauptmenü zurück""",
-
-	"Speichern & Laden": """• "Save"-Button (Topzeile): Spielstand in einen von mehreren Slots speichern
-• "Load Game" im Hauptmenü: gespeichertes Spiel auswählen und laden
-• Beim Spielabbruch (rotes X) wird gefragt, ob vorher gespeichert werden soll
-• Im Browser (Webversion): Speichern und Laden funktioniert (Daten werden im IndexedDB des Browsers abgelegt). Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
-
-	"Sternsysteme": """Jedes Sternsystem produziert pro Runde Schiffe. Die Produktionsrate (1–8) kann mit "Upgrade Production" erhöht werden — das dauert so viele Runden wie die aktuelle Rate.
-
-Produktionsmodi (Doppelklick auf eigenes System):
-• Produce Fighters — Standard-Jäger produzieren
-• Produce Bombers — Bomber produzieren (halbe Rate)
-• Upgrade Production — Produktionsrate erhöhen
-• Build Battery — Verteidigungsbatterie bauen (max 5)
-
-Eroberte Systeme verlieren 1 Produktionsstufe.
-
-Neutrale Systeme: Fahre mit der Maus über ein neutrales System (oder tippe es an), um seine potenzielle Produktionskapazität zu sehen.""",
-
-	"Schiffstypen": """Fighter (Jäger):
-• Schnell (150 Pixel/Runde)
-• Standard-Angriff und Verteidigung
-• Moral sinkt nach 2 Runden Reisezeit (-0.2/Runde, min 0.5x)
-
-Bomber:
-• Langsam (75 Pixel/Runde, halb so schnell)
-• Starker Angriff (1.5x), schwache Verteidigung (0.67x)
-• Zerstören feindliche Produktionskapazität bei Eroberung (1–3 Stufen)
-• Halbe Batteriewirkung gegen Bomber""",
-
-	"Flotten & Kampf": """Flotte senden: Klicke ein eigenes System, dann ein Zielsystem. Stelle Fighter und Bomber ein und sende.
-
-Kampfmechaniken:
-• Verteidiger haben 1.5x Bonus
-• Batterien verursachen 3 Schaden pro Runde (halbe Wirkung gegen Bomber)
-• Flotten über 40 Schiffe kämpfen in Wellen
-• Pfeilfarben zeigen Reisezeit: Cyan=1, Grün=2, Gelb=3, Orange=4, Rot=5+ Runden
-• Eigene Flotten in Transit werden als Pfeile auf der Karte angezeigt""",
-
-	"Daueraufträge": """Der "Orders"-Button aktiviert den Dauerauftrag-Modus.
-
-• Klicke Quelle (eigenes System/Station), dann Ziel — Config-Panel öffnet sich
-• Doppelklick auf Ziel = Sofort-Auftrag (alles senden, Garnison 0)
-• Stelle eine Garnison-Schwelle (Fighter/Bomber) für die Quelle ein
-• Jede Runde werden automatisch alle Schiffe über der Schwelle gesendet
-• Fighter/Bomber werden standardmäßig getrennt gesendet (schnellere Fighter zuerst)
-• Jedes System/Station kann nur Quelle eines einzigen Dauerauftrags sein
-• Klicke bestehende Auftragspfeile auf der Karte zum Auswählen/Bearbeiten
-• Doppelklick auf Pfeil = Auftrag bearbeiten
-• Aufträge werden entfernt wenn das Quellsystem verloren geht
-• Pfeile auf der Karte zeigen aktive Daueraufträge (nur im Auftragsmodus sichtbar)""",
-
-	"Radar & Blips": """Eigene Systeme und Stationen haben einen Sensorbereich (250 Pixel). Feindliche Flotten, die diesen Bereich durchqueren, werden als Blips erkannt — auch wenn sie nur den Bereich streifen.
-
-Blips (rote/graue Punkte auf der Karte):
-• Roter Blip = aktueller Detektionspunkt dieser Runde
-• Grauer Blip = Detektionspunkt aus der Vorrunde (für Richtungsbestimmung)
-• Zwei Blips -> Geschwindigkeit und Kurs der Flotte ablesbar -> Abfang möglich
-• Blips verschwinden nach 2 Runden ohne erneute Detektion
-• Kleine Flotten (< Schwellenwert) erzeugen keinen Blip (zu schwaches Signal)
-• Auch Patrouillenflotten erzeugen Blips, wenn sie feindlichen Sensorbereich durchqueren""",
-
-	"Patrouillen": """Über den "Patrol"-Button (im Produktionspanel eines eigenen Systems) kannst du eine Patrouille entsenden.
-
-• Klicke Patrol -> wähle ein Zielsystem -> Patrouille pendelt zwischen Quelle und Ziel
-• Fighter: geringer Sensorradius, schnell
-• Bomber: größerer Sensorradius, langsamer — besser für Aufklärung
-• "Continuous Patrol" aktiv: Patrouille pendelt dauerhaft hin und her
-• "Continuous Patrol" deaktiviert: Patrouille fliegt einmal zum Ziel und kehrt zurück
-• Patrouillen detektieren feindliche Flotten im freien Raum (außerhalb von Systemsensoren)
-• "Order Return" schickt die laufende Patrouille sofort zurück""",
-
-	"Abfangflotten": """Wenn ein Blip eine feindliche Flotte anzeigt, kannst du eine Abfangflotte entsenden.
-
-• Klicke Intercept -> wähle den Blip als Ziel -> Flotte fliegt zum extrapolierten Treffpunkt
-• Mit zwei Blips (aktuelle + letzte Runde) ist der Kurs bekannt -> treffsichererer Abfang
-• Die Abfangflotte trifft die feindliche Flotte im freien Raum und kämpft dort
-• Bleibt kein Gegner übrig, kehrt die Abfangflotte zur Quelle zurück""",
-
-	"Schildlinien": """Zwei Systeme (oder Stationen) mit jeweils mind. 2 Batterien können eine Schildlinie aktivieren (2 Runden Bauzeit). Max 2 Linien pro System/Station.
-
-Schildlinien:
-• Verursachen Attritionsschaden an durchfliegenden feindlichen Schiffen
-• Können Passage komplett blockieren (abhängig von Batteriestärke und Linienabstand)
-• Bomber haben doppelte Blockade-Schwelle (schwerer zu stoppen; halber Attritionsschaden)
-• Benachbarte Systeme der Linie tragen ihre Batterien anteilig zum Schild bei
-
-Schildringe:
-• Bilden drei oder mehr eigene Systeme einen geschlossenen Ring aus Schildlinien, erhalten alle Systeme auf dem Ring einen Produktionsbonus (+12 %)
-• Systeme, die vollständig vom Ring eingeschlossen sind, erhalten einen noch höheren Bonus (+25 %)""",
-
-	"Raumstationen": """"Build Station"-Button (Topzeile) aktiviert den Platzierungsmodus. Klicke auf eine freie Stelle der Karte, um den Bau zu starten. Im Platzierungsmodus werden feindliche Scanradien als rote Kreise eingeblendet.
-
-Materiallieferung: Sende Schiffe an die Station in Bau — sie werden als Baumaterial verbraucht (Gesamtkosten: 24 Schiffs-Äquivalente, 8 pro Runde, 3 Runden). Der Bau kann auch von einer anderen voll ausgebauten Station aus gekettet werden.
-
-Fertige Stationen können:
-• Als Flottenrelais dienen (Flotten senden und empfangen)
-• Bis zu 2 Batterien bauen (ebenfalls per Materiallieferung)
-• Schildlinien mit Systemen oder anderen Stationen bilden
-• Schiffe garnisonieren
-
-Sichtbarkeit — Stationen sind standardmäßig unsichtbar, erkennbar durch:
-• Passiver Scan: eigene Systeme (200 px) und Stationen (250 px)
-• Flottenscan: Flottengröße > 5 Schiffe -> Scanradius = (Größe - 5) x 3 px
-• Waffensignatur: jedes garnisionierte Schiff + 10 px; im Bau ab Fortschritt 1: 30 px Bausignatur
-• Eigene Stationen zeigen im Info-Panel ihren aktuellen Signaturradius""",
-
-	"Rebellion": """Wenn ein Spieler zu dominant wird (Systeme, Produktion, Kampfstärke), können neutrale Rebellen in seinen Systemen aufstehen.
-
-Je höher die Dominanz, desto gefährlicher die Rebellion:
-• Ein Teil der Garnisons-Fighter läuft zu den Rebellen über (bis zu 50 %, proportional zur Dominanz). Bomber bleiben loyal.
-• Rebellen haben keinen Heimvorteil des Verteidigers — sie sind die Einheimischen.
-• Rebellensysteme produzieren jede Runde Fighter (anders als normale neutrale Systeme).
-• Die Produktionsrate sinkt um 2 pro Runde (Untergrenze: 1) — handle schnell!
-• Rückeroberung kostet -2 Produktionspunkte (normal -1, plus -1 Kriegsschaden).
-• Batterien schützen vor Rebellion (voll ausgebaute Systeme sind immun).""",
-
-	"Fog of War": """Du siehst nur Systeme und Flotten in Sichtweite deiner eigenen Systeme und Stationen (250 Pixel).
-
-Gedächtnis: Systeme, die du einmal gesehen hast, verschwinden nicht einfach — sie zeigen den letzten bekannten Zustand (Schiffszahl, Produktionsrate, Besitzer). Diese Information kann veraltet sein.
-
-Im Mehrspieler sind feindliche Truppenzahlen immer verborgen (?). Batterien werden als [?] angezeigt, wenn bekannt ist, dass das System welche hat.""",
-
-	"Mehrspieler": """Verbinde dich mit einem WRS-Server (Adresse und Port eingeben; "Secure" für verschlüsseltes wss:// aktivieren).
-
-Spiel erstellen: Spielernamen und Konfiguration (Slots, optionales Passwort) eingeben -> "Create Game". Auf weitere Spieler warten oder allein gegen KI starten.
-• "Public game" aktivieren, damit das Spiel im Browser sichtbar ist (nur in der Lobby-Phase).
-
-Spiel beitreten: 4-stelligen Code und Namen eingeben -> "Join Game".
-• Wenn du diesen Code bereits gespielt hast, erkennt der Button das gespeicherte Token und verbindet sich automatisch wieder.
-• Gespeicherte Spiele: Die Liste zeigt frühere Sitzungen auf diesem Server — Klick startet die Wiederverbindung direkt.
-
-Spiele browsen: "Browse Open Games" aufklappen, um alle öffentlichen Spiele auf diesem Server zu sehen, die sich noch in der Lobby befinden.
-• Jede Zeile zeigt Code, Passwort- und Slow-Mode-Indikator, Spieler-Namen, Spielerzahl sowie alle Einstellungen (Galaxie-Groesse, Balance, FoW, Siegbedingung).
-• "Join" tritt dem Spiel bei; bei Passwortschutz wird das Passwort-Feld fokussiert.
-• "Refresh" laedt die Liste neu (1 s Sperre zwischen Anfragen).
-
-Trennung & Wiederverbindung:
-• Bei Verbindungsverlust einfach erneut "Join Game" mit demselben Code — das Token wird lokal gespeichert.
-• Kampfberichte, die während der Trennung eingetreten sind, werden beim Wiederverbinden automatisch nachgeliefert.
-• Wenn alle Spieler gleichzeitig trennen, friert das Spiel ein (keine KI-Übernahme). Der Server wartet auf Wiederverbindung (Standard: 5 Minuten), dann wird das Spiel gespeichert und beendet.""",
-
-	"Slow Mode": """Beim Spiel erstellen kann unter "Turn Mode" zwischen Echtzeit und Slow Mode gewählt werden.
-
-Konfiguration (nur für den Host sichtbar):
-• Resolve at (UTC): Uhrzeit, zu der jede Runde täglich aufgelöst wird (z.B. 23:00 UTC = Mitternacht CET im Winter).
-• AI after: Zeit ohne Login/Einreichen, nach der die KI einen Spieler dauerhaft übernimmt (Standard: 48h).
-
-Slow Mode -- Ablauf:
-• Jede Runde wird täglich zu der konfigurierten Uhrzeit aufgelöst -- auch wenn alle Spieler bereits eingereicht haben.
-• Die Schaltfläche heisst "Submit Orders" statt "End Turn".
-• Nach dem Einreichen: Knopf wechselt zu "Retract Orders". Klick darauf macht die Einreichung rückgängig und erlaubt weitere Änderungen.
-• Zur Deadline: nicht eingereichte Spieler erhalten KI-Befehle für diese Runde.
-• Obere Leiste zeigt "Turn: N | Xh YYm left" — sichtbar ab Rundenstart, auch vor dem Einreichen.
-• Wenn alle Spieler getrennt sind, läuft das Spiel weiter (kein Abbruch).
-• Nach konfigurierbarer Inaktivität übernimmt die KI den Platz dauerhaft.
-
-Slow Mode eignet sich für Partien, bei denen Spieler nicht gleichzeitig online sein können (Play-by-Mail-Stil).""",
-
-	"Steuerung": """Desktop:
-• Klick auf System — Auswählen / Info anzeigen
-• Klick auf zweites System — Flotten-Sendedialog öffnen
-• Doppelklick auf eigenes System — Produktionspanel öffnen
-• "Orders"-Button — Dauerauftrag-Modus ein/aus
-• ESC — Aktuelle Aktion abbrechen / Panel schließen
-• Leertaste — KI-Spiel pausieren/fortsetzen
-• Rotes X (oben rechts) — Spiel abbrechen und zum Startmenü zurückkehren
-
-Touch / Android:
-• Tippen auf System — Auswählen / Info anzeigen
-• Tippen auf zweites System — Flotten-Sendedialog öffnen
-• Doppeltippen / Langes Drücken auf eigenes System — Produktionspanel öffnen
-• Zwei-Finger-Ziehen — Karte verschieben
-• Zwei-Finger-Pinch — Zoom
-• Doppeltippen auf leere Fläche — Karte auf alle Systeme einpassen""",
-
-	"Webversion": """Das Spiel ist auch im Browser spielbar (wrs.criby.de). Speichern und Laden funktioniert im Browser — Spielstände werden im IndexedDB des Browsers abgelegt. Hinweis: Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
-}
-
-
-const HELP_CHAPTERS_EN: Dictionary = {
-	"Objective & Victory": """Conquer star systems and destroy all enemy fleets. The last player with systems wins.
-
-Victory conditions (selectable in setup):
-- Conquest -- last player with at least one system wins
-- 75% Dominance -- first player to control 75% of all systems wins immediately
-- 60% Dominance -- first player to control 60% of all systems wins immediately""",
-
-	"Players & AI": """In the setup screen you can assign each player slot to a human or an AI.
-
-AI tactics:
-- Aggressive -- attacks early and relentlessly
-- Balanced -- well-rounded strategy (default)
-- Fortress -- builds many batteries and shield lines, plays defensively
-- Economy -- prioritises production upgrades
-- Expander -- expands to neutral systems first
-
-Multiple human players on one device: use Hotseat mode (see below).""",
-
-	"Hotseat": """If multiple slots are set to "Human" and no network game is running, all players take turns on the same device.
-
-- After each turn, the handover screen appears ("Player X's Turn")
-- The next player presses "Continue" -- the previous player sees nothing
-- The red X on the handover screen aborts the game and returns to the main menu""",
-
-	"Save & Load": """- "Save" button (top bar): save the game to one of several slots
-- "Load Game" in the main menu: select and load a saved game
-- When aborting (red X), you are asked whether to save first
-- Browser (web version): saving and loading works -- data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
-
-	"Star Systems": """Each star system produces ships per turn. The production rate (1-8) can be increased with "Upgrade Production" -- this takes as many turns as the current rate.
-
-Production modes (double-click your own system):
-- Produce Fighters -- Produce standard fighters
-- Produce Bombers -- Produce bombers (half rate)
-- Upgrade Production -- Increase production rate
-- Build Battery -- Build defense battery (max 5)
-
-Conquered systems lose 1 production level.
-
-Neutral systems: hover over (or tap) a neutral system to see its potential production capacity.""",
-
-	"Ship Types": """Fighter:
-- Fast (150 pixels/turn)
-- Standard attack and defense
-- Morale drops after 2 turns of travel (-0.2/turn, min 0.5x)
-
-Bomber:
-- Slow (75 pixels/turn, half fighter speed)
-- Strong attack (1.5x), weak defense (0.67x)
-- Destroy enemy production capacity on conquest (1-3 levels)
-- Batteries are half as effective against bombers""",
-
-	"Fleets & Combat": """Send fleet: Click your own system, then a target system. Set fighters and bombers and send.
-
-Combat mechanics:
-- Defenders get 1.5x bonus
-- Batteries deal 3 damage per round (half effect vs bombers)
-- Fleets over 40 ships fight in waves
-- Arrow colors show travel time: Cyan=1, Green=2, Yellow=3, Orange=4, Red=5+ turns
-- Your fleets in transit are shown as arrows on the map""",
-
-	"Standing Orders": """The "Orders" button activates order mode.
-
-- Click source (own system/station), then target -- config panel opens
-- Double-click target = instant order (send all, garrison 0)
-- Set a garrison threshold (fighters/bombers) for the source
-- Each turn, all ships above the threshold are automatically sent
-- Fighters/bombers are sent separately by default (faster fighters arrive first)
-- Each system/station can only be the source of one standing order
-- Click existing order arrows on the map to select/edit
-- Double-click an arrow = edit order
-- Orders are removed if the source system is lost
-- Arrows on the map show active standing orders (only visible in order mode)""",
-
-	"Radar & Blips": """Your systems and stations have a sensor range (250 pixels). Enemy fleets that pass through this range are detected as blips -- even if they only graze the edge without flying directly past.
-
-Blips (red/grey dots on the map):
-- Red blip = detection point this turn
-- Grey blip = detection point from the previous turn (for direction tracking)
-- Two blips -> speed and heading of the fleet readable -> interception possible
-- Blips disappear after 2 turns without a fresh detection
-- Small fleets (below threshold) produce no blip (signal too weak)
-- Patrol fleets also produce blips if they enter enemy sensor range""",
-
-	"Patrols": """Use the "Patrol" button (in a system's production panel) to send out a patrol fleet.
-
-- Click Patrol -> select a target system -> patrol shuttles between source and target
-- Fighters: small sensor radius, fast
-- Bombers: larger sensor radius, slower -- better for scouting
-- "Continuous Patrol" on: patrol shuttles back and forth indefinitely
-- "Continuous Patrol" off: patrol flies to the target once and returns
-- Patrols detect enemy fleets in open space (beyond system sensor range)
-- "Order Return" sends the active patrol back to base immediately""",
-
-	"Intercept Fleets": """When a blip reveals an enemy fleet, you can dispatch an intercept fleet.
-
-- Click Intercept -> select the blip as target -> fleet flies to the projected intercept point
-- With two blips (this turn + last turn) the heading is known -> more accurate interception
-- The intercept fleet engages the enemy fleet in open space
-- If the enemy is destroyed, the intercept fleet returns to its source""",
-
-	"Shield Lines": """Two systems (or stations) with at least 2 batteries each can activate a shield line (2 turns build time). Max 2 lines per system/station.
-
-Shield lines:
-- Deal attrition damage to enemy ships flying through
-- Can completely block passage (depends on battery strength and line length)
-- Bombers have double blockade threshold (harder to stop; half attrition damage)
-- Neighbouring systems on the line contribute their batteries to the shield's strength
-
-Shield rings:
-- If three or more of your systems form a closed ring of shield lines, all systems on the ring receive a production bonus (+12%)
-- Systems fully enclosed by the ring receive an even higher bonus (+25%)""",
-
-	"Space Stations": """"Build Station" button (top bar) enters placement mode. Click anywhere on the map to start construction. In placement mode, enemy scan radii are shown as red circles.
-
-Material delivery: send ships to the station under construction -- they are consumed as building material (total cost: 24 ship-equivalents, 8 per turn over 3 turns). Construction can also be chained from another fully built station.
-
-Finished stations can:
-- Serve as fleet relays (send and receive fleets)
-- Build up to 2 defense batteries (also via material delivery)
-- Form shield lines with systems or other stations
-- Garrison ships
-
-Visibility -- stations are invisible by default, detected via:
-- Passive scan: your systems (200 px) and stations (250 px)
-- Fleet scan: fleets larger than 5 ships -- range = (size - 5) x 3 px
-- Weapon signature: each garrisoned ship +10 px; under construction from progress 1: 30 px build signature
-- Your own stations show their current signature range in the info panel""",
-
-	"Rebellion": """When a player becomes too dominant (systems, production, combat strength), neutral rebels may rise in their systems.
-
-The higher the dominance, the more dangerous the rebellion:
-- Some garrison fighters defect to the rebels (up to 50%, proportional to dominance). Bombers remain loyal.
-- Rebels have no defender bonus -- they are the locals.
-- Rebel systems produce fighters every turn (unlike normal neutral systems).
-- Their production rate drops by 2 per turn (floor: 1) -- act fast!
-- Reconquering costs -2 production (normal -1, plus -1 war damage).
-- Batteries protect against rebellion (fully upgraded systems are immune).""",
-
-	"Fog of War": """You can only see systems and fleets within range of your own systems and stations (250 pixels).
-
-Memory: systems you have seen before do not disappear -- they show the last known state (ship count, production rate, owner). This information may be out of date.
-
-In multiplayer, enemy ship counts are always hidden (?). Batteries are shown as [?] when it is known that a system has them.""",
-
-	"Multiplayer": """Connect to a WRS server (enter address and port; enable "Secure" for encrypted wss://).
-
-Create game: Enter your player name and configuration (slots, optional password) -> "Create Game". Wait for more players or start alone against AI.
-- Check "Public game" to make the lobby visible in the game browser.
-
-Join game: Enter the 4-letter code and your name -> "Join Game".
-- If you have previously played this code, the button detects your stored token and reconnects automatically.
-- Saved games: The list shows previous sessions on this server -- clicking one reconnects immediately.
-
-Browse games: Open "Browse Open Games" to see all public lobbies on this server waiting for players.
-- Each row shows the game code, password/slow-mode indicators, player names, player count, and all settings (galaxy size, balance, FoW, victory condition).
-- Click "Join" to join; for password-protected games the password field is focused automatically.
-- "Refresh" reloads the list (1 s cooldown between requests).
-
-Disconnect & reconnect:
-- If you lose your connection, simply click "Join Game" again with the same code -- your token is saved locally.
-- Combat reports that occurred while you were disconnected are delivered automatically on reconnect.
-- If all players disconnect simultaneously, the game freezes (no AI takeover). The server waits for reconnect (default: 5 minutes), then saves and ends the session.""",
-
-	"Slow Mode": """When creating a game, choose "Turn Mode": Real-time or Slow Mode.
-
-Configuration (host only):
-- Resolve at (UTC): the UTC time at which each turn resolves daily (e.g. 23:00 UTC = midnight CET winter).
-- AI after: time without login/submission before AI permanently takes over a player's slot (default: 48 h).
-
-Slow Mode -- how it works:
-- Each turn resolves daily at the configured UTC time -- even if all players have already submitted.
-- The button is called "Submit Orders" instead of "End Turn".
-- After submitting: button changes to "Retract Orders". Click it to take back your submission and adjust orders.
-- At the deadline: any player who has not submitted receives AI orders for that turn.
-- Top bar shows "Turn: N | Xh YYm left" from the start of the turn -- visible before and after submitting.
-- If all players disconnect, the game continues (no session abandon).
-- After the configured inactivity period, AI permanently takes over the slot.
-
-Slow Mode is ideal for games where players cannot be online at the same time (play-by-mail style).""",
-
-	"Controls": """Desktop:
-- Click on system -- Select / show info
-- Click on second system -- Open fleet send dialog
-- Double-click own system -- Open production panel
-- "Orders" button -- Toggle order mode
-- ESC -- Cancel current action / close panel
-- Space -- Pause/resume AI game
-- Red X (top right) -- Abort game and return to main menu
-
-Touch / Android:
-- Tap system -- Select / show info
-- Tap second system -- Open fleet send dialog
-- Double-tap / long press own system -- Open production panel
-- Two-finger drag -- Pan map
-- Two-finger pinch -- Zoom
-- Double-tap empty area -- Fit map to all systems""",
-
-	"Web Version": """The game is also playable in the browser (wrs.criby.de). Saving and loading works in the browser -- game data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
-}
 
 
 
@@ -763,7 +360,7 @@ func _draw() -> void:
 	# Draw shield lines after visibility overlay, before fleet arrow
 	if game_started and not setup_screen.visible:
 		_draw_shield_lines()
-		_draw_stations()
+		StationController.draw_stations(self)
 		if order_mode:
 			_draw_standing_order_arrows()
 			# Draw static preview arrow from source to target while config panel is open
@@ -880,28 +477,28 @@ func _setup_ui_connections() -> void:
 	upgrade_btn.pressed.connect(_on_upgrade_pressed)
 	build_battery_btn.pressed.connect(_on_build_battery_pressed)
 	activate_shield_btn.pressed.connect(_on_activate_shield_pressed)
-	patrol_btn.pressed.connect(_on_patrol_pressed)
-	cancel_patrol_btn.pressed.connect(_on_cancel_patrol_pressed)
-	intercept_btn.pressed.connect(_on_intercept_pressed)
+	patrol_btn.pressed.connect(func(): PatrolController.on_patrol_pressed(self))
+	cancel_patrol_btn.pressed.connect(func(): PatrolController.on_cancel_patrol_pressed(self))
+	intercept_btn.pressed.connect(func(): PatrolController.on_intercept_pressed(self))
 	action_close_btn.pressed.connect(_on_action_close_pressed)
 
 	# Patrol panel connections
-	patrol_fighter_slider.value_changed.connect(_on_patrol_slider_changed)
-	patrol_bomber_slider.value_changed.connect(_on_patrol_slider_changed)
-	patrol_confirm_btn.pressed.connect(_on_patrol_confirm_pressed)
-	patrol_cancel_btn.pressed.connect(_on_patrol_cancel_pressed)
+	patrol_fighter_slider.value_changed.connect(func(v): PatrolController.on_patrol_slider_changed(self, v))
+	patrol_bomber_slider.value_changed.connect(func(v): PatrolController.on_patrol_slider_changed(self, v))
+	patrol_confirm_btn.pressed.connect(func(): PatrolController.on_patrol_confirm_pressed(self))
+	patrol_cancel_btn.pressed.connect(func(): PatrolController.on_patrol_cancel_pressed(self))
 
 	# Intercept panel connections
-	intercept_fighter_slider.value_changed.connect(_on_intercept_slider_changed)
-	intercept_bomber_slider.value_changed.connect(_on_intercept_slider_changed)
-	intercept_confirm_btn.pressed.connect(_on_intercept_confirm_pressed)
-	intercept_cancel_btn.pressed.connect(_on_intercept_cancel_pressed)
+	intercept_fighter_slider.value_changed.connect(func(v): PatrolController.on_intercept_slider_changed(self, v))
+	intercept_bomber_slider.value_changed.connect(func(v): PatrolController.on_intercept_slider_changed(self, v))
+	intercept_confirm_btn.pressed.connect(func(): PatrolController.on_intercept_confirm_pressed(self))
+	intercept_cancel_btn.pressed.connect(func(): PatrolController.on_intercept_cancel_pressed(self))
 
 	# Station UI connections
-	build_station_btn.pressed.connect(_on_build_station_pressed)
-	station_battery_btn.pressed.connect(_on_station_battery_pressed)
-	station_shield_btn.pressed.connect(_on_station_shield_pressed)
-	station_close_btn.pressed.connect(_on_station_close_pressed)
+	build_station_btn.pressed.connect(func(): StationController.on_build_station_pressed(self))
+	station_battery_btn.pressed.connect(func(): StationController.on_station_battery_pressed(self))
+	station_shield_btn.pressed.connect(func(): StationController.on_station_shield_pressed(self))
+	station_close_btn.pressed.connect(func(): StationController.on_station_close_pressed(self))
 
 	# Help screen connections
 	help_button.pressed.connect(_on_help_pressed)
@@ -2672,13 +2269,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			system_info_label.text = ""
 			queue_redraw()
 		elif patrol_panel.visible:
-			_on_patrol_cancel_pressed()
+			PatrolController.on_patrol_cancel_pressed(self)
 		elif patrol_mode:
 			patrol_mode = false
 			patrol_source_system = null
 			queue_redraw()
 		elif intercept_panel.visible:
-			_on_intercept_cancel_pressed()
+			PatrolController.on_intercept_cancel_pressed(self)
 		elif intercept_mode:
 			intercept_mode = false
 			intercept_source_system = null
@@ -2686,7 +2283,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif send_panel.visible:
 			_on_send_cancelled()
 		elif station_action_panel.visible:
-			_on_station_close_pressed()
+			StationController.on_station_close_pressed(self)
 		elif action_panel.visible:
 			_on_action_close_pressed()
 		elif selected_order_idx >= 0:
@@ -3220,481 +2817,64 @@ func _on_action_close_pressed() -> void:
 	intercept_source_system = null
 
 
-## Returns all patrol fleets (in transit) whose home system is `system_id`.
-## A patrol's home is: source_system_id when outbound, target_system_id when inbound.
+## Patrol section — all logic is in PatrolController (scripts/patrol_controller.gd).
+## The functions below are kept as wrappers so existing call sites in main.gd work unchanged.
+
+
 func _get_patrols_from_system(system_id: int) -> Array:
-	var result: Array = []
-	for fleet in fleets_in_transit:
-		if not fleet.is_patrol or fleet.owner_id != current_player:
-			continue
-		var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
-		if home_id == system_id:
-			result.append(fleet)
-	return result
+	return PatrolController.get_patrols_from_system(self, system_id)
 
-
-## Returns the patrol fleet (owned by current_player) whose waypoint marker
-## contains `pos`, or null if none.
 func _get_patrol_at_waypoint(pos: Vector2) -> Fleet:
-	for fleet in fleets_in_transit:
-		if not fleet.is_patrol or fleet.owner_id != current_player:
-			continue
-		if pos.distance_to(fleet.waypoint) <= PATROL_WP_RADIUS + 4.0:
-			return fleet
-	return null
+	return PatrolController.get_patrol_at_waypoint(self, pos)
 
-
-## Show patrol fleet info in status bar for the currently selected patrol.
 func _show_patrol_selection_info() -> void:
-	if selected_patrol_fleet == null:
-		return
-	var fleet := selected_patrol_fleet
-	var leg := "outbound" if fleet.outbound else "returning home"
-	var ships := "%d fighters" % fleet.fighter_count
-	if fleet.bomber_count > 0:
-		ships += ", %d bombers" % fleet.bomber_count
-	var turns := fleet.get_turns_remaining(current_turn)
-	var mode := "continuous" if fleet.cyclic else "finishing route"
-	var hint := "  (double-click to order return)" if fleet.cyclic else ""
-	var home_pos_s := _get_entity_position(fleet.source_system_id if fleet.outbound else fleet.target_system_id)
-	var turns_home_s := turns
-	if fleet.outbound and home_pos_s != Vector2.ZERO:
-		var dist_wp_home_s := fleet.waypoint.distance_to(home_pos_s)
-		turns_home_s += Fleet.calculate_travel_time(dist_wp_home_s, fleet.fighter_count, fleet.bomber_count)
-	system_info_label.text = "Patrol selected [%s] — %s — %d turns remaining — %s — home in %d%s" % [ships, leg, turns, mode, turns_home_s, hint]
+	PatrolController.show_patrol_selection_info(self)
 
-
-## Called when the "Patrol" button in the action panel is pressed.
-## Enters patrol placement mode: player clicks a waypoint on the map.
 func _on_patrol_pressed() -> void:
-	if not selected_system or selected_system.owner_id != current_player:
-		return
-	patrol_source_system = selected_system
-	patrol_mode = true
-	action_panel.visible = false
-	patrol_waypoint_preview = patrol_source_system.global_position
-	system_info_label.text = "Click to set patrol waypoint — Right-click or Escape to cancel"
-	queue_redraw()
+	PatrolController.on_patrol_pressed(self)
 
-
-## Called when the "Order Return" button in the action panel is pressed.
-## Sets cyclic=false on all patrols from the selected system so they fly home and land.
 func _on_cancel_patrol_pressed() -> void:
-	if not selected_system:
-		return
-	var patrols = _get_patrols_from_system(selected_system.system_id)
-	for fleet in patrols:
-		fleet.cyclic = false
-	# Refresh action panel to reflect new state
-	_show_action_panel(selected_system)
+	PatrolController.on_cancel_patrol_pressed(self)
 
-
-## Opens the patrol configuration panel at the given world-space waypoint.
 func _open_patrol_panel(waypoint: Vector2) -> void:
-	if not patrol_source_system:
-		return
-	var sys := patrol_source_system
-	# Show/hide fighter row
-	var has_fighters := sys.fighter_count > 0
-	patrol_fighter_label.visible = has_fighters
-	patrol_fighter_slider.visible = has_fighters
-	if has_fighters:
-		patrol_fighter_slider.max_value = sys.fighter_count
-		patrol_fighter_slider.value = sys.fighter_count
-	else:
-		patrol_fighter_slider.max_value = 0
-		patrol_fighter_slider.value = 0
-	# Show/hide bomber row
-	var has_bombers := sys.bomber_count > 0
-	patrol_bomber_label.visible = has_bombers
-	patrol_bomber_slider.visible = has_bombers
-	patrol_bomber_info_label.visible = has_bombers
-	if has_bombers:
-		patrol_bomber_slider.max_value = sys.bomber_count
-		patrol_bomber_slider.value = 0
-	else:
-		patrol_bomber_slider.max_value = 0
-		patrol_bomber_slider.value = 0
-	patrol_cyclic_check.button_pressed = true
-	_update_patrol_count_label()
-
-	# Position panel outside the maximum possible sensor radius
-	var vp_size = get_viewport().get_visible_rect().size
-	var panel_size = patrol_panel.size
-	if panel_size == Vector2.ZERO:
-		panel_size = patrol_panel.custom_minimum_size
-	var max_total: int = mini(sys.fighter_count + sys.bomber_count, ShipTypes.MAX_FLEET_SIZE)
-	var max_sensor_r := minf(ShipTypes.SENSOR_MAX_RADIUS,
-							 ShipTypes.SENSOR_BASE_PATROL + max_total * ShipTypes.SENSOR_PER_SHIP_PATROL)
-	var margin := 20.0
-	var offset := max_sensor_r + 20.0
-	# Prefer right side; if that clips, try left, then just clamp
-	var panel_pos := waypoint + Vector2(offset, -panel_size.y / 2.0)
-	if panel_pos.x + panel_size.x + margin > vp_size.x:
-		panel_pos.x = waypoint.x - offset - panel_size.x
-	panel_pos.x = clamp(panel_pos.x, margin, vp_size.x - panel_size.x - margin)
-	panel_pos.y = clamp(panel_pos.y, margin, vp_size.y - panel_size.y - margin)
-	patrol_panel.position = panel_pos
-
-	patrol_panel.visible = true
-	patrol_mode = false  # Waypoint locked; no more preview movement
-
+	PatrolController.open_patrol_panel(self, waypoint)
 
 func _update_patrol_count_label() -> void:
-	var f := int(patrol_fighter_slider.value)
-	var b := int(patrol_bomber_slider.value)
-	if f + b == 0:
-		patrol_count_label.text = "No ships selected"
-	elif b > 0:
-		patrol_count_label.text = "%d fighters + %d bombers" % [f, b]
-	else:
-		patrol_count_label.text = "%d fighters" % f
-
-	# Distance label: turns from home to waypoint
-	if patrol_source_system:
-		var dist := patrol_source_system.global_position.distance_to(patrol_waypoint_preview)
-		var turns := Fleet.calculate_travel_time(dist, f, b)
-		patrol_dist_label.text = "Waypoint: %d turns away" % turns
-	else:
-		patrol_dist_label.text = ""
-
+	PatrolController.update_patrol_count_label(self)
 
 func _on_patrol_slider_changed(_value: float) -> void:
-	_update_patrol_count_label()
-	queue_redraw()
+	PatrolController.on_patrol_slider_changed(self, _value)
 
-
-## Called when the "Confirm" button in the patrol panel is pressed.
-## Dispatches the patrol fleet.
 func _on_patrol_confirm_pressed() -> void:
-	if not patrol_source_system:
-		patrol_panel.visible = false
-		return
-	var sys := patrol_source_system
-	var fighters := int(patrol_fighter_slider.value)
-	var bombers := int(patrol_bomber_slider.value)
-	if fighters + bombers <= 0:
-		patrol_panel.visible = false
-		return
-	# Clamp to available ships
-	fighters = min(fighters, sys.fighter_count)
-	bombers = min(bombers, sys.bomber_count)
-	if fighters + bombers <= 0:
-		patrol_panel.visible = false
-		return
+	PatrolController.on_patrol_confirm_pressed(self)
 
-	# Deduct from system
-	sys.fighter_count -= fighters
-	sys.bomber_count -= bombers
-
-	# Create patrol fleet
-	var home_pos := sys.global_position
-	var dist := home_pos.distance_to(patrol_waypoint_preview)
-	var fleet := Fleet.new(current_player, fighters, sys.system_id, -1,
-						   current_turn, dist, bombers)
-	fleet.is_patrol = true
-	fleet.waypoint = patrol_waypoint_preview
-	fleet.outbound = true
-	fleet.cyclic = patrol_cyclic_check.button_pressed
-	fleets_in_transit.append(fleet)
-
-	patrol_panel.visible = false
-	patrol_source_system = null
-
-	# Refresh UI
-	_show_owned_system_info(sys)
-	_update_fog_of_war()
-	queue_redraw()
-
-
-## Called when the "Cancel" button in the patrol panel is pressed.
 func _on_patrol_cancel_pressed() -> void:
-	patrol_panel.visible = false
-	patrol_source_system = null
-	patrol_mode = false
-	queue_redraw()
+	PatrolController.on_patrol_cancel_pressed(self)
 
-
-## Called when the "Intercept" button in the action panel is pressed.
 func _on_intercept_pressed() -> void:
-	if not selected_system or selected_system.owner_id != current_player:
-		return
-	intercept_source_system = selected_system
-	intercept_mode = true
-	action_panel.visible = false
-	intercept_point_preview = intercept_source_system.global_position
-	system_info_label.text = "Click to set intercept point — Right-click or Escape to cancel"
-	queue_redraw()
+	PatrolController.on_intercept_pressed(self)
 
-
-## Opens the intercept configuration panel at the locked intercept point.
 func _open_intercept_panel(point: Vector2) -> void:
-	if not intercept_source_system:
-		return
-	var sys := intercept_source_system
-	var has_fighters := sys.fighter_count > 0
-	intercept_fighter_label.visible = has_fighters
-	intercept_fighter_slider.visible = has_fighters
-	if has_fighters:
-		intercept_fighter_slider.max_value = sys.fighter_count
-		intercept_fighter_slider.value = sys.fighter_count
-	else:
-		intercept_fighter_slider.max_value = 0
-		intercept_fighter_slider.value = 0
-	var has_bombers := sys.bomber_count > 0
-	intercept_bomber_label.visible = has_bombers
-	intercept_bomber_slider.visible = has_bombers
-	if has_bombers:
-		intercept_bomber_slider.max_value = sys.bomber_count
-		intercept_bomber_slider.value = 0
-	else:
-		intercept_bomber_slider.max_value = 0
-		intercept_bomber_slider.value = 0
-	_update_intercept_count_label()
-
-	var vp_size := get_viewport().get_visible_rect().size
-	var panel_size := intercept_panel.size
-	if panel_size == Vector2.ZERO:
-		panel_size = intercept_panel.custom_minimum_size
-	var margin := 20.0
-	var offset := ShipTypes.INTERCEPT_RADIUS + 60.0
-	var panel_pos := point + Vector2(offset, -panel_size.y / 2.0)
-	if panel_pos.x + panel_size.x + margin > vp_size.x:
-		panel_pos.x = point.x - offset - panel_size.x
-	panel_pos.x = clamp(panel_pos.x, margin, vp_size.x - panel_size.x - margin)
-	panel_pos.y = clamp(panel_pos.y, margin, vp_size.y - panel_size.y - margin)
-	intercept_panel.position = panel_pos
-
-	intercept_panel.visible = true
-	intercept_mode = false  # Point locked; no more preview movement
-
+	PatrolController.open_intercept_panel(self, point)
 
 func _update_intercept_count_label() -> void:
-	var f := int(intercept_fighter_slider.value)
-	var b := int(intercept_bomber_slider.value)
-	if f + b == 0:
-		intercept_count_label.text = "No ships selected"
-	elif b > 0:
-		intercept_count_label.text = "%d fighters + %d bombers" % [f, b]
-	else:
-		intercept_count_label.text = "%d fighters" % f
-	if intercept_source_system:
-		var dist := intercept_source_system.global_position.distance_to(intercept_point_preview)
-		var turns := Fleet.calculate_travel_time(dist, f if f > 0 else 1, b)
-		intercept_dist_label.text = "Intercept point: %d turns away (turn %d)" % [turns, current_turn + turns]
-	else:
-		intercept_dist_label.text = ""
-
+	PatrolController.update_intercept_count_label(self)
 
 func _on_intercept_slider_changed(_value: float) -> void:
-	_update_intercept_count_label()
-	queue_redraw()
+	PatrolController.on_intercept_slider_changed(self, _value)
 
-
-## Dispatches the intercept fleet.
 func _on_intercept_confirm_pressed() -> void:
-	if not intercept_source_system:
-		intercept_panel.visible = false
-		return
-	var sys := intercept_source_system
-	var fighters := int(intercept_fighter_slider.value)
-	var bombers  := int(intercept_bomber_slider.value)
-	fighters = min(fighters, sys.fighter_count)
-	bombers  = min(bombers,  sys.bomber_count)
-	if fighters + bombers <= 0:
-		intercept_panel.visible = false
-		return
-
-	sys.fighter_count -= fighters
-	sys.bomber_count  -= bombers
-
-	var dist := sys.global_position.distance_to(intercept_point_preview)
-	var fleet := Fleet.new(current_player, fighters, sys.system_id, -1,
-						   current_turn, dist, bombers)
-	fleet.is_intercept    = true
-	fleet.intercept_point = intercept_point_preview
-	fleets_in_transit.append(fleet)
-
-	intercept_panel.visible = false
-	intercept_source_system = null
-
-	_show_owned_system_info(sys)
-	_update_fog_of_war()
-	queue_redraw()
-
+	PatrolController.on_intercept_confirm_pressed(self)
 
 func _on_intercept_cancel_pressed() -> void:
-	intercept_panel.visible = false
-	intercept_source_system = null
-	intercept_mode = false
-	queue_redraw()
+	PatrolController.on_intercept_cancel_pressed(self)
 
-
-const PATROL_WP_RADIUS := 12.0   # Waypoint marker click/draw radius
-const PATROL_SHIP_SIZE := 9.0    # Fleet position triangle size
-
-## Draw patrol route dashed lines, waypoint markers, fleet positions, and preview line.
-## Called from PatrolOverlay._draw() — draws on canvas node `c` (z_index=5, above stars).
 func _draw_patrol_routes_on(c: Node2D) -> void:
-	if server_mode or not game_started:
-		return
-	const DASH_LEN := 10.0
-	const GAP_LEN := 6.0
-	const LINE_W := 2.0
+	PatrolController.draw_patrol_routes(c, self)
 
-	# Draw existing patrol routes visible to current player
-	for fleet in fleets_in_transit:
-		if not fleet.is_patrol:
-			continue
-		if fleet.owner_id != current_player:
-			continue
-		var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
-		var home_sys := _find_system_node(home_id)
-		if home_sys == null:
-			continue
-		var home_pos := home_sys.global_position
-		var wp := fleet.waypoint
-		var pcolor := players[fleet.owner_id].color
-		var is_hovered := (hovered_patrol_fleet == fleet)
-		var route_alpha := 0.7 if fleet.cyclic else 0.4
-		var line_color := Color(pcolor.r, pcolor.g, pcolor.b, route_alpha)
-
-		_draw_dashed_line_on(c, home_pos, wp, line_color, DASH_LEN, GAP_LEN, LINE_W)
-
-		# ── Waypoint marker ────────────────────────────────────────────────
-		# Cyclic = filled circle (●), one-shot = ring (◎, outer + inner cutout)
-		var wp_fill_alpha := 0.85 if fleet.cyclic else 0.5
-		if is_hovered:
-			wp_fill_alpha = 1.0
-		var wp_fill  := Color(pcolor.r, pcolor.g, pcolor.b, wp_fill_alpha)
-		var wp_rim   := Color(1.0, 1.0, 1.0, 0.9 if is_hovered else 0.6)
-		c.draw_circle(wp, PATROL_WP_RADIUS + 2.0, wp_rim)
-		c.draw_circle(wp, PATROL_WP_RADIUS, wp_fill)
-		if not fleet.cyclic:
-			# Hollow centre for one-shot: cut out with background color approximation
-			c.draw_circle(wp, PATROL_WP_RADIUS * 0.5, Color(0.08, 0.08, 0.12, 1.0))
-
-		# ── Current fleet position marker ──────────────────────────────────
-		var seg := _get_fleet_segment(fleet)
-		if not seg.is_empty():
-			var fleet_pos: Vector2 = seg["end"]
-			var travel_dir: Vector2
-			if fleet.outbound:
-				travel_dir = (wp - home_pos).normalized()
-			else:
-				travel_dir = (home_pos - wp).normalized()
-			if travel_dir == Vector2.ZERO:
-				travel_dir = Vector2.RIGHT
-			var perp := Vector2(-travel_dir.y, travel_dir.x)
-			var tip  := fleet_pos + travel_dir * PATROL_SHIP_SIZE
-			var bl   := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) + perp * (PATROL_SHIP_SIZE * 0.55)
-			var br   := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) - perp * (PATROL_SHIP_SIZE * 0.55)
-			c.draw_colored_polygon(PackedVector2Array([tip, bl, br]), Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
-			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), 1.0)
-
-			# Sensor range circle — only when this patrol is selected
-			if selected_patrol_fleet == fleet:
-				var total_ships := fleet.fighter_count + fleet.bomber_count
-				var sensor_r := minf(ShipTypes.SENSOR_MAX_RADIUS,
-									  ShipTypes.SENSOR_BASE_PATROL + total_ships * ShipTypes.SENSOR_PER_SHIP_PATROL)
-				c.draw_circle(fleet_pos, sensor_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
-				c.draw_arc(fleet_pos, sensor_r, 0.0, TAU, 48,
-						   Color(pcolor.r, pcolor.g, pcolor.b, 0.25), 1.5)
-
-	# Draw persistent intercept markers (remain until combat report is dismissed)
-	for m in _pending_intercept_markers:
-		var ip: Vector2 = m["pos"]
-		var pid: int = m["owner_id"]
-		var pcolor := players[pid].color if pid >= 0 and pid < players.size() else Color(1, 1, 1)
-		c.draw_circle(ip, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.08))
-		c.draw_arc(ip, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 2.0)
-		var r2m := ShipTypes.INTERCEPT_RADIUS * 0.45
-		c.draw_line(ip + Vector2(-r2m, -r2m), ip + Vector2(r2m, r2m), Color(pcolor.r, pcolor.g, pcolor.b, 0.8), 2.5)
-		c.draw_line(ip + Vector2(r2m, -r2m), ip + Vector2(-r2m, r2m), Color(pcolor.r, pcolor.g, pcolor.b, 0.8), 2.5)
-
-	# Draw dispatched intercept fleet routes
-	for fleet in fleets_in_transit:
-		if not fleet.is_intercept or fleet.owner_id != current_player:
-			continue
-		var home_pos := _get_entity_position(fleet.source_system_id)
-		if home_pos == Vector2.ZERO:
-			continue
-		var ip := fleet.intercept_point
-		var pcolor := players[fleet.owner_id].color
-		_draw_dashed_line_on(c, home_pos, ip, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
-		# Intercept radius circle + X marker
-		c.draw_circle(ip, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.06))
-		c.draw_arc(ip, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.4), 1.5)
-		var r2 := ShipTypes.INTERCEPT_RADIUS * 0.45
-		c.draw_line(ip + Vector2(-r2, -r2), ip + Vector2(r2, r2), Color(pcolor.r, pcolor.g, pcolor.b, 0.75), 2.0)
-		c.draw_line(ip + Vector2(r2, -r2), ip + Vector2(-r2, r2), Color(pcolor.r, pcolor.g, pcolor.b, 0.75), 2.0)
-		# Arrival turn label
-		var font := ThemeDB.fallback_font
-		var font_size := 13
-		var label_txt := "T%d" % fleet.arrival_turn
-		var text_size := font.get_string_size(label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		c.draw_string(font, ip + Vector2(ShipTypes.INTERCEPT_RADIUS + 4.0, text_size.y * 0.4),
-					  label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(pcolor.r, pcolor.g, pcolor.b, 0.9))
-		# Current fleet position triangle
-		var seg := _get_fleet_segment(fleet)
-		if not seg.is_empty():
-			var fleet_pos: Vector2 = seg["end"]
-			var travel_dir := (ip - home_pos).normalized()
-			if travel_dir == Vector2.ZERO:
-				travel_dir = Vector2.RIGHT
-			var perp := Vector2(-travel_dir.y, travel_dir.x)
-			var tip := fleet_pos + travel_dir * PATROL_SHIP_SIZE
-			var bl  := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) + perp * (PATROL_SHIP_SIZE * 0.55)
-			var br  := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) - perp * (PATROL_SHIP_SIZE * 0.55)
-			c.draw_colored_polygon(PackedVector2Array([tip, bl, br]), Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
-			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), 1.0)
-
-	# Draw intercept placement preview
-	if (intercept_mode or intercept_panel.visible) and intercept_source_system:
-		var src := intercept_source_system.global_position
-		var dst := intercept_point_preview
-		var pcolor := players[current_player].color
-		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
-		c.draw_circle(dst, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.06))
-		c.draw_arc(dst, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.55), 2.0)
-		if intercept_mode:
-			c.draw_circle(dst, 4.0, Color(pcolor.r, pcolor.g, pcolor.b, 0.8))
-
-	# Draw placement preview line + scan circle
-	if (patrol_mode or patrol_panel.visible) and patrol_source_system:
-		var src := patrol_source_system.global_position
-		var dst := patrol_waypoint_preview
-		var pcolor := players[current_player].color
-		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
-		if patrol_mode:
-			c.draw_arc(dst, PATROL_WP_RADIUS, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 2.0)
-		var total_prev: int
-		if patrol_mode:
-			total_prev = mini(patrol_source_system.fighter_count + patrol_source_system.bomber_count, ShipTypes.MAX_FLEET_SIZE)
-		else:
-			total_prev = mini(int(patrol_fighter_slider.value) + int(patrol_bomber_slider.value), ShipTypes.MAX_FLEET_SIZE)
-		if total_prev == 0:
-			total_prev = 1
-		var scan_r := minf(ShipTypes.SENSOR_MAX_RADIUS,
-						   ShipTypes.SENSOR_BASE_PATROL + total_prev * ShipTypes.SENSOR_PER_SHIP_PATROL)
-		c.draw_circle(dst, scan_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
-		c.draw_arc(dst, scan_r, 0.0, TAU, 48, Color(pcolor.r, pcolor.g, pcolor.b, 0.3), 1.5)
-
-
-## Draw a dashed line on canvas node `c`.
 func _draw_dashed_line_on(c: Node2D, from: Vector2, to: Vector2, color: Color,
-						  dash_len: float, gap_len: float, width: float) -> void:
-	var dir := (to - from)
-	var total := dir.length()
-	if total < 1.0:
-		return
-	dir = dir / total
-	var step := dash_len + gap_len
-	var pos := 0.0
-	while pos < total:
-		var dash_end: float = min(pos + dash_len, total)
-		c.draw_line(from + dir * pos, from + dir * dash_end, color, width)
-		pos += step
+					  dash_len: float, gap_len: float, width: float) -> void:
+	PatrolController._draw_dashed_line_on(c, from, to, color, dash_len, gap_len, width)
 
 
 func _on_system_hover_started(system: StarSystem) -> void:
@@ -4556,7 +3736,7 @@ func _on_close_report_pressed() -> void:
 
 
 func _on_help_pressed() -> void:
-	var chapters: Dictionary = HELP_CHAPTERS_DE if help_language == "de" else HELP_CHAPTERS_EN
+	var chapters: Dictionary = HelpTexts.CHAPTERS_DE if help_language == "de" else HelpTexts.CHAPTERS_EN
 	help_title_label.text = "Spielanleitung" if help_language == "de" else "Game Manual"
 	# Rebuild chapter buttons
 	for child in help_chapter_list.get_children():
@@ -4580,7 +3760,7 @@ func _on_help_pressed() -> void:
 
 func _on_help_chapter_pressed(chapter_key: String) -> void:
 	_help_selected_chapter = chapter_key
-	var chapters: Dictionary = HELP_CHAPTERS_DE if help_language == "de" else HELP_CHAPTERS_EN
+	var chapters: Dictionary = HelpTexts.CHAPTERS_DE if help_language == "de" else HelpTexts.CHAPTERS_EN
 	help_text_label.text = chapters.get(chapter_key, "")
 	var keys := chapters.keys()
 	for i in help_chapter_list.get_child_count():
@@ -5905,6 +5085,8 @@ func _check_shield_breaks() -> void:
 
 
 # ── Space Stations (FUT-20) ──────────────────────────────────────
+## All station logic is in StationController (scripts/station_controller.gd).
+## Entity utility functions below stay in main.gd (used from many non-station code paths).
 
 ## Find a StarSystem node by system_id (safe for FoW-filtered arrays).
 ## Uses linear search so it works even when systems[] is not indexed by system_id.
@@ -5913,7 +5095,6 @@ func _find_system_node(sid: int) -> StarSystem:
 		if sys.system_id == sid:
 			return sys
 	return null
-
 
 ## Get position for any entity (system or station) by ID
 func _get_entity_position(entity_id: int) -> Vector2:
@@ -5925,7 +5106,6 @@ func _get_entity_position(entity_id: int) -> Vector2:
 	var sys = _find_system_node(entity_id)
 	return sys.global_position if sys else Vector2.ZERO
 
-
 ## Get owner for any entity by ID
 func _get_entity_owner(entity_id: int) -> int:
 	if entity_id >= STATION_ID_OFFSET:
@@ -5936,11 +5116,9 @@ func _get_entity_owner(entity_id: int) -> int:
 	var sys = _find_system_node(entity_id)
 	return sys.owner_id if sys else -1
 
-
 ## Check if an entity ID refers to a station
 func _is_station_id(entity_id: int) -> bool:
 	return entity_id >= STATION_ID_OFFSET
-
 
 ## Get battery count for any entity by ID
 func _get_entity_battery_count(entity_id: int) -> int:
@@ -5952,1082 +5130,157 @@ func _get_entity_battery_count(entity_id: int) -> int:
 	var sys = _find_system_node(entity_id)
 	return sys.battery_count if sys else 0
 
-
-## Convert ships to fighter-equivalents (FÄ): 1 bomber = 2 FÄ
-func _ships_to_fae(fighters: int, bombers: int) -> int:
-	return fighters + bombers * 2
-
-
-## Count stations owned by a player (including under construction)
-func _count_player_stations(player_id: int) -> int:
-	var count = 0
-	for station in stations:
-		if station["owner_id"] == player_id:
-			count += 1
-	return count
-
-
-## Find station at a position (for click detection)
-func _find_station_at(pos: Vector2) -> int:
+## Find station index by station ID (not array index) — also used widely outside station section.
+func _find_station_by_id(station_id: int) -> int:
 	for i in range(stations.size()):
-		if pos.distance_to(stations[i]["position"]) <= STATION_CLICK_RADIUS:
+		if stations[i]["id"] == station_id:
 			return i
 	return -1
 
+## Station-specific functions — thin wrappers delegating to StationController.
 
-## Check if a station is visible to a player
+func _ships_to_fae(fighters: int, bombers: int) -> int:
+	return StationController.ships_to_fae(fighters, bombers)
+
+func _count_player_stations(player_id: int) -> int:
+	return StationController.count_player_stations(self, player_id)
+
+func _find_station_at(pos: Vector2) -> int:
+	return StationController.find_station_at(self, pos)
+
 func _is_station_visible_to(station: Dictionary, player_id: int) -> bool:
-	# Own stations always visible
-	if station["owner_id"] == player_id:
-		return true
-	# Discovered stations are permanently visible
-	if player_id in station["discovered_by"]:
-		return true
-	# Graduated visibility: scan_range + signature_range (SS-09a, SS-10b)
-	var signature = _get_station_signature_range(station)
-	if signature > 0:
-		for sys in systems:
-			if sys.owner_id == player_id:
-				var detect_range = ShipTypes.STATION_PASSIVE_SCAN_RANGE + signature
-				if station["position"].distance_to(sys.global_position) <= detect_range:
-					return true
-		for other in stations:
-			if other["owner_id"] == player_id and other["id"] != station["id"]:
-				if other["operative"]:
-					var detect_range = UniverseGenerator.MAX_SYSTEM_DISTANCE + signature
-					if station["position"].distance_to(other["position"]) <= detect_range:
-						return true
-				elif other["build_progress"] >= ShipTypes.STATION_PARTIAL_SCAN_MIN_PROGRESS:
-					var partial_range = UniverseGenerator.MAX_SYSTEM_DISTANCE * ShipTypes.STATION_PARTIAL_SCAN_MULTIPLIER + signature
-					if station["position"].distance_to(other["position"]) <= partial_range:
-						return true
-	return false
+	return StationController.is_station_visible_to(self, station, player_id)
 
-
-## Get the weapon signature range of a station (graduated visibility SS-09a)
 func _get_station_signature_range(station: Dictionary) -> float:
-	if station["operative"]:
-		var garrison = station["fighter_count"] + station["bomber_count"]
-		return garrison * ShipTypes.STATION_SIGNATURE_PER_SHIP
-	elif station["build_progress"] >= 1:
-		return ShipTypes.STATION_BUILD_SIGNATURE
-	return 0.0
+	return StationController.get_station_signature_range(self, station)
 
-
-## Check if a station is in scan range of a player (passive scan)
 func _is_station_in_scan_range(station: Dictionary, player_id: int) -> bool:
-	var station_pos = station["position"]
-	# Check distance to any owned system (reduced scan range)
-	for system in systems:
-		if system.owner_id == player_id:
-			if station_pos.distance_to(system.global_position) <= ShipTypes.STATION_PASSIVE_SCAN_RANGE:
-				return true
-	# Check distance to any owned station (operative = full range, partial build = half range)
-	for other in stations:
-		if other["owner_id"] == player_id and other["id"] != station["id"]:
-			if other["operative"]:
-				if station_pos.distance_to(other["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
-					return true
-			elif other["build_progress"] >= ShipTypes.STATION_PARTIAL_SCAN_MIN_PROGRESS:
-				var partial_range = UniverseGenerator.MAX_SYSTEM_DISTANCE * ShipTypes.STATION_PARTIAL_SCAN_MULTIPLIER
-				if station_pos.distance_to(other["position"]) <= partial_range:
-					return true
-	return false
+	return StationController.is_station_in_scan_range(self, station, player_id)
 
-
-## Validate station placement position
 func _is_valid_station_placement(pos: Vector2) -> bool:
-	# Check minimum distance to all systems
-	for system in systems:
-		if pos.distance_to(system.global_position) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
-			return false
-	# Check minimum distance to all stations
-	for station in stations:
-		if pos.distance_to(station["position"]) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
-			return false
-	# Must be within FoW visible area (own star or operative station within MAX_SYSTEM_DISTANCE)
-	var in_visible = false
-	for system in systems:
-		if system.owner_id == current_player:
-			if pos.distance_to(system.global_position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
-				in_visible = true
-				break
-	if not in_visible:
-		for station in stations:
-			if station["owner_id"] == current_player and station["operative"]:
-				if pos.distance_to(station["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
-					in_visible = true
-					break
-	if not in_visible:
-		return false
-	# Check within map bounds (half the star edge margin)
-	var viewport_size = get_viewport().get_visible_rect().size
-	var edge = UniverseGenerator.MIN_SYSTEM_DISTANCE / 2.0
-	if pos.x < edge or pos.x > viewport_size.x - edge:
-		return false
-	if pos.y < edge or pos.y > viewport_size.y - edge:
-		return false
-	return true
+	return StationController.is_valid_station_placement(self, pos)
 
-
-## Create a new station (build marker)
 func _place_station(pos: Vector2) -> void:
-	var station = {
-		"id": next_station_id,
-		"name": "S-%d" % (next_station_id + 1),
-		"position": pos,
-		"owner_id": current_player,
-		"operative": false,
-		"build_progress": 0,
-		"material": 0,
-		"fighter_count": 0,
-		"bomber_count": 0,
-		"battery_count": 0,
-		"building_battery": false,
-		"battery_build_progress": 0,
-		"battery_material": 0,
-		"discovered_by": [current_player],
-		"node": null,
-	}
-	next_station_id += 1
-	stations.append(station)
+	StationController.place_station(self, pos)
 
-	# Create Area2D for click detection
-	_create_station_area(stations.size() - 1)
-
-	station_placement_mode = false
-	system_info_label.text = "%s build site placed! Send fleets to deliver material." % station["name"]
-	queue_redraw()
-
-
-## Place a station for a specific player (used by AI)
 func _place_station_for_player(pos: Vector2, player_id: int) -> void:
-	var station = {
-		"id": next_station_id,
-		"name": "S-%d" % (next_station_id + 1),
-		"position": pos,
-		"owner_id": player_id,
-		"operative": false,
-		"build_progress": 0,
-		"material": 0,
-		"fighter_count": 0,
-		"bomber_count": 0,
-		"battery_count": 0,
-		"building_battery": false,
-		"battery_build_progress": 0,
-		"battery_material": 0,
-		"discovered_by": [player_id],
-		"node": null,
-	}
-	next_station_id += 1
-	stations.append(station)
-	_create_station_area(stations.size() - 1)
-	queue_redraw()
+	StationController.place_station_for_player(self, pos, player_id)
 
-
-## Create an Area2D node for station click detection
 func _create_station_area(station_idx: int) -> void:
-	var station = stations[station_idx]
-	var area = Area2D.new()
-	area.position = station["position"]
-	area.name = "Station_%d" % station["id"]
+	StationController.create_station_area(self, station_idx)
 
-	var shape = CollisionShape2D.new()
-	var circle = CircleShape2D.new()
-	circle.radius = STATION_CLICK_RADIUS
-	shape.shape = circle
-	area.add_child(shape)
-
-	area.input_event.connect(_on_station_input_event.bind(station["id"]))
-	area.mouse_entered.connect(_on_station_hover_started.bind(station["id"]))
-	area.mouse_exited.connect(_on_station_hover_ended.bind(station["id"]))
-	area.input_pickable = true
-
-	systems_container.add_child(area)
-	station["node"] = area
-
-
-## Handle station input events (bound to station ID, not array index)
 func _on_station_input_event(_viewport: Node, event: InputEvent, _shape_idx: int, station_id: int) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			var station_idx = _find_station_by_id(station_id)
-			if station_idx < 0:
-				return
-			if not _is_station_visible_to(stations[station_idx], current_player):
-				return
-			if event.double_click:
-				_on_station_double_clicked(station_idx)
-			else:
-				_on_station_clicked(station_idx)
-
+	StationController.on_station_input_event(self, _viewport, event, _shape_idx, station_id)
 
 func _on_station_hover_started(station_id: int) -> void:
-	var station_idx = _find_station_by_id(station_id)
-	if station_idx < 0:
-		return
-	if combat_report_screen.visible:
-		return
-	if not _is_station_visible_to(stations[station_idx], current_player):
-		return
-	var station = stations[station_idx]
-	var info = _get_station_info_text(station)
-
-	# Show travel time if a source is selected
-	if selected_system or selected_station_idx >= 0:
-		var source_pos: Vector2
-		if selected_system:
-			source_pos = selected_system.global_position
-		else:
-			source_pos = stations[selected_station_idx]["position"]
-		var distance = source_pos.distance_to(station["position"])
-		var fighter_time = Fleet.calculate_travel_time(distance, 1, 0)
-		var bomber_time = Fleet.calculate_travel_time(distance, 1, 1)
-		if fighter_time != bomber_time:
-			info += " [F:%d B:%d turns]" % [fighter_time, bomber_time]
-		else:
-			info += " [%d turns]" % fighter_time
-
-	system_info_label.text = info
-
+	StationController.on_station_hover_started(self, station_id)
 
 func _on_station_hover_ended(_station_id: int) -> void:
-	if combat_report_screen.visible:
-		return
-	if selected_system and selected_system.owner_id == current_player:
-		_show_owned_system_info(selected_system)
-	elif selected_station_idx >= 0 and stations[selected_station_idx]["owner_id"] == current_player:
-		system_info_label.text = _get_station_info_text(stations[selected_station_idx])
-	else:
-		system_info_label.text = ""
+	StationController.on_station_hover_ended(self, _station_id)
 
-
-## Get info text for a station
 func _get_station_info_text(station: Dictionary) -> String:
-	var sname = station.get("name", "Station")
-	var text = ""
-	if station["owner_id"] == current_player:
-		if not station["operative"]:
-			text = "%s (Building %d/%d)" % [sname, station["build_progress"], ShipTypes.STATION_BUILD_ROUNDS]
-			text += "  Material: %d/%d FÄ" % [station["material"], ShipTypes.STATION_BUILD_PER_ROUND]
-			var sig_range = _get_station_signature_range(station)
-			if sig_range > 0:
-				text += "  Sig: %dpx" % int(sig_range)
-		else:
-			text = sname
-			var ship_parts: Array[String] = []
-			if station["fighter_count"] > 0:
-				ship_parts.append("%d F" % station["fighter_count"])
-			if station["bomber_count"] > 0:
-				ship_parts.append("%d B" % station["bomber_count"])
-			if ship_parts.size() > 0:
-				text += "  " + " / ".join(ship_parts)
-			if station["battery_count"] > 0:
-				var bat_label = "battery" if station["battery_count"] == 1 else "batteries"
-				text += "  [%d %s]" % [station["battery_count"], bat_label]
-			var sig_range = _get_station_signature_range(station)
-			if sig_range > 0:
-				text += "  Sig: %dpx" % int(sig_range)
-			if station["building_battery"]:
-				var target_rounds = station["battery_count"] + 1
-				text += "\nBuilding Battery (%d/%d)  Material: %d/%d FÄ" % [
-					station["battery_build_progress"], target_rounds,
-					station["battery_material"], ShipTypes.STATION_BATTERY_PER_ROUND
-				]
-			elif station.get("shield_activating", false):
-				text += "\nActivating Shield"
-	else:
-		var owner_name = "Unknown"
-		if station["owner_id"] >= 0:
-			owner_name = players[int(station["owner_id"])].player_name
-		text = "%s - %s" % [sname, owner_name]
-	return text
+	return StationController.get_station_info_text(self, station)
 
-
-## Handle station click
 func _on_station_clicked(station_idx: int) -> void:
-	if game_ended or transition_screen.visible or combat_report_screen.visible:
-		return
-	if order_config_panel.visible or send_panel.visible:
-		return
+	StationController.on_station_clicked(self, station_idx)
 
-	var station = stations[station_idx]
-
-	# Order mode: source/target selection (stations)
-	if order_mode:
-		if order_mode_phase == 0:
-			if station["owner_id"] != current_player:
-				system_info_label.text = "Only owned stations can be selected as source!"
-				return
-			order_pending_source_id = station["id"] + STATION_ID_OFFSET
-			# Mark source station as selected
-			if selected_system:
-				selected_system.set_selected(false)
-				selected_system = null
-			selected_station_idx = station_idx
-			order_mode_phase = 1
-			system_info_label.text = "Click target system/station (double-click = instant order, ESC to cancel)"
-			return
-		elif order_mode_phase == 1:
-			_open_order_config(order_pending_source_id, station["id"] + STATION_ID_OFFSET)
-			return
-
-	# Shield partner selection mode (source is a star system, target is a station)
-	if shield_select_source:
-		_try_activate_shield_mixed_system_to_station(shield_select_source, station_idx)
-		shield_select_source = null
-		return
-
-	# Shield partner selection mode (source is a station, target is a station)
-	if _station_shield_source_idx >= 0:
-		_try_activate_shield_mixed_station_to_station(_station_shield_source_idx, station_idx)
-		_station_shield_source_idx = -1
-		return
-
-	# If we have a selected source (system or station) with ships, start send fleet
-	if selected_system and selected_system != null:
-		if selected_system.owner_id == current_player and selected_system.get_total_ships() > 0:
-			_start_send_fleet_to_station(selected_system, station_idx)
-			return
-	if selected_station_idx >= 0 and selected_station_idx != station_idx:
-		var src = stations[selected_station_idx]
-		if src["owner_id"] == current_player and (src["fighter_count"] + src["bomber_count"]) > 0:
-			_start_send_fleet_station_to_station(selected_station_idx, station_idx)
-			return
-
-	# Toggle selection on same station
-	if selected_station_idx == station_idx:
-		selected_station_idx = -1
-		send_panel.visible = false
-		station_action_panel.visible = false
-		show_fleet_arrow = false
-		queue_redraw()
-		system_info_label.text = ""
-		return
-
-	# Select station (deselect system if any)
-	if selected_system:
-		selected_system.set_selected(false)
-		selected_system = null
-	selected_station_idx = station_idx
-	send_panel.visible = false
-	action_panel.visible = false
-	station_action_panel.visible = false
-	show_fleet_arrow = false
-	queue_redraw()
-	system_info_label.text = _get_station_info_text(station)
-
-
-## Handle station double-click
 func _on_station_double_clicked(station_idx: int) -> void:
-	if game_ended or transition_screen.visible or combat_report_screen.visible:
-		return
-	if send_panel.visible:
-		if send_target_station_idx == station_idx:
-			_on_send_max_confirmed()
-		return
+	StationController.on_station_double_clicked(self, station_idx)
 
-	# Order mode double-click on target station = instant order
-	if order_mode and order_mode_phase == 1:
-		_create_instant_order(order_pending_source_id, stations[station_idx]["id"] + STATION_ID_OFFSET)
-		return
-
-	var station = stations[station_idx]
-	if station["owner_id"] != current_player:
-		return
-	if not station["operative"]:
-		return
-
-	# Select station
-	if selected_system:
-		selected_system.set_selected(false)
-		selected_system = null
-	selected_station_idx = station_idx
-	action_panel.visible = false
-	system_info_label.text = _get_station_info_text(station)
-	_show_station_action_panel(station_idx)
-
-
-## Show action panel for a station
 func _show_station_action_panel(station_idx: int) -> void:
-	var station = stations[station_idx]
-
-	station_title_label.text = station.get("name", "Station")
-
-	var _station_building = station["building_battery"]
-	var _station_batt_max = station["battery_count"] >= ShipTypes.STATION_MAX_BATTERIES
-	station_battery_btn.disabled = _station_batt_max
-	station_battery_btn.modulate = BTN_ACTIVE if _station_building else (BTN_DIM if _station_batt_max else BTN_AVAILABLE)
-	station_battery_btn.text = "Build Battery (%d/%d)" % [station["battery_count"], ShipTypes.STATION_MAX_BATTERIES]
-
-	var _station_activating = station.get("shield_activating", false)
-	var _station_shield_unavailable = not station["operative"] \
-		or station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES \
-		or _count_shield_lines_for_station(station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM
-	station_shield_btn.disabled = _station_shield_unavailable
-	station_shield_btn.modulate = BTN_ACTIVE if _station_activating else (BTN_DIM if _station_shield_unavailable else BTN_AVAILABLE)
-	station_shield_btn.text = "Activate Shield (%d/%d)" % [
-		_count_shield_lines_for_station(station_idx), ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
-
-	# Position panel
-	var viewport_size = get_viewport().get_visible_rect().size
-	var panel_size = station_action_panel.size
-	var margin = 20.0
-	var panel_pos = Vector2(
-		station["position"].x + 60,
-		station["position"].y - panel_size.y / 2.0
-	)
-	panel_pos.x = clamp(panel_pos.x, margin, viewport_size.x - panel_size.x - margin)
-	panel_pos.y = clamp(panel_pos.y, margin + 50, viewport_size.y - panel_size.y - margin)
-	station_action_panel.position = panel_pos
-	station_action_panel.visible = true
-
+	StationController.show_station_action_panel(self, station_idx)
 
 func _on_station_battery_pressed() -> void:
-	if selected_station_idx < 0:
-		return
-	var station = stations[selected_station_idx]
-	if station["owner_id"] != current_player or not station["operative"]:
-		return
-	station["building_battery"] = true
-	station["battery_build_progress"] = 0
-	station["battery_material"] = 0
-	# Immediately consume garrison fighters/bombers as build material
-	var garrison_fae = _ships_to_fae(station["fighter_count"], station["bomber_count"])
-	station["battery_material"] += garrison_fae
-	station["fighter_count"] = 0
-	station["bomber_count"] = 0
-	system_info_label.text = _get_station_info_text(station)
-	_show_station_action_panel(selected_station_idx)
-
+	StationController.on_station_battery_pressed(self)
 
 func _on_station_shield_pressed() -> void:
-	if selected_station_idx < 0:
-		return
-	var station = stations[selected_station_idx]
-	if station["owner_id"] != current_player or not station["operative"]:
-		return
-	if station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		return
-	_station_shield_source_idx = selected_station_idx
-	station_action_panel.visible = false
-	system_info_label.text = "Select partner system or station for shield line (ESC to cancel)"
-
+	StationController.on_station_shield_pressed(self)
 
 var _station_shield_source_idx: int = -1
 
-
 func _on_station_close_pressed() -> void:
-	station_action_panel.visible = false
+	StationController.on_station_close_pressed(self)
 
-
-## Build Station button handler
 func _on_build_station_pressed() -> void:
-	if game_ended or transition_screen.visible:
-		return
-	# Toggle off if already in placement mode
-	if station_placement_mode:
-		station_placement_mode = false
-		_set_button_highlighted(build_station_btn, false)
-		system_info_label.text = ""
-		queue_redraw()
-		return
-	if _count_player_stations(current_player) >= ShipTypes.MAX_STATIONS_PER_PLAYER:
-		system_info_label.text = "Maximum stations reached (%d/%d)" % [
-			_count_player_stations(current_player), ShipTypes.MAX_STATIONS_PER_PLAYER]
-		return
-	station_placement_mode = true
-	_set_button_highlighted(build_station_btn, true)
-	# Deselect current
-	if selected_system:
-		selected_system.set_selected(false)
-		selected_system = null
-	selected_station_idx = -1
-	send_panel.visible = false
-	action_panel.visible = false
-	station_action_panel.visible = false
-	system_info_label.text = "Click to place station (ESC to cancel)"
-	queue_redraw()
+	StationController.on_build_station_pressed(self)
 
-
-## Count shield lines connected to a station
 func _count_shield_lines_for_station(station_idx: int) -> int:
-	var station_id = stations[station_idx]["id"] + STATION_ID_OFFSET
-	var count = 0
-	for line in shield_lines:
-		if line["system_a"] == station_id or line["system_b"] == station_id:
-			count += 1
-	for act in shield_activations:
-		if act["system_a"] == station_id or act["system_b"] == station_id:
-			count += 1
-	return count
+	return StationController.count_shield_lines_for_station(self, station_idx)
 
-
-## Activate shield: star system source -> station target
 func _try_activate_shield_mixed_system_to_station(source: StarSystem, target_station_idx: int) -> void:
-	var station = stations[target_station_idx]
-	var station_id = station["id"] + STATION_ID_OFFSET
+	StationController.try_activate_shield_mixed_system_to_station(self, source, target_station_idx)
 
-	if source.owner_id != current_player:
-		system_info_label.text = "Source must be owned by you"
-		return
-	if station["owner_id"] != current_player:
-		system_info_label.text = "Target must be owned by you"
-		return
-	if not station["operative"]:
-		system_info_label.text = "Target station must be operative"
-		return
-	if source.battery_count < ShipTypes.SHIELD_MIN_BATTERIES:
-		system_info_label.text = "Source needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
-		return
-	if station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
-		return
-	var distance = source.global_position.distance_to(station["position"])
-	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
-		system_info_label.text = "Too far apart"
-		return
-	if _count_shield_lines_for_system(source.system_id) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		system_info_label.text = "Source already has max shield lines"
-		return
-	if _count_shield_lines_for_station(target_station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		system_info_label.text = "Target already has max shield lines"
-		return
-	if _shield_line_matches(source.system_id, station_id):
-		system_info_label.text = "Shield line already exists"
-		return
-	if source.production_mode == StarSystem.ProductionMode.SHIELD_ACTIVATE:
-		system_info_label.text = "Source is already activating a shield"
-		return
-	if station.get("shield_activating", false):
-		system_info_label.text = "Target is already activating a shield"
-		return
-	if not _can_add_shield_structure(source.system_id, station_id, current_player):
-		system_info_label.text = "Max %d independent shield structures reached" % ShipTypes.MAX_SHIELD_STRUCTURES
-		return
-
-	# Activate
-	source.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
-	source.shield_activate_partner_id = station_id
-	station["shield_activating"] = true
-	station["shield_activate_progress"] = 0
-
-	shield_activations.append({
-		"system_a": source.system_id,
-		"system_b": station_id,
-		"owner_id": current_player,
-		"progress": 0
-	})
-	system_info_label.text = "Shield activation started between %s and %s" % [source.system_name, station.get("name", "Station")]
-	queue_redraw()
-
-
-## Activate shield: station source -> star system target
 func _try_activate_shield_mixed_station_to_system(source_station_idx: int, target: StarSystem) -> void:
-	var station = stations[source_station_idx]
-	var station_id = station["id"] + STATION_ID_OFFSET
+	StationController.try_activate_shield_mixed_station_to_system(self, source_station_idx, target)
 
-	if station["owner_id"] != current_player:
-		system_info_label.text = "Source must be owned by you"
-		return
-	if target.owner_id != current_player:
-		system_info_label.text = "Target must be owned by you"
-		return
-	if not station["operative"]:
-		system_info_label.text = "Source station must be operative"
-		return
-	if station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		system_info_label.text = "Source needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
-		return
-	if target.battery_count < ShipTypes.SHIELD_MIN_BATTERIES:
-		system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
-		return
-	var distance = station["position"].distance_to(target.global_position)
-	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
-		system_info_label.text = "Too far apart"
-		return
-	if _count_shield_lines_for_station(source_station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		system_info_label.text = "Source already has max shield lines"
-		return
-	if _count_shield_lines_for_system(target.system_id) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		system_info_label.text = "Target already has max shield lines"
-		return
-	if _shield_line_matches(station_id, target.system_id):
-		system_info_label.text = "Shield line already exists"
-		return
-	if station.get("shield_activating", false):
-		system_info_label.text = "Source is already activating a shield"
-		return
-	if target.production_mode == StarSystem.ProductionMode.SHIELD_ACTIVATE:
-		system_info_label.text = "Target is already activating a shield"
-		return
-	if not _can_add_shield_structure(station_id, target.system_id, current_player):
-		system_info_label.text = "Max %d independent shield structures reached" % ShipTypes.MAX_SHIELD_STRUCTURES
-		return
-
-	# Activate
-	station["shield_activating"] = true
-	station["shield_activate_progress"] = 0
-	target.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
-	target.shield_activate_partner_id = station_id
-
-	shield_activations.append({
-		"system_a": station_id,
-		"system_b": target.system_id,
-		"owner_id": current_player,
-		"progress": 0
-	})
-	system_info_label.text = "Shield activation started between %s and %s" % [station.get("name", "Station"), target.system_name]
-	queue_redraw()
-
-
-## Activate shield: station source -> station target
 func _try_activate_shield_mixed_station_to_station(source_station_idx: int, target_station_idx: int) -> void:
-	if source_station_idx == target_station_idx:
-		system_info_label.text = "Cannot create shield line to same station"
-		return
-	var src = stations[source_station_idx]
-	var tgt = stations[target_station_idx]
-	var src_id = src["id"] + STATION_ID_OFFSET
-	var tgt_id = tgt["id"] + STATION_ID_OFFSET
+	StationController.try_activate_shield_mixed_station_to_station(self, source_station_idx, target_station_idx)
 
-	if src["owner_id"] != current_player:
-		system_info_label.text = "Source must be owned by you"
-		return
-	if tgt["owner_id"] != current_player:
-		system_info_label.text = "Target must be owned by you"
-		return
-	if not src["operative"] or not tgt["operative"]:
-		system_info_label.text = "Both stations must be operative"
-		return
-	if src["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		system_info_label.text = "Source needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
-		return
-	if tgt["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
-		return
-	var distance = src["position"].distance_to(tgt["position"])
-	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
-		system_info_label.text = "Too far apart"
-		return
-	if _count_shield_lines_for_station(source_station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		system_info_label.text = "Source already has max shield lines"
-		return
-	if _count_shield_lines_for_station(target_station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		system_info_label.text = "Target already has max shield lines"
-		return
-	if _shield_line_matches(src_id, tgt_id):
-		system_info_label.text = "Shield line already exists"
-		return
-	if src.get("shield_activating", false):
-		system_info_label.text = "Source is already activating a shield"
-		return
-	if tgt.get("shield_activating", false):
-		system_info_label.text = "Target is already activating a shield"
-		return
-	if not _can_add_shield_structure(src_id, tgt_id, current_player):
-		system_info_label.text = "Max %d independent shield structures reached" % ShipTypes.MAX_SHIELD_STRUCTURES
-		return
-
-	# Activate
-	src["shield_activating"] = true
-	src["shield_activate_progress"] = 0
-	tgt["shield_activating"] = true
-	tgt["shield_activate_progress"] = 0
-
-	shield_activations.append({
-		"system_a": src_id,
-		"system_b": tgt_id,
-		"owner_id": current_player,
-		"progress": 0
-	})
-	system_info_label.text = "Shield activation started between %s and %s" % [src.get("name", "Station"), tgt.get("name", "Station")]
-	queue_redraw()
-
-
-## Start send fleet from system to station
 func _start_send_fleet_to_station(source: StarSystem, target_station_idx: int) -> void:
-	var station = stations[target_station_idx]
-	send_source_system = source
-	send_target_system = null
-	send_source_station_idx = -1
-	send_target_station_idx = target_station_idx
+	StationController.start_send_fleet_to_station(self, source, target_station_idx)
 
-	# Setup sliders
-	fighter_slider.max_value = source.fighter_count
-	fighter_slider.value = ceili(source.fighter_count / 2.0)
-	bomber_slider.max_value = source.bomber_count
-	bomber_slider.value = ceili(source.bomber_count / 2.0) if source.bomber_count > 0 else 0
-	bomber_slider.visible = source.bomber_count > 0
-
-	var bomber_label = $HUD/SendPanel/VBox/BomberLabel
-	if bomber_label:
-		bomber_label.visible = source.bomber_count > 0
-
-	send_panel.visible = true
-	action_panel.visible = false
-	station_action_panel.visible = false
-	show_fleet_arrow = true
-	queue_redraw()
-	_position_send_panel_generic()
-	_update_send_count_label()
-
-
-## Start send fleet from station to station
 func _start_send_fleet_station_to_station(src_idx: int, tgt_idx: int) -> void:
-	var src = stations[src_idx]
-	send_source_system = null
-	send_target_system = null
-	send_source_station_idx = src_idx
-	send_target_station_idx = tgt_idx
+	StationController.start_send_fleet_station_to_station(self, src_idx, tgt_idx)
 
-	fighter_slider.max_value = src["fighter_count"]
-	fighter_slider.value = ceili(src["fighter_count"] / 2.0)
-	bomber_slider.max_value = src["bomber_count"]
-	bomber_slider.value = ceili(src["bomber_count"] / 2.0) if src["bomber_count"] > 0 else 0
-	bomber_slider.visible = src["bomber_count"] > 0
-
-	var bomber_label = $HUD/SendPanel/VBox/BomberLabel
-	if bomber_label:
-		bomber_label.visible = src["bomber_count"] > 0
-
-	send_panel.visible = true
-	action_panel.visible = false
-	station_action_panel.visible = false
-	show_fleet_arrow = true
-	queue_redraw()
-	_position_send_panel_generic()
-	_update_send_count_label()
-
-
-## Start send fleet from station to system
 func _start_send_fleet_from_station(src_idx: int, target: StarSystem) -> void:
-	var src = stations[src_idx]
-	send_source_system = null
-	send_target_system = target
-	send_source_station_idx = src_idx
-	send_target_station_idx = -1
+	StationController.start_send_fleet_from_station(self, src_idx, target)
 
-	fighter_slider.max_value = src["fighter_count"]
-	fighter_slider.value = ceili(src["fighter_count"] / 2.0)
-	bomber_slider.max_value = src["bomber_count"]
-	bomber_slider.value = ceili(src["bomber_count"] / 2.0) if src["bomber_count"] > 0 else 0
-	bomber_slider.visible = src["bomber_count"] > 0
-
-	var bomber_label = $HUD/SendPanel/VBox/BomberLabel
-	if bomber_label:
-		bomber_label.visible = src["bomber_count"] > 0
-
-	send_panel.visible = true
-	action_panel.visible = false
-	station_action_panel.visible = false
-	show_fleet_arrow = true
-	queue_redraw()
-	_position_send_panel_generic()
-	_update_send_count_label()
-
-
-## Get the current send source position (system or station)
 func _get_send_source_pos() -> Vector2:
-	if send_source_system:
-		return send_source_system.global_position
-	if send_source_station_idx >= 0:
-		return stations[send_source_station_idx]["position"]
-	return Vector2.ZERO
+	return StationController.get_send_source_pos(self)
 
-
-## Get the current send target position (system or station)
 func _get_send_target_pos() -> Vector2:
-	if send_target_system:
-		return send_target_system.global_position
-	if send_target_station_idx >= 0:
-		return stations[send_target_station_idx]["position"]
-	return Vector2.ZERO
+	return StationController.get_send_target_pos(self)
 
-
-## Get the current send source entity ID (for Fleet)
 func _get_send_source_id() -> int:
-	if send_source_system:
-		return send_source_system.system_id
-	if send_source_station_idx >= 0:
-		return stations[send_source_station_idx]["id"] + STATION_ID_OFFSET
-	return -1
+	return StationController.get_send_source_id(self)
 
-
-## Get the current send target entity ID (for Fleet)
 func _get_send_target_id() -> int:
-	if send_target_system:
-		return send_target_system.system_id
-	if send_target_station_idx >= 0:
-		return stations[send_target_station_idx]["id"] + STATION_ID_OFFSET
-	return -1
+	return StationController.get_send_target_id(self)
 
-
-## Position send panel generically (for both system and station sources/targets)
 func _position_send_panel_generic() -> void:
-	_position_panel_near_route(send_panel, _get_send_source_pos(), _get_send_target_pos())
+	StationController.position_send_panel_generic(self)
 
-
-## Process station building each turn
 func _process_station_building() -> void:
-	for station in stations:
-		if station["owner_id"] < 0:
-			continue
-		# Station construction
-		if not station["operative"]:
-			if station["material"] >= ShipTypes.STATION_BUILD_PER_ROUND:
-				station["material"] -= ShipTypes.STATION_BUILD_PER_ROUND
-				station["build_progress"] += 1
-				if station["build_progress"] >= ShipTypes.STATION_BUILD_ROUNDS:
-					station["operative"] = true
-					station["material"] = 0  # Leftover material is lost
-		# Battery construction
-		elif station["building_battery"]:
-			if station["battery_material"] >= ShipTypes.STATION_BATTERY_PER_ROUND:
-				station["battery_material"] -= ShipTypes.STATION_BATTERY_PER_ROUND
-				station["battery_build_progress"] += 1
-				var target_rounds = station["battery_count"] + 1  # Scales with level
-				if station["battery_build_progress"] >= target_rounds:
-					station["battery_count"] += 1
-					station["building_battery"] = false
-					station["battery_build_progress"] = 0
-					station["battery_material"] = 0
+	StationController.process_station_building(self)
 
-
-## Process fleet arrival at a station
 func _process_fleet_arrival_at_station(fleet: Fleet, station: Dictionary) -> void:
-	# Under construction: ships become material
-	if not station["operative"]:
-		var fae = _ships_to_fae(fleet.fighter_count, fleet.bomber_count)
-		station["material"] += fae
-		return
-	# Operative, building battery: ships become battery material
-	if station["building_battery"]:
-		var fae = _ships_to_fae(fleet.fighter_count, fleet.bomber_count)
-		station["battery_material"] += fae
-		return
-	# Operative, idle: ships join garrison
-	station["fighter_count"] += fleet.fighter_count
-	station["bomber_count"] += fleet.bomber_count
+	StationController.process_fleet_arrival_at_station(self, fleet, station)
 
-
-## Resolve combat at a station (enemy fleet arrival)
 func _resolve_station_combat(station: Dictionary, arriving_fleets: Dictionary) -> Dictionary:
-	var station_owner = station["owner_id"]
-	var station_fighters = station["fighter_count"]
-	var station_bombers = station["bomber_count"]
+	return StationController.resolve_station_combat(self, station, arriving_fleets)
 
-	var result = {
-		"winner": station_owner,
-		"remaining_fighters": station_fighters,
-		"remaining_bombers": station_bombers,
-		"log": [],
-		"conquest_occurred": false,
-		"production_damage": 0,
-		"battery_kills": 0,
-		"battery_fighter_kills": 0,
-		"battery_bomber_kills": 0,
-		"attacker_fighter_losses": 0,
-		"attacker_bomber_losses": 0,
-		"defender_fighter_losses": 0,
-		"defender_bomber_losses": 0,
-		"attacker_fighter_morale": 1.0,
-		"stages": []
-	}
-
-	# Add friendly reinforcements
-	if arriving_fleets.has(station_owner):
-		result["remaining_fighters"] += arriving_fleets[station_owner]["fighters"]
-		result["remaining_bombers"] += arriving_fleets[station_owner]["bombers"]
-		arriving_fleets.erase(station_owner)
-
-	# Split waves
-	var waves: Array = []
-	for attacker_id in arriving_fleets:
-		var force = arriving_fleets[attacker_id]
-		var owner_waves = Combat.split_into_waves(attacker_id, force["fighters"], force["bombers"], force["fighter_morale"])
-		waves.append_array(owner_waves)
-
-	# Track total pre-battery attacker forces
-	var total_pre_fighters = 0
-	var total_pre_bombers = 0
-
-	for wave in waves:
-		wave["pre_fighters"] = wave["fighters"]
-		wave["pre_bombers"] = wave["bombers"]
-		wave["bat_fighter_kills"] = 0
-		wave["bat_bomber_kills"] = 0
-		total_pre_fighters += wave["fighters"]
-		total_pre_bombers += wave["bombers"]
-
-	result["total_attacker_fighters"] = total_pre_fighters
-	result["total_attacker_bombers"] = total_pre_bombers
-
-	# Battery pre-combat
-	if station["battery_count"] > 0 and waves.size() > 0:
-		waves.sort_custom(func(a, b):
-			return Combat.calculate_attack_power(a["fighters"], a["bombers"], a["fighter_morale"]) > Combat.calculate_attack_power(b["fighters"], b["bombers"], b["fighter_morale"])
-		)
-		for wave in waves:
-			var battery_result = Combat.resolve_battery_combat(station["battery_count"], wave["fighters"], wave["bombers"])
-			wave["fighters"] = max(0, wave["fighters"] - battery_result["fighter_kills"])
-			wave["bombers"] = max(0, wave["bombers"] - battery_result["bomber_kills"])
-			wave["bat_fighter_kills"] = battery_result["fighter_kills"]
-			wave["bat_bomber_kills"] = battery_result["bomber_kills"]
-			result["battery_kills"] += battery_result["fighter_kills"] + battery_result["bomber_kills"]
-			result["battery_fighter_kills"] += battery_result["fighter_kills"]
-			result["battery_bomber_kills"] += battery_result["bomber_kills"]
-			# Battery kills count as attacker losses (C-18)
-			result["attacker_fighter_losses"] += battery_result["fighter_kills"]
-			result["attacker_bomber_losses"] += battery_result["bomber_kills"]
-
-		var surviving_waves: Array = []
-		for wave in waves:
-			if wave["fighters"] + wave["bombers"] > 0:
-				surviving_waves.append(wave)
-		waves = surviving_waves
-
-	waves.sort_custom(func(a, b):
-		return Combat.calculate_attack_power(a["fighters"], a["bombers"], a["fighter_morale"]) > Combat.calculate_attack_power(b["fighters"], b["bombers"], b["fighter_morale"])
-	)
-
-	# Process each wave
-	for wave in waves:
-		var attacker_id = wave["id"]
-
-		if attacker_id == result["winner"]:
-			result["remaining_fighters"] += wave["fighters"]
-			result["remaining_bombers"] += wave["bombers"]
-			continue
-
-		if result["remaining_fighters"] == 0 and result["remaining_bombers"] == 0 and result["winner"] == -1:
-			result["winner"] = attacker_id
-			result["remaining_fighters"] = wave["fighters"]
-			result["remaining_bombers"] = wave["bombers"]
-			result["conquest_occurred"] = true
-		else:
-			var combat_result = Combat.resolve_combat(
-				wave["fighters"], wave["bombers"], attacker_id,
-				result["remaining_fighters"], result["remaining_bombers"], result["winner"],
-				0, wave["fighter_morale"], game_defender_bonus
-			)
-			result["attacker_fighter_losses"] += combat_result.attacker_fighter_losses
-			result["attacker_bomber_losses"] += combat_result.attacker_bomber_losses
-			result["defender_fighter_losses"] += combat_result.defender_fighter_losses
-			result["defender_bomber_losses"] += combat_result.defender_bomber_losses
-
-			if combat_result.winner_id != result["winner"] and combat_result.winner_id != -1:
-				if result["winner"] != -1:
-					result["conquest_occurred"] = true
-
-			result["winner"] = combat_result.winner_id
-			result["remaining_fighters"] = combat_result.remaining_fighters
-			result["remaining_bombers"] = combat_result.remaining_bombers
-
-	return result
-
-
-## Destroy a station (removes from array, frees node)
 func _destroy_station(station_idx: int) -> void:
-	var station = stations[station_idx]
-	# Save tombstone for loss reports (fleets arriving next turn)
-	destroyed_stations[station["id"]] = {
-		"name": station.get("name", "Station"),
-		"position": station["position"]
-	}
-	if station.has("node") and station["node"]:
-		station["node"].queue_free()
-	# Remove shield lines connected to this station
-	var station_id = station["id"] + STATION_ID_OFFSET
-	shield_lines = shield_lines.filter(func(l): return l["system_a"] != station_id and l["system_b"] != station_id)
-	shield_activations = shield_activations.filter(func(a): return a["system_a"] != station_id and a["system_b"] != station_id)
-	stations.remove_at(station_idx)
-	# Update all station index references after removal
-	if selected_station_idx == station_idx:
-		selected_station_idx = -1
-	elif selected_station_idx > station_idx:
-		selected_station_idx -= 1
-	if send_source_station_idx == station_idx:
-		send_source_station_idx = -1
-	elif send_source_station_idx > station_idx:
-		send_source_station_idx -= 1
-	if send_target_station_idx == station_idx:
-		send_target_station_idx = -1
-	elif send_target_station_idx > station_idx:
-		send_target_station_idx -= 1
-	if _station_shield_source_idx == station_idx:
-		_station_shield_source_idx = -1
-	elif _station_shield_source_idx > station_idx:
-		_station_shield_source_idx -= 1
+	StationController.destroy_station(self, station_idx)
 
-
-## Destroy all stations belonging to a player (on elimination)
 func _destroy_player_stations(player_id: int) -> void:
-	var i = stations.size() - 1
-	while i >= 0:
-		if stations[i]["owner_id"] == player_id:
-			_destroy_station(i)
-		i -= 1
+	StationController.destroy_player_stations(self, player_id)
 
-
-## Create a loss report for a fleet arriving at a destroyed station (SS-39)
 func _create_station_loss_report(fleet: Fleet, station_name: String, station_pos: Vector2) -> void:
-	var report_data = {
-		"system_name": station_name,
-		"system_id": -1,
-		"report_position": station_pos,
-		"is_station_loss": true,
-		"fleet_owner_name": _get_owner_name(fleet.owner_id),
-		"lost_fighters": fleet.fighter_count,
-		"lost_bombers": fleet.bomber_count,
-	}
-	if fleet.owner_id >= 0:
-		if not pending_combat_reports.has(fleet.owner_id):
-			pending_combat_reports[fleet.owner_id] = []
-		pending_combat_reports[fleet.owner_id].append(report_data)
+	StationController.create_station_loss_report(self, fleet, station_name, station_pos)
 
-
-## Perform fleet scan for station discovery
 func _perform_fleet_scan() -> void:
-	for fleet in fleets_in_transit:
-		var fleet_size = fleet.fighter_count + fleet.bomber_count
-		if fleet_size <= ShipTypes.STATION_FLEET_SCAN_THRESHOLD:
-			continue
-		var scan_range = min(ShipTypes.STATION_FLEET_SCAN_MAX,
-							max(0, (fleet_size - ShipTypes.STATION_FLEET_SCAN_THRESHOLD) * ShipTypes.STATION_FLEET_SCAN_PER_SHIP))
-		if scan_range <= 0:
-			continue
+	StationController.perform_fleet_scan(self)
 
-		var source_pos = _get_entity_position(fleet.source_system_id)
-		var target_pos = _get_entity_position(fleet.target_system_id)
-
-		for station in stations:
-			if station["owner_id"] == fleet.owner_id:
-				continue
-			if fleet.owner_id in station["discovered_by"]:
-				continue
-			# Check minimum distance from fleet path to station
-			var dist = _point_to_segment_distance(station["position"], source_pos, target_pos)
-			if dist <= scan_range:
-				station["discovered_by"].append(fleet.owner_id)
-
-
-## Calculate minimum distance from point to line segment
 func _point_to_segment_distance(point: Vector2, seg_start: Vector2, seg_end: Vector2) -> float:
-	var seg = seg_end - seg_start
-	var seg_len_sq = seg.length_squared()
-	if seg_len_sq < 0.001:
-		return point.distance_to(seg_start)
-	var t = clampf((point - seg_start).dot(seg) / seg_len_sq, 0.0, 1.0)
-	var closest = seg_start + seg * t
-	return point.distance_to(closest)
+	return StationController.point_to_segment_distance(point, seg_start, seg_end)
 
-
-## Draw all stations on the map
 func _draw_stations() -> void:
-	for station in stations:
-		_draw_single_station(station)
+	StationController.draw_stations(self)
 
+func _draw_single_station(station: Dictionary) -> void:
+	StationController.draw_single_station(self, station)
+
+func _perform_passive_scan(player_id: int) -> void:
+	StationController.perform_passive_scan(self, player_id)
+
+func _player_has_stations(player_id: int) -> bool:
+	return StationController.player_has_stations(self, player_id)
+
+func _process_station_fleet_arrivals(arriving_at_stations: Dictionary) -> void:
+	StationController.process_station_fleet_arrivals(self, arriving_at_stations)
+
+
+# ── Fleet arrows, blips, order arrows, standing orders ──────────────────────
 
 ## Draw arrows for own fleets in transit at their interpolated positions
 func _draw_fleet_arrows() -> void:
@@ -7039,12 +5292,10 @@ func _draw_fleet_arrows() -> void:
 		if source_pos == Vector2.ZERO or target_pos == Vector2.ZERO:
 			continue
 
-		# Interpolate current position based on travel progress
 		var total_turns = float(fleet.arrival_turn - fleet.departure_turn)
 		var progress = clampf(float(current_turn - fleet.departure_turn) / total_turns, 0.0, 1.0) if total_turns > 0 else 1.0
 		var current_pos = source_pos.lerp(target_pos, progress)
 
-		# Shorten arrow end to not overlap with target
 		var target_radius: float = STATION_DIAMOND_SIZE + 5
 		if fleet.target_system_id < STATION_ID_OFFSET:
 			var tgt_sys = _find_system_node(fleet.target_system_id)
@@ -7053,19 +5304,14 @@ func _draw_fleet_arrows() -> void:
 		var direction = (target_pos - current_pos).normalized()
 		var arrow_end = target_pos - direction * target_radius
 
-		# Skip if fleet is very close to target
 		if current_pos.distance_to(arrow_end) < FLEET_ARROW_HEAD_SIZE * 2:
 			continue
 
-		# Color by remaining turns
 		var turns_remaining = fleet.get_turns_remaining(current_turn)
 		var color_index = clampi(turns_remaining - 1, 0, ARROW_COLORS.size() - 1)
 		var arrow_color = Color(ARROW_COLORS[color_index], ARROW_COLORS[color_index].a * FLEET_ARROW_ALPHA)
 
-		# Draw line
 		draw_line(current_pos, arrow_end, arrow_color, FLEET_ARROW_WIDTH)
-
-		# Draw arrow head
 		var arrow_dir = (arrow_end - current_pos).normalized()
 		var perpendicular = Vector2(-arrow_dir.y, arrow_dir.x)
 		var head_base = arrow_end - arrow_dir * FLEET_ARROW_HEAD_SIZE
@@ -7073,7 +5319,6 @@ func _draw_fleet_arrows() -> void:
 		var head_right = head_base - perpendicular * FLEET_ARROW_HEAD_SIZE * 0.5
 		draw_colored_polygon(PackedVector2Array([arrow_end, head_left, head_right]), arrow_color)
 
-		# Draw ship count label at arrow midpoint, offset perpendicular
 		var label_parts: Array[String] = []
 		if fleet.fighter_count > 0:
 			label_parts.append("%dF" % fleet.fighter_count)
@@ -7084,27 +5329,20 @@ func _draw_fleet_arrows() -> void:
 			var label_color = Color(arrow_color.r, arrow_color.g, arrow_color.b, 0.95)
 			var mid = current_pos.lerp(arrow_end, 0.5)
 			var label_pos = _find_label_position(mid, perpendicular, 16.0)
-			# Align text so it extends away from the arrow, not onto it.
-			# draw_string always renders left->right, so adjust x-anchor by arrow angle.
 			var text_w = ThemeDB.fallback_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			var dx = label_pos.x - mid.x
 			if dx < -2.0:
-				label_pos.x -= text_w        # label left of arrow: right-align
+				label_pos.x -= text_w
 			elif absf(dx) <= 2.0:
-				label_pos.x -= text_w * 0.5  # arrow nearly horizontal: center
+				label_pos.x -= text_w * 0.5
 			draw_string(ThemeDB.fallback_font, label_pos, label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, label_color)
 
 
-## Find a label position near a point, offset perpendicular to the arrow.
-# Note: _draw_fleet_blips_on() is called from BlipOverlay (z_index=10), above stars and patrol elements.
-
-
+## Radar blip drawing — called from BlipOverlay._draw()
 func _draw_fleet_blips_on(c: Node2D) -> void:
 	if server_mode or not game_started:
 		return
 	var pulse: float = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006)
-	# Two-pass draw: dim (previous-turn) first, active (current-turn) on top.
-	# This ensures an active blip always wins over a dim blip at the same position.
 	for pass_turn in [current_turn - 1, current_turn]:
 		for key in _fleet_blip_memory:
 			var entry = _fleet_blip_memory[key]
@@ -7112,7 +5350,7 @@ func _draw_fleet_blips_on(c: Node2D) -> void:
 				continue
 			var owner_id: int = entry.get("owner_id", -1)
 			if owner_id == current_player:
-				continue  # Never show blips for own fleets (stale hotseat entries)
+				continue
 			var base_color: Color = players[owner_id].color if owner_id >= 0 and owner_id < players.size() else Color(1, 1, 1)
 			if pass_turn == current_turn:
 				c.draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS,
@@ -7122,8 +5360,7 @@ func _draw_fleet_blips_on(c: Node2D) -> void:
 							Color(base_color.r, base_color.g, base_color.b, 0.45))
 
 
-## Find a label position near a point, offset perpendicular to the arrow.
-## Tries both sides and further offsets to avoid overlapping systems/stations.
+## Find a label position near a point, offset perpendicular, avoiding entities.
 func _find_label_position(base_pos: Vector2, perp_dir: Vector2, base_offset: float) -> Vector2:
 	var candidates = [
 		base_pos + perp_dir * base_offset,
@@ -7139,7 +5376,6 @@ func _find_label_position(base_pos: Vector2, perp_dir: Vector2, base_offset: flo
 	return candidates[0]
 
 
-## Check if a position is too close to any system or station
 func _overlaps_entity(pos: Vector2) -> bool:
 	for system in systems:
 		if pos.distance_to(system.global_position) < system._get_radius() + 12:
@@ -7150,7 +5386,6 @@ func _overlaps_entity(pos: Vector2) -> bool:
 	return false
 
 
-## Get display name for a system or station by entity ID
 func _get_entity_display_name(entity_id: int) -> String:
 	if entity_id >= STATION_ID_OFFSET:
 		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
@@ -7162,7 +5397,7 @@ func _get_entity_display_name(entity_id: int) -> String:
 	return "???"
 
 
-## Execute standing orders for a player at the start of their turn
+## Execute standing orders for a player at the start of their turn.
 func _execute_standing_orders(player_id: int) -> void:
 	if not standing_orders.has(player_id):
 		return
@@ -7172,13 +5407,11 @@ func _execute_standing_orders(player_id: int) -> void:
 		var source_id: int = order["source_id"]
 		var target_id: int = order["target_id"]
 
-		# Check source ownership
 		var source_owner = _get_entity_owner(source_id)
 		if source_owner != player_id:
 			orders_to_remove.append(i)
 			continue
 
-		# Get available ships above garrison threshold
 		var source_fighters: int = 0
 		var source_bombers: int = 0
 		if source_id >= STATION_ID_OFFSET:
@@ -7195,9 +5428,8 @@ func _execute_standing_orders(player_id: int) -> void:
 		if send_f + send_b <= 0:
 			continue
 
-		# Check shield blockade
-		var source_pos = _get_entity_position(source_id)
-		var target_pos = _get_entity_position(target_id)
+		var source_pos: Vector2 = _get_entity_position(source_id)
+		var target_pos: Vector2 = _get_entity_position(target_id)
 		if source_pos == Vector2.ZERO or target_pos == Vector2.ZERO:
 			continue
 		var crossings = _get_shield_crossings(source_pos, target_pos, player_id, send_f, send_b)
@@ -7210,16 +5442,12 @@ func _execute_standing_orders(player_id: int) -> void:
 			continue
 
 		var distance: float = source_pos.distance_to(target_pos)
-
 		if order.get("split_send", false) and send_f > 0 and send_b > 0:
-			# Split send: separate fighter-only and bomber-only fleets
 			_create_order_fleet_waves(player_id, send_f, 0, source_id, target_id, distance)
 			_create_order_fleet_waves(player_id, 0, send_b, source_id, target_id, distance)
 		else:
-			# Combined fleet
 			_create_order_fleet_waves(player_id, send_f, send_b, source_id, target_id, distance)
 
-		# Remove ships from source
 		if source_id >= STATION_ID_OFFSET:
 			var idx = _find_station_by_id(source_id - STATION_ID_OFFSET)
 			if idx >= 0:
@@ -7229,12 +5457,10 @@ func _execute_standing_orders(player_id: int) -> void:
 			systems[source_id].remove_fighters(send_f)
 			systems[source_id].remove_bombers(send_b)
 
-	# Remove invalid orders (reverse to preserve indices)
 	for i in range(orders_to_remove.size() - 1, -1, -1):
 		standing_orders[player_id].remove_at(orders_to_remove[i])
 
 
-## Create fleet waves for standing order execution
 func _create_order_fleet_waves(player_id: int, send_f: int, send_b: int, source_id: int, target_id: int, distance: float) -> void:
 	var remaining_f: int = send_f
 	var remaining_b: int = send_b
@@ -7261,15 +5487,14 @@ func _create_order_fleet_waves(player_id: int, send_f: int, send_b: int, source_
 		remaining_b -= wave_b
 
 
-## Draw standing order arrows (shown only in order mode, styled like fleet arrows)
+## Draw standing order arrows in order mode.
 func _draw_standing_order_arrows() -> void:
 	if not standing_orders.has(current_player):
 		return
-
 	for i in range(standing_orders[current_player].size()):
 		var order = standing_orders[current_player][i]
-		var source_pos = _get_entity_position(order["source_id"])
-		var target_pos = _get_entity_position(order["target_id"])
+		var source_pos: Vector2 = _get_entity_position(order["source_id"])
+		var target_pos: Vector2 = _get_entity_position(order["target_id"])
 		if source_pos == Vector2.ZERO or target_pos == Vector2.ZERO:
 			continue
 		var total_dist = source_pos.distance_to(target_pos)
@@ -7281,12 +5506,10 @@ func _draw_standing_order_arrows() -> void:
 		var is_sel: bool = (i == selected_order_idx)
 		var is_hov: bool = (i == hovered_order_idx)
 
-		# Color by travel distance (same as normal send-fleet arrows)
 		var travel_turns = Fleet.calculate_travel_time(total_dist, 1, 0)
 		var color_index = clampi(travel_turns - 1, 0, ARROW_COLORS.size() - 1)
 		var base_color = ARROW_COLORS[color_index]
 
-		# Width and alpha by selection state (same base as normal arrows)
 		var alpha: float = 0.7
 		var width: float = ARROW_WIDTH
 		if is_sel:
@@ -7296,22 +5519,17 @@ func _draw_standing_order_arrows() -> void:
 			alpha = 0.85
 		var arrow_color = Color(base_color.r, base_color.g, base_color.b, alpha)
 
-		# Shorten arrow end to not overlap with target
 		var target_radius: float = STATION_DIAMOND_SIZE + 5
 		if order["target_id"] < STATION_ID_OFFSET and order["target_id"] < systems.size():
 			target_radius = systems[order["target_id"]]._get_radius() + 10
 		var arrow_end = target_pos - direction * target_radius
 
-		# Draw line
 		draw_line(source_pos, arrow_end, arrow_color, width)
-
-		# Draw arrow head (same size as normal send-fleet arrows)
 		var head_base = arrow_end - direction * ARROW_HEAD_SIZE
 		var head_left = head_base + perpendicular * ARROW_HEAD_SIZE * 0.5
 		var head_right = head_base - perpendicular * ARROW_HEAD_SIZE * 0.5
 		draw_colored_polygon(PackedVector2Array([arrow_end, head_left, head_right]), arrow_color)
 
-		# Glow effect for selected order
 		if is_sel:
 			var glow_color = Color(0.0, 0.9, 1.0)
 			for g in range(4):
@@ -7319,14 +5537,12 @@ func _draw_standing_order_arrows() -> void:
 				var ga = 0.15 * (1.0 - float(g) / 4.0)
 				var gc = Color(glow_color.r, glow_color.g, glow_color.b, ga)
 				draw_line(source_pos, arrow_end, gc, gw)
-			# Glow on arrow head
 			var glow_head_color = Color(glow_color.r, glow_color.g, glow_color.b, 0.2)
 			var glow_head_base = arrow_end - direction * (ARROW_HEAD_SIZE + 3)
 			var glow_head_left = glow_head_base + perpendicular * (ARROW_HEAD_SIZE * 0.5 + 3)
 			var glow_head_right = glow_head_base - perpendicular * (ARROW_HEAD_SIZE * 0.5 + 3)
 			draw_colored_polygon(PackedVector2Array([arrow_end, glow_head_left, glow_head_right]), glow_head_color)
 
-		# Label beside the arrow: only show garrison types that are set
 		var fg = order["fighter_garrison"]
 		var bg = order["bomber_garrison"]
 		var label_parts: Array[String] = []
@@ -7347,329 +5563,10 @@ func _draw_standing_order_arrows() -> void:
 				label_pos.x -= text_w * 0.5
 			draw_string(ThemeDB.fallback_font, label_pos, label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, label_color)
 
-		# Update info label for hovered/selected
 		if is_hov or is_sel:
 			var src_name = _get_entity_display_name(order["source_id"])
 			var tgt_name = _get_entity_display_name(order["target_id"])
 			system_info_label.text = "Order: %s -> %s | F-Garrison: %d, B-Garrison: %d" % [src_name, tgt_name, fg, bg]
-
-
-## Draw a single station (diamond shape)
-func _draw_single_station(station: Dictionary) -> void:
-	var visible_to_player = _is_station_visible_to(station, current_player)
-	if not visible_to_player:
-		return
-
-	var pos = station["position"]
-	var size = STATION_DIAMOND_SIZE
-	var color: Color
-	var owned = station["owner_id"] == current_player
-
-	if station["owner_id"] >= 0 and station["owner_id"] < players.size():
-		color = players[int(station["owner_id"])].color
-	else:
-		color = Player.get_neutral_color()
-
-	# Under construction: transparent
-	if not station["operative"]:
-		color.a = 0.5
-
-	# Determine visibility level: in_scan (full intel), signature-only (partial), or remembered (gray)
-	var in_scan = _is_station_in_scan_range(station, current_player)
-	var signature_only = false
-	if not in_scan and not owned:
-		# Check if visible via signature (not in scan range, but signature extends detection)
-		if not (current_player in station.get("discovered_by", [])):
-			signature_only = true  # Only visible due to weapon signature
-		color = Color(0.5, 0.5, 0.5, 0.5)
-
-	# Draw diamond shape
-	var diamond = PackedVector2Array([
-		pos + Vector2(0, -size),   # Top
-		pos + Vector2(size, 0),    # Right
-		pos + Vector2(0, size),    # Bottom
-		pos + Vector2(-size, 0),   # Left
-	])
-	draw_colored_polygon(diamond, color)
-
-	# Outline
-	var outline_color = color.lightened(0.3)
-	outline_color.a = color.a
-	for i in range(4):
-		draw_line(diamond[i], diamond[(i + 1) % 4], outline_color, 1.5)
-
-	# Selection halo (pulsing cyan, same style as star selection)
-	var station_idx = stations.find(station)
-	if station_idx == selected_station_idx and selected_station_idx >= 0:
-		var pulse_time = fmod(Time.get_ticks_msec() / 1000.0 * 2.0, 1.0)  # 2 cycles/sec
-		var pulse = (sin(pulse_time * TAU) + 1.0) / 2.0
-		var sel_color = Color(0.0, 0.9, 1.0, 0.8 + pulse * 0.2)
-		var halo_base_alpha = 0.3 + pulse * 0.2
-
-		# Solid cyan outline (4px) around diamond
-		var halo_offset = 4.0
-		var halo_diamond = PackedVector2Array([
-			pos + Vector2(0, -(size + halo_offset)),
-			pos + Vector2(size + halo_offset, 0),
-			pos + Vector2(0, size + halo_offset),
-			pos + Vector2(-(size + halo_offset), 0),
-		])
-		for i in range(4):
-			draw_line(halo_diamond[i], halo_diamond[(i + 1) % 4], sel_color, 4.0)
-
-		# Soft glow beyond outline
-		var glow_size = 10.0
-		for g in range(5):
-			var glow_offset = halo_offset + 4.0 + g * (glow_size / 5.0)
-			var glow_alpha = (1.0 - float(g) / 5.0) * halo_base_alpha
-			var glow_color = Color(0.0, 0.9, 1.0, glow_alpha)
-			var glow_diamond = PackedVector2Array([
-				pos + Vector2(0, -(size + glow_offset)),
-				pos + Vector2(size + glow_offset, 0),
-				pos + Vector2(0, size + glow_offset),
-				pos + Vector2(-(size + glow_offset), 0),
-			])
-			for i in range(4):
-				draw_line(glow_diamond[i], glow_diamond[(i + 1) % 4], glow_color, 1.5)
-		queue_redraw()  # Keep animating while selected
-
-	# Build progress indicator (ring around diamond)
-	if not station["operative"] and owned:
-		var progress = float(station["build_progress"]) / float(ShipTypes.STATION_BUILD_ROUNDS)
-		if progress > 0:
-			var arc_radius = size + 4
-			var arc_points = PackedVector2Array()
-			var arc_steps = int(progress * 32)
-			for i_step in range(arc_steps + 1):
-				var angle = -PI / 2.0 + (float(i_step) / 32.0) * TAU
-				arc_points.append(pos + Vector2(cos(angle), sin(angle)) * arc_radius)
-			if arc_points.size() > 1:
-				draw_polyline(arc_points, Color(0, 1, 1, 0.7), 2.0)
-
-	# Battery build progress indicator (orange arc around operative station)
-	if station["operative"] and owned and station.get("building_battery", false):
-		var target_rounds = station["battery_count"] + 1
-		var bat_progress = float(station["battery_build_progress"]) / float(target_rounds)
-		if bat_progress > 0:
-			var arc_radius = size + 4
-			var arc_points = PackedVector2Array()
-			var arc_steps = int(bat_progress * 32)
-			for i_step in range(arc_steps + 1):
-				var angle = -PI / 2.0 + (float(i_step) / 32.0) * TAU
-				arc_points.append(pos + Vector2(cos(angle), sin(angle)) * arc_radius)
-			if arc_points.size() > 1:
-				draw_polyline(arc_points, Color(1.0, 0.7, 0.0, 0.7), 2.0)
-
-	# Ship count label (above diamond, font size 20, like star Label)
-	if owned:
-		if station["operative"]:
-			var count_text = ""
-			if station["fighter_count"] > 0 or station["bomber_count"] > 0:
-				if station["bomber_count"] > 0:
-					count_text = "%d/%d" % [station["fighter_count"], station["bomber_count"]]
-				else:
-					count_text = str(station["fighter_count"])
-			# Append battery indicator like stars: "10 [2]"
-			if station["battery_count"] > 0:
-				if count_text != "":
-					count_text += " [%d]" % station["battery_count"]
-				else:
-					count_text = "[%d]" % station["battery_count"]
-			if count_text != "":
-				draw_string(ThemeDB.fallback_font, pos + Vector2(-40, -size - 22), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
-	elif in_scan:
-		# Enemy station in scan: show "?" for garrison, battery count visible
-		var count_text = "?"
-		if station["battery_count"] > 0:
-			count_text += " [%d]" % station["battery_count"]
-		draw_string(ThemeDB.fallback_font, pos + Vector2(-40, -size - 22), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
-	elif signature_only:
-		# Detected via weapon signature only: show "?" without battery info (SS-17b)
-		draw_string(ThemeDB.fallback_font, pos + Vector2(-40, -size - 22), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
-	elif current_player in station.get("discovered_by", []):
-		# Discovered but not in scan: show "?" with "[?]" for batteries
-		var count_text = "? [?]"
-		draw_string(ThemeDB.fallback_font, pos + Vector2(-40, -size - 22), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.5, 0.5, 0.5))
-
-	# Name label (below diamond, font size 14, like star NameLabel)
-	var sname = station.get("name", "")
-	if sname != "":
-		draw_string(ThemeDB.fallback_font, pos + Vector2(-60, size + 20), sname, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
-
-
-## Perform passive scan from own systems and stations to discover enemy stations
-func _perform_passive_scan(player_id: int) -> void:
-	for station in stations:
-		if station["owner_id"] == player_id:
-			continue
-		if player_id in station["discovered_by"]:
-			continue
-		# Check passive scan (scan_range) + weapon signature (signature_range)
-		# Detection occurs when distance <= scan_range + signature_range (SS-10b)
-		if _is_station_in_scan_range(station, player_id):
-			station["discovered_by"].append(player_id)
-			continue
-		# If not detected by pure scan, check with additive signature
-		var signature = _get_station_signature_range(station)
-		if signature > 0:
-			var discovered = false
-			for sys in systems:
-				if sys.owner_id == player_id:
-					var detect_range = ShipTypes.STATION_PASSIVE_SCAN_RANGE + signature
-					if station["position"].distance_to(sys.global_position) <= detect_range:
-						discovered = true
-						break
-			if not discovered:
-				for other in stations:
-					if other["owner_id"] == player_id and other["id"] != station["id"]:
-						if other["operative"]:
-							var detect_range = UniverseGenerator.MAX_SYSTEM_DISTANCE + signature
-							if station["position"].distance_to(other["position"]) <= detect_range:
-								discovered = true
-								break
-						elif other["build_progress"] >= ShipTypes.STATION_PARTIAL_SCAN_MIN_PROGRESS:
-							var partial_range = UniverseGenerator.MAX_SYSTEM_DISTANCE * ShipTypes.STATION_PARTIAL_SCAN_MULTIPLIER + signature
-							if station["position"].distance_to(other["position"]) <= partial_range:
-								discovered = true
-								break
-			if discovered:
-				station["discovered_by"].append(player_id)
-
-
-## Check if player has any stations (for elimination check)
-func _player_has_stations(player_id: int) -> bool:
-	for station in stations:
-		if station["owner_id"] == player_id:
-			return true
-	return false
-
-
-## Find station index by station ID (not array index)
-func _find_station_by_id(station_id: int) -> int:
-	for i in range(stations.size()):
-		if stations[i]["id"] == station_id:
-			return i
-	return -1
-
-
-## Process fleet arrivals at stations
-func _process_station_fleet_arrivals(arriving_at_stations: Dictionary) -> void:
-	# Sort station indices in descending order for safe removal during destruction
-	var station_indices = arriving_at_stations.keys()
-	station_indices.sort()
-	station_indices.reverse()
-
-	for station_idx in station_indices:
-		var station = stations[station_idx]
-		var fleets_here: Array = arriving_at_stations[station_idx]
-		var old_owner = station["owner_id"]
-
-		var merged = Combat.merge_fleets_by_owner(fleets_here)
-
-		# Friendly fleets: deliver material or reinforce garrison
-		if merged.has(old_owner):
-			var friendly = merged[old_owner]
-			for fleet in fleets_here:
-				if fleet.owner_id == old_owner:
-					_process_fleet_arrival_at_station(fleet, station)
-			merged.erase(old_owner)
-
-		# Enemy fleets: combat
-		if merged.size() > 0:
-			var result = _resolve_station_combat(station, merged)
-
-			# Apply results
-			if result["conquest_occurred"] or (result["winner"] != old_owner and result["winner"] >= 0):
-				# Station conquered = destroyed
-				# Create combat report
-				var attacker_id = result["winner"]
-				var report_data = {
-					"system_name": station.get("name", "Station"),
-					"system_id": -1,
-					"report_position": station["position"],
-					"defender_name": _get_owner_name(old_owner),
-					"defender_fighters": station["fighter_count"],
-					"defender_bombers": station["bomber_count"],
-					"defender_fighter_losses": result["defender_fighter_losses"],
-					"defender_bomber_losses": result["defender_bomber_losses"],
-					"attacker_name": _get_owner_name(attacker_id),
-					"attacker_fighters": result["total_attacker_fighters"],
-					"attacker_bombers": result["total_attacker_bombers"],
-					"attacker_fighter_losses": result["attacker_fighter_losses"],
-					"attacker_bomber_losses": result["attacker_bomber_losses"],
-					"attacker_fighter_morale": result["attacker_fighter_morale"],
-					"battery_fighter_kills": result["battery_fighter_kills"],
-					"battery_bomber_kills": result["battery_bomber_kills"],
-					"winner_name": _get_owner_name(attacker_id) + " (Station destroyed)",
-					"remaining_fighters": result["remaining_fighters"],
-					"remaining_bombers": result["remaining_bombers"],
-					"batteries_before": station["battery_count"],
-					"batteries_after": 0,
-					"production_damage": 0,
-					"conquest_occurred": true,
-					"survivors_lost_fighters": result["remaining_fighters"],
-					"survivors_lost_bombers": result["remaining_bombers"],
-				}
-
-				# Report for involved players
-				if old_owner >= 0:
-					if not pending_combat_reports.has(old_owner):
-						pending_combat_reports[old_owner] = []
-					pending_combat_reports[old_owner].append(report_data)
-				if attacker_id >= 0 and attacker_id != old_owner:
-					if not pending_combat_reports.has(attacker_id):
-						pending_combat_reports[attacker_id] = []
-					pending_combat_reports[attacker_id].append(report_data)
-
-				_destroy_station(station_idx)
-			else:
-				# Defender held — create combat report
-				station["fighter_count"] = result["remaining_fighters"]
-				station["bomber_count"] = result["remaining_bombers"]
-
-				# Determine attacker for report (first enemy in merged)
-				var attacker_id = -1
-				for aid in merged.keys():
-					if aid != old_owner:
-						attacker_id = aid
-						break
-
-				var report_data = {
-					"system_name": station.get("name", "Station"),
-					"system_id": -1,
-					"report_position": station["position"],
-					"defender_name": _get_owner_name(old_owner),
-					"defender_fighters": station["fighter_count"] + result["defender_fighter_losses"],
-					"defender_bombers": station["bomber_count"] + result["defender_bomber_losses"],
-					"defender_fighter_losses": result["defender_fighter_losses"],
-					"defender_bomber_losses": result["defender_bomber_losses"],
-					"attacker_name": _get_owner_name(attacker_id),
-					"attacker_fighters": result["total_attacker_fighters"],
-					"attacker_bombers": result["total_attacker_bombers"],
-					"attacker_fighter_losses": result["attacker_fighter_losses"],
-					"attacker_bomber_losses": result["attacker_bomber_losses"],
-					"attacker_fighter_morale": result["attacker_fighter_morale"],
-					"battery_fighter_kills": result["battery_fighter_kills"],
-					"battery_bomber_kills": result["battery_bomber_kills"],
-					"winner_name": _get_owner_name(old_owner),
-					"remaining_fighters": result["remaining_fighters"],
-					"remaining_bombers": result["remaining_bombers"],
-					"batteries_before": station["battery_count"],
-					"batteries_after": station["battery_count"],
-					"production_damage": 0,
-					"conquest_occurred": false
-				}
-
-				if old_owner >= 0:
-					if not pending_combat_reports.has(old_owner):
-						pending_combat_reports[old_owner] = []
-					pending_combat_reports[old_owner].append(report_data)
-				if attacker_id >= 0 and attacker_id != old_owner:
-					if not pending_combat_reports.has(attacker_id):
-						pending_combat_reports[attacker_id] = []
-					pending_combat_reports[attacker_id].append(report_data)
-
-
 
 
 func _on_restart_pressed() -> void:

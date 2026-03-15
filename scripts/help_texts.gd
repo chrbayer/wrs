@@ -1,0 +1,409 @@
+class_name HelpTexts
+
+## Help screen chapter text constants.
+## Extracted from main.gd so main.gd stays lean.
+
+const CHAPTERS_DE: Dictionary = {
+	"Ziel & Sieg": """Erobere Sternsysteme und vernichte alle feindlichen Flotten. Der letzte Spieler mit Systemen gewinnt.
+
+Siegbedingungen (wählbar im Setup):
+• Conquest — letzter Spieler mit mindestens einem System gewinnt
+• 75% Dominanz — wer 75 % aller Systeme kontrolliert, gewinnt sofort
+• 60% Dominanz — wer 60 % aller Systeme kontrolliert, gewinnt sofort""",
+
+	"Spieler & KI": """Im Setup-Bildschirm kannst du pro Spielerslot zwischen Mensch und KI wählen.
+
+KI-Taktiken:
+• Aggressive — greift früh und aggressiv an
+• Balanced — ausgewogene Strategie (Standard)
+• Fortress — baut viele Batterien und Schildlinien, defensiv
+• Economy — priorisiert Produktionsupgrades
+• Expander — expandiert zuerst zu neutralen Systemen
+
+Mehrere menschliche Spieler am selben Gerät: Hotseat-Modus (s.u.).""",
+
+	"Hotseat": """Wenn mehrere Slots auf "Human" gestellt sind und kein Netzwerkspiel läuft, spielen alle Spieler nacheinander am selben Gerät.
+
+• Nach jedem Zug erscheint der Übergabe-Bildschirm ("Player X's Turn")
+• Der nächste Spieler drückt "Continue" — der vorherige sieht nichts mehr
+• Das rote X im Übergabe-Bildschirm bricht das Spiel ab und kehrt zum Hauptmenü zurück""",
+
+	"Speichern & Laden": """• "Save"-Button (Topzeile): Spielstand in einen von mehreren Slots speichern
+• "Load Game" im Hauptmenü: gespeichertes Spiel auswählen und laden
+• Beim Spielabbruch (rotes X) wird gefragt, ob vorher gespeichert werden soll
+• Im Browser (Webversion): Speichern und Laden funktioniert (Daten werden im IndexedDB des Browsers abgelegt). Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
+
+	"Sternsysteme": """Jedes Sternsystem produziert pro Runde Schiffe. Die Produktionsrate (1–8) kann mit "Upgrade Production" erhöht werden — das dauert so viele Runden wie die aktuelle Rate.
+
+Produktionsmodi (Doppelklick auf eigenes System):
+• Produce Fighters — Standard-Jäger produzieren
+• Produce Bombers — Bomber produzieren (halbe Rate)
+• Upgrade Production — Produktionsrate erhöhen
+• Build Battery — Verteidigungsbatterie bauen (max 5)
+
+Eroberte Systeme verlieren 1 Produktionsstufe.
+
+Neutrale Systeme: Fahre mit der Maus über ein neutrales System (oder tippe es an), um seine potenzielle Produktionskapazität zu sehen.""",
+
+	"Schiffstypen": """Fighter (Jäger):
+• Schnell (150 Pixel/Runde)
+• Standard-Angriff und Verteidigung
+• Moral sinkt nach 2 Runden Reisezeit (-0.2/Runde, min 0.5x)
+
+Bomber:
+• Langsam (75 Pixel/Runde, halb so schnell)
+• Starker Angriff (1.5x), schwache Verteidigung (0.67x)
+• Zerstören feindliche Produktionskapazität bei Eroberung (1–3 Stufen)
+• Halbe Batteriewirkung gegen Bomber""",
+
+	"Flotten & Kampf": """Flotte senden: Klicke ein eigenes System, dann ein Zielsystem. Stelle Fighter und Bomber ein und sende.
+
+Kampfmechaniken:
+• Verteidiger haben 1.5x Bonus
+• Batterien verursachen 3 Schaden pro Runde (halbe Wirkung gegen Bomber)
+• Flotten über 40 Schiffe kämpfen in Wellen
+• Pfeilfarben zeigen Reisezeit: Cyan=1, Grün=2, Gelb=3, Orange=4, Rot=5+ Runden
+• Eigene Flotten in Transit werden als Pfeile auf der Karte angezeigt""",
+
+	"Daueraufträge": """Der "Orders"-Button aktiviert den Dauerauftrag-Modus.
+
+• Klicke Quelle (eigenes System/Station), dann Ziel — Config-Panel öffnet sich
+• Doppelklick auf Ziel = Sofort-Auftrag (alles senden, Garnison 0)
+• Stelle eine Garnison-Schwelle (Fighter/Bomber) für die Quelle ein
+• Jede Runde werden automatisch alle Schiffe über der Schwelle gesendet
+• Fighter/Bomber werden standardmäßig getrennt gesendet (schnellere Fighter zuerst)
+• Jedes System/Station kann nur Quelle eines einzigen Dauerauftrags sein
+• Klicke bestehende Auftragspfeile auf der Karte zum Auswählen/Bearbeiten
+• Doppelklick auf Pfeil = Auftrag bearbeiten
+• Aufträge werden entfernt wenn das Quellsystem verloren geht
+• Pfeile auf der Karte zeigen aktive Daueraufträge (nur im Auftragsmodus sichtbar)""",
+
+	"Radar & Blips": """Eigene Systeme und Stationen haben einen Sensorbereich (250 Pixel). Feindliche Flotten, die diesen Bereich durchqueren, werden als Blips erkannt — auch wenn sie nur den Bereich streifen.
+
+Blips (rote/graue Punkte auf der Karte):
+• Roter Blip = aktueller Detektionspunkt dieser Runde
+• Grauer Blip = Detektionspunkt aus der Vorrunde (für Richtungsbestimmung)
+• Zwei Blips -> Geschwindigkeit und Kurs der Flotte ablesbar -> Abfang möglich
+• Blips verschwinden nach 2 Runden ohne erneute Detektion
+• Kleine Flotten (< Schwellenwert) erzeugen keinen Blip (zu schwaches Signal)
+• Auch Patrouillenflotten erzeugen Blips, wenn sie feindlichen Sensorbereich durchqueren""",
+
+	"Patrouillen": """Über den "Patrol"-Button (im Produktionspanel eines eigenen Systems) kannst du eine Patrouille entsenden.
+
+• Klicke Patrol -> wähle ein Zielsystem -> Patrouille pendelt zwischen Quelle und Ziel
+• Fighter: geringer Sensorradius, schnell
+• Bomber: größerer Sensorradius, langsamer — besser für Aufklärung
+• "Continuous Patrol" aktiv: Patrouille pendelt dauerhaft hin und her
+• "Continuous Patrol" deaktiviert: Patrouille fliegt einmal zum Ziel und kehrt zurück
+• Patrouillen detektieren feindliche Flotten im freien Raum (außerhalb von Systemsensoren)
+• "Order Return" schickt die laufende Patrouille sofort zurück""",
+
+	"Abfangflotten": """Wenn ein Blip eine feindliche Flotte anzeigt, kannst du eine Abfangflotte entsenden.
+
+• Klicke Intercept -> wähle den Blip als Ziel -> Flotte fliegt zum extrapolierten Treffpunkt
+• Mit zwei Blips (aktuelle + letzte Runde) ist der Kurs bekannt -> treffsichererer Abfang
+• Die Abfangflotte trifft die feindliche Flotte im freien Raum und kämpft dort
+• Bleibt kein Gegner übrig, kehrt die Abfangflotte zur Quelle zurück""",
+
+	"Schildlinien": """Zwei Systeme (oder Stationen) mit jeweils mind. 2 Batterien können eine Schildlinie aktivieren (2 Runden Bauzeit). Max 2 Linien pro System/Station.
+
+Schildlinien:
+• Verursachen Attritionsschaden an durchfliegenden feindlichen Schiffen
+• Können Passage komplett blockieren (abhängig von Batteriestärke und Linienabstand)
+• Bomber haben doppelte Blockade-Schwelle (schwerer zu stoppen; halber Attritionsschaden)
+• Benachbarte Systeme der Linie tragen ihre Batterien anteilig zum Schild bei
+
+Schildringe:
+• Bilden drei oder mehr eigene Systeme einen geschlossenen Ring aus Schildlinien, erhalten alle Systeme auf dem Ring einen Produktionsbonus (+12 %)
+• Systeme, die vollständig vom Ring eingeschlossen sind, erhalten einen noch höheren Bonus (+25 %)""",
+
+	"Raumstationen": """"Build Station"-Button (Topzeile) aktiviert den Platzierungsmodus. Klicke auf eine freie Stelle der Karte, um den Bau zu starten. Im Platzierungsmodus werden feindliche Scanradien als rote Kreise eingeblendet.
+
+Materiallieferung: Sende Schiffe an die Station in Bau — sie werden als Baumaterial verbraucht (Gesamtkosten: 24 Schiffs-Äquivalente, 8 pro Runde, 3 Runden). Der Bau kann auch von einer anderen voll ausgebauten Station aus gekettet werden.
+
+Fertige Stationen können:
+• Als Flottenrelais dienen (Flotten senden und empfangen)
+• Bis zu 2 Batterien bauen (ebenfalls per Materiallieferung)
+• Schildlinien mit Systemen oder anderen Stationen bilden
+• Schiffe garnisonieren
+
+Sichtbarkeit — Stationen sind standardmäßig unsichtbar, erkennbar durch:
+• Passiver Scan: eigene Systeme (200 px) und Stationen (250 px)
+• Flottenscan: Flottengröße > 5 Schiffe -> Scanradius = (Größe - 5) x 3 px
+• Waffensignatur: jedes garnisionierte Schiff + 10 px; im Bau ab Fortschritt 1: 30 px Bausignatur
+• Eigene Stationen zeigen im Info-Panel ihren aktuellen Signaturradius""",
+
+	"Rebellion": """Wenn ein Spieler zu dominant wird (Systeme, Produktion, Kampfstärke), können neutrale Rebellen in seinen Systemen aufstehen.
+
+Je höher die Dominanz, desto gefährlicher die Rebellion:
+• Ein Teil der Garnisons-Fighter läuft zu den Rebellen über (bis zu 50 %, proportional zur Dominanz). Bomber bleiben loyal.
+• Rebellen haben keinen Heimvorteil des Verteidigers — sie sind die Einheimischen.
+• Rebellensysteme produzieren jede Runde Fighter (anders als normale neutrale Systeme).
+• Die Produktionsrate sinkt um 2 pro Runde (Untergrenze: 1) — handle schnell!
+• Rückeroberung kostet -2 Produktionspunkte (normal -1, plus -1 Kriegsschaden).
+• Batterien schützen vor Rebellion (voll ausgebaute Systeme sind immun).""",
+
+	"Fog of War": """Du siehst nur Systeme und Flotten in Sichtweite deiner eigenen Systeme und Stationen (250 Pixel).
+
+Gedächtnis: Systeme, die du einmal gesehen hast, verschwinden nicht einfach — sie zeigen den letzten bekannten Zustand (Schiffszahl, Produktionsrate, Besitzer). Diese Information kann veraltet sein.
+
+Im Mehrspieler sind feindliche Truppenzahlen immer verborgen (?). Batterien werden als [?] angezeigt, wenn bekannt ist, dass das System welche hat.""",
+
+	"Mehrspieler": """Verbinde dich mit einem WRS-Server (Adresse und Port eingeben; "Secure" für verschlüsseltes wss:// aktivieren).
+
+Spiel erstellen: Spielernamen und Konfiguration (Slots, optionales Passwort) eingeben -> "Create Game". Auf weitere Spieler warten oder allein gegen KI starten.
+• "Public game" aktivieren, damit das Spiel im Browser sichtbar ist (nur in der Lobby-Phase).
+
+Spiel beitreten: 4-stelligen Code und Namen eingeben -> "Join Game".
+• Wenn du diesen Code bereits gespielt hast, erkennt der Button das gespeicherte Token und verbindet sich automatisch wieder.
+• Gespeicherte Spiele: Die Liste zeigt frühere Sitzungen auf diesem Server — Klick startet die Wiederverbindung direkt.
+
+Spiele browsen: "Browse Open Games" aufklappen, um alle öffentlichen Spiele auf diesem Server zu sehen, die sich noch in der Lobby befinden.
+• Jede Zeile zeigt Code, Passwort- und Slow-Mode-Indikator, Spieler-Namen, Spielerzahl sowie alle Einstellungen (Galaxie-Groesse, Balance, FoW, Siegbedingung).
+• "Join" tritt dem Spiel bei; bei Passwortschutz wird das Passwort-Feld fokussiert.
+• "Refresh" laedt die Liste neu (1 s Sperre zwischen Anfragen).
+
+Trennung & Wiederverbindung:
+• Bei Verbindungsverlust einfach erneut "Join Game" mit demselben Code — das Token wird lokal gespeichert.
+• Kampfberichte, die während der Trennung eingetreten sind, werden beim Wiederverbinden automatisch nachgeliefert.
+• Wenn alle Spieler gleichzeitig trennen, friert das Spiel ein (keine KI-Übernahme). Der Server wartet auf Wiederverbindung (Standard: 5 Minuten), dann wird das Spiel gespeichert und beendet.""",
+
+	"Slow Mode": """Beim Spiel erstellen kann unter "Turn Mode" zwischen Echtzeit und Slow Mode gewählt werden.
+
+Konfiguration (nur für den Host sichtbar):
+• Resolve at (UTC): Uhrzeit, zu der jede Runde täglich aufgelöst wird (z.B. 23:00 UTC = Mitternacht CET im Winter).
+• AI after: Zeit ohne Login/Einreichen, nach der die KI einen Spieler dauerhaft übernimmt (Standard: 48h).
+
+Slow Mode -- Ablauf:
+• Jede Runde wird täglich zu der konfigurierten Uhrzeit aufgelöst -- auch wenn alle Spieler bereits eingereicht haben.
+• Die Schaltfläche heisst "Submit Orders" statt "End Turn".
+• Nach dem Einreichen: Knopf wechselt zu "Retract Orders". Klick darauf macht die Einreichung rückgängig und erlaubt weitere Änderungen.
+• Zur Deadline: nicht eingereichte Spieler erhalten KI-Befehle für diese Runde.
+• Obere Leiste zeigt "Turn: N | Xh YYm left" — sichtbar ab Rundenstart, auch vor dem Einreichen.
+• Wenn alle Spieler getrennt sind, läuft das Spiel weiter (kein Abbruch).
+• Nach konfigurierbarer Inaktivität übernimmt die KI den Platz dauerhaft.
+
+Slow Mode eignet sich für Partien, bei denen Spieler nicht gleichzeitig online sein können (Play-by-Mail-Stil).""",
+
+	"Steuerung": """Desktop:
+• Klick auf System — Auswählen / Info anzeigen
+• Klick auf zweites System — Flotten-Sendedialog öffnen
+• Doppelklick auf eigenes System — Produktionspanel öffnen
+• "Orders"-Button — Dauerauftrag-Modus ein/aus
+• ESC — Aktuelle Aktion abbrechen / Panel schließen
+• Leertaste — KI-Spiel pausieren/fortsetzen
+• Rotes X (oben rechts) — Spiel abbrechen und zum Startmenü zurückkehren
+
+Touch / Android:
+• Tippen auf System — Auswählen / Info anzeigen
+• Tippen auf zweites System — Flotten-Sendedialog öffnen
+• Doppeltippen / Langes Drücken auf eigenes System — Produktionspanel öffnen
+• Zwei-Finger-Ziehen — Karte verschieben
+• Zwei-Finger-Pinch — Zoom
+• Doppeltippen auf leere Fläche — Karte auf alle Systeme einpassen""",
+
+	"Webversion": """Das Spiel ist auch im Browser spielbar (wrs.criby.de). Speichern und Laden funktioniert im Browser — Spielstände werden im IndexedDB des Browsers abgelegt. Hinweis: Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
+}
+
+
+const CHAPTERS_EN: Dictionary = {
+	"Objective & Victory": """Conquer star systems and destroy all enemy fleets. The last player with systems wins.
+
+Victory conditions (selectable in setup):
+- Conquest -- last player with at least one system wins
+- 75% Dominance -- first player to control 75% of all systems wins immediately
+- 60% Dominance -- first player to control 60% of all systems wins immediately""",
+
+	"Players & AI": """In the setup screen you can assign each player slot to a human or an AI.
+
+AI tactics:
+- Aggressive -- attacks early and relentlessly
+- Balanced -- well-rounded strategy (default)
+- Fortress -- builds many batteries and shield lines, plays defensively
+- Economy -- prioritises production upgrades
+- Expander -- expands to neutral systems first
+
+Multiple human players on one device: use Hotseat mode (see below).""",
+
+	"Hotseat": """If multiple slots are set to "Human" and no network game is running, all players take turns on the same device.
+
+- After each turn, the handover screen appears ("Player X's Turn")
+- The next player presses "Continue" -- the previous player sees nothing
+- The red X on the handover screen aborts the game and returns to the main menu""",
+
+	"Save & Load": """- "Save" button (top bar): save the game to one of several slots
+- "Load Game" in the main menu: select and load a saved game
+- When aborting (red X), you are asked whether to save first
+- Browser (web version): saving and loading works -- data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
+
+	"Star Systems": """Each star system produces ships per turn. The production rate (1-8) can be increased with "Upgrade Production" -- this takes as many turns as the current rate.
+
+Production modes (double-click your own system):
+- Produce Fighters -- Produce standard fighters
+- Produce Bombers -- Produce bombers (half rate)
+- Upgrade Production -- Increase production rate
+- Build Battery -- Build defense battery (max 5)
+
+Conquered systems lose 1 production level.
+
+Neutral systems: hover over (or tap) a neutral system to see its potential production capacity.""",
+
+	"Ship Types": """Fighter:
+- Fast (150 pixels/turn)
+- Standard attack and defense
+- Morale drops after 2 turns of travel (-0.2/turn, min 0.5x)
+
+Bomber:
+- Slow (75 pixels/turn, half fighter speed)
+- Strong attack (1.5x), weak defense (0.67x)
+- Destroy enemy production capacity on conquest (1-3 levels)
+- Batteries are half as effective against bombers""",
+
+	"Fleets & Combat": """Send fleet: Click your own system, then a target system. Set fighters and bombers and send.
+
+Combat mechanics:
+- Defenders get 1.5x bonus
+- Batteries deal 3 damage per round (half effect vs bombers)
+- Fleets over 40 ships fight in waves
+- Arrow colors show travel time: Cyan=1, Green=2, Yellow=3, Orange=4, Red=5+ turns
+- Your fleets in transit are shown as arrows on the map""",
+
+	"Standing Orders": """The "Orders" button activates order mode.
+
+- Click source (own system/station), then target -- config panel opens
+- Double-click target = instant order (send all, garrison 0)
+- Set a garrison threshold (fighters/bombers) for the source
+- Each turn, all ships above the threshold are automatically sent
+- Fighters/bombers are sent separately by default (faster fighters arrive first)
+- Each system/station can only be the source of one standing order
+- Click existing order arrows on the map to select/edit
+- Double-click an arrow = edit order
+- Orders are removed if the source system is lost
+- Arrows on the map show active standing orders (only visible in order mode)""",
+
+	"Radar & Blips": """Your systems and stations have a sensor range (250 pixels). Enemy fleets that pass through this range are detected as blips -- even if they only graze the edge without flying directly past.
+
+Blips (red/grey dots on the map):
+- Red blip = detection point this turn
+- Grey blip = detection point from the previous turn (for direction tracking)
+- Two blips -> speed and heading of the fleet readable -> interception possible
+- Blips disappear after 2 turns without a fresh detection
+- Small fleets (below threshold) produce no blip (signal too weak)
+- Patrol fleets also produce blips if they enter enemy sensor range""",
+
+	"Patrols": """Use the "Patrol" button (in a system's production panel) to send out a patrol fleet.
+
+- Click Patrol -> select a target system -> patrol shuttles between source and target
+- Fighters: small sensor radius, fast
+- Bombers: larger sensor radius, slower -- better for scouting
+- "Continuous Patrol" on: patrol shuttles back and forth indefinitely
+- "Continuous Patrol" off: patrol flies to the target once and returns
+- Patrols detect enemy fleets in open space (beyond system sensor range)
+- "Order Return" sends the active patrol back to base immediately""",
+
+	"Intercept Fleets": """When a blip reveals an enemy fleet, you can dispatch an intercept fleet.
+
+- Click Intercept -> select the blip as target -> fleet flies to the projected intercept point
+- With two blips (this turn + last turn) the heading is known -> more accurate interception
+- The intercept fleet engages the enemy fleet in open space
+- If the enemy is destroyed, the intercept fleet returns to its source""",
+
+	"Shield Lines": """Two systems (or stations) with at least 2 batteries each can activate a shield line (2 turns build time). Max 2 lines per system/station.
+
+Shield lines:
+- Deal attrition damage to enemy ships flying through
+- Can completely block passage (depends on battery strength and line length)
+- Bombers have double blockade threshold (harder to stop; half attrition damage)
+- Neighbouring systems on the line contribute their batteries to the shield's strength
+
+Shield rings:
+- If three or more of your systems form a closed ring of shield lines, all systems on the ring receive a production bonus (+12%)
+- Systems fully enclosed by the ring receive an even higher bonus (+25%)""",
+
+	"Space Stations": """"Build Station" button (top bar) enters placement mode. Click anywhere on the map to start construction. In placement mode, enemy scan radii are shown as red circles.
+
+Material delivery: send ships to the station under construction -- they are consumed as building material (total cost: 24 ship-equivalents, 8 per turn over 3 turns). Construction can also be chained from another fully built station.
+
+Finished stations can:
+- Serve as fleet relays (send and receive fleets)
+- Build up to 2 defense batteries (also via material delivery)
+- Form shield lines with systems or other stations
+- Garrison ships
+
+Visibility -- stations are invisible by default, detected via:
+- Passive scan: your systems (200 px) and stations (250 px)
+- Fleet scan: fleets larger than 5 ships -- range = (size - 5) x 3 px
+- Weapon signature: each garrisoned ship +10 px; under construction from progress 1: 30 px build signature
+- Your own stations show their current signature range in the info panel""",
+
+	"Rebellion": """When a player becomes too dominant (systems, production, combat strength), neutral rebels may rise in their systems.
+
+The higher the dominance, the more dangerous the rebellion:
+- Some garrison fighters defect to the rebels (up to 50%, proportional to dominance). Bombers remain loyal.
+- Rebels have no defender bonus -- they are the locals.
+- Rebel systems produce fighters every turn (unlike normal neutral systems).
+- Their production rate drops by 2 per turn (floor: 1) -- act fast!
+- Reconquering costs -2 production (normal -1, plus -1 war damage).
+- Batteries protect against rebellion (fully upgraded systems are immune).""",
+
+	"Fog of War": """You can only see systems and fleets within range of your own systems and stations (250 pixels).
+
+Memory: systems you have seen before do not disappear -- they show the last known state (ship count, production rate, owner). This information may be out of date.
+
+In multiplayer, enemy ship counts are always hidden (?). Batteries are shown as [?] when it is known that a system has them.""",
+
+	"Multiplayer": """Connect to a WRS server (enter address and port; enable "Secure" for encrypted wss://).
+
+Create game: Enter your player name and configuration (slots, optional password) -> "Create Game". Wait for more players or start alone against AI.
+- Check "Public game" to make the lobby visible in the game browser.
+
+Join game: Enter the 4-letter code and your name -> "Join Game".
+- If you have previously played this code, the button detects your stored token and reconnects automatically.
+- Saved games: The list shows previous sessions on this server -- clicking one reconnects immediately.
+
+Browse games: Open "Browse Open Games" to see all public lobbies on this server waiting for players.
+- Each row shows the game code, password/slow-mode indicators, player names, player count, and all settings (galaxy size, balance, FoW, victory condition).
+- Click "Join" to join; for password-protected games the password field is focused automatically.
+- "Refresh" reloads the list (1 s cooldown between requests).
+
+Disconnect & reconnect:
+- If you lose your connection, simply click "Join Game" again with the same code -- your token is saved locally.
+- Combat reports that occurred while you were disconnected are delivered automatically on reconnect.
+- If all players disconnect simultaneously, the game freezes (no AI takeover). The server waits for reconnect (default: 5 minutes), then saves and ends the session.""",
+
+	"Slow Mode": """When creating a game, choose "Turn Mode": Real-time or Slow Mode.
+
+Configuration (host only):
+- Resolve at (UTC): the UTC time at which each turn resolves daily (e.g. 23:00 UTC = midnight CET winter).
+- AI after: time without login/submission before AI permanently takes over a player's slot (default: 48 h).
+
+Slow Mode -- how it works:
+- Each turn resolves daily at the configured UTC time -- even if all players have already submitted.
+- The button is called "Submit Orders" instead of "End Turn".
+- After submitting: button changes to "Retract Orders". Click it to take back your submission and adjust orders.
+- At the deadline: any player who has not submitted receives AI orders for that turn.
+- Top bar shows "Turn: N | Xh YYm left" from the start of the turn -- visible before and after submitting.
+- If all players disconnect, the game continues (no session abandon).
+- After the configured inactivity period, AI permanently takes over the slot.
+
+Slow Mode is ideal for games where players cannot be online at the same time (play-by-mail style).""",
+
+	"Controls": """Desktop:
+- Click on system -- Select / show info
+- Click on second system -- Open fleet send dialog
+- Double-click own system -- Open production panel
+- "Orders" button -- Toggle order mode
+- ESC -- Cancel current action / close panel
+- Space -- Pause/resume AI game
+- Red X (top right) -- Abort game and return to main menu
+
+Touch / Android:
+- Tap system -- Select / show info
+- Tap second system -- Open fleet send dialog
+- Double-tap / long press own system -- Open production panel
+- Two-finger drag -- Pan map
+- Two-finger pinch -- Zoom
+- Double-tap empty area -- Fit map to all systems""",
+
+	"Web Version": """The game is also playable in the browser (wrs.criby.de). Saving and loading works in the browser -- game data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
+}

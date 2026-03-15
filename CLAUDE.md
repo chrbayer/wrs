@@ -6,7 +6,10 @@ Rundenbasiertes 2D-Weltraumstrategie-Spiel in Godot 4.6 / GDScript.
 
 ```
 scripts/
-  main.gd                  — Spiellogik, UI, Rendering (~5500 Zeilen); touch_mode, map pan/zoom
+  main.gd                  — Spiellogik, UI, Rendering (~6300 Zeilen); touch_mode, map pan/zoom
+  help_texts.gd            — Hilfetext-Konstanten DE/EN (HelpTexts-Klasse)
+  patrol_controller.gd     — Patrouille/Abfang-Logik (PatrolController, static)
+  station_controller.gd    — Raumstation-Logik (StationController, static)
   star_system.gd           — Sternsystem-Node (Produktion, Visuals, to_dict/apply_dict)
   fleet.gd                 — Flotten-Datenklasse (to_dict/from_dict)
   ship_types.gd            — Alle Konstanten (ShipTypes)
