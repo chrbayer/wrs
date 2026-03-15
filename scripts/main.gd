@@ -144,6 +144,7 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var victory_d60_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryD60Btn
 @onready var multiplayer_button: Button = $HUD/SetupScreen/Scroll/VBox/MultiplayerButton
 @onready var load_game_button: Button = $HUD/SetupScreen/Scroll/VBox/LoadGameButton
+@onready var version_label: Label = $HUD/SetupScreen/Scroll/VBox/VersionLabel
 @onready var save_button: Button = $HUD/TopBar/SaveButton
 
 # Combat report screen
@@ -323,6 +324,7 @@ var _help_selected_chapter: String = ""
 
 
 func _ready() -> void:
+	version_label.text = "v" + ShipTypes.GAME_VERSION
 	get_tree().set_auto_accept_quit(false)
 	_touch_mode = DisplayServer.is_touchscreen_available()
 	if _touch_mode:
