@@ -27,6 +27,13 @@ for arg in "$@"; do
     esac
 done
 
+# ── Extract version from ship_types.gd ───────────────────────────────────────
+GAME_VERSION=$(grep -oP 'GAME_VERSION: String = "\K[0-9]+\.[0-9]+\.[0-9]+' "$DIR/scripts/ship_types.gd")
+# Convert semver to integer versionCode: major*10000 + minor*100 + patch
+IFS='.' read -r VER_MAJOR VER_MINOR VER_PATCH <<< "$GAME_VERSION"
+VERSION_CODE=$(( VER_MAJOR * 10000 + VER_MINOR * 100 + VER_PATCH ))
+echo "Version: $GAME_VERSION  (code $VERSION_CODE)"
+
 # ── Temporarily point the preset at main.tscn (client scene) ─────────────────
 ORIGINAL_SCENE=$(grep 'run/main_scene=' "$PROJECT" | sed 's/run\/main_scene="\(.*\)"/\1/')
 restore_scene() { sed -i "s|run/main_scene=.*|run/main_scene=\"$ORIGINAL_SCENE\"|" "$PROJECT"; }
@@ -52,6 +59,16 @@ if ! $DEBUG && [[ -n "${WRS_KEYSTORE_PATH:-}" ]]; then
         -e "s|^package/signed=.*|package/signed=true|" \
         "$PRESETS"
 fi
+
+# ── Inject version into preset ────────────────────────────────────────────────
+if ! $PRESETS_MODIFIED; then
+    cp "$PRESETS" "$PRESETS.bak"
+    PRESETS_MODIFIED=true
+fi
+sed -i \
+    -e "s|^version/code=.*|version/code=$VERSION_CODE|" \
+    -e "s|^version/name=.*|version/name=\"$GAME_VERSION\"|" \
+    "$PRESETS"
 
 restore_presets() {
     restore_scene
@@ -82,6 +99,21 @@ else
     OUT="$OUT_DIR/wrs.apk"
     echo "Building Android RELEASE APK…"
     godot --headless --export-release "Android" "$OUT"
+
+    # If no release keystore was provided, sign with the debug key so the APK
+    # can be installed for local testing (release optimisations still apply).
+    if [[ -z "${WRS_KEYSTORE_PATH:-}" ]]; then
+        DEBUG_KS="${ANDROID_DEBUG_KS:-$HOME/.android/debug.keystore}"
+        APKSIGNER=$(find "${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}/build-tools" -name apksigner | sort -V | tail -1)
+        if [[ -f "$DEBUG_KS" && -n "$APKSIGNER" ]]; then
+            echo "No release keystore set — signing with debug keystore for local testing…"
+            "$APKSIGNER" sign --ks "$DEBUG_KS" --ks-key-alias androiddebugkey \
+                --ks-pass pass:android --key-pass pass:android \
+                --out "$OUT" "$OUT"
+        else
+            echo "Warning: no release keystore and no debug keystore found — APK will be unsigned"
+        fi
+    fi
 fi
 
 echo "Done: $OUT"
