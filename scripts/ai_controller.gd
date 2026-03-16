@@ -176,16 +176,16 @@ static func _has_fleet_targeting_from(state: Dictionary, source_id: int) -> bool
 
 
 static func _weakest_enemy_player(state: Dictionary) -> int:
-	var enemy_counts: Dictionary = {}
+	var enemy_strength: Dictionary = {}
 	for known in state["known_systems"]:
 		var oid: int = known["owner_id"]
 		if oid >= 0 and oid != state["player_id"]:
-			enemy_counts[oid] = enemy_counts.get(oid, 0) + 1
+			enemy_strength[oid] = enemy_strength.get(oid, 0.0) + _estimate_strength(known)
 	var weakest_id: int = -1
-	var fewest: float = INF
-	for eid in enemy_counts:
-		if enemy_counts[eid] < fewest:
-			fewest = enemy_counts[eid]
+	var weakest_val: float = INF
+	for eid in enemy_strength:
+		if enemy_strength[eid] < weakest_val:
+			weakest_val = enemy_strength[eid]
 			weakest_id = eid
 	return weakest_id
 
@@ -235,6 +235,177 @@ static func _build_fleet_order(source: StarSystem, target_id: int,
 		"fighters": send_fighters,
 		"bombers": send_bombers,
 	}
+
+
+## Returns true if we have enough available fighters to overpower the target.
+static func _can_overpower(available_fighters: int, target: Dictionary, ratio: float = 1.5) -> bool:
+	return available_fighters >= _estimate_strength(target) * ratio
+
+
+## Forward surplus troops from interior (non-frontier) systems to frontier systems.
+static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, garrison: int = 6) -> void:
+	var frontier: Array = []
+	for s in state["owned_systems"]:
+		if _is_frontier(s, state):
+			frontier.append(s)
+	if frontier.is_empty():
+		return
+	for sys in state["owned_systems"]:
+		if _is_frontier(sys, state):
+			continue
+		if sys.fighter_count <= garrison + 2:
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		var best_target: StarSystem = null
+		var best_dist: float = INF
+		for fs in frontier:
+			var d: float = sys.position.distance_to(fs.position)
+			if d < best_dist:
+				best_dist = d
+				best_target = fs
+		if best_target == null:
+			continue
+		var order: Dictionary = _build_fleet_order(sys, best_target.system_id, 0.6, 0.0, garrison)
+		if not order.is_empty():
+			fleet_orders.append(order)
+
+
+## Score-based expansion: prefer high-production neutrals over nearest ones.
+static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, state: Dictionary) -> Dictionary:
+	var best: Dictionary = {}
+	var best_score: float = -INF
+	for c in candidates:
+		var sid: int = c["system_id"] if c is Dictionary else c.system_id
+		if _has_fleet_targeting(state, sid):
+			continue
+		var pos: Vector2 = c["position"] if c is Dictionary else c.position
+		var dist: float = source_pos.distance_to(pos)
+		if dist <= 0.0:
+			dist = 1.0
+		var prod: float = c.get("production_rate", 3) if c is Dictionary else c.production_rate
+		var score: float = prod * 100.0 / dist
+		if score > best_score:
+			best_score = score
+			best = c
+	return best
+
+
+## Returns true when RUSH player owns > 60 % of all visible systems.
+static func _rush_is_dominant(state: Dictionary) -> bool:
+	var total_visible: int = state["owned_systems"].size() + state["known_systems"].size()
+	if total_visible == 0:
+		return false
+	return float(state["owned_systems"].size()) / float(total_visible) > 0.6
+
+
+## Reinforce all threatened frontier systems (enemy strength > own garrison), sorted by
+## threat ratio. Each threatened system gets one reinforcement from the nearest interior system.
+static func _add_threat_response(state: Dictionary, fleet_orders: Array, garrison: int) -> void:
+	var threats: Array = []
+	for sys in state["owned_systems"]:
+		if not _is_frontier(sys, state):
+			continue
+		var threat: float = 0.0
+		for known in state["known_systems"]:
+			if known["owner_id"] < 0 or known["owner_id"] == state["player_id"]:
+				continue
+			if sys.position.distance_to(known["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5:
+				threat += _estimate_strength(known)
+		if threat <= 0.0:
+			continue
+		var ratio: float = threat / max(1.0, float(sys.fighter_count))
+		if ratio > 1.0:
+			threats.append({"sid": sys.system_id, "ratio": ratio})
+	if threats.is_empty():
+		return
+	threats.sort_custom(func(a, b): return a["ratio"] > b["ratio"])
+	for t in threats:
+		var target_id: int = t["sid"]
+		for sys in state["owned_systems"]:
+			if sys.system_id == target_id:
+				continue
+			if _is_frontier(sys, state):
+				continue
+			if sys.fighter_count <= garrison + 2:
+				continue
+			if _has_fleet_targeting_from(state, sys.system_id):
+				continue
+			var order: Dictionary = _build_fleet_order(sys, target_id, 0.6, 0.0, garrison)
+			if not order.is_empty():
+				fleet_orders.append(order)
+				break
+
+
+## Coordinated attack: pick the globally best enemy target by production/strength ratio,
+## then send from all qualifying nearby systems. Only commits if combined force >= 1.5× target.
+static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
+								   enemies: Array, garrison: int, fraction: float,
+								   max_range_mult: float = 2.5) -> void:
+	if enemies.is_empty():
+		return
+	var best_target: Dictionary = {}
+	var best_score: float = -INF
+	for t in enemies:
+		var score: float = t.get("production_rate", 3) / max(1.0, _estimate_strength(t))
+		if score > best_score:
+			best_score = score
+			best_target = t
+	if best_target.is_empty():
+		return
+	var tpos: Vector2 = best_target["position"]
+	var max_range: float = UniverseGenerator.MAX_SYSTEM_DISTANCE * max_range_mult
+	var contributors: Array = []
+	var total_available: int = 0
+	for sys in state["owned_systems"]:
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		if sys.position.distance_to(tpos) > max_range:
+			continue
+		var avail: int = sys.fighter_count - garrison
+		if avail <= 0:
+			continue
+		total_available += avail
+		contributors.append(sys)
+	if not _can_overpower(total_available, best_target, 1.5):
+		return
+	for sys in contributors:
+		var order: Dictionary = _build_fleet_order(sys, best_target["system_id"], fraction, 0.0, garrison)
+		if not order.is_empty():
+			fleet_orders.append(order)
+
+
+## Send one scout fighter from a rear system toward the nearest unknown system.
+static func _add_scouting_orders(state: Dictionary, fleet_orders: Array) -> void:
+	var known_ids: Dictionary = {}
+	for k in state["known_systems"]:
+		known_ids[k["system_id"]] = true
+	for sys in state["owned_systems"]:
+		known_ids[sys.system_id] = true
+	var unknown: Array = []
+	for sys in state["all_systems"]:
+		if not known_ids.has(sys.system_id):
+			unknown.append(sys)
+	if unknown.is_empty():
+		return
+	for sys in state["owned_systems"]:
+		if _is_frontier(sys, state):
+			continue
+		if sys.fighter_count < 8:
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		var best: StarSystem = null
+		var best_dist: float = INF
+		for u in unknown:
+			var d: float = sys.position.distance_to(u.position)
+			if d < best_dist:
+				best_dist = d
+				best = u
+		if best == null:
+			continue
+		fleet_orders.append({"source_id": sys.system_id, "target_id": best.system_id, "fighters": 1, "bombers": 0})
+		return
 
 
 static func _find_nearest_untargeted(source_pos: Vector2, candidates: Array, state: Dictionary) -> Dictionary:
@@ -290,7 +461,7 @@ static func _execute_early_expansion(state: Dictionary) -> Dictionary:
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
 			continue
-		var target: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
+		var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
 		if not target.is_empty():
 			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
 			if not order.is_empty():
@@ -302,6 +473,10 @@ static func _execute_early_expansion(state: Dictionary) -> Dictionary:
 # ── Tactic implementations ───────────────────────────────────────
 
 static func _execute_rush(state: Dictionary) -> Dictionary:
+	# Once dominant, switch to balanced play to consolidate
+	if _rush_is_dominant(state):
+		return _execute_balanced(state)
+
 	var production_changes: Array = []
 	var fleet_orders: Array = []
 
@@ -313,26 +488,30 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 	var enemies: Array = _get_known_enemies(state)
 	var weakest: int = _weakest_enemy_player(state)
 
+	# Priority expansion to neutrals
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
-
-		var target: Dictionary = {}
 		if neutrals.size() > 0:
-			target = _find_nearest_untargeted(sys.position, neutrals, state)
-		if target.is_empty() and enemies.size() > 0 and weakest >= 0:
-			var weak_enemies: Array = enemies.filter(func(e): return e["owner_id"] == weakest)
-			if weak_enemies.size() > 0:
-				target = _find_nearest_untargeted_shield_aware(sys.position, weak_enemies, state)
-		if target.is_empty():
-			continue
+			var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
+			if not target.is_empty():
+				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 0.0, 2)
+				if not order.is_empty():
+					fleet_orders.append(order)
 
-		var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
-		if not order.is_empty():
-			fleet_orders.append(order)
+	# Coordinated attack on weakest enemy
+	if enemies.size() > 0:
+		var attack_targets: Array = enemies
+		if weakest >= 0:
+			var weak: Array = enemies.filter(func(e): return e["owner_id"] == weakest)
+			if not weak.is_empty():
+				attack_targets = weak
+		_add_coordinated_attack(state, fleet_orders, attack_targets, 2, 0.75)
 
+	_add_interior_forwarding(state, fleet_orders, 2)
+	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
@@ -370,9 +549,11 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
 			continue
-		# Neutrals: expand aggressively
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		# Priority expansion to high-value neutrals
 		if neutrals.size() > 0:
-			var target: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
+			var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
 			if not target.is_empty():
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
@@ -396,6 +577,8 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 					fleet_orders.append(order)
 				break
 
+	_add_interior_forwarding(state, fleet_orders, 10)
+	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
@@ -455,7 +638,16 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 	var production_changes: Array = []
 	var fleet_orders: Array = []
 	var avg_prod: float = _avg_production(state)
-	var attack_mode: bool = _all_upgraded(state) or avg_prod >= 5.0
+	var total_f: int = _total_fighters(state)
+	var my_total_prod: float = 0.0
+	for sys in state["owned_systems"]:
+		my_total_prod += sys.production_rate
+	var enemy_prod_est: float = 0.0
+	for known in state["known_systems"]:
+		if known["owner_id"] >= 0 and known["owner_id"] != state["player_id"]:
+			enemy_prod_est += known.get("production_rate", 3)
+	var prod_advantage: bool = enemy_prod_est > 0.0 and my_total_prod > enemy_prod_est * 1.3
+	var attack_mode: bool = _all_upgraded(state) or avg_prod >= 4.0 or total_f >= 30 or prod_advantage
 
 	for sys in state["owned_systems"]:
 		if not attack_mode:
@@ -475,29 +667,38 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 		for sys in state["owned_systems"]:
 			if sys.fighter_count <= 4:
 				continue
-			# Neutrals: expand aggressively
+			if _has_fleet_targeting_from(state, sys.system_id):
+				continue
+			# Priority expansion to high-value neutrals
 			if neutrals.size() > 0:
-				var near: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
+				var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
 				if not near.is_empty():
 					var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 					if not order.is_empty():
 						fleet_orders.append(order)
+		_add_scouting_orders(state, fleet_orders)
 	else:
-		var targets: Array = []
-		if weakest >= 0:
-			targets = enemies.filter(func(e): return e["owner_id"] == weakest)
-		if targets.is_empty():
-			targets = enemies
-		targets += neutrals
+		# Coordinated attack on weakest enemy
+		if enemies.size() > 0:
+			var attack_targets: Array = enemies
+			if weakest >= 0:
+				var weak: Array = enemies.filter(func(e): return e["owner_id"] == weakest)
+				if not weak.is_empty():
+					attack_targets = weak
+			_add_coordinated_attack(state, fleet_orders, attack_targets, 6, 0.7)
+		# Mop up remaining neutrals
 		for sys in state["owned_systems"]:
 			if sys.fighter_count <= 6:
 				continue
-			if targets.size() > 0:
-				var target: Dictionary = _find_nearest_untargeted(sys.position, targets, state)
+			if _has_fleet_targeting_from(state, sys.system_id):
+				continue
+			if neutrals.size() > 0:
+				var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
 				if not target.is_empty():
-					var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.7, 0.5, 6)
+					var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 6)
 					if not order.is_empty():
 						fleet_orders.append(order)
+		_add_interior_forwarding(state, fleet_orders, 6)
 
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
@@ -512,7 +713,9 @@ static func _execute_bomber(state: Dictionary) -> Dictionary:
 		if sys.production_rate < 4 and sys.production_mode != StarSystem.ProductionMode.UPGRADE:
 			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
 		else:
-			var need_bombers: bool = tb * 2 < tf and tf > 6
+			# Hysteresis: wider margin before stopping bomber production to avoid oscillation
+			var threshold: float = 2.5 if sys.production_mode == StarSystem.ProductionMode.BOMBERS else 2.0
+			var need_bombers: bool = tb * threshold < tf and tf > 6
 			if need_bombers and sys.production_mode != StarSystem.ProductionMode.BOMBERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BOMBERS})
 			elif not need_bombers and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
@@ -524,26 +727,36 @@ static func _execute_bomber(state: Dictionary) -> Dictionary:
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4 and sys.bomber_count <= 0:
 			continue
-		# Neutrals: expand aggressively with fighters
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		# Priority expansion to high-value neutrals
 		if neutrals.size() > 0:
-			var near: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
+			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
 			if not near.is_empty():
 				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
 					fleet_orders.append(order)
 					continue
-		# Enemies: bomber strikes on high-value targets
+		# Enemies: bomber strikes scored by production/distance (close high-value targets first)
 		if sys.fighter_count <= 6 and sys.bomber_count <= 0:
 			continue
-		enemies.sort_custom(func(a, b): return a.get("production_rate", 1) > b.get("production_rate", 1))
+		var src_pos: Vector2 = sys.position
+		enemies.sort_custom(func(a, b):
+			var da: float = max(1.0, src_pos.distance_to(a["position"]))
+			var db: float = max(1.0, src_pos.distance_to(b["position"]))
+			return a.get("production_rate", 1) * 100.0 / da > b.get("production_rate", 1) * 100.0 / db)
 		for target in enemies:
 			if _has_fleet_targeting(state, target["system_id"]):
+				continue
+			if not _can_overpower(sys.fighter_count - 6, target, 1.0):
 				continue
 			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.8, 6)
 			if not order.is_empty():
 				fleet_orders.append(order)
 			break
 
+	_add_interior_forwarding(state, fleet_orders, 6)
+	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
@@ -574,21 +787,26 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 
 	var neutrals: Array = _get_known_neutrals(state)
 	var enemies: Array = _get_known_enemies(state)
+
+	_add_threat_response(state, fleet_orders, 4)
+
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
 			continue
-		# Neutrals: expand aggressively
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		# Priority expansion to high-value neutrals
 		if neutrals.size() > 0:
-			var near: Dictionary = _find_nearest_untargeted(sys.position, neutrals, state)
+			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
 			if not near.is_empty():
 				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
 					fleet_orders.append(order)
 					continue
-		# Enemies: moderate aggression
+		# Enemies: moderate aggression with force check
 		if enemies.size() > 0 and sys.fighter_count > 8:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
-			if not target.is_empty():
+			if not target.is_empty() and _can_overpower(sys.fighter_count - 8, target, 1.2):
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, 8)
 				if not order.is_empty():
 					fleet_orders.append(order)
@@ -603,7 +821,8 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 	var tb: int = _total_bombers(state)
 
 	for sys in state["owned_systems"]:
-		var need_bombers: bool = tb * 2 < tf and tf > 10
+		var threshold: float = 2.5 if sys.production_mode == StarSystem.ProductionMode.BOMBERS else 2.0
+		var need_bombers: bool = tb * threshold < tf and tf > 10
 		if need_bombers and sys.production_mode != StarSystem.ProductionMode.BOMBERS:
 			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BOMBERS})
 		elif not need_bombers and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
@@ -620,16 +839,28 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 	if targets.is_empty():
 		targets = neutrals
 
+	# Coordinated attack on best enemy target
+	if enemies.size() > 0:
+		var attack_targets: Array = targets if not targets.is_empty() else enemies
+		_add_coordinated_attack(state, fleet_orders, attack_targets, 6, 0.6)
+
+	# Mop up remaining neutrals and any enemy targets not hit by coordinated attack
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 6 and sys.bomber_count <= 0:
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
 		if targets.size() > 0:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, targets, state)
 			if not target.is_empty():
+				if target.get("owner_id", -1) >= 0 and not _can_overpower(sys.fighter_count - 6, target, 1.2):
+					continue
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.8, 6)
 				if not order.is_empty():
 					fleet_orders.append(order)
 
+	_add_interior_forwarding(state, fleet_orders, 6)
+	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
