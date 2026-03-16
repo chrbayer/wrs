@@ -324,20 +324,14 @@ _is_frontier(system, state):
 ### 6.2 Architekturelle Grenzen (erfordern Umbau)
 
 **Kein Rundenspeicher:** Die KI ist vollständig statisch — jede Runde startet
-bei null. Rundenübergreifende Pläne (z. B. ein Angriffsziel über mehrere Runden
-halten) sind daher nicht möglich.
-Lösung: persistentes `ai_state`-Dictionary pro Spieler in `GameSession`, das
-zwischen Runden erhalten bleibt und als zusätzlicher Parameter an `execute_turn`
-übergeben wird.
+bei null. Rundenübergreifende Pläne sind nicht möglich.
 
-**Feindflotten-Erkennung aus FoW-Delta:** Wenn ein bekanntes Feindssystem in
-der Folgerunde deutlich weniger Truppen zeigt, wurde wahrscheinlich eine Flotte
-entsandt — die KI könnte reagieren. Erfordert ebenfalls persistenten Zustand
-(Vergleich mit Vorrundenstand).
+**Feindflotten-Erkennung aus FoW-Delta:** Erfordert Vergleich mit dem
+Vorrundenstand der `system_memory` — ohne Persistenz nicht umsetzbar.
 
 **Einheitliche Angriffsrichtung:** `_add_coordinated_attack` wählt ein einziges
-bestes Ziel pro Runde. Bei mehreren annähernd gleich guten Zielen wird immer
-dasselbe gewählt — kein Abwechseln, keine Mehrziel-Strategie.
+bestes Ziel pro Runde. Beide Punkte werden durch die in Abschnitt 9 geplante
+Architekturerweiterung gelöst.
 
 ---
 
@@ -444,6 +438,280 @@ keine Scouting-Logik.
 
 ### FUT-31 — Weitere KI-Verbesserungen (offen)
 
-Noch nicht implementiert. Enthält insbesondere die architekturabhängigen
-Verbesserungen aus Abschnitt 6.2 (persistenter Zustand, FoW-Delta-Auswertung)
-sowie alle weiteren Ideen, die sich aus dem Spieltest ergeben.
+Noch nicht implementiert. Enthält insbesondere die in Abschnitt 9 geplanten
+architekturabhängigen Verbesserungen sowie alle weiteren Ideen, die sich aus
+dem Spieltest ergeben.
+
+---
+
+## 9. Planung: Persistenter KI-Zustand (FUT-31)
+
+### 9.1 Motivation
+
+Die aktuelle KI ist vollständig stateless. Jede Runde wird die gesamte
+Entscheidungslogik neu aus dem momentanen Spielzustand berechnet. Das führt
+zu drei konkreten Schwächen:
+
+1. **Kein Angriffsgedächtnis:** Jede Runde wird ein neues "bestes Ziel"
+   berechnet. Bei mehreren gleichwertigen Zielen wechselt das Ziel zufällig
+   — Truppen werden nie koordiniert akkumuliert, weil der Angriff nie über
+   eine Runde hinaus geplant wird.
+
+2. **Keine Feindflotten-Erkennung:** Wenn ein bekanntes Feindssystem in Runde
+   N+1 deutlich weniger Truppen zeigt als in Runde N, wurde wahrscheinlich
+   eine Flotte entsandt. Ohne Vorrundenstand ist diese Information nicht
+   auswertbar.
+
+3. **Keine Lernfähigkeit:** Die KI passt Schwellenwerte (force ratio,
+   Garrison, Angriffszeitpunkt) nicht an den Spielverlauf an — ein Spieler,
+   der die KI wiederholt austrickst, profitiert immer wieder von denselben
+   blinden Flecken.
+
+---
+
+### 9.2 Architektur: `ai_state`-Dictionary
+
+#### 9.2.1 Speicherort
+
+Ein neues Feld `ai_state: Dictionary = {}` in der `Player`-Klasse
+(`scripts/player.gd`). Es wird zusammen mit den übrigen Spielerdaten
+serialisiert und deserialisiert.
+
+```
+Player
+  ├─ id, player_name, is_ai, ai_tactic, ...  (bereits vorhanden)
+  └─ ai_state: Dictionary                    (neu)
+        ├─ attack_target_id: int             # aktuelles Angriffsziel (-1 = keins)
+        ├─ attack_target_age: int            # Runden seit Zielwahl
+        ├─ prev_system_memory: Dictionary    # FoW-Schnappschuss der Vorrunde
+        ├─ force_ratio_history: Array        # letzte N Kampfergebnisse
+        └─ expansion_stall_turns: int        # Runden ohne Systemgewinn
+```
+
+#### 9.2.2 Änderungen an `execute_turn`
+
+Der AI-State wird als zusätzlicher Ein- und Ausgabe-Parameter geführt:
+
+```gdscript
+static func execute_turn(
+    player_id: int, tactic: int,
+    p_systems: Array, fleets: Array,
+    p_system_memory: Dictionary,
+    p_shield_lines: Array = [],
+    p_shield_activations: Array = [],
+    p_stations: Array = [],
+    p_ai_state: Dictionary = {}          # NEU: eingehender State
+) -> Dictionary:
+    # ...
+    result["ai_state"] = updated_state   # NEU: ausgehender (aktualisierter) State
+    return result
+```
+
+#### 9.2.3 Call-Site-Änderungen
+
+Beide Aufrufer müssen den State übergeben und zurückschreiben:
+
+**`scripts/main.gd` (Single-Player):**
+```gdscript
+var decisions = AiController.execute_turn(
+    current_player, player.ai_tactic,
+    systems, fleets_in_transit, system_memory,
+    shield_lines, shield_activations, stations,
+    player.ai_state                      # NEU
+)
+player.ai_state = decisions.get("ai_state", {})  # NEU
+```
+
+**`scripts/game_session.gd` (Multiplayer-Server):**
+```gdscript
+var decisions = AiController.execute_turn(
+    player_id, tactic,
+    _game.systems, _game.fleets_in_transit,
+    _game.system_memory, _game.shield_lines,
+    _game.shield_activations, _game.stations,
+    player.ai_state                      # NEU
+)
+player.ai_state = decisions.get("ai_state", {})  # NEU
+```
+
+#### 9.2.4 Serialisierung
+
+In `Player.to_dict()` und `from_dict()` (`scripts/player.gd`):
+
+```gdscript
+# to_dict():
+"ai_state": ai_state.duplicate(true)
+
+# from_dict():
+ai_state = dict.get("ai_state", {})
+```
+
+#### 9.2.5 Save-Migration
+
+`ShipTypes.SAVE_VERSION` wird inkrementiert. Eine neue Migration
+`_vN_to_vN1()` in `scripts/save_migrator.gd` fügt für jeden Spieler
+`"ai_state": {}` ein — leeres Dictionary ist ein valider Startzustand.
+
+---
+
+### 9.3 Feature: Persistentes Angriffsziel
+
+**Problem:** `_add_coordinated_attack` wählt jede Runde neu das Ziel mit
+dem besten `production_rate / strength`-Score. Bei zwei gleichwertigen
+Zielen kann das Ziel jede Runde wechseln — Truppen werden nie gebündelt.
+
+**Lösung:** Das gewählte Angriffsziel wird in `ai_state["attack_target_id"]`
+gespeichert und so lange beibehalten, bis:
+- das Ziel nicht mehr in `known_systems` ist (erobert oder aus dem FoW),
+- `attack_target_age` einen Schwellenwert überschreitet (Standard: 5 Runden),
+- die KI selbst in die Defensive wechselt (erkannter Gegenangriff).
+
+```
+Entscheidungsbaum pro Runde:
+  if attack_target_id gesetzt und Ziel noch bekannt:
+      behalte Ziel, erhöhe attack_target_age
+  else:
+      wähle neues bestes Ziel, setze attack_target_age = 0
+```
+
+**Auswirkung:** Alle Systeme senden über mehrere Runden konsistent in
+dieselbe Richtung. Die Truppendichte am Ziel wächst, bevor der Angriff
+losgeht — ähnlich einem echten Aufmarsch.
+
+---
+
+### 9.4 Feature: Feindflotten-Erkennung aus FoW-Delta
+
+**Problem:** Wenn Spieler A eine große Flotte von System X nach Y schickt,
+ist das für die KI unsichtbar — es gibt keine Flottensicht. In der nächsten
+Runde zeigt System X jedoch weniger Truppen als erwartet.
+
+**Lösung:** Am Rundenende wird der aktuelle `system_memory`-Snapshot in
+`ai_state["prev_system_memory"]` gespeichert. Zu Rundenbeginn wird verglichen:
+
+```
+Für jedes bekannte Feindssystem s:
+  expected = prev[s].fighter_count + prev[s].production_rate
+  actual   = current[s].fighter_count
+  if actual < expected * 0.6:
+      → vermutlich Flotte entsandt (delta_fighters = expected - actual)
+      → markiere s als "recently_depleted"
+```
+
+**Reaktionsmöglichkeiten:**
+- **Offensive Reaktion:** Wenn `recently_depleted` das aktuelle Angriffsziel
+  ist, sofort angreifen — das System ist geschwächt.
+- **Defensive Reaktion:** Wenn `recently_depleted` ein Nachbarsystem unserer
+  Frontier ist, fehlen dort Truppen — eigene Frontier absichern.
+- **RUSH-Variante:** Direkt auf das entleerte System rasen, bevor die Flotte
+  zurückkommt.
+
+---
+
+### 9.5 Feature: Adaptive Kraftverhältnisse
+
+**Problem:** Die force-ratio-Schwellenwerte (0,9× / 1,2× / 1,5×) sind fest
+kodiert. Wenn eine KI mit diesen Werten systematisch Kämpfe verliert, ändert
+sie ihr Verhalten nicht.
+
+**Lösung:** `ai_state["force_ratio_history"]` speichert die letzten 5 Angriffe
+als `{sent: int, target_strength: float, won: bool}`. Daraus wird ein
+lokaler Korrekturfaktor berechnet:
+
+```
+wenn >= 3 der letzten 5 Angriffe verloren:
+    force_ratio_modifier += 0.2  (vorsichtiger)
+wenn >= 4 der letzten 5 Angriffe gewonnen:
+    force_ratio_modifier -= 0.1  (aggressiver, Minimum 0.0)
+```
+
+Kämpfe werden registriert indem `combat_reports` aus der Spiellogik nach
+Abschluss der Runde in den AI-State geschrieben werden — erfordert einen
+zusätzlichen Übergabeparameter `p_combat_reports` in `execute_turn`.
+
+---
+
+### 9.6 Feature: Expansionsstagnations-Erkennung
+
+**Problem:** Wenn alle nahegelegenen neutralen Systeme bereits besetzt sind
+und die KI in der Mid-Phase feststeckt, greift sie möglicherweise trotzdem
+nicht an (Kraftcheck schlägt fehl, Distanz zu hoch).
+
+**Lösung:** `ai_state["expansion_stall_turns"]` zählt Runden, in denen die
+Systemanzahl konstant geblieben ist (implizit: kein neues System gewonnen).
+
+```
+wenn expansion_stall_turns >= 3:
+    → Angriffsmodus erzwingen (auch bei nicht erfülltem Kraftcheck)
+    → Angriffsschwellen um 20 % lockern
+    → ECONOMY: attack_mode = true unabhängig von Produktionswerten
+```
+
+---
+
+### 9.7 Übersicht: State-Felder und ihre Verwendung
+
+| Feld | Typ | Beschreibt | Genutzt von |
+|------|-----|------------|-------------|
+| `attack_target_id` | `int` (-1 = kein) | Aktuelles Angriffsziel | alle Taktiken (Angriff) |
+| `attack_target_age` | `int` | Runden auf aktuellem Ziel | alle Taktiken |
+| `prev_system_memory` | `Dictionary` | FoW-Snapshot Vorrunde | FoW-Delta-Auswertung |
+| `force_ratio_modifier` | `float` | Korrekturfaktor für Kraftcheck | alle Taktiken |
+| `force_ratio_history` | `Array` | Letzte 5 Kampfresultate | Ratio-Adaptation |
+| `expansion_stall_turns` | `int` | Runden ohne Gebietsgewinn | ECONOMY, BALANCED |
+| `owned_count_last` | `int` | Systemanzahl Vorrunde | Stagnationserkennung |
+
+---
+
+### 9.8 Weitere durch Persistenz ermöglichte Verbesserungen
+
+#### 9.8.1 Nemesis-Tracking
+
+```
+ai_state["attacker_history"]: Dictionary { player_id: attack_count }
+```
+
+Wenn Spieler X uns wiederholt angreift, wird er zur "Nemesis" — das
+Angriffsziel wird gezielt auf ihn gelenkt, auch wenn andere Spieler
+rein nach Stärke-Score besser wären.
+
+#### 9.8.2 Bomber-Batch-Timing
+
+Die KI weiß nicht, wann der nächste Bomber-Batch geliefert wird. Mit
+persistentem State kann die Runde gespeichert werden, in der der Modus
+gewechselt hat:
+
+```
+ai_state["bomber_mode_since"]: int   # Rundenstand bei Moduswechsel
+```
+
+Bombers werden im 2-Runden-Takt geliefert. Die KI kann:
+- nicht vor Lieferung auf FIGHTERS wechseln (produzierter Batch geht verloren)
+- gezielt den Angriff auf den Lieferzeitpunkt abstimmen
+
+#### 9.8.3 Diplomatische Zurückhaltung (Multiplayer)
+
+In Mehrspielerspielen kann die KI erkennen, dass sie gegen zwei Gegner
+gleichzeitig kämpft. Mit State:
+
+```
+ai_state["active_conflicts"]: int   # Anzahl Spieler, die uns angreifen
+```
+
+Wenn `active_conflicts >= 2`: Wechsel zu Defensiv-Modus (FORTRESS-ähnlich),
+auch wenn die eigene Taktik RUSH ist.
+
+---
+
+### 9.9 Implementierungsreihenfolge (empfohlen)
+
+| Schritt | Was | Aufwand | Nutzen |
+|---------|-----|---------|--------|
+| 1 | Grundgerüst: `ai_state` in Player, Serialisierung, Migration, Call-Sites | mittel | Voraussetzung für alles |
+| 2 | Persistentes Angriffsziel (9.3) | gering | sofort spürbarer Strategiegewinn |
+| 3 | FoW-Delta Erkennung (9.4) | mittel | neue taktische Dimension |
+| 4 | Expansionsstagnation (9.6) | gering | behebt Mid-Game-Stagnation |
+| 5 | Bomber-Batch-Timing (9.8.2) | gering | verhindert Batch-Verlust |
+| 6 | Adaptive Kraftverhältnisse (9.5) | mittel | benötigt combat_reports-Übergabe |
+| 7 | Nemesis-Tracking (9.8.1) | gering | interessante Persönlichkeit |
+| 8 | Diplomatische Zurückhaltung (9.8.3) | gering | nur im MP relevant |
