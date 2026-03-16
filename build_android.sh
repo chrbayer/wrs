@@ -10,11 +10,15 @@
 #   WRS_KEYSTORE_ALIAS    key alias inside the keystore
 #   WRS_KEYSTORE_PASS     keystore + key password
 #
-# If WRS_KEYSTORE_PATH is unset the APK is built unsigned (debug or CI).
+# If WRS_KEYSTORE_PATH is unset the APK is signed with the debug keystore.
+#
+# Prerequisites: Godot Android build template must be installed once via
+#   Godot Editor → Project → Install Android Build Template
+# Everything else (Gradle patch, version injection, signing) is automatic.
 
 set -euo pipefail
 
-DIR="$(dirname "$0")"
+DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$DIR/project.godot"
 PRESETS="$DIR/export_presets.cfg"
 OUT_DIR="$DIR/exports"
@@ -26,6 +30,64 @@ for arg in "$@"; do
         --debug) DEBUG=true ;;
     esac
 done
+
+# ── Ensure android/build/build.gradle has the AGP 8.6 manifest-fix hook ──────
+# Godot generates src/release|debug/AndroidManifest.xml with
+# tools:node="mergeOnlyAttributes" which AGP 8.6.1 cannot parse, and omits
+# the LAUNCHER category so the app won't appear in the device launcher.
+# We append a Gradle hook once that fixes both issues before every build.
+BUILD_GRADLE="$DIR/android/build/build.gradle"
+if [[ ! -f "$BUILD_GRADLE" ]]; then
+    echo "ERROR: $BUILD_GRADLE not found."
+    echo "Install the Android build template first:"
+    echo "  Godot Editor → Project → Install Android Build Template"
+    exit 1
+fi
+if ! grep -q 'patchGodotManifest' "$BUILD_GRADLE"; then
+    echo "Applying one-time Gradle manifest-fix hook to build.gradle…"
+    cat >> "$BUILD_GRADLE" << 'GRADLE_PATCH'
+
+/*
+ * WRS: Fix Godot-generated build-type manifests for AGP 8.6.1 compatibility.
+ * Auto-appended by build_android.sh — safe to re-run (guarded by grep check).
+ *
+ * Godot writes src/release/AndroidManifest.xml + src/debug/AndroidManifest.xml
+ * with tools:node="mergeOnlyAttributes" on GodotAppLauncher, which AGP 8.6.1
+ * cannot resolve ("No enum constant NodeOperationType.MERGE-ONLY-ATTRIBUTES").
+ * The generated manifest also omits LAUNCHER, so the app is invisible in the
+ * device app drawer after installation.
+ */
+def patchGodotManifest(File f) {
+    if (!f.exists()) return
+    String txt = f.text
+    boolean changed = false
+    if (txt.contains('tools:node="mergeOnlyAttributes"')) {
+        txt = txt.replace('tools:node="mergeOnlyAttributes"', 'tools:node="merge"')
+        changed = true
+    }
+    if (txt.contains('GodotAppLauncher') && !txt.contains('category.LAUNCHER')) {
+        txt = txt.replace(
+            '<category android:name="android.intent.category.DEFAULT" />',
+            '<category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.LAUNCHER" />'
+        )
+        changed = true
+    }
+    if (changed) {
+        f.text = txt
+        println "WRS: Fixed Godot-generated manifest: ${f.path}"
+    }
+}
+afterEvaluate {
+    tasks.matching { it.name.startsWith('process') && it.name.endsWith('MainManifest') }.configureEach {
+        doFirst {
+            patchGodotManifest(file("src/release/AndroidManifest.xml"))
+            patchGodotManifest(file("src/debug/AndroidManifest.xml"))
+        }
+    }
+}
+GRADLE_PATCH
+    echo "Done."
+fi
 
 # ── Extract version from ship_types.gd ───────────────────────────────────────
 GAME_VERSION=$(grep -oP 'GAME_VERSION: String = "\K[0-9]+\.[0-9]+\.[0-9]+' "$DIR/scripts/ship_types.gd")
@@ -77,6 +139,7 @@ restore_presets() {
     fi
 }
 trap restore_presets EXIT
+
 
 # ── Export ────────────────────────────────────────────────────────────────────
 if $DEBUG; then
