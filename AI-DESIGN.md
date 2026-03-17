@@ -925,6 +925,8 @@ statt umkämpfte Frontsysteme.
 | I4 Stationsbatterien ECONOMY/BALANCED | I | ✅ Implementiert | FUT-31 Phase 11 |
 | I5 Bomber gegen Stationen | I | ✅ Implementiert | FUT-31 Phase 11 |
 | I6 Batteriebau RUSH/ECONOMY/BOMBER | I | ✅ Implementiert | FUT-31 Phase 11 |
+| J1 Aktiver Intercept bei bekanntem Abgang | J | ✅ Implementiert | FUT-31 Phase 13 |
+| J2 Schildring-Schließung priorisieren | J | ✅ Implementiert | FUT-31 Phase 13 |
 
 ---
 
@@ -1323,6 +1325,53 @@ ausbrechen. Reduktion von Desertionsverlusten in der kritischen Expansionsphase.
 
 ---
 
+### Gruppe J — Erweiterte taktische Manöver (Phase 13 Backlog)
+
+Vertiefung bereits implementierter Mechaniken für höhere taktische Präzision.
+
+---
+
+#### J1 — Aktiver Intercept bei bekanntem Abgang ✅
+
+**Problem:** Die KI setzt zwar Patrouillerouten (I1), reagiert aber nie aktiv auf
+bekannte feindliche Truppenabgänge. Wenn `depleted_systems` eine feindliche
+Abgangsbewegung meldet (Truppenzahl > 40 % gefallen), fliegt eine feindliche
+Flotte bereits Richtung eigenes Territorium — die KI wartet passiv.
+
+**Lösung:** Neue Funktion `_add_intercept_orders(state, intercept_orders)`:
+- Alle Taktiken außer RUSH (defensiv sinnvoll)
+- Wenn ein bekanntes Feind-System ≥ 5 Fighter verlor (`depleted_systems`):
+  - Nächste eigene System mit Truppen-Surplus (> garrison+3) suchen
+  - Intercept-Punkt 40% des Wegs vom Feind-System zu eigenem System setzen
+  - 5 Fighter als Intercept-Flotte entsenden
+- Separates `intercept_orders`-Feld im AI-Ergebnis
+
+**Effekt:** Feindliche Flotten werden proaktiv auf ihrer erwarteten Route abgefangen.
+Reduziert Schäden an Frontsystemen und gibt dem Verteidiger Initiative.
+
+---
+
+#### J2 — Schildring-Schließung priorisieren ✅
+
+**Problem:** `_find_fortress_shield_partner` wählt beliebige Paare von
+Batterie-Systemen für neue Schildlinien. Es wird kein Unterschied gemacht
+zwischen einer isolierten neuen Linie und einer Linie, die einen bestehenden
+Ring schließt — obwohl Letzteres `SHIELD_RING_BONUS_INNER` (+25 %) und
+`SHIELD_RING_BONUS_RING` (+12 %) für alle beteiligten Systeme auslöst.
+
+**Lösung:** Vor dem bestehenden Pairing-Algorithmus einen Ring-Closing-Pass:
+- Aufbau Adjacency-Graph aus eigenen Schildlinien + Aktivierungen
+- Für jedes Kandidaten-Paar (A, C): prüfen ob ein gemeinsamer Nachbar B existiert
+  (A-B und B-C bereits verbunden)
+- Falls ja und A-C noch nicht verbunden und innerhalb MAX_SYSTEM_DISTANCE:
+  → dieses Paar bevorzugt zurückgeben (schließt Ring A-B-C)
+
+**Effekt:** FORTRESS wählt ring-schließende Linien bevorzugt vor isolierten.
+Führt deutlich früher zu geschlossenen Schildringen und damit erheblichen
+Kampfbonussen auf innenliegenden Systemen.
+
+---
+
 ### Gruppe I — Fehlende Mechanikenintegration (Phase 8 Backlog)
 
 Folgende Spielmechaniken existieren vollständig im Spiel, werden von der KI aber
@@ -1501,3 +1550,14 @@ Verteidigungsgewinn.
   senden 4 Fighter von Frontier-Systemen (Surplus > garrison+4) auf zyklischen Kurs
   zum Wegpunkt 40% Richtung nächstes bekanntes Feind-System; separates
   `patrol_orders`-Feld in AI-Ergebnis; main.gd erstellt Patrol-Flotten daraus
+
+### 10.12 Changelog FUT-31 Phase 13 (2026-03-17)
+
+- **J1** Intercept: neue Funktion `_add_intercept_orders`; alle Taktiken außer RUSH;
+  wenn `depleted_systems` ≥ 5 Fighter Abgang zeigt, sendet nächste Frontier-System
+  mit Surplus 5 Fighter auf Intercept-Punkt (40% vom Feind zu uns); separates
+  `intercept_orders`-Feld im AI-Ergebnis; main.gd erstellt Intercept-Flotten daraus
+- **J2** Schildring: `_find_fortress_shield_partner` priorisiert jetzt Paare (A, C)
+  die über gemeinsamen Nachbarn B einen bestehenden Ring schließen;
+  Adjacency-Graph aus eigenen Linien + Aktivierungen; Ring-Closing-Pass vor
+  bestehendem Pairing-Algorithmus

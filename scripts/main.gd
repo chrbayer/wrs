@@ -3515,6 +3515,22 @@ func _execute_ai_turn() -> void:
 		src.remove_bombers(pb)
 		fleets_in_transit.append(fleet)
 
+	# Apply intercept orders (J1)
+	for intercept in decisions.get("intercept_orders", []):
+		var src: StarSystem = systems[intercept["source_id"]]
+		if src.owner_id != current_player:
+			continue
+		var fi: int = min(intercept["fighters"], src.fighter_count)
+		if fi <= 0:
+			continue
+		var ipt: Vector2 = intercept["intercept_point"]
+		var dist: float = src.position.distance_to(ipt)
+		var fleet := Fleet.new(current_player, fi, src.system_id, -1, current_turn, dist, 0)
+		fleet.is_intercept = true
+		fleet.intercept_point = ipt
+		src.remove_fighters(fi)
+		fleets_in_transit.append(fleet)
+
 	# Advance to next player
 	_advance_to_next_player()
 

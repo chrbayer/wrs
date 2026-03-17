@@ -16,7 +16,7 @@ extends RefCounted
 ## Result: patrol_orders added to execute_turn output (I1)
 
 
-## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "patrol_orders": [...], "ai_state": {...}}
+## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "patrol_orders": [...], "intercept_orders": [...], "ai_state": {...}}
 static func execute_turn(player_id: int, tactic: int,
 						 p_systems: Array, fleets: Array,
 						 p_system_memory: Dictionary,
@@ -56,6 +56,10 @@ static func execute_turn(player_id: int, tactic: int,
 	# I1: patrol orders for frontier scouting (FORTRESS/BALANCED/ECONOMY)
 	result["patrol_orders"] = []
 	_add_patrol_orders(state, result["patrol_orders"])
+
+	# J1: intercept orders when enemy departure detected via FoW delta
+	result["intercept_orders"] = []
+	_add_intercept_orders(state, result["intercept_orders"])
 
 	# Add station-related orders (all tactics)
 	if not result.has("station_actions"):
@@ -557,6 +561,54 @@ static func _add_patrol_orders(state: Dictionary, patrol_orders: Array) -> void:
 			"fighters": 4,
 			"bombers": 0,
 			"cyclic": true,
+		})
+
+
+## J1: Send intercept fleets when FoW delta reveals an enemy departure (≥5 fighters).
+## Used by all tactics except RUSH. Places intercept point 40% of the way from the
+## depleted enemy system toward our nearest owned system.
+static func _add_intercept_orders(state: Dictionary, intercept_orders: Array) -> void:
+	if state["tactic"] == Player.AiTactic.RUSH:
+		return
+	var depleted: Dictionary = state.get("depleted_systems", {})
+	if depleted.is_empty():
+		return
+	var all_sys: Array = state["all_systems"]
+	var intercept_garrison: int = 5
+	for sid_var in depleted:
+		var dep: Dictionary = depleted[sid_var]
+		if dep.get("departed", 0) < 5:
+			continue
+		var sid: int = int(str(sid_var))
+		if sid >= all_sys.size():
+			continue
+		var enemy_pos: Vector2 = all_sys[sid].position
+		# Find nearest owned system with surplus that doesn't already have an intercept
+		var best_src: StarSystem = null
+		var best_dist: float = INF
+		for sys in state["owned_systems"]:
+			if sys.is_rebel:
+				continue
+			if sys.fighter_count <= intercept_garrison + 3:
+				continue
+			var has_intercept: bool = false
+			for fleet in state["my_fleets"]:
+				if fleet.is_intercept and fleet.source_system_id == sys.system_id:
+					has_intercept = true
+					break
+			if has_intercept:
+				continue
+			var d: float = sys.position.distance_to(enemy_pos)
+			if d < best_dist:
+				best_dist = d
+				best_src = sys
+		if best_src == null:
+			continue
+		var intercept_pt: Vector2 = enemy_pos.lerp(best_src.position, 0.4)
+		intercept_orders.append({
+			"source_id": best_src.system_id,
+			"intercept_point": intercept_pt,
+			"fighters": 5,
 		})
 
 
@@ -1283,6 +1335,48 @@ static func _find_fortress_shield_partner(state: Dictionary) -> Dictionary:
 			continue
 		candidates.append(sys)
 
+	# J2: ring-closing priority — prefer (A, C) pairs that complete a triangle via B
+	var own_adj: Dictionary = {}
+	for line in state["shield_lines"]:
+		if line["owner_id"] != state["player_id"]:
+			continue
+		var la: int = line["system_a"]
+		var lb: int = line["system_b"]
+		if not own_adj.has(la): own_adj[la] = {}
+		if not own_adj.has(lb): own_adj[lb] = {}
+		own_adj[la][lb] = true
+		own_adj[lb][la] = true
+	for act in state["shield_activations"]:
+		if act["owner_id"] != state["player_id"]:
+			continue
+		var aa: int = act["system_a"]
+		var ab: int = act["system_b"]
+		if not own_adj.has(aa): own_adj[aa] = {}
+		if not own_adj.has(ab): own_adj[ab] = {}
+		own_adj[aa][ab] = true
+		own_adj[ab][aa] = true
+	for source in candidates:
+		var sa: int = source.system_id
+		if not own_adj.has(sa):
+			continue
+		for b_id in own_adj[sa]:
+			if not own_adj.has(b_id):
+				continue
+			for target in candidates:
+				var tc: int = target.system_id
+				if tc == sa or tc == b_id:
+					continue
+				if not own_adj[b_id].has(tc):
+					continue
+				if _ai_shield_line_exists(state, sa, tc):
+					continue
+				if _count_ai_shield_lines(state, tc) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
+					continue
+				var dist: float = source.position.distance_to(target.position)
+				if dist > UniverseGenerator.MAX_SYSTEM_DISTANCE:
+					continue
+				return {"source": sa, "target": tc}
+
 	# Try to pair candidates with neighbors
 	for source in candidates:
 		for target in candidates:
@@ -1391,7 +1485,7 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 			if main_econ_owner < 0 and not attack_targets.is_empty():
 				main_econ_owner = attack_targets[0]["owner_id"]
 			# F3: garrison=4 in attack_mode (vs 6 in build-mode) — stronger attack waves
-		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, 4, 0.7)
+			var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, 4, 0.7)
 			state["new_ai_state"]["attack_target_id"] = chosen_tid
 			if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 				state["new_ai_state"]["attack_target_age"] = 0
