@@ -214,7 +214,10 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 		winner_label = "draw" + elim_suffix
 	print("  T=%d  %s" % [game.current_turn - 1, winner_label])
 
-	game.queue_free()
+	# Immediate cleanup: queue_free() is deferred and never executes in the
+	# synchronous headless loop, causing "ObjectDB instances leaked" at exit.
+	remove_child(game)
+	game.free()
 	return result
 
 
