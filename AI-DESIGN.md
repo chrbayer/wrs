@@ -921,10 +921,10 @@ statt umkämpfte Frontsysteme.
 | H3 Rebel-Systeme zurückerobern | H | ✅ Implementiert | FUT-31 Phase 10 |
 | H4 Batteriebau gegen Rebellion | H | ✅ Implementiert | FUT-31 Phase 10 |
 | I1 Patrouille / Intercept | I | 🔲 Backlog | — |
-| I3 Ring-Bonus-Bewusstsein | I | 🔲 Backlog | — |
-| I4 Stationsbatterien ECONOMY/BALANCED | I | 🔲 Backlog | — |
-| I5 Bomber gegen Stationen | I | 🔲 Backlog | — |
-| I6 Batteriebau RUSH/ECONOMY/BOMBER | I | 🔲 Backlog | — |
+| I3 Ring-Bonus-Bewusstsein | I | ✅ Implementiert | FUT-31 Phase 11 |
+| I4 Stationsbatterien ECONOMY/BALANCED | I | ✅ Implementiert | FUT-31 Phase 11 |
+| I5 Bomber gegen Stationen | I | ✅ Implementiert | FUT-31 Phase 11 |
+| I6 Batteriebau RUSH/ECONOMY/BOMBER | I | ✅ Implementiert | FUT-31 Phase 11 |
 
 ---
 
@@ -1485,3 +1485,16 @@ Verteidigungsgewinn.
   System; wird in `execute_turn` vor Stationslogik aufgerufen (alle Taktiken)
 - **H4** ECONOMY + RUSH: wenn `own_dominance >= 1.2`, wird ein System ohne
   Batterie (production_rate ≥ 3) auf BATTERY_BUILD gesetzt (max. 1 pro Runde)
+
+### 10.10 Changelog FUT-31 Phase 11 (2026-03-17)
+
+- **I3** `enemy_ring_systems`: Systeme mit ≥2 feindlichen Schildlinien erkannt;
+  Score ×0.7 in `_add_coordinated_attack` (schwer zu halten nach Eroberung);
+  `_find_best_expansion_target`: Shield-Cost als Distanzfaktor integriert
+- **I4** Station battery building: jetzt für alle Taktiken (war nur FORTRESS);
+  max. eine Station pro Runde
+- **I5** BOMBER-Taktik: bei Stationsangriffen wird `bombers = min(bomber_count, needed/2)`
+  mitgeschickt statt 0
+- **I6** BOMBER: ein Frontier-System ohne Batterien (prod ≥ 3) wird auf
+  BATTERY_BUILD gesetzt; RUSH + ECONOMY: bereits über H4 abgedeckt
+- **I1** (Patrouille/Intercept): offen — erfordert API-Änderungen in main.gd

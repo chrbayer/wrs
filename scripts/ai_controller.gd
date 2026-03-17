@@ -12,7 +12,7 @@ extends RefCounted
 ##   damaged_systems, failed_attacks, recently_attacked,
 ##   buildup_warnings, buildup_mode, buildup_target_id, buildup_since,
 ##   contested_systems, cumulative_prod_damage, reconquest_targets,
-##   own_dominance, dominant_enemy_id, rebel_systems
+##   own_dominance, dominant_enemy_id, rebel_systems, enemy_ring_systems
 
 
 ## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "ai_state": {...}}
@@ -245,6 +245,18 @@ static func _build_state(player_id: int, tactic: int,
 		if sys.is_rebel:
 			rebel_systems.append(sys.system_id)
 
+	# I3: identify enemy systems that are part of a ring (connected to ≥2 enemy shield lines)
+	var enemy_ring_systems: Dictionary = {}
+	var enemy_line_count: Dictionary = {}
+	for line in p_shield_lines:
+		if line["owner_id"] == player_id:
+			continue
+		for sid in [line["system_a"], line["system_b"]]:
+			enemy_line_count[sid] = enemy_line_count.get(sid, 0) + 1
+	for sid in enemy_line_count:
+		if enemy_line_count[sid] >= 2:
+			enemy_ring_systems[sid] = true
+
 	return {
 		"player_id": player_id,
 		"tactic": tactic,
@@ -267,6 +279,7 @@ static func _build_state(player_id: int, tactic: int,
 		"own_dominance": own_dominance,
 		"dominant_enemy_id": dominant_enemy_id,
 		"rebel_systems": rebel_systems,
+		"enemy_ring_systems": enemy_ring_systems,
 		"defensive_mode": cds["defensive_mode"],
 		"damaged_systems": cds["damaged_systems"],
 		"failed_attacks": cds["failed_attacks"],
@@ -679,6 +692,7 @@ static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, gar
 ## Score-based expansion: prefer high-production neutrals over nearest ones.
 ## C1: bonus for systems we've already bombed (weaker, easier to take).
 ## C2: penalty for contested systems (frequently change hands).
+## I3: shield cost applied as distance multiplier to avoid costly-to-reach targets.
 static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, state: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score: float = -INF
@@ -693,7 +707,9 @@ static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, 
 		if dist <= 0.0:
 			dist = 1.0
 		var prod: float = c.get("production_rate", 3) if c is Dictionary else c.production_rate
-		var score: float = prod * 100.0 / dist
+		# I3: multiply effective distance by shield cost (crossing enemy shields = harder to reach)
+		var shield_cost: float = _ai_path_shield_cost(state, source_pos, pos)
+		var score: float = prod * 100.0 / (dist * shield_cost)
 		# C1: bonus for systems we've bombed into weakness
 		if prod_damage.has(sid):
 			score *= 1.0 + minf(float(prod_damage[sid]) * 0.1, 0.5)
@@ -801,6 +817,7 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 
 	# Score-based fallback: discount depleted, boost damaged/reconquest, skip failed
 	var dominant_enemy: int = state.get("dominant_enemy_id", -1)
+	var enemy_rings: Dictionary = state.get("enemy_ring_systems", {})
 	if best_target.is_empty():
 		var best_score: float = -INF
 		for t in enemies:
@@ -818,6 +835,8 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 				score *= 2.0  # D3: highest priority — take back our lost territory
 			if dominant_enemy >= 0 and t.get("owner_id", -1) == dominant_enemy:
 				score *= 1.3  # H2: pressure dominant enemies — accelerates their rebellions
+			if enemy_rings.has(tid):
+				score *= 0.7  # I3: ring-protected systems are harder to hold after conquest
 			if score > best_score:
 				best_score = score
 				best_target = t
@@ -1355,7 +1374,16 @@ static func _execute_bomber(state: Dictionary) -> Dictionary:
 	var tb: int = _total_bombers(state)
 	var bomber_rounds: Dictionary = state["new_ai_state"]["bomber_mode_rounds"]
 
+	var bomber_i6_sid: int = -1
 	for sys in state["owned_systems"]:
+		if _is_frontier(sys, state) and sys.battery_count < 1 and sys.production_rate >= 3:
+			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+			bomber_i6_sid = sys.system_id
+			break
+
+	for sys in state["owned_systems"]:
+		if sys.system_id == bomber_i6_sid:
+			continue  # I6: let this system build its battery
 		var sid_str: String = str(sys.system_id)
 		# Track how many rounds each system has been in BOMBERS mode
 		if sys.production_mode == StarSystem.ProductionMode.BOMBERS:
@@ -1733,6 +1761,8 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 				})
 
 	# 3. Attack enemy stations with garrison or nearby threat
+	# I5: BOMBER tactic includes bombers in station attacks
+	var tactic = state["tactic"]
 	for station in enemy_stations:
 		if not station["operative"]:
 			continue
@@ -1749,25 +1779,26 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 			# Need enough to overcome garrison + batteries
 			var needed = garrison + station["battery_count"] * 3 + 5
 			if sys.fighter_count - 6 >= needed:
+				var send_bombers: int = 0
+				if tactic == Player.AiTactic.BOMBER:
+					send_bombers = min(sys.bomber_count, needed / 2)  # I5: use bombers
 				result["fleet_orders"].append({
 					"source_id": sys.system_id,
 					"target_id": station_target_id,
 					"fighters": min(sys.fighter_count - 6, needed + 4),
-					"bombers": 0,
+					"bombers": send_bombers,
 				})
 				break
 
 	# 4. Station building (Fortress, Economy, Balanced — if tactic benefits from it)
-	var tactic = state["tactic"]
 	if tactic == Player.AiTactic.FORTRESS or tactic == Player.AiTactic.ECONOMY or tactic == Player.AiTactic.BALANCED:
 		_ai_consider_station_build(state, result)
 
-	# 5. Station battery building for operative stations without batteries (Fortress)
-	if tactic == Player.AiTactic.FORTRESS:
-		for station in own_stations:
-			if station["operative"] and station["battery_count"] < ShipTypes.STATION_MAX_BATTERIES and not station["building_battery"]:
-				result["station_actions"].append({"type": "build_battery", "station_id": station["id"]})
-				break  # One at a time
+	# 5. I4: Station battery building for all tactics (not just Fortress)
+	for station in own_stations:
+		if station["operative"] and station["battery_count"] < ShipTypes.STATION_MAX_BATTERIES and not station["building_battery"]:
+			result["station_actions"].append({"type": "build_battery", "station_id": station["id"]})
+			break  # One at a time
 
 
 ## AI decides whether to build a station and where.
