@@ -3,7 +3,7 @@
 Dieses Dokument beschreibt die aktuelle Implementierung der KI-Spieler
 (`scripts/ai_controller.gd`) und dient als Grundlage für weitere Verbesserungen.
 
-Stand: FUT-30 + FUT-31 (2026-03-16)
+Stand: FUT-30 + FUT-31 Phase 1+2+3 (2026-03-17)
 
 ---
 
@@ -436,11 +436,54 @@ keine Scouting-Logik.
 - **Scouting für RUSH und BOMBER**: Alle Taktiken senden nun Scouts
   (1 Fighter/Runde aus dem Hinterland in unbekannte Regionen)
 
-### FUT-31 — Weitere KI-Verbesserungen (offen)
+### FUT-31 Phase 1 — Persistenter KI-Zustand (2026-03-17)
 
-Noch nicht implementiert. Enthält insbesondere die in Abschnitt 9 geplanten
-architekturabhängigen Verbesserungen sowie alle weiteren Ideen, die sich aus
-dem Spieltest ergeben.
+Implementiert alle in Abschnitt 9 geplanten Verbesserungen (außer deferred):
+
+- **Architektur**: `Player.ai_state: Dictionary` gespeichert je Spieler;
+  `AiController.execute_turn` nimmt `p_ai_state` entgegen und gibt `result["ai_state"]`
+  zurück; `SaveMigrator` v1→v2 injiziert `ai_state: {}` in alte Spielstände
+- **FoW-Delta** (`depleted_systems`): Vergleich `prev_system_memory` vs. aktuellem
+  Gedächtnis — Systeme mit >40 % Fighter-Drop gelten als „depleted" (Fleet gesendet)
+- **Persistentes Angriffsziel** (`attack_target_id` / `attack_target_age`):
+  `_add_coordinated_attack` bevorzugt das gespeicherte Ziel; gibt gewählte System-ID
+  zurück; Ziel verfällt nach 5 Runden. RUSH, ECONOMY, BALANCED late updaten State.
+- **Depletierung im Angriff**: Depleted-Ziele benötigen nur 1,0× Kraftverhältnis
+  (statt 1,5×); Stärke-Schätzung wird mit `depleted.ratio` skaliert
+- **FoW-Delta in Threat Response**: `_add_threat_response` addiert abgereiste
+  Truppenzahl (`departed × 0.7`) als Bedrohung statt aktueller Stärke für depleted
+  Systeme in Reichweite der eigenen Frontier
+- **Expansion Stall** (`expansion_stall_turns`): ECONOMY schaltet automatisch in
+  `attack_mode` wenn die Systemzahl 3 Runden nicht gewachsen ist (statt nur bei
+  vollständigem Upgrade oder großer Truppenanzahl)
+- **Bomber Batch-Timing** (`bomber_mode_rounds`): BOMBER und BALANCED late wechseln
+  nicht vor 2 gespielten Runden aus BOMBERS-Modus zurück — verhindert Abbruch
+  eines laufenden Bomber-Batches
+
+Deferred (benötigen weitere Architekturänderungen):
+- Adaptive Kraftverhältnisse (9.5) — braucht `combat_reports`-Parameter
+- Nemesis-Tracking, diplomatische Zurückhaltung (9.8) — niedrigere Priorität
+
+### FUT-31 Phase 2 — Combat-Reports-Integration (2026-03-17)
+
+Implementiert die drei verbleibenden deferred Features aus Abschnitt 9:
+
+- **Architektur**: `execute_turn` und `_build_state` bekommen `p_combat_reports: Array = []`.
+  Call sites in `main.gd` und `game_session.gd` übergeben
+  `pending_combat_reports.get(player_id, [])`. Kampfberichte erhalten neu
+  `attacker_id`, `defender_id`, `winner_id` (int) — nötig für KI-Auswertung.
+- **Adaptive Kraftverhältnisse** (`force_ratio_modifier`, 9.5): `_compute_combat_derived_state`
+  wertet eigene Angriffsergebnisse aus (`attacker_id == player_id`). Bei ≥3 Niederlagen
+  in den letzten 5 Angriffen: +0,2 auf `required_ratio` in `_add_coordinated_attack`; bei
+  ≥4 Siegen: −0,1 (min 0,0, max 0,6). Modifier wird in `ai_state` persistent gespeichert.
+- **Nemesis-Tracking** (`nemesis_id`, 9.8.1): `attacker_history` zählt, wie oft jeder
+  Gegner uns angegriffen hat. Der Spieler mit > 2 Angriffen wird zur Nemesis. RUSH,
+  ECONOMY und BALANCED late priorisieren Nemesis-Systeme als Angriffsziel vor dem
+  „schwächsten Feind"-Kriterium.
+- **Diplomatische Zurückhaltung** (`defensive_mode`, 9.8.3): Wenn ≥2 verschiedene
+  Spieler uns in derselben Runde angreifen, wechselt die KI (außer FORTRESS) für
+  diesen Zug in `_execute_fortress` — baut Batterien, antwortet auf Bedrohungen,
+  vermeidet aggressive Aktionen bis die Multi-Front-Situation gelöst ist.
 
 ---
 
@@ -715,3 +758,155 @@ auch wenn die eigene Taktik RUSH ist.
 | 6 | Adaptive Kraftverhältnisse (9.5) | mittel | benötigt combat_reports-Übergabe |
 | 7 | Nemesis-Tracking (9.8.1) | gering | interessante Persönlichkeit |
 | 8 | Diplomatische Zurückhaltung (9.8.3) | gering | nur im MP relevant |
+
+---
+
+## 10. Weitere Verbesserungspotenziale (FUT-31 Backlog)
+
+Diese Verbesserungen bauen auf der persistenten `ai_state`-Architektur auf und wurden
+nach Abschluss von Phase 1+2 identifiziert. Sie sind in drei Prioritätsgruppen aufgeteilt.
+
+---
+
+### Gruppe A — Hohe Priorität (implementiert in Phase 3)
+
+#### A1 — Verwundete-Ziel-Priorisierung (`damaged_systems`)
+
+**Problem:** Die KI merkt sich nicht, welche Systeme sie bereits beschädigt hat —
+ein halb geschlagener Gegner wird gleich behandelt wie ein unberührter.
+
+**Lösung:**
+```
+ai_state["damaged_systems"]: Dictionary { system_id: ttl_remaining (3 Runden) }
+```
+
+Ein System gilt als „verwundet", wenn unser Angriff dort `production_damage > 0`
+verursacht hat oder ≥5 Verteidigereinheiten vernichtet wurden.
+
+**Effekt:**
+- Scoring: ×1.5 Bonus für verwundete Ziele in `_add_coordinated_attack`
+- Kraftcheck: `required_ratio -= 0.3` (Minimum 0.8) → KI traut sich Follow-up-Angriff früher
+- TTL: 3 Runden, danach automatisch vergessen
+
+#### A2 — Angriffserfolglosigkeits-Erkennung (`failed_attacks`)
+
+**Problem:** Die KI wiederholt erfolglose Angriffe auf stark verteidigte Systeme —
+das ist eine bekannte Schwäche, die frustrierend für den Spieler ist.
+
+**Lösung:**
+```
+ai_state["failed_attacks"]: Dictionary { system_id: ttl_remaining (3 Runden) }
+```
+
+Ein Angriff gilt als gescheitert, wenn `attacker_id == player_id`, `winner_id != player_id`
+und ≥5 Einheiten gesendet wurden.
+
+**Effekt:**
+- Persistentes Angriffsziel: `attack_target_id` wird zurückgesetzt, wenn es in `failed_attacks`
+- Scoring: Fehlgeschlagene Ziele werden im Score-Durchlauf übersprungen
+- TTL: 3 Runden, dann erneut angreifbar
+
+#### A3 — Konkretes Verteidigungsgedächtnis (`recently_attacked`)
+
+**Problem:** Die KI reagiert auf Bedrohungen nur über das FoW (sichtbare Feinde in Reichweite).
+Wenn ein System gerade angegriffen wurde, fehlt das oft aus dem aktuellen FoW-Bild.
+
+**Lösung:**
+```
+ai_state["recently_attacked"]: Dictionary { system_id: ttl_remaining (2 Runden) }
+```
+
+Ein eigenes System wird in `recently_attacked` eingetragen, wenn `defender_id == player_id`.
+
+**Effekt:**
+- `_add_threat_response`: Kürzlich angegriffene Systeme erscheinen immer in der Bedrohungsliste
+  mit mindestens `ratio = 1.5`, auch wenn sie aktuell nicht im FoW-Umfeld sind
+- Auch Nicht-Grenz-Systeme werden einbezogen (falls der Feind tief eingedrungen ist)
+- TTL: 2 Runden
+
+---
+
+### Gruppe B — Mittlere Priorität (noch nicht implementiert)
+
+#### B1 — Feindlicher Truppenaufbau-Alarm
+
+**Problem:** Die KI kann nicht erkennen, wenn ein Gegner gezielt Truppen an der Grenze
+aufbaut, ohne anzugreifen (Vorbereitung eines Großangriffs).
+
+**Lösung:**
+```
+ai_state["buildup_warnings"]: Dictionary { system_id: observed_growth }
+```
+
+FoW-Delta: Wenn ein bekanntes feindliches System >+10 Kämpfer in einer Runde gewinnt
+und die KI dort noch keinen Angriff erwartet → Warnung. Reaktion: `_add_threat_response`
+reagiert mit höherer Priorität auf das nächste eigene Grenzsystem.
+
+#### B2 — Koordinierter Aufbau vor Großangriff
+
+**Problem:** Offensive Taktiken (RUSH, ECONOMY) greifen immer an, sobald das Kraftverhältnis
+stimmt — auch wenn ein koordinierter Angriff aus mehreren Systemen noch 1-2 Runden mehr
+Vorbereitung gebraucht hätte.
+
+**Lösung:**
+```
+ai_state["buildup_mode"]: bool
+ai_state["buildup_target_id"]: int
+ai_state["buildup_since"]: int
+```
+
+Wenn ein Ziel attraktiv ist, das Kraftverhältnis aber knapp unter 1.5× liegt: Modus
+`buildup_mode = true`. In diesem Modus alle Systeme in Reichweite auf FIGHTERS halten,
+Truppen sammeln. Nach 3 Runden oder bei erreichtem Kraftverhältnis: Angriff.
+
+#### B3 — Multi-Front-Opportunismus
+
+**Problem:** Die KI fokussiert auf einen einzigen Gegner (Nemesis oder Schwächsten) und
+ignoriert Gelegenheiten, einen zweiten Gegner opportunistisch zu schwächen, wenn das eigene
+Grenzgebiet zu einem anderen Feind gut besetzt ist.
+
+**Lösung:** Wenn frontier-Systeme gegenüber einer zweiten Bedrohung übermäßig stark sind
+(≥2× required_ratio), erlaubt die KI einen Sekundär-Angriff auf das nahegelegenste schwache
+feindliche System — unabhängig von Nemesis/Weakest-Fokus.
+
+---
+
+### Gruppe C — Geringe Priorität (noch nicht implementiert)
+
+#### C1 — Produktionsschaden-Tracking
+
+Wenn eigene Bomber-Angriffe `production_damage > 0` verursacht haben, trackt die KI die
+kumulative Produktionsminderung pro System. Systeme mit hohem akkumulierten Schaden werden
+in der Expansion-Score-Funktion höher bewertet (lohnt sich früher zu kapitalisieren).
+
+#### C2 — Risikoreiches-System-Meidung
+
+Systeme, die wiederholt den Besitzer gewechselt haben (combat_intel zeigt hohe Kampfaktivität),
+werden in der Expansion-Score-Funktion abgewertet. Die KI bevorzugt stabile Randgebiete
+statt umkämpfte Frontsysteme.
+
+---
+
+### 10.1 Implementierungsstatus
+
+| Feature | Gruppe | Status | Runde |
+|---------|--------|--------|-------|
+| A1 Verwundete-Ziel-Priorisierung | A | ✅ Implementiert | FUT-31 Phase 3 |
+| A2 Angriffserfolglosigkeits-Erkennung | A | ✅ Implementiert | FUT-31 Phase 3 |
+| A3 Konkretes Verteidigungsgedächtnis | A | ✅ Implementiert | FUT-31 Phase 3 |
+| B1 Feindlicher Truppenaufbau-Alarm | B | ❌ Offen | — |
+| B2 Koordinierter Aufbau vor Großangriff | B | ❌ Offen | — |
+| B3 Multi-Front-Opportunismus | B | ❌ Offen | — |
+| C1 Produktionsschaden-Tracking | C | ❌ Offen | — |
+| C2 Risikoreiches-System-Meidung | C | ❌ Offen | — |
+
+---
+
+### 10.2 Changelog FUT-31 Phase 3 (2026-03-17)
+
+- **A1** `damaged_systems`: TTL-Dict (3 Runden) in `_compute_combat_derived_state`;
+  Score-Bonus ×1.5 und `required_ratio -= 0.3` in `_add_coordinated_attack`
+- **A2** `failed_attacks`: TTL-Dict (3 Runden); Ziel-Reset in `_build_state`;
+  übersprungen in `_add_coordinated_attack`
+- **A3** `recently_attacked`: TTL-Dict (2 Runden); Minimum-Ratio 1.5 in `_add_threat_response`,
+  auch für Nicht-Grenzsysteme

@@ -811,7 +811,7 @@
 | FUT-28 | Slow real-time / play-by-mail mode: turns resolve daily at a configurable UTC time; players may log in and adjust orders freely until the deadline; turn never resolves early even if all players submit; game continues without abandon if all disconnect; configurable per-player AI takeover after inactivity (default 48 h) | ✅ Done |
 | FUT-29 | Alliance system: human players (and optionally AI) can form alliances — shared vision, non-aggression, coordinated victory | ❌ Not implemented |
 | FUT-30 | Drastically improve AI player performance: strength-based target selection, force ratio checks before attacks, interior troop forwarding to frontline, reduced garrison for aggressive tactics, attack threshold lowered for ECONOMY, `_has_fleet_targeting_from` guards on all tactics to prevent fleet spam. See `AI-DESIGN.md` | ✅ Done |
-| FUT-31 | Further improve AI player performance. See `AI-DESIGN.md` | ❌ Not implemented |
+| FUT-31 | Further improve AI player performance. See `AI-DESIGN.md` | 🔧 Partial |
 
 ---
 

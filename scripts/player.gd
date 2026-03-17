@@ -12,6 +12,7 @@ var is_eliminated: bool = false
 var is_ai: bool = false
 var ai_tactic: AiTactic = AiTactic.NONE
 var home_system_id: int = -1
+var ai_state: Dictionary = {}
 
 # Player colors for up to 4 players
 const PLAYER_COLORS = [
@@ -80,6 +81,7 @@ func to_dict() -> Dictionary:
 		"ai_tactic": int(ai_tactic),
 		"home_system_id": home_system_id,
 		"is_eliminated": is_eliminated,
+		"ai_state": ai_state.duplicate(true),
 	}
 
 
@@ -88,4 +90,5 @@ static func from_dict(d: Dictionary) -> Player:
 	var p = Player.new(d["id"], d["player_name"], d["is_ai"], d["ai_tactic"] as AiTactic)
 	p.home_system_id = d["home_system_id"]
 	p.is_eliminated = d["is_eliminated"]
+	p.ai_state = d.get("ai_state", {})
 	return p

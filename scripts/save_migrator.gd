@@ -38,9 +38,16 @@ static func migrate(envelope: Dictionary) -> Dictionary:
 ## Dispatch one migration step from version v to v+1.
 static func _step(envelope: Dictionary, v: int) -> Dictionary:
 	match v:
-		# v1 is the initial version — no migration needed to reach it.
-		# Add future cases here, e.g.:
-		#   1: return _v1_to_v2(envelope)
+		1: return _v1_to_v2(envelope)
 		_:
 			push_error("SaveMigrator: no migration defined from v%d to v%d" % [v, v + 1])
 			return {}
+
+
+## v1 → v2: add ai_state: {} to every player entry.
+static func _v1_to_v2(envelope: Dictionary) -> Dictionary:
+	var e: Dictionary = envelope.duplicate(true)
+	for player in e.get("players", []):
+		if not player.has("ai_state"):
+			player["ai_state"] = {}
+	return e

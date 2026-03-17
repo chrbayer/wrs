@@ -784,8 +784,11 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 		player_id, tactic,
 		_game.systems, _game.fleets_in_transit,
 		_game.system_memory, _game.shield_lines,
-		_game.shield_activations, _game.stations
+		_game.shield_activations, _game.stations,
+		player.ai_state,
+		_game.pending_combat_reports.get(player_id, [])
 	)
+	player.ai_state = decisions.get("ai_state", {})
 
 	# Apply production changes
 	for change in decisions["production_changes"]:

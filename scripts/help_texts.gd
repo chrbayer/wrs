@@ -14,11 +14,12 @@ Siegbedingungen (wählbar im Setup):
 	"Spieler & KI": """Im Setup-Bildschirm kannst du pro Spielerslot zwischen Mensch und KI wählen.
 
 KI-Taktiken:
-• Aggressive — greift früh und aggressiv an
-• Balanced — ausgewogene Strategie (Standard)
-• Fortress — baut viele Batterien und Schildlinien, defensiv
-• Economy — priorisiert Produktionsupgrades
-• Expander — expandiert zuerst zu neutralen Systemen
+• Rush — expandiert schnell, greift früh und aggressiv an; nimmt den schwächsten Gegner ins Visier
+• Balanced — ausgewogene Strategie: Batterien an der Frontlinie, koordinierte Angriffe
+• Fortress — baut viele Batterien und Schildlinien, defensiv; greift nur bei klarer Überlegenheit an
+• Economy — priorisiert Produktionsupgrades; schaltet auf Angriff wenn wirtschaftlich dominant
+• Bomber — produziert Bomber-Geschwader für gezielte Schläge auf gegnerische Systeme
+• Random — wählt zufällig eine der obigen Taktiken
 
 Mehrere menschliche Spieler am selben Gerät: Hotseat-Modus (s.u.).""",
 
@@ -217,11 +218,12 @@ Victory conditions (selectable in setup):
 	"Players & AI": """In the setup screen you can assign each player slot to a human or an AI.
 
 AI tactics:
-- Aggressive -- attacks early and relentlessly
-- Balanced -- well-rounded strategy (default)
-- Fortress -- builds many batteries and shield lines, plays defensively
-- Economy -- prioritises production upgrades
-- Expander -- expands to neutral systems first
+- Rush -- expands quickly, attacks early and aggressively; targets the weakest opponent
+- Balanced -- well-rounded strategy: batteries on the front line, coordinated attacks
+- Fortress -- builds many batteries and shield lines, plays defensively; attacks only with clear superiority
+- Economy -- prioritises production upgrades; switches to attack mode when economically dominant
+- Bomber -- produces bomber squadrons for targeted strikes against enemy systems
+- Random -- randomly picks one of the above tactics
 
 Multiple human players on one device: use Hotseat mode (see below).""",
 

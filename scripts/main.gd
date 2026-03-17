@@ -3431,8 +3431,11 @@ func _execute_ai_turn() -> void:
 		system_memory,
 		shield_lines,
 		shield_activations,
-		stations
+		stations,
+		player.ai_state,
+		pending_combat_reports.get(current_player, [])
 	)
+	player.ai_state = decisions.get("ai_state", {})
 
 	# Apply production changes
 	for change in decisions["production_changes"]:
@@ -4261,6 +4264,9 @@ func _process_turn_end() -> void:
 			var report_data = {
 				"system_name": system.system_name,
 				"system_id": system_id,
+				"attacker_id": stage["attacker_id"],
+				"defender_id": stage["defender_id"],
+				"winner_id": stage["stage_winner"],
 				"defender_name": _get_owner_name(stage["defender_id"]),
 				"defender_fighters": def_fighters,
 				"defender_bombers": def_bombers,
@@ -4481,6 +4487,9 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 			"intercept_pos_x": loc.x,
 			"intercept_pos_y": loc.y,
 			"intercept_owner_id": intercept.owner_id,
+			"attacker_id": intercept.owner_id,
+			"defender_id": target.owner_id,
+			"winner_id": result.winner_id,
 			"defender_name": _get_owner_name(target.owner_id),
 			"defender_fighters": result.remaining_fighters + result.defender_fighter_losses,
 			"defender_bombers": result.remaining_bombers + result.defender_bomber_losses,
