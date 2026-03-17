@@ -9,7 +9,9 @@ extends RefCounted
 ##   player_mem, depleted_systems, attack_target_id, attack_target_age,
 ##   expansion_stall_turns, new_ai_state,
 ##   force_ratio_modifier, nemesis_id, defensive_mode,
-##   damaged_systems, failed_attacks, recently_attacked
+##   damaged_systems, failed_attacks, recently_attacked,
+##   buildup_warnings, buildup_mode, buildup_target_id, buildup_since,
+##   contested_systems, cumulative_prod_damage
 
 
 ## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "ai_state": {...}}
@@ -151,8 +153,55 @@ static func _build_state(player_id: int, tactic: int,
 	else:
 		expansion_stall_turns = 0
 
+	# B1: detect enemy systems rapidly building up forces (potential incoming attack)
+	var buildup_warnings: Dictionary = {}
+	for sid_var in player_mem:
+		var sid: int = int(str(sid_var))
+		if sid >= p_systems.size():
+			continue
+		var bup_sys = p_systems[sid]
+		if bup_sys.owner_id == player_id or bup_sys.owner_id < 0:
+			continue
+		# Look up prev_mem — handle string/int key ambiguity after JSON round-trip
+		var prev_bup: Dictionary = {}
+		if prev_mem.has(sid):
+			prev_bup = prev_mem[sid]
+		elif prev_mem.has(str(sid)):
+			prev_bup = prev_mem[str(sid)]
+		if prev_bup.is_empty():
+			continue
+		var prev_f_b = prev_bup.get("fighter_count", "?")
+		var cur_f_b = player_mem[sid_var].get("fighter_count", "?")
+		if prev_f_b is int and cur_f_b is int:
+			var growth: int = cur_f_b - prev_f_b
+			if growth > 10:
+				buildup_warnings[sid] = growth
+
+	# C2: track systems that changed owner between our FoW observations (contested)
+	var contested_systems: Dictionary = p_ai_state.get("contested_systems", {}).duplicate()
+	for sid_var in player_mem:
+		var sid: int = int(str(sid_var))
+		if sid >= p_systems.size():
+			continue
+		var prev_c: Dictionary = {}
+		if prev_mem.has(sid):
+			prev_c = prev_mem[sid]
+		elif prev_mem.has(str(sid)):
+			prev_c = prev_mem[str(sid)]
+		if prev_c.is_empty():
+			continue
+		var prev_owner = prev_c.get("owner_id", -2)
+		var cur_owner = player_mem[sid_var].get("owner_id", -2)
+		if prev_owner != cur_owner and prev_owner >= 0 and cur_owner >= 0:
+			contested_systems[sid] = contested_systems.get(sid, 0) + 1
+
 	# Bomber batch timing: tracks rounds each system has been in BOMBERS mode
 	var bomber_mode_rounds: Dictionary = p_ai_state.get("bomber_mode_rounds", {}).duplicate()
+
+	# B2: coordinated buildup state (build forces before committing to a big attack)
+	var buildup_mode: bool = p_ai_state.get("buildup_mode", false)
+	var buildup_target_id: int = p_ai_state.get("buildup_target_id", -1)
+	var buildup_since: int = p_ai_state.get("buildup_since", 0)
 
 	# ── Combat-derived state (force ratios, nemesis, defensive mode) ──────────
 	var cds: Dictionary = _compute_combat_derived_state(player_id, p_combat_reports, p_ai_state)
@@ -170,6 +219,12 @@ static func _build_state(player_id: int, tactic: int,
 		"damaged_systems": cds["damaged_systems"],
 		"failed_attacks": cds["failed_attacks"],
 		"recently_attacked": cds["recently_attacked"],
+		"buildup_warnings": buildup_warnings,
+		"buildup_mode": buildup_mode,
+		"buildup_target_id": buildup_target_id,
+		"buildup_since": buildup_since,
+		"contested_systems": contested_systems,
+		"cumulative_prod_damage": cds["cumulative_prod_damage"],
 	}
 
 	return {
@@ -195,6 +250,12 @@ static func _build_state(player_id: int, tactic: int,
 		"damaged_systems": cds["damaged_systems"],
 		"failed_attacks": cds["failed_attacks"],
 		"recently_attacked": cds["recently_attacked"],
+		"buildup_warnings": buildup_warnings,
+		"buildup_mode": buildup_mode,
+		"buildup_target_id": buildup_target_id,
+		"buildup_since": buildup_since,
+		"contested_systems": contested_systems,
+		"cumulative_prod_damage": cds["cumulative_prod_damage"],
 		"new_ai_state": new_ai_state,
 	}
 
@@ -294,6 +355,17 @@ static func _compute_combat_derived_state(player_id: int,
 	# Diplomatic restraint: under simultaneous multi-front attack
 	var defensive_mode: bool = active_aggressors.size() >= 2
 
+	# C1: accumulate production damage dealt to enemy systems by our bombers
+	var cumulative_prod_damage: Dictionary = {}
+	for sid_var in p_ai_state.get("cumulative_prod_damage", {}):
+		cumulative_prod_damage[int(str(sid_var))] = p_ai_state["cumulative_prod_damage"][sid_var]
+	for report in p_combat_reports:
+		var att_id: int = report.get("attacker_id", -1)
+		var sid: int = report.get("system_id", -1)
+		var prod_dmg: int = report.get("production_damage", 0)
+		if att_id == player_id and sid >= 0 and prod_dmg > 0:
+			cumulative_prod_damage[sid] = cumulative_prod_damage.get(sid, 0) + prod_dmg
+
 	return {
 		"force_ratio_history": history,
 		"force_ratio_modifier": stored_modifier,
@@ -303,6 +375,7 @@ static func _compute_combat_derived_state(player_id: int,
 		"damaged_systems": damaged_systems,
 		"failed_attacks": failed_attacks,
 		"recently_attacked": recently_attacked,
+		"cumulative_prod_damage": cumulative_prod_damage,
 	}
 
 
@@ -478,9 +551,13 @@ static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, gar
 
 
 ## Score-based expansion: prefer high-production neutrals over nearest ones.
+## C1: bonus for systems we've already bombed (weaker, easier to take).
+## C2: penalty for contested systems (frequently change hands).
 static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, state: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score: float = -INF
+	var prod_damage: Dictionary = state.get("cumulative_prod_damage", {})
+	var contested: Dictionary = state.get("contested_systems", {})
 	for c in candidates:
 		var sid: int = c["system_id"] if c is Dictionary else c.system_id
 		if _has_fleet_targeting(state, sid):
@@ -491,6 +568,12 @@ static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, 
 			dist = 1.0
 		var prod: float = c.get("production_rate", 3) if c is Dictionary else c.production_rate
 		var score: float = prod * 100.0 / dist
+		# C1: bonus for systems we've bombed into weakness
+		if prod_damage.has(sid):
+			score *= 1.0 + minf(float(prod_damage[sid]) * 0.1, 0.5)
+		# C2: penalty for contested systems (risky to hold)
+		if contested.has(sid):
+			score *= maxf(1.0 - float(contested[sid]) * 0.2, 0.3)
 		if score > best_score:
 			best_score = score
 			best = c
@@ -512,6 +595,7 @@ static func _rush_is_dominant(state: Dictionary) -> bool:
 static func _add_threat_response(state: Dictionary, fleet_orders: Array, garrison: int) -> void:
 	var depleted: Dictionary = state.get("depleted_systems", {})
 	var recently_attacked: Dictionary = state.get("recently_attacked", {})
+	var buildup_w: Dictionary = state.get("buildup_warnings", {})
 	var threats: Array = []
 	for sys in state["owned_systems"]:
 		var is_recently_attacked: bool = recently_attacked.has(sys.system_id)
@@ -527,7 +611,11 @@ static func _add_threat_response(state: Dictionary, fleet_orders: Array, garriso
 					var dep: Dictionary = depleted[known["system_id"]]
 					threat += float(dep.get("departed", 0)) * 0.7
 				else:
-					threat += _estimate_strength(known)
+					var base_threat: float = _estimate_strength(known)
+					# B1: amplify threat when enemy is rapidly building up forces nearby
+					if buildup_w.has(known["system_id"]):
+						base_threat += float(buildup_w[known["system_id"]]) * 0.5
+					threat += base_threat
 		var ratio: float = threat / max(1.0, float(sys.fighter_count))
 		if is_recently_attacked:
 			ratio = maxf(ratio, 1.5)  # A3: force inclusion with minimum urgency
@@ -557,16 +645,24 @@ static func _add_threat_response(state: Dictionary, fleet_orders: Array, garriso
 ## Coordinated attack: pick the globally best enemy target by production/strength ratio,
 ## then send from all qualifying nearby systems. Only commits if combined force >= threshold × target.
 ## Persistent attack_target_id is preferred; depleted targets need only 1.0× force (vs 1.5× normal).
-## Returns the chosen target system_id, or -1 if no attack was launched.
+## B2: enters buildup mode when close to threshold; forces attack after 3 buildup turns.
+## Returns the chosen target system_id, or -1 if no attack was launched (buildup = -1 too).
 static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 								   enemies: Array, garrison: int, fraction: float,
 								   max_range_mult: float = 2.5) -> int:
 	if enemies.is_empty():
+		# Clear buildup state when no enemies visible
+		state["new_ai_state"]["buildup_mode"] = false
+		state["new_ai_state"]["buildup_target_id"] = -1
+		state["new_ai_state"]["buildup_since"] = 0
 		return -1
 	var persistent_target: int = state.get("attack_target_id", -1)
 	var depleted: Dictionary = state.get("depleted_systems", {})
 	var damaged: Dictionary = state.get("damaged_systems", {})
 	var failed: Dictionary = state.get("failed_attacks", {})
+	var b_mode: bool = state.get("buildup_mode", false)
+	var b_target: int = state.get("buildup_target_id", -1)
+	var b_since: int = state.get("buildup_since", 0)
 
 	# Prefer persistent target if it's in the candidate list and not a failed attack
 	var best_target: Dictionary = {}
@@ -606,6 +702,11 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 	required_ratio = maxf(required_ratio, 0.8)
 	required_ratio += state.get("force_ratio_modifier", 0.0)
 
+	# B2: after 3 rounds of buildup for this exact target, lower threshold and force attack
+	var in_buildup_here: bool = b_mode and b_target == target_id
+	if in_buildup_here and b_since >= 3:
+		required_ratio = maxf(required_ratio - 0.4, 0.6)
+
 	var tpos: Vector2 = best_target["position"]
 	var max_range: float = UniverseGenerator.MAX_SYSTEM_DISTANCE * max_range_mult
 	var contributors: Array = []
@@ -620,13 +721,64 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 			continue
 		total_available += avail
 		contributors.append(sys)
+
 	if not _can_overpower(total_available, best_target, required_ratio):
+		# B2: if we have ≥70% of required force, enter/continue buildup mode
+		if _can_overpower(total_available, best_target, required_ratio * 0.7):
+			state["new_ai_state"]["buildup_mode"] = true
+			state["new_ai_state"]["buildup_target_id"] = target_id
+			state["new_ai_state"]["buildup_since"] = (b_since + 1) if in_buildup_here else 0
+		elif b_target == target_id:
+			# Too weak — abandon this buildup target
+			state["new_ai_state"]["buildup_mode"] = false
+			state["new_ai_state"]["buildup_target_id"] = -1
+			state["new_ai_state"]["buildup_since"] = 0
 		return -1
+
+	# Ratio met: attack and clear buildup state
+	state["new_ai_state"]["buildup_mode"] = false
+	state["new_ai_state"]["buildup_target_id"] = -1
+	state["new_ai_state"]["buildup_since"] = 0
 	for sys in contributors:
 		var order: Dictionary = _build_fleet_order(sys, target_id, fraction, 0.0, garrison)
 		if not order.is_empty():
 			fleet_orders.append(order)
 	return target_id
+
+
+## B3: opportunistic secondary attacks from frontier systems that are heavily overstaffed
+## relative to a nearby enemy belonging to a different player than the primary target owner.
+## Requires ≥2× estimated strength available above garrison.
+static func _add_opportunistic_attacks(state: Dictionary, fleet_orders: Array,
+									   primary_owner: int, garrison: int) -> void:
+	if primary_owner < 0:
+		return
+	var enemies: Array = _get_known_enemies(state)
+	var secondary: Array = enemies.filter(func(e): return e["owner_id"] != primary_owner)
+	if secondary.is_empty():
+		return
+	for sys in state["owned_systems"]:
+		if not _is_frontier(sys, state):
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		# Only systems facing the secondary enemy (not the primary front)
+		var nearby_sec: Array = secondary.filter(func(e):
+			return sys.position.distance_to(e["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5)
+		if nearby_sec.is_empty():
+			continue
+		var target: Dictionary = _find_nearest_untargeted(sys.position, nearby_sec, state)
+		if target.is_empty():
+			continue
+		var avail: int = sys.fighter_count - garrison
+		if avail <= 0:
+			continue
+		# Only attack if ≥2× overstaffed — don't weaken the front
+		if avail < _estimate_strength(target) * 2.0:
+			continue
+		var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, garrison)
+		if not order.is_empty():
+			fleet_orders.append(order)
 
 
 ## Send one scout fighter from a rear system toward the nearest unknown system.
@@ -756,6 +908,7 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 					fleet_orders.append(order)
 
 	# Coordinated attack — prefer nemesis, then weakest enemy
+	var main_owner: int = -1
 	if enemies.size() > 0:
 		var attack_targets: Array = enemies
 		var nemesis: int = state.get("nemesis_id", -1)
@@ -763,15 +916,21 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 			var nm: Array = enemies.filter(func(e): return e["owner_id"] == nemesis)
 			if not nm.is_empty():
 				attack_targets = nm
+				main_owner = nemesis
 		elif weakest >= 0:
 			var weak: Array = enemies.filter(func(e): return e["owner_id"] == weakest)
 			if not weak.is_empty():
 				attack_targets = weak
+				main_owner = weakest
+		if main_owner < 0 and not attack_targets.is_empty():
+			main_owner = attack_targets[0]["owner_id"]
 		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, 2, 0.75)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
 
+	# B3: opportunistic secondary attacks on a different front
+	_add_opportunistic_attacks(state, fleet_orders, main_owner, 2)
 	_add_interior_forwarding(state, fleet_orders, 2)
 	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
@@ -910,7 +1069,8 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 			enemy_prod_est += known.get("production_rate", 3)
 	var prod_advantage: bool = enemy_prod_est > 0.0 and my_total_prod > enemy_prod_est * 1.3
 	var stall: int = state.get("expansion_stall_turns", 0)
-	var attack_mode: bool = _all_upgraded(state) or avg_prod >= 4.0 or total_f >= 30 or prod_advantage or stall >= 3
+	# B2: buildup mode signals we've identified a good target — switch to fighters early
+	var attack_mode: bool = _all_upgraded(state) or avg_prod >= 4.0 or total_f >= 30 or prod_advantage or stall >= 3 or state.get("buildup_mode", false)
 
 	for sys in state["owned_systems"]:
 		if not attack_mode:
@@ -942,6 +1102,7 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 		_add_scouting_orders(state, fleet_orders)
 	else:
 		# Coordinated attack — prefer nemesis, then weakest enemy
+		var main_econ_owner: int = -1
 		if enemies.size() > 0:
 			var attack_targets: Array = enemies
 			var nemesis: int = state.get("nemesis_id", -1)
@@ -949,14 +1110,20 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 				var nm: Array = enemies.filter(func(e): return e["owner_id"] == nemesis)
 				if not nm.is_empty():
 					attack_targets = nm
+					main_econ_owner = nemesis
 			elif weakest >= 0:
 				var weak: Array = enemies.filter(func(e): return e["owner_id"] == weakest)
 				if not weak.is_empty():
 					attack_targets = weak
+					main_econ_owner = weakest
+			if main_econ_owner < 0 and not attack_targets.is_empty():
+				main_econ_owner = attack_targets[0]["owner_id"]
 			var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, 6, 0.7)
 			state["new_ai_state"]["attack_target_id"] = chosen_tid
 			if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 				state["new_ai_state"]["attack_target_age"] = 0
+		# B3: opportunistic secondary attacks on a different front
+		_add_opportunistic_attacks(state, fleet_orders, main_econ_owner, 6)
 		# Mop up remaining neutrals
 		for sys in state["owned_systems"]:
 			if sys.fighter_count <= 6:
@@ -1138,12 +1305,18 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 		targets = neutrals
 
 	# Coordinated attack on best enemy target
+	var main_late_owner: int = nemesis if nemesis >= 0 else weakest
 	if enemies.size() > 0:
 		var attack_targets: Array = targets if not targets.is_empty() else enemies
+		if main_late_owner < 0 and not attack_targets.is_empty():
+			main_late_owner = attack_targets[0]["owner_id"]
 		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, 6, 0.6)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
+
+	# B3: opportunistic secondary attacks on a different front
+	_add_opportunistic_attacks(state, fleet_orders, main_late_owner, 6)
 
 	# Mop up remaining neutrals and any enemy targets not hit by coordinated attack
 	for sys in state["owned_systems"]:

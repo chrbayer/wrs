@@ -3,7 +3,7 @@
 Dieses Dokument beschreibt die aktuelle Implementierung der KI-Spieler
 (`scripts/ai_controller.gd`) und dient als Grundlage für weitere Verbesserungen.
 
-Stand: FUT-30 + FUT-31 Phase 1+2+3 (2026-03-17)
+Stand: FUT-30 + FUT-31 Phase 1–4 (2026-03-17)
 
 ---
 
@@ -826,7 +826,7 @@ Ein eigenes System wird in `recently_attacked` eingetragen, wenn `defender_id ==
 
 ---
 
-### Gruppe B — Mittlere Priorität (noch nicht implementiert)
+### Gruppe B — Mittlere Priorität (implementiert in Phase 4)
 
 #### B1 — Feindlicher Truppenaufbau-Alarm
 
@@ -871,7 +871,7 @@ feindliche System — unabhängig von Nemesis/Weakest-Fokus.
 
 ---
 
-### Gruppe C — Geringe Priorität (noch nicht implementiert)
+### Gruppe C — Geringe Priorität (implementiert in Phase 5)
 
 #### C1 — Produktionsschaden-Tracking
 
@@ -894,11 +894,11 @@ statt umkämpfte Frontsysteme.
 | A1 Verwundete-Ziel-Priorisierung | A | ✅ Implementiert | FUT-31 Phase 3 |
 | A2 Angriffserfolglosigkeits-Erkennung | A | ✅ Implementiert | FUT-31 Phase 3 |
 | A3 Konkretes Verteidigungsgedächtnis | A | ✅ Implementiert | FUT-31 Phase 3 |
-| B1 Feindlicher Truppenaufbau-Alarm | B | ❌ Offen | — |
-| B2 Koordinierter Aufbau vor Großangriff | B | ❌ Offen | — |
-| B3 Multi-Front-Opportunismus | B | ❌ Offen | — |
-| C1 Produktionsschaden-Tracking | C | ❌ Offen | — |
-| C2 Risikoreiches-System-Meidung | C | ❌ Offen | — |
+| B1 Feindlicher Truppenaufbau-Alarm | B | ✅ Implementiert | FUT-31 Phase 4 |
+| B2 Koordinierter Aufbau vor Großangriff | B | ✅ Implementiert | FUT-31 Phase 4 |
+| B3 Multi-Front-Opportunismus | B | ✅ Implementiert | FUT-31 Phase 4 |
+| C1 Produktionsschaden-Tracking | C | ✅ Implementiert | FUT-31 Phase 5 |
+| C2 Risikoreiches-System-Meidung | C | ✅ Implementiert | FUT-31 Phase 5 |
 
 ---
 
@@ -910,3 +910,20 @@ statt umkämpfte Frontsysteme.
   übersprungen in `_add_coordinated_attack`
 - **A3** `recently_attacked`: TTL-Dict (2 Runden); Minimum-Ratio 1.5 in `_add_threat_response`,
   auch für Nicht-Grenzsysteme
+
+### 10.3 Changelog FUT-31 Phase 4 (2026-03-17)
+
+- **B1** `buildup_warnings`: FoW-Delta (Kämpfer +>10 in einer Runde) → verstärkte Bedrohungspunkte
+  in `_add_threat_response` (+0.5 × Wachstum)
+- **B2** `buildup_mode/target/since`: in `_add_coordinated_attack`: bei 70–100% Kraftverhältnis
+  → Aufbaumodus aktiv; nach 3 Runden Pflichtangriff mit gesenkter Ratio (−0.4); in ECONOMY
+  löst `buildup_mode` frühzeitig `attack_mode` aus
+- **B3** `_add_opportunistic_attacks`: Grenzsysteme mit ≥2× Überstärke gegenüber Sekundärfeind
+  starten Opportunitätsangriff; aufgerufen von RUSH, ECONOMY (attack), BALANCED_LATE
+
+### 10.4 Changelog FUT-31 Phase 5 (2026-03-17)
+
+- **C1** `cumulative_prod_damage`: kumulierter Produktionsschaden durch eigene Bomber;
+  in `_find_best_expansion_target` Bonus bis +50% für stark beschädigte Systeme
+- **C2** `contested_systems`: Zähler für Besitzerwechsel zwischen FoW-Beobachtungen;
+  in `_find_best_expansion_target` Malus bis −70% für umkämpfte Systeme
