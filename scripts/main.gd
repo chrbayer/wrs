@@ -4404,7 +4404,7 @@ func _process_turn_end() -> void:
 				"attacker_id": stage["attacker_id"],
 				"defender_id": stage["defender_id"],
 				"winner_id": stage["stage_winner"],
-				"defender_name": _get_owner_name(stage["defender_id"]),
+				"defender_name": _get_owner_name(stage["defender_id"], system.is_rebel),
 				"defender_fighters": def_fighters,
 				"defender_bombers": def_bombers,
 				"defender_fighter_losses": stage["defender_fighter_losses"],
@@ -4417,7 +4417,7 @@ func _process_turn_end() -> void:
 				"attacker_fighter_morale": stage["attacker_fighter_morale"],
 				"battery_fighter_kills": stage["battery_fighter_kills"],
 				"battery_bomber_kills": stage["battery_bomber_kills"],
-				"winner_name": _get_owner_name(stage["stage_winner"]),
+				"winner_name": _get_owner_name(stage["stage_winner"], system.is_rebel),
 				"remaining_fighters": stage["remaining_fighters"],
 				"remaining_bombers": stage["remaining_bombers"],
 				"batteries_before": stage["batteries_before"],
@@ -4871,9 +4871,9 @@ func _process_rebellions() -> void:
 	_check_shield_breaks()
 
 
-func _get_owner_name(owner_id: int) -> String:
+func _get_owner_name(owner_id: int, is_rebel: bool = false) -> String:
 	if owner_id < 0:
-		return "Neutral"
+		return "Rebels" if is_rebel else "Neutral"
 	return players[owner_id].player_name
 
 
