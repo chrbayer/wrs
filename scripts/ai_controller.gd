@@ -1303,10 +1303,6 @@ static func _execute_consolidation(state: Dictionary) -> Dictionary:
 
 
 static func _execute_rush(state: Dictionary) -> Dictionary:
-	# Once dominant, switch to balanced play to consolidate
-	if _rush_is_dominant(state):
-		return _execute_balanced(state)
-
 	var production_changes: Array = []
 	var fleet_orders: Array = []
 
@@ -1823,12 +1819,12 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 
 	for sys in state["owned_systems"]:
 		var is_front: bool = _is_frontier(sys, state)
-		# Frontier: batteries first (enemy contact → fortify before upgrading)
-		# Interior or frontier with batteries done: upgrade prod < 3 first, then to max
+		# Frontier: batteries first (enemy contact → fortify before upgrading prod)
+		# Interior or frontier with batteries done: upgrade up to prod 3 (not beyond)
 		if is_front and sys.battery_count < 3:
 			if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
-		elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE:
+		elif sys.production_rate < 3:
 			if sys.production_mode != StarSystem.ProductionMode.UPGRADE:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
 		elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
