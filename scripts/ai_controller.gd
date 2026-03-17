@@ -1947,7 +1947,7 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 		var threatened: bool = false
 		for enemy in enemies:
 			if enemy["position"].distance_to(station["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5:
-				if enemy.get("fighter_count", 0) > station["fighter_count"]:
+				if int(enemy.get("fighter_count", 0)) > station["fighter_count"]:
 					threatened = true
 					break
 		if not threatened:

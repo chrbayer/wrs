@@ -407,6 +407,7 @@
 | EF-19c | Own patrol routes are drawn as dashed lines A↔W in player color; current position shown as triangle marker, waypoint as circle; status bar shows leg/mode; live preview with scan-radius circle follows cursor during waypoint placement | ✅ Phase 4d done |
 | EF-19d | FoW-On blip detection writes a `dim_` trail entry (previous turn's interpolated position) for every detected fleet, so a one-turn ghost blip is visible even when the fleet stays in sensor range; applies in SP and MP | ✅ Phase 4d done |
 | EF-19e | Blips are rendered above patrol overlay elements (z-index 10 > 5 > 0); patrol routes above stars | ✅ Phase 4d done |
+| EF-19f | A cyclic patrol fleet whose home system has been captured by an enemy shall not continue cycling indefinitely; when it arrives at the (now enemy-owned) home on its inbound leg it shall convert to a normal fleet and proceed to normal arrival handling (combat if contested, garrison merge if friendly) — effectively losing its anchor and fighting or dying rather than keeping the owner's player state alive with zero systems | ✅ Done (FUT-32 fix) |
 | EF-20 | An intercept fleet dispatched to a free-space coordinate shall resolve combat against any enemy fleet within `INTERCEPT_RADIUS = 25` at the intercept turn; no defender bonus (free space); intercept fleet always destroyed regardless of outcome; destroyed target fleets are removed from transit | ✅ Phase 5a done |
 | EF-21 | Players shall be able to dispatch intercept fleets via the map UI; the estimated intercept turn shall be displayed | ✅ Phase 5b done |
 

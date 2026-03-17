@@ -26,11 +26,14 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
-	print("Simulator: %d games, %d players, map=%s, seed=%d, log-level=%s" % [
+	var tactic_names: Array = []
+	for t in _cfg["tactics"]:
+		tactic_names.append(Player.TACTIC_NAMES.get(t, "?"))
+	print("Simulator: %d games, %d players [%s], map=%s, victory=%s, seed=%d, log-level=%s" % [
 		_cfg["games"], _cfg["tactics"].size(),
-		_cfg["map"], _cfg["base_seed"], _cfg["log_level_name"]
+		" | ".join(tactic_names),
+		_cfg["map"], _cfg["victory"], _cfg["base_seed"], _cfg["log_level_name"]
 	])
-	print("Tactics: %s" % [str(_cfg["tactics"])])
 
 	var out_dir: String = _cfg["out"]
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -40,13 +43,19 @@ func _ready() -> void:
 	if f:
 		f.close()
 
+	var total_games: int = _cfg["games"]
+	var idx_width: int = str(total_games).length()
 	var rng_seed: int = _cfg["base_seed"]
-	for game_idx in range(_cfg["games"]):
+	for game_idx in range(total_games):
 		var game_seed: int = rng_seed + game_idx
+		# Header line: [  1/100] RUSH | FORTRESS | ...  seed=42
+		var _idx_str := str(game_idx + 1).lpad(idx_width)
+		print("[%s/%d] %s  seed=%d" % [
+			_idx_str, total_games,
+			" | ".join(tactic_names), game_seed
+		])
 		var result := _run_one_game(game_seed, games_path)
 		_results.append(result)
-		if (game_idx + 1) % 10 == 0:
-			print("  … %d/%d done" % [game_idx + 1, _cfg["games"]])
 
 	_write_summary(out_dir)
 	print("Simulator: done. Results in %s" % out_dir)
@@ -96,6 +105,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	# Synchronous turn loop
 	var winner_id := -1
 	var timed_out := false
+	printraw("          ")  # indent for dot progress line
 	while game.current_turn <= MAX_TURNS:
 		# Standing orders first (mirrors _resolve_turn in GameSession)
 		for pid in range(n):
@@ -121,10 +131,13 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 
 		game._process_turn_end()
 
-		# Log newly eliminated players
+		# Log newly eliminated players; emit progress char immediately
+		var _any_elim := false
 		for pid in active_before:
 			if game._is_player_eliminated(pid):
 				game._game_logger.log_eliminated(game.current_turn, pid, -1)
+				_any_elim = true
+		printraw("*" if _any_elim else ".")
 
 		# Per-turn snapshot
 		game._game_logger.end_turn(game.current_turn, game)
@@ -137,28 +150,69 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			if not game.players[pid].is_eliminated and game._is_player_eliminated(pid):
 				game.players[pid].is_eliminated = true
 
-		# Check victory
-		var alive: Array[int] = []
-		for pid in range(n):
-			if not game._is_player_eliminated(pid):
-				alive.append(pid)
-		# Fleets keep a player alive
-		for fleet in game.fleets_in_transit:
-			if fleet.owner_id not in alive:
-				alive.append(fleet.owner_id)
-		if alive.size() == 1:
-			winner_id = alive[0]
-			break
-		if alive.is_empty():
-			break
+		# Check victory (mirrors _check_victory in main.gd)
+		var victory_cond: String = _cfg.get("victory", "dom75")
+		if victory_cond == "conquest":
+			var alive: Array[int] = []
+			for pid in range(n):
+				if not game._is_player_eliminated(pid):
+					alive.append(pid)
+			for fleet in game.fleets_in_transit:
+				if fleet.owner_id not in alive:
+					alive.append(fleet.owner_id)
+			if alive.size() == 1:
+				winner_id = alive[0]
+				break
+			if alive.is_empty():
+				break
+		else:
+			var threshold := 0.75 if victory_cond == "dom75" else 0.60
+			var total_prod := 0.0
+			for sys in game.systems:
+				total_prod += sys.production_rate
+			if total_prod > 0.0:
+				for pid in range(n):
+					var pid_prod := 0.0
+					for sys in game.systems:
+						if sys.owner_id == pid:
+							pid_prod += sys.production_rate
+					if pid_prod / total_prod >= threshold:
+						winner_id = pid
+						break
+			if winner_id >= 0:
+				break
 
 	if game.current_turn > MAX_TURNS:
 		timed_out = true
 
 	# Collect result
-	var result := game._game_logger.finish_game(winner_id, game.current_turn - 1, game)
+	var result: Dictionary = game._game_logger.finish_game(winner_id, game.current_turn - 1, game)
 	result["timed_out"] = timed_out
 	GameLogger.write_game(games_path, result)
+
+	# Build sorted elimination suffix shared by all outcome lines
+	var elim_parts: Array = []
+	var elim_list: Array = []
+	for pid in range(result.get("elimination_turns", []).size()):
+		var et: int = result["elimination_turns"][pid]
+		if et >= 0:
+			elim_list.append({"turn": et, "pid": pid})
+	elim_list.sort_custom(func(a, b): return a["turn"] < b["turn"])
+	for entry in elim_list:
+		elim_parts.append(Player.TACTIC_NAMES.get(game.players[entry["pid"]].ai_tactic, "?"))
+	var elim_suffix: String = " (elim: %s)" % ", ".join(elim_parts) if not elim_parts.is_empty() else ""
+
+	# Result line: dots  T=73  RUSH wins  (or "timeout")
+	var winner_label: String
+	if timed_out:
+		winner_label = "TIMEOUT" + elim_suffix
+	elif winner_id >= 0 and winner_id < game.players.size():
+		winner_label = "%s wins%s" % [
+			Player.TACTIC_NAMES.get(game.players[winner_id].ai_tactic, "?"), elim_suffix
+		]
+	else:
+		winner_label = "draw" + elim_suffix
+	print("  T=%d  %s" % [game.current_turn - 1, winner_label])
 
 	game.queue_free()
 	return result
@@ -275,6 +329,10 @@ func _parse_args() -> bool:
 		log_level = GameLogger.LOG_FULL
 	var log_level_name: String = args.get("log-level", "full").to_lower()
 
+	var victory_raw: String = args.get("victory", "dom75").to_lower()
+	if not victory_raw in ["conquest", "dom75", "dom60"]:
+		victory_raw = "dom75"
+
 	_cfg = {
 		"games": int(args.get("games", 100)),
 		"tactics": tactic_list,
@@ -283,5 +341,6 @@ func _parse_args() -> bool:
 		"out": args.get("out", "user://sim_results"),
 		"log_level": log_level,
 		"log_level_name": log_level_name,
+		"victory": victory_raw,
 	}
 	return true

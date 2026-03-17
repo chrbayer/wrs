@@ -951,6 +951,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		source.remove_fighters(pf)
 		source.remove_bombers(pb)
 		game.fleets_in_transit.append(fleet)
+		game._game_logger.log_fleet_sent(current_turn, player_id, true,
+			source.system_id, -1, pf, pb, -1, 0)
 
 	# Intercept orders (J1)
 	for order in decisions.get("intercept_orders", []):

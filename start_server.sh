@@ -22,11 +22,11 @@
 set -euo pipefail
 
 BINARY="$(dirname "$0")/exports/wrs_server"
+DIR="$(cd "$(dirname "$0")" && pwd)"
 
 if [[ ! -x "$BINARY" ]]; then
-    echo "ERROR: Server binary not found at $BINARY"
-    echo "Run ./build_server.sh first."
-    exit 1
+    echo "Server binary not found — starting from source via --path …"
+    exec godot --headless --path "$DIR" -- --server "$@"
 fi
 
 exec "$BINARY" --headless "$@"

@@ -328,6 +328,16 @@ var _help_selected_chapter: String = ""
 
 
 func _ready() -> void:
+	# Redirect to the appropriate scene when started from source via --path.
+	# Guard: only redirect when this node is the root scene (not when instantiated
+	# as a child by simulation_runner.gd or a test harness).
+	if get_parent() == get_tree().root:
+		if "--sim" in OS.get_cmdline_user_args():
+			get_tree().change_scene_to_file.call_deferred("res://scenes/simulation.tscn")
+			return
+		if "--server" in OS.get_cmdline_user_args():
+			get_tree().change_scene_to_file.call_deferred("res://scenes/server.tscn")
+			return
 	version_label.text = "v" + ShipTypes.GAME_VERSION
 	get_tree().set_auto_accept_quit(false)
 	_touch_mode = DisplayServer.is_touchscreen_available()
@@ -869,6 +879,20 @@ func _generate_universe() -> void:
 
 
 func _update_fog_of_war() -> void:
+	if server_mode:
+		# Headless/simulator: give all players full system knowledge, skip all rendering.
+		for pid in range(players.size()):
+			if not system_memory.has(pid):
+				system_memory[pid] = {}
+			for sys in systems:
+				system_memory[pid][sys.system_id] = {
+					"owner_id":      sys.owner_id,
+					"fighter_count": sys.fighter_count,
+					"bomber_count":  sys.bomber_count,
+					"battery_count": sys.battery_count,
+					"has_batteries": sys.battery_count > 0,
+				}
+		return
 	# FoW disabled (FUT-06b): show all systems fully, populate memory with real data
 	# so hover/status info displays actual troop counts instead of "?".
 	if not game_fow_enabled:
@@ -4179,8 +4203,12 @@ func _process_turn_end() -> void:
 				continue  # never appended -> fleet destroyed
 			# Patrol fleets loop back immediately — no combat or attrition at waypoint
 			if fleet.is_patrol:
-				# Non-cyclic inbound fleet arriving home: land normally
-				if not fleet.outbound and not fleet.cyclic:
+				# Inbound patrol arriving home: land if non-cyclic OR if home was captured.
+				# A cyclic patrol whose home is captured has no anchor — let it land (and
+				# fight if necessary) rather than cycling indefinitely between enemy lines.
+				var home_captured := not fleet.outbound and \
+						_get_entity_owner(fleet.target_system_id) != fleet.owner_id
+				if not fleet.outbound and (not fleet.cyclic or home_captured):
 					fleet.is_patrol = false
 					# source_system_id was -1 (waypoint sentinel); set to target so
 					# shield attrition gets a degenerate (zero-length) segment -> no damage.

@@ -117,7 +117,11 @@ static func is_valid_station_placement(main: Node, pos: Vector2) -> bool:
 	if not in_visible:
 		return false
 	# Check within map bounds (half the star edge margin)
-	var viewport_size = main.get_viewport().get_visible_rect().size
+	var vp = main.get_viewport()
+	var viewport_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(
+		ProjectSettings.get_setting("display/window/size/viewport_width"),
+		ProjectSettings.get_setting("display/window/size/viewport_height")
+	)
 	var edge = UniverseGenerator.MIN_SYSTEM_DISTANCE / 2.0
 	if pos.x < edge or pos.x > viewport_size.x - edge:
 		return false
