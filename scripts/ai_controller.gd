@@ -24,10 +24,21 @@ static func execute_turn(player_id: int, tactic: int,
 						 p_shield_activations: Array = [],
 						 p_stations: Array = [],
 						 p_ai_state: Dictionary = {},
-						 p_combat_reports: Array = []) -> Dictionary:
+						 p_combat_reports: Array = [],
+						 p_current_turn: int = 0) -> Dictionary:
 	var state = _build_state(player_id, tactic, p_systems, fleets, p_system_memory,
 							 p_shield_lines, p_shield_activations, p_stations,
-							 p_ai_state, p_combat_reports)
+							 p_ai_state, p_combat_reports, p_current_turn)
+
+	# Staggered attack: carry forward still-pending scheduled attacks; collect due ones
+	var incoming_scheduled: Array = p_ai_state.get("scheduled_attacks", [])
+	var due_orders: Array = []
+	state["new_ai_state"]["scheduled_attacks"] = []
+	for attack in incoming_scheduled:
+		if attack.get("departure_turn", 0) <= p_current_turn:
+			due_orders.append(attack)
+		else:
+			state["new_ai_state"]["scheduled_attacks"].append(attack)
 
 	var result: Dictionary
 	if _should_early_expand(state):
@@ -52,6 +63,13 @@ static func execute_turn(player_id: int, tactic: int,
 	if not result.has("fleet_orders"):
 		result["fleet_orders"] = []
 	_add_rebel_reconquest_orders(state, result["fleet_orders"], 6)
+
+	# Staggered attack: add due orders (validate source still belongs to us)
+	for order in due_orders:
+		var src_id: int = order.get("source_id", -1)
+		if src_id >= 0 and src_id < state["all_systems"].size():
+			if state["all_systems"][src_id].owner_id == state["player_id"]:
+				result["fleet_orders"].append(order)
 
 	# I1: patrol orders for frontier scouting (FORTRESS/BALANCED/ECONOMY)
 	result["patrol_orders"] = []
@@ -81,7 +99,8 @@ static func _build_state(player_id: int, tactic: int,
 						 p_shield_activations: Array = [],
 						 p_stations: Array = [],
 						 p_ai_state: Dictionary = {},
-						 p_combat_reports: Array = []) -> Dictionary:
+						 p_combat_reports: Array = [],
+						 p_current_turn: int = 0) -> Dictionary:
 	var owned: Array = []
 	for system in p_systems:
 		if system.owner_id == player_id:
@@ -241,6 +260,7 @@ static func _build_state(player_id: int, tactic: int,
 		"contested_systems": contested_systems,
 		"cumulative_prod_damage": cds["cumulative_prod_damage"],
 		"reconquest_targets": cds["reconquest_targets"],
+		"scheduled_attacks": [],  # Populated in execute_turn (staggered coordinated attack)
 	}
 
 	# H1/H2: compute approximate dominance and identify dominant enemy
@@ -300,6 +320,7 @@ static func _build_state(player_id: int, tactic: int,
 		"contested_systems": contested_systems,
 		"cumulative_prod_damage": cds["cumulative_prod_damage"],
 		"reconquest_targets": cds["reconquest_targets"],
+		"current_turn": p_current_turn,
 		"new_ai_state": new_ai_state,
 	}
 
@@ -682,6 +703,10 @@ static func _has_fleet_targeting_from(state: Dictionary, source_id: int) -> bool
 	for fleet in state["my_fleets"]:
 		if fleet.source_system_id == source_id:
 			return true
+	# Treat scheduled (staggered) attack systems as already committed
+	for attack in state["new_ai_state"].get("scheduled_attacks", []):
+		if attack.get("source_id", -1) == source_id:
+			return true
 	return false
 
 
@@ -753,6 +778,13 @@ static func _build_fleet_order(source: StarSystem, target_id: int,
 ## Returns true if we have enough available fighters to overpower the target.
 static func _can_overpower(available_fighters: int, target: Dictionary, ratio: float = 1.5) -> bool:
 	return available_fighters >= _estimate_strength(target) * ratio
+
+
+## Returns true if the fighters this system would send (fraction × surplus above garrison)
+## are enough to beat a neutral target including the defender bonus.
+static func _neutral_is_attackable(sys: StarSystem, target: Dictionary, fraction: float, garrison: int) -> bool:
+	var avail: int = int((sys.fighter_count - garrison) * fraction)
+	return _can_overpower(avail, target, Combat.DEFENDER_BONUS)
 
 
 ## Forward surplus troops from interior (non-frontier) systems to frontier systems.
@@ -993,11 +1025,38 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 	state["new_ai_state"]["buildup_mode"] = false
 	state["new_ai_state"]["buildup_target_id"] = -1
 	state["new_ai_state"]["buildup_since"] = 0
+
+	# Don't reschedule if this target already has pending staggered orders
+	for att in state["new_ai_state"].get("scheduled_attacks", []):
+		if att.get("target_id", -1) == target_id:
+			return target_id  # attack already in progress
+
+	# Build orders; stagger departures so all fleets arrive at the same turn
 	var ra: Dictionary = state.get("recently_attacked", {})
+	var cur_turn: int = state.get("current_turn", 0)
+	# First pass: calculate max travel time across all contributors
+	var max_tt: int = 0
 	for sys in contributors:
 		var order: Dictionary = _build_fleet_order(sys, target_id, fraction, bomber_fraction, garrison, ra)
-		if not order.is_empty():
+		if order.is_empty():
+			continue
+		var dist: float = sys.position.distance_to(tpos)
+		var tt: int = Fleet.calculate_travel_time(dist, max(1, order["fighters"]), order.get("bombers", 0))
+		if tt > max_tt:
+			max_tt = tt
+	# Second pass: send immediately or schedule for later
+	for sys in contributors:
+		var order: Dictionary = _build_fleet_order(sys, target_id, fraction, bomber_fraction, garrison, ra)
+		if order.is_empty():
+			continue
+		var dist: float = sys.position.distance_to(tpos)
+		var tt: int = Fleet.calculate_travel_time(dist, max(1, order["fighters"]), order.get("bombers", 0))
+		var offset: int = max_tt - tt
+		if offset == 0:
 			fleet_orders.append(order)
+		else:
+			order["departure_turn"] = cur_turn + offset
+			state["new_ai_state"]["scheduled_attacks"].append(order)
 	return target_id
 
 
@@ -1136,10 +1195,11 @@ static func _execute_early_expansion(state: Dictionary) -> Dictionary:
 		if sys.fighter_count <= 4:
 			continue
 		var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-		if not target.is_empty():
-			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
-			if not order.is_empty():
-				fleet_orders.append(order)
+		if target.is_empty() or not _neutral_is_attackable(sys, target, 0.6, 4):
+			continue
+		var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
+		if not order.is_empty():
+			fleet_orders.append(order)
 
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
@@ -1173,20 +1233,7 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 	var enemies: Array = _get_known_enemies(state)
 	var weakest: int = _weakest_enemy_player(state)
 
-	# Priority expansion to neutrals
-	for sys in state["owned_systems"]:
-		if sys.fighter_count <= 4:
-			continue
-		if _has_fleet_targeting_from(state, sys.system_id):
-			continue
-		if neutrals.size() > 0:
-			var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-			if not target.is_empty():
-				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 0.0, 2)
-				if not order.is_empty():
-					fleet_orders.append(order)
-
-	# Coordinated attack — prefer nemesis, then weakest enemy
+	# Coordinated attack on enemies FIRST — enemy pressure takes priority over expansion
 	var main_owner: int = -1
 	if enemies.size() > 0:
 		var attack_targets: Array = enemies
@@ -1210,6 +1257,21 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 
 	# B3: opportunistic secondary attacks on a different front
 	_add_opportunistic_attacks(state, fleet_orders, main_owner, 2)
+
+	# Neutral expansion with systems not committed to enemy attacks.
+	# Only attack if the fighters we'd send can beat the defender (fighter_count × DEFENDER_BONUS).
+	for sys in state["owned_systems"]:
+		if sys.fighter_count <= 4:
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		if neutrals.size() > 0:
+			var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
+			if target.is_empty() or not _neutral_is_attackable(sys, target, 0.8, 2):
+				continue
+			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.8, 0.0, 2)
+			if not order.is_empty():
+				fleet_orders.append(order)
 	# E2: minimal threat response when recently attacked (garrison=2 preserves RUSH aggression)
 	if state.get("recently_attacked", {}).size() > 0:
 		_add_threat_response(state, fleet_orders, 2)
@@ -1288,7 +1350,7 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 		# Priority expansion to high-value neutrals
 		if neutrals.size() > 0:
 			var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-			if not target.is_empty():
+			if not target.is_empty() and _neutral_is_attackable(sys, target, 0.6, 4):
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
 					fleet_orders.append(order)
@@ -1461,7 +1523,7 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 			# Priority expansion to high-value neutrals
 			if neutrals.size() > 0:
 				var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-				if not near.is_empty():
+				if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 4):
 					var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 					if not order.is_empty():
 						fleet_orders.append(order)
@@ -1500,7 +1562,7 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 					continue
 				if neutrals.size() > 0:
 					var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-					if not target.is_empty():
+					if not target.is_empty() and _neutral_is_attackable(sys, target, 0.6, 6):
 						var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 6)
 						if not order.is_empty():
 							fleet_orders.append(order)
@@ -1561,7 +1623,7 @@ static func _execute_bomber(state: Dictionary) -> Dictionary:
 				continue
 			if neutrals.size() > 0:
 				var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-				if not near.is_empty():
+				if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 4):
 					var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 					if not order.is_empty():
 						fleet_orders.append(order)
@@ -1658,7 +1720,7 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 		# Priority expansion to high-value neutrals
 		if neutrals.size() > 0:
 			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-			if not near.is_empty():
+			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 4):
 				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
 					fleet_orders.append(order)

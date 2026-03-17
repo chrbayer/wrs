@@ -3,7 +3,7 @@
 Dieses Dokument beschreibt die aktuelle Implementierung der KI-Spieler
 (`scripts/ai_controller.gd`) und dient als Grundlage für weitere Verbesserungen.
 
-Stand: FUT-30 + FUT-31 Phase 1–5 (2026-03-17)
+Stand: FUT-30 + FUT-31 Phase 1–5, Post-Phase-13 Fixes (2026-03-17)
 
 ---
 
@@ -927,6 +927,9 @@ statt umkämpfte Frontsysteme.
 | I6 Batteriebau RUSH/ECONOMY/BOMBER | I | ✅ Implementiert | FUT-31 Phase 11 |
 | J1 Aktiver Intercept bei bekanntem Abgang | J | ✅ Implementiert | FUT-31 Phase 13 |
 | J2 Schildring-Schließung priorisieren | J | ✅ Implementiert | FUT-31 Phase 13 |
+| K1 RUSH: Feinde vor Neutralen angreifen | K | ✅ Implementiert | FUT-31 Phase 14 |
+| K2 Verteidigerbonus-Check vor Neutralexpansion | K | ✅ Implementiert | FUT-31 Phase 14 |
+| K3 Gestaffelter koordinierter Angriff | K | ✅ Implementiert | FUT-31 Phase 14 |
 
 ---
 
@@ -1551,6 +1554,72 @@ Verteidigungsgewinn.
   zum Wegpunkt 40% Richtung nächstes bekanntes Feind-System; separates
   `patrol_orders`-Feld in AI-Ergebnis; main.gd erstellt Patrol-Flotten daraus
 
+### Gruppe K — Angriffsqualität und Koordination (implementiert in Phase 14)
+
+#### K1 — RUSH: Feinde vor Neutralen angreifen
+
+**Problem:** RUSH-Taktik führte zuerst Neutral-Expansion durch, was `_has_fleet_targeting_from`
+alle Systeme als "committed" markierte. Dadurch stand für den nachfolgenden koordinierten
+Feindangriff kaum noch Flottenmasse zur Verfügung. Feindliche Spieler blieben unangegriffen,
+während RUSH wertlos neutrale Systeme attackierte.
+
+**Lösung:**
+- In `_execute_rush` den koordinierten Angriff auf Feinde (`_add_coordinated_attack`) **vor**
+  die Neutral-Expansion-Schleife verschoben
+- Erst danach nutzt die Expansion die verbleibenden nicht-committed Systeme
+
+**Effekt:** RUSH übt echten Druck auf feindliche Spieler aus. Neutrale werden nur
+mit Überschussressourcen angegriffen, nicht auf Kosten der Hauptoffensive.
+
+---
+
+#### K2 — Verteidigerbonus-Check vor Neutralexpansion (alle Taktiken)
+
+**Problem:** Alle Taktiken schickten Expansionsflotten zu neutralen Systemen, ohne
+zu prüfen, ob die Flotte stark genug ist, den `DEFENDER_BONUS = 1.5` zu überwinden.
+Ergebnis: Fighter-Verluste in aussichtslosen Kämpfen, geschwächte Grenzverteidigung.
+
+**Lösung:**
+- Neuer Helper `_neutral_is_attackable(sys, target, fraction, garrison)`:
+  ```gdscript
+  var avail: int = int((sys.fighter_count - garrison) * fraction)
+  return _can_overpower(avail, target, Combat.DEFENDER_BONUS)
+  ```
+- An allen 7 Expansions-Call-Sites eingebaut:
+  `_execute_early_expansion`, `_execute_rush`, `_execute_fortress`,
+  `_execute_economy` (×2), `_execute_bomber`, `_execute_balanced_mid`
+
+**Effekt:** KI greift neutrale Systeme nur an, wenn sie die Verteidigung
+(inklusive 1,5× Bonus) mit hoher Wahrscheinlichkeit überwältigen kann.
+Keine sinnlosen Angriffsversuche mehr gegen stark besetzte Neutralziele.
+
+---
+
+#### K3 — Gestaffelter koordinierter Angriff (rundenübergreifend)
+
+**Problem:** `_add_coordinated_attack` schickte alle beteiligten Systeme in derselben
+Runde los, unabhängig von ihrer Entfernung zum Ziel. Weit entfernte Systeme kamen
+viele Runden nach näheren an — der koordinierte Effekt war illlusorisch.
+
+**Lösung:**
+- `execute_turn` erhält neuen Parameter `p_current_turn: int = 0`
+- `ai_state["scheduled_attacks"]`: persistiertes Array von
+  `{source_id, target_id, fighters, bombers, departure_turn}` über Runden hinweg
+- `_add_coordinated_attack` berechnet in zwei Pässen:
+  1. **Pass 1**: maximale Travel-Time `max_tt` über alle Beiträger ermitteln
+  2. **Pass 2**: Systeme mit `tt < max_tt` bekommen `departure_turn = current_turn + (max_tt - tt)`;
+     sofortige Abfahrten landen in `fleet_orders`, verzögerte in `scheduled_attacks`
+- In `execute_turn`: fällige scheduled attacks werden mit `fleet_orders` zusammengeführt;
+  abgelaufene (Ziel bereits besetzt o.ä.) werden verworfen
+- `_has_fleet_targeting_from` prüft auch `state["new_ai_state"]["scheduled_attacks"]`,
+  damit kein System doppelt committed wird
+
+**Effekt:** Alle Teilflotten eines koordinierten Angriffs kommen **gleichzeitig** beim
+Ziel an, unabhängig von der Startdistanz. Der kombinierte Aufprall ist deutlich stärker
+als gestückelte Einzelangriffe.
+
+---
+
 ### 10.12 Changelog FUT-31 Phase 13 (2026-03-17)
 
 - **J1** Intercept: neue Funktion `_add_intercept_orders`; alle Taktiken außer RUSH;
@@ -1561,3 +1630,18 @@ Verteidigungsgewinn.
   die über gemeinsamen Nachbarn B einen bestehenden Ring schließen;
   Adjacency-Graph aus eigenen Linien + Aktivierungen; Ring-Closing-Pass vor
   bestehendem Pairing-Algorithmus
+
+### 10.13 Changelog FUT-31 Phase 14 (2026-03-17)
+
+- **K1** RUSH: Feindangriff (`_add_coordinated_attack` auf enemies) jetzt **vor**
+  Neutral-Expansion-Schleife in `_execute_rush`; Expansion nutzt nur noch Systeme,
+  die nicht für den Feindangriff committed sind
+- **K2** `_neutral_is_attackable(sys, target, fraction, garrison)` neu; berechnet
+  verfügbare Fighter (`fighter_count - garrison) × fraction`) und prüft via
+  `_can_overpower(..., Combat.DEFENDER_BONUS)`; an allen 7 Expansions-Call-Sites
+  in allen Taktiken eingebaut
+- **K3** Gestaffelter Angriff: `execute_turn`-Signatur um `p_current_turn: int = 0`
+  erweitert; `ai_state["scheduled_attacks"]` als persistiertes Array;
+  `_add_coordinated_attack` zwei-Pass-Stagger (max_tt bestimmen, dann
+  sofort oder scheduled); `_has_fleet_targeting_from` prüft auch scheduled_attacks;
+  `main.gd` übergibt `current_turn` als 11. Argument an `execute_turn`

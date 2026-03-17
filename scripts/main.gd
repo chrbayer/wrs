@@ -649,7 +649,7 @@ func _rebuild_player_config(count: int) -> void:
 		tactic_option.add_item("Bomber", Player.AiTactic.BOMBER)
 		tactic_option.add_item("Balanced", Player.AiTactic.BALANCED)
 		tactic_option.name = "TacticOption_%d" % i
-		tactic_option.custom_minimum_size = Vector2(120, 0)
+		tactic_option.custom_minimum_size = Vector2(130, 0)
 		tactic_option.visible = false
 		row.add_child(tactic_option)
 
@@ -3434,7 +3434,8 @@ func _execute_ai_turn() -> void:
 		shield_activations,
 		stations,
 		player.ai_state,
-		pending_combat_reports.get(current_player, [])
+		pending_combat_reports.get(current_player, []),
+		current_turn
 	)
 	player.ai_state = decisions.get("ai_state", {})
 
