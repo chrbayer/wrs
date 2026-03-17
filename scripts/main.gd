@@ -1391,6 +1391,7 @@ func _show_player_transition() -> void:
 	selected_patrol_fleet = null
 	_set_button_highlighted(orders_button, false)
 	_set_button_highlighted(build_station_btn, false)
+	_fleet_blip_memory.clear()
 
 	# AI players: execute turn automatically (no transition screen)
 	if players[current_player].is_ai:
