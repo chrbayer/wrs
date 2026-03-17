@@ -3,7 +3,7 @@
 Dieses Dokument beschreibt die aktuelle Implementierung der KI-Spieler
 (`scripts/ai_controller.gd`) und dient als Grundlage für weitere Verbesserungen.
 
-Stand: FUT-30 + FUT-31 Phase 1–5, Post-Phase-13 Fixes (2026-03-17)
+Stand: FUT-30 + FUT-31 Phase 1–5, Post-Phase-13 Fixes + Phase 15 Group L (2026-03-17)
 
 ---
 
@@ -930,6 +930,10 @@ statt umkämpfte Frontsysteme.
 | K1 RUSH: Feinde vor Neutralen angreifen | K | ✅ Implementiert | FUT-31 Phase 14 |
 | K2 Verteidigerbonus-Check vor Neutralexpansion | K | ✅ Implementiert | FUT-31 Phase 14 |
 | K3 Gestaffelter koordinierter Angriff | K | ✅ Implementiert | FUT-31 Phase 14 |
+| L1 System↔Station Schildlinie | L | ✅ Implementiert | FUT-31 Phase 15 |
+| L2 Stationsverteidigung bei Bedrohung | L | ✅ Implementiert | FUT-31 Phase 15 |
+| L3 Garnison-Verbrauch bei Batteriebau (SS-35) | L | ✅ Implementiert | FUT-31 Phase 15 |
+| L4 Verbesserte Stationsbauposition | L | ✅ Implementiert | FUT-31 Phase 15 |
 
 ---
 
@@ -1620,6 +1624,89 @@ als gestückelte Einzelangriffe.
 
 ---
 
+### Gruppe L — Stationsintegration (Phase 15)
+
+Schließt die verbleibenden Lücken in der KI-Stationslogik.
+
+---
+
+#### L1 — System↔Station Schildlinie
+
+**Problem:** `_find_fortress_shield_partner` paart nur Systeme mit Systemen.
+Operative Stationen mit ≥2 Batterien könnten als gemischte Schildendpunkte
+dienen (SL-36a ist implementiert), werden von der KI aber nie berücksichtigt.
+Gut platzierte Außenposten bleiben ohne Schildanbindung.
+
+**Lösung:** Neuer Fallback-Pass in `_find_fortress_shield_partner` nach den
+System-System-Pässen:
+- Kandidaten-Systeme mit eigenen operativen Stationen mit ≥2 Batterien paaren
+- Prüfung: nicht aktivierend, Schildlinien-Limit, Distanz, keine Duplikate
+- Gibt `{"source": system_id, "station_target": station_id}` zurück
+- `_execute_fortress` erzeugt `{"system_id": ..., "shield_partner_station": ...}`
+  in `production_changes`
+- `main.gd` und `game_session.gd` wenden dies via
+  `_try_activate_shield_mixed_system_to_station` bzw. inline-Aktivierung an
+
+**Effekt:** FORTRESS verknüpft Außenposten in das Schildnetz, schützt Stationen
+und erweitert die Schildreichweite in Feindesgebiet.
+
+---
+
+#### L2 — Stationsverteidigung bei Bedrohung
+
+**Problem:** `_add_threat_response` reagiert nur auf Angriffe auf Systeme
+(`recently_attacked`). Greift ein Feind eine operative Station an, schickt die
+KI keine Verstärkung — die Station kann still verloren gehen.
+
+**Lösung:** Neuer Block am Anfang von `_add_station_orders`:
+- Für jede operative eigene Station mit `fighter_count < 5`:
+  - Prüfen ob bekanntes Feind-System innerhalb `MAX_SYSTEM_DISTANCE × 1.5`
+    mit mehr Fightern als die Station
+  - Wenn bedroht: nächstes eigenes System mit Surplus schickt 5 Fighter zur Station
+
+**Effekt:** Bedrohte Stationen werden proaktiv verteidigt. Verhindert stille
+Stationsverluste ohne Kampfbericht.
+
+---
+
+#### L3 — Garnison-Verbrauch bei Batteriebau (SS-35-Konsistenz)
+
+**Problem:** Die KI setzt `build_battery`-Aktionen ohne zu prüfen, ob vorhandene
+Garnison-Fighter als Material verbraucht werden (SS-35: Garnison wird sofort
+beim Batteriebaustart konsumiert). Zwei Folgeprobleme:
+1. **Regel-Inkonsistenz:** Die KI-Pfade in `main.gd` und `game_session.gd`
+   setzten `building_battery = true` ohne Garnisonsabbau — im Gegensatz zum
+   menschlichen UI-Pfad.
+2. **Taktischer Fehler:** Start des Batteriebaus an einer bedrohten Station
+   würde deren Verteidiger vernichten.
+
+**Lösung:**
+- `main.gd` und `game_session.gd` `build_battery`-Handler: Garnison via
+  `ships_to_fae` in `battery_material` umrechnen und Garnison auf 0 setzen
+- `_add_station_orders` Schritt 5: Batteriebau nur starten, wenn Station
+  keine Garnison hat ODER kein bekannter Feind im Umkreis ist
+
+**Effekt:** KI-Batteriebau ist regelkonform und vernichtet keine Verteidiger
+an bedrohten Stationen.
+
+---
+
+#### L4 — Verbesserte Stationsbauposition
+
+**Problem:** `_find_station_build_position` testete exakt einen Kandidaten und
+gab bei Kollision sofort `Vector2.ZERO` zurück. In dichten Karten (viele nahe
+Systeme) findet die Funktion dadurch fast nie eine gültige Position.
+
+**Lösung:** Zwei verschachtelte Schleifen statt eines fixen Kandidaten:
+- 5 Winkel: 0°, ±25°, ±50° zur Feindrichtung
+- 3 Abstände: 0.8×, 0.6×, 1.0× `MAX_SYSTEM_DISTANCE`
+- Erste gültige Position wird zurückgegeben
+
+**Effekt:** KI findet deutlich häufiger gültige Stationsbaupositionen, auch
+in dichteren Sternensystemen.
+
+---
+
 ### 10.12 Changelog FUT-31 Phase 13 (2026-03-17)
 
 - **J1** Intercept: neue Funktion `_add_intercept_orders`; alle Taktiken außer RUSH;
@@ -1645,3 +1732,21 @@ als gestückelte Einzelangriffe.
   `_add_coordinated_attack` zwei-Pass-Stagger (max_tt bestimmen, dann
   sofort oder scheduled); `_has_fleet_targeting_from` prüft auch scheduled_attacks;
   `main.gd` übergibt `current_turn` als 11. Argument an `execute_turn`
+
+### 10.14 Changelog FUT-31 Phase 15 (2026-03-17)
+
+- **L1** System↔Station Schildlinie: `_find_fortress_shield_partner` neuer
+  Fallback-Pass für System+Station-Paare; gibt `{"source", "station_target"}`
+  zurück; `_execute_fortress` erzeugt `shield_partner_station` in
+  `production_changes`; `main.gd` ruft `_try_activate_shield_mixed_system_to_station`
+  auf; `game_session.gd` aktiviert inline (kein `current_player`-Abhängigkeit)
+- **L2** Stationsverteidigung: neuer Block am Anfang von `_add_station_orders`;
+  operative Stationen mit `fighter_count < 5` und bekanntem Feind im Umkreis
+  erhalten Verstärkung (5 Fighter) vom nächsten surplus-System
+- **L3** Garnison-Konsistenz (SS-35): `main.gd` und `game_session.gd`
+  `build_battery`-Handler konsumieren jetzt Garnison via `ships_to_fae`;
+  `_add_station_orders` Schritt 5 überspringt Batteriebau wenn Garnison > 0
+  und Feind in Reichweite
+- **L4** Stationsbauposition: `_find_station_build_position` testet jetzt
+  5 Winkel × 3 Abstände statt eines fixen Kandidaten; gibt erste gültige
+  Position zurück statt bei erster Kollision aufzugeben

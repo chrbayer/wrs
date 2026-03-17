@@ -3447,9 +3447,14 @@ func _execute_ai_turn() -> void:
 		if sys.owner_id != current_player:
 			continue
 		if change.has("shield_partner"):
-			# AI wants to activate a shield line
+			# AI wants to activate a shield line (system↔system)
 			var partner = systems[change["shield_partner"]]
 			_try_activate_shield(sys, partner)
+		elif change.has("shield_partner_station"):
+			# L1: AI wants to activate a shield line (system↔station)
+			var stn_idx = _find_station_by_id(change["shield_partner_station"])
+			if stn_idx >= 0:
+				_try_activate_shield_mixed_system_to_station(sys, stn_idx)
 		elif change.has("mode"):
 			sys.set_production_mode(change["mode"])
 
@@ -3469,6 +3474,11 @@ func _execute_ai_turn() -> void:
 						station["building_battery"] = true
 						station["battery_build_progress"] = 0
 						station["battery_material"] = 0
+						# L3/SS-35: consume existing garrison as initial build material
+						var fae = _ships_to_fae(station["fighter_count"], station["bomber_count"])
+						station["battery_material"] += fae
+						station["fighter_count"] = 0
+						station["bomber_count"] = 0
 
 	# Apply fleet orders
 	for order in decisions["fleet_orders"]:

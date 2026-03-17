@@ -818,6 +818,26 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 		if change.has("shield_partner"):
 			var partner = _game.systems[change["shield_partner"]]
 			_game._try_activate_shield(sys, partner)
+		elif change.has("shield_partner_station"):
+			# L1: AI shield activation system↔station
+			var stn_idx: int = _game._find_station_by_id(change["shield_partner_station"])
+			if stn_idx >= 0:
+				var stn = _game.stations[stn_idx]
+				if stn["owner_id"] == player_id and stn["operative"]:
+					if stn["battery_count"] >= ShipTypes.SHIELD_MIN_BATTERIES and not stn.get("shield_activating", false):
+						if sys.battery_count >= ShipTypes.SHIELD_MIN_BATTERIES:
+							var stn_eid: int = stn["id"] + _game.STATION_ID_OFFSET
+							if not _game._shield_line_matches(sys.system_id, stn_eid):
+								sys.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
+								sys.shield_activate_partner_id = stn_eid
+								stn["shield_activating"] = true
+								stn["shield_activate_progress"] = 0
+								_game.shield_activations.append({
+									"system_a": sys.system_id,
+									"system_b": stn_eid,
+									"owner_id": player_id,
+									"progress": 0
+								})
 		elif change.has("mode"):
 			sys.set_production_mode(change["mode"])
 
@@ -836,6 +856,11 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 						st["building_battery"] = true
 						st["battery_build_progress"] = 0
 						st["battery_material"] = 0
+						# L3/SS-35: consume existing garrison as initial build material
+						var fae: int = _game._ships_to_fae(st["fighter_count"], st["bomber_count"])
+						st["battery_material"] += fae
+						st["fighter_count"] = 0
+						st["bomber_count"] = 0
 
 	# Apply fleet orders
 	for order in decisions["fleet_orders"]:

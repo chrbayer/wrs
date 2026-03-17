@@ -1289,7 +1289,9 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 
 	for sys in state["owned_systems"]:
 		# Skip systems being used for shield activation
-		if shield_partner.has("source") and (sys.system_id == shield_partner["source"] or sys.system_id == shield_partner["target"]):
+		if shield_partner.has("source") and sys.system_id == shield_partner["source"]:
+			continue
+		if shield_partner.has("target") and sys.system_id == shield_partner["target"]:
 			continue
 		var is_front: bool = _is_frontier(sys, state)
 		if is_front:
@@ -1316,7 +1318,9 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 				break  # One system at a time
 
 	# Include shield_partner in production_changes if found
-	if shield_partner.has("source"):
+	if shield_partner.has("station_target"):
+		production_changes.append({"system_id": shield_partner["source"], "shield_partner_station": shield_partner["station_target"]})
+	elif shield_partner.has("source"):
 		production_changes.append({"system_id": shield_partner["source"], "shield_partner": shield_partner["target"]})
 
 	var neutrals: Array = _get_known_neutrals(state)
@@ -1468,6 +1472,25 @@ static func _find_fortress_shield_partner(state: Dictionary) -> Dictionary:
 			if _ai_shield_line_exists(state, source.system_id, other.system_id):
 				continue
 			return {"source": source.system_id, "target": other.system_id}
+
+	# L1: try system↔station pairs as fallback
+	for source in candidates:
+		for station in state["own_stations"]:
+			if not station["operative"]:
+				continue
+			if station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
+				continue
+			if station.get("shield_activating", false):
+				continue
+			var stn_eid: int = station["id"] + STATION_ID_OFFSET
+			if _count_ai_shield_lines(state, stn_eid) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
+				continue
+			if _ai_shield_line_exists(state, source.system_id, stn_eid):
+				continue
+			var dist = source.position.distance_to(station["position"])
+			if dist > UniverseGenerator.MAX_SYSTEM_DISTANCE:
+				continue
+			return {"source": source.system_id, "station_target": station["id"]}
 
 	return {}
 
@@ -1910,6 +1933,41 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 	var pid = state["player_id"]
 	var own_stations: Array = state["own_stations"]
 	var enemy_stations: Array = state["enemy_stations"]
+	var enemies: Array = _get_known_enemies(state)
+
+	# L2: Reinforce own operative stations with low garrison when enemy is nearby
+	for station in own_stations:
+		if not station["operative"]:
+			continue
+		if station["fighter_count"] >= 5:
+			continue
+		var stn_target_id: int = station["id"] + STATION_ID_OFFSET
+		if _has_fleet_targeting(state, stn_target_id):
+			continue
+		var threatened: bool = false
+		for enemy in enemies:
+			if enemy["position"].distance_to(station["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5:
+				if enemy.get("fighter_count", 0) > station["fighter_count"]:
+					threatened = true
+					break
+		if not threatened:
+			continue
+		var best_sys: StarSystem = null
+		var min_dist: float = INF
+		for sys in state["owned_systems"]:
+			if sys.fighter_count <= 6:
+				continue
+			var dist: float = sys.position.distance_to(station["position"])
+			if dist < min_dist and dist <= UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5:
+				min_dist = dist
+				best_sys = sys
+		if best_sys:
+			result["fleet_orders"].append({
+				"source_id": best_sys.system_id,
+				"target_id": stn_target_id,
+				"fighters": min(5, best_sys.fighter_count - 4),
+				"bombers": 0,
+			})
 
 	# 1. Send material to stations under construction
 	for station in own_stations:
@@ -1999,10 +2057,20 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 		_ai_consider_station_build(state, result)
 
 	# 5. I4: Station battery building for all tactics (not just Fortress)
+	# L3: skip if station has garrison fighters and enemy is nearby (garrison would be consumed)
 	for station in own_stations:
-		if station["operative"] and station["battery_count"] < ShipTypes.STATION_MAX_BATTERIES and not station["building_battery"]:
-			result["station_actions"].append({"type": "build_battery", "station_id": station["id"]})
-			break  # One at a time
+		if not station["operative"] or station["battery_count"] >= ShipTypes.STATION_MAX_BATTERIES or station["building_battery"]:
+			continue
+		if station["fighter_count"] > 0:
+			var near_enemy: bool = false
+			for enemy in enemies:
+				if enemy["position"].distance_to(station["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5:
+					near_enemy = true
+					break
+			if near_enemy:
+				continue
+		result["station_actions"].append({"type": "build_battery", "station_id": station["id"]})
+		break  # One at a time
 
 
 ## AI decides whether to build a station and where.
@@ -2027,9 +2095,8 @@ static func _ai_consider_station_build(state: Dictionary, result: Dictionary) ->
 
 
 ## Find a good position for AI to build a station.
-## Tries to place it between owned frontier systems and enemy territory.
+## L4: tries multiple angles and distances from the frontier toward the nearest enemy.
 static func _find_station_build_position(state: Dictionary) -> Vector2:
-	var pid = state["player_id"]
 	var all_systems = state["all_systems"]
 	var all_stations = state["all_stations"]
 
@@ -2042,7 +2109,6 @@ static func _find_station_build_position(state: Dictionary) -> Vector2:
 	if frontier.is_empty():
 		return Vector2.ZERO
 
-	# Try to find positions extending from frontier towards enemies
 	var enemies = _get_known_enemies(state)
 	if enemies.is_empty():
 		return Vector2.ZERO
@@ -2062,38 +2128,50 @@ static func _find_station_build_position(state: Dictionary) -> Vector2:
 
 	# Find nearest enemy to this frontier system
 	var nearest_enemy_pos = Vector2.ZERO
-	var min_dist = INF
+	var min_dist_e = INF
 	for enemy in enemies:
 		var dist = best_frontier.position.distance_to(enemy["position"])
-		if dist < min_dist:
-			min_dist = dist
+		if dist < min_dist_e:
+			min_dist_e = dist
 			nearest_enemy_pos = enemy["position"]
 
-	# Place station partway from frontier toward enemy
-	var direction = (nearest_enemy_pos - best_frontier.position).normalized()
-	var place_dist = UniverseGenerator.MAX_SYSTEM_DISTANCE * 0.8
-	var candidate = best_frontier.position + direction * place_dist
+	var base_dir = (nearest_enemy_pos - best_frontier.position).normalized()
 
-	# Validate: minimum distance to all systems and stations
-	for sys in all_systems:
-		if candidate.distance_to(sys.position) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
-			return Vector2.ZERO
-	for station in all_stations:
-		if candidate.distance_to(station["position"]) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
-			return Vector2.ZERO
+	# L4: try multiple angle/distance combinations instead of one fixed candidate
+	for angle_deg in [0, -25, 25, -50, 50]:
+		var dir = base_dir.rotated(deg_to_rad(float(angle_deg)))
+		for frac in [0.8, 0.6, 1.0]:
+			var candidate = best_frontier.position + dir * (UniverseGenerator.MAX_SYSTEM_DISTANCE * frac)
 
-	# Validate: within range of own system or operative station
-	var in_range = false
-	for sys in state["owned_systems"]:
-		if candidate.distance_to(sys.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
-			in_range = true
-			break
-	if not in_range:
-		for station in state["own_stations"]:
-			if station["operative"] and candidate.distance_to(station["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
-				in_range = true
-				break
-	if not in_range:
-		return Vector2.ZERO
+			# Validate: minimum distance to all systems and stations
+			var too_close = false
+			for sys in all_systems:
+				if candidate.distance_to(sys.position) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
+					too_close = true
+					break
+			if too_close:
+				continue
+			for station in all_stations:
+				if candidate.distance_to(station["position"]) < UniverseGenerator.MIN_SYSTEM_DISTANCE:
+					too_close = true
+					break
+			if too_close:
+				continue
 
-	return candidate
+			# Validate: within range of own system or operative station
+			var in_range = false
+			for sys in state["owned_systems"]:
+				if candidate.distance_to(sys.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+					in_range = true
+					break
+			if not in_range:
+				for station in state["own_stations"]:
+					if station["operative"] and candidate.distance_to(station["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+						in_range = true
+						break
+			if not in_range:
+				continue
+
+			return candidate
+
+	return Vector2.ZERO
