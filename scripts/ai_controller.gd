@@ -960,6 +960,9 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 
 	# B3: opportunistic secondary attacks on a different front
 	_add_opportunistic_attacks(state, fleet_orders, main_owner, 2)
+	# E2: minimal threat response when recently attacked (garrison=2 preserves RUSH aggression)
+	if state.get("recently_attacked", {}).size() > 0:
+		_add_threat_response(state, fleet_orders, 2)
 	_add_interior_forwarding(state, fleet_orders, 2)
 	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
@@ -995,6 +998,16 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 	var neutrals: Array = _get_known_neutrals(state)
 	var enemies: Array = _get_known_enemies(state)
 	var max_dist: float = UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5
+
+	# E1: threat response — reinforce frontier systems under attack
+	_add_threat_response(state, fleet_orders, 10)
+
+	# E3: coordinated attack — concentrate force on one target
+	if enemies.size() > 0:
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, 10, 0.5, 1.5)
+		state["new_ai_state"]["attack_target_id"] = chosen_tid
+		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
+			state["new_ai_state"]["attack_target_age"] = 0
 
 	# D5: when fully fortified (≥2 own shield lines), become more aggressive
 	var own_shield_count: int = 0
@@ -1304,6 +1317,13 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 
 	_add_threat_response(state, fleet_orders, 4)
 
+	# E4: coordinated attack — target memory shared with BALANCED_LATE phase
+	if enemies.size() > 0:
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, 4, 0.5, 2.0)
+		state["new_ai_state"]["attack_target_id"] = chosen_tid
+		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
+			state["new_ai_state"]["attack_target_age"] = 0
+
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
 			continue
@@ -1317,7 +1337,7 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 				if not order.is_empty():
 					fleet_orders.append(order)
 					continue
-		# Enemies: moderate aggression with force check
+		# Fallback: per-system enemy attacks for systems outside the coordinated group
 		if enemies.size() > 0 and sys.fighter_count > 8:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
 			if not target.is_empty() and _can_overpower(sys.fighter_count - 8, target, 1.2):

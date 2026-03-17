@@ -904,10 +904,10 @@ statt umkämpfte Frontsysteme.
 | D3 Rückeroberungspriorität | D | ✅ Implementiert | FUT-31 Phase 6 |
 | D4 Scouting-Deduplizierung | D | ✅ Implementiert | FUT-31 Phase 6 |
 | D5 FORTRESS Offensiv-Trigger | D | ✅ Implementiert | FUT-31 Phase 6 |
-| E1 FORTRESS Bedrohungsreaktion | E | 🔲 Backlog | — |
-| E2 RUSH Bedrohungsreaktion | E | 🔲 Backlog | — |
-| E3 FORTRESS koordinierter Angriff | E | 🔲 Backlog | — |
-| E4 BALANCED_MID koordinierter Angriff | E | 🔲 Backlog | — |
+| E1 FORTRESS Bedrohungsreaktion | E | ✅ Implementiert | FUT-31 Phase 7 |
+| E2 RUSH Bedrohungsreaktion | E | ✅ Implementiert | FUT-31 Phase 7 |
+| E3 FORTRESS koordinierter Angriff | E | ✅ Implementiert | FUT-31 Phase 7 |
+| E4 BALANCED_MID koordinierter Angriff | E | ✅ Implementiert | FUT-31 Phase 7 |
 | F1 Garrison-Anpassung bei Gefahr | F | 🔲 Backlog | — |
 | F2 Buildup-Fokus (keine Expansion) | F | 🔲 Backlog | — |
 | F3 ECONOMY Garrison im attack_mode | F | 🔲 Backlog | — |
@@ -1439,3 +1439,16 @@ vorteilen und bieten Gegnern risikofreie Durchmarschkorridore.
 **Effekt:** Diese Taktiken sind nicht mehr komplett schutzlos gegen
 Schildlinienangriffe. Minimaler Produktionsverlust für signifikanten
 Verteidigungsgewinn.
+
+### 10.6 Changelog FUT-31 Phase 7 (2026-03-17)
+
+- **E1** FORTRESS: `_add_threat_response(state, fleet_orders, 10)` nach
+  Produktionsblock — zieht Reserven nach, wenn Frontsysteme angegriffen werden
+- **E2** RUSH: `_add_threat_response(state, fleet_orders, 2)` wenn
+  `recently_attacked.size() > 0` — minimale Überlebensreaktion bei Mehrfrontangriff
+- **E3** FORTRESS: `_add_coordinated_attack(enemies, 10, 0.5, 1.5)` vor
+  Per-System-Schleife; Per-System-Schleife bleibt als Fallback;
+  `attack_target_id` persistiert
+- **E4** BALANCED_MID: `_add_coordinated_attack(enemies, 4, 0.5, 2.0)` nach
+  `_add_threat_response`; Per-System-Angriffe als Fallback;
+  `attack_target_id`/`attack_target_age` persistiert
