@@ -908,11 +908,11 @@ statt umkämpfte Frontsysteme.
 | E2 RUSH Bedrohungsreaktion | E | ✅ Implementiert | FUT-31 Phase 7 |
 | E3 FORTRESS koordinierter Angriff | E | ✅ Implementiert | FUT-31 Phase 7 |
 | E4 BALANCED_MID koordinierter Angriff | E | ✅ Implementiert | FUT-31 Phase 7 |
-| F1 Garrison-Anpassung bei Gefahr | F | 🔲 Backlog | — |
-| F2 Buildup-Fokus (keine Expansion) | F | 🔲 Backlog | — |
-| F3 ECONOMY Garrison im attack_mode | F | 🔲 Backlog | — |
-| F4 damaged_systems TTL verlängern | F | 🔲 Backlog | — |
-| F5 Scouting strategische Priorisierung | F | 🔲 Backlog | — |
+| F1 Garrison-Anpassung bei Gefahr | F | ✅ Implementiert | FUT-31 Phase 8 |
+| F2 Buildup-Fokus (keine Expansion) | F | ✅ Implementiert | FUT-31 Phase 8 |
+| F3 ECONOMY Garrison im attack_mode | F | ✅ Implementiert | FUT-31 Phase 8 |
+| F4 damaged_systems TTL verlängern | F | ✅ Implementiert | FUT-31 Phase 8 |
+| F5 Scouting strategische Priorisierung | F | ✅ Implementiert | FUT-31 Phase 8 |
 | G1 FORTRESS Bomber-Produktion | G | 🔲 Backlog | — |
 | G2 recently_attacked TTL verlängern | G | 🔲 Backlog | — |
 | G3 BOMBER Fallback-Scoring | G | 🔲 Backlog | — |
@@ -1452,3 +1452,15 @@ Verteidigungsgewinn.
 - **E4** BALANCED_MID: `_add_coordinated_attack(enemies, 4, 0.5, 2.0)` nach
   `_add_threat_response`; Per-System-Angriffe als Fallback;
   `attack_target_id`/`attack_target_age` persistiert
+
+### 10.7 Changelog FUT-31 Phase 8 (2026-03-17)
+
+- **F1** `_build_fleet_order`: optionaler `recently_attacked`-Parameter; Garrison +4
+  für angegriffene Systeme; `_add_coordinated_attack` übergibt `recently_attacked`
+- **F2** ECONOMY: "Mop-up"-Neutralerweiterung in `buildup_mode` übersprungen;
+  BOMBER: Neutral-Expansion in `buildup_mode` übersprungen
+- **F3** ECONOMY `attack_mode`: garrison=4 (war 6) in `_add_coordinated_attack`
+  und `_add_opportunistic_attacks` → stärkere Angriffswellen
+- **F4** `damaged_systems` TTL: 3 → 4 Runden (überlebt zweiten Bomber-Batch-Zyklus)
+- **F5** `_add_scouting_orders`: Score = `1/(dist+1) + 0.5/(enemy_dist+1)` je Feind;
+  unbekannte Systeme nahe Feindgrenzen werden bevorzugt erkundet
