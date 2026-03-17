@@ -1255,9 +1255,9 @@ static func _execute_consolidation(state: Dictionary) -> Dictionary:
 	var attack_threshold: float
 	var min_prod_for_battery: int  # minimum production_rate to warrant a battery
 	if tactic == Player.AiTactic.RUSH:
-		garrison = 6
+		garrison = 10
 		battery_cap = 2
-		attack_threshold = 1.5
+		attack_threshold = 2.0
 		min_prod_for_battery = 3  # only large systems
 	elif tactic == Player.AiTactic.ECONOMY:
 		garrison = 8
@@ -1612,7 +1612,9 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 	var prod_advantage: bool = enemy_prod_est > 0.0 and my_total_prod > enemy_prod_est * 1.3
 	var stall: int = state.get("expansion_stall_turns", 0)
 	# B2: buildup mode signals we've identified a good target — switch to fighters early
-	var attack_mode: bool = _all_upgraded(state) or avg_prod >= 4.0 or total_f >= 30 or prod_advantage or stall >= 3 or state.get("buildup_mode", false)
+	# Also trigger when Economy has ≥3 systems all at prod 3+ (ready to fight)
+	var econ_ready: bool = state["owned_systems"].size() >= 3 and avg_prod >= 3.0
+	var attack_mode: bool = _all_upgraded(state) or avg_prod >= 4.0 or total_f >= 30 or prod_advantage or stall >= 3 or state.get("buildup_mode", false) or econ_ready
 
 	# H4: when approaching dominance threshold, build one battery to reduce rebellion risk
 	var h4_battery_added: bool = false
@@ -1837,7 +1839,7 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 
 	# E4: coordinated attack — target memory shared with BALANCED_LATE phase
 	if enemies.size() > 0:
-		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, 6, 0.5, 2.5)
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, 6, 0.5, 2.0)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0

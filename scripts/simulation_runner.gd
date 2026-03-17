@@ -151,7 +151,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 				game.players[pid].is_eliminated = true
 
 		# Check victory (mirrors _check_victory in main.gd)
-		var victory_cond: String = _cfg.get("victory", "dom75")
+		var victory_cond: String = _cfg.get("victory", "dom60")
 		if victory_cond == "conquest":
 			var alive: Array[int] = []
 			for pid in range(n):
@@ -332,9 +332,9 @@ func _parse_args() -> bool:
 		log_level = GameLogger.LOG_FULL
 	var log_level_name: String = args.get("log-level", "full").to_lower()
 
-	var victory_raw: String = args.get("victory", "dom75").to_lower()
+	var victory_raw: String = args.get("victory", "dom60").to_lower()
 	if not victory_raw in ["conquest", "dom75", "dom60"]:
-		victory_raw = "dom75"
+		victory_raw = "dom60"
 
 	_cfg = {
 		"games": int(args.get("games", 100)),
