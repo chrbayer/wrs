@@ -920,7 +920,7 @@ statt umkämpfte Frontsysteme.
 | H2 Dominante Feinde priorisieren | H | ✅ Implementiert | FUT-31 Phase 10 |
 | H3 Rebel-Systeme zurückerobern | H | ✅ Implementiert | FUT-31 Phase 10 |
 | H4 Batteriebau gegen Rebellion | H | ✅ Implementiert | FUT-31 Phase 10 |
-| I1 Patrouille / Intercept | I | 🔲 Backlog | — |
+| I1 Patrouille / Intercept | I | ✅ Implementiert | FUT-31 Phase 12 |
 | I3 Ring-Bonus-Bewusstsein | I | ✅ Implementiert | FUT-31 Phase 11 |
 | I4 Stationsbatterien ECONOMY/BALANCED | I | ✅ Implementiert | FUT-31 Phase 11 |
 | I5 Bomber gegen Stationen | I | ✅ Implementiert | FUT-31 Phase 11 |
@@ -1330,27 +1330,24 @@ gar nicht oder nur rudimentär genutzt.
 
 ---
 
-#### I1 — Patrouille / Intercept (komplett fehlend)
+#### I1 — Patrouille / Intercept ✅
 
-**Problem:** Die KI setzt nie Patrouillerouten (`Fleet.is_patrol`) und startet
+**Problem:** Die KI setzte nie Patrouillerouten (`Fleet.is_patrol`) und startete
 keine Abfangmanöver. Patrouillien kreisen zwischen Heimsystem und Wegpunkt und
 fangen feindliche Flotten im Transit ab — ohne die statische Garnison dauerhaft
 zu binden.
 
-**Lösung:**
-- FORTRESS: Patrouillrouten zwischen Frontsystemen einrichten, um Eindringlinge
-  abzufangen, bevor sie Systeme erreichen
-- BALANCED/ECONOMY: Intercept-Befehle für bekannte einfliegende Flotten, die
-  `recently_attacked` ausgelöst haben
-- Neue Funktion `_add_patrol_orders(state, fleet_orders)` — ruft die
-  Fleet-Patrol-Schnittstelle auf
+**Lösung:** Neue Funktion `_add_patrol_orders(state, patrol_orders)`:
+- Nur für FORTRESS, BALANCED, ECONOMY (RUSH/BOMBER sind offensiv ausgerichtet)
+- Frontier-Systeme mit ≥ garrison+4 Fighters und noch keiner laufenden Patrouille
+  senden 4 Fighter auf zyklischen Kurs
+- Wegpunkt: 40% des Weges zum nächsten bekannten Feind-System
+- Separates `patrol_orders`-Feld im AI-Ergebnis (kein Eingriff in `fleet_orders`)
+- main.gd erstellt daraus echte Patrol-Flotten (cyclic, `is_patrol=true`)
 
-**Erforderliche Änderungen:** `fleet_orders`-Format um `is_patrol`/`waypoint`
-erweitern; main.gd-Patrouillenschnittstelle für KI-Aufrufe zugänglich machen.
-
-**Effekt:** Frontier-Systeme werden passiver geschützt. Feindliche Angriffe
-werden dezimiert, bevor sie ankommen. Patrouillien binden weniger Kämpfer als
-statische Garnison.
+**Effekt:** Frontier-Systeme werden passiver geschützt. Feindliche Flotten werden
+im Transit abgefangen, bevor sie Systeme erreichen. Bindet weniger Kämpfer als
+statische Garnison-Erhöhung.
 
 ---
 
@@ -1497,4 +1494,10 @@ Verteidigungsgewinn.
   mitgeschickt statt 0
 - **I6** BOMBER: ein Frontier-System ohne Batterien (prod ≥ 3) wird auf
   BATTERY_BUILD gesetzt; RUSH + ECONOMY: bereits über H4 abgedeckt
-- **I1** (Patrouille/Intercept): offen — erfordert API-Änderungen in main.gd
+
+### 10.11 Changelog FUT-31 Phase 12 (2026-03-17)
+
+- **I1** Patrouille: neue Funktion `_add_patrol_orders`; FORTRESS/BALANCED/ECONOMY
+  senden 4 Fighter von Frontier-Systemen (Surplus > garrison+4) auf zyklischen Kurs
+  zum Wegpunkt 40% Richtung nächstes bekanntes Feind-System; separates
+  `patrol_orders`-Feld in AI-Ergebnis; main.gd erstellt Patrol-Flotten daraus

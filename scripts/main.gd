@@ -3495,6 +3495,26 @@ func _execute_ai_turn() -> void:
 		source.remove_bombers(bombers)
 		fleets_in_transit.append(fleet)
 
+	# Apply patrol orders (I1)
+	for patrol in decisions.get("patrol_orders", []):
+		var src: StarSystem = systems[patrol["source_id"]]
+		if src.owner_id != current_player:
+			continue
+		var pf: int = min(patrol["fighters"], src.fighter_count)
+		var pb: int = min(patrol.get("bombers", 0), src.bomber_count)
+		if pf + pb <= 0:
+			continue
+		var wp: Vector2 = patrol["waypoint"]
+		var dist: float = src.position.distance_to(wp)
+		var fleet := Fleet.new(current_player, pf, src.system_id, -1, current_turn, dist, pb)
+		fleet.is_patrol = true
+		fleet.waypoint = wp
+		fleet.outbound = true
+		fleet.cyclic = patrol.get("cyclic", true)
+		src.remove_fighters(pf)
+		src.remove_bombers(pb)
+		fleets_in_transit.append(fleet)
+
 	# Advance to next player
 	_advance_to_next_player()
 

@@ -13,9 +13,10 @@ extends RefCounted
 ##   buildup_warnings, buildup_mode, buildup_target_id, buildup_since,
 ##   contested_systems, cumulative_prod_damage, reconquest_targets,
 ##   own_dominance, dominant_enemy_id, rebel_systems, enemy_ring_systems
+## Result: patrol_orders added to execute_turn output (I1)
 
 
-## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "ai_state": {...}}
+## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "patrol_orders": [...], "ai_state": {...}}
 static func execute_turn(player_id: int, tactic: int,
 						 p_systems: Array, fleets: Array,
 						 p_system_memory: Dictionary,
@@ -51,6 +52,10 @@ static func execute_turn(player_id: int, tactic: int,
 	if not result.has("fleet_orders"):
 		result["fleet_orders"] = []
 	_add_rebel_reconquest_orders(state, result["fleet_orders"], 6)
+
+	# I1: patrol orders for frontier scouting (FORTRESS/BALANCED/ECONOMY)
+	result["patrol_orders"] = []
+	_add_patrol_orders(state, result["patrol_orders"])
 
 	# Add station-related orders (all tactics)
 	if not result.has("station_actions"):
@@ -510,6 +515,49 @@ static func _add_rebel_reconquest_orders(state: Dictionary, fleet_orders: Array,
 			var order: Dictionary = _build_fleet_order(best_src, rsid, 0.6, 0.0, garrison, ra)
 			if not order.is_empty():
 				fleet_orders.append(order)
+
+
+## I1: Place patrol fleets on frontier systems to detect enemy movements early.
+## Used by FORTRESS, BALANCED, ECONOMY tactics (not RUSH/BOMBER which are forward-offensive).
+## Sends 4 fighters to a waypoint 40% of the way toward the nearest known enemy system.
+static func _add_patrol_orders(state: Dictionary, patrol_orders: Array) -> void:
+	var tactic: int = state["tactic"]
+	if tactic == Player.AiTactic.RUSH or tactic == Player.AiTactic.BOMBER:
+		return
+	# Collect known enemy positions (not neutrals — they don't threaten)
+	var enemies: Array = []
+	for k in state["known_systems"]:
+		if k["owner_id"] >= 0 and k["owner_id"] != state["player_id"]:
+			enemies.append(k)
+	if enemies.is_empty():
+		return
+	var patrol_garrison: int = 6
+	for sys in state["owned_systems"]:
+		if sys.is_rebel:
+			continue
+		if not _is_frontier(sys, state):
+			continue
+		if sys.fighter_count <= patrol_garrison + 4:
+			continue
+		# Skip if already has a patrol fleet originating from this system
+		var has_patrol: bool = false
+		for fleet in state["my_fleets"]:
+			if fleet.is_patrol and fleet.source_system_id == sys.system_id:
+				has_patrol = true
+				break
+		if has_patrol:
+			continue
+		var nearest: Dictionary = _find_nearest(sys.position, enemies)
+		if nearest.is_empty():
+			continue
+		var waypoint: Vector2 = sys.position.lerp(nearest["position"], 0.4)
+		patrol_orders.append({
+			"source_id": sys.system_id,
+			"waypoint": waypoint,
+			"fighters": 4,
+			"bombers": 0,
+			"cyclic": true,
+		})
 
 
 static func _find_nearest(source_pos: Vector2, candidates: Array) -> Dictionary:
