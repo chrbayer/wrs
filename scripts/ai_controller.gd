@@ -1217,19 +1217,15 @@ static func _execute_early_expansion(state: Dictionary) -> Dictionary:
 		if sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 
-	# Rush needs minimal reserve in the early phase — no enemies to worry about yet
-	var tactic: int = state["tactic"]
-	var reserve: int = 2 if tactic == Player.AiTactic.RUSH else 4
-	var send_ratio: float = 0.8 if tactic == Player.AiTactic.RUSH else 0.6
-
+	# No enemies yet — all tactics expand aggressively with minimal reserve
 	var neutrals: Array = _get_known_neutrals(state)
 	for sys in state["owned_systems"]:
-		if sys.fighter_count <= reserve:
+		if sys.fighter_count <= 2:
 			continue
 		var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-		if target.is_empty() or not _neutral_is_attackable(sys, target, send_ratio, reserve):
+		if target.is_empty() or not _neutral_is_attackable(sys, target, 0.8, 2):
 			continue
-		var order: Dictionary = _build_fleet_order(sys, target["system_id"], send_ratio, 0.0, reserve)
+		var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.8, 0.0, 2)
 		if not order.is_empty():
 			fleet_orders.append(order)
 
