@@ -1440,6 +1440,8 @@ func _show_player_transition() -> void:
 	_set_button_highlighted(build_station_btn, false)
 	_fleet_blip_memory.clear()
 
+	var _single_human: bool = _count_human_players() == 1
+
 	# AI players: execute turn automatically (no transition screen)
 	if players[current_player].is_ai:
 		# Spectator mode: update display and wait before AI acts
@@ -1455,10 +1457,27 @@ func _show_player_transition() -> void:
 				await get_tree().create_timer(0.1).timeout
 			if game_ended or not game_started:
 				return
+		elif _single_human:
+			# Show non-blocking "Please wait..." while AI acts
+			transition_screen.visible = true
+			continue_button.visible = false
+			transition_label.text = "Please wait..."
+			await get_tree().process_frame
+			if game_ended or not game_started:
+				return
 		_execute_ai_turn()
+		if _single_human:
+			transition_screen.visible = false
+			continue_button.visible = true
 		return
 
-	# Human player: show transition screen
+	# Human player
+	if _single_human:
+		# Single human: skip transition screen entirely, go straight to their turn
+		_on_continue_pressed()
+		return
+
+	# Multiple humans: show transition screen
 	transition_screen.visible = true
 	transition_label.text = "Player %d's Turn\n\n%s\n\nClick Continue when ready" % [
 		current_player + 1,
@@ -3486,6 +3505,14 @@ func _is_all_ai() -> bool:
 		if not player.is_ai:
 			return false
 	return true
+
+
+func _count_human_players() -> int:
+	var count := 0
+	for player in players:
+		if not player.is_ai:
+			count += 1
+	return count
 
 
 func _execute_ai_turn() -> void:
