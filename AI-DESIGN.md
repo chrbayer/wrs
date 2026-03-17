@@ -3,7 +3,7 @@
 Dieses Dokument beschreibt die aktuelle Implementierung der KI-Spieler
 (`scripts/ai_controller.gd`) und dient als Grundlage für weitere Verbesserungen.
 
-Stand: FUT-30 + FUT-31 Phase 1–4 (2026-03-17)
+Stand: FUT-30 + FUT-31 Phase 1–5 (2026-03-17)
 
 ---
 
@@ -899,6 +899,11 @@ statt umkämpfte Frontsysteme.
 | B3 Multi-Front-Opportunismus | B | ✅ Implementiert | FUT-31 Phase 4 |
 | C1 Produktionsschaden-Tracking | C | ✅ Implementiert | FUT-31 Phase 5 |
 | C2 Risikoreiches-System-Meidung | C | ✅ Implementiert | FUT-31 Phase 5 |
+| D1 BOMBER koordinierter Angriff | D | ✅ Implementiert | FUT-31 Phase 6 |
+| D2 Defensive Garrison-Anpassung | D | ✅ Implementiert | FUT-31 Phase 6 |
+| D3 Rückeroberungspriorität | D | ✅ Implementiert | FUT-31 Phase 6 |
+| D4 Scouting-Deduplizierung | D | ✅ Implementiert | FUT-31 Phase 6 |
+| D5 FORTRESS Offensiv-Trigger | D | ✅ Implementiert | FUT-31 Phase 6 |
 
 ---
 
@@ -927,3 +932,87 @@ statt umkämpfte Frontsysteme.
   in `_find_best_expansion_target` Bonus bis +50% für stark beschädigte Systeme
 - **C2** `contested_systems`: Zähler für Besitzerwechsel zwischen FoW-Beobachtungen;
   in `_find_best_expansion_target` Malus bis −70% für umkämpfte Systeme
+
+---
+
+### Gruppe D — Taktische Lücken (implementiert in Phase 6)
+
+#### D1 — BOMBER: Koordinierter Angriff + Persistentes Ziel
+
+**Problem:** `_execute_bomber` ist der einzige offensive Taktikzweig ohne
+`_add_coordinated_attack`. Jedes eigene System entscheidet unabhängig, was zu
+zersplitterten Angriffen führt und Bomber-Batches verpuffen lässt.
+
+**Lösung:**
+- `_execute_bomber` erhält denselben Nemesis/Weakest-Targetingflow wie RUSH/ECONOMY
+- `_add_coordinated_attack` übernimmt die Hauptangriffskoordination
+- Per-System-Bomberangriffe bleiben als Fallback für Systeme außerhalb der
+  koordinierten Hauptangriffsgruppe
+- `attack_target_id` wird in `new_ai_state` persistiert
+
+#### D2 — Defensive Garrison-Anpassung
+
+**Problem:** Garrison-Schwellen sind statisch pro Taktik. `defensive_mode = true`
+oder Systeme in `recently_attacked` ändern nichts daran, wie viele Truppen die KI
+zu Hause lässt — sie schickt bei Bedrohung genau so viel weg wie im Normalfall.
+
+**Lösung:**
+- `_add_interior_forwarding`: bei `defensive_mode = true` Garnison +3; Systeme
+  in `recently_attacked` werden als Forwarding-Quelle übersprungen
+- FORTRESS-Angriffsschwelle: bei `defensive_mode` Threshold auf 3.5× erhöht
+
+#### D3 — Rückeroberungspriorität (`reconquest_targets`)
+
+**Problem:** Wenn ein eigenes System verloren geht, behandelt die KI es wie ein
+normales feindliches Ziel. Kein Rückeroberungsimpuls, keine erhöhte Priorität.
+
+**Lösung:**
+```
+ai_state["reconquest_targets"]: Dictionary { system_id: ttl_remaining (5 Runden) }
+```
+
+Quelle: Combat-Report mit `defender_id == player_id`, `winner_id != player_id`
+und `conquest_occurred == true`.
+
+**Effekt:**
+- In `_add_coordinated_attack`: Rückeroberungs-Systeme erhalten Score ×2.0
+  und `required_ratio -= 0.2` — die KI kämpft gezielt darum, verlorenes
+  Territorium zurückzugewinnen
+- TTL: 5 Runden
+
+#### D4 — Scouting-Deduplizierung
+
+**Problem:** `_add_scouting_orders` berücksichtigt keine in-transit Aufklärungsflotten.
+Wenn bereits ein Scout zu einem unbekannten System unterwegs ist, wird dasselbe
+System erneut als Ziel gewählt.
+
+**Lösung:**
+- In `_add_scouting_orders`: unbekannte Systeme, zu denen bereits eine eigene
+  Flotte unterwegs ist (`_has_fleet_targeting`), aus der Kandidatenliste ausschließen
+- Kein persistenter Zustand nötig — `my_fleets` enthält alle laufenden Flotten
+
+#### D5 — FORTRESS Offensiv-Trigger
+
+**Problem:** FORTRESS bleibt passiv, auch wenn die Verteidigung bereits gesichert ist
+(≥2 aktive Schildlinien). Die KI baut weiter Batterien, statt den Vorteil
+offensiv auszunutzen.
+
+**Lösung:**
+- In `_execute_fortress`: Angriffsschwelle von 2.5× auf 1.8× senken, sobald
+  der Spieler ≥2 eigene aktive Schildlinien besitzt
+- Produkionsmodus-Logik bleibt unverändert (BATTERY_BUILD weiterhin aktiv)
+
+---
+
+### 10.5 Changelog FUT-31 Phase 6 (2026-03-17)
+
+- **D1** BOMBER: `_add_coordinated_attack` + Nemesis/Weakest-Targeting integriert;
+  Per-System-Strikes bleiben als Fallback; `attack_target_id` persistiert
+- **D2** `_add_interior_forwarding`: bei `defensive_mode` Garrison +3; `recently_attacked`
+  Systeme werden als Forwarding-Quelle übersprungen; FORTRESS-Schwelle bei
+  `defensive_mode` auf 3.5× erhöht
+- **D3** `reconquest_targets`: TTL-Dict (5 Runden) aus `conquest_occurred`-Reports;
+  Score ×2.0 + `required_ratio −0.2` in `_add_coordinated_attack`
+- **D4** Scouting: `_has_fleet_targeting`-Check auf unbekannte Systeme verhindert
+  Doppel-Scouts
+- **D5** FORTRESS: Angriffsschwelle 2.5× → 1.8× wenn ≥2 eigene Schildlinien aktiv
