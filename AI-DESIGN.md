@@ -904,6 +904,27 @@ statt umkämpfte Frontsysteme.
 | D3 Rückeroberungspriorität | D | ✅ Implementiert | FUT-31 Phase 6 |
 | D4 Scouting-Deduplizierung | D | ✅ Implementiert | FUT-31 Phase 6 |
 | D5 FORTRESS Offensiv-Trigger | D | ✅ Implementiert | FUT-31 Phase 6 |
+| E1 FORTRESS Bedrohungsreaktion | E | 🔲 Backlog | — |
+| E2 RUSH Bedrohungsreaktion | E | 🔲 Backlog | — |
+| E3 FORTRESS koordinierter Angriff | E | 🔲 Backlog | — |
+| E4 BALANCED_MID koordinierter Angriff | E | 🔲 Backlog | — |
+| F1 Garrison-Anpassung bei Gefahr | F | 🔲 Backlog | — |
+| F2 Buildup-Fokus (keine Expansion) | F | 🔲 Backlog | — |
+| F3 ECONOMY Garrison im attack_mode | F | 🔲 Backlog | — |
+| F4 damaged_systems TTL verlängern | F | 🔲 Backlog | — |
+| F5 Scouting strategische Priorisierung | F | 🔲 Backlog | — |
+| G1 FORTRESS Bomber-Produktion | G | 🔲 Backlog | — |
+| G2 recently_attacked TTL verlängern | G | 🔲 Backlog | — |
+| G3 BOMBER Fallback-Scoring | G | 🔲 Backlog | — |
+| H1 Dominanzüberwachung | H | 🔲 Backlog | — |
+| H2 Dominante Feinde priorisieren | H | 🔲 Backlog | — |
+| H3 Rebel-Systeme zurückerobern | H | 🔲 Backlog | — |
+| H4 Batteriebau gegen Rebellion | H | 🔲 Backlog | — |
+| I1 Patrouille / Intercept | I | 🔲 Backlog | — |
+| I3 Ring-Bonus-Bewusstsein | I | 🔲 Backlog | — |
+| I4 Stationsbatterien ECONOMY/BALANCED | I | 🔲 Backlog | — |
+| I5 Bomber gegen Stationen | I | 🔲 Backlog | — |
+| I6 Batteriebau RUSH/ECONOMY/BOMBER | I | 🔲 Backlog | — |
 
 ---
 
@@ -1016,3 +1037,405 @@ offensiv auszunutzen.
 - **D4** Scouting: `_has_fleet_targeting`-Check auf unbekannte Systeme verhindert
   Doppel-Scouts
 - **D5** FORTRESS: Angriffsschwelle 2.5× → 1.8× wenn ≥2 eigene Schildlinien aktiv
+
+---
+
+### Gruppe E — Hohe Priorität (Taktische Lücken, Phase 7 Backlog)
+
+#### E1 — FORTRESS: Bedrohungsreaktion fehlt
+
+**Problem:** `_execute_fortress` ruft `_add_threat_response` nie auf. Koordinierte
+Angriffe auf Frontsysteme werden ignoriert — keine Verstärkung zieht nach. Die
+Festung steht, während ihre Grenzen ausgeblutet werden.
+
+**Lösung:**
+- `_add_threat_response(state, fleet_orders, 10)` nach dem Produktions-Block einfügen
+  (garrison=10 entspricht der defensiven Haltung von FORTRESS)
+
+**Effekt:** FORTRESS-Spieler ziehen Reserven aus dem Hinterland, wenn Frontsysteme
+unter Druck kommen. Verhindert Ausnutzung durch koordinierte Scheinangriffe.
+
+---
+
+#### E2 — RUSH: Bedrohungsreaktion fehlt
+
+**Problem:** `_execute_rush` hat keinerlei Bedrohungsreaktion. Gegen koordinierte
+Mehrfrontenangriffe ist RUSH komplett blind — solange keine `_rush_is_dominant`-
+Bedingung greift.
+
+**Lösung:**
+- Nach dem koordinierten Angriff-Block: wenn `recently_attacked.size() > 0`,
+  `_add_threat_response(state, fleet_orders, 2)` aufrufen (garrison=2 spiegelt
+  die aggressive Haltung von RUSH wider)
+
+**Effekt:** RUSH behält seine offensive Identität, entwickelt aber minimale Überlebens-
+reflexe bei simultanen Angriffen.
+
+---
+
+#### E3 — FORTRESS: Angriffe unkoordiniert
+
+**Problem:** Jedes Frontier-System von FORTRESS wählt unabhängig ein Angriffsziel
+(Zeilen 1024–1037). Kein `_add_coordinated_attack`-Aufruf. Kräfte splittern sich,
+Angriffe haben selten kritische Masse.
+
+**Lösung:**
+- `_add_coordinated_attack(state, fleet_orders, enemies, 10, 0.5, 1.5)` vor der
+  Per-System-Schleife einfügen; Per-System-Schleife als Fallback belassen
+  (analog BOMBER-Struktur)
+- `attack_target_id` in `new_ai_state` persistieren
+
+**Effekt:** FORTRESS-Angriffe konzentrieren sich auf ein Ziel pro Runde statt
+zersplittert zu feuern. `max_range_mult=1.5` hält Angriffe lokal zur Festung.
+
+---
+
+#### E4 — BALANCED_MID: Kein koordinierter Angriff
+
+**Problem:** `_execute_balanced_mid` expandiert intelligent (dank `_find_best_expansion_target`),
+greift Feinde aber nur per System an — ohne Koordination, ohne Zielgedächtnis.
+BALANCED_LATE hat diese Fähigkeit; BALANCED_MID fehlt der Übergang.
+
+**Lösung:**
+- Nach `_add_threat_response` in `_execute_balanced_mid`:
+  `_add_coordinated_attack(state, fleet_orders, enemies, 4, 0.5, 2.0)` einfügen
+- `attack_target_id` und `attack_target_age` in `new_ai_state` persistieren
+
+**Effekt:** Smoother Übergang zwischen Mid- und Late-Phase. BALANCED_MID kann
+Territorium konsolidieren und gleichzeitig koordiniert angreifen.
+
+---
+
+### Gruppe F — Mittlere Priorität (Verfeinerungen, Phase 7 Backlog)
+
+#### F1 — Garrison-Anpassung bei konkreter Gefahr
+
+**Problem:** Garrison-Schwellen sind statisch pro Taktik. Ein System in `recently_attacked`
+schickt genauso viele Kämpfer weg wie im Normalfall — gleich nach einem überstandenen
+Angriff. Folge-Eroberungen sind damit trivial.
+
+**Lösung:**
+- In `_build_fleet_order`: wenn `source.system_id` in `recently_attacked` ist,
+  `min_garrison` um 4 erhöhen (entspricht ~einer Produktionsrunde Puffer)
+
+**Effekt:** Kürzlich angegriffene Systeme halten einen Sicherheitspuffer zurück.
+Reduktion von Folgeangriff-Eroberungen.
+
+---
+
+#### F2 — Buildup-Fokus: Keine Expansion im Aufbaumodus
+
+**Problem:** `buildup_mode = true` signalisiert, dass die KI kurz vor einem Großangriff
+steht. Trotzdem expandiert sie weiterhin zu Neutralen und streut ihre Kräfte.
+
+**Lösung:**
+- In `_execute_economy` und `_execute_bomber`: Neutral-Expansion überspringen,
+  wenn `buildup_mode == true` und bereits ≥60% der benötigten Kraft vorhanden
+  (entspricht dem internen 70%-Schwellwert von `_add_coordinated_attack`)
+
+**Effekt:** Die KI konzentriert Kräfte für den entscheidenden Schlag, statt sich
+in alle Richtungen zu verzetteln.
+
+---
+
+#### F3 — ECONOMY Garrison im `attack_mode` senken
+
+**Problem:** ECONOMY ruft `_add_coordinated_attack` mit `garrison=6` auf, auch im
+`attack_mode`. RUSH verwendet garrison=2. Im Angriffsmodus sollte ECONOMY aggressiver
+streifen.
+
+**Lösung:**
+- Im `attack_mode`-Zweig von `_execute_economy`: garrison=4 statt 6 für
+  `_add_coordinated_attack`-Aufruf
+
+**Effekt:** ECONOMY-Angriffe schicken 20–30% mehr Kämpfer pro System. Stärkere
+Angriffswellen bei gleichem Risiko.
+
+---
+
+#### F4 — `damaged_systems` TTL auf 4 Runden verlängern
+
+**Problem:** `damaged_systems` TTL = 3 Runden. Bei bomber-lastigen Taktiken
+(BALANCED_LATE, BOMBER) arbeiten Bomber auf 2-Runden-Zyklen. Ein Schaden in
+Runde 1 verfällt in Runde 4 — bevor das zweite Bomber-Batch in Runde 3 landet.
+
+**Lösung:**
+- TTL-Initialisierung für `damaged_systems` von 3 auf 4 erhöhen
+  (in `_compute_combat_derived_state`, Zeile ~313)
+
+**Effekt:** Bomber-Follow-up-Angriffe bleiben koordiniert über mehrere Produktionszyklen.
+
+---
+
+#### F5 — Scouting: Strategische Priorisierung
+
+**Problem:** `_add_scouting_orders` schickt Scouts zum nächsten unbekannten System,
+ohne strategischen Wert zu bewerten. Scouts gehen in Sackgassen statt zu
+Schlüsselverbindungen.
+
+**Lösung:**
+- Unbekannte Systeme nach Nähe zu bekannten Feind-Systemen gewichten:
+  `score = 1.0 / (dist_to_unknown + 1) + enemy_proximity_bonus`
+- Systeme nahe bekannter Feindgrenzen erhalten höheres Gewicht
+
+**Effekt:** Frühzeitigere Aufklärung feindlicher Kerngebiete. Schnellere strategische
+Reaktion auf Bedrohungen aus unbekannten Richtungen.
+
+---
+
+### Gruppe G — Geringe Priorität (Nischenoptimierungen, Phase 7 Backlog)
+
+#### G1 — FORTRESS: Bomber-Produktion im späten Spiel
+
+**Problem:** FORTRESS ist hart kodiert auf BATTERY_BUILD und UPGRADE. Auch wenn
+≥2 Schildlinien aktiv sind und die Verteidigung gesichert ist, baut FORTRESS keine
+Bomber. Offensive Übergänge sind nicht möglich.
+
+**Lösung:**
+- In `_execute_fortress`: wenn `own_shield_count >= 2` und `total_bombers < total_fighters / 4`,
+  ein Nicht-Frontier-System auf BOMBERS schalten
+
+**Effekt:** FORTRESS gewinnt einen Spätspiel-Übergang zu offensiver Stärke.
+Verhindert Stagnation in vollständig befestigten Positionen.
+
+---
+
+#### G2 — `recently_attacked` TTL auf 3 Runden verlängern
+
+**Problem:** TTL = 2 Runden. Wenn Bedrohungsreaktion eine Runde braucht, um
+Verstärkung heranzuführen, ist das System in `recently_attacked` bereits vergessen,
+bevor die Hilfe ankommt.
+
+**Lösung:**
+- TTL-Initialisierung von 2 auf 3 erhöhen (in `_compute_combat_derived_state`)
+
+**Effekt:** Bedrohungsgedächtnis hält länger durch. Systeme an der Grenze werden
+zuverlässiger verstärkt.
+
+---
+
+#### G3 — BOMBER Fallback-Scoring konsistent mit koordiniertem Angriff
+
+**Problem:** Der Fallback-Loop in `_execute_bomber` (Zeilen 1252–1270) bewertet
+Ziele nach `production_rate × 100 / distance`. `_add_coordinated_attack` verwendet
+`production_rate / strength`. Diese Inkonsistenz führt zu widersprüchlichen
+Zielentscheidungen.
+
+**Lösung:**
+- Im Fallback-Loop: Score auf `target.production_rate / _estimate_strength(target)`
+  umstellen (ohne Distanzfaktor, da bereits nach Distanz sortiert)
+
+**Effekt:** Einheitliches Bewertungsschema für alle BOMBER-Angriffspfade.
+
+---
+
+### Gruppe H — Rebellion (komplett fehlend, Phase 8 Backlog)
+
+Die Rebellionsmechanik (`is_rebel`, Dominanzfaktor, Desertion) wird von der KI
+vollständig ignoriert. Kein Dominanzcheck, keine Rebellionsvorsorge, keine
+Reaktion auf eigene Rebel-Systeme.
+
+**Verfügbare Spielmechanik:**
+- `StarSystem.is_rebel: bool` — System ist aufständisch
+- `ShipTypes.REBELLION_DOMINANCE_FACTOR = 1.3` — Schwellwert für Aufstandsrisiko
+- Dominanzberechnung: `sys_count × 4.0 + combat × 0.1 + prod × 0.5` normiert auf
+  Durchschnitt aller aktiven Spieler
+- Batteriebau reduziert Aufstandswahrscheinlichkeit proportional
+
+---
+
+#### H1 — Dominanzüberwachung
+
+**Problem:** Die KI weiß nicht, ob sie dominant ist und Aufstände riskiert. Ein
+KI-Spieler der kurz vor dem Sieg steht, kann durch Rebellionen massiv geschwächt
+werden, ohne dass die KI darauf reagiert.
+
+**Lösung:**
+- In `_build_state`: eigene Dominanz berechnen (gleiche Formel wie `_get_player_dominance`
+  in main.gd, aus bekannten Systemdaten approximiert)
+- `state["own_dominance"]` eintragen (float; -1.0 wenn nicht bestimmbar)
+- In `_execute_*`: bei `own_dominance >= 1.25` (nahe Schwellwert):
+  - Expansion verlangsamen (garrison +2 bei allen Flottenbefehlen)
+  - Priorität auf Batteriebau erhöhen (→ H4)
+
+**Erforderliche neue State-Felder:** `own_dominance: float`
+
+**Effekt:** Die KI vermeidet es, durch übermäßige Expansion in den Aufstandsbereich
+zu rutschen. Mehr Kontrolle, weniger Verluste durch Desertion.
+
+---
+
+#### H2 — Dominante Feinde priorisieren
+
+**Problem:** Wenn ein Feind Dominanzfaktor ≥ 1.3 überschreitet, riskiert er selbst
+Aufstände. Die KI sollte diesen Spieler aktiv unter Druck halten — Angriffe
+beschleunigen Desertionen und schwächen ihn.
+
+**Lösung:**
+- In `_build_state`: für alle bekannten Spieler Dominanz schätzen
+  (aus `known_systems` mit `owner_id != player_id`)
+- Dominant-Spieler als neue Nemesis-Kandidaten eintragen
+- In `_add_coordinated_attack`: Systeme dominanter Spieler erhalten Score-Bonus ×1.3
+
+**Erforderliche neue State-Felder:** `dominant_enemy_id: int` (oder in `nemesis_id` integrieren)
+
+**Effekt:** Die KI nutzt die Rebellionsmechanik strategisch als Waffe gegen
+überproportional starke Gegner.
+
+---
+
+#### H3 — Rebel-Systeme zurückerobern
+
+**Problem:** Wenn eigene Systeme aufständisch werden (`is_rebel == true`), behandelt
+die KI diese wie normale feindliche Systeme mit normaler Priorität. Rebel-Systeme
+erzeugen kein `conquest_occurred`-Combat-Report, fallen daher auch nicht in
+`reconquest_targets` (D3). Die -2 Produktionsstrafe bei Rückeroberung wird ignoriert.
+
+**Lösung:**
+- In `_build_state`: eigene Systeme mit `is_rebel == true` direkt in
+  `state["rebel_systems"]` (Array von `system_id`) eintragen
+- In `_add_coordinated_attack`: Rebel-Systeme erhalten Score ×1.8 (leicht unter
+  reconquest_targets ×2.0, da die KI selbst der Angreifer ohne Verteidiger-Bonus ist)
+- In `_execute_*`: Rebel-Systeme in `known_enemies`-äquivalenter Liste für Angriffsziele
+
+**Erforderliche neue State-Felder:** `rebel_systems: Array[int]`
+
+**Effekt:** Aufstände werden schnell niedergeschlagen. Die KI verhindert, dass
+Rebel-Ketten (aufständisches System → weiteres Desertieren benachbarter Systeme)
+eskalieren.
+
+---
+
+#### H4 — Batteriebau gegen Rebellion
+
+**Problem:** Batterien reduzieren die Aufstandswahrscheinlichkeit (`1 - battery_reduction`
+in `_process_rebellions`). Die KI baut Batterien nur für Schildlinien (BALANCED_MID/FORTRESS),
+nie präventiv gegen Rebellion.
+
+**Lösung:**
+- In `_execute_economy` und `_execute_rush` (Taktiken mit hohem Dominanzrisiko):
+  wenn `own_dominance >= 1.2` und ein System keine Batterien hat, BATTERY_BUILD
+  aktivieren (max. ein System pro Runde, Priorität nach Rebellionswahrscheinlichkeit:
+  große Systeme zuerst, da `size_factor` in `_process_rebellions`)
+
+**Effekt:** Die KI baut passiv Batterien in großen Systemen auf, bevor Aufstände
+ausbrechen. Reduktion von Desertionsverlusten in der kritischen Expansionsphase.
+
+---
+
+### Gruppe I — Fehlende Mechanikenintegration (Phase 8 Backlog)
+
+Folgende Spielmechaniken existieren vollständig im Spiel, werden von der KI aber
+gar nicht oder nur rudimentär genutzt.
+
+---
+
+#### I1 — Patrouille / Intercept (komplett fehlend)
+
+**Problem:** Die KI setzt nie Patrouillerouten (`Fleet.is_patrol`) und startet
+keine Abfangmanöver. Patrouillien kreisen zwischen Heimsystem und Wegpunkt und
+fangen feindliche Flotten im Transit ab — ohne die statische Garnison dauerhaft
+zu binden.
+
+**Lösung:**
+- FORTRESS: Patrouillrouten zwischen Frontsystemen einrichten, um Eindringlinge
+  abzufangen, bevor sie Systeme erreichen
+- BALANCED/ECONOMY: Intercept-Befehle für bekannte einfliegende Flotten, die
+  `recently_attacked` ausgelöst haben
+- Neue Funktion `_add_patrol_orders(state, fleet_orders)` — ruft die
+  Fleet-Patrol-Schnittstelle auf
+
+**Erforderliche Änderungen:** `fleet_orders`-Format um `is_patrol`/`waypoint`
+erweitern; main.gd-Patrouillenschnittstelle für KI-Aufrufe zugänglich machen.
+
+**Effekt:** Frontier-Systeme werden passiver geschützt. Feindliche Angriffe
+werden dezimiert, bevor sie ankommen. Patrouillien binden weniger Kämpfer als
+statische Garnison.
+
+---
+
+#### I2 — Daueraufträge / Standing Orders (nicht sinnvoll für KI)
+
+**Bewertung:** Kein Mehrwert. Daueraufträge sind für menschliche Spieler gedacht,
+die ihre Konfiguration zwischen Zügen erhalten wollen. Die KI berechnet
+`_add_interior_forwarding` ohnehin jede Runde neu — mit vollem Situationsbewusstsein.
+Daueraufträge wären statischer, störungsanfälliger (Systemverlust) und würden mit
+dem bestehenden Forwarding-Code kollidieren. **Kein Handlungsbedarf.**
+
+---
+
+#### I3 — Ring-Bonus-Bewusstsein (fehlend)
+
+**Problem:** Die KI baut Schildlinien (FORTRESS, BALANCED_MID), versucht aber
+nie, **geschlossene Ringe** zu formen. Geschlossene Ringe gewähren:
+- Innenliegende Systeme: +25% Kampfbonus (`SHIELD_RING_BONUS_INNER`)
+- Ring-Systeme selbst: +12% (`SHIELD_RING_BONUS_RING`)
+
+Die KI wertet diesen Bonus weder beim Angriff (Feindring meiden) noch beim
+eigenen Aufbau (Ring anstreben) aus.
+
+**Lösung:**
+- In `_find_fortress_shield_partner`: bevorzuge Paare, die einen Ring schließen
+  würden (3. Schildlinie als Ring-Abschluss prüfen)
+- In `_find_best_expansion_target` und `_add_coordinated_attack`: Systeme die
+  Teil eines aktiven Feindrings sind erhalten Malus (schwerer zu halten)
+- In `_execute_fortress`: Batteriebau priorisiert Systeme, die einen Ring
+  vervollständigen würden
+
+**Erforderliche neue State-Felder:** `enemy_ring_systems: Array[int]` aus
+bekannten Schildlinien berechnet; `own_ring_potential: Array[int]`
+
+**Effekt:** FORTRESS-Spieler bilden strategisch stärkere Ringverteidigungen.
+Angreifer meiden teure Ringangriffe.
+
+---
+
+#### I4 — Stationsbatterien bei ECONOMY/BALANCED (teilweise fehlend)
+
+**Problem:** Nur FORTRESS baut Batterien auf eigene operative Stationen (Schritt 5
+in `_add_station_orders`). ECONOMY und BALANCED bauen Stationen, bewaffnen sie
+aber nie. Unbewaffnete Stationen sind leicht zu zerstören und bieten keine
+Schildliniengrundlage.
+
+**Lösung:**
+- `_add_station_orders` Schritt 5 auf alle Taktiken ausweiten (statt nur FORTRESS)
+- Priorität: operative Stationen nahe Feindgrenzen zuerst bewaffnen
+
+**Effekt:** KI-Stationen sind robuster und können Schildlinien aktivieren.
+Minimaler Implementierungsaufwand.
+
+---
+
+#### I5 — Bomber gegen Stationen (fehlend)
+
+**Problem:** Bei Stationsangriffen schickt die KI immer `"bombers": 0`
+(Zeile ~1580 in `_add_station_orders`). Der BOMBER-Taktikzweig nutzt seine
+Bomber nie gezielt gegen feindliche Stationen, obwohl Bomber dort besonders
+wirksam sind (Bomber ignorieren Stationsverteidigung effizienter).
+
+**Lösung:**
+- In `_add_station_orders` Schritt 3 (Feindstationsangriff): für BOMBER-Taktik
+  `"bombers": min(sys.bomber_count, needed_bombers)` mitschicken
+- Kraftberechnung für Stationsangriff um Bomberstärke erweitern
+
+**Effekt:** BOMBER-Taktik nutzt ihre Spezialstärke auch gegen Stationen.
+
+---
+
+#### I6 — Batteriebau bei RUSH/ECONOMY/BOMBER (fehlend)
+
+**Problem:** RUSH, ECONOMY und BOMBER bauen nie Batterien — weder für Schildlinien
+noch defensiv. Diese Taktiken sind damit komplett blind gegenüber Schildlinien-
+vorteilen und bieten Gegnern risikofreie Durchmarschkorridore.
+
+**Lösung:**
+- ECONOMY (`attack_mode = false`): ein Frontier-System pro Runde auf BATTERY_BUILD,
+  wenn `battery_count < 1` (Minimalschutz)
+- RUSH: kein Batteriebau im Normalfall; aber bei `recently_attacked.size() > 1`
+  (Mehrfrontangriff) ein System auf BATTERY_BUILD als Notmaßnahme
+- BOMBER: analog ECONOMY, da Bomber von eigenen Schildlinien profitieren
+  (Verteidiger-Bonus schützt die Basis)
+
+**Effekt:** Diese Taktiken sind nicht mehr komplett schutzlos gegen
+Schildlinienangriffe. Minimaler Produktionsverlust für signifikanten
+Verteidigungsgewinn.
