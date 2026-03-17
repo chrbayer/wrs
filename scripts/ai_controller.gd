@@ -325,8 +325,9 @@ static func _compute_combat_derived_state(player_id: int,
 				active_aggressors.append(att_id)
 
 			# A3: record our own systems that were attacked — keep them in threat memory
+			# G2: TTL=3 (was 2) so memory outlasts multi-round reinforcement travel time
 			if sid >= 0:
-				recently_attacked[sid] = 2
+				recently_attacked[sid] = 3
 
 	# Keep only the last 5 attack outcomes
 	while history.size() > 5:
@@ -1008,6 +1009,18 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			elif sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 
+	# G1: when fully fortified (≥2 own shield lines), allow one interior system to build bombers
+	var g1_shield_count: int = 0
+	for line in state["shield_lines"]:
+		if line["owner_id"] == state["player_id"]:
+			g1_shield_count += 1
+	if g1_shield_count >= 2 and _total_bombers(state) * 4 < _total_fighters(state):
+		for sys in state["owned_systems"]:
+			if not _is_frontier(sys, state) and sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
+				if sys.production_mode != StarSystem.ProductionMode.BOMBERS:
+					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BOMBERS})
+				break  # One system at a time
+
 	# Include shield_partner in production_changes if found
 	if shield_partner.has("source"):
 		production_changes.append({"system_id": shield_partner["source"], "shield_partner": shield_partner["target"]})
@@ -1282,16 +1295,15 @@ static func _execute_bomber(state: Dictionary) -> Dictionary:
 			state["new_ai_state"]["attack_target_age"] = 0
 
 	# Fallback: per-system bomber strikes for systems not assigned to coordinated attack
+	# G3: score by production/strength (consistent with _add_coordinated_attack scoring)
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 6 and sys.bomber_count <= 0:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
-		var src_pos: Vector2 = sys.position
 		enemies.sort_custom(func(a, b):
-			var da: float = max(1.0, src_pos.distance_to(a["position"]))
-			var db: float = max(1.0, src_pos.distance_to(b["position"]))
-			return a.get("production_rate", 1) * 100.0 / da > b.get("production_rate", 1) * 100.0 / db)
+			return a.get("production_rate", 1) / maxf(1.0, _estimate_strength(a)) \
+				 > b.get("production_rate", 1) / maxf(1.0, _estimate_strength(b)))
 		for target in enemies:
 			if _has_fleet_targeting(state, target["system_id"]):
 				continue

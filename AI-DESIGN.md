@@ -913,9 +913,9 @@ statt umkämpfte Frontsysteme.
 | F3 ECONOMY Garrison im attack_mode | F | ✅ Implementiert | FUT-31 Phase 8 |
 | F4 damaged_systems TTL verlängern | F | ✅ Implementiert | FUT-31 Phase 8 |
 | F5 Scouting strategische Priorisierung | F | ✅ Implementiert | FUT-31 Phase 8 |
-| G1 FORTRESS Bomber-Produktion | G | 🔲 Backlog | — |
-| G2 recently_attacked TTL verlängern | G | 🔲 Backlog | — |
-| G3 BOMBER Fallback-Scoring | G | 🔲 Backlog | — |
+| G1 FORTRESS Bomber-Produktion | G | ✅ Implementiert | FUT-31 Phase 9 |
+| G2 recently_attacked TTL verlängern | G | ✅ Implementiert | FUT-31 Phase 9 |
+| G3 BOMBER Fallback-Scoring | G | ✅ Implementiert | FUT-31 Phase 9 |
 | H1 Dominanzüberwachung | H | 🔲 Backlog | — |
 | H2 Dominante Feinde priorisieren | H | 🔲 Backlog | — |
 | H3 Rebel-Systeme zurückerobern | H | 🔲 Backlog | — |
@@ -1464,3 +1464,12 @@ Verteidigungsgewinn.
 - **F4** `damaged_systems` TTL: 3 → 4 Runden (überlebt zweiten Bomber-Batch-Zyklus)
 - **F5** `_add_scouting_orders`: Score = `1/(dist+1) + 0.5/(enemy_dist+1)` je Feind;
   unbekannte Systeme nahe Feindgrenzen werden bevorzugt erkundet
+
+### 10.8 Changelog FUT-31 Phase 9 (2026-03-17)
+
+- **G1** FORTRESS: wenn ≥2 eigene Schildlinien aktiv und Bomber < Fighter/4,
+  schaltet ein vollständig upgegradetes Nicht-Frontier-System auf BOMBERS
+- **G2** `recently_attacked` TTL: 2 → 3 Runden (Verstärkung erreicht das System
+  bevor die Bedrohungserinnerung verfällt)
+- **G3** BOMBER Fallback-Scoring: `production_rate / strength` statt
+  `production_rate × 100 / distance` — konsistent mit `_add_coordinated_attack`
