@@ -46,6 +46,11 @@ static func execute_turn(player_id: int, tactic: int,
 	# Diplomatic restraint: under simultaneous attack from 2+ players → defensive mode
 	elif state.get("defensive_mode", false) and tactic != Player.AiTactic.FORTRESS:
 		result = _execute_fortress(state)
+	# H5: rebellion consolidation — dominance at threshold or rebellions occurring.
+	# Fortress is always well-fortified and attacks from strength — no H5 override.
+	# Rush and Economy get tactic-appropriate variants (lighter garrison/battery caps).
+	elif state.get("consolidation_mode", false) and tactic != Player.AiTactic.FORTRESS:
+		result = _execute_consolidation(state)
 	elif tactic == Player.AiTactic.RUSH:
 		result = _execute_rush(state)
 	elif tactic == Player.AiTactic.FORTRESS:
@@ -274,6 +279,23 @@ static func _build_state(player_id: int, tactic: int,
 		if sys.is_rebel:
 			rebel_systems.append(sys.system_id)
 
+	# H5: rebellion pressure — accumulates when rebellions occur this turn,
+	# decays when dominance is safely below the rebellion threshold.
+	var _had_rebellion_this_turn: bool = false
+	for _cr in p_combat_reports:
+		if _cr.get("is_rebellion", false):
+			_had_rebellion_this_turn = true
+			break
+	var rebellion_pressure: int = p_ai_state.get("rebellion_pressure", 0)
+	if _had_rebellion_this_turn:
+		rebellion_pressure = mini(rebellion_pressure + 2, 10)
+	elif own_dominance < ShipTypes.REBELLION_DOMINANCE_FACTOR * 0.85:
+		rebellion_pressure = maxi(0, rebellion_pressure - 1)
+	var consolidation_mode: bool = (
+		own_dominance >= ShipTypes.REBELLION_DOMINANCE_FACTOR or rebellion_pressure >= 3
+	)
+	new_ai_state["rebellion_pressure"] = rebellion_pressure
+
 	# I3: identify enemy systems that are part of a ring (connected to ≥2 enemy shield lines)
 	var enemy_ring_systems: Dictionary = {}
 	var enemy_line_count: Dictionary = {}
@@ -320,6 +342,8 @@ static func _build_state(player_id: int, tactic: int,
 		"contested_systems": contested_systems,
 		"cumulative_prod_damage": cds["cumulative_prod_damage"],
 		"reconquest_targets": cds["reconquest_targets"],
+		"consolidation_mode": consolidation_mode,
+		"rebellion_pressure": rebellion_pressure,
 		"current_turn": p_current_turn,
 		"new_ai_state": new_ai_state,
 	}
@@ -789,8 +813,8 @@ static func _neutral_is_attackable(sys: StarSystem, target: Dictionary, fraction
 
 ## Forward surplus troops from interior (non-frontier) systems to frontier systems.
 ## D2: in defensive_mode garrison is raised by 3; recently_attacked systems are skipped as source.
-static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, garrison: int = 6) -> void:
-	var eff_garrison: int = garrison + (3 if state.get("defensive_mode", false) else 0)
+static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, garrison: int = 6, prod_scale: bool = false) -> void:
+	var def_bonus: int = 3 if state.get("defensive_mode", false) else 0
 	var recently_atk: Dictionary = state.get("recently_attacked", {})
 	var frontier: Array = []
 	for s in state["owned_systems"]:
@@ -803,6 +827,7 @@ static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, gar
 			continue
 		if recently_atk.has(sys.system_id):
 			continue  # D2: don't strip troops from systems that were recently hit
+		var eff_garrison: int = garrison + def_bonus + (sys.production_rate if prod_scale else 0)
 		if sys.fighter_count <= eff_garrison + 2:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
@@ -866,7 +891,7 @@ static func _rush_is_dominant(state: Dictionary) -> bool:
 ## threat ratio. Each threatened system gets one reinforcement from the nearest interior system.
 ## FoW delta: depleted enemy systems count as partial threat (fleet may be en route).
 ## A3: recently attacked systems always appear as threatened (minimum ratio 1.5).
-static func _add_threat_response(state: Dictionary, fleet_orders: Array, garrison: int) -> void:
+static func _add_threat_response(state: Dictionary, fleet_orders: Array, garrison: int, prod_scale: bool = false) -> void:
 	var depleted: Dictionary = state.get("depleted_systems", {})
 	var recently_attacked: Dictionary = state.get("recently_attacked", {})
 	var buildup_w: Dictionary = state.get("buildup_warnings", {})
@@ -906,11 +931,12 @@ static func _add_threat_response(state: Dictionary, fleet_orders: Array, garriso
 				continue
 			if _is_frontier(sys, state):
 				continue
-			if sys.fighter_count <= garrison + 2:
+			var src_garrison: int = garrison + (sys.production_rate if prod_scale else 0)
+			if sys.fighter_count <= src_garrison + 2:
 				continue
 			if _has_fleet_targeting_from(state, sys.system_id):
 				continue
-			var order: Dictionary = _build_fleet_order(sys, target_id, 0.6, 0.0, garrison)
+			var order: Dictionary = _build_fleet_order(sys, target_id, 0.6, 0.0, src_garrison)
 			if not order.is_empty():
 				fleet_orders.append(order)
 				break
@@ -1205,6 +1231,70 @@ static func _execute_early_expansion(state: Dictionary) -> Dictionary:
 
 
 # ── Tactic implementations ───────────────────────────────────────
+
+## H5: Consolidation mode — triggered when dominance ≥ rebellion threshold or
+## rebellion_pressure ≥ 3.  Fortress is excluded (always well-built).
+## Behaviour is tactic-specific:
+##   Balanced — full consolidation: battery cap 5, garrison 12, attack only at 3:1
+##   Economy  — secure valuable stars: battery cap 4 on high-prod systems, garrison 8, attack at 2:1
+##   Rush     — light consolidation: battery cap 2 on large systems only, garrison 4, attack at 1.5:1
+static func _execute_consolidation(state: Dictionary) -> Dictionary:
+	var production_changes: Array = []
+	var fleet_orders: Array = []
+	var tactic: int = state["tactic"]
+
+	# Tactic-specific parameters
+	var garrison: int
+	var battery_cap: int
+	var attack_threshold: float
+	var min_prod_for_battery: int  # minimum production_rate to warrant a battery
+	if tactic == Player.AiTactic.RUSH:
+		garrison = 4
+		battery_cap = 2
+		attack_threshold = 1.5
+		min_prod_for_battery = 3  # only large systems
+	elif tactic == Player.AiTactic.ECONOMY:
+		garrison = 8
+		battery_cap = 4
+		attack_threshold = 2.0
+		min_prod_for_battery = 3  # Economy's valuable high-production stars
+	else:  # BALANCED (and any other tactic)
+		garrison = 12
+		battery_cap = 5
+		attack_threshold = 3.0
+		min_prod_for_battery = 2
+
+	for sys in state["owned_systems"]:
+		if sys.is_rebel:
+			continue
+		if sys.battery_count < battery_cap and sys.production_rate >= min_prod_for_battery:
+			if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+		elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE:
+			if sys.production_mode != StarSystem.ProductionMode.UPGRADE:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
+		elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
+			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
+
+	_add_threat_response(state, fleet_orders, garrison, true)
+
+	var enemies: Array = _get_known_enemies(state)
+	var ra: Dictionary = state.get("recently_attacked", {})
+	for sys in state["owned_systems"]:
+		var sys_garrison: int = garrison + sys.production_rate
+		if sys.fighter_count <= sys_garrison:
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
+		if not target.is_empty() and _can_overpower(sys.fighter_count - sys_garrison, target, attack_threshold):
+			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, sys_garrison, ra)
+			if not order.is_empty():
+				fleet_orders.append(order)
+
+	_add_interior_forwarding(state, fleet_orders, garrison, true)
+	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
+
 
 static func _execute_rush(state: Dictionary) -> Dictionary:
 	# Once dominant, switch to balanced play to consolidate
@@ -1714,7 +1804,7 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 
 	for sys in state["owned_systems"]:
 		var is_front: bool = _is_frontier(sys, state)
-		if is_front and sys.battery_count < 2:
+		if is_front and sys.battery_count < 3:
 			if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
 		elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE:
@@ -1726,33 +1816,33 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	var neutrals: Array = _get_known_neutrals(state)
 	var enemies: Array = _get_known_enemies(state)
 
-	_add_threat_response(state, fleet_orders, 4)
+	_add_threat_response(state, fleet_orders, 6)
 
 	# E4: coordinated attack — target memory shared with BALANCED_LATE phase
 	if enemies.size() > 0:
-		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, 4, 0.5, 2.0)
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, 6, 0.5, 2.5)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
 
 	for sys in state["owned_systems"]:
-		if sys.fighter_count <= 4:
+		if sys.fighter_count <= 6:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
 		# Priority expansion to high-value neutrals
 		if neutrals.size() > 0:
 			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 4):
-				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
+			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 6):
+				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 6)
 				if not order.is_empty():
 					fleet_orders.append(order)
 					continue
 		# Fallback: per-system enemy attacks for systems outside the coordinated group
-		if enemies.size() > 0 and sys.fighter_count > 8:
+		if enemies.size() > 0 and sys.fighter_count > 10:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
-			if not target.is_empty() and _can_overpower(sys.fighter_count - 8, target, 1.2):
-				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, 8)
+			if not target.is_empty() and _can_overpower(sys.fighter_count - 6, target, 1.5):
+				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, 6)
 				if not order.is_empty():
 					fleet_orders.append(order)
 
