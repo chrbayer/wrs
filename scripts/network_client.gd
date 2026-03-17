@@ -128,6 +128,18 @@ func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
 	_send({"type": "send_fleet", "source": source, "target": target, "fighters": fighters, "bombers": bombers})
 
 
+func send_activate_shield(system_a: int, system_b: int) -> void:
+	_send({"type": "activate_shield", "system_a": system_a, "system_b": system_b})
+
+
+func send_build_station(position: Vector2) -> void:
+	_send({"type": "build_station", "x": position.x, "y": position.y})
+
+
+func send_build_station_battery(station_id: int) -> void:
+	_send({"type": "build_station_battery", "station_id": station_id})
+
+
 func send_end_turn() -> void:
 	_send({"type": "end_turn"})
 

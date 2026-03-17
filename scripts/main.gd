@@ -498,7 +498,7 @@ func _setup_ui_connections() -> void:
 
 	# Station UI connections
 	build_station_btn.pressed.connect(func(): StationController.on_build_station_pressed(self))
-	station_battery_btn.pressed.connect(func(): StationController.on_station_battery_pressed(self))
+	station_battery_btn.pressed.connect(_on_station_battery_pressed)
 	station_shield_btn.pressed.connect(func(): StationController.on_station_shield_pressed(self))
 	station_close_btn.pressed.connect(func(): StationController.on_station_close_pressed(self))
 
@@ -1897,6 +1897,8 @@ func _try_activate_shield(source: StarSystem, target: StarSystem) -> void:
 		return
 
 	# All checks passed - activate
+	if _network_backend != null:
+		_network_backend.activate_shield(source.system_id, target.system_id)
 	source.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
 	source.shield_activate_partner_id = target.system_id
 	target.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
@@ -5223,6 +5225,8 @@ func _is_valid_station_placement(pos: Vector2) -> bool:
 
 func _place_station(pos: Vector2) -> void:
 	StationController.place_station(self, pos)
+	if _network_backend != null:
+		_network_backend.build_station(pos)
 
 func _place_station_for_player(pos: Vector2, player_id: int) -> void:
 	StationController.place_station_for_player(self, pos, player_id)
@@ -5252,7 +5256,11 @@ func _show_station_action_panel(station_idx: int) -> void:
 	StationController.show_station_action_panel(self, station_idx)
 
 func _on_station_battery_pressed() -> void:
+	if selected_station_idx < 0:
+		return
 	StationController.on_station_battery_pressed(self)
+	if _network_backend != null:
+		_network_backend.build_station_battery(stations[selected_station_idx]["id"])
 
 func _on_station_shield_pressed() -> void:
 	StationController.on_station_shield_pressed(self)

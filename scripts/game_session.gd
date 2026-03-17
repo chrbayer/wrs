@@ -743,6 +743,25 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 				sys.set_production_mode(order.get("mode", 0) as StarSystem.ProductionMode)
 		elif type == "send_fleet":
 			_apply_send_fleet(player_id, order)
+		elif type == "activate_shield":
+			var sys_a = _find_system(order.get("system_a", -1))
+			var sys_b = _find_system(order.get("system_b", -1))
+			if sys_a and sys_b and sys_a.owner_id == player_id and sys_b.owner_id == player_id:
+				_game._try_activate_shield(sys_a, sys_b)
+		elif type == "build_station":
+			var pos = Vector2(float(order.get("x", 0.0)), float(order.get("y", 0.0)))
+			if _game._count_player_stations(player_id) < ShipTypes.MAX_STATIONS_PER_PLAYER:
+				if _game._is_valid_station_placement(pos):
+					_game._place_station_for_player(pos, player_id)
+		elif type == "build_station_battery":
+			var idx = _game._find_station_by_id(order.get("station_id", -1))
+			if idx >= 0:
+				var st = _game.stations[idx]
+				if st["owner_id"] == player_id and st["operative"]:
+					if st["battery_count"] < ShipTypes.STATION_MAX_BATTERIES and not st["building_battery"]:
+						st["building_battery"] = true
+						st["battery_build_progress"] = 0
+						st["battery_material"] = 0
 
 
 func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
@@ -754,10 +773,10 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 	if fighters > source.fighter_count or bombers > source.bomber_count:
 		return
 	var target_id: int = order.get("target", -1)
-	var target_pos: Vector2 = _game._get_entity_position(target_id)
+	var target_pos: Vector2 = _game._get_entity_world_pos(target_id)
 	if target_pos == Vector2.ZERO:
 		return
-	var distance = source.global_position.distance_to(target_pos)
+	var distance = source.position.distance_to(target_pos)
 	var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
 						  _game.current_turn, distance, bombers)
 	source.remove_fighters(fighters)
@@ -786,7 +805,8 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 		_game.system_memory, _game.shield_lines,
 		_game.shield_activations, _game.stations,
 		player.ai_state,
-		_game.pending_combat_reports.get(player_id, [])
+		_game.pending_combat_reports.get(player_id, []),
+		_game.current_turn
 	)
 	player.ai_state = decisions.get("ai_state", {})
 
@@ -827,12 +847,48 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 		if fighters <= 0 and bombers <= 0:
 			continue
 		var target_id: int = order["target_id"]
-		var target_pos: Vector2 = _game._get_entity_position(target_id)
-		var distance = source.global_position.distance_to(target_pos)
+		var target_pos: Vector2 = _game._get_entity_world_pos(target_id)
+		var distance = source.position.distance_to(target_pos)
 		var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
 							  _game.current_turn, distance, bombers)
 		source.remove_fighters(fighters)
 		source.remove_bombers(bombers)
+		_game.fleets_in_transit.append(fleet)
+
+	# Apply patrol orders (I1)
+	for order in decisions.get("patrol_orders", []):
+		var source = _game.systems[order["source_id"]]
+		if source.owner_id != player_id:
+			continue
+		var pf: int = min(order["fighters"], source.fighter_count)
+		var pb: int = min(order.get("bombers", 0), source.bomber_count)
+		if pf + pb <= 0:
+			continue
+		var wp: Vector2 = order["waypoint"]
+		var dist: float = source.position.distance_to(wp)
+		var fleet := Fleet.new(player_id, pf, source.system_id, -1, _game.current_turn, dist, pb)
+		fleet.is_patrol = true
+		fleet.waypoint = wp
+		fleet.outbound = true
+		fleet.cyclic = order.get("cyclic", true)
+		source.remove_fighters(pf)
+		source.remove_bombers(pb)
+		_game.fleets_in_transit.append(fleet)
+
+	# Apply intercept orders (J1)
+	for order in decisions.get("intercept_orders", []):
+		var source = _game.systems[order["source_id"]]
+		if source.owner_id != player_id:
+			continue
+		var fi: int = min(order["fighters"], source.fighter_count)
+		if fi <= 0:
+			continue
+		var ipt: Vector2 = order["intercept_point"]
+		var dist: float = source.position.distance_to(ipt)
+		var fleet := Fleet.new(player_id, fi, source.system_id, -1, _game.current_turn, dist, 0)
+		fleet.is_intercept = true
+		fleet.intercept_point = ipt
+		source.remove_fighters(fi)
 		_game.fleets_in_transit.append(fleet)
 
 
@@ -846,6 +902,10 @@ func _validate_order(player_id: int, order: Dictionary) -> String:
 		return _validate_set_production(player_id, order)
 	elif msg_type == "send_fleet":
 		return _validate_send_fleet(player_id, order)
+	elif msg_type == "activate_shield":
+		return _validate_activate_shield(player_id, order)
+	elif msg_type in ["build_station", "build_station_battery"]:
+		return ""  # Validated at apply time (placement and ownership checks)
 	return ""
 
 
@@ -898,6 +958,18 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 	if source_id == target_id:
 		return "source and target are the same"
 
+	return ""
+
+
+func _validate_activate_shield(player_id: int, order: Dictionary) -> String:
+	var sys_a = _find_system(order.get("system_a", -1))
+	var sys_b = _find_system(order.get("system_b", -1))
+	if sys_a == null or sys_b == null:
+		return "system not found"
+	if sys_a.owner_id != player_id or sys_b.owner_id != player_id:
+		return "systems not owned by you"
+	if sys_a.system_id == sys_b.system_id:
+		return "source and target are the same"
 	return ""
 
 

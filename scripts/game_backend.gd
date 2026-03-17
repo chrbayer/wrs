@@ -41,6 +41,18 @@ func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
 	pass
 
 
+func activate_shield(system_a: int, system_b: int) -> void:
+	pass
+
+
+func build_station(position: Vector2) -> void:
+	pass
+
+
+func build_station_battery(station_id: int) -> void:
+	pass
+
+
 func end_turn() -> void:
 	pass
 
