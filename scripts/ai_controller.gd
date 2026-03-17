@@ -1205,7 +1205,8 @@ static func _find_nearest_untargeted_shield_aware(source_pos: Vector2, candidate
 static func _should_early_expand(state: Dictionary) -> bool:
 	var neutrals: Array = _get_known_neutrals(state)
 	var enemies: Array = _get_known_enemies(state)
-	return neutrals.size() > 0 and enemies.size() == 0
+	# Early expansion: no enemies known, or far more neutrals than enemies (frontier not yet met)
+	return neutrals.size() > 0 and (enemies.size() == 0 or enemies.size() * 3 < neutrals.size())
 
 
 static func _execute_early_expansion(state: Dictionary) -> Dictionary:
@@ -1216,14 +1217,19 @@ static func _execute_early_expansion(state: Dictionary) -> Dictionary:
 		if sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 
+	# Rush needs minimal reserve in the early phase — no enemies to worry about yet
+	var tactic: int = state["tactic"]
+	var reserve: int = 2 if tactic == Player.AiTactic.RUSH else 4
+	var send_ratio: float = 0.8 if tactic == Player.AiTactic.RUSH else 0.6
+
 	var neutrals: Array = _get_known_neutrals(state)
 	for sys in state["owned_systems"]:
-		if sys.fighter_count <= 4:
+		if sys.fighter_count <= reserve:
 			continue
 		var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-		if target.is_empty() or not _neutral_is_attackable(sys, target, 0.6, 4):
+		if target.is_empty() or not _neutral_is_attackable(sys, target, send_ratio, reserve):
 			continue
-		var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
+		var order: Dictionary = _build_fleet_order(sys, target["system_id"], send_ratio, 0.0, reserve)
 		if not order.is_empty():
 			fleet_orders.append(order)
 
@@ -1249,7 +1255,7 @@ static func _execute_consolidation(state: Dictionary) -> Dictionary:
 	var attack_threshold: float
 	var min_prod_for_battery: int  # minimum production_rate to warrant a battery
 	if tactic == Player.AiTactic.RUSH:
-		garrison = 4
+		garrison = 6
 		battery_cap = 2
 		attack_threshold = 1.5
 		min_prod_for_battery = 3  # only large systems
@@ -1434,7 +1440,17 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			own_shield_count += 1
 	var fortified: bool = own_shield_count >= 2
 	# D2: under simultaneous attack, raise attack threshold further
-	var attack_threshold: float = 1.8 if fortified else (3.5 if state.get("defensive_mode", false) else 2.5)
+	var attack_threshold: float = 1.8 if fortified else (3.5 if state.get("defensive_mode", false) else 2.0)
+
+	# D6: push mode — when we have clear fighter advantage, attack with reduced garrison
+	var my_fighters: int = _total_fighters(state)
+	var known_enemy_strength: float = 0.0
+	for e in enemies:
+		known_enemy_strength += _estimate_strength(e)
+	var push_mode: bool = enemies.size() > 0 and known_enemy_strength > 0.0 \
+		and my_fighters > known_enemy_strength * 1.5
+	var push_garrison: int = 6 if push_mode else 10
+	var push_threshold: float = 1.3 if push_mode else attack_threshold
 
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
@@ -1450,7 +1466,7 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 					fleet_orders.append(order)
 					continue
 		# Enemies: cautious (fortress style), avoid shield crossings
-		if sys.fighter_count <= 10:
+		if sys.fighter_count <= push_garrison:
 			continue
 		for target in enemies:
 			if _has_fleet_targeting(state, target["system_id"]):
@@ -1461,13 +1477,13 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			var shield_cost = _ai_path_shield_cost(state, sys.position, target["position"])
 			if shield_cost > 2.0:
 				continue  # Too costly to cross enemy shields
-			if sys.fighter_count - 10 >= _estimate_strength(target) * attack_threshold * shield_cost:
-				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, 10)
+			if sys.fighter_count - push_garrison >= _estimate_strength(target) * push_threshold * shield_cost:
+				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, push_garrison)
 				if not order.is_empty():
 					fleet_orders.append(order)
 				break
 
-	_add_interior_forwarding(state, fleet_orders, 10)
+	_add_interior_forwarding(state, fleet_orders, push_garrison)
 	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
@@ -1628,6 +1644,9 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 	var weakest: int = _weakest_enemy_player(state)
 
 	if not attack_mode:
+		# Defend owned systems even while building up economy
+		_add_threat_response(state, fleet_orders, 4)
+		_add_interior_forwarding(state, fleet_orders, 4)
 		for sys in state["owned_systems"]:
 			if sys.fighter_count <= 4:
 				continue
@@ -1804,6 +1823,8 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 
 	for sys in state["owned_systems"]:
 		var is_front: bool = _is_frontier(sys, state)
+		# Frontier: batteries first (enemy contact → fortify before upgrading)
+		# Interior or frontier with batteries done: upgrade prod < 3 first, then to max
 		if is_front and sys.battery_count < 3:
 			if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
@@ -1826,15 +1847,15 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 			state["new_ai_state"]["attack_target_age"] = 0
 
 	for sys in state["owned_systems"]:
-		if sys.fighter_count <= 6:
+		if sys.fighter_count <= 4:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
-		# Priority expansion to high-value neutrals
+		# Priority expansion to high-value neutrals — lower garrison than enemy attacks
 		if neutrals.size() > 0:
 			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 6):
-				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 6)
+			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 4):
+				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
 					fleet_orders.append(order)
 					continue
