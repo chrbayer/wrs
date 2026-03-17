@@ -84,6 +84,9 @@ var _combat_balance: String = "standard"
 var _fow_enabled: bool = true
 var _victory_condition: String = "conquest"
 
+## FUT-32: game logging level for MP server (-1 = off/default; set via --log-level=result|summary|full)
+var _mp_log_level: int = -1
+
 
 func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconnect_timeout_sec: float = 60.0, inactivity_timeout_sec: float = 0.0, token_expiry_sec: float = 0.0, lobby_timeout_public_sec: float = 0.0, lobby_timeout_public_slow_sec: float = 0.0) -> void:
 	game_code = code
@@ -94,6 +97,8 @@ func init(code: String, server: Node, abandon_timeout_sec: float = 300.0, reconn
 	_token_expiry_sec = token_expiry_sec
 	_lobby_timeout_public_sec = lobby_timeout_public_sec
 	_lobby_timeout_public_slow_sec = lobby_timeout_public_slow_sec
+	# FUT-32: parse --log-level CLI arg (-1 = off, which is the default)
+	_mp_log_level = GameLogger.parse_cli_log_level()
 
 
 ## FUT-28: Calculate the next UTC wall-clock deadline for the slow-mode turn.
@@ -502,6 +507,21 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	_game.game_over.connect(_on_game_over)
 	_game._start_game(player_configs)
 
+	# FUT-32: initialise MP game logger (server-side; disabled in _start_game because server_mode=true)
+	if _mp_log_level >= 0:
+		_game._game_logger.enabled = true
+		_game._game_logger.log_level = _mp_log_level
+		var _mp_player_infos: Array = []
+		for _pp in _game.players:
+			_mp_player_infos.append({
+				"id": _pp.id, "name": _pp.player_name, "is_ai": _pp.is_ai,
+				"tactic": Player.TACTIC_NAMES.get(_pp.ai_tactic, ""),
+			})
+		_game._game_logger.start_game(
+			_game._game_seed, "mp", _mp_player_infos,
+			_game.game_galaxy_size, _game.system_count
+		)
+
 	state = SessionState.IN_PROGRESS
 	_lobby_timer = -1.0  # Game started — lobby timeout no longer relevant
 
@@ -661,6 +681,10 @@ func _resolve_turn() -> void:
 		if not _game.players[_pid].is_eliminated and _game._is_player_eliminated(_pid):
 			_game.players[_pid].is_eliminated = true
 			print("GameSession %s: player %d has been eliminated" % [game_code, _pid])
+			# FUT-32: log elimination
+			_game._game_logger.log_eliminated(_game.current_turn - 1, _pid, -1)
+	# FUT-32: per-turn snapshot (current_turn already incremented above)
+	_game._game_logger.end_turn(_game.current_turn - 1, _game)
 	# Check victory: emits game_over signal (→ _on_game_over) when a winner is found.
 	# Must be called here because the client-side check inside main.gd is skipped in server_mode.
 	_game._check_victory()
@@ -721,6 +745,14 @@ func _on_game_over(winner_id: int) -> void:
 		winner_name = _game.players[winner_id].player_name
 	_broadcast({"type": "game_over", "winner_id": winner_id, "winner_name": winner_name})
 	print("GameSession %s: game over — winner %d (%s)" % [game_code, winner_id, winner_name])
+	# FUT-32: write MP game log
+	if _game._game_logger.enabled:
+		var _ts := Time.get_datetime_string_from_system(false, false).replace(" ", "T").replace(":", "-")
+		var _log_dir := "user://logs"
+		DirAccess.make_dir_recursive_absolute(_log_dir)
+		var _log_path := "%s/mp_%s_%s_%d.jsonl" % [_log_dir, game_code, _ts, _game._game_seed & 0xFFFFFF]
+		_game._game_logger.finish_and_write(winner_id, _game.current_turn - 1, _game, _log_path)
+		print("GameSession %s: game log written to %s" % [game_code, _log_path])
 	# Game is finished — delete the save file so clients know resume is no longer possible
 	_delete_mp_save()
 
@@ -782,6 +814,16 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 	source.remove_fighters(fighters)
 	source.remove_bombers(bombers)
 	_game.fleets_in_transit.append(fleet)
+	# FUT-32: log human fleet dispatch
+	var _mp_tgt_owner := -1
+	var _mp_tgt_fighters := 0
+	for _mp_sys in _game.systems:
+		if _mp_sys.system_id == target_id:
+			_mp_tgt_owner = _mp_sys.owner_id
+			_mp_tgt_fighters = _mp_sys.fighter_count
+			break
+	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
+		source.system_id, target_id, fighters, bombers, _mp_tgt_owner, _mp_tgt_fighters)
 
 
 func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
@@ -790,81 +832,81 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 	var player: Player = _game.players[player_id]
 	if player.is_eliminated:
 		return
-
 	# Disconnected human players get BALANCED AI
 	var tactic = Player.AiTactic.BALANCED if is_disconnected else player.ai_tactic
-
-	# Ensure system_memory is populated for this player before the AI reads it.
-	# On the headless server _update_fog_of_war() is never called (it's a UI function),
-	# so AI players start with empty memory and never issue fleet orders.
-	_game.update_system_memory_for_player(player_id)
-
-	var decisions = AiController.execute_turn(
-		player_id, tactic,
-		_game.systems, _game.fleets_in_transit,
-		_game.system_memory, _game.shield_lines,
-		_game.shield_activations, _game.stations,
-		player.ai_state,
+	player.ai_state = GameSession.apply_ai_orders(
+		_game, player_id, tactic, player.ai_state,
 		_game.pending_combat_reports.get(player_id, []),
 		_game.current_turn
 	)
-	player.ai_state = decisions.get("ai_state", {})
 
-	# Apply production changes
+
+## FUT-32 (Architecture 2B): Static entry point used by simulation_runner.gd.
+## Applies AI orders for one player slot directly against a game node.
+## tactic: int from Player.AiTactic.  Returns updated ai_state dict.
+static func apply_ai_orders(game: Node, player_id: int, tactic: int,
+		ai_state: Dictionary, reports: Array, current_turn: int) -> Dictionary:
+	game.update_system_memory_for_player(player_id)
+	var decisions = AiController.execute_turn(
+		player_id, tactic,
+		game.systems, game.fleets_in_transit,
+		game.system_memory, game.shield_lines,
+		game.shield_activations, game.stations,
+		ai_state, reports, current_turn
+	)
+	var new_ai_state: Dictionary = decisions.get("ai_state", {})
+
+	# Production changes
 	for change in decisions["production_changes"]:
-		var sys = _game.systems[change["system_id"]]
+		var sys = game.systems[change["system_id"]]
 		if sys.owner_id != player_id:
 			continue
 		if change.has("shield_partner"):
-			var partner = _game.systems[change["shield_partner"]]
-			_game._try_activate_shield(sys, partner)
+			var partner = game.systems[change["shield_partner"]]
+			game._try_activate_shield(sys, partner)
 		elif change.has("shield_partner_station"):
-			# L1: AI shield activation system↔station
-			var stn_idx: int = _game._find_station_by_id(change["shield_partner_station"])
+			var stn_idx: int = game._find_station_by_id(change["shield_partner_station"])
 			if stn_idx >= 0:
-				var stn = _game.stations[stn_idx]
+				var stn = game.stations[stn_idx]
 				if stn["owner_id"] == player_id and stn["operative"]:
 					if stn["battery_count"] >= ShipTypes.SHIELD_MIN_BATTERIES and not stn.get("shield_activating", false):
 						if sys.battery_count >= ShipTypes.SHIELD_MIN_BATTERIES:
-							var stn_eid: int = stn["id"] + _game.STATION_ID_OFFSET
-							if not _game._shield_line_matches(sys.system_id, stn_eid):
+							var stn_eid: int = stn["id"] + game.STATION_ID_OFFSET
+							if not game._shield_line_matches(sys.system_id, stn_eid):
 								sys.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
 								sys.shield_activate_partner_id = stn_eid
 								stn["shield_activating"] = true
 								stn["shield_activate_progress"] = 0
-								_game.shield_activations.append({
-									"system_a": sys.system_id,
-									"system_b": stn_eid,
-									"owner_id": player_id,
-									"progress": 0
+								game.shield_activations.append({
+									"system_a": sys.system_id, "system_b": stn_eid,
+									"owner_id": player_id, "progress": 0
 								})
 		elif change.has("mode"):
 			sys.set_production_mode(change["mode"])
 
-	# Apply station actions
+	# Station actions
 	for action in decisions.get("station_actions", []):
 		if action["type"] == "build_station":
-			if _game._count_player_stations(player_id) < ShipTypes.MAX_STATIONS_PER_PLAYER:
-				if _game._is_valid_station_placement(action["position"]):
-					_game._place_station_for_player(action["position"], player_id)
+			if game._count_player_stations(player_id) < ShipTypes.MAX_STATIONS_PER_PLAYER:
+				if game._is_valid_station_placement(action["position"]):
+					game._place_station_for_player(action["position"], player_id)
 		elif action["type"] == "build_battery":
-			var idx = _game._find_station_by_id(action["station_id"])
+			var idx = game._find_station_by_id(action["station_id"])
 			if idx >= 0:
-				var st = _game.stations[idx]
+				var st = game.stations[idx]
 				if st["owner_id"] == player_id and st["operative"]:
 					if st["battery_count"] < ShipTypes.STATION_MAX_BATTERIES and not st["building_battery"]:
 						st["building_battery"] = true
 						st["battery_build_progress"] = 0
 						st["battery_material"] = 0
-						# L3/SS-35: consume existing garrison as initial build material
-						var fae: int = _game._ships_to_fae(st["fighter_count"], st["bomber_count"])
+						var fae: int = game._ships_to_fae(st["fighter_count"], st["bomber_count"])
 						st["battery_material"] += fae
 						st["fighter_count"] = 0
 						st["bomber_count"] = 0
 
-	# Apply fleet orders
+	# Fleet orders
 	for order in decisions["fleet_orders"]:
-		var source = _game.systems[order["source_id"]]
+		var source = game.systems[order["source_id"]]
 		if source.owner_id != player_id:
 			continue
 		var fighters = min(order["fighters"], source.fighter_count)
@@ -872,17 +914,27 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 		if fighters <= 0 and bombers <= 0:
 			continue
 		var target_id: int = order["target_id"]
-		var target_pos: Vector2 = _game._get_entity_world_pos(target_id)
+		var target_pos: Vector2 = game._get_entity_world_pos(target_id)
 		var distance = source.position.distance_to(target_pos)
 		var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
-							  _game.current_turn, distance, bombers)
+							  current_turn, distance, bombers)
 		source.remove_fighters(fighters)
 		source.remove_bombers(bombers)
-		_game.fleets_in_transit.append(fleet)
+		game.fleets_in_transit.append(fleet)
+		# FUT-32: log AI fleet dispatch
+		var _s_tgt_owner := -1
+		var _s_tgt_fighters := 0
+		for _s_sys in game.systems:
+			if _s_sys.system_id == target_id:
+				_s_tgt_owner = _s_sys.owner_id
+				_s_tgt_fighters = _s_sys.fighter_count
+				break
+		game._game_logger.log_fleet_sent(current_turn, player_id, true,
+			source.system_id, target_id, fighters, bombers, _s_tgt_owner, _s_tgt_fighters)
 
-	# Apply patrol orders (I1)
+	# Patrol orders (I1)
 	for order in decisions.get("patrol_orders", []):
-		var source = _game.systems[order["source_id"]]
+		var source = game.systems[order["source_id"]]
 		if source.owner_id != player_id:
 			continue
 		var pf: int = min(order["fighters"], source.fighter_count)
@@ -891,18 +943,18 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 			continue
 		var wp: Vector2 = order["waypoint"]
 		var dist: float = source.position.distance_to(wp)
-		var fleet := Fleet.new(player_id, pf, source.system_id, -1, _game.current_turn, dist, pb)
+		var fleet := Fleet.new(player_id, pf, source.system_id, -1, current_turn, dist, pb)
 		fleet.is_patrol = true
 		fleet.waypoint = wp
 		fleet.outbound = true
 		fleet.cyclic = order.get("cyclic", true)
 		source.remove_fighters(pf)
 		source.remove_bombers(pb)
-		_game.fleets_in_transit.append(fleet)
+		game.fleets_in_transit.append(fleet)
 
-	# Apply intercept orders (J1)
+	# Intercept orders (J1)
 	for order in decisions.get("intercept_orders", []):
-		var source = _game.systems[order["source_id"]]
+		var source = game.systems[order["source_id"]]
 		if source.owner_id != player_id:
 			continue
 		var fi: int = min(order["fighters"], source.fighter_count)
@@ -910,11 +962,13 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 			continue
 		var ipt: Vector2 = order["intercept_point"]
 		var dist: float = source.position.distance_to(ipt)
-		var fleet := Fleet.new(player_id, fi, source.system_id, -1, _game.current_turn, dist, 0)
+		var fleet := Fleet.new(player_id, fi, source.system_id, -1, current_turn, dist, 0)
 		fleet.is_intercept = true
 		fleet.intercept_point = ipt
 		source.remove_fighters(fi)
-		_game.fleets_in_transit.append(fleet)
+		game.fleets_in_transit.append(fleet)
+
+	return new_ai_state
 
 
 # ── Order validation ───────────────────────────────────────────────────────────

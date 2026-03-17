@@ -37,6 +37,10 @@ var _mp_orders_submitted: bool = false  # true after local player submitted in s
 var _mp_deadline_unix: float = 0.0      # Unix timestamp of turn deadline (0 = not set)
 var _mp_deadline_tick: float = 0.0      # countdown timer for turn_label deadline display
 
+## FUT-32: game logging (SP only; default off; enabled via settings)
+var _game_seed: int = 0
+var _game_logger: GameLogger = GameLogger.new()
+
 # Game state
 var players: Array[Player] = []
 var systems: Array[StarSystem] = []
@@ -762,8 +766,27 @@ func _start_game(player_configs: Array = []) -> void:
 		else:
 			players.append(Player.new(i))
 
+	# FUT-32: capture seed before generating so replay is possible.
+	# In server_mode the caller (game_session / simulation_runner) sets _game_seed itself.
+	if not server_mode:
+		_game_seed = randi()
+		seed(_game_seed)
+
 	# Generate universe
 	_generate_universe()
+
+	# FUT-32: initialise logger for SP only (server_mode callers set up their own logger)
+	if not server_mode:
+		var _sp_log_level := GameLogger.parse_cli_log_level()  # -1 = off (default)
+		_game_logger.enabled = _sp_log_level >= 0
+		_game_logger.log_level = _sp_log_level if _sp_log_level >= 0 else GameLogger.LOG_FULL
+		var player_infos: Array = []
+		for p in players:
+			player_infos.append({
+				"id": p.id, "name": p.player_name, "is_ai": p.is_ai,
+				"tactic": Player.TACTIC_NAMES.get(p.ai_tactic, ""),
+			})
+		_game_logger.start_game(_game_seed, "sp", player_infos, game_galaxy_size, system_count)
 
 	# Start game
 	current_turn = 1
@@ -3248,6 +3271,18 @@ func _on_send_all_confirmed() -> void:
 		src["fighter_count"] = max(0, src["fighter_count"] - available_f)
 		src["bomber_count"] = max(0, src["bomber_count"] - available_b)
 
+	# FUT-32: log human fleet dispatch
+	var _tgt_id := _get_send_target_id()
+	var _tgt_owner := -1
+	var _tgt_fighters := 0
+	for _sys in systems:
+		if _sys.system_id == _tgt_id:
+			_tgt_owner = _sys.owner_id
+			_tgt_fighters = _sys.fighter_count
+			break
+	_game_logger.log_fleet_sent(current_turn, current_player, false,
+		_get_send_source_id(), _tgt_id, available_f, available_b, _tgt_owner, _tgt_fighters)
+
 	# Multiplayer: send as a single order (server creates one fleet)
 	if _network_backend != null:
 		_network_backend.send_fleet(_get_send_source_id(), _get_send_target_id(), available_f, available_b)
@@ -3380,7 +3415,18 @@ func _advance_to_next_player() -> void:
 
 	if current_player >= player_count:
 		# All players have taken their turn, process end of round
+		# FUT-32: snapshot active players before resolution to detect eliminations
+		var _active_before: Array[int] = []
+		for _pp in players:
+			if not _is_player_eliminated(_pp.id):
+				_active_before.append(_pp.id)
 		_process_turn_end()
+		# FUT-32: log newly eliminated players
+		for _pid in _active_before:
+			if _is_player_eliminated(_pid):
+				_game_logger.log_eliminated(current_turn, _pid, -1)
+		# FUT-32: per-turn snapshot (uses current_turn before increment)
+		_game_logger.end_turn(current_turn, self)
 		current_player = 0
 		current_turn += 1
 		# Auto-save after each full round (single-player only)
@@ -3510,6 +3556,17 @@ func _execute_ai_turn() -> void:
 		source.remove_fighters(fighters)
 		source.remove_bombers(bombers)
 		fleets_in_transit.append(fleet)
+
+		# FUT-32: log AI fleet dispatch
+		var _ai_tgt_owner := -1
+		var _ai_tgt_fighters := 0
+		for _ai_sys in systems:
+			if _ai_sys.system_id == target_id:
+				_ai_tgt_owner = _ai_sys.owner_id
+				_ai_tgt_fighters = _ai_sys.fighter_count
+				break
+		_game_logger.log_fleet_sent(current_turn, current_player, true,
+			source.system_id, target_id, fighters, bombers, _ai_tgt_owner, _ai_tgt_fighters)
 
 	# Apply patrol orders (I1)
 	for patrol in decisions.get("patrol_orders", []):
@@ -4342,6 +4399,9 @@ func _process_turn_end() -> void:
 				"conquest_production_loss": conquest_production_loss if is_last_stage else 0
 			}
 
+			# FUT-32: log this combat stage
+			_game_logger.log_combat_stage(report_data, current_turn)
+
 			# Add this stage's attacker and defender to cumulative tracking
 			if stage["attacker_id"] >= 0 and stage["attacker_id"] not in cumulative_involved:
 				cumulative_involved.append(stage["attacker_id"])
@@ -4776,6 +4836,9 @@ func _process_rebellions() -> void:
 					pending_combat_reports[player_id] = []
 				pending_combat_reports[player_id].append(report_data)
 
+				# FUT-32: log rebellion event
+				_game_logger.log_combat_stage(report_data, current_turn)
+
 	# Check shield breaks after rebellions
 	_check_shield_breaks()
 
@@ -4840,6 +4903,13 @@ func _check_victory() -> bool:
 
 func _show_game_over(winner_id: int) -> void:
 	game_ended = true
+	# FUT-32: write game log (SP only; noop if logger disabled)
+	if not server_mode and _game_logger.enabled:
+		var _ts := Time.get_datetime_string_from_system(false, false).replace(" ", "T").replace(":", "-")
+		var _log_dir := "user://logs"
+		DirAccess.make_dir_recursive_absolute(_log_dir)
+		var _log_path := "%s/game_%s_%d.jsonl" % [_log_dir, _ts, _game_seed & 0xFFFFFF]
+		_game_logger.finish_and_write(winner_id, current_turn - 1, self, _log_path)
 	if server_mode:
 		game_over.emit(winner_id)
 		return

@@ -1,0 +1,287 @@
+extends Node
+
+## FUT-32 — Headless AI-vs-AI simulation runner.
+##
+## Usage (from the project root):
+##   godot --headless --path . -- --sim \
+##     --players=4 --tactics=RUSH,FORTRESS,BALANCED,ECONOMY \
+##     --games=100 --map=medium --seed=42 --out=/tmp/results \
+##     --log-level=full
+##
+## Output:
+##   <out>/games.jsonl   — one JSONL line per completed game
+##   <out>/summary.json  — aggregated win rates, avg turns, etc.
+
+const MAX_TURNS := 500  # Safety cap against FORTRESS infinite games
+
+# Parsed CLI configuration
+var _cfg: Dictionary = {}
+
+# Accumulated game results
+var _results: Array = []
+
+
+func _ready() -> void:
+	if not _parse_args():
+		get_tree().quit(1)
+		return
+
+	print("Simulator: %d games, %d players, map=%s, seed=%d, log-level=%s" % [
+		_cfg["games"], _cfg["tactics"].size(),
+		_cfg["map"], _cfg["base_seed"], _cfg["log_level_name"]
+	])
+	print("Tactics: %s" % [str(_cfg["tactics"])])
+
+	var out_dir: String = _cfg["out"]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var games_path := out_dir.path_join("games.jsonl")
+	# Truncate/create output file at start
+	var f := FileAccess.open(games_path, FileAccess.WRITE)
+	if f:
+		f.close()
+
+	var rng_seed: int = _cfg["base_seed"]
+	for game_idx in range(_cfg["games"]):
+		var game_seed: int = rng_seed + game_idx
+		var result := _run_one_game(game_seed, games_path)
+		_results.append(result)
+		if (game_idx + 1) % 10 == 0:
+			print("  … %d/%d done" % [game_idx + 1, _cfg["games"]])
+
+	_write_summary(out_dir)
+	print("Simulator: done. Results in %s" % out_dir)
+	get_tree().quit(0)
+
+
+# ── Single game ───────────────────────────────────────────────────────────────
+
+func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
+	# Instantiate main.tscn headlessly
+	var scene := load("res://scenes/main.tscn")
+	var game: Node = scene.instantiate()
+
+	var tactics: Array = _cfg["tactics"]
+	var n: int = tactics.size()
+	game.player_count = n
+
+	var _sz_bases := {"small": 8, "medium": 15, "large": 22}
+	var _sz_per   := {"small": 3, "medium": 5,  "large": 7}
+	var map: String = _cfg["map"]
+	game.system_count = _sz_bases.get(map, 15) + n * _sz_per.get(map, 5)
+	game.game_galaxy_size = map
+	game.server_mode = true
+	add_child(game)
+
+	# Build player configs (all AI)
+	var player_configs: Array = []
+	for i in range(n):
+		player_configs.append({"is_ai": true, "tactic": tactics[i], "name": ""})
+
+	# Capture seed and start
+	seed(game_seed)
+	game._game_seed = game_seed
+	game._start_game(player_configs)
+
+	# Set up logger (always on for simulator)
+	game._game_logger.enabled = true
+	game._game_logger.log_level = _cfg["log_level"]
+	var player_infos: Array = []
+	for p in game.players:
+		player_infos.append({
+			"id": p.id, "name": p.player_name, "is_ai": true,
+			"tactic": Player.TACTIC_NAMES.get(p.ai_tactic, ""),
+		})
+	game._game_logger.start_game(game_seed, "sim", player_infos, map, game.system_count)
+
+	# Synchronous turn loop
+	var winner_id := -1
+	var timed_out := false
+	while game.current_turn <= MAX_TURNS:
+		# Standing orders first (mirrors _resolve_turn in GameSession)
+		for pid in range(n):
+			if not game._is_player_eliminated(pid):
+				game._execute_standing_orders(pid)
+
+		# AI orders for all non-eliminated players
+		for pid in range(n):
+			if game._is_player_eliminated(pid):
+				continue
+			var tactic_int: int = game.players[pid].ai_tactic
+			game.players[pid].ai_state = GameSession.apply_ai_orders(
+				game, pid, tactic_int, game.players[pid].ai_state,
+				game.pending_combat_reports.get(pid, []),
+				game.current_turn
+			)
+
+		# FUT-32: snapshot active players before resolution
+		var active_before: Array[int] = []
+		for pid in range(n):
+			if not game._is_player_eliminated(pid):
+				active_before.append(pid)
+
+		game._process_turn_end()
+
+		# Log newly eliminated players
+		for pid in active_before:
+			if game._is_player_eliminated(pid):
+				game._game_logger.log_eliminated(game.current_turn, pid, -1)
+
+		# Per-turn snapshot
+		game._game_logger.end_turn(game.current_turn, game)
+
+		game.current_turn += 1
+		game._purge_blip_memory()
+
+		# Update is_eliminated flag (mirrors GameSession._resolve_turn)
+		for pid in range(n):
+			if not game.players[pid].is_eliminated and game._is_player_eliminated(pid):
+				game.players[pid].is_eliminated = true
+
+		# Check victory
+		var alive: Array[int] = []
+		for pid in range(n):
+			if not game._is_player_eliminated(pid):
+				alive.append(pid)
+		# Fleets keep a player alive
+		for fleet in game.fleets_in_transit:
+			if fleet.owner_id not in alive:
+				alive.append(fleet.owner_id)
+		if alive.size() == 1:
+			winner_id = alive[0]
+			break
+		if alive.is_empty():
+			break
+
+	if game.current_turn > MAX_TURNS:
+		timed_out = true
+
+	# Collect result
+	var result := game._game_logger.finish_game(winner_id, game.current_turn - 1, game)
+	result["timed_out"] = timed_out
+	GameLogger.write_game(games_path, result)
+
+	game.queue_free()
+	return result
+
+
+# ── Summary ───────────────────────────────────────────────────────────────────
+
+func _write_summary(out_dir: String) -> void:
+	var total: int = _results.size()
+	if total == 0:
+		return
+
+	var tactics: Array = _cfg["tactics"]
+	var tactic_names: Array = []
+	for t in tactics:
+		tactic_names.append(Player.TACTIC_NAMES.get(t, "?"))
+
+	var wins_by_tactic: Dictionary = {}
+	var wins_by_slot: Dictionary = {}
+	var total_turns: float = 0.0
+	var timed_out_count: int = 0
+	var elim_turns_sum: Dictionary = {}  # tactic_name -> sum
+	var elim_turns_count: Dictionary = {}  # tactic_name -> count
+
+	for tn in tactic_names:
+		wins_by_tactic[tn] = 0
+		wins_by_slot[tn] = 0
+		elim_turns_sum[tn] = 0
+		elim_turns_count[tn] = 0
+
+	for r in _results:
+		total_turns += r.get("turns", 0)
+		if r.get("timed_out", false):
+			timed_out_count += 1
+		var w: int = r.get("winner", -1)
+		if w >= 0 and w < tactic_names.size():
+			var wt: String = tactic_names[w]
+			wins_by_tactic[wt] = wins_by_tactic.get(wt, 0) + 1
+			wins_by_slot[wt] = wins_by_slot.get(wt, 0) + 1  # slot == tactic here
+		# Elimination turns per tactic
+		var elim: Array = r.get("elimination_turns", [])
+		for pid in range(elim.size()):
+			var et: int = elim[pid]
+			if et >= 0 and pid < tactic_names.size():
+				var tn2: String = tactic_names[pid]
+				elim_turns_sum[tn2] = elim_turns_sum.get(tn2, 0) + et
+				elim_turns_count[tn2] = elim_turns_count.get(tn2, 0) + 1
+
+	var win_rates: Dictionary = {}
+	for tn in wins_by_tactic:
+		win_rates[tn] = float(wins_by_tactic[tn]) / float(total)
+
+	var avg_elim_turns: Dictionary = {}
+	for tn in elim_turns_count:
+		var cnt: int = elim_turns_count[tn]
+		avg_elim_turns[tn] = float(elim_turns_sum[tn]) / float(cnt) if cnt > 0 else -1.0
+
+	var summary := {
+		"config": {
+			"tactics": tactic_names,
+			"games": total,
+			"map": _cfg["map"],
+			"base_seed": _cfg["base_seed"],
+			"log_level": _cfg["log_level_name"],
+		},
+		"total_games": total,
+		"games_timed_out": timed_out_count,
+		"avg_turns": total_turns / float(total),
+		"win_rates": win_rates,
+		"avg_elimination_turn_by_tactic": avg_elim_turns,
+	}
+
+	var path := out_dir.path_join("summary.json")
+	var sf := FileAccess.open(path, FileAccess.WRITE)
+	if sf:
+		sf.store_string(JSON.stringify(summary, "\t"))
+		sf.close()
+		print("Simulator: summary written to %s" % path)
+
+
+# ── CLI parsing ───────────────────────────────────────────────────────────────
+
+func _parse_args() -> bool:
+	var raw := OS.get_cmdline_user_args()
+	if not "--sim" in raw:
+		return false  # Not invoked as simulator
+
+	var args: Dictionary = {}
+	for arg in raw:
+		if "=" in arg:
+			var parts := arg.split("=", true, 1)
+			args[parts[0].lstrip("-")] = parts[1]
+		else:
+			args[arg.lstrip("-")] = true
+
+	var players_n: int = int(args.get("players", 4))
+	var tactics_raw: String = args.get("tactics", "RUSH,FORTRESS,BALANCED,ECONOMY")
+	var tactic_list: Array = []
+	var name_to_tactic: Dictionary = {}
+	for k in Player.TACTIC_NAMES:
+		name_to_tactic[Player.TACTIC_NAMES[k].to_upper()] = k
+	for tn in tactics_raw.split(","):
+		var t = name_to_tactic.get(tn.strip_edges().to_upper(), Player.AiTactic.BALANCED)
+		tactic_list.append(t)
+	# Pad or trim to players_n
+	while tactic_list.size() < players_n:
+		tactic_list.append(Player.AiTactic.BALANCED)
+	if tactic_list.size() > players_n:
+		tactic_list = tactic_list.slice(0, players_n)
+
+	# Simulator default is full; "off" is mapped to full as well (simulator always logs)
+	var log_level: int = GameLogger.parse_cli_log_level(GameLogger.LOG_FULL)
+	if log_level < 0:
+		log_level = GameLogger.LOG_FULL
+	var log_level_name: String = args.get("log-level", "full").to_lower()
+
+	_cfg = {
+		"games": int(args.get("games", 100)),
+		"tactics": tactic_list,
+		"map": args.get("map", "medium"),
+		"base_seed": int(args.get("seed", 0)),
+		"out": args.get("out", "user://sim_results"),
+		"log_level": log_level,
+		"log_level_name": log_level_name,
+	}
+	return true
