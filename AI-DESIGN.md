@@ -916,10 +916,10 @@ statt umkämpfte Frontsysteme.
 | G1 FORTRESS Bomber-Produktion | G | ✅ Implementiert | FUT-31 Phase 9 |
 | G2 recently_attacked TTL verlängern | G | ✅ Implementiert | FUT-31 Phase 9 |
 | G3 BOMBER Fallback-Scoring | G | ✅ Implementiert | FUT-31 Phase 9 |
-| H1 Dominanzüberwachung | H | 🔲 Backlog | — |
-| H2 Dominante Feinde priorisieren | H | 🔲 Backlog | — |
-| H3 Rebel-Systeme zurückerobern | H | 🔲 Backlog | — |
-| H4 Batteriebau gegen Rebellion | H | 🔲 Backlog | — |
+| H1 Dominanzüberwachung | H | ✅ Implementiert | FUT-31 Phase 10 |
+| H2 Dominante Feinde priorisieren | H | ✅ Implementiert | FUT-31 Phase 10 |
+| H3 Rebel-Systeme zurückerobern | H | ✅ Implementiert | FUT-31 Phase 10 |
+| H4 Batteriebau gegen Rebellion | H | ✅ Implementiert | FUT-31 Phase 10 |
 | I1 Patrouille / Intercept | I | 🔲 Backlog | — |
 | I3 Ring-Bonus-Bewusstsein | I | 🔲 Backlog | — |
 | I4 Stationsbatterien ECONOMY/BALANCED | I | 🔲 Backlog | — |
@@ -1473,3 +1473,15 @@ Verteidigungsgewinn.
   bevor die Bedrohungserinnerung verfällt)
 - **G3** BOMBER Fallback-Scoring: `production_rate / strength` statt
   `production_rate × 100 / distance` — konsistent mit `_add_coordinated_attack`
+
+### 10.9 Changelog FUT-31 Phase 10 (2026-03-17)
+
+- **H1** `_compute_dominance_info`: berechnet eigene Dominanz aus FoW-Daten
+  (owned_systems + known_systems); `own_dominance` im State
+- **H2** `dominant_enemy_id`: Spieler mit Dominanz ≥ REBELLION_DOMINANCE_FACTOR
+  in `_add_coordinated_attack` Score ×1.3; integriert in `_build_state`
+- **H3** `rebel_systems`: KI findet eigene `is_rebel`-Systeme in `_build_state`;
+  `_add_rebel_reconquest_orders` schickt Flotten von nächstem nicht-rebellischem
+  System; wird in `execute_turn` vor Stationslogik aufgerufen (alle Taktiken)
+- **H4** ECONOMY + RUSH: wenn `own_dominance >= 1.2`, wird ein System ohne
+  Batterie (production_rate ≥ 3) auf BATTERY_BUILD gesetzt (max. 1 pro Runde)

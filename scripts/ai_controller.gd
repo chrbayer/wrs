@@ -11,7 +11,8 @@ extends RefCounted
 ##   force_ratio_modifier, nemesis_id, defensive_mode,
 ##   damaged_systems, failed_attacks, recently_attacked,
 ##   buildup_warnings, buildup_mode, buildup_target_id, buildup_since,
-##   contested_systems, cumulative_prod_damage, reconquest_targets
+##   contested_systems, cumulative_prod_damage, reconquest_targets,
+##   own_dominance, dominant_enemy_id, rebel_systems
 
 
 ## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "ai_state": {...}}
@@ -45,6 +46,11 @@ static func execute_turn(player_id: int, tactic: int,
 		result = _execute_balanced(state)
 	else:
 		result = {"production_changes": [], "fleet_orders": []}
+
+	# H3: reconquer own rebel systems — highest priority across all tactics
+	if not result.has("fleet_orders"):
+		result["fleet_orders"] = []
+	_add_rebel_reconquest_orders(state, result["fleet_orders"], 6)
 
 	# Add station-related orders (all tactics)
 	if not result.has("station_actions"):
@@ -228,6 +234,17 @@ static func _build_state(player_id: int, tactic: int,
 		"reconquest_targets": cds["reconquest_targets"],
 	}
 
+	# H1/H2: compute approximate dominance and identify dominant enemy
+	var dom_info: Dictionary = _compute_dominance_info(player_id, owned, known)
+	var own_dominance: float = dom_info["own"]
+	var dominant_enemy_id: int = dom_info["dominant_enemy_id"]
+
+	# H3: identify own rebel systems for reconquest
+	var rebel_systems: Array = []
+	for sys in owned:
+		if sys.is_rebel:
+			rebel_systems.append(sys.system_id)
+
 	return {
 		"player_id": player_id,
 		"tactic": tactic,
@@ -247,6 +264,9 @@ static func _build_state(player_id: int, tactic: int,
 		"expansion_stall_turns": expansion_stall_turns,
 		"force_ratio_modifier": cds["force_ratio_modifier"],
 		"nemesis_id": cds["nemesis_id"],
+		"own_dominance": own_dominance,
+		"dominant_enemy_id": dominant_enemy_id,
+		"rebel_systems": rebel_systems,
 		"defensive_mode": cds["defensive_mode"],
 		"damaged_systems": cds["damaged_systems"],
 		"failed_attacks": cds["failed_attacks"],
@@ -399,6 +419,85 @@ static func _compute_combat_derived_state(player_id: int,
 
 
 # ── Helper functions ──────────────────────────────────────────────
+
+## H1/H2: Approximate dominance ratio for own player using FoW-visible data.
+## Returns {"own": float, "dominant_enemy_id": int}.
+## own = 1.0 means average power; ≥1.3 = rebellion risk. -1.0 if not enough players known.
+static func _compute_dominance_info(player_id: int, owned: Array, known: Array) -> Dictionary:
+	var power_by_owner: Dictionary = {}
+	var own_sys_count: int = 0
+	var own_combat: float = 0.0
+	var own_prod: int = 0
+	for sys in owned:
+		if sys.is_rebel:
+			continue  # Rebels don't contribute to our controlled strength
+		own_sys_count += 1
+		own_combat += sys.fighter_count + sys.bomber_count * (ShipTypes.BOMBER_ATTACK / ShipTypes.FIGHTER_ATTACK)
+		own_prod += sys.production_rate
+	power_by_owner[player_id] = own_sys_count * 4.0 + own_combat * 0.1 + own_prod * 0.5
+
+	for k in known:
+		var oid: int = k["owner_id"]
+		if oid < 0 or oid == player_id:
+			continue
+		if not power_by_owner.has(oid):
+			power_by_owner[oid] = 0.0
+		var kf = k.get("fighter_count", 5)
+		var kb = k.get("bomber_count", 0)
+		var kprod: int = k.get("production_rate", 3)
+		var k_combat: float = (kf if kf is int else 5) + (kb if kb is int else 0) * (ShipTypes.BOMBER_ATTACK / ShipTypes.FIGHTER_ATTACK)
+		power_by_owner[oid] += 4.0 + k_combat * 0.1 + kprod * 0.5
+
+	if power_by_owner.size() < 2:
+		return {"own": -1.0, "dominant_enemy_id": -1}
+	var total: float = 0.0
+	for pid in power_by_owner:
+		total += power_by_owner[pid]
+	var avg: float = total / float(power_by_owner.size())
+	if avg <= 0.0:
+		return {"own": -1.0, "dominant_enemy_id": -1}
+
+	var own_ratio: float = power_by_owner[player_id] / avg
+	var dominant_enemy_id: int = -1
+	var best_ratio: float = ShipTypes.REBELLION_DOMINANCE_FACTOR
+	for pid in power_by_owner:
+		if pid == player_id:
+			continue
+		var r: float = power_by_owner[pid] / avg
+		if r > best_ratio:
+			best_ratio = r
+			dominant_enemy_id = pid
+	return {"own": own_ratio, "dominant_enemy_id": dominant_enemy_id}
+
+
+## H3: Send fleets to reconquer own rebel systems (highest priority attack targets).
+static func _add_rebel_reconquest_orders(state: Dictionary, fleet_orders: Array, garrison: int) -> void:
+	var rebel_systems: Array = state.get("rebel_systems", [])
+	if rebel_systems.is_empty():
+		return
+	var ra: Dictionary = state.get("recently_attacked", {})
+	for rsid in rebel_systems:
+		if _has_fleet_targeting(state, rsid):
+			continue
+		var rebel_sys: StarSystem = state["all_systems"][rsid]
+		var best_src: StarSystem = null
+		var best_dist: float = INF
+		for sys in state["owned_systems"]:
+			if sys.is_rebel:
+				continue
+			if sys.fighter_count <= garrison + 4:
+				continue
+			if _has_fleet_targeting_from(state, sys.system_id):
+				continue
+			var d: float = sys.position.distance_to(rebel_sys.position)
+			if d < best_dist:
+				best_dist = d
+				best_src = sys
+		if best_src != null:
+			var order: Dictionary = _build_fleet_order(best_src, rsid, 0.6, 0.0, garrison, ra)
+			if not order.is_empty():
+				fleet_orders.append(order)
+
 
 static func _find_nearest(source_pos: Vector2, candidates: Array) -> Dictionary:
 	var best: Dictionary = {}
@@ -701,6 +800,7 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 				break
 
 	# Score-based fallback: discount depleted, boost damaged/reconquest, skip failed
+	var dominant_enemy: int = state.get("dominant_enemy_id", -1)
 	if best_target.is_empty():
 		var best_score: float = -INF
 		for t in enemies:
@@ -716,6 +816,8 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 				score *= 1.5  # A1: boost damaged targets for follow-up
 			if reconquest.has(tid):
 				score *= 2.0  # D3: highest priority — take back our lost territory
+			if dominant_enemy >= 0 and t.get("owner_id", -1) == dominant_enemy:
+				score *= 1.3  # H2: pressure dominant enemies — accelerates their rebellions
 			if score > best_score:
 				best_score = score
 				best_target = t
@@ -933,7 +1035,18 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 	var production_changes: Array = []
 	var fleet_orders: Array = []
 
+	# H4: when close to rebellion threshold, build one battery on a large system
+	var rush_h4_sid: int = -1
+	if state.get("own_dominance", -1.0) >= 1.2:
+		for sys in state["owned_systems"]:
+			if sys.battery_count < 1 and sys.production_rate >= 3 and not sys.is_rebel:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+				rush_h4_sid = sys.system_id
+				break
+
 	for sys in state["owned_systems"]:
+		if sys.system_id == rush_h4_sid:
+			continue  # Let H4 system build its battery
 		if sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 
@@ -1153,7 +1266,18 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 	# B2: buildup mode signals we've identified a good target — switch to fighters early
 	var attack_mode: bool = _all_upgraded(state) or avg_prod >= 4.0 or total_f >= 30 or prod_advantage or stall >= 3 or state.get("buildup_mode", false)
 
+	# H4: when approaching dominance threshold, build one battery to reduce rebellion risk
+	var h4_battery_added: bool = false
+	if state.get("own_dominance", -1.0) >= 1.2:
+		for sys in state["owned_systems"]:
+			if sys.battery_count < 1 and sys.production_rate >= 3 and not sys.is_rebel:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+				h4_battery_added = true
+				break
+
 	for sys in state["owned_systems"]:
+		if h4_battery_added and sys.battery_count < 1:
+			continue  # Let H4 system build its battery
 		if not attack_mode:
 			if sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.UPGRADE:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
