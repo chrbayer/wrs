@@ -811,6 +811,15 @@ static func _neutral_is_attackable(sys: StarSystem, target: Dictionary, fraction
 	return _can_overpower(avail, target, Combat.DEFENDER_BONUS)
 
 
+## P3: like _can_overpower but multiplies required strength by a factor based on how many
+## times we have previously failed attacking this target (failed_attacks TTL dict).
+## Each failed attempt adds 50% more required strength, capped at 3× total boost.
+static func _can_overpower_adj(available: int, target: Dictionary, ratio: float, failed_attacks: Dictionary) -> bool:
+	var fail_count: int = failed_attacks.get(target.get("system_id", -1), 0)
+	var boost: float = 1.0 + 0.5 * minf(fail_count, 4)
+	return float(available) >= _estimate_strength(target) * ratio * boost
+
+
 ## Forward surplus troops from interior (non-frontier) systems to frontier systems.
 ## D2: in defensive_mode garrison is raised by 3; recently_attacked systems are skipped as source.
 static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, garrison: int = 6, prod_scale: bool = false) -> void:
@@ -827,7 +836,7 @@ static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, gar
 			continue
 		if recently_atk.has(sys.system_id):
 			continue  # D2: don't strip troops from systems that were recently hit
-		var eff_garrison: int = garrison + def_bonus + (sys.production_rate if prod_scale else 0)
+		var eff_garrison: int = max(4, garrison + def_bonus + (sys.production_rate if prod_scale else 0))
 		if sys.fighter_count <= eff_garrison + 2:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
@@ -918,6 +927,15 @@ static func _add_threat_response(state: Dictionary, fleet_orders: Array, garriso
 		var ratio: float = threat / max(1.0, float(sys.fighter_count))
 		if is_recently_attacked:
 			ratio = maxf(ratio, 1.5)  # A3: force inclusion with minimum urgency
+		# V2: pre-emptive — nearby enemy just sent a fleet; boost ratio even if not yet attacked
+		if ratio <= 1.0:
+			for known in state["known_systems"]:
+				if known["owner_id"] < 0 or known["owner_id"] == state["player_id"]:
+					continue
+				if depleted.has(known["system_id"]) and \
+						sys.position.distance_to(known["position"]) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+					ratio = maxf(ratio, 1.2)
+					break
 		if ratio <= 1.0:
 			continue
 		threats.append({"sid": sys.system_id, "ratio": ratio})
@@ -1282,6 +1300,7 @@ static func _execute_consolidation(state: Dictionary) -> Dictionary:
 
 	var enemies: Array = _get_known_enemies(state)
 	var ra: Dictionary = state.get("recently_attacked", {})
+	var fa: Dictionary = state.get("failed_attacks", {})
 	for sys in state["owned_systems"]:
 		var sys_garrison: int = garrison + sys.production_rate
 		if sys.fighter_count <= sys_garrison:
@@ -1289,7 +1308,10 @@ static func _execute_consolidation(state: Dictionary) -> Dictionary:
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
 		var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
-		if not target.is_empty() and _can_overpower(sys.fighter_count - sys_garrison, target, attack_threshold):
+		# P6: skip targets we have repeatedly failed to take
+		if not target.is_empty() and fa.get(target["system_id"], 0) >= 2:
+			continue
+		if not target.is_empty() and _can_overpower_adj(sys.fighter_count - sys_garrison, target, attack_threshold, fa):
 			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, sys_garrison, ra)
 			if not order.is_empty():
 				fleet_orders.append(order)
@@ -1830,8 +1852,30 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 
 	var neutrals: Array = _get_known_neutrals(state)
 	var enemies: Array = _get_known_enemies(state)
+	var failed_attacks: Dictionary = state.get("failed_attacks", {})
+	var reconquest: Dictionary = state.get("reconquest_targets", {})
 
-	_add_threat_response(state, fleet_orders, 6)
+	# V4: under active attack boost garrison so threat response holds more fighters back
+	var under_attack: bool = not state.get("recently_attacked", {}).is_empty()
+	var threat_garrison: int = 12 if under_attack else 6
+
+	# V5/P5: prod_scale=true — high-prod frontier systems keep proportionally more fighters
+	_add_threat_response(state, fleet_orders, threat_garrison, true)
+
+	# V3: immediate reconquest of recently lost systems — lower threshold than normal attack
+	for sys in state["owned_systems"]:
+		if sys.fighter_count <= 6:
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		for known in enemies:
+			if not reconquest.has(known["system_id"]):
+				continue
+			if _can_overpower_adj(sys.fighter_count - 6, known, 1.5, failed_attacks):
+				var order: Dictionary = _build_fleet_order(sys, known["system_id"], 0.7, 0.0, 6)
+				if not order.is_empty():
+					fleet_orders.append(order)
+					break
 
 	# E4: coordinated attack — target memory shared with BALANCED_LATE phase
 	if enemies.size() > 0:
@@ -1853,10 +1897,10 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 				if not order.is_empty():
 					fleet_orders.append(order)
 					continue
-		# Fallback: per-system enemy attacks for systems outside the coordinated group
+		# Fallback: per-system enemy attacks — P3: respect failed_attacks history
 		if enemies.size() > 0 and sys.fighter_count > 10:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
-			if not target.is_empty() and _can_overpower(sys.fighter_count - 6, target, 1.5):
+			if not target.is_empty() and _can_overpower_adj(sys.fighter_count - 6, target, 1.5, failed_attacks):
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, 6)
 				if not order.is_empty():
 					fleet_orders.append(order)
