@@ -1406,7 +1406,7 @@ func _show_player_transition() -> void:
 			await get_tree().create_timer(AI_TURN_DELAY).timeout
 			while ai_paused:
 				await get_tree().create_timer(0.1).timeout
-			if game_ended:
+			if game_ended or not game_started:
 				return
 		_execute_ai_turn()
 		return
@@ -3419,6 +3419,8 @@ func _is_all_ai() -> bool:
 
 
 func _execute_ai_turn() -> void:
+	if current_player >= players.size():
+		return
 	var player = players[current_player]
 
 	# Update fog of war for AI decisions (already done for display in spectator mode)
