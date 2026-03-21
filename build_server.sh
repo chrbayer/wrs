@@ -13,6 +13,8 @@
 
 set -euo pipefail
 
+GODOT=godot
+
 PROJECT="$(dirname "$0")/project.godot"
 OUT_DIR="$(dirname "$0")/exports"
 mkdir -p "$OUT_DIR"
@@ -48,13 +50,13 @@ trap restore EXIT
 if $BUILD_SERVER; then
     echo "Building SERVER binary (${EXPORT_CMD#--export-})…"
     swap_main_scene "res://scenes/server.tscn"
-    godot --headless $EXPORT_CMD "Linux Server" "$OUT_DIR/wrs_server"
+    "$GODOT" --headless $EXPORT_CMD "Linux Server" "$OUT_DIR/wrs_server"
     echo "Done: $OUT_DIR/wrs_server"
 fi
 
 if $BUILD_CLIENT; then
     echo "Building CLIENT binary (${EXPORT_CMD#--export-})…"
     swap_main_scene "res://scenes/main.tscn"
-    godot --headless $EXPORT_CMD "Linux Client" "$OUT_DIR/wrs"
+    "$GODOT" --headless $EXPORT_CMD "Linux Client" "$OUT_DIR/wrs"
     echo "Done: $OUT_DIR/wrs"
 fi

@@ -13,6 +13,8 @@
 
 set -euo pipefail
 
+GODOT=godot
+
 PROJECT="$(dirname "$0")/project.godot"
 OUT_DIR="$(dirname "$0")/exports"
 mkdir -p "$OUT_DIR"
@@ -34,5 +36,5 @@ trap restore EXIT
 
 echo "Building SIMULATOR binary (${EXPORT_CMD#--export-})…"
 sed -i "s|run/main_scene=.*|run/main_scene=\"res://scenes/simulation.tscn\"|" "$PROJECT"
-godot --headless $EXPORT_CMD "Simulation" "$OUT_DIR/wrs_sim"
+"$GODOT" --headless $EXPORT_CMD "Simulation" "$OUT_DIR/wrs_sim"
 echo "Done: $OUT_DIR/wrs_sim"
