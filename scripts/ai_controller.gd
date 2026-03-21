@@ -42,26 +42,38 @@ static func execute_turn(player_id: int, tactic: int,
 
 	var result: Dictionary
 	if _should_early_expand(state):
+		state["new_ai_state"]["phase"] = "early"
 		result = _execute_early_expansion(state)
 	# Diplomatic restraint: under simultaneous attack from 2+ players → defensive mode
-	elif state.get("defensive_mode", false) and tactic != Player.AiTactic.FORTRESS:
+	# BALANCED is excluded: V4 (garrison 12) + C1 (counter-attack) already handle this;
+	# falling back to Fortress caused runaway battery building on all systems.
+	elif state.get("defensive_mode", false) and tactic != Player.AiTactic.FORTRESS and tactic != Player.AiTactic.BALANCED:
+		state["new_ai_state"]["phase"] = "defensive"
 		result = _execute_fortress(state)
 	# H5: rebellion consolidation — dominance at threshold or rebellions occurring.
 	# Fortress is always well-fortified and attacks from strength — no H5 override.
+	# Balanced is excluded: its own threat_response (garrison 12) + counter-attack already
+	# handle rebellion pressure; consolidation's 3.0 attack threshold causes severe hoarding.
 	# Rush and Economy get tactic-appropriate variants (lighter garrison/battery caps).
-	elif state.get("consolidation_mode", false) and tactic != Player.AiTactic.FORTRESS:
+	elif state.get("consolidation_mode", false) and tactic != Player.AiTactic.FORTRESS and tactic != Player.AiTactic.BALANCED:
+		state["new_ai_state"]["phase"] = "consolidation"
 		result = _execute_consolidation(state)
 	elif tactic == Player.AiTactic.RUSH:
+		state["new_ai_state"]["phase"] = "rush"
 		result = _execute_rush(state)
 	elif tactic == Player.AiTactic.FORTRESS:
+		state["new_ai_state"]["phase"] = "fortress"
 		result = _execute_fortress(state)
 	elif tactic == Player.AiTactic.ECONOMY:
+		state["new_ai_state"]["phase"] = "economy"
 		result = _execute_economy(state)
 	elif tactic == Player.AiTactic.BOMBER:
+		state["new_ai_state"]["phase"] = "bomber"
 		result = _execute_bomber(state)
 	elif tactic == Player.AiTactic.BALANCED:
 		result = _execute_balanced(state)
 	else:
+		state["new_ai_state"]["phase"] = "idle"
 		result = {"production_changes": [], "fleet_orders": []}
 
 	# H3: reconquer own rebel systems — highest priority across all tactics
@@ -76,13 +88,12 @@ static func execute_turn(player_id: int, tactic: int,
 			if state["all_systems"][src_id].owner_id == state["player_id"]:
 				result["fleet_orders"].append(order)
 
-	# I1: patrol orders for frontier scouting (FORTRESS/BALANCED/ECONOMY)
+	# I1: patrol orders — disabled for AI (FoW via system_memory makes scouting redundant;
+	# intercepts are also disabled, so patrol has no effective use for AI)
 	result["patrol_orders"] = []
-	_add_patrol_orders(state, result["patrol_orders"])
 
-	# J1: intercept orders when enemy departure detected via FoW delta
+	# J1: intercept orders — disabled for AI (no evidence of effectiveness, wastes fighters)
 	result["intercept_orders"] = []
-	_add_intercept_orders(state, result["intercept_orders"])
 
 	# Add station-related orders (all tactics)
 	if not result.has("station_actions"):
@@ -265,6 +276,8 @@ static func _build_state(player_id: int, tactic: int,
 		"contested_systems": contested_systems,
 		"cumulative_prod_damage": cds["cumulative_prod_damage"],
 		"reconquest_targets": cds["reconquest_targets"],
+		"attack_count": cds["attack_count"],
+		"turns_without_attack": p_ai_state.get("turns_without_attack", 0),
 		"scheduled_attacks": [],  # Populated in execute_turn (staggered coordinated attack)
 	}
 
@@ -342,6 +355,8 @@ static func _build_state(player_id: int, tactic: int,
 		"contested_systems": contested_systems,
 		"cumulative_prod_damage": cds["cumulative_prod_damage"],
 		"reconquest_targets": cds["reconquest_targets"],
+		"attack_count": cds["attack_count"],
+		"turns_without_attack": p_ai_state.get("turns_without_attack", 0),
 		"consolidation_mode": consolidation_mode,
 		"rebellion_pressure": rebellion_pressure,
 		"current_turn": p_current_turn,
@@ -378,6 +393,10 @@ static func _compute_combat_derived_state(player_id: int,
 		var ttl: int = p_ai_state["recently_attacked"][sid_var] - 1
 		if ttl > 0:
 			recently_attacked[int(str(sid_var))] = ttl
+	# C4: cumulative count of how many times each of our systems was attacked
+	var attack_count: Dictionary = {}
+	for sid_var in p_ai_state.get("attack_count", {}):
+		attack_count[int(str(sid_var))] = mini(p_ai_state["attack_count"][sid_var], 5)
 
 	for report in p_combat_reports:
 		var att_id: int = report.get("attacker_id", -1)
@@ -400,9 +419,10 @@ static func _compute_combat_derived_state(player_id: int,
 				if prod_dmg > 0 or def_losses >= 5:
 					damaged_systems[sid] = 4
 
-			# A2: record systems where our attack failed — avoid repeating
+			# A2: record systems where our attack failed — avoid repeating.
+			# Threshold ≥10: small probes don't block a target; TTL=3 allows buildup cycles.
 			if sid >= 0 and winner != player_id:
-				if sent >= 5:
+				if sent >= 10:
 					failed_attacks[sid] = 3
 
 		# Nemesis tracking: record who attacked us
@@ -415,6 +435,8 @@ static func _compute_combat_derived_state(player_id: int,
 			# G2: TTL=3 (was 2) so memory outlasts multi-round reinforcement travel time
 			if sid >= 0:
 				recently_attacked[sid] = 3
+				# C4: increment how many times this system has been attacked
+				attack_count[sid] = attack_count.get(sid, 0) + 1
 
 	# Keep only the last 5 attack outcomes
 	while history.size() > 5:
@@ -482,6 +504,7 @@ static func _compute_combat_derived_state(player_id: int,
 		"recently_attacked": recently_attacked,
 		"cumulative_prod_damage": cumulative_prod_damage,
 		"reconquest_targets": reconquest_targets,
+		"attack_count": attack_count,
 	}
 
 
@@ -573,6 +596,12 @@ static func _add_patrol_orders(state: Dictionary, patrol_orders: Array) -> void:
 	var tactic: int = state["tactic"]
 	if tactic == Player.AiTactic.RUSH or tactic == Player.AiTactic.BOMBER:
 		return
+	# Don't waste fighters on scouting patrols when too small or under active attack
+	var total_f: int = _total_fighters(state)
+	if total_f < 25:
+		return
+	if not state.get("recently_attacked", {}).is_empty():
+		return
 	# Collect known enemy positions (not neutrals — they don't threaten)
 	var enemies: Array = []
 	for k in state["known_systems"]:
@@ -614,6 +643,9 @@ static func _add_patrol_orders(state: Dictionary, patrol_orders: Array) -> void:
 ## depleted enemy system toward our nearest owned system.
 static func _add_intercept_orders(state: Dictionary, intercept_orders: Array) -> void:
 	if state["tactic"] == Player.AiTactic.RUSH:
+		return
+	# Don't spend fighters on intercepts when too small — keep everything for defense
+	if _total_fighters(state) < 20:
 		return
 	var depleted: Dictionary = state.get("depleted_systems", {})
 	if depleted.is_empty():
@@ -710,6 +742,16 @@ static func _is_frontier(system: StarSystem, state: Dictionary) -> bool:
 		if other.system_id == system.system_id:
 			continue
 		if other.owner_id == state["player_id"]:
+			continue
+		if system.position.distance_to(other.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+			return true
+	return false
+
+
+## True only if an enemy (not neutral) system is within range — used for battery building.
+static func _is_enemy_frontier(system: StarSystem, state: Dictionary) -> bool:
+	for other in state["all_systems"]:
+		if other.owner_id <= 0 or other.owner_id == state["player_id"]:
 			continue
 		if system.position.distance_to(other.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
 			return true
@@ -818,6 +860,34 @@ static func _can_overpower_adj(available: int, target: Dictionary, ratio: float,
 	var fail_count: int = failed_attacks.get(target.get("system_id", -1), 0)
 	var boost: float = 1.0 + 0.5 * minf(fail_count, 4)
 	return float(available) >= _estimate_strength(target) * ratio * boost
+
+
+## C1: Counter-attack depleted enemy systems immediately after successful defense.
+## Called when recently_attacked is not empty. Targets enemy systems that sent a fleet
+## this turn (depleted_systems) — they are weak right now. Ratio 1.0 (no inflation).
+static func _add_counter_attack_orders(state: Dictionary, fleet_orders: Array, garrison: int) -> void:
+	var depleted: Dictionary = state.get("depleted_systems", {})
+	if depleted.is_empty():
+		return
+	var enemies: Array = _get_known_enemies(state)
+	var failed: Dictionary = state.get("failed_attacks", {})
+	for sys in state["owned_systems"]:
+		if sys.fighter_count <= garrison:
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		for known in enemies:
+			if not depleted.has(known["system_id"]):
+				continue
+			if sys.position.distance_to(known["position"]) > UniverseGenerator.MAX_SYSTEM_DISTANCE:
+				continue
+			# Attack at ratio 1.0 — enemy just sent their fleet out
+			if not _can_overpower_adj(sys.fighter_count - garrison, known, 1.0, failed):
+				continue
+			var order: Dictionary = _build_fleet_order(sys, known["system_id"], 0.8, 0.0, garrison)
+			if not order.is_empty():
+				fleet_orders.append(order)
+				break
 
 
 ## Forward surplus troops from interior (non-frontier) systems to frontier systems.
@@ -1131,8 +1201,8 @@ static func _add_opportunistic_attacks(state: Dictionary, fleet_orders: Array,
 		var avail: int = sys.fighter_count - garrison
 		if avail <= 0:
 			continue
-		# Only attack if ≥2× overstaffed — don't weaken the front
-		if avail < _estimate_strength(target) * 2.0:
+		# Only attack if clearly stronger — don't weaken the front
+		if avail < _estimate_strength(target) * 1.3:
 			continue
 		var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, garrison)
 		if not order.is_empty():
@@ -1280,14 +1350,18 @@ static func _execute_consolidation(state: Dictionary) -> Dictionary:
 		min_prod_for_battery = 3  # Economy's valuable high-production stars
 	else:  # BALANCED (and any other tactic)
 		garrison = 12
-		battery_cap = 5
+		battery_cap = 2
 		attack_threshold = 3.0
 		min_prod_for_battery = 2
 
 	for sys in state["owned_systems"]:
 		if sys.is_rebel:
 			continue
-		if sys.battery_count < battery_cap and sys.production_rate >= min_prod_for_battery:
+		# Batteries only on enemy-adjacent systems (not all systems)
+		var can_build_battery: bool = sys.battery_count < battery_cap \
+			and sys.production_rate >= min_prod_for_battery \
+			and _is_enemy_frontier(sys, state)
+		if can_build_battery:
 			if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
 		elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE:
@@ -1403,14 +1477,19 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			continue
 		if shield_partner.has("target") and sys.system_id == shield_partner["target"]:
 			continue
-		var is_front: bool = _is_frontier(sys, state)
-		if is_front:
+		var is_enemy_front: bool = _is_enemy_frontier(sys, state)
+		var is_front: bool = is_enemy_front or _is_frontier(sys, state)
+		if is_enemy_front:
+			# Enemy-adjacent: batteries to MAX, then fighters
 			if sys.battery_count < ShipTypes.MAX_BATTERIES and sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
 			elif sys.battery_count >= ShipTypes.MAX_BATTERIES and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 		else:
-			if sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.UPGRADE:
+			# Interior or neutral-adjacent: upgrade production, but get at least 2 batteries first
+			if sys.battery_count < 2 and sys.production_rate >= 2 and sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+			elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.UPGRADE:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
 			elif sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
@@ -1631,7 +1710,8 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 	var stall: int = state.get("expansion_stall_turns", 0)
 	# B2: buildup mode signals we've identified a good target — switch to fighters early
 	# Also trigger when Economy has ≥3 systems all at prod 3+ (ready to fight)
-	var econ_ready: bool = state["owned_systems"].size() >= 3 and avg_prod >= 3.0
+	# C3: OR instead of AND — Economy triggers attack mode on either condition alone
+	var econ_ready: bool = state["owned_systems"].size() >= 3 or avg_prod >= 3.0
 	var attack_mode: bool = _all_upgraded(state) or avg_prod >= 4.0 or total_f >= 30 or prod_advantage or stall >= 3 or state.get("buildup_mode", false) or econ_ready
 
 	# H4: when approaching dominance threshold, build one battery to reduce rebellion risk
@@ -1662,6 +1742,9 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 	if not attack_mode:
 		# Defend owned systems even while building up economy
 		_add_threat_response(state, fleet_orders, 4)
+		# C1: counter-attack depleted enemies even in build-up phase
+		if not state.get("recently_attacked", {}).is_empty():
+			_add_counter_attack_orders(state, fleet_orders, 4)
 		_add_interior_forwarding(state, fleet_orders, 4)
 		for sys in state["owned_systems"]:
 			if sys.fighter_count <= 4:
@@ -1827,8 +1910,10 @@ static func _execute_balanced(state: Dictionary) -> Dictionary:
 	var neutrals: Array = _get_known_neutrals(state)
 
 	if neutrals.size() > 0:
+		state["new_ai_state"]["phase"] = "balanced_mid"
 		return _execute_balanced_mid(state)
 	else:
+		state["new_ai_state"]["phase"] = "balanced_late"
 		return _execute_balanced_late(state)
 
 
@@ -1838,15 +1923,20 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	var fleet_orders: Array = []
 
 	for sys in state["owned_systems"]:
-		var is_front: bool = _is_frontier(sys, state)
-		# Frontier: batteries first (enemy contact → fortify before upgrading prod)
-		# Interior or frontier with batteries done: upgrade up to prod 3 (not beyond)
-		if is_front and sys.battery_count < 3:
+		# Only build batteries on enemy-adjacent systems (not neutral-adjacent)
+		# Cap at 2 — Balanced is not a turtle, production and fighters matter more
+		if _is_enemy_frontier(sys, state) and sys.battery_count < 2:
 			if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
-		elif sys.production_rate < 3:
-			if sys.production_mode != StarSystem.ProductionMode.UPGRADE:
-				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
+		elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE:
+			# Don't stall fighter output when stockpile is low — avoid production cliff
+			var has_stockpile: bool = sys.fighter_count >= 20 \
+				or sys.production_mode == StarSystem.ProductionMode.UPGRADE
+			if has_stockpile:
+				if sys.production_mode != StarSystem.ProductionMode.UPGRADE:
+					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
+			elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 		elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 
@@ -1854,13 +1944,24 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	var enemies: Array = _get_known_enemies(state)
 	var failed_attacks: Dictionary = state.get("failed_attacks", {})
 	var reconquest: Dictionary = state.get("reconquest_targets", {})
+	var attack_count: Dictionary = state.get("attack_count", {})
 
-	# V4: under active attack boost garrison so threat response holds more fighters back
+	# C2: track safe turns (no attacks) — unlock offensive window after 5 calm turns
 	var under_attack: bool = not state.get("recently_attacked", {}).is_empty()
-	var threat_garrison: int = 12 if under_attack else 6
+	var twa: int = state.get("turns_without_attack", 0)
+	twa = 0 if under_attack else mini(twa + 1, 20)
+	state["new_ai_state"]["turns_without_attack"] = twa
+	var offensive_window: bool = twa >= 5
+
+	# V4: under active attack boost garrison; C2: offensive window reduces it
+	var threat_garrison: int = 12 if under_attack else (4 if offensive_window else 6)
 
 	# V5/P5: prod_scale=true — high-prod frontier systems keep proportionally more fighters
 	_add_threat_response(state, fleet_orders, threat_garrison, true)
+
+	# C1: counter-attack depleted enemy systems immediately after defending
+	if under_attack:
+		_add_counter_attack_orders(state, fleet_orders, 6)
 
 	# V3: immediate reconquest of recently lost systems — lower threshold than normal attack
 	for sys in state["owned_systems"]:
@@ -1877,33 +1978,91 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 					fleet_orders.append(order)
 					break
 
-	# E4: coordinated attack — target memory shared with BALANCED_LATE phase
+	# C4: worn-down target pass — systems repeatedly attacked (≥2×) mean attacker burned
+	# resources there; counter at ratio 1.0 on any nearby depleted enemy system
+	var depleted_for_c4: Dictionary = state.get("depleted_systems", {})
+	if not depleted_for_c4.is_empty():
+		for sys in state["owned_systems"]:
+			if attack_count.get(sys.system_id, 0) < 2:
+				continue
+			if sys.fighter_count <= 4:
+				continue
+			if _has_fleet_targeting_from(state, sys.system_id):
+				continue
+			for known in enemies:
+				if not depleted_for_c4.has(known["system_id"]):
+					continue
+				if sys.position.distance_to(known["position"]) > UniverseGenerator.MAX_SYSTEM_DISTANCE:
+					continue
+				if not _can_overpower_adj(sys.fighter_count - 4, known, 1.0, failed_attacks):
+					continue
+				var order: Dictionary = _build_fleet_order(sys, known["system_id"], 0.8, 0.0, 4)
+				if not order.is_empty():
+					fleet_orders.append(order)
+					break
+
+	# Neutral expansion FIRST — claim nearby neutrals before committing to enemy attacks.
+	# Running before the coordinated attack ensures frontier systems with fighters can expand
+	# rather than being stripped by the coordinated attack fraction.
+	if neutrals.size() > 0:
+		for sys in state["owned_systems"]:
+			if sys.fighter_count <= 4:
+				continue
+			if _has_fleet_targeting_from(state, sys.system_id):
+				continue
+			var already_committed: bool = false
+			for o in fleet_orders:
+				if o.get("source_id", -1) == sys.system_id:
+					already_committed = true
+					break
+			if already_committed:
+				continue
+			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
+			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.7, 4):
+				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.7, 0.0, 4)
+				if not order.is_empty():
+					fleet_orders.append(order)
+
+	# E4: coordinated attack — uncommitted systems attack the best enemy target
+	var attack_garrison: int = threat_garrison if under_attack else 4
+	var attack_fraction: float = 0.6 if under_attack else 0.75
+	var coord_threshold: float = 1.5 if offensive_window else 2.0
 	if enemies.size() > 0:
-		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, 6, 0.5, 2.0)
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, attack_garrison, attack_fraction, coord_threshold)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
 
+	# Per-system fallback: enemy attacks for systems not yet committed
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
-		# Priority expansion to high-value neutrals — lower garrison than enemy attacks
-		if neutrals.size() > 0:
-			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 4):
-				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
-				if not order.is_empty():
-					fleet_orders.append(order)
-					continue
-		# Fallback: per-system enemy attacks — P3: respect failed_attacks history
+		var already_committed: bool = false
+		for o in fleet_orders:
+			if o.get("source_id", -1) == sys.system_id:
+				already_committed = true
+				break
+		if already_committed:
+			continue
+		# C2: offensive window lowers threshold
+		var per_sys_threshold: float = 1.2 if offensive_window else 1.5
 		if enemies.size() > 0 and sys.fighter_count > 10:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
-			if not target.is_empty() and _can_overpower_adj(sys.fighter_count - 6, target, 1.5, failed_attacks):
-				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, 6)
+			if not target.is_empty() and _can_overpower_adj(sys.fighter_count - 6, target, per_sys_threshold, failed_attacks):
+				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 0.0, 6)
 				if not order.is_empty():
 					fleet_orders.append(order)
+
+	# B3: opportunistic secondary attacks on a different front
+	var bal_main_owner: int = state.get("nemesis_id", -1)
+	if bal_main_owner < 0:
+		bal_main_owner = _weakest_enemy_player(state)
+	_add_opportunistic_attacks(state, fleet_orders, bal_main_owner, 4)
+
+	# Push surplus from interior to frontier
+	_add_interior_forwarding(state, fleet_orders, 5)
 
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
@@ -1922,6 +2081,17 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 		else:
 			bomber_rounds.erase(sid_str)
 
+		# Enemy-adjacent: keep 2 batteries then fighters
+		if _is_enemy_frontier(sys, state) and sys.battery_count < 2:
+			if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+			continue
+		# Interior: upgrade production rate — don't cancel ongoing upgrades
+		if not _is_frontier(sys, state) and sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE:
+			if sys.production_mode != StarSystem.ProductionMode.UPGRADE:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
+			continue
+
 		var threshold: float = 2.5 if sys.production_mode == StarSystem.ProductionMode.BOMBERS else 2.0
 		var need_bombers: bool = tb * threshold < tf and tf > 10
 		var rounds_in_bomber: int = bomber_rounds.get(sid_str, 0)
@@ -1936,8 +2106,26 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 	var enemies: Array = _get_known_enemies(state)
 	var neutrals: Array = _get_known_neutrals(state)
 	var weakest: int = _weakest_enemy_player(state)
-	# Prefer nemesis over weakest; fall back through enemies to neutrals
 	var nemesis: int = state.get("nemesis_id", -1)
+
+	# C2: track safe turns — unlock offensive window after 5 calm turns
+	var under_attack: bool = not state.get("recently_attacked", {}).is_empty()
+	var twa: int = state.get("turns_without_attack", 0)
+	twa = 0 if under_attack else mini(twa + 1, 20)
+	state["new_ai_state"]["turns_without_attack"] = twa
+	var offensive_window: bool = twa >= 5
+
+	# V4: under active attack boost garrison
+	var threat_garrison: int = 12 if under_attack else (4 if offensive_window else 6)
+
+	# Threat response — CRITICAL: reinforce frontier systems under attack
+	_add_threat_response(state, fleet_orders, threat_garrison, true)
+
+	# C1: counter-attack depleted enemy systems immediately after defending
+	if under_attack:
+		_add_counter_attack_orders(state, fleet_orders, 6)
+
+	# Prefer nemesis over weakest; fall back through enemies to neutrals
 	var targets: Array = []
 	if nemesis >= 0:
 		targets = enemies.filter(func(e): return e["owner_id"] == nemesis)
@@ -1950,11 +2138,14 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 
 	# Coordinated attack on best enemy target
 	var main_late_owner: int = nemesis if nemesis >= 0 else weakest
+	var attack_garrison: int = threat_garrison if under_attack else 4
+	var attack_fraction: float = 0.6 if under_attack else 0.75
+	var coord_threshold: float = 1.5 if offensive_window else 2.0
 	if enemies.size() > 0:
 		var attack_targets: Array = targets if not targets.is_empty() else enemies
 		if main_late_owner < 0 and not attack_targets.is_empty():
 			main_late_owner = attack_targets[0]["owner_id"]
-		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, 6, 0.6)
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, attack_garrison, attack_fraction, coord_threshold)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
@@ -1968,12 +2159,19 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
+		var already_committed: bool = false
+		for o in fleet_orders:
+			if o.get("source_id", -1) == sys.system_id:
+				already_committed = true
+				break
+		if already_committed:
+			continue
 		if targets.size() > 0:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, targets, state)
 			if not target.is_empty():
 				if target.get("owner_id", -1) >= 0 and not _can_overpower(sys.fighter_count - 6, target, 1.2):
 					continue
-				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.8, 6)
+				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 0.8, 6)
 				if not order.is_empty():
 					fleet_orders.append(order)
 
@@ -2201,8 +2399,8 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 				})
 				break
 
-	# 4. Station building (Fortress, Economy, Balanced — if tactic benefits from it)
-	if tactic == Player.AiTactic.FORTRESS or tactic == Player.AiTactic.ECONOMY or tactic == Player.AiTactic.BALANCED:
+	# 4. Station building — Fortress only. Other tactics need fighters for survival/offense.
+	if tactic == Player.AiTactic.FORTRESS:
 		_ai_consider_station_build(state, result)
 
 	# 5. I4: Station battery building for all tactics (not just Fortress)
@@ -2230,11 +2428,16 @@ static func _ai_consider_station_build(state: Dictionary, result: Dictionary) ->
 	if own_stations.size() >= ShipTypes.MAX_STATIONS_PER_PLAYER:
 		return
 
-	# Only build if we have enough systems and surplus fighters
-	if state["owned_systems"].size() < 3:
+	# Only build late-game: no neutrals reachable, large fighter surplus, not under attack
+	var neutrals: Array = _get_known_neutrals(state)
+	if neutrals.size() > 0:
+		return  # Expand into real systems first — they produce, stations don't
+	if state.get("recently_attacked", {}).size() > 0:
+		return
+	if state["owned_systems"].size() < 5:
 		return
 	var total_f = _total_fighters(state)
-	if total_f < 20:
+	if total_f < 60:
 		return
 
 	# Find a good position: midpoint between frontier systems, extending territory

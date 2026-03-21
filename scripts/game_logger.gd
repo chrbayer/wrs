@@ -75,6 +75,9 @@ func end_turn(turn: int, game: Node) -> void:
 				stations_c[oid] += 1
 				fighters[oid]   += st["fighter_count"]
 				bombers[oid]    += st["bomber_count"]
+	var phases := []
+	for pid in range(n):
+		phases.append(game.players[pid].ai_state.get("phase", "?"))
 	_per_turn.append({
 		"turn": turn,
 		"systems": sys_counts,
@@ -83,6 +86,7 @@ func end_turn(turn: int, game: Node) -> void:
 		"batteries": batteries,
 		"shield_lines": shields,
 		"stations": stations_c,
+		"phases": phases,
 	})
 
 
