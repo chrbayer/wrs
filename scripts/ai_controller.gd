@@ -1942,9 +1942,11 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 					fleet_orders.append(order)
 
 	# E4: coordinated attack — uncommitted systems attack the best enemy target
-	var attack_garrison: int = threat_garrison if under_attack else 4
+	# Garrison 6 (was 4): higher residual garrison reduces reconquest risk after sending
+	# coord_threshold raised (2.0→2.5 / 1.5→2.0): fewer but stronger attack waves
+	var attack_garrison: int = threat_garrison if under_attack else 6
 	var attack_fraction: float = 0.6 if under_attack else 0.75
-	var coord_threshold: float = 1.5 if offensive_window else 2.0
+	var coord_threshold: float = 2.0 if offensive_window else 2.5
 	if enemies.size() > 0:
 		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, attack_garrison, attack_fraction, coord_threshold)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
@@ -1964,8 +1966,8 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 				break
 		if already_committed:
 			continue
-		# C2: offensive window lowers threshold
-		var per_sys_threshold: float = 1.2 if offensive_window else 1.5
+		# C2: offensive window lowers threshold; raised vs. before (1.5/2.0 → 2.0/2.5)
+		var per_sys_threshold: float = 1.5 if offensive_window else 2.0
 		if enemies.size() > 0 and sys.fighter_count > 10:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
 			if not target.is_empty() and _can_overpower_adj(sys.fighter_count - 6, target, per_sys_threshold, failed_attacks):
@@ -1981,6 +1983,9 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 
 	# Push surplus from interior to frontier
 	_add_interior_forwarding(state, fleet_orders, 5)
+
+	# K1: scouting reveals unexplored corridors for future safe expansion
+	_add_scouting_orders(state, fleet_orders)
 
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
@@ -2055,10 +2060,11 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 		targets = neutrals
 
 	# Coordinated attack on best enemy target
+	# Garrison 6 (was 4) + threshold raised (2.0→2.5 / 1.5→2.0): fewer but stronger waves
 	var main_late_owner: int = nemesis if nemesis >= 0 else weakest
-	var attack_garrison: int = threat_garrison if under_attack else 4
+	var attack_garrison: int = threat_garrison if under_attack else 6
 	var attack_fraction: float = 0.6 if under_attack else 0.75
-	var coord_threshold: float = 1.5 if offensive_window else 2.0
+	var coord_threshold: float = 2.0 if offensive_window else 2.5
 	if enemies.size() > 0:
 		var attack_targets: Array = targets if not targets.is_empty() else enemies
 		if main_late_owner < 0 and not attack_targets.is_empty():
