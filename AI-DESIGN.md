@@ -3,7 +3,7 @@
 Dieses Dokument beschreibt die aktuelle Implementierung der KI-Spieler
 (`scripts/ai_controller.gd`) und dient als Grundlage für weitere Verbesserungen.
 
-Stand: FUT-30 + FUT-31 Phase 1–5, Post-Phase-13 Fixes + Phase 15 Group L (2026-03-17)
+Stand: FUT-33 v0.9.2 (2026-03-21) — BOMBER-Taktik entfernt
 
 ---
 
@@ -48,17 +48,19 @@ keine Produktionsmodi fremder Systeme. Kein Cheating.
 ```
 execute_turn()
   ├─ _should_early_expand()?  → _execute_early_expansion()   (alle Taktiken)
+  ├─ defensive_mode?          → _execute_fortress()          (RUSH, ECONOMY only)
+  ├─ consolidation_mode?      → _execute_consolidation()     (RUSH, ECONOMY only)
   ├─ RUSH                     → _execute_rush()
   ├─ FORTRESS                 → _execute_fortress()
   ├─ ECONOMY                  → _execute_economy()
-  ├─ BOMBER                   → _execute_bomber()
   └─ BALANCED                 → _execute_balanced()
                                   ├─ neutrals > 0  → _execute_balanced_mid()
                                   └─ no neutrals   → _execute_balanced_late()
 ```
 
-Nach der taktischen Entscheidung ruft jede Variante `_add_station_orders()`
-auf — dieser Code läuft für alle Taktiken identisch.
+Nach der taktischen Entscheidung läuft immer noch:
+- `_add_rebel_reconquest_orders()` — höchste Priorität für alle Taktiken
+- `_add_station_orders()` — identisch für alle Taktiken
 
 ---
 
@@ -173,35 +175,7 @@ Bedingungen erfüllt ist:
 
 ---
 
-### 3.4 BOMBER
-
-**Philosophie:** Produktionsaufbau bis Rate 4, dann gemischte Fighter/Bomber-Flotten
-für Angriffe auf hochwertige Ziele.
-
-**Produktion:**
-- Systeme mit Rate < 4: Upgrade.
-- Wenn `bombers × 2 < fighters` und > 6 Fighter: Bomber bauen.
-- Sonst: Fighter.
-
-**Flottenbewegung:**
-- Neutrale: Priority-Expansion mit Fightern (Garrison 4, Fraktion 0,6).
-- Feinde: Sortiert nach Produktionsrate (höchste zuerst); Angriff nur wenn
-  `_can_overpower(available, target, 1.0)`. Sendet 60 % Fighter + 80 % Bomber.
-
-**Interior Forwarding:** Garrison 6.
-
-**Stärken:** Bomber sind gegen gut verteidigte Systeme sehr effektiv
-(überwinden Batterien besser als Fighter).
-
-**Schwächen:**
-- Kein Threat Response.
-- Kein koordinierter Angriff — jedes System wählt Feindsziel einzeln.
-- Garrison-Threshold für Bomber-Strike (6) kann dazu führen, dass
-  wertvolle Bomber-Flotten nie abgeschickt werden, wenn Systeme klein sind.
-
----
-
-### 3.5 BALANCED
+### 3.4 BALANCED
 
 **Philosophie:** Flexible Reaktion auf die aktuelle Spielsituation; wechselt
 intern zwischen Mid- und Late-Game-Verhalten.
@@ -316,10 +290,14 @@ _is_frontier(system, state):
 
 | Taktik | Verbleibt |
 |--------|-----------|
-| FORTRESS | Koordinierter Angriff auf Feinde; Threat Response |
-| BOMBER | Threat Response; koordinierter Angriff |
-| ECONOMY | Threat Response; Scouting im Angriffsmodus; Bomber-Produktion |
-| BALANCED mid | Koordinierter Angriff auf Feinde |
+| RUSH | Kein Scouting nach early expansion — Feindkontakt nur über Grenzberührung |
+| FORTRESS | Keine Bomber-Produktion; kein Threat Response außer Shield-Bau |
+| ECONOMY | Kein Threat Response; kein Scouting im Angriffsmodus; keine Bomber-Produktion |
+| BALANCED mid | Bomber-Produktion fehlt (nur in Late implementiert) |
+| BALANCED late | Bomber-Fraktion 0,8 im Mop-up, aber 0,0 im coordinated attack — inkonsistent |
+
+*Hinweis: FORTRESS hat seit FUT-31 einen koordinierten Angriff (E3). BALANCED mid
+hat seit FUT-33 einen koordinierten Angriff (E4). Die alten Einträge sind damit geschlossen.*
 
 ### 6.2 Architekturelle Grenzen (erfordern Umbau)
 
@@ -340,13 +318,16 @@ Architekturerweiterung gelöst.
 | Parameter | Wert | Verwendung |
 |-----------|------|------------|
 | Garrison RUSH | 2 | Aggressive Taktik, fast alle Truppen zur Front |
-| Garrison ECONOMY/BOMBER/BALANCED | 6 | Moderater Schutz |
-| Garrison FORTRESS | 10 (Angriff) | Sehr defensiv |
+| Garrison ECONOMY | 4 (attack mode) / 6 (build mode) | Moderater Schutz |
+| Garrison BALANCED mid | 4–12 (dynamisch) | Je nach offensive_window / under_attack |
+| Garrison BALANCED late | 4–12 (dynamisch) | Je nach offensive_window / under_attack |
+| Garrison FORTRESS | 6 (push) / 10 (normal) | Sehr defensiv |
 | Fraction RUSH | 0,75 | 75 % der verfügbaren Truppen |
-| Fraction ECONOMY attack | 0,70 | + 50 % Bomber |
-| Fraction BALANCED | 0,60 | + 80 % Bomber in Late |
+| Fraction ECONOMY attack | 0,70 | |
+| Fraction BALANCED mid/late | 0,60–0,75 | Je nach Angriffszustand |
 | Force ratio RUSH | 0,9 | Auch leicht unterlegene Angriffe |
-| Force ratio ECONOMY/BALANCED | 1,2 | Moderate Überlegenheit nötig |
+| Force ratio ECONOMY | 1,5 (coordinated) | |
+| Force ratio BALANCED | 1,5–2,0 (coord) / 1,2–1,5 (per-sys) | Je nach offensive_window |
 | Force ratio FORTRESS | 2,5 | Starke Überlegenheit nötig |
 | Force ratio coordinated | 1,5 | Kombinierte Kraft |
 | RUSH dominance threshold | 60 % | Wechsel zu BALANCED |
@@ -1763,3 +1744,153 @@ in dichteren Sternensystemen.
 - **L4** Stationsbauposition: `_find_station_build_position` testet jetzt
   5 Winkel × 3 Abstände statt eines fixen Kandidaten; gibt erste gültige
   Position zurück statt bei erster Kollision aufzugeben
+
+---
+
+## 10. Mechanismustabelle und Iststand-Analyse (v0.9.2)
+
+### 10.1 Vollständige Mechanismustabelle
+
+Alle implementierten Mechanismen je Taktik. ✅ = implementiert, ❌ = nicht vorhanden, ⚠️ = teilweise/eingeschränkt.
+
+#### Produktion
+
+| Mechanismus | RUSH | FORTRESS | ECONOMY | BAL-MID | BAL-LATE |
+|-------------|------|----------|---------|---------|----------|
+| 100 % Fighter | ✅ (immer) | ❌ | ✅ (attack mode) | ❌ | ❌ |
+| Upgrade bis MAX | ❌ | ✅ (interior) | ✅ (build mode) | ✅ (stockpile-gated) | ✅ (interior) |
+| Batterie (Frontier) | ⚠️ H4: 1 Bat wenn dom ≥ 1,2 | ✅ MAX_BAT (enemy-front) | ⚠️ H4: 1 Bat wenn dom ≥ 1,2 | ✅ max 2 (enemy-front) | ✅ max 2 (enemy-front) |
+| Batterie (Interior) | ❌ | ✅ min 2 | ❌ | ❌ | ❌ |
+| Bomber-Produktion | ❌ | ✅ G1: wenn ≥2 Shields + 4:1 | ❌ | ❌ | ✅ wenn 2:1 F/B-Ratio |
+| Bomber Batch-Timing | ❌ | ❌ | ❌ | ❌ | ✅ min 2 Runden |
+| Bomber Hysterese (2,5×) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Shield-Aktivierung | ❌ | ✅ `_find_fortress_shield_partner` | ❌ | ❌ | ❌ |
+
+#### Flottenbewegung — Offensive
+
+| Mechanismus | RUSH | FORTRESS | ECONOMY | BAL-MID | BAL-LATE |
+|-------------|------|----------|---------|---------|----------|
+| Neutral Expansion (Priority) | ✅ Gar 2, Fr 0,8 | ✅ Gar 4, Fr 0,6 | ✅ Gar 4–6, Fr 0,6 | ✅ Gar 4, Fr 0,7 | ⚠️ Mop-up |
+| Koordinierter Angriff | ✅ Gar 2, Fr 0,75 | ✅ E3 Gar 10, Fr 0,5 | ✅ Gar 4, Fr 0,7 | ✅ E4 Gar 4–12, Fr 0,6–0,75 | ✅ Gar 4–12, Fr 0,6–0,75 |
+| Nemesis-Priorisierung | ✅ | ❌ | ✅ | ❌ | ✅ |
+| Schwächster-Feind-Fokus | ✅ | ❌ | ✅ | ❌ | ✅ |
+| Persistentes Angriffsziel | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Opportunistische Nebenangriffe (B3) | ✅ | ❌ | ✅ | ✅ | ✅ |
+| Buildup Mode (B2) | ✅ (via coord) | ✅ (via coord) | ✅ | ✅ | ✅ |
+| Per-System Feindangriff (Fallback) | ❌ | ✅ (nach coord) | ❌ | ✅ (nach coord) | ⚠️ Mop-up |
+| Staggered Attack (Ankunfts-Sync) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Bomber im Angriff | ❌ | ❌ | ❌ | ❌ | ✅ Fr 0,8 (Mop-up) |
+| Rush-Dominanz-Wechsel zu Balanced | ✅ (> 60 %) | ❌ | ❌ | ❌ | ❌ |
+
+#### Flottenbewegung — Defensiv
+
+| Mechanismus | RUSH | FORTRESS | ECONOMY | BAL-MID | BAL-LATE |
+|-------------|------|----------|---------|---------|----------|
+| Threat Response | ⚠️ E2: nur wenn recently_attacked, Gar 2 | ✅ E1 Gar 10 | ✅ Gar 4 | ✅ V4/V5 Gar 4–12 dyn. | ✅ V4 Gar 4–12 dyn. |
+| Counter-Attack (C1) | ❌ | ❌ | ✅ (build mode) | ✅ | ✅ |
+| Interior Forwarding | ✅ Gar 2 | ✅ Gar 6–10 | ✅ Gar 4–6 | ✅ Gar 5 | ✅ Gar 6 |
+| Rebel Reconquest (H3) | ✅ (global) | ✅ (global) | ✅ (global) | ✅ (global) | ✅ (global) |
+| Reconquest Lost Systems (V3) | ❌ | ❌ | ❌ | ✅ | ❌ |
+| C4 Worn-Down Target | ❌ | ❌ | ❌ | ✅ | ❌ |
+| Defensive Mode Override | ✅ → Fortress | ❌ (ausgenommen) | ✅ → Fortress | ❌ (ausgenommen) | ❌ (ausgenommen) |
+| Consolidation Mode | ✅ Gar 10, 2:1 | ❌ (ausgenommen) | ✅ Gar 8, 2:1 | ❌ (ausgenommen) | ❌ (ausgenommen) |
+| Offensive Window (C2, 5 Runden) | ❌ | ❌ | ❌ | ✅ | ✅ |
+
+#### Intelligenz / Zustand
+
+| Mechanismus | RUSH | FORTRESS | ECONOMY | BAL-MID | BAL-LATE |
+|-------------|------|----------|---------|---------|----------|
+| FoW-Delta (depleted_systems) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Buildup Warnings (B1) | ✅ (in threat resp.) | ✅ | ✅ | ✅ | ✅ |
+| Nemesis Tracking | ✅ | ❌ | ✅ | ❌ | ✅ |
+| Adaptive Force Ratio (combat feedback) | ✅ (in coord) | ✅ (in coord) | ✅ (in coord) | ✅ (in coord) | ✅ (in coord) |
+| Failed Attack Memory (A2) | ✅ (in coord) | ✅ (in coord) | ✅ (in coord) | ✅ | ✅ |
+| Damaged System Bonus (A1) | ✅ (in coord) | ✅ (in coord) | ✅ (in coord) | ✅ (in coord) | ✅ (in coord) |
+| Reconnaissance (Scouting) | ✅ | ✅ | ✅ (nur build) | ❌ | ✅ |
+| Contested System Penalty (C2) | ✅ (in expansion) | ✅ (in expansion) | ✅ (in expansion) | ✅ | ✅ |
+| Dominanz-Erkennung (H1/H2) | ✅ H4 | ✅ H2 in coord | ✅ H4 | ❌ | ❌ |
+| Shield-Awareness (Pfadkosten) | ✅ (in expansion) | ✅ | ✅ (in expansion) | ✅ | ✅ |
+| Enemy Ring Penalty (I3) | ✅ (in coord) | ✅ (in coord) | ✅ (in coord) | ✅ | ✅ |
+
+#### Stationslogik (alle Taktiken gleich)
+
+| Mechanismus | Alle |
+|-------------|------|
+| Material zu eigenen Stationen im Bau | ✅ |
+| Eigene Stationen mit niedriger Garnison verstärken (L2) | ✅ |
+| Feindstationen angreifen | ✅ |
+| Neue Station bauen (FORTRESS, ECONOMY, BALANCED) | ✅ |
+| Stationsbatterien (nur FORTRESS) | ✅ |
+
+---
+
+### 10.2 Abgleich mit AI-DESIGN.md (Abschnitt 3)
+
+Abweichungen zwischen Dokumentation (Abschnitt 3) und tatsächlicher Implementierung:
+
+| Punkt | Dokumentation (Abschnitt 3) | Implementierung |
+|-------|----------------------------|-----------------|
+| FORTRESS Threat Response | „Nicht implementiert (Lücke)" | **Implementiert**: `_add_threat_response(state, fleet_orders, 10)` in `_execute_fortress` |
+| FORTRESS Koordinierter Angriff | „fehlt komplett" | **Implementiert**: E3 `_add_coordinated_attack` mit Gar 10, Fr 0,5 |
+| BALANCED mid Koordinierter Angriff | „keinen koordinierten Angriff" | **Implementiert**: E4 seit FUT-33 |
+| BALANCED mid Garrison | „8, Fraktion 0,5" | Dynamisch: 4–12 je nach offensive_window/under_attack |
+| ECONOMY Threat Response | „Nicht implementiert" | **Implementiert** (build mode UND attack mode) |
+| BALANCED late Bomber | „Garrison 6, Fraktion 0,6 F + 0,8 B" | Coord-Angriff: Fr 0,0 B; Mop-up: Fr 0,8 B — inkonsistent |
+| BALANCED late Interior Forwarding | „Garrison 6" | Garrison 6 ✅ |
+| Garrison Tabelle | „ECONOMY/BOMBER/BALANCED = 6" | ECONOMY attack: 4; BAL-MID: 4–12 dyn.; BAL-LATE: 4–12 dyn. |
+
+---
+
+### 10.3 Iststand-Analyse (Simulation v0.9.2)
+
+**Simulationsergebnisse** (100 Spiele, seed 42, medium map, 4 Spieler):
+
+| Taktik | Siege | Eliminiert | Timeout | Net Combat (Sys/Spiel) |
+|--------|-------|------------|---------|------------------------|
+| Fortress | 23 % | ~ | 38 % | positiv |
+| Rush | 19 % | ~ | 38 % | ~ |
+| Economy | 12 % | ~ | 38 % | ~ |
+| **Balanced** | **8 %** | **70 %** | **38 %** | **−5,0** (31,2 gewonnen / 36,1 verloren) |
+
+Phasenverteilung Balanced (nach Konsolidierungs-Fix):
+- balanced_mid: 84 %, balanced_late: 9 %, early: 7 %, consolidation: 0 %
+
+#### Diagnose je Taktik
+
+**FORTRESS (23 % — Bester):**
+- Stärken: Hohe Überlebensdauer durch Batteries + Shields; koordinierter Angriff mit konservativem Threshold schützt vor Fehlinvestitionen; D6 Push-Mode schaltet bei Überlegenheit in aggressiven Modus.
+- Schwächen: Kein Nemesis-Tracking → verteilt Kraft auf alle Feinde statt zu fokussieren. Keine Bomber in Angriffsphase außer G1 (nur 1 System nach 2 eigenen Shields). Angriff mit Garrison 10 und Range 1,5× sehr eingeschränkt.
+- Warum führend: Lange Überlebensdauer schlägt frühe Aggressivität in Timeout-reichen Spielen (38 % Timeouts).
+
+**RUSH (19 %):**
+- Stärken: Frühe Systemgewinne, Garrison 2 → maximale Truppenmobilisierung. Nemesis-Fokus gut.
+- Schwächen: Hohe Eliminierungsrate wenn frühe Expansion scheitert; kein Threat Response außer `recently_attacked`. Kein Scouting nach early expansion.
+- Warum hinter Fortress: Snowball-Strategie scheitert wenn Gegner ebenfalls aggressiv expandiert und Balanced/Fortress Konter-attackieren.
+
+**ECONOMY (12 %):**
+- Stärken: Stabiler Wirtschaftsaufbau, gute Produktionsbasis.
+- Schwächen: attack_mode wird durch `econ_ready` (≥3 Sys ODER avg_prod ≥ 3) zu früh ausgelöst → Economy kämpft bevor Wirtschaftsvorteil wirklich etabliert ist. Kein Threat Response in attack_mode → Frontier-Systeme ungeschützt.
+- Warum schwach: Trigger `econ_ready` macht aus Economy faktisch eine schlechtere Rush-Taktik ohne deren Garrison-Aggressivität.
+
+**BALANCED (8 % — Schlechtester):**
+
+Kernproblem: **Over-aggressive nach Konsolidierungs-Entfernung.**
+
+Balanced sendet 207 Flotten/Spiel zu Feinden (vs. 92 vor dem Fix). Das führt zu:
+- Net −5,0 Systeme/Spiel aus Kampf: gewinnt 31,2, verliert 36,1 Systeme.
+- 70 % Eliminierungsrate (war 42 % mit Konsolidierung, aber da 0 % Fortschritt durch Horten).
+- T100: 29 Fighter/System (gut, war 80 beim Horten), aber zu viele werden in losing fights verschwendet.
+
+**Konkrete Ursachen der Over-Aggressivität:**
+1. **E4 Coordinated Attack mit coord_threshold = 2.0 → wird zu leicht ausgelöst.** Offensive Window (5 Runden Ruhe) senkt auf 1,5×, aber Balanced ist selten 5 Runden ohne Angriff → in der Praxis läuft es meist bei 2,0. Das Problem: combined force aus ALLEN Systemen wird gemessen, aber jedes System sendet nur fraction 0,75. Wenn 5 Systeme zusammen 50 Fighter haben (> 2× Ziel), schicken sie je 7–9 — zu wenig.
+2. **Per-System Fallback (>10 Fighter, threshold 1,2–1,5) nach coord attack:** Systeme die sich nicht am coord-Angriff beteiligen, greifen dann mit nur 1,2× eigener Stärke an → viele kleine, verlusthafte Einzelangriffe.
+3. **Neutral expansion BEFORE coord attack:** Gut (verhindert dass Neutr-Expansion Truppen verbraucht), aber führt dazu dass noch mehr Systeme Einzelangriffe starten.
+4. **Garrison 4 im Angriffsmodus:** Zu niedrig → Systeme werden nach Entsendung leicht rückerobert.
+
+**Verbesserungsoptionen Balanced:**
+- [ ] coord_threshold von 2,0 auf 2,5 anheben (offensive_window: 2,0 statt 1,5).
+- [ ] Per-System Fallback-Threshold von 1,2/1,5 auf 1,5/2,0 anheben.
+- [ ] Garrison im Angriff von 4 auf 6 erhöhen.
+- [ ] Fraction coord-attack von 0,75 auf 0,65 senken (weniger Truppen per System senden, aber Threshold höher → sicherer).
+- [ ] Scouting in BAL-MID aktivieren (aktuell fehlt es).
+
