@@ -167,11 +167,10 @@ Bedingungen erfüllt ist:
 **Stärken:** Stabile Wirtschaftsbasis, guter Übergang in Angriff.
 
 **Schwächen:**
-- Kein Threat Response — defensiv völlig blind.
+- Threat Response nur im Aufbaumodus; im Angriffsmodus keine Grenz-Verstärkung.
 - Scouting nur im Aufbaumodus; im Angriffsmodus keine Erkundung.
 - Bomber werden nie produziert (Lücke).
-- ECONOMY greift nur den schwächsten Feind an; wenn alle ähnlich stark sind,
-  kann das Ziel schlecht gewählt sein.
+- `econ_ready`-Trigger (≥3 Systeme ODER avg_prod ≥ 3,0) löst attack_mode zu früh aus — macht Economy faktisch zu einer schwächeren Rush-Taktik.
 
 ---
 
@@ -188,29 +187,38 @@ intern zwischen Mid- und Late-Game-Verhalten.
 - Vollständig aufgewertet: Fighter.
 
 **Flottenbewegung:**
-- Threat Response: Verstärkung der bedrohten Grenze aus dem Hinterland.
-- Neutrale: Priority-Expansion (Garrison 4, Fraktion 0,6).
-- Feinde: Nur bei > 8 Fightern und `_can_overpower(available, target, 1.2)`,
-  Angriff auf nächstes unbedrohtes Feindssystem (Garrison 8, Fraktion 0,5).
+- Threat Response: Verstärkung der bedrohten Grenze (Garrison dynamisch 6–12).
+- Counter-Attack: depleted Feindssysteme sofort nach Verteidigung angreifen.
+- Neutrale: K1 Safe-Corridor-Expansion (Garrison 4, Fraktion 0,7).
+- Feinde: Koordinierter Angriff (E4) — Garrison 6, Threshold 2,5× (2,0× bei offensive_window).
+- Per-System Fallback: Garrison 6, Threshold 2,0× (1,5× bei offensive_window).
+- Opportunistische Nebenangriffe (B3).
+- Interior Forwarding (Garrison 5).
+- Scouting: 1 Fighter in unbekannte Regionen.
 
 #### 3.5.2 Balanced Late (keine neutralen Systeme mehr)
 
 **Produktion:**
 - Wenn `bombers × threshold < fighters` und > 10 Fighter: Bomber bauen
   (threshold = 2,5 wenn bereits im BOMBERS-Modus, sonst 2,0 — Hysterese).
+- Enemy-Frontier mit < 2 Batterien: Battery Build.
+- Interior unter MAX_PRODUCTION_RATE: Upgrade.
 - Sonst: Fighter.
 
 **Flottenbewegung:**
-- Koordinierter Angriff auf schwächsten Feind (Garrison 6, Fraktion 0,6 F + 0,8 B).
-- Verbleibende Systeme greifen nearest-untargeted an (mit Kraftcheck 1,2×).
+- Threat Response (Garrison dynamisch 6–12).
+- Counter-Attack: depleted Feindssysteme sofort nach Verteidigung angreifen.
+- Koordinierter Angriff auf Nemesis/schwächsten Feind — Garrison 6, Threshold 2,5× (2,0× bei offensive_window), Fraktion 0,75 F + 0,0 B.
+- Mop-up (nearest-untargeted): Kraftcheck 1,2×, Fraktion 0,75 F + 0,8 B.
+- Opportunistische Nebenangriffe (B3, Garrison 6).
 - Interior Forwarding (Garrison 6).
 - Scouting: 1 Fighter in unbekannte Regionen.
 
-**Stärken:** Vielseitigste Taktik; kombiniert Batterien, Bomber und Koordination.
+**Stärken:** Vielseitigste Taktik; kombiniert Batterien, Bomber, Koordination und dynamische Garrison-Anpassung.
 
 **Schwächen:**
-- Balanced Mid hat keinen koordinierten Angriff auf Feinde.
-- Scouting nur in Late Game — in Mid könnte man früher scouten.
+- Bomber nur im Mop-up (0,8 B), nicht im koordinierten Angriff — inkonsistent.
+- Kein Scouting in Late Game wenn Karte vollständig erkundet.
 
 ---
 
@@ -222,7 +230,7 @@ intern zwischen Mid- und Late-Game-Verhalten.
 |----------|-------------|
 | `_find_nearest_untargeted` | Nächstes System ohne bereits gesendete Flotte |
 | `_find_nearest_untargeted_shield_aware` | Wie oben, aber mit Schildlinien-Malus (`dist × shield_cost`) |
-| `_find_best_expansion_target` | Score: `production_rate × 100 / distance` — bevorzugt produktive Systeme |
+| `_find_best_expansion_target` | Score: `production_rate × 100 / distance`; K1: Penalty bis −60% wenn Richtung mit bekanntem Feind aligned (nicht RUSH) |
 
 ### 4.2 Stärkenabschätzung
 
@@ -240,8 +248,8 @@ _can_overpower(available_fighters, target_dict, ratio):
   available_fighters >= _estimate_strength(target) × ratio
 ```
 
-Typische Ratios: RUSH 0,9 (fast gleich stark reicht), ECONOMY/BALANCED 1,2,
-Fortress 2,5, koordinierter Angriff 1,5 (kombinierte Kraft).
+Typische Ratios: RUSH 0,9 (fast gleich stark reicht), FORTRESS 2,5,
+BALANCED coord 2,0–2,5 / per-sys 1,5–2,0, ECONOMY coord 1,5.
 
 ### 4.4 Spielerprofil
 
@@ -319,15 +327,15 @@ Architekturerweiterung gelöst.
 |-----------|------|------------|
 | Garrison RUSH | 2 | Aggressive Taktik, fast alle Truppen zur Front |
 | Garrison ECONOMY | 4 (attack mode) / 6 (build mode) | Moderater Schutz |
-| Garrison BALANCED mid | 4–12 (dynamisch) | Je nach offensive_window / under_attack |
-| Garrison BALANCED late | 4–12 (dynamisch) | Je nach offensive_window / under_attack |
+| Garrison BALANCED mid | 6–12 (dynamisch) | 6 normal, 12 unter Angriff; threat_garrison separat |
+| Garrison BALANCED late | 6–12 (dynamisch) | 6 normal, 12 unter Angriff; threat_garrison separat |
 | Garrison FORTRESS | 6 (push) / 10 (normal) | Sehr defensiv |
 | Fraction RUSH | 0,75 | 75 % der verfügbaren Truppen |
 | Fraction ECONOMY attack | 0,70 | |
 | Fraction BALANCED mid/late | 0,60–0,75 | Je nach Angriffszustand |
 | Force ratio RUSH | 0,9 | Auch leicht unterlegene Angriffe |
 | Force ratio ECONOMY | 1,5 (coordinated) | |
-| Force ratio BALANCED | 1,5–2,0 (coord) / 1,2–1,5 (per-sys) | Je nach offensive_window |
+| Force ratio BALANCED | 2,0–2,5 (coord) / 1,5–2,0 (per-sys) | Je nach offensive_window |
 | Force ratio FORTRESS | 2,5 | Starke Überlegenheit nötig |
 | Force ratio coordinated | 1,5 | Kombinierte Kraft |
 | RUSH dominance threshold | 60 % | Wechsel zu BALANCED |
@@ -1882,16 +1890,17 @@ Balanced sendet 207 Flotten/Spiel zu Feinden (vs. 92 vor dem Fix). Das führt zu
 - 70 % Eliminierungsrate (war 42 % mit Konsolidierung, aber da 0 % Fortschritt durch Horten).
 - T100: 29 Fighter/System (gut, war 80 beim Horten), aber zu viele werden in losing fights verschwendet.
 
-**Konkrete Ursachen der Over-Aggressivität:**
-1. **E4 Coordinated Attack mit coord_threshold = 2.0 → wird zu leicht ausgelöst.** Offensive Window (5 Runden Ruhe) senkt auf 1,5×, aber Balanced ist selten 5 Runden ohne Angriff → in der Praxis läuft es meist bei 2,0. Das Problem: combined force aus ALLEN Systemen wird gemessen, aber jedes System sendet nur fraction 0,75. Wenn 5 Systeme zusammen 50 Fighter haben (> 2× Ziel), schicken sie je 7–9 — zu wenig.
-2. **Per-System Fallback (>10 Fighter, threshold 1,2–1,5) nach coord attack:** Systeme die sich nicht am coord-Angriff beteiligen, greifen dann mit nur 1,2× eigener Stärke an → viele kleine, verlusthafte Einzelangriffe.
-3. **Neutral expansion BEFORE coord attack:** Gut (verhindert dass Neutr-Expansion Truppen verbraucht), aber führt dazu dass noch mehr Systeme Einzelangriffe starten.
-4. **Garrison 4 im Angriffsmodus:** Zu niedrig → Systeme werden nach Entsendung leicht rückerobert.
+**Konkrete Ursachen der Over-Aggressivität (v0.9.2):**
+1. **E4 Coordinated Attack mit coord_threshold = 2.0 → wurde zu leicht ausgelöst.** Offensive Window (5 Runden Ruhe) senkte auf 1,5×, aber Balanced ist selten 5 Runden ohne Angriff → in der Praxis lief es meist bei 2,0. Das Problem: combined force aus ALLEN Systemen wird gemessen, aber jedes System sendet nur fraction 0,75. Wenn 5 Systeme zusammen 50 Fighter haben (> 2× Ziel), schicken sie je 7–9 — zu wenig.
+2. **Per-System Fallback (>10 Fighter, threshold 1,2–1,5) nach coord attack:** Systeme die sich nicht am coord-Angriff beteiligen, griffen dann mit nur 1,2× eigener Stärke an → viele kleine, verlusthafte Einzelangriffe.
+3. **Neutral expansion BEFORE coord attack:** Gut (verhindert dass Neutr-Expansion Truppen verbraucht), aber führte dazu dass noch mehr Systeme Einzelangriffe starteten.
+4. **Garrison 4 im Angriffsmodus:** Zu niedrig → Systeme wurden nach Entsendung leicht rückerobert.
 
-**Verbesserungsoptionen Balanced:**
-- [ ] coord_threshold von 2,0 auf 2,5 anheben (offensive_window: 2,0 statt 1,5).
-- [ ] Per-System Fallback-Threshold von 1,2/1,5 auf 1,5/2,0 anheben.
-- [ ] Garrison im Angriff von 4 auf 6 erhöhen.
-- [ ] Fraction coord-attack von 0,75 auf 0,65 senken (weniger Truppen per System senden, aber Threshold höher → sicherer).
-- [ ] Scouting in BAL-MID aktivieren (aktuell fehlt es).
+**Verbesserungen implementiert (commit 1ccb704 + 99a93a9):**
+- [x] coord_threshold von 2,0 auf 2,5 angehoben (offensive_window: 2,0 statt 1,5).
+- [x] Per-System Fallback-Threshold von 1,2/1,5 auf 1,5/2,0 angehoben.
+- [x] Garrison im Angriff von 4 auf 6 erhöht.
+- [x] Scouting in BAL-MID aktiviert.
+- [x] K1 Safe-Corridor-Expansion: Neutral-Expansion bevorzugt sichere Korridore weg von bekannten Feinden (alle Taktiken außer Rush).
+- [ ] Fraction coord-attack von 0,75 auf 0,65 senken — zurückgestellt, Buildup-Mode puffert bereits.
 
