@@ -1771,6 +1771,7 @@ Alle implementierten Mechanismen je Taktik. ✅ = implementiert, ❌ = nicht vor
 | Mechanismus | RUSH | FORTRESS | ECONOMY | BAL-MID | BAL-LATE |
 |-------------|------|----------|---------|---------|----------|
 | Neutral Expansion (Priority) | ✅ Gar 2, Fr 0,8 | ✅ Gar 4, Fr 0,6 | ✅ Gar 4–6, Fr 0,6 | ✅ Gar 4, Fr 0,7 | ⚠️ Mop-up |
+| Safe-Corridor-Expansion (K1) | ❌ | ✅ | ✅ | ✅ | ❌ |
 | Koordinierter Angriff | ✅ Gar 2, Fr 0,75 | ✅ E3 Gar 10, Fr 0,5 | ✅ Gar 4, Fr 0,7 | ✅ E4 Gar 4–12, Fr 0,6–0,75 | ✅ Gar 4–12, Fr 0,6–0,75 |
 | Nemesis-Priorisierung | ✅ | ❌ | ✅ | ❌ | ✅ |
 | Schwächster-Feind-Fokus | ✅ | ❌ | ✅ | ❌ | ✅ |

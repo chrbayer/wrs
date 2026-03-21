@@ -926,11 +926,21 @@ static func _add_interior_forwarding(state: Dictionary, fleet_orders: Array, gar
 ## C1: bonus for systems we've already bombed (weaker, easier to take).
 ## C2: penalty for contested systems (frequently change hands).
 ## I3: shield cost applied as distance multiplier to avoid costly-to-reach targets.
-static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, state: Dictionary) -> Dictionary:
+## K1: when avoid_enemy_dir=true, penalise targets whose direction from source aligns
+##     with a known enemy system — keeps expansion in safe corridors away from the front.
+static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, state: Dictionary, avoid_enemy_dir: bool = false) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score: float = -INF
 	var prod_damage: Dictionary = state.get("cumulative_prod_damage", {})
 	var contested: Dictionary = state.get("contested_systems", {})
+	# K1: pre-build list of unit vectors toward known enemy systems
+	var enemy_dirs: Array = []
+	if avoid_enemy_dir:
+		for k in state["known_systems"]:
+			if k["owner_id"] >= 0 and k["owner_id"] != state["player_id"]:
+				var d: Vector2 = k["position"] - source_pos
+				if d.length_squared() > 0.0:
+					enemy_dirs.append(d.normalized())
 	for c in candidates:
 		var sid: int = c["system_id"] if c is Dictionary else c.system_id
 		if _has_fleet_targeting(state, sid):
@@ -949,6 +959,16 @@ static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, 
 		# C2: penalty for contested systems (risky to hold)
 		if contested.has(sid):
 			score *= maxf(1.0 - float(contested[sid]) * 0.2, 0.3)
+		# K1: penalty when target lies in the same direction as a known enemy
+		if not enemy_dirs.is_empty():
+			var dir_to_target: Vector2 = (pos - source_pos).normalized()
+			var max_alignment: float = 0.0
+			for edir in enemy_dirs:
+				var a: float = dir_to_target.dot(edir)
+				if a > max_alignment:
+					max_alignment = a
+			# alignment 0→1: no penalty → up to −60% at perfect alignment
+			score *= maxf(0.4, 1.0 - max_alignment * 0.6)
 		if score > best_score:
 			best_score = score
 			best = c
@@ -1307,7 +1327,9 @@ static func _execute_early_expansion(state: Dictionary) -> Dictionary:
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 2:
 			continue
-		var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
+		# K1: avoid expanding toward known enemies for non-RUSH tactics
+		var avoid_dir: bool = state["tactic"] != Player.AiTactic.RUSH
+		var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state, avoid_dir)
 		if target.is_empty() or not _neutral_is_attackable(sys, target, 0.8, 2):
 			continue
 		var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.8, 0.0, 2)
@@ -1547,9 +1569,9 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
-		# Priority expansion to high-value neutrals
+		# Priority expansion to high-value neutrals — K1: prefer safe corridors
 		if neutrals.size() > 0:
-			var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
+			var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state, true)
 			if not target.is_empty() and _neutral_is_attackable(sys, target, 0.6, 4):
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 4)
 				if not order.is_empty():
@@ -1748,9 +1770,9 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 				continue
 			if _has_fleet_targeting_from(state, sys.system_id):
 				continue
-			# Priority expansion to high-value neutrals
+			# Priority expansion to high-value neutrals — K1: prefer safe corridors
 			if neutrals.size() > 0:
-				var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
+				var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state, true)
 				if not near.is_empty() and _neutral_is_attackable(sys, near, 0.6, 4):
 					var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 					if not order.is_empty():
@@ -1782,6 +1804,7 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 		# B3: opportunistic secondary attacks on a different front
 		_add_opportunistic_attacks(state, fleet_orders, main_econ_owner, 4)
 		# Mop up remaining neutrals — F2: skip in buildup_mode to concentrate force
+		# K1: prefer safe corridors even in attack mode
 		if not state.get("buildup_mode", false):
 			for sys in state["owned_systems"]:
 				if sys.fighter_count <= 6:
@@ -1789,7 +1812,7 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 				if _has_fleet_targeting_from(state, sys.system_id):
 					continue
 				if neutrals.size() > 0:
-					var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
+					var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state, true)
 					if not target.is_empty() and _neutral_is_attackable(sys, target, 0.6, 6):
 						var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 6)
 						if not order.is_empty():
@@ -1911,7 +1934,8 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 					break
 			if already_committed:
 				continue
-			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
+			# K1: prefer safe corridors away from known enemies
+			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state, true)
 			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.7, 4):
 				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.7, 0.0, 4)
 				if not order.is_empty():
