@@ -111,7 +111,6 @@ const TACTIC_NAMES: Dictionary = {
 	Player.AiTactic.RUSH: "Rush",
 	Player.AiTactic.FORTRESS: "Fortress",
 	Player.AiTactic.ECONOMY: "Economy",
-	Player.AiTactic.BOMBER: "Bomber",
 	Player.AiTactic.BALANCED: "Balanced",
 }
 
@@ -244,7 +243,6 @@ func _rebuild_slot_config_rows(count: int) -> void:
 		tactic_opt.add_item("Rush", Player.AiTactic.RUSH)
 		tactic_opt.add_item("Fortress", Player.AiTactic.FORTRESS)
 		tactic_opt.add_item("Economy", Player.AiTactic.ECONOMY)
-		tactic_opt.add_item("Bomber", Player.AiTactic.BOMBER)
 		tactic_opt.add_item("Balanced", Player.AiTactic.BALANCED)
 		tactic_opt.select(tactic_opt.get_item_index(Player.AiTactic.BALANCED))
 		tactic_opt.custom_minimum_size = Vector2(120, 36)

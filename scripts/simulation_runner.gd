@@ -6,7 +6,21 @@ extends Node
 ##   godot --headless --path . -- --sim \
 ##     --players=4 --tactics=RUSH,FORTRESS,BALANCED,ECONOMY \
 ##     --games=100 --map=medium --seed=42 --out=/tmp/results \
-##     --log-level=full
+##     --victory=dom60 --log-level=full
+##
+## CLI arguments:
+##   --players=N          Number of AI slots (default: 4)
+##   --tactics=T1,T2,...  Tactic per slot, cycled if fewer than players
+##                        Values: RUSH, FORTRESS, BALANCED, ECONOMY, BOMBER, RANDOM
+##   --games=N            Number of games to run (default: 100)
+##   --map=SIZE           Map size: small, medium, large (default: medium)
+##   --seed=N             Base RNG seed; game i uses seed+i (default: 0)
+##   --out=DIR            Output directory (default: user://sim_results)
+##   --victory=COND       Victory condition (default: dom60):
+##                          dom60    — player controlling ≥60% of total production wins
+##                          dom75    — player controlling ≥75% of total production wins
+##                          conquest — last player standing wins
+##   --log-level=LEVEL    off|result|summary|full (simulator treats off as full)
 ##
 ## Output:
 ##   <out>/games.jsonl   — one JSONL line per completed game

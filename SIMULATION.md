@@ -77,6 +77,7 @@ Then run:
 | `--seed=N` | `0` | Base RNG seed (game i uses seed + i) |
 | `--out=DIR` | `user://sim_results` | Output directory |
 | `--log-level=LEVEL` | `full` | `off`, `result`, `summary`, or `full` (simulator ignores `off`, treats it as `full`) |
+| `--victory=COND` | `dom60` | Victory condition: `dom60` (≥60% of total production), `dom75` (≥75%), `conquest` (last player standing) |
 
 Available tactics: `RUSH`, `FORTRESS`, `ECONOMY`, `BOMBER`, `BALANCED`, `RANDOM`
 

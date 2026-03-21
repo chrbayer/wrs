@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Represents a player in the game
 
-enum AiTactic { NONE, RANDOM, RUSH, FORTRESS, ECONOMY, BOMBER, BALANCED }
+enum AiTactic { NONE, RANDOM, RUSH, FORTRESS, ECONOMY, BALANCED }
 
 var id: int
 var player_name: String
@@ -32,11 +32,10 @@ const TACTIC_NAMES = {
 	AiTactic.RUSH: "Rush",
 	AiTactic.FORTRESS: "Fortress",
 	AiTactic.ECONOMY: "Economy",
-	AiTactic.BOMBER: "Bomber",
 	AiTactic.BALANCED: "Balanced",
 }
 
-const CONCRETE_TACTICS = [AiTactic.RUSH, AiTactic.FORTRESS, AiTactic.ECONOMY, AiTactic.BOMBER, AiTactic.BALANCED]
+const CONCRETE_TACTICS = [AiTactic.RUSH, AiTactic.FORTRESS, AiTactic.ECONOMY, AiTactic.BALANCED]
 
 
 func _init(player_id: int, name: String = "", p_is_ai: bool = false, p_ai_tactic: AiTactic = AiTactic.NONE) -> void:

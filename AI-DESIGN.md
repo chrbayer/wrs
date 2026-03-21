@@ -920,12 +920,12 @@ statt umkämpfte Frontsysteme.
 | H2 Dominante Feinde priorisieren | H | ✅ Implementiert | FUT-31 Phase 10 |
 | H3 Rebel-Systeme zurückerobern | H | ✅ Implementiert | FUT-31 Phase 10 |
 | H4 Batteriebau gegen Rebellion | H | ✅ Implementiert | FUT-31 Phase 10 |
-| I1 Patrouille / Intercept | I | ✅ Implementiert | FUT-31 Phase 12 |
+| I1 Patrouille / Intercept | I | ⛔ Deaktiviert | FUT-31 Phase 12 |
 | I3 Ring-Bonus-Bewusstsein | I | ✅ Implementiert | FUT-31 Phase 11 |
 | I4 Stationsbatterien ECONOMY/BALANCED | I | ✅ Implementiert | FUT-31 Phase 11 |
 | I5 Bomber gegen Stationen | I | ✅ Implementiert | FUT-31 Phase 11 |
 | I6 Batteriebau RUSH/ECONOMY/BOMBER | I | ✅ Implementiert | FUT-31 Phase 11 |
-| J1 Aktiver Intercept bei bekanntem Abgang | J | ✅ Implementiert | FUT-31 Phase 13 |
+| J1 Aktiver Intercept bei bekanntem Abgang | J | ⛔ Deaktiviert | FUT-31 Phase 13 |
 | J2 Schildring-Schließung priorisieren | J | ✅ Implementiert | FUT-31 Phase 13 |
 | K1 RUSH: Feinde vor Neutralen angreifen | K | ✅ Implementiert | FUT-31 Phase 14 |
 | K2 Verteidigerbonus-Check vor Neutralexpansion | K | ✅ Implementiert | FUT-31 Phase 14 |
@@ -1338,7 +1338,7 @@ Vertiefung bereits implementierter Mechaniken für höhere taktische Präzision.
 
 ---
 
-#### J1 — Aktiver Intercept bei bekanntem Abgang ✅
+#### J1 — Aktiver Intercept bei bekanntem Abgang ⛔ Deaktiviert
 
 **Problem:** Die KI setzt zwar Patrouillerouten (I1), reagiert aber nie aktiv auf
 bekannte feindliche Truppenabgänge. Wenn `depleted_systems` eine feindliche
@@ -1355,6 +1355,12 @@ Flotte bereits Richtung eigenes Territorium — die KI wartet passiv.
 
 **Effekt:** Feindliche Flotten werden proaktiv auf ihrer erwarteten Route abgefangen.
 Reduziert Schäden an Frontsystemen und gibt dem Verteidiger Initiative.
+
+**Deaktiviert (FUT-33):** Intercept-Kämpfe werden nicht im GameLogger erfasst, daher
+ist kein Nachweis der Wirksamkeit möglich. Simulationsanalysen zeigen, dass
+BALANCED/ECONOMY Fighter für Verteidigung und Gegenangriff dringender benötigen.
+Die Funktion `_add_intercept_orders` bleibt im Code, wird aber nicht mehr aufgerufen.
+Reaktivierung setzt voraus, dass Intercept-Kämpfe im Logger erfasst und analysiert werden.
 
 ---
 
@@ -1386,7 +1392,7 @@ gar nicht oder nur rudimentär genutzt.
 
 ---
 
-#### I1 — Patrouille / Intercept ✅
+#### I1 — Patrouille / Intercept ⛔ Deaktiviert
 
 **Problem:** Die KI setzte nie Patrouillerouten (`Fleet.is_patrol`) und startete
 keine Abfangmanöver. Patrouillien kreisen zwischen Heimsystem und Wegpunkt und
@@ -1404,6 +1410,13 @@ zu binden.
 **Effekt:** Frontier-Systeme werden passiver geschützt. Feindliche Flotten werden
 im Transit abgefangen, bevor sie Systeme erreichen. Bindet weniger Kämpfer als
 statische Garnison-Erhöhung.
+
+**Deaktiviert (FUT-33):** Zwei Gründe:
+1. Die KI nutzt `system_memory` für FoW — Patrouille zur Aufklärung ist redundant.
+2. `_is_frontier` zählt auch neutrale Systeme, weshalb viele "Frontier"-Systeme
+   tief im eigenen Gebiet lagen und sinnlose Kurzstrecken-Patrouillien erzeugten.
+3. Intercepts sind ebenfalls deaktiviert (J1), womit der einzige Kampfnutzen entfällt.
+Die Funktion `_add_patrol_orders` bleibt im Code, wird aber nicht mehr aufgerufen.
 
 ---
 
