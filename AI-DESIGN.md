@@ -3,7 +3,7 @@
 Dieses Dokument beschreibt die aktuelle Implementierung der KI-Spieler
 (`scripts/ai_controller.gd`) und dient als Grundlage für weitere Verbesserungen.
 
-Stand: FUT-33 v0.9.2 (2026-03-21) — BOMBER-Taktik entfernt
+Stand: FUT-33 v0.9.2 (2026-03-22) — BOMBER-Taktik entfernt; simulationsbasierte Balance
 
 ---
 
@@ -92,18 +92,19 @@ sich weiteres Rasen nicht mehr.
 **Produktion:** 100 % Fighter.
 
 **Expansion:**
-- Neutrale Systeme: priority-basiert (`_find_best_expansion_target`), Garrison 2, Fraktion 0,75.
+- Neutrale Systeme: priority-basiert (`_find_best_expansion_target`),
+  Garrison 4, Fraktion 0,75, Mindestschwelle `fighter_count > 6`.
+  (War: Garrison 2, Fraktion 0,80 → führte zu unkontrolliertem t40-Snowball.)
 - Feindliche Systeme: koordinierter Angriff (`_add_coordinated_attack`) auf
-  den schwächsten Gegner (`_weakest_enemy_player`), Garrison 2, Fraktion 0,75.
+  Nemesis / schwächsten Gegner, Garrison 2, Fraktion 0,75.
 
 **Interior Forwarding:** Garrison 2 — Hinterlandsysteme pumpen fast alle
 Truppen zur Front.
 
-**Stärken:** Sehr offensiv, frühe Snowball-Chance.
+**Stärken:** Sehr offensiv; hohe Siegchance wenn frühe Expansion gelingt.
 
 **Schwächen:**
 - In der Aufbauphase (vor Feindkontakt) identisch mit anderen Taktiken.
-- Kein Scounting — Feindkontakt erfolgt zufällig über Grenzberührung.
 - Koordinierter Angriff nutzt nur einen Zielpunkt pro Runde; wenn das Ziel
   weit weg ist und alle Systeme senden, kann die Heimatfront leer werden.
 
@@ -112,29 +113,30 @@ Truppen zur Front.
 ### 3.2 FORTRESS
 
 **Philosophie:** Schildlinien aufbauen, hinter denen Fighter akkumulieren;
-dann kraftvoller Gegenstoß.
+dann kraftvoller Gegenstoß. S1-Druck erzwingt Angriff bei Stagnation.
 
 **Produktion:**
-- Frontier-Systeme: Batterien bauen bis `MAX_BATTERIES`, dann Fighter.
-- Hinterlang-Systeme: Upgraden bis `MAX_PRODUCTION_RATE`, dann Fighter.
+- Enemy-Frontier: Batterien bauen bis **4** (cap, nicht MAX_BATTERIES=5),
+  dann Fighter. (Cap=5 führt zu zu vielen Timeouts; cap=4 ist der Kompromiss.)
+- Hinterland-Systeme: Upgraden bis `MAX_PRODUCTION_RATE`, dann Fighter.
 
 **Shields:** `_find_fortress_shield_partner()` sucht Frontier-Systeme mit
 ≥ 2 Batterien und aktiviert Schildlinien zwischen ihnen.
 
-**Expansion:**
-- Neutrale: `_find_nearest_untargeted` (noch keine priority-Funktion — Lücke!).
-- Feinde: Nur wenn `fighter_count - 10 >= estimated_strength × 2.5 × shield_cost`
-  und Distanz ≤ `MAX_SYSTEM_DISTANCE × 1.5`. Sehr konservativ.
+**Garrison (S1-Stalemate-Druck):** Zwei separate Garrison-Werte:
+- **Defense-Garrison** (für `_add_threat_response`): `lerpf(10, 12, stalemate_scale)` — bleibt hoch, Fortress bleibt widerstandsfähig.
+- **Attack-Garrison** (für `_add_coordinated_attack`): `lerpf(6, 10, stalemate_scale)` — sinkt bei Stagnation, erzwingt Angriffscommitment.
+- `stalemate_scale = maxf(0.5, 1.0 − max(0, stall_turns−10)/40.0)`
 
-**Threat Response:** Nicht implementiert (Lücke).
+**Expansion + Angriff:** Koordinierter Angriff mit `required_ratio=1.5×` (intern
+in `_add_coordinated_attack`) und Threshold `1.5 × stalemate_scale` (Reichweite).
+Bei ≥2 eigenen Schildlinien sinkt Angriffsschwelle auf 1,8× (D5).
 
-**Stärken:** Robuste Verteidigung, gute Langzeitperformance wenn ungestört.
+**Stärken:** Robuste Verteidigung, beste Langzeit-Survivability (16% Elimination).
 
 **Schwächen:**
-- Angriffsschwelle extrem hoch (2,5×); FORTRESS greift praktisch nie an,
-  solange Gegner Schilde haben.
-- Koordinierter Angriff fehlt komplett — jedes System entscheidet im Angriff allein.
-- Kein Threat Response.
+- Weniger Systemgewinn in der Expansionsphase als Rush/Balanced.
+- Bei fehlendem Kartendruck können Timeouts entstehen (cap=4 dämpft dies).
 
 ---
 
@@ -181,44 +183,49 @@ intern zwischen Mid- und Late-Game-Verhalten.
 
 #### 3.5.1 Balanced Mid (neutrale Systeme vorhanden)
 
-**Produktion:**
-- Frontier mit < 2 Batterien: Battery Build.
-- Unter `MAX_PRODUCTION_RATE`: Upgrade.
+**Produktion (P1/P2):**
+- **Kein Battery-Build** unterhalb `MAX_PRODUCTION_RATE` (P1 — früher baute
+  Frontier bis 2 Batterien, was Fighter-Output senkte).
+- Bei `MAX_PRODUCTION_RATE` und Enemy-Frontier: bis 2 Batterien, dann Fighter.
+- Unter `MAX_PRODUCTION_RATE`: Fighter bis Stockpile ≥ 40, dann Upgrade.
+  (Schwelle war 20 — zu früh, senkte kurzfristig die Produktion.)
 - Vollständig aufgewertet: Fighter.
 
+**Garrison-Logik (dynamisch):**
+- `threat_garrison`: 8 unter Angriff / 4 bei offensive_window / 5 sonst.
+- `offensive_window`: öffnet nach ≥5 Runden ohne Angriff (`turns_without_attack`).
+- `attack_garrison` (Angriffs-Quelle): immer 5 — entkoppelt von threat_garrison.
+
 **Flottenbewegung:**
-- Threat Response: Verstärkung der bedrohten Grenze (Garrison dynamisch 6–12).
-- Counter-Attack: depleted Feindssysteme sofort nach Verteidigung angreifen.
-- Neutrale: K1 Safe-Corridor-Expansion (Garrison 4, Fraktion 0,7).
-- Feinde: Koordinierter Angriff (E4) — Garrison 6, Threshold 2,5× (2,0× bei offensive_window).
-- Per-System Fallback: Garrison 6, Threshold 2,0× (1,5× bei offensive_window).
-- Opportunistische Nebenangriffe (B3).
+- Threat Response: Interior → Frontier (Garrison = threat_garrison + prod_rate).
+- Counter-Attack (C1): depleted Feindssysteme sofort angreifen (Garrison 6).
+- Reconquest (V3): verlorene Systeme sofort zurückerobern (Threshold 1,5×).
+- Neutrale Expansion (P2): Garrison **12**, Fraktion 0,7 (war Garrison 4 →
+  Outposts kamen mit zu wenigen Fightern an und wurden sofort zurückerobert).
+- Koordinierter Angriff (E4): Garrison 5, Reichweite `2,2 × (1,8× bei offensive_window) × stalemate_scale`.
+- Per-System Fallback: Threshold 1,7× (1,3× bei offensive_window) × stalemate_scale.
+- S1 Stalemate-Druck: `stalemate_scale = maxf(0.5, 1.0 − max(0, stall−10)/40.0)`.
 - Interior Forwarding (Garrison 5).
 - Scouting: 1 Fighter in unbekannte Regionen.
 
 #### 3.5.2 Balanced Late (keine neutralen Systeme mehr)
 
-**Produktion:**
-- Wenn `bombers × threshold < fighters` und > 10 Fighter: Bomber bauen
-  (threshold = 2,5 wenn bereits im BOMBERS-Modus, sonst 2,0 — Hysterese).
-- Enemy-Frontier mit < 2 Batterien: Battery Build.
-- Interior unter MAX_PRODUCTION_RATE: Upgrade.
-- Sonst: Fighter.
+**Produktion:** identisch mit Mid — gleiche P1-Regeln (Batteries nur bei MAX).
 
 **Flottenbewegung:**
-- Threat Response (Garrison dynamisch 6–12).
-- Counter-Attack: depleted Feindssysteme sofort nach Verteidigung angreifen.
-- Koordinierter Angriff auf Nemesis/schwächsten Feind — Garrison 6, Threshold 2,5× (2,0× bei offensive_window), Fraktion 0,75 F + 0,0 B.
+- Threat Response, Counter-Attack, Reconquest: wie Mid.
+- Koordinierter Angriff auf Nemesis/schwächsten Feind: Garrison 5, Fraktion 0,65 (unter Angriff) / 0,75, Reichweite `2,2× (1,8× bei offensive_window) × stalemate_scale`.
 - Mop-up (nearest-untargeted): Kraftcheck 1,2×, Fraktion 0,75 F + 0,8 B.
 - Opportunistische Nebenangriffe (B3, Garrison 6).
 - Interior Forwarding (Garrison 6).
 - Scouting: 1 Fighter in unbekannte Regionen.
 
-**Stärken:** Vielseitigste Taktik; kombiniert Batterien, Bomber, Koordination und dynamische Garrison-Anpassung.
+**Stärken:** Vielseitigste Taktik; starke Expansion (t40: ~9,6 Systeme),
+dynamische Garrison-Anpassung, Stalemate-Druck via S1.
 
 **Schwächen:**
 - Bomber nur im Mop-up (0,8 B), nicht im koordinierten Angriff — inkonsistent.
-- Kein Scouting in Late Game wenn Karte vollständig erkundet.
+- Elimination-Rate noch 56 % (Rush 49 %) — geringere Survivability als Fortress.
 
 ---
 
@@ -325,19 +332,27 @@ Architekturerweiterung gelöst.
 
 | Parameter | Wert | Verwendung |
 |-----------|------|------------|
-| Garrison RUSH | 2 | Aggressive Taktik, fast alle Truppen zur Front |
+| Garrison RUSH — Angriff | 2 | Fast alle Truppen zur Front |
+| Garrison RUSH — Expansion | **4** (min `fighter_count > 6`) | Outposts mit Reserve (war 2) |
 | Garrison ECONOMY | 4 (attack mode) / 6 (build mode) | Moderater Schutz |
-| Garrison BALANCED mid | 6–12 (dynamisch) | 6 normal, 12 unter Angriff; threat_garrison separat |
-| Garrison BALANCED late | 6–12 (dynamisch) | 6 normal, 12 unter Angriff; threat_garrison separat |
-| Garrison FORTRESS | 6 (push) / 10 (normal) | Sehr defensiv |
-| Fraction RUSH | 0,75 | 75 % der verfügbaren Truppen |
+| Garrison BALANCED — threat | 8 unter Angriff / 4 (off. window) / 5 sonst | Dynamisch per Phase |
+| Garrison BALANCED — attack | **5** (immer, entkoppelt) | Angriffs-Quellsysteme |
+| Garrison BALANCED — expansion | **12** (min `fighter_count > 12`) | Starke Outposts (war 4) |
+| Garrison FORTRESS — defense | lerpf(10, 12, stalemate_scale) | 10–12; bleibt hoch |
+| Garrison FORTRESS — attack | lerpf(6, 10, stalemate_scale) | 6–10; sinkt bei Stagnation |
+| Fraction RUSH | 0,75 | |
+| Fraction BALANCED expansion | 0,70 | |
+| Fraction BALANCED coord. Angriff | 0,65 (unter Angriff) / 0,75 | |
 | Fraction ECONOMY attack | 0,70 | |
-| Fraction BALANCED mid/late | 0,60–0,75 | Je nach Angriffszustand |
+| Battery cap FORTRESS | **4** (war 5, dann 3) | Timeout-Kompromiss |
+| Battery cap BALANCED | 2 (nur bei MAX prod.) | Kein Battery-Build darunter |
 | Force ratio RUSH | 0,9 | Auch leicht unterlegene Angriffe |
 | Force ratio ECONOMY | 1,5 (coordinated) | |
-| Force ratio BALANCED | 2,0–2,5 (coord) / 1,5–2,0 (per-sys) | Je nach offensive_window |
-| Force ratio FORTRESS | 2,5 | Starke Überlegenheit nötig |
-| Force ratio coordinated | 1,5 | Kombinierte Kraft |
+| Force ratio BALANCED coord. | intern 1,5 × (Reichweite: 1,8–2,2 × _s_scale) | Je nach offensive_window |
+| Force ratio BALANCED per-sys | 1,3–1,7 × stalemate_scale | Je nach offensive_window |
+| Force ratio FORTRESS | intern 1,5; Threshold `1,5 × stalemate_scale` (Reichweite) | |
+| S1 stalemate_scale | `maxf(0.5, 1.0 − max(0, stall−10)/40.0)` | Alle Taktiken |
+| BALANCED upgrade threshold | **40** Fighter (war 20) | Länger auf Fighter-Produktion |
 | RUSH dominance threshold | 60 % | Wechsel zu BALANCED |
 | ECONOMY avg_prod trigger | ≥ 4,0 | Angriffsmodus |
 | ECONOMY fighter trigger | ≥ 30 | Angriffsmodus |
@@ -345,7 +360,17 @@ Architekturerweiterung gelöst.
 | Scouting min garrison | 8 | Nur bei ausreichend Truppen |
 | Scout fleet size | 1 Fighter | Minimal invasiv |
 | Interior forwarding fraction | 0,6 | 60 % Überschuss zur Front |
-| Coordinated attack range | 2,5 × MAX_DIST | Maximale Reichweite |
+| Coordinated attack range default | 2,5 × MAX_DIST | RUSH, ECONOMY |
+
+**Simulations-Referenz (100 Spiele, medium, dom60, seed=42):**
+
+| Taktik | Win% | Elim% | t40-Systeme |
+|--------|------|--------|-------------|
+| Rush | 27 % | 47 % | ~5,4 |
+| Economy | 27 % | 49 % | ~5,1 |
+| Balanced | 25 % | 56 % | ~9,6 |
+| Fortress | 21 % | 18 % | ~9,0 |
+| Timeouts | 37 % | — | — |
 
 ---
 
@@ -473,6 +498,38 @@ Implementiert die drei verbleibenden deferred Features aus Abschnitt 9:
   Spieler uns in derselben Runde angreifen, wechselt die KI (außer FORTRESS) für
   diesen Zug in `_execute_fortress` — baut Batterien, antwortet auf Bedrohungen,
   vermeidet aggressive Aktionen bis die Multi-Front-Situation gelöst ist.
+
+---
+
+### FUT-33 — Simulationsbasierte Balance (2026-03-22)
+
+Headless-Simulation (100 Spiele, 16 CPU-Kerne parallel) deckte systematische
+Unbalancen auf. Alle Änderungen sind datengetrieben aus Simulations-Metriken abgeleitet.
+
+**BALANCED — Produktions- und Expansionsfixes:**
+- **P1 (Produktion):** Kein Battery-Build unterhalb `MAX_PRODUCTION_RATE`; Upgrade-
+  Schwelle von 20 auf 40 Fighter angehoben. Effekt: Fighter-Dichte steigt, Frontier
+  produziert keine Batterien mehr auf Kosten der Fighter-Ausgabe.
+- **P2 (Expansion):** Neutral-Expansions-Garrison von 4 auf **12** angehoben; Fraktion
+  0,80 → 0,70. Effekt: weniger Outposts, dafür jeder gut verteidigt (nicht mehr sofort
+  zurückeroberbar). t40-Systeme: ~9,6 stabil.
+- **Attack-Garrison entkoppelt:** Angriffs-Quellsysteme nutzen immer Garrison 5 statt
+  threat_garrison (war 8 unter Angriff) — mehr Fighter für koordinierte Angriffe.
+- **Attack-Fraktion:** 0,60 → 0,65 unter Angriff.
+
+**FORTRESS — Garrison-Entkopplung und Battery-Cap:**
+- **Battery-Cap:** 3 → 4 (3 war zu wenig; 5 erzeugte zu viele Timeouts).
+- **Defense/Attack-Garrison getrennt:** Defense `lerpf(10, 12)` bleibt hoch
+  (Survivability); Attack-Garrison `lerpf(6, 10)` sinkt bei Stagnation →
+  erzwingt Angriffs-Commitment ohne Fortress zu gefährden.
+
+**RUSH — Expansion gebremst:**
+- Neutral-Expansions-Garrison 2 → **4**; Mindestschwelle `fighter_count ≤ 4` → `≤ 6`;
+  Fraktion 0,80 → 0,75. Effekt: t40-Systeme von ~6,5 auf ~5,4 gesenkt; Rush-Snowball
+  reduziert ohne Rush fundamental zu ändern.
+
+**Ergebnis:** Rush 27 %, Economy 27 %, Balanced 25 %, Fortress 21 %, Timeouts 37 %.
+(Vorher: Fortress 42 %, Balanced 9 %, Timeouts 45 %.)
 
 ---
 

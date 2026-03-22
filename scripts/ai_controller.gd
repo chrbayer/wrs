@@ -200,6 +200,10 @@ static func _build_state(player_id: int, tactic: int,
 	else:
 		expansion_stall_turns = 0
 
+	# S1: stalemate pressure — after 10 stall turns, attack thresholds scale down toward 0.5
+	# (over the next 40 turns). Breaks mutual deterrence between entrenched opponents.
+	var stalemate_scale: float = maxf(0.5, 1.0 - maxf(0.0, float(expansion_stall_turns - 10)) / 40.0)
+
 	# B1: detect enemy systems rapidly building up forces (potential incoming attack)
 	var buildup_warnings: Dictionary = {}
 	for sid_var in player_mem:
@@ -257,6 +261,7 @@ static func _build_state(player_id: int, tactic: int,
 		"attack_target_id": attack_target_id,
 		"attack_target_age": attack_target_age,
 		"expansion_stall_turns": expansion_stall_turns,
+		"stalemate_scale": stalemate_scale,
 		"owned_count_last": owned_count,
 		"bomber_mode_rounds": bomber_mode_rounds,
 		"prev_system_memory": {},  # Populated at end of execute_turn
@@ -1462,17 +1467,18 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 	_add_opportunistic_attacks(state, fleet_orders, main_owner, 2)
 
 	# Neutral expansion with systems not committed to enemy attacks.
-	# Only attack if the fighters we'd send can beat the defender (fighter_count × DEFENDER_BONUS).
+	# Garrison 4 (was 2): keeps a minimum combat reserve so newly-taken neutrals
+	# aren't immediately retaken; slows early snowball slightly.
 	for sys in state["owned_systems"]:
-		if sys.fighter_count <= 4:
+		if sys.fighter_count <= 6:
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
 			continue
 		if neutrals.size() > 0:
 			var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state)
-			if target.is_empty() or not _neutral_is_attackable(sys, target, 0.8, 2):
+			if target.is_empty() or not _neutral_is_attackable(sys, target, 0.75, 4):
 				continue
-			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.8, 0.0, 2)
+			var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 0.0, 4)
 			if not order.is_empty():
 				fleet_orders.append(order)
 	# E2: minimal threat response when recently attacked (garrison=2 preserves RUSH aggression)
@@ -1499,10 +1505,10 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 		var is_enemy_front: bool = _is_enemy_frontier(sys, state)
 		var is_front: bool = is_enemy_front or _is_frontier(sys, state)
 		if is_enemy_front:
-			# Enemy-adjacent: batteries to MAX, then fighters
-			if sys.battery_count < ShipTypes.MAX_BATTERIES and sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
+			# Enemy-adjacent: batteries capped at 4 — 5 creates too many timeouts.
+			if sys.battery_count < 4 and sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
-			elif sys.battery_count >= ShipTypes.MAX_BATTERIES and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
+			elif sys.battery_count >= 4 and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 		else:
 			# Interior or neutral-adjacent: upgrade production, but get at least 2 batteries first
@@ -1535,12 +1541,19 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 	var enemies: Array = _get_known_enemies(state)
 	var max_dist: float = UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5
 
+	# S1: stalemate pressure — separate defense garrison (stays high) from attack garrison
+	# (reduces under stalemate to force offensive commitment).
+	# Defense: 10-12 so Fortress stays survivable. Attack source: 6-10, drops when stalling.
+	var _s_scale: float = state["new_ai_state"].get("stalemate_scale", 1.0)
+	var fort_garrison: int = roundi(lerpf(10.0, 12.0, (_s_scale - 0.5) / 0.5))
+	var fort_attack_garrison: int = roundi(lerpf(6.0, 10.0, (_s_scale - 0.5) / 0.5))
+
 	# E1: threat response — reinforce frontier systems under attack
-	_add_threat_response(state, fleet_orders, 10)
+	_add_threat_response(state, fleet_orders, fort_garrison)
 
 	# E3: coordinated attack — concentrate force on one target
 	if enemies.size() > 0:
-		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, 10, 0.5, 1.5)
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, fort_attack_garrison, 0.5, 1.5 * _s_scale)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
@@ -1561,7 +1574,7 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 		known_enemy_strength += _estimate_strength(e)
 	var push_mode: bool = enemies.size() > 0 and known_enemy_strength > 0.0 \
 		and my_fighters > known_enemy_strength * 1.5
-	var push_garrison: int = 6 if push_mode else 10
+	var push_garrison: int = 6 if push_mode else fort_garrison
 	var push_threshold: float = 1.3 if push_mode else attack_threshold
 
 	for sys in state["owned_systems"]:
@@ -1840,22 +1853,24 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	var fleet_orders: Array = []
 
 	for sys in state["owned_systems"]:
-		# Only build batteries on enemy-adjacent systems (not neutral-adjacent)
-		# Cap at 2 — Balanced is not a turtle, production and fighters matter more
-		if _is_enemy_frontier(sys, state) and sys.battery_count < 2:
-			if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
-				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+		# P1: build batteries only at MAX production (no fighter turn wasted).
+		# At MAX prod, a battery turn doesn't reduce fighter output long-term.
+		# Below MAX: fighters until 40 stockpile, then upgrade.
+		if sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
+			if _is_enemy_frontier(sys, state) and sys.battery_count < 2:
+				if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
+					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+			elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 		elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE:
-			# Don't stall fighter output when stockpile is low — avoid production cliff
-			var has_stockpile: bool = sys.fighter_count >= 20 \
+			# Upgrade only when well-stocked (40 fighters) — avoid starving production early
+			var has_stockpile: bool = sys.fighter_count >= 40 \
 				or sys.production_mode == StarSystem.ProductionMode.UPGRADE
 			if has_stockpile:
 				if sys.production_mode != StarSystem.ProductionMode.UPGRADE:
 					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
 			elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
-		elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
-			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 
 	var neutrals: Array = _get_known_neutrals(state)
 	var enemies: Array = _get_known_enemies(state)
@@ -1871,7 +1886,8 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	var offensive_window: bool = twa >= 5
 
 	# V4: under active attack boost garrison; C2: offensive window reduces it
-	var threat_garrison: int = 12 if under_attack else (4 if offensive_window else 6)
+	# Garrison 8 (was 12) under attack: still defensive but allows counter-attacks sooner
+	var threat_garrison: int = 8 if under_attack else (4 if offensive_window else 5)
 
 	# V5/P5: prod_scale=true — high-prod frontier systems keep proportionally more fighters
 	_add_threat_response(state, fleet_orders, threat_garrison, true)
@@ -1921,9 +1937,11 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	# Neutral expansion FIRST — claim nearby neutrals before committing to enemy attacks.
 	# Running before the coordinated attack ensures frontier systems with fighters can expand
 	# rather than being stripped by the coordinated attack fraction.
+	# P2: garrison 12 for expansion — only well-stocked systems expand so outposts arrive
+	# with enough fighters to survive initial counter-attacks (was 4 → over-expanded, thin).
 	if neutrals.size() > 0:
 		for sys in state["owned_systems"]:
-			if sys.fighter_count <= 4:
+			if sys.fighter_count <= 12:
 				continue
 			if _has_fleet_targeting_from(state, sys.system_id):
 				continue
@@ -1936,17 +1954,19 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 				continue
 			# K1: prefer safe corridors away from known enemies
 			var near: Dictionary = _find_best_expansion_target(sys.position, neutrals, state, true)
-			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.7, 4):
-				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.7, 0.0, 4)
+			if not near.is_empty() and _neutral_is_attackable(sys, near, 0.7, 12):
+				var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.7, 0.0, 12)
 				if not order.is_empty():
 					fleet_orders.append(order)
 
 	# E4: coordinated attack — uncommitted systems attack the best enemy target
-	# Garrison 6 (was 4): higher residual garrison reduces reconquest risk after sending
-	# coord_threshold raised (2.0→2.5 / 1.5→2.0): fewer but stronger attack waves
-	var attack_garrison: int = threat_garrison if under_attack else 6
-	var attack_fraction: float = 0.6 if under_attack else 0.75
-	var coord_threshold: float = 2.0 if offensive_window else 2.5
+	# attack_garrison decoupled from threat_garrison: defense reserves 8 under attack,
+	# but attack sources only need 5 (interior systems, not the frontier being attacked).
+	# S1: stalemate_scale reduces threshold when expansion stalls (mutual deterrence break)
+	var _s_scale: float = state["new_ai_state"].get("stalemate_scale", 1.0)
+	var attack_garrison: int = 5  # always 5 for attack source; threat_garrison protects frontier
+	var attack_fraction: float = 0.65 if under_attack else 0.75
+	var coord_threshold: float = (1.8 if offensive_window else 2.2) * _s_scale
 	if enemies.size() > 0:
 		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, attack_garrison, attack_fraction, coord_threshold)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
@@ -1966,12 +1986,12 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 				break
 		if already_committed:
 			continue
-		# C2: offensive window lowers threshold; raised vs. before (1.5/2.0 → 2.0/2.5)
-		var per_sys_threshold: float = 1.5 if offensive_window else 2.0
+		# C2: offensive window lowers threshold; S1: stalemate_scale reduces further
+		var per_sys_threshold: float = (1.3 if offensive_window else 1.7) * _s_scale
 		if enemies.size() > 0 and sys.fighter_count > 10:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
-			if not target.is_empty() and _can_overpower_adj(sys.fighter_count - 6, target, per_sys_threshold, failed_attacks):
-				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 0.0, 6)
+			if not target.is_empty() and _can_overpower_adj(sys.fighter_count - 5, target, per_sys_threshold, failed_attacks):
+				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 0.0, 5)
 				if not order.is_empty():
 					fleet_orders.append(order)
 
@@ -2038,8 +2058,8 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 	state["new_ai_state"]["turns_without_attack"] = twa
 	var offensive_window: bool = twa >= 5
 
-	# V4: under active attack boost garrison
-	var threat_garrison: int = 12 if under_attack else (4 if offensive_window else 6)
+	# V4: under active attack boost garrison (8, was 12 — allows counter-attacks sooner)
+	var threat_garrison: int = 8 if under_attack else (4 if offensive_window else 5)
 
 	# Threat response — CRITICAL: reinforce frontier systems under attack
 	_add_threat_response(state, fleet_orders, threat_garrison, true)
@@ -2060,11 +2080,13 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 		targets = neutrals
 
 	# Coordinated attack on best enemy target
-	# Garrison 6 (was 4) + threshold raised (2.0→2.5 / 1.5→2.0): fewer but stronger waves
+	# attack_garrison decoupled from threat_garrison (same as balanced_mid fix)
+	# S1: stalemate_scale breaks late-game deterrence
+	var _s_scale: float = state["new_ai_state"].get("stalemate_scale", 1.0)
 	var main_late_owner: int = nemesis if nemesis >= 0 else weakest
-	var attack_garrison: int = threat_garrison if under_attack else 6
-	var attack_fraction: float = 0.6 if under_attack else 0.75
-	var coord_threshold: float = 2.0 if offensive_window else 2.5
+	var attack_garrison: int = 5  # always 5 for attack source
+	var attack_fraction: float = 0.65 if under_attack else 0.75
+	var coord_threshold: float = (1.8 if offensive_window else 2.2) * _s_scale
 	if enemies.size() > 0:
 		var attack_targets: Array = targets if not targets.is_empty() else enemies
 		if main_late_owner < 0 and not attack_targets.is_empty():
