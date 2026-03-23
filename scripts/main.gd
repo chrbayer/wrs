@@ -4259,7 +4259,9 @@ func _process_turn_end() -> void:
 		if fleet.has_arrived(current_turn + 1):  # +1 because turn increments after this
 			# Intercept fleets resolve combat in free space then are always destroyed
 			if fleet.is_intercept:
-				_resolve_intercept_combat(fleet, fleets_in_transit)
+				_apply_shield_attrition(fleet)
+				if fleet.fighter_count > 0 or fleet.bomber_count > 0:
+					_resolve_intercept_combat(fleet, fleets_in_transit)
 				continue  # never appended -> fleet destroyed
 			# Patrol fleets loop back immediately — no combat or attrition at waypoint
 			if fleet.is_patrol:
@@ -4270,16 +4272,22 @@ func _process_turn_end() -> void:
 						_get_entity_owner(fleet.target_system_id) != fleet.owner_id
 				if not fleet.outbound and (not fleet.cyclic or home_captured):
 					fleet.is_patrol = false
-					# source_system_id was -1 (waypoint sentinel); set to target so
-					# shield attrition gets a degenerate (zero-length) segment -> no damage.
-					fleet.source_system_id = fleet.target_system_id
+					# source_system_id is -1 (waypoint sentinel); leave it so
+					# _apply_shield_attrition can use fleet.waypoint as source position.
 					# Fall through to normal arrival processing below
 				else:
+					# Apply shield attrition on this leg before requeuing
+					_apply_shield_attrition(fleet)
+					if fleet.fighter_count <= 0 and fleet.bomber_count <= 0:
+						continue  # destroyed by shields — not requeued
 					_requeue_patrol_fleet(fleet)
 					remaining_fleets.append(fleet)
 					continue
 			# Apply shield attrition before arrival
 			_apply_shield_attrition(fleet)
+			# Fix landed patrol: source_system_id was -1 (waypoint sentinel)
+			if fleet.source_system_id < 0:
+				fleet.source_system_id = fleet.target_system_id
 			# Drop fleets reduced to 0 ships by shields
 			if fleet.fighter_count <= 0 and fleet.bomber_count <= 0:
 				continue
@@ -4747,8 +4755,23 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 ## Apply shield attrition to a fleet that is about to arrive.
 ## Checks all enemy shield lines the fleet's path crosses.
 func _apply_shield_attrition(fleet: Fleet) -> void:
-	var source_pos = _get_entity_world_pos(fleet.source_system_id)
-	var target_pos = _get_entity_world_pos(fleet.target_system_id)
+	var source_pos: Vector2
+	var target_pos: Vector2
+	if fleet.is_intercept:
+		# Intercept: source system -> free-space intercept point
+		source_pos = _get_entity_world_pos(fleet.source_system_id)
+		target_pos = fleet.intercept_point
+	elif fleet.source_system_id < 0:
+		# Inbound patrol: waypoint -> home system
+		source_pos = fleet.waypoint
+		target_pos = _get_entity_world_pos(fleet.target_system_id)
+	elif fleet.target_system_id < 0:
+		# Outbound patrol: home system -> waypoint
+		source_pos = _get_entity_world_pos(fleet.source_system_id)
+		target_pos = fleet.waypoint
+	else:
+		source_pos = _get_entity_world_pos(fleet.source_system_id)
+		target_pos = _get_entity_world_pos(fleet.target_system_id)
 
 	for line in shield_lines:
 		if line["owner_id"] == fleet.owner_id:
