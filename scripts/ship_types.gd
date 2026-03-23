@@ -7,7 +7,7 @@ enum Type { FIGHTER, BOMBER }
 
 # Movement speeds (pixels per turn)
 const FIGHTER_SPEED: float = 150.0
-const BOMBER_SPEED: float = 75.0  # Half of fighter speed
+const BOMBER_SPEED: float = 100.0  # 2/3 of fighter speed
 
 # Combat multipliers
 const FIGHTER_ATTACK: float = 1.0
@@ -24,6 +24,7 @@ const BATTERY_VS_FIGHTER: float = 1.0  # Full effectiveness vs fighters
 const BATTERY_VS_BOMBER: float = 0.5  # Reduced effectiveness vs bombers
 const BATTERY_DAMAGE_PER_ROUND: float = 3.0  # Damage dealt per battery per round
 # Note: Battery build time now scales with level (1 turn for 1st, 2 for 2nd, etc.)
+const BOMBER_BATTERY_KILL_THRESHOLD: int = 4   # Bombers needed to destroy 1 battery (precision strike)
 
 # Production rate limits
 const MIN_PRODUCTION_RATE: int = 1

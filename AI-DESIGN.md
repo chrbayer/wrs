@@ -2,7 +2,7 @@
 
 `scripts/ai_controller.gd` — vollständig statisch, kein Zustand zwischen Runden.
 
-Stand: v0.9.2 (2026-03-22)
+Stand: v0.9.2 (2026-03-23)
 
 ---
 
@@ -85,6 +85,8 @@ execute_turn()
 | `bomber_mode_rounds` | int | Runden im BOMBERS-Modus (min. 2 vor Wechsel) | — |
 | `contested_systems` | Dict | Besitzerwechsel-Zähler (Score-Malus −70%) | — |
 | `cumulative_prod_damage` | Dict | Kumulierter Bomber-Produktionsschaden (Score +50%) | — |
+| `bomber_strike_target_id` | int | Ziel des laufenden Bomber-Strike (−1 = keiner) | bis Follow-up |
+| `bomber_strike_sent_turn` | int | Runde, in der der Strike gestartet wurde | bis Follow-up |
 
 ---
 
@@ -176,6 +178,21 @@ Sendet einen einzelnen Fighter in unbekannte Regionen zur FoW-Aufklärung.
 
 - **Quelle:** Hinterlandsystem mit Überschuss.
 - **Duplikat-Check:** Wenn bereits eine Flotte in Richtung der unbekannten Region unterwegs ist, wird kein zweiter Scout entsendet.
+
+#### `_find_battery_rich_target(enemies)`
+
+Findet das feindliche System mit den meisten Batterien als Ziel für einen Bomber-Strike.
+
+- **Bedingung:** Batterien ≥ `BOMBER_STRIKE_MIN_TARGET_BATTERIES` (3).
+- **Rückgabe:** Bekanntes System-Dict oder leeres Dict, wenn kein Ziel.
+
+#### `_add_bomber_strike(target_id, escort_min)`
+
+Sendet alle Bomber aus dem nächsten geeigneten System zusammen mit einer skalierten Fighter-Eskorte.
+
+- **Eskorte:** `ceil(target_bat × BATTERY_DAMAGE_PER_ROUND)` Fighter — groß genug, um den gesamten Batterie-Ersttreffer zu absorbieren, damit die Bomber unversehrt in den Nahkampf eintreten.
+- **Mindest-Garrison:** Quelle muss nach der Entsendung mindestens `max(escort_min, 8)` Fighter behalten — verhindert, dass das Heimsystem nach dem Strike schutzlos ist.
+- **Rückgabe:** `true` wenn eine Order hinzugefügt wurde, sonst `false`.
 
 #### `_add_rebel_reconquest_orders()`
 
@@ -302,6 +319,10 @@ FORTRESS priorisiert Batterien an Feind-Frontlinien (max. 4 pro System), um Schi
 
 **D5-Offensiv-Trigger:** Sobald ≥2 eigene Schildlinien aktiv sind, senkt FORTRESS die Angriffsschwelle zusätzlich — die Schildlinien geben genug Verteidigungsvorteil, um offensiver agieren zu können.
 
+**G1 — Bomber-Produktion:** Sobald ≥5 Systeme vorhanden sind und Fighter-Überschuss >12× Systemzahl besteht, wird ein Hinterland-MAX-Prod-System auf BOMBERS umgestellt (Ziel: Bomber-Anteil <50% der Fighter). Nur ein System gleichzeitig.
+
+**Strike Package:** Wenn ≥15 Bomber verfügbar sind, sendet FORTRESS einen Präzisionsangriff auf das batteriereiche Feindsystem (≥3 Batterien). Eskorte = `ceil(bat_count × 3.0)` Fighter absorbiert Batteriefeuer; Bomber zerstören Batterien (`floor(bomber / 4)` pro Phase). Fighter-Angriffe laufen parallel weiter; nach `BOMBER_STRIKE_FOLLOW_UP_DELAY` Runden wird der koordinierte Angriff auf das geschwächte Ziel fokussiert.
+
 #### Produktion
 
 | System-Typ | Modus | Bedingung |
@@ -309,6 +330,7 @@ FORTRESS priorisiert Batterien an Feind-Frontlinien (max. 4 pro System), um Schi
 | Enemy-Frontier | BATTERY_BUILD | `battery_count < 4` |
 | Enemy-Frontier | FIGHTERS | `battery_count ≥ 4` |
 | Neutral-Frontier | BATTERY_BUILD (≥2) → FIGHTERS | Mindest-2-Batterien |
+| Hinterland MAX-Prod | **BOMBERS** (G1) | ≥5 Systeme, Fighter >12×n, Bomberanteil <50% |
 | Hinterland | UPGRADE → FIGHTERS | bis `MAX_PRODUCTION_RATE` |
 
 #### Garrison (S1-abhängig)
@@ -341,6 +363,10 @@ ECONOMY upgradet alle Systeme auf MAX Produktionsrate bevor es angreift. Im Aufb
 **Angriffsmodus-Trigger:** Der Übergang erfolgt wenn die Produktionsbasis stark genug ist. Mehrere alternative Bedingungen (z. B. Buildup-Warnung, stagnierte Expansion) verhindern, dass ECONOMY zu lange wartet und von RUSH früh eliminiert wird.
 
 **Kein Scouting im Angriffsmodus** (bekannte Lücke): ECONOMY scoutet nur im Aufbaumodus. Im Angriffsmodus fehlen möglicherweise aktuelle FoW-Informationen.
+
+**G1 — Bomber-Produktion:** Im Angriffsmodus, wenn ≥4 Systeme vorhanden, Fighter-Überschuss >8× Systemzahl und kein `buildup_mode`, wird ein hinterland-MAX-Prod-System auf BOMBERS umgestellt. Bomber-Anteil wird unter 33% der Fighter gehalten.
+
+**Strike Package:** Identisch mit FORTRESS — parallel zu normalen Fighter-Angriffen.
 
 #### Angriffsmodus-Trigger (ODER-Verknüpfung)
 
@@ -387,6 +413,10 @@ BALANCED versucht gleichzeitig zu expandieren und zu verteidigen. Das zentrale P
 **Garrison-Entkopplung:** `attack_garrison=5` ist immer konstant, unabhängig vom Bedrohungslevel. Nur `threat_garrison` variiert (4–8). Damit blockiert erhöhte Verteidigungsbereitschaft nicht die Angriffsfähigkeit.
 
 **`offensive_window`:** Nach 5 ruhigen Runden (kein eingehender Angriff) sinken Angriffsschwellen und Garrison. Logik: In Phasen ohne Bedrohung ist es sicher, mehr Risiko einzugehen.
+
+**G1 — Bomber-Produktion:** Bei ≥5 Systemen und Fighter-Überschuss >8× Systemzahl und kein `buildup_mode` wird ein hinterland-MAX-Prod-System auf BOMBERS umgestellt. Bomber-Anteil unter 33% der Fighter.
+
+**Strike Package:** Identisch mit FORTRESS — parallel zu E4 koordiniertem Angriff; Follow-up fokussiert E4 auf das struck system.
 
 #### Produktion (P1)
 
@@ -466,8 +496,9 @@ Sobald alle neutralen Systeme vergeben sind, wechselt BALANCED in die Late-Phase
 | **offensive_window** | — | — | — | ✓ (≥5 ruhige Runden) |
 | **Dominanz-Trigger** | 60% → Consolidation | ≥2 Schildlinien → D5 | — | — |
 | **Upgrade-Schwelle** | — | MAX prod | MAX prod | 40 Fighter |
-| **Simulation Win%** | 27% | 21% | 27% | 25% |
-| **Simulation Elim%** | 47% | 18% | 49% | 56% |
+| **G1 Bomber-Prod** | — | ✓ (≥5 Sys, >12×n) | ✓ (≥4 Sys, >8×n) | ✓ (≥5 Sys, >8×n) |
+| **Strike Package** | — | ✓ | ✓ | ✓ |
+| **Simulation Win%** | 20% | 13% | 14% | 15% |
 
 *`_s` = `stalemate_scale = maxf(0.5, 1.0 − max(0, expansion_stall_turns−10)/40.0)`*
 
@@ -498,11 +529,10 @@ Sobald alle neutralen Systeme vergeben sind, wechselt BALANCED in die Late-Phase
 
 | Bereich | Lücke | Auswirkung |
 |---------|-------|------------|
-| BALANCED mid | Bomber-Produktion fehlt (nur Late implementiert) | Kein Produktionsschaden vor der Late-Phase |
-| BALANCED late | Bomber-Fraktion 0,8 im Mop-up, 0,0 im koordinierten Angriff — inkonsistent | Bomber werden nicht koordiniert eingesetzt |
-| FORTRESS | Keine Bomber-Produktion | Kann feindliche Produktion nicht schädigen |
+| ECONOMY | G1 Bomber-Produktion selten ausgelöst | Economy produziert kaum Bomber in der Praxis (hinterland + buildup-Bedingungen zu restriktiv) |
+| BALANCED late | Bomber-Fraktion 0,8 im Mop-up, 0,0 im koordinierten Angriff — inkonsistent | Bomber werden nicht koordiniert im Late-Angriff eingesetzt |
 | ECONOMY | Kein Scouting im Angriffsmodus | Veraltete FoW-Informationen während des Angriffs |
 | Patrouille / Intercept | Deaktiviert (I1, J1): kein GameLogger-Nachweis der Wirksamkeit | Feindliche Flotten können ungehindert passieren |
 | Multi-Front-Angriff | `_add_coordinated_attack` wählt pro Runde nur ein Ziel | Alle Angriffskräfte konzentrieren sich auf einen Feind |
-| BALANCED Elim-Rate | 56% — höher als FORTRESS (18%); Verteidigung noch schwächer als erwartet | BALANCED verliert Spiele durch mangelnde Verteidigung nach Siegen |
 | Adaptive Ratio Persistenz | `force_ratio_modifier` wird nie zurückgesetzt | Kann nach vielen Niederlagen dauerhaft defensiv werden |
+| Strike Package Timing | Follow-up-Delay ist fix (8 Runden), unabhängig von Distanz zum Ziel | Bei nahen Zielen zu lang; bei fernen Zielen zu kurz |

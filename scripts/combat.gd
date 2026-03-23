@@ -324,6 +324,7 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 		"conquest_occurred": false,
 		"production_damage": 0,
 		"battery_kills": 0,
+		"battery_losses": 0,
 		"attacker_fighter_losses": 0,
 		"attacker_bomber_losses": 0,
 		"defender_fighter_losses": 0,
@@ -360,6 +361,7 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 		)
 
 		for wave in waves:
+			wave["bat_count_before"] = bat_count
 			var battery_result = resolve_battery_combat(bat_count, wave["fighters"], wave["bombers"])
 			wave["fighters"] = max(0, wave["fighters"] - battery_result["fighter_kills"])
 			wave["bombers"] = max(0, wave["bombers"] - battery_result["bomber_kills"])
@@ -369,6 +371,16 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 			result["battery_kills"] += kills
 			if kills > 0:
 				result["log"].append("Batteries destroyed %d ships from Player %d's wave" % [kills, wave["id"] + 1])
+
+			# Bomber precision strike: surviving bombers destroy batteries (even if wave is lost)
+			if wave["bombers"] > 0 and bat_count > 0:
+				var bats_destroyed = wave["bombers"] / ShipTypes.BOMBER_BATTERY_KILL_THRESHOLD
+				bats_destroyed = mini(bats_destroyed, bat_count)
+				if bats_destroyed > 0:
+					bat_count -= bats_destroyed
+					result["battery_losses"] += bats_destroyed
+					result["log"].append("Bomber strike destroys %d battery/batteries (Player %d)" % [bats_destroyed, wave["id"] + 1])
+			wave["bat_count_after"] = bat_count
 
 		# Remove waves reduced to 0 ships; create stages for eliminated waves
 		var surviving_waves: Array = []
@@ -390,8 +402,8 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 					"attacker_bomber_losses": wave["bat_bomber_kills"],
 					"defender_fighter_losses": 0,
 					"defender_bomber_losses": 0,
-					"batteries_before": system.battery_count,
-					"batteries_after": system.battery_count,
+					"batteries_before": wave.get("bat_count_before", system.battery_count),
+					"batteries_after": wave.get("bat_count_after", system.battery_count),
 					"stage_winner": system_owner,
 					"remaining_fighters": result["remaining_fighters"],
 					"remaining_bombers": result["remaining_bombers"],
@@ -459,8 +471,8 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 				"attacker_bomber_losses": wave["bat_bomber_kills"],
 				"defender_fighter_losses": 0,
 				"defender_bomber_losses": 0,
-				"batteries_before": system.battery_count,
-				"batteries_after": system.battery_count,
+				"batteries_before": wave.get("bat_count_before", system.battery_count),
+				"batteries_after": wave.get("bat_count_after", system.battery_count),
 				"stage_winner": attacker_id,
 				"remaining_fighters": att_fighters,
 				"remaining_bombers": att_bombers,
@@ -518,8 +530,8 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 				"attacker_bomber_losses": combat_result.attacker_bomber_losses + wave["bat_bomber_kills"],
 				"defender_fighter_losses": combat_result.defender_fighter_losses,
 				"defender_bomber_losses": combat_result.defender_bomber_losses,
-				"batteries_before": system.battery_count,
-				"batteries_after": system.battery_count,
+				"batteries_before": wave.get("bat_count_before", system.battery_count),
+				"batteries_after": wave.get("bat_count_after", system.battery_count),
 				"stage_winner": combat_result.winner_id,
 				"remaining_fighters": combat_result.remaining_fighters,
 				"remaining_bombers": combat_result.remaining_bombers,

@@ -16,6 +16,11 @@ extends RefCounted
 ## Result: patrol_orders added to execute_turn output (I1)
 
 
+## AI tuning constants — bomber strike package
+const BOMBER_STRIKE_MIN_BOMBERS: int = 15          # Min bombers to trigger strike
+const BOMBER_STRIKE_MIN_TARGET_BATTERIES: int = 3  # Min enemy batteries to be worth striking
+const BOMBER_STRIKE_FOLLOW_UP_DELAY: int = 8       # Turns after strike before fighter follow-up
+
 ## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "patrol_orders": [...], "intercept_orders": [...], "ai_state": {...}}
 static func execute_turn(player_id: int, tactic: int,
 						 p_systems: Array, fleets: Array,
@@ -1489,12 +1494,93 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
+## Find the best battery-rich enemy target for a bomber strike.
+## Returns a known-system dict (with system_id, position, battery_count) or empty dict.
+static func _find_battery_rich_target(state: Dictionary, enemies: Array) -> Dictionary:
+	var best: Dictionary = {}
+	var best_bat: int = BOMBER_STRIKE_MIN_TARGET_BATTERIES - 1
+	for e in enemies:
+		var bat: int = e.get("battery_count", -1)
+		if bat > best_bat:
+			best_bat = bat
+			best = e
+	return best
+
+
+## Send a bomber strike: all bombers from the nearest system that has bombers, plus
+## a fighter escort sized to absorb battery fire so bombers reach ship-to-ship combat intact.
+## escort_min is the minimum escort regardless of battery count.
+## Returns true if an order was added.
+static func _add_bomber_strike(state: Dictionary, fleet_orders: Array,
+							   target_id: int, escort_min: int = 3) -> bool:
+	# Look up target position and battery count from known systems
+	var target_pos: Vector2 = Vector2.ZERO
+	var target_bat: int = 0
+	for known in state["known_systems"]:
+		if known["system_id"] == target_id:
+			target_pos = known["position"]
+			var bat: int = known.get("battery_count", -1)
+			if bat >= 0:
+				target_bat = bat
+			elif known.get("has_batteries", false):
+				target_bat = 3  # conservative estimate when count unknown
+			break
+	if target_pos == Vector2.ZERO:
+		return false
+
+	# Escort must absorb full battery volley so bombers pass through unharmed
+	# Batteries deal BATTERY_DAMAGE_PER_ROUND per battery at full effectiveness vs fighters
+	var bat_absorb: int = ceili(target_bat * ShipTypes.BATTERY_DAMAGE_PER_ROUND)
+	var desired_escort: int = maxi(escort_min, bat_absorb)
+
+	var best_sys: StarSystem = null
+	var best_score: float = -1.0
+	for sys in state["owned_systems"]:
+		if sys.bomber_count <= 0:
+			continue
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		var dist: float = sys.position.distance_to(target_pos)
+		var score: float = float(sys.bomber_count) / (dist + 1.0)
+		if score > best_score:
+			best_score = score
+			best_sys = sys
+	if best_sys == null:
+		return false
+
+	var send_bombers: int = best_sys.bomber_count
+	if send_bombers <= 0:
+		return false
+	# Require enough fighters to send full escort AND keep a defensive garrison.
+	# Garrison must be at least escort_min or 8, whichever is larger.
+	var garrison: int = maxi(escort_min, 8)
+	if best_sys.fighter_count < desired_escort + garrison:
+		return false  # not enough fighters — don't strip the garrison
+	var send_fighters: int = desired_escort
+	fleet_orders.append({
+		"source_id": best_sys.system_id,
+		"target_id": target_id,
+		"fighters": send_fighters,
+		"bombers": send_bombers,
+	})
+	return true
+
+
 static func _execute_fortress(state: Dictionary) -> Dictionary:
 	var production_changes: Array = []
 	var fleet_orders: Array = []
 
 	# Fortress: try to activate shields on frontier systems with >= 2 batteries
 	var shield_partner = _find_fortress_shield_partner(state)
+
+	# G1: build bombers when fighters exceed garrison needs and not in buildup.
+	# Surplus = fighters > owned_systems × 12; target ~33% bomber ratio.
+	# Computed before the loop so the main loop can protect the bomber system.
+	var g1_active: bool = state["owned_systems"].size() >= 5 \
+		and _total_fighters(state) > state["owned_systems"].size() * 12 \
+		and not state.get("buildup_mode", false) \
+		and _total_bombers(state) * 2 < _total_fighters(state)
+	var g1_assigned: bool = false
 
 	for sys in state["owned_systems"]:
 		# Skip systems being used for shield activation
@@ -1503,7 +1589,6 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 		if shield_partner.has("target") and sys.system_id == shield_partner["target"]:
 			continue
 		var is_enemy_front: bool = _is_enemy_frontier(sys, state)
-		var is_front: bool = is_enemy_front or _is_frontier(sys, state)
 		if is_enemy_front:
 			# Enemy-adjacent: batteries capped at 4 — 5 creates too many timeouts.
 			if sys.battery_count < 4 and sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
@@ -1516,20 +1601,14 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
 			elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.UPGRADE:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
-			elif sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
-				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
-
-	# G1: when fully fortified (≥2 own shield lines), allow one interior system to build bombers
-	var g1_shield_count: int = 0
-	for line in state["shield_lines"]:
-		if line["owner_id"] == state["player_id"]:
-			g1_shield_count += 1
-	if g1_shield_count >= 2 and _total_bombers(state) * 4 < _total_fighters(state):
-		for sys in state["owned_systems"]:
-			if not _is_frontier(sys, state) and sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
-				if sys.production_mode != StarSystem.ProductionMode.BOMBERS:
-					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BOMBERS})
-				break  # One system at a time
+			elif sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
+				# G1: assign one hinterland MAX-prod system to bombers
+				if g1_active and not g1_assigned and not _is_frontier(sys, state):
+					if sys.production_mode != StarSystem.ProductionMode.BOMBERS:
+						production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BOMBERS})
+					g1_assigned = true
+				elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
+					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 
 	# Include shield_partner in production_changes if found
 	if shield_partner.has("station_target"):
@@ -1548,12 +1627,39 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 	var fort_garrison: int = roundi(lerpf(10.0, 12.0, (_s_scale - 0.5) / 0.5))
 	var fort_attack_garrison: int = roundi(lerpf(6.0, 10.0, (_s_scale - 0.5) / 0.5))
 
+	# Strike Package: send bomber precision-strike opportunistically; track for follow-up focus.
+	# Fighter attacks are NOT suppressed — bombers operate in parallel.
+	var cur_turn: int = state.get("current_turn", 0)
+	var fort_strike_tid: int = state.get("bomber_strike_target_id", -1)
+	var fort_strike_turn: int = state.get("bomber_strike_sent_turn", -1)
+	var fort_strike_pending: bool = fort_strike_tid >= 0
+	var fort_follow_up_ready: bool = fort_strike_pending \
+		and (cur_turn - fort_strike_turn) >= BOMBER_STRIKE_FOLLOW_UP_DELAY
+	# Propagate pending state until follow-up fires
+	if fort_strike_pending and not fort_follow_up_ready:
+		state["new_ai_state"]["bomber_strike_target_id"] = fort_strike_tid
+		state["new_ai_state"]["bomber_strike_sent_turn"] = fort_strike_turn
+	# Launch new strike if idle and bombers ready
+	if not fort_strike_pending and _total_bombers(state) >= BOMBER_STRIKE_MIN_BOMBERS:
+		var bt: Dictionary = _find_battery_rich_target(state, enemies)
+		if not bt.is_empty():
+			if _add_bomber_strike(state, fleet_orders, bt["system_id"], 3):
+				state["new_ai_state"]["bomber_strike_target_id"] = bt["system_id"]
+				state["new_ai_state"]["bomber_strike_sent_turn"] = cur_turn
+				fort_strike_pending = true
+				fort_strike_tid = bt["system_id"]
+
 	# E1: threat response — reinforce frontier systems under attack
 	_add_threat_response(state, fleet_orders, fort_garrison)
 
-	# E3: coordinated attack — concentrate force on one target
+	# E3: coordinated attack — always fires; after follow-up delay, focus on the strike target
 	if enemies.size() > 0:
-		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, fort_attack_garrison, 0.5, 1.5 * _s_scale)
+		var attack_targets: Array = enemies
+		if fort_follow_up_ready and fort_strike_tid >= 0:
+			var focused: Array = enemies.filter(func(e): return e["system_id"] == fort_strike_tid)
+			if not focused.is_empty():
+				attack_targets = focused
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, fort_attack_garrison, 0.5, 1.5 * _s_scale)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
@@ -1603,7 +1709,7 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			if shield_cost > 2.0:
 				continue  # Too costly to cross enemy shields
 			if sys.fighter_count - push_garrison >= _estimate_strength(target) * push_threshold * shield_cost:
-				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 0.0, push_garrison)
+				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.5, 1.0, push_garrison)
 				if not order.is_empty():
 					fleet_orders.append(order)
 				break
@@ -1755,6 +1861,14 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 				h4_battery_added = true
 				break
 
+	# G1 (Economy): in attack mode, build bombers when fighter surplus exceeds garrison needs
+	var econ_bomber_surplus: bool = _total_fighters(state) > state["owned_systems"].size() * 8
+	var econ_bomber_safe: bool = not state.get("buildup_mode", false)
+	var econ_bomber_slot: bool = attack_mode and state["owned_systems"].size() >= 4 \
+		and econ_bomber_surplus and econ_bomber_safe \
+		and _total_bombers(state) * 3 < _total_fighters(state)
+	var econ_bomber_assigned: bool = false
+
 	for sys in state["owned_systems"]:
 		if h4_battery_added and sys.battery_count < 1:
 			continue  # Let H4 system build its battery
@@ -1764,12 +1878,31 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 			elif sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 		else:
+			# Assign one hinterland MAX-prod system to bombers
+			if econ_bomber_slot and not econ_bomber_assigned \
+					and not _is_frontier(sys, state) \
+					and sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
+				if sys.production_mode != StarSystem.ProductionMode.BOMBERS:
+					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BOMBERS})
+				econ_bomber_assigned = true
+				continue
 			if sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 
 	var neutrals: Array = _get_known_neutrals(state)
 	var enemies: Array = _get_known_enemies(state)
 	var weakest: int = _weakest_enemy_player(state)
+
+	# Strike Package: track bomber precision-strike state across turns
+	var econ_cur_turn: int = state.get("current_turn", 0)
+	var econ_strike_tid: int = state.get("bomber_strike_target_id", -1)
+	var econ_strike_turn: int = state.get("bomber_strike_sent_turn", -1)
+	var econ_strike_pending: bool = econ_strike_tid >= 0
+	var econ_follow_up_ready: bool = econ_strike_pending \
+		and (econ_cur_turn - econ_strike_turn) >= BOMBER_STRIKE_FOLLOW_UP_DELAY
+	if econ_strike_pending and not econ_follow_up_ready:
+		state["new_ai_state"]["bomber_strike_target_id"] = econ_strike_tid
+		state["new_ai_state"]["bomber_strike_sent_turn"] = econ_strike_turn
 
 	if not attack_mode:
 		# Defend owned systems even while building up economy
@@ -1792,21 +1925,35 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 						fleet_orders.append(order)
 		_add_scouting_orders(state, fleet_orders)
 	else:
-		# Coordinated attack — prefer nemesis, then weakest enemy
+		# Launch bomber strike if idle and bombers ready (parallel to normal fighter attacks)
+		if not econ_strike_pending and _total_bombers(state) >= BOMBER_STRIKE_MIN_BOMBERS:
+			var bt: Dictionary = _find_battery_rich_target(state, enemies)
+			if not bt.is_empty():
+				if _add_bomber_strike(state, fleet_orders, bt["system_id"], 3):
+					state["new_ai_state"]["bomber_strike_target_id"] = bt["system_id"]
+					state["new_ai_state"]["bomber_strike_sent_turn"] = econ_cur_turn
+					econ_strike_pending = true
+					econ_strike_tid = bt["system_id"]
+		# Coordinated attack — always fires; after follow-up delay, focus on strike target
 		var main_econ_owner: int = -1
 		if enemies.size() > 0:
 			var attack_targets: Array = enemies
-			var nemesis: int = state.get("nemesis_id", -1)
-			if nemesis >= 0:
-				var nm: Array = enemies.filter(func(e): return e["owner_id"] == nemesis)
-				if not nm.is_empty():
-					attack_targets = nm
-					main_econ_owner = nemesis
-			elif weakest >= 0:
-				var weak: Array = enemies.filter(func(e): return e["owner_id"] == weakest)
-				if not weak.is_empty():
-					attack_targets = weak
-					main_econ_owner = weakest
+			if econ_follow_up_ready and econ_strike_tid >= 0:
+				var focused: Array = enemies.filter(func(e): return e["system_id"] == econ_strike_tid)
+				if not focused.is_empty():
+					attack_targets = focused
+			if attack_targets.size() == enemies.size():  # not focused on strike target
+				var nemesis: int = state.get("nemesis_id", -1)
+				if nemesis >= 0:
+					var nm: Array = enemies.filter(func(e): return e["owner_id"] == nemesis)
+					if not nm.is_empty():
+						attack_targets = nm
+						main_econ_owner = nemesis
+				elif weakest >= 0:
+					var weak: Array = enemies.filter(func(e): return e["owner_id"] == weakest)
+					if not weak.is_empty():
+						attack_targets = weak
+						main_econ_owner = weakest
 			if main_econ_owner < 0 and not attack_targets.is_empty():
 				main_econ_owner = attack_targets[0]["owner_id"]
 			# F3: garrison=4 in attack_mode (vs 6 in build-mode) — stronger attack waves
@@ -1820,14 +1967,14 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 		# K1: prefer safe corridors even in attack mode
 		if not state.get("buildup_mode", false):
 			for sys in state["owned_systems"]:
-				if sys.fighter_count <= 6:
+				if sys.fighter_count <= 6 and sys.bomber_count <= 0:
 					continue
 				if _has_fleet_targeting_from(state, sys.system_id):
 					continue
 				if neutrals.size() > 0:
 					var target: Dictionary = _find_best_expansion_target(sys.position, neutrals, state, true)
 					if not target.is_empty() and _neutral_is_attackable(sys, target, 0.6, 6):
-						var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 0.0, 6)
+						var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.6, 1.0, 6)
 						if not order.is_empty():
 							fleet_orders.append(order)
 		_add_interior_forwarding(state, fleet_orders, 6)
@@ -1852,6 +1999,19 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	var production_changes: Array = []
 	var fleet_orders: Array = []
 
+	# G1 (Balanced Mid): build bombers in offensive_window when fighter surplus is safe.
+	# Only hinterland MAX-prod systems; target ~25% bomber ratio (tb×3 < tf).
+	# offensive_window used as gate: calm phase = safe to divert one system from fighters.
+	var bal_mid_twa_pre: int = state.get("turns_without_attack", 0)
+	var bal_mid_under_attack_pre: bool = not state.get("recently_attacked", {}).is_empty()
+	var bal_mid_offensive_window: bool = not bal_mid_under_attack_pre and bal_mid_twa_pre >= 5
+	var bal_mid_bomber_surplus: bool = _total_fighters(state) > state["owned_systems"].size() * 8
+	var bal_mid_bomber_slot: bool = state["owned_systems"].size() >= 5 \
+		and bal_mid_bomber_surplus \
+		and not state.get("buildup_mode", false) \
+		and _total_bombers(state) * 3 < _total_fighters(state)
+	var bal_mid_bomber_assigned: bool = false
+
 	for sys in state["owned_systems"]:
 		# P1: build batteries only at MAX production (no fighter turn wasted).
 		# At MAX prod, a battery turn doesn't reduce fighter output long-term.
@@ -1860,6 +2020,11 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 			if _is_enemy_frontier(sys, state) and sys.battery_count < 2:
 				if sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
+			elif bal_mid_bomber_slot and not bal_mid_bomber_assigned \
+					and not _is_frontier(sys, state):
+				if sys.production_mode != StarSystem.ProductionMode.BOMBERS:
+					production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BOMBERS})
+				bal_mid_bomber_assigned = true
 			elif sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 		elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE:
@@ -1959,7 +2124,28 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 				if not order.is_empty():
 					fleet_orders.append(order)
 
-	# E4: coordinated attack — uncommitted systems attack the best enemy target
+	# Strike Package: send bomber precision-strike opportunistically; track for follow-up focus.
+	# Fighter attacks are NOT suppressed — bombers operate in parallel.
+	var bal_cur_turn: int = state.get("current_turn", 0)
+	var bal_strike_tid: int = state.get("bomber_strike_target_id", -1)
+	var bal_strike_turn: int = state.get("bomber_strike_sent_turn", -1)
+	var bal_strike_pending: bool = bal_strike_tid >= 0
+	var bal_follow_up_ready: bool = bal_strike_pending \
+		and (bal_cur_turn - bal_strike_turn) >= BOMBER_STRIKE_FOLLOW_UP_DELAY
+	if bal_strike_pending and not bal_follow_up_ready:
+		state["new_ai_state"]["bomber_strike_target_id"] = bal_strike_tid
+		state["new_ai_state"]["bomber_strike_sent_turn"] = bal_strike_turn
+	# Launch new strike if idle and bombers ready
+	if not bal_strike_pending and _total_bombers(state) >= BOMBER_STRIKE_MIN_BOMBERS:
+		var bt: Dictionary = _find_battery_rich_target(state, enemies)
+		if not bt.is_empty():
+			if _add_bomber_strike(state, fleet_orders, bt["system_id"], 3):
+				state["new_ai_state"]["bomber_strike_target_id"] = bt["system_id"]
+				state["new_ai_state"]["bomber_strike_sent_turn"] = bal_cur_turn
+				bal_strike_pending = true
+				bal_strike_tid = bt["system_id"]
+
+	# E4: coordinated attack — always fires; after follow-up delay, focus on the strike target
 	# attack_garrison decoupled from threat_garrison: defense reserves 8 under attack,
 	# but attack sources only need 5 (interior systems, not the frontier being attacked).
 	# S1: stalemate_scale reduces threshold when expansion stalls (mutual deterrence break)
@@ -1968,7 +2154,12 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	var attack_fraction: float = 0.65 if under_attack else 0.75
 	var coord_threshold: float = (1.8 if offensive_window else 2.2) * _s_scale
 	if enemies.size() > 0:
-		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, enemies, attack_garrison, attack_fraction, coord_threshold)
+		var attack_targets: Array = enemies
+		if bal_follow_up_ready and bal_strike_tid >= 0:
+			var focused: Array = enemies.filter(func(e): return e["system_id"] == bal_strike_tid)
+			if not focused.is_empty():
+				attack_targets = focused
+		var chosen_tid: int = _add_coordinated_attack(state, fleet_orders, attack_targets, attack_garrison, attack_fraction, coord_threshold)
 		state["new_ai_state"]["attack_target_id"] = chosen_tid
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
@@ -1991,7 +2182,7 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 		if enemies.size() > 0 and sys.fighter_count > 10:
 			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
 			if not target.is_empty() and _can_overpower_adj(sys.fighter_count - 5, target, per_sys_threshold, failed_attacks):
-				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 0.0, 5)
+				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 1.0, 5)
 				if not order.is_empty():
 					fleet_orders.append(order)
 

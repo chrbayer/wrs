@@ -167,6 +167,8 @@
 | C-18 | Attacker losses in combat reports shall be the total ship count (battery kills + combat losses combined) | ✅ Done |
 | C-19 | Combat reports shall omit zero fighter/bomber counts (no "0 F" or "0 B") | ✅ Done |
 | C-20 | Merged fleets exceeding `MAX_FLEET_SIZE` shall be split into waves. Each wave faces batteries independently and fights as a separate combat stage. Waves from the same owner reinforce if a prior wave already holds the system. | ✅ Done |
+| C-21 | During the battery pre-combat phase, surviving bombers in each attacking wave shall destroy batteries via precision strike: `floor(surviving_bombers / BOMBER_BATTERY_KILL_THRESHOLD)` batteries are removed per wave. Destroyed batteries are deducted immediately — subsequent waves in the same pre-combat phase see the reduced battery count. Battery destruction persists on the system regardless of the overall combat outcome (even if the attacker loses). Fighter escort sent with bombers is damaged first by battery fire (`BATTERY_VS_FIGHTER = 1.0`), shielding surviving bombers. | ✅ Done |
+| C-22 | Combat reports shall show a "BOMBER STRIKE" section listing the number of batteries destroyed when `battery_losses > 0`. The `batteries_after` field in each combat stage shall reflect actual battery count after precision strike. | ✅ Done |
 
 ---
 
@@ -840,7 +842,7 @@
 | MAX_START_FIGHTERS | 40 | Maximum starting fighters per player |
 | SECOND_HOP_WEIGHT | 0.5 | Weight for second-hop neighbors in start fighter distribution |
 | FIGHTER_SPEED | 150 px/turn | Fighter movement speed |
-| BOMBER_SPEED | 75 px/turn | Bomber movement speed (half of fighter) |
+| BOMBER_SPEED | 100 px/turn | Bomber movement speed (2/3 of fighter) |
 | DEFENDER_BONUS | 1.5× | Combat effectiveness multiplier for defenders |
 | HIT_CHANCE | 30% | Base chance to destroy one enemy fighter per round |
 | MAX_COMBAT_ROUNDS | 100 | Safety limit for combat resolution |
@@ -854,6 +856,7 @@
 | BATTERY_VS_FIGHTER | 1.0× | Battery effectiveness against fighters |
 | BATTERY_VS_BOMBER | 0.5× | Battery effectiveness against bombers |
 | BATTERY_DAMAGE_PER_ROUND | 3.0 | Damage dealt per battery per combat round |
+| BOMBER_BATTERY_KILL_THRESHOLD | 4 | Surviving bombers needed to destroy 1 battery during precision strike (C-21) |
 | ~~BATTERY_BUILD_TURNS~~ | ~~2~~ | ~~Turns required to build one battery~~ (now scales with level) |
 | ~~BATTERY_DECAY_PER_TURN~~ | ~~1~~ | ~~Removed: batteries no longer decay~~ |
 | ~~MAINTENANCE_PRODUCTION_MULTIPLIER~~ | ~~1/2~~ | ~~Removed: maintenance removed entirely~~ |
@@ -959,3 +962,4 @@
 - **Update 2026-03-17 (c):** FUT-32 — Unified game logging + headless AI simulator. New: `scripts/game_logger.gd` (GameLogger class, LOG_RESULT/SUMMARY/FULL), `scripts/simulation_runner.gd` (CLI `--sim`, writes `games.jsonl` + `summary.json`), `scenes/simulation.tscn`, `tools/analyze_sim.py`, `SIMULATION.md`. `GameSession.apply_ai_orders()` extracted as static method (2B). SP hooks in `main.gd`: seed capture, combat-stage / rebellion / fleet-send / end_turn / finish_and_write. MP hooks in `game_session.gd`: logger init in `_handle_start_game`, fleet-send in `_apply_send_fleet`, end_turn + elimination in `_resolve_turn`, write in `_on_game_over`. SP enabled via `WRS_LOG_GAMES=1`; MP via `--log-games`/env; simulator always on.
 - **Update 2026-03-17 (b):** FUT-31 Phase 15 (Group L) — AI station completeness: L1 system↔station shield lines (`_find_fortress_shield_partner` new station pass, `shield_partner_station` in production_changes, applied in main.gd + game_session.gd); L2 station defense response (reinforce threatened operative stations with low garrison); L3 SS-35 consistency (garrison consumed as build material when AI starts battery build, safety check prevents build on threatened stations); L4 station build position tries 5 angles × 3 distances instead of single candidate.
 - **Update 2026-03-17:** Multiplayer completeness fixes (MP-64–MP-69, FUT-31 Phase 14). Human MP orders: `activate_shield`, `build_station`, `build_station_battery` added to full client→server chain (`network_client.gd`, `game_backend.gd`, `network_game_backend.gd`, `main.gd`, `game_session._apply_human_orders/_validate_order`). AI MP fixes: patrol orders (I1), intercept orders (J1), and `current_turn` parameter (K3 staggered attack) now correctly applied in `game_session._apply_ai_orders`. Fleet distance calculation corrected to world-space throughout `game_session`. FUT-31 Phase 14 (Group K): RUSH attacks enemies before neutrals, `_neutral_is_attackable()` defender-bonus check at all 7 expansion sites, staggered coordinated attack with `scheduled_attacks` for simultaneous fleet arrival.
+- **Update 2026-03-23:** Bomber battery destruction + AI Strike Package (FUT-30 extension). (1) Bomber speed raised from 75 to 100 px/turn (2/3 of fighter). (2) New combat mechanic: during battery pre-combat, surviving bombers destroy batteries — `floor(surviving_bombers / BOMBER_BATTERY_KILL_THRESHOLD)` batteries destroyed per wave, immediately effective for subsequent waves and persisted after combat even on attacker loss. Fighter escort scales to absorb battery fire (`ceil(bat_count × BATTERY_DAMAGE_PER_ROUND)` fighters), protecting bombers through the pre-combat phase. Combat report shows "BOMBER STRIKE: N batteries destroyed". (3) AI Strike Package for FORTRESS, ECONOMY, BALANCED: when `total_bombers ≥ 15` and a target with ≥3 batteries exists, a bomber strike fleet is dispatched with scaled fighter escort; after `BOMBER_STRIKE_FOLLOW_UP_DELAY` turns the coordinated attack focuses on the struck system. Fighter attacks are never suppressed during the strike — bombers operate in parallel. New constants: `BOMBER_BATTERY_KILL_THRESHOLD` (4), `BOMBER_STRIKE_MIN_BOMBERS` (15), `BOMBER_STRIKE_MIN_TARGET_BATTERIES` (3), `BOMBER_STRIKE_FOLLOW_UP_DELAY` (8).

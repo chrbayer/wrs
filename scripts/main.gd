@@ -3759,6 +3759,13 @@ func _show_combat_report() -> void:
 			report_data["defender_bomber_losses"]
 		)
 
+		if report_data.get("battery_losses", 0) > 0:
+			report_text += "BOMBER STRIKE\n"
+			report_text += "%d %s destroyed\n\n" % [
+				report_data["battery_losses"],
+				"battery" if report_data["battery_losses"] == 1 else "batteries"
+			]
+
 		if report_data["production_damage"] > 0:
 			report_text += "BOMBER DAMAGE\n"
 			report_text += "Production reduced by %d\n\n" % report_data["production_damage"]
@@ -4404,6 +4411,10 @@ func _process_turn_end() -> void:
 		if result["production_damage"] > 0:
 			system.apply_production_damage(result["production_damage"])
 
+		# Apply battery losses from bomber precision strikes
+		if result.get("battery_losses", 0) > 0:
+			system.battery_count = max(0, system.battery_count - result["battery_losses"])
+
 		system.update_visuals()
 
 		# Build per-stage combat reports
@@ -4449,6 +4460,7 @@ func _process_turn_end() -> void:
 				"batteries_before": stage["batteries_before"],
 				"batteries_after": system.battery_count if is_last_stage else stage["batteries_after"],
 				"production_damage": result["production_damage"] if is_last_stage else 0,
+				"battery_losses": result.get("battery_losses", 0) if is_last_stage else 0,
 				"conquest_occurred": result["conquest_occurred"] if is_last_stage else false,
 				"conquest_production_loss": conquest_production_loss if is_last_stage else 0
 			}
