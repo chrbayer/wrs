@@ -55,7 +55,7 @@ execute_turn()
 | `shield_lines` | Array | Aktive Schildlinien |
 | `shield_activations` | Array | Schildlinien in Aktivierung |
 
-**FoW-Prinzip:** Keine Informationen über feindliche Flotten, keine Produktionsmodi fremder Systeme.
+**FoW-Prinzip:** Keine Informationen über feindliche Flotten, keine Produktionsmodi fremder Systeme. `fighter_count` in `known_systems` kann `"?"` (unbekannt) oder `int` (bekannt) sein; alle KI-Entscheidungen prüfen mit `is int` vor Nutzung. Exakte Zahlen entstehen durch Patrol-Innenzone (EF-17a) oder nach Kampf.
 
 ### 2.2 Persistenter AI-State (Runden-Gedächtnis)
 

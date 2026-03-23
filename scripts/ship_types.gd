@@ -91,6 +91,7 @@ const SENSOR_MAX_RADIUS:         float = 220.0
 const SENSOR_SIZE_RATIO_STAR:    float = 0.50
 const SENSOR_SIZE_RATIO_STATION: float = 0.65
 const SENSOR_SIZE_RATIO_PATROL:  float = 0.45
+const PATROL_DETAIL_RATIO:       float = 0.4  # Inner zone: patrol provides exact recon within this fraction of sensor radius
 const FLEET_BLIP_RADIUS:         float = 5.0
 const INTERCEPT_RADIUS:          float = 25.0
 

@@ -377,7 +377,7 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 			c.draw_colored_polygon(PackedVector2Array([tip, bl, br]), Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
 			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), 1.0)
 
-			# Sensor range circle — only when this patrol is selected
+			# Sensor range circles — only when this patrol is selected
 			if main.selected_patrol_fleet == fleet:
 				var total_ships: int = fleet.fighter_count + fleet.bomber_count
 				var sensor_r: float = minf(ShipTypes.SENSOR_MAX_RADIUS,
@@ -385,6 +385,10 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 				c.draw_circle(fleet_pos, sensor_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
 				c.draw_arc(fleet_pos, sensor_r, 0.0, TAU, 48,
 						   Color(pcolor.r, pcolor.g, pcolor.b, 0.25), 1.5)
+				# Inner detail zone: exact enemy counts visible within this radius
+				var detail_r: float = sensor_r * ShipTypes.PATROL_DETAIL_RATIO
+				c.draw_arc(fleet_pos, detail_r, 0.0, TAU, 32,
+						   Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 1.5)
 
 	# Draw persistent intercept markers (remain until combat report is dismissed)
 	for m in main._pending_intercept_markers:
@@ -464,6 +468,9 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 							     ShipTypes.SENSOR_BASE_PATROL + total_prev * ShipTypes.SENSOR_PER_SHIP_PATROL)
 		c.draw_circle(dst, scan_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
 		c.draw_arc(dst, scan_r, 0.0, TAU, 48, Color(pcolor.r, pcolor.g, pcolor.b, 0.3), 1.5)
+		# Inner detail zone preview
+		var detail_r: float = scan_r * ShipTypes.PATROL_DETAIL_RATIO
+		c.draw_arc(dst, detail_r, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.55), 1.5)
 
 
 ## Draw a dashed line on canvas node `c`.

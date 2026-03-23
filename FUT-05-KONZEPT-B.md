@@ -525,6 +525,25 @@ Für die Sichtbarkeitsberechnung wird das **Segment-Minimum** verwendet (wie bei
 Feindflotten-Detektion): die Patrouille "streift" ihren Sensorbereich über den zurückgelegten
 Weg des Zuges, sodass auch Objekte am Rand des Sensorbereichs zuverlässig erfasst werden.
 
+### Zwei-Zonen-Systemaufklärung (EF-17a)
+
+Der FoW-Scan der Patrouille unterscheidet zwei konzentrische Zonen:
+
+```
+Äußere Zone (sensor_r):        System sichtbar, aber Truppenzahlen = "?"
+Innere Zone (sensor_r × 0.4):  Exakte Fighter/Bomber/Batterien in system_memory
+```
+
+Im inneren Bereich fliegt die Patrouille nah genug, um ein System direkt einzusehen —
+Passive-Optik, Emissionsanalyse. Das erzeugt echte strategische Entscheidungen:
+
+- **Weiter Weg + kleines Kontingent** → nur äußere Zone → Sichtbarkeit, keine Zahlen
+- **Nahe Route + mittleres Kontingent** → innere Zone → vollständige Aufklärung
+- **Große Patrouille** → großer Sensor → innere Zone deckt mehr Gebiet, aber höhere Signatur
+
+Der innere Kreis wird im Dispatch-Preview und bei ausgewählter Patrouille als hellerer
+Bogen über dem äußeren Detektionskreis gezeichnet.
+
 ### Eigene Detektierbarkeit
 
 Die Patrouille ist selbst eine Flotte mit einer Signatur — der Gegner kann sie mit seinen

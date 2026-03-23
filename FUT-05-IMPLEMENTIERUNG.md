@@ -275,16 +275,46 @@ Gleiches Muster in `game_state_serializer.gd` `serialize_for_player()` für MP F
 
 ## Phase 4c — Patrouille: Radar-Sensor ✅ Implementiert
 
-**Ziel:** Patrouille detektiert feindliche Flotten in ihrem Sensorbereich.
+**Ziel:** Patrouille detektiert feindliche Flotten in ihrem Sensorbereich. Zwei-Zonen-Sensorkonzept für Systemintelligenz (EF-17a).
 
 ### Änderungen `ship_types.gd`
 
-Bereits vorhanden (eingetragen bei Phase 1):
 ```gdscript
 const SENSOR_BASE_PATROL:       float = 40.0
 const SENSOR_PER_SHIP_PATROL:   float = 1.2
 const SENSOR_SIZE_RATIO_PATROL: float = 0.45
+const PATROL_DETAIL_RATIO:      float = 0.4  # Inner detail zone fraction
 ```
+
+### Zwei-Zonen-Sensorkonzept (EF-17a)
+
+Patrol-FoW-Scan hat zwei konzentrische Zonen:
+
+| Zone | Radius | Sternensystem-Intel |
+|------|--------|---------------------|
+| **Äußere Zone** | `sensor_r` | System sichtbar; Schiff-/Batterie-Zahlen als `"?"` |
+| **Innere Zone** | `sensor_r × PATROL_DETAIL_RATIO` | Exakte Fighter/Bomber/Batterie-Zahlen in `system_memory` |
+
+In `_update_fog_of_war()` und `update_system_memory_for_player()`:
+```gdscript
+var patrol_detail := false
+for corridor in patrol_corridors:
+    var d := _point_to_segment_distance(system.position, corridor["start"], corridor["end"])
+    if d <= corridor["radius"]:
+        system_visible = true
+        if d <= corridor["radius"] * ShipTypes.PATROL_DETAIL_RATIO:
+            patrol_detail = true
+            break
+
+# When writing system_memory for enemy systems:
+if patrol_detail:
+    # Exact intel: fighter_count, bomber_count, battery_count from system node
+else:
+    # "?" for ships, -1 for batteries (as before)
+```
+
+Visualisierung: zwei konzentrische Kreise bei Patrouille-Auswahl und Platzierungs-Vorschau.
+Innerer Kreis: höhere Opazität (alpha 0.6 vs. 0.25), gleiche Spielerfarbe.
 
 ### Änderungen `main.gd`
 
