@@ -9,6 +9,9 @@ extends CanvasLayer
 signal game_ready(backend: NetworkGameBackend, player_id: int)
 signal back_pressed()
 
+func _t(key: String) -> String:
+	return UiStrings.t(key)
+
 enum LobbyState { CONNECT, WAITING, CONNECTING }
 
 var _state: LobbyState = LobbyState.CONNECT
@@ -104,14 +107,14 @@ var _has_tried_load_game_fallback: bool = false
 @onready var public_server_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PublicServerBtn
 @onready var _root_panel: PanelContainer = $Background/Center/Panel
 
-# Tactic name lookup for display
+# Tactic key lookup for display — values are UiStrings keys
 const TACTIC_NAMES: Dictionary = {
-	Player.AiTactic.NONE: "None",
-	Player.AiTactic.RANDOM: "Random",
-	Player.AiTactic.RUSH: "Rush",
-	Player.AiTactic.FORTRESS: "Fortress",
-	Player.AiTactic.ECONOMY: "Economy",
-	Player.AiTactic.BALANCED: "Balanced",
+	Player.AiTactic.NONE: "ai",
+	Player.AiTactic.RANDOM: "random",
+	Player.AiTactic.RUSH: "rush",
+	Player.AiTactic.FORTRESS: "fortress",
+	Player.AiTactic.ECONOMY: "economy",
+	Player.AiTactic.BALANCED: "balanced",
 }
 
 
@@ -167,7 +170,7 @@ func _ready() -> void:
 	_mp_select_public(false)
 	player_count_option.clear()
 	for n in [2, 3, 4]:
-		player_count_option.add_item("%d Players" % n, n)
+		player_count_option.add_item(_t("players_count") % n, n)
 	player_count_option.select(0)
 	player_count_option.item_selected.connect(func(_i): _rebuild_slot_config_rows(_get_selected_player_count()))
 	_rebuild_slot_config_rows(2)
@@ -179,6 +182,84 @@ func _ready() -> void:
 		# (touch builds get it from _resize_lobby_after_scale). Cap it to the
 		# viewport so the Panel is never zero-height on desktop/web.
 		_resize_lobby_after_scale.call_deferred()
+	_refresh_texts()
+
+
+func _refresh_texts() -> void:
+	var base := "Background/Center/Panel/Scroll/MarginContainer/VBox"
+	var cp := base + "/ConnectPanel"
+	var opts := cp + "/MPGameOptions"
+	get_node(base + "/TitleLabel").text = _t("mp_title")
+	get_node(cp + "/ServerIPLabel").text = _t("mp_server_addr")
+	get_node(cp + "/ServerIPRow/SecureCheckBox").text = _t("mp_secure")
+	get_node(cp + "/ServerIPRow/SecureCheckBox").tooltip_text = _t("mp_tt_secure")
+	get_node(cp + "/PublicServerBtn").text = _t("mp_public_server")
+	get_node(cp + "/PublicServerBtn").tooltip_text = _t("mp_tt_public_server")
+	get_node(cp + "/PlayerNameLabel").text = _t("mp_your_name")
+	get_node(cp + "/PasswordLabel").text = _t("mp_password")
+	get_node(cp + "/PlayerCountLabel").text = _t("mp_players_count")
+	get_node(opts + "/GalaxyRow/GalaxyLbl").text = _t("galaxy_label")
+	mp_galaxy_s_btn.text = _t("small")
+	mp_galaxy_s_btn.tooltip_text = _t("tt_small")
+	mp_galaxy_m_btn.text = _t("medium")
+	mp_galaxy_m_btn.tooltip_text = _t("tt_medium")
+	mp_galaxy_l_btn.text = _t("large")
+	mp_galaxy_l_btn.tooltip_text = _t("tt_large")
+	get_node(opts + "/CombatRow/CombatLbl").text = _t("combat_label")
+	mp_combat_a_btn.text = _t("aggressive")
+	mp_combat_a_btn.tooltip_text = _t("tt_aggressive")
+	mp_combat_s_btn.text = _t("standard")
+	mp_combat_s_btn.tooltip_text = _t("tt_standard")
+	mp_combat_d_btn.text = _t("defensive")
+	mp_combat_d_btn.tooltip_text = _t("tt_defensive")
+	get_node(opts + "/FowRow/FowLbl").text = _t("fow_label")
+	mp_fow_on_btn.text = _t("fow_on")
+	mp_fow_on_btn.tooltip_text = _t("mp_tt_fow_on")
+	mp_fow_off_btn.text = _t("fow_off")
+	mp_fow_off_btn.tooltip_text = _t("mp_tt_fow_off")
+	get_node(opts + "/VictoryRow/VictoryLbl").text = _t("victory_label")
+	mp_victory_conq_btn.text = _t("conquest")
+	mp_victory_conq_btn.tooltip_text = _t("tt_conquest")
+	mp_victory_d75_btn.text = _t("dom75")
+	mp_victory_d75_btn.tooltip_text = _t("tt_dom75")
+	mp_victory_d60_btn.text = _t("dom60")
+	mp_victory_d60_btn.tooltip_text = _t("tt_dom60")
+	get_node(opts + "/GameOptionsLabel").text = _t("mp_game_options")
+	get_node(opts + "/SlowModeRow/SlowModeLbl").text = _t("mp_turn_mode")
+	mp_slow_on_btn.text = _t("mp_slow")
+	mp_slow_on_btn.tooltip_text = _t("mp_tt_slow")
+	mp_slow_off_btn.text = _t("mp_realtime")
+	mp_slow_off_btn.tooltip_text = _t("mp_tt_realtime")
+	get_node(opts + "/SlowOptions/TurnTimeRow/TurnTimeLbl").text = _t("mp_resolve_at")
+	get_node(opts + "/SlowOptions/TurnTimeRow/TurnTimeLbl").tooltip_text = _t("mp_tt_resolve_at_lbl")
+	get_node(opts + "/SlowOptions/TurnTimeRow/SlowHourOpt").tooltip_text = _t("mp_tt_resolve_at_opt")
+	get_node(opts + "/SlowOptions/AiTakeoverRow/AiTakeoverLbl").text = _t("mp_ai_after")
+	get_node(opts + "/SlowOptions/AiTakeoverRow/AiTakeoverLbl").tooltip_text = _t("mp_tt_ai_after_lbl")
+	get_node(opts + "/SlowOptions/AiTakeoverRow/SlowTakeoverOpt").tooltip_text = _t("mp_tt_ai_after_opt")
+	get_node(cp + "/OrLabel").text = _t("mp_or_join")
+	get_node(opts + "/PublicRow/PublicLbl").text = _t("mp_public")
+	mp_public_on_btn.text = _t("fow_on")
+	mp_public_on_btn.tooltip_text = _t("mp_tt_public_on")
+	mp_public_off_btn.text = _t("fow_off")
+	mp_public_off_btn.tooltip_text = _t("mp_tt_public_off")
+	create_btn.text = _t("mp_create")
+	create_btn.tooltip_text = _t("mp_tt_create")
+	join_btn.text = _t("mp_join")
+	join_btn.tooltip_text = _t("mp_tt_join")
+	get_node(cp + "/SavedGamesSection/SavedGamesLabel").text = _t("mp_saved_sessions")
+	browse_toggle_btn.text = _t("mp_browse")
+	browse_toggle_btn.tooltip_text = _t("mp_tt_browse")
+	browse_refresh_btn.text = _t("mp_refresh")
+	browse_refresh_btn.tooltip_text = _t("mp_tt_refresh")
+	back_btn.text = _t("mp_back")
+	back_btn.tooltip_text = _t("mp_tt_back")
+	get_node(base + "/WaitingPanel/ShareHint").text = _t("mp_share_code")
+	get_node(base + "/WaitingPanel/PlayerListHeader").text = _t("mp_players_lobby")
+	start_game_btn.text = _t("mp_start")
+	start_game_btn.tooltip_text = _t("mp_tt_start")
+	waiting_back_btn.text = _t("mp_leave")
+	waiting_back_btn.tooltip_text = _t("mp_tt_leave")
+	connecting_label.text = _t("mp_connecting")
 
 
 func _input(event: InputEvent) -> void:
@@ -231,19 +312,19 @@ func _rebuild_slot_config_rows(count: int) -> void:
 
 		var type_opt = OptionButton.new()
 		type_opt.name = "TypeOpt"
-		type_opt.add_item("Human", 0)
-		type_opt.add_item("AI", 1)
+		type_opt.add_item(_t("human"), 0)
+		type_opt.add_item(_t("ai"), 1)
 		type_opt.custom_minimum_size = Vector2(100, 36)
 		type_opt.add_theme_font_size_override("font_size", 20)
 		row.add_child(type_opt)
 
 		var tactic_opt = OptionButton.new()
 		tactic_opt.name = "TacticOpt"
-		tactic_opt.add_item("Random", Player.AiTactic.RANDOM)
-		tactic_opt.add_item("Rush", Player.AiTactic.RUSH)
-		tactic_opt.add_item("Fortress", Player.AiTactic.FORTRESS)
-		tactic_opt.add_item("Economy", Player.AiTactic.ECONOMY)
-		tactic_opt.add_item("Balanced", Player.AiTactic.BALANCED)
+		tactic_opt.add_item(_t("random"), Player.AiTactic.RANDOM)
+		tactic_opt.add_item(_t("rush"), Player.AiTactic.RUSH)
+		tactic_opt.add_item(_t("fortress"), Player.AiTactic.FORTRESS)
+		tactic_opt.add_item(_t("economy"), Player.AiTactic.ECONOMY)
+		tactic_opt.add_item(_t("balanced"), Player.AiTactic.BALANCED)
 		tactic_opt.select(tactic_opt.get_item_index(Player.AiTactic.BALANCED))
 		tactic_opt.custom_minimum_size = Vector2(120, 36)
 		tactic_opt.add_theme_font_size_override("font_size", 20)
@@ -292,7 +373,7 @@ func _on_join_pressed() -> void:
 		player_name = "Player"
 	var code = game_code_input.text.strip_edges().to_upper()
 	if code.length() != 4:
-		connect_status_label.text = "Game code must be 4 letters."
+		connect_status_label.text = _t("mp_code_length")
 		return
 	# Typing a code and clicking Join always means a fresh join — no token check.
 	# Reconnecting to a saved session is done via the saved-games list below.
@@ -327,7 +408,7 @@ func _on_waiting_back_pressed() -> void:
 
 func _connect_and_send(player_name: String, is_host: bool, code: String, settings: Dictionary) -> void:
 	_is_host = is_host
-	connecting_label.text = "Connecting to server…"
+	connecting_label.text = _t("mp_connecting_server")
 	_show_panel(LobbyState.CONNECTING)
 
 	_client = NetworkClient.new()
@@ -348,7 +429,7 @@ func _connect_and_send(player_name: String, is_host: bool, code: String, setting
 
 func _on_connected(player_name: String, is_host: bool, code: String, settings: Dictionary) -> void:
 	_server_reachable = true
-	connecting_label.text = "Connected — joining…"
+	connecting_label.text = _t("mp_connected_joining")
 	if is_host:
 		_client.send_create_game(player_name, settings)
 	else:
@@ -357,14 +438,14 @@ func _on_connected(player_name: String, is_host: bool, code: String, settings: D
 
 func _on_connection_failed() -> void:
 	_show_panel(LobbyState.CONNECT)
-	connect_status_label.text = "Connection failed. Check server address."
+	connect_status_label.text = _t("mp_conn_failed")
 	_cleanup_client()
 
 
 func _on_disconnected() -> void:
 	if _state == LobbyState.WAITING:
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = "Disconnected from server."
+		connect_status_label.text = _t("mp_disconnected")
 	_cleanup_client()
 
 
@@ -372,7 +453,7 @@ func _on_game_joined(player_id: int, token: String, game_code: String) -> void:
 	_player_id = player_id
 	_game_code = game_code
 	_persist_mp_token(game_code, player_id, token)
-	waiting_code_label.text = "Game Code: %s" % game_code
+	waiting_code_label.text = _t("mp_game_code") % game_code
 	start_game_btn.visible = (_player_id == 0)  # Only host sees Start button
 	waiting_status_label.text = ""
 	_show_panel(LobbyState.WAITING)
@@ -402,12 +483,12 @@ func _on_game_started() -> void:
 func _on_server_error(message: String) -> void:
 	if message == "already connected":
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = "This session is already active in another window."
+		connect_status_label.text = _t("mp_session_active")
 		_disconnect_client()
 		return
 	if message in ["wrong password", "password required"]:
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = "Error: %s" % message
+		connect_status_label.text = _t("mp_error") % message
 		password_input.grab_focus()
 		_disconnect_client()
 		return
@@ -431,7 +512,7 @@ func _on_server_error(message: String) -> void:
 				return
 		# No prior player assignment in this session → the game has ended.
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = "Game %s has already ended." % _pending_join_code
+		connect_status_label.text = _t("mp_game_ended") % _pending_join_code
 		_disconnect_client()
 		return
 	# If the server is reachable and confirms the game no longer exists, remove the
@@ -443,16 +524,16 @@ func _on_server_error(message: String) -> void:
 			_remove_mp_token(stale)
 
 	if _state == LobbyState.WAITING:
-		waiting_status_label.text = "Server: %s" % message
+		waiting_status_label.text = _t("mp_server_status") % message
 	else:
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = "Error: %s" % message
+		connect_status_label.text = _t("mp_error") % message
 		_disconnect_client()
 
 
 func _on_lobby_closed(_reason: String) -> void:
 	_show_panel(LobbyState.CONNECT)
-	connect_status_label.text = "The lobby has been closed (waiting time expired)."
+	connect_status_label.text = _t("mp_lobby_closed")
 	_disconnect_client()
 
 
@@ -476,7 +557,7 @@ func _try_next_rejoin_token() -> void:
 			return
 		# All tokens exhausted — fall back to load_game (may need to load from disk)
 		_has_tried_load_game_fallback = true
-		connecting_label.text = "Loading saved game…"
+		connecting_label.text = _t("mp_loading_save")
 		if _client.server_error.is_connected(_on_rejoin_server_error):
 			_client.server_error.disconnect(_on_rejoin_server_error)
 		_client.server_error.connect(_on_server_error)
@@ -485,7 +566,7 @@ func _try_next_rejoin_token() -> void:
 	var entry = _rejoin_token_queue.pop_front()
 	_player_id = entry["player_id"]
 	_game_code = _rejoin_code
-	connecting_label.text = "Reconnecting to game…"
+	connecting_label.text = _t("mp_reconnecting")
 	_show_panel(LobbyState.CONNECTING)
 	_client.send_reconnect(entry["token"])
 
@@ -536,14 +617,14 @@ func _refresh_player_list() -> void:
 		var slot_type: String = slot.get("type", "human")
 		if slot_type == "ai":
 			var tactic_id: int = slot.get("tactic", Player.AiTactic.BALANCED)
-			var tactic_name: String = TACTIC_NAMES.get(tactic_id, "AI")
-			lines.append("• Slot %d: AI – %s" % [idx + 1, tactic_name])
+			var tactic_name: String = _t(TACTIC_NAMES.get(tactic_id, "ai"))
+			lines.append("• Slot %d: %s – %s" % [idx + 1, _t("ai"), tactic_name])
 		elif slot.get("claimed", false):
 			var name_str: String = slot.get("player_name", "?")
 			var suffix = " (host)" if idx == 0 else ""
 			lines.append("• %s%s" % [name_str, suffix])
 		else:
-			lines.append("• Slot %d: Waiting for player…" % (idx + 1))
+			lines.append("• " + _t("mp_slot_waiting") % (idx + 1))
 	player_list_label.text = "\n".join(lines)
 
 
@@ -607,7 +688,7 @@ func _on_rejoin_server_error(message: String) -> void:
 ## Connect to the server and send a load_game request for the given game code.
 func _connect_and_load(game_code: String) -> void:
 	_pending_load_code = game_code
-	connecting_label.text = "Connecting to server…"
+	connecting_label.text = _t("mp_connecting_server")
 	_show_panel(LobbyState.CONNECTING)
 
 	_client = NetworkClient.new()
@@ -626,7 +707,7 @@ func _connect_and_load(game_code: String) -> void:
 
 func _on_connected_for_load(game_code: String) -> void:
 	_server_reachable = true
-	connecting_label.text = "Connected — loading game…"
+	connecting_label.text = _t("connected_loading")
 	_client.send_load_game(game_code)
 
 
@@ -636,7 +717,7 @@ func _on_game_loaded(game_code: String) -> void:
 	var token_map = _load_mp_token(game_code)
 	if token_map.is_empty():
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = "No saved credentials for game %s.\nYou must have participated in the original session." % game_code
+		connect_status_label.text = _t("mp_no_credentials") % game_code
 		_disconnect_client()
 		return
 	_rejoin_token_queue.clear()
@@ -767,7 +848,7 @@ func _on_browse_refresh_pressed() -> void:
 
 func _request_game_list() -> void:
 	_browse_last_request = Time.get_unix_time_from_system()
-	browse_status_label.text = "Fetching…"
+	browse_status_label.text = _t("mp_fetching")
 	for child in browse_games_list.get_children():
 		child.queue_free()
 	if _browse_client:
@@ -778,10 +859,10 @@ func _request_game_list() -> void:
 	_browse_client.connected_to_server.connect(func(): _browse_client.send_list_games())
 	_browse_client.game_list_received.connect(_on_game_list_received)
 	_browse_client.connection_failed.connect(func():
-		browse_status_label.text = "Could not reach server."
+		browse_status_label.text = _t("mp_server_unreachable")
 		_cleanup_browse_client())
 	_browse_client.server_error.connect(func(_msg):
-		browse_status_label.text = "Server error."
+		browse_status_label.text = _t("mp_server_error")
 		_cleanup_browse_client())
 	_browse_client.game_list_received.connect(func(_g): _cleanup_browse_client(), CONNECT_ONE_SHOT)
 	_browse_client.connect_to_server(_build_server_url())
@@ -791,9 +872,9 @@ func _on_game_list_received(games: Array) -> void:
 	for child in browse_games_list.get_children():
 		child.queue_free()
 	if games.is_empty():
-		browse_status_label.text = "No public games available."
+		browse_status_label.text = _t("mp_no_games")
 		return
-	browse_status_label.text = "%d game(s) found." % games.size()
+	browse_status_label.text = _t("mp_games_found") % games.size()
 	for game in games:
 		browse_games_list.add_child(_build_browse_entry(game))
 
@@ -824,11 +905,11 @@ func _build_browse_entry(game: Dictionary) -> Control:
 
 	if game.get("slow_mode", false):
 		var slow_lbl := Label.new()
-		slow_lbl.text = "[slow]"
+		slow_lbl.text = _t("mp_slow_tag")
 		slow_lbl.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
 		header.add_child(slow_lbl)
 
-	var state_str: String = "Lobby" if game.get("state", "") == "lobby" else "In Progress"
+	var state_str: String = _t("mp_lobby_state") if game.get("state", "") == "lobby" else _t("mp_in_progress")
 	var state_lbl := Label.new()
 	state_lbl.text = state_str
 	state_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
@@ -841,12 +922,12 @@ func _build_browse_entry(game: Dictionary) -> Control:
 	var slots_lbl := Label.new()
 	var total: int = game.get("total_human_slots", 0)
 	var open: int  = game.get("open_human_slots", 0)
-	slots_lbl.text = "%d/%d players" % [total - open, total]
+	slots_lbl.text = _t("mp_players_fmt") % [total - open, total]
 	slots_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	header.add_child(slots_lbl)
 
 	var join_btn_e := Button.new()
-	join_btn_e.text = "Join"
+	join_btn_e.text = _t("mp_join_btn")
 	join_btn_e.custom_minimum_size = Vector2(80, 32)
 	if joinable:
 		join_btn_e.modulate = Color(1, 1, 1)
@@ -864,21 +945,21 @@ func _build_browse_entry(game: Dictionary) -> Control:
 	# ── Player names row ─────────────────────────────────────────────────────────
 	var players: Array = game.get("players", [])
 	var players_lbl := Label.new()
-	players_lbl.text = "Players: %s" % (", ".join(players) if not players.is_empty() else "—")
+	players_lbl.text = _t("mp_players_list") % (", ".join(players) if not players.is_empty() else "—")
 	players_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	players_lbl.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(players_lbl)
 
 	# ── Settings row ─────────────────────────────────────────────────────────────
-	var galaxy_map := {"small": "Small", "medium": "Medium", "large": "Large"}
-	var balance_map := {"aggressive": "Aggressive", "standard": "Standard", "defensive": "Defensive"}
-	var victory_map := {"conquest": "Conquest", "dom75": "Dom 75%", "dom60": "Dom 60%"}
+	var galaxy_map := {"small": _t("small"), "medium": _t("medium"), "large": _t("large")}
+	var balance_map := {"aggressive": _t("aggressive"), "standard": _t("standard"), "defensive": _t("defensive")}
+	var victory_map := {"conquest": _t("conquest"), "dom75": "Dom 75%", "dom60": "Dom 60%"}
 	var galaxy_str: String  = galaxy_map.get(game.get("galaxy_size", ""), game.get("galaxy_size", "?"))
 	var balance_str: String = balance_map.get(game.get("combat_balance", ""), game.get("combat_balance", "?"))
-	var fow_str: String     = "FoW On" if game.get("fow", true) else "FoW Off"
+	var fow_str: String     = _t("fow_on") if game.get("fow", true) else _t("fow_off")
 	var victory_str: String = victory_map.get(game.get("victory", ""), game.get("victory", "?"))
 	var settings_lbl := Label.new()
-	settings_lbl.text = "Galaxy: %s  ·  Balance: %s  ·  %s  ·  Victory: %s" % [galaxy_str, balance_str, fow_str, victory_str]
+	settings_lbl.text = _t("mp_galaxy_info") % [galaxy_str, balance_str, fow_str, victory_str]
 	settings_lbl.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
 	settings_lbl.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(settings_lbl)

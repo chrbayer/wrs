@@ -15,10 +15,9 @@ Siegbedingungen (wählbar im Setup):
 
 KI-Taktiken:
 • Rush — expandiert schnell, greift früh und aggressiv an; nimmt den schwächsten Gegner ins Visier
-• Balanced — ausgewogene Strategie: Batterien an der Frontlinie, koordinierte Angriffe
+• Balanced — ausgewogene Strategie: Batterien an der Frontlinie, koordinierte Angriffe, Bombereinsätze im Spätverlauf
 • Fortress — baut viele Batterien und Schildlinien, defensiv; greift nur bei klarer Überlegenheit an
 • Economy — priorisiert Produktionsupgrades; schaltet auf Angriff wenn wirtschaftlich dominant
-• Bomber — produziert Bomber-Geschwader für gezielte Schläge auf gegnerische Systeme
 • Random — wählt zufällig eine der obigen Taktiken
 
 Mehrere menschliche Spieler am selben Gerät: Hotseat-Modus (s.u.).""",
@@ -52,10 +51,11 @@ Neutrale Systeme: Fahre mit der Maus über ein neutrales System (oder tippe es a
 • Moral sinkt nach 2 Runden Reisezeit (-0.2/Runde, min 0.5x)
 
 Bomber:
-• Langsam (75 Pixel/Runde, halb so schnell)
+• Mittelschnell (100 Pixel/Runde, 2/3 der Jägergeschwindigkeit)
 • Starker Angriff (1.5x), schwache Verteidigung (0.67x)
 • Zerstören feindliche Produktionskapazität bei Eroberung (1–3 Stufen)
-• Halbe Batteriewirkung gegen Bomber""",
+• Halbe Batteriewirkung gegen Bomber
+• Präzisionsschlag: zerstören Batterien vor dem Kampf (je 4 überlebende Bomber = 1 Batterie); Jäger-Eskorte absorbiert dabei den Batteriebeschuss""",
 
 	"Flotten & Kampf": """Flotte senden: Klicke ein eigenes System, dann ein Zielsystem. Stelle Fighter und Bomber ein und sende.
 
@@ -64,7 +64,14 @@ Kampfmechaniken:
 • Batterien verursachen 3 Schaden pro Runde (halbe Wirkung gegen Bomber)
 • Flotten über 40 Schiffe kämpfen in Wellen
 • Pfeilfarben zeigen Reisezeit: Cyan=1, Grün=2, Gelb=3, Orange=4, Rot=5+ Runden
-• Eigene Flotten in Transit werden als Pfeile auf der Karte angezeigt""",
+• Eigene Flotten in Transit werden als Pfeile auf der Karte angezeigt
+
+Bomber-Präzisionsschlag (Vor-Kampf-Phase):
+• Überlebende Bomber zerstören Batterien noch bevor der normale Kampf beginnt
+• Pro Welle: floor(überlebende Bomber ÷ 4) Batterien vernichtet
+• Zerstörungen sind dauerhaft — auch wenn der Angreifer den Kampf verliert
+• Mitgesendete Fighter nehmen den Batteriebeschuss auf sich und schützen die Bomber
+• Kampfbericht zeigt BOMBER STRIKE: N batteries destroyed""",
 
 	"Daueraufträge": """Der "Orders"-Button aktiviert den Dauerauftrag-Modus.
 
@@ -97,14 +104,20 @@ Blips (rote/graue Punkte auf der Karte):
 • "Continuous Patrol" aktiv: Patrouille pendelt dauerhaft hin und her
 • "Continuous Patrol" deaktiviert: Patrouille fliegt einmal zum Ziel und kehrt zurück
 • Patrouillen detektieren feindliche Flotten im freien Raum (außerhalb von Systemsensoren)
-• "Order Return" schickt die laufende Patrouille sofort zurück""",
+• "Order Return" schickt die laufende Patrouille sofort zurück
+• Patrouillen sind anfällig für Schildlinien-Attrition — eine zerstörte Patrouille kehrt nicht zurück
+
+Zwei-Zonen-Sensor:
+• Äußere Zone (voller Sensorradius): Systeme und Flotten werden sichtbar, Schiffszahlen als "?" angezeigt
+• Innere Zone (ca. 60% des Radius, heller Kreis in der Vorschau): exakte Fighter-, Bomber- und Batteriezahlen werden aufgedeckt — wie ein eigenes Scan-System""",
 
 	"Abfangflotten": """Wenn ein Blip eine feindliche Flotte anzeigt, kannst du eine Abfangflotte entsenden.
 
 • Klicke Intercept -> wähle den Blip als Ziel -> Flotte fliegt zum extrapolierten Treffpunkt
 • Mit zwei Blips (aktuelle + letzte Runde) ist der Kurs bekannt -> treffsichererer Abfang
-• Die Abfangflotte trifft die feindliche Flotte im freien Raum und kämpft dort
-• Bleibt kein Gegner übrig, kehrt die Abfangflotte zur Quelle zurück""",
+• Die Abfangflotte trifft die feindliche Flotte im freien Raum und kämpft dort (kein Verteidigerbonus)
+• Bleibt kein Gegner übrig, kehrt die Abfangflotte zur Quelle zurück
+• Schildlinien auf dem Weg zum Abfangpunkt verursachen Attrition — wird die Flotte dabei zerstört, findet kein Kampf statt""",
 
 	"Schildlinien": """Zwei Systeme (oder Stationen) mit jeweils mind. 2 Batterien können eine Schildlinie aktivieren (2 Runden Bauzeit). Max 2 Linien pro System/Station.
 
@@ -113,6 +126,7 @@ Schildlinien:
 • Können Passage komplett blockieren (abhängig von Batteriestärke und Linienabstand)
 • Bomber haben doppelte Blockade-Schwelle (schwerer zu stoppen; halber Attritionsschaden)
 • Benachbarte Systeme der Linie tragen ihre Batterien anteilig zum Schild bei
+• Betreffen auch Patrouillen und Abfangflotten — eine zerstörte Patrouille kehrt nicht zurück, eine zerstörte Abfangflotte kämpft nicht mehr
 
 Schildringe:
 • Bilden drei oder mehr eigene Systeme einen geschlossenen Ring aus Schildlinien, erhalten alle Systeme auf dem Ring einen Produktionsbonus (+12 %)
@@ -219,10 +233,9 @@ Victory conditions (selectable in setup):
 
 AI tactics:
 - Rush -- expands quickly, attacks early and aggressively; targets the weakest opponent
-- Balanced -- well-rounded strategy: batteries on the front line, coordinated attacks
+- Balanced -- well-rounded strategy: batteries on the front line, coordinated attacks, bomber strikes in the late game
 - Fortress -- builds many batteries and shield lines, plays defensively; attacks only with clear superiority
 - Economy -- prioritises production upgrades; switches to attack mode when economically dominant
-- Bomber -- produces bomber squadrons for targeted strikes against enemy systems
 - Random -- randomly picks one of the above tactics
 
 Multiple human players on one device: use Hotseat mode (see below).""",
@@ -256,10 +269,11 @@ Neutral systems: hover over (or tap) a neutral system to see its potential produ
 - Morale drops after 2 turns of travel (-0.2/turn, min 0.5x)
 
 Bomber:
-- Slow (75 pixels/turn, half fighter speed)
+- Medium speed (100 pixels/turn, 2/3 of fighter speed)
 - Strong attack (1.5x), weak defense (0.67x)
 - Destroy enemy production capacity on conquest (1-3 levels)
-- Batteries are half as effective against bombers""",
+- Batteries are half as effective against bombers
+- Precision strike: destroy batteries before combat begins (every 4 surviving bombers = 1 battery); fighter escort absorbs battery fire to protect them""",
 
 	"Fleets & Combat": """Send fleet: Click your own system, then a target system. Set fighters and bombers and send.
 
@@ -268,7 +282,14 @@ Combat mechanics:
 - Batteries deal 3 damage per round (half effect vs bombers)
 - Fleets over 40 ships fight in waves
 - Arrow colors show travel time: Cyan=1, Green=2, Yellow=3, Orange=4, Red=5+ turns
-- Your fleets in transit are shown as arrows on the map""",
+- Your fleets in transit are shown as arrows on the map
+
+Bomber precision strike (pre-combat phase):
+- Surviving bombers destroy batteries before normal combat begins
+- Per wave: floor(surviving bombers ÷ 4) batteries destroyed
+- Destruction is permanent -- even if the attacker loses the battle
+- Fighter escort sent alongside absorbs battery fire to protect the bombers
+- Combat report shows BOMBER STRIKE: N batteries destroyed""",
 
 	"Standing Orders": """The "Orders" button activates order mode.
 
@@ -301,14 +322,20 @@ Blips (red/grey dots on the map):
 - "Continuous Patrol" on: patrol shuttles back and forth indefinitely
 - "Continuous Patrol" off: patrol flies to the target once and returns
 - Patrols detect enemy fleets in open space (beyond system sensor range)
-- "Order Return" sends the active patrol back to base immediately""",
+- "Order Return" sends the active patrol back to base immediately
+- Patrols are subject to shield line attrition -- a destroyed patrol does not return
+
+Two-zone sensor:
+- Outer zone (full sensor radius): systems and fleets become visible, ship counts shown as "?"
+- Inner zone (~60% of radius, brighter circle in the dispatch preview): exact fighter, bomber, and battery counts are revealed -- equivalent to your own system's scan""",
 
 	"Intercept Fleets": """When a blip reveals an enemy fleet, you can dispatch an intercept fleet.
 
 - Click Intercept -> select the blip as target -> fleet flies to the projected intercept point
 - With two blips (this turn + last turn) the heading is known -> more accurate interception
-- The intercept fleet engages the enemy fleet in open space
-- If the enemy is destroyed, the intercept fleet returns to its source""",
+- The intercept fleet engages the enemy fleet in open space (no defender bonus)
+- If the enemy is destroyed, the intercept fleet returns to its source
+- Shield lines along the path to the intercept point deal attrition damage -- if the fleet is destroyed by shields, no combat takes place""",
 
 	"Shield Lines": """Two systems (or stations) with at least 2 batteries each can activate a shield line (2 turns build time). Max 2 lines per system/station.
 
@@ -317,6 +344,7 @@ Shield lines:
 - Can completely block passage (depends on battery strength and line length)
 - Bombers have double blockade threshold (harder to stop; half attrition damage)
 - Neighbouring systems on the line contribute their batteries to the shield's strength
+- Also affect patrol and intercept fleets -- a patrol destroyed by attrition does not return; an intercept fleet destroyed this way does not fight
 
 Shield rings:
 - If three or more of your systems form a closed ring of shield lines, all systems on the ring receive a production bonus (+12%)

@@ -271,7 +271,7 @@ var _blip_draw_happened: bool = true  # True until first apply; reset after each
 
 # Save / Load system (FUT-01)
 const SAVE_SLOTS: Array[String] = ["autosave", "slot_1", "slot_2", "slot_3", "slot_4", "slot_5"]
-const SAVE_SLOT_NAMES: Array[String] = ["Auto-Save", "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5"]
+const SAVE_SLOT_NAMES: Array[String] = ["Autospeichern", "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5"]
 var _save_load_panel: Panel = null
 var _save_load_title: Label = null
 var _save_slot_buttons: Array[Button] = []
@@ -320,7 +320,12 @@ const AI_TURN_DELAY: float = 0.3
 
 # Help screen
 var help_language: String = "de"
+var ui_language: String = "de"
 var _help_selected_chapter: String = ""
+
+
+func _t(key: String) -> String:
+	return UiStrings.t(key)
 ## Help chapter texts are in HelpTexts.CHAPTERS_DE / HelpTexts.CHAPTERS_EN (scripts/help_texts.gd).
 
 
@@ -562,7 +567,7 @@ func _show_setup_screen() -> void:
 	# Setup player count options
 	player_count_option.clear()
 	for i in range(2, 5):
-		player_count_option.add_item("%d Players" % i, i)
+		player_count_option.add_item(_t("players_count") % i, i)
 
 	# Restore previous settings or use defaults
 	var count = last_setup_player_count if last_setup_player_count > 0 else 2
@@ -578,6 +583,43 @@ func _show_setup_screen() -> void:
 
 	# Set language button initial state
 	_update_language_buttons()
+	_refresh_setup_texts()
+
+
+func _refresh_setup_texts() -> void:
+	var opts := $HUD/SetupScreen/Scroll/VBox/GameOptions
+	opts.get_node("GalaxyRow/GalaxyLbl").text = _t("galaxy_label")
+	galaxy_s_btn.text = _t("small")
+	galaxy_s_btn.tooltip_text = _t("tt_small")
+	galaxy_m_btn.text = _t("medium")
+	galaxy_m_btn.tooltip_text = _t("tt_medium")
+	galaxy_l_btn.text = _t("large")
+	galaxy_l_btn.tooltip_text = _t("tt_large")
+	opts.get_node("CombatRow/CombatLbl").text = _t("combat_label")
+	combat_a_btn.text = _t("aggressive")
+	combat_a_btn.tooltip_text = _t("tt_aggressive")
+	combat_s_btn.text = _t("standard")
+	combat_s_btn.tooltip_text = _t("tt_standard")
+	combat_d_btn.text = _t("defensive")
+	combat_d_btn.tooltip_text = _t("tt_defensive")
+	opts.get_node("FowRow/FowLbl").text = _t("fow_label")
+	fow_on_btn.text = _t("fow_on")
+	fow_on_btn.tooltip_text = _t("tt_fow_on")
+	fow_off_btn.text = _t("fow_off")
+	fow_off_btn.tooltip_text = _t("tt_fow_off")
+	opts.get_node("VictoryRow/VictoryLbl").text = _t("victory_label")
+	victory_conq_btn.text = _t("conquest")
+	victory_conq_btn.tooltip_text = _t("tt_conquest")
+	victory_d75_btn.text = _t("dom75")
+	victory_d75_btn.tooltip_text = _t("tt_dom75")
+	victory_d60_btn.text = _t("dom60")
+	victory_d60_btn.tooltip_text = _t("tt_dom60")
+	start_game_button.text = _t("start_game")
+	start_game_button.tooltip_text = _t("tt_start_game")
+	multiplayer_button.text = _t("multiplayer_btn")
+	multiplayer_button.tooltip_text = _t("tt_multiplayer")
+	load_game_button.text = _t("load_game_btn")
+	load_game_button.tooltip_text = _t("tt_load_game")
 
 
 func _on_player_count_changed(_index: int) -> void:
@@ -593,7 +635,7 @@ func _resize_setup_screen() -> void:
 	var vbox = setup_screen.get_node("Scroll/VBox")
 	var padding = Vector2(60, 60)  # 30px on each side
 	var needed = vbox.get_combined_minimum_size() + padding
-	needed.x = max(needed.x, 560.0)
+	needed.x = max(needed.x, 720.0)
 	# Cap to viewport so the panel never exceeds the screen
 	var vp := get_viewport().get_visible_rect().size
 	needed.x = minf(needed.x, vp.x - 20.0)
@@ -629,7 +671,7 @@ func _rebuild_player_config(count: int) -> void:
 
 		# Player label
 		var label = Label.new()
-		label.text = "Player %d:" % (i + 1)
+		label.text = _t("player_setup_label") % (i + 1)
 		label.add_theme_font_size_override("font_size", 20)
 		label.custom_minimum_size = Vector2(100, 0)
 		row.add_child(label)
@@ -637,7 +679,7 @@ func _rebuild_player_config(count: int) -> void:
 		# Name input (Human only)
 		var name_input = LineEdit.new()
 		name_input.name = "NameInput_%d" % i
-		name_input.placeholder_text = "Player %d" % (i + 1)
+		name_input.placeholder_text = _t("player_name_placeholder") % (i + 1)
 		name_input.custom_minimum_size = Vector2(130, 0)
 		name_input.add_theme_font_size_override("font_size", 20)
 		name_input.virtual_keyboard_enabled = true
@@ -647,8 +689,8 @@ func _rebuild_player_config(count: int) -> void:
 		# Human/AI option
 		var type_option = OptionButton.new()
 		type_option.add_theme_font_size_override("font_size", 20)
-		type_option.add_item("Human", 0)
-		type_option.add_item("AI", 1)
+		type_option.add_item(_t("human"), 0)
+		type_option.add_item(_t("ai"), 1)
 		type_option.name = "TypeOption_%d" % i
 		type_option.custom_minimum_size = Vector2(100, 0)
 		row.add_child(type_option)
@@ -656,11 +698,11 @@ func _rebuild_player_config(count: int) -> void:
 		# Tactic option (only visible when AI is selected)
 		var tactic_option = OptionButton.new()
 		tactic_option.add_theme_font_size_override("font_size", 20)
-		tactic_option.add_item("Random", Player.AiTactic.RANDOM)
-		tactic_option.add_item("Rush", Player.AiTactic.RUSH)
-		tactic_option.add_item("Fortress", Player.AiTactic.FORTRESS)
-		tactic_option.add_item("Economy", Player.AiTactic.ECONOMY)
-		tactic_option.add_item("Balanced", Player.AiTactic.BALANCED)
+		tactic_option.add_item(_t("random"), Player.AiTactic.RANDOM)
+		tactic_option.add_item(_t("rush"), Player.AiTactic.RUSH)
+		tactic_option.add_item(_t("fortress"), Player.AiTactic.FORTRESS)
+		tactic_option.add_item(_t("economy"), Player.AiTactic.ECONOMY)
+		tactic_option.add_item(_t("balanced"), Player.AiTactic.BALANCED)
 		tactic_option.name = "TacticOption_%d" % i
 		tactic_option.custom_minimum_size = Vector2(130, 0)
 		tactic_option.visible = false
@@ -989,6 +1031,7 @@ func _update_fog_of_war() -> void:
 	# Update visibility based on current player
 	for system in systems:
 		var system_visible = false
+		var patrol_detail := false
 
 		# Check if system is owned by current player
 		if system.owner_id == current_player:
@@ -1000,7 +1043,6 @@ func _update_fog_of_war() -> void:
 					system_visible = true
 					break
 			# Check patrol corridors (full path sweep)
-			var patrol_detail := false
 			if not system_visible:
 				for corridor in patrol_corridors:
 					var d := _point_to_segment_distance(system.position, corridor["start"], corridor["end"])
@@ -1148,12 +1190,12 @@ func update_system_memory_for_player(player_id: int) -> void:
 
 	for system in systems:
 		var visible = system.owner_id == player_id
+		var patrol_detail_m := false
 		if not visible:
 			for src in scan_sources:
 				if system.position.distance_to(src["pos"]) <= src["radius"]:
 					visible = true
 					break
-			var patrol_detail_m := false
 			if not visible:
 				for corridor in patrol_corridors_m:
 					var d := _point_to_segment_distance(system.position, corridor["start"], corridor["end"])
@@ -1476,7 +1518,7 @@ func _show_player_transition() -> void:
 			transition_screen.visible = false
 			_update_ui()
 			if ai_paused:
-				turn_label.text = "Turn: %d  PAUSED" % current_turn
+				turn_label.text = _t("turn_paused") % current_turn
 			queue_redraw()
 			await get_tree().create_timer(AI_TURN_DELAY).timeout
 			while ai_paused:
@@ -1487,7 +1529,7 @@ func _show_player_transition() -> void:
 			# Show non-blocking "Please wait..." while AI acts
 			transition_screen.visible = true
 			continue_button.visible = false
-			transition_label.text = "Please wait..."
+			transition_label.text = _t("please_wait")
 			await get_tree().process_frame
 			if game_ended or not game_started:
 				return
@@ -1505,7 +1547,7 @@ func _show_player_transition() -> void:
 
 	# Multiple humans: show transition screen
 	transition_screen.visible = true
-	transition_label.text = "Player %d's Turn\n\n%s\n\nClick Continue when ready" % [
+	transition_label.text = _t("player_turn") % [
 		current_player + 1,
 		players[current_player].player_name
 	]
@@ -1528,7 +1570,7 @@ func _on_continue_pressed() -> void:
 
 
 func _update_ui() -> void:
-	turn_label.text = "Turn: %d" % current_turn
+	turn_label.text = _t("turn_num") % current_turn
 	player_label.text = players[current_player].player_name
 	player_label.add_theme_color_override("font_color", players[current_player].color)
 
@@ -1539,19 +1581,19 @@ func _update_ui() -> void:
 	var total_production = 0
 	for system in owned_systems:
 		total_production += system.production_rate
-	star_count_label.text = "Stars: %d" % total_stars
-	ship_count_label.text = "Ships: %d" % total_ships
-	production_label.text = "Production: +%d" % total_production
+	star_count_label.text = _t("stars") % total_stars
+	ship_count_label.text = _t("ships") % total_ships
+	production_label.text = _t("production") % total_production
 
 	# Dominance relative to the average active player (100 % = average, ≥130 % = rebellion risk)
 	# In multiplayer the server computes dominance over the full (non-FoW) game state; use that.
 	var dom: float = _server_dominance if (_network_backend != null and _server_dominance > -2.0) else _get_player_dominance(current_player)
 	if dom < 0.0:
-		dominance_label.text = "Dominance: -"
+		dominance_label.text = _t("dominance_none")
 		dominance_label.remove_theme_color_override("font_color")
 	else:
 		var pct = int(round(dom * 100.0))
-		dominance_label.text = "Dominance: %d%%" % pct
+		dominance_label.text = _t("dominance") % pct
 		if dom >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
 			dominance_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25))
 		elif dom >= 1.0:
@@ -1561,7 +1603,7 @@ func _update_ui() -> void:
 
 	# Update build station button
 	var station_count = _count_player_stations(current_player)
-	build_station_btn.text = "Build Station (%d/%d)" % [station_count, ShipTypes.MAX_STATIONS_PER_PLAYER]
+	build_station_btn.text = _t("build_station_btn") % [station_count, ShipTypes.MAX_STATIONS_PER_PLAYER]
 	build_station_btn.disabled = station_count >= ShipTypes.MAX_STATIONS_PER_PLAYER
 
 	# Update fleet info
@@ -1572,13 +1614,13 @@ func _update_ui() -> void:
 		for fleet in my_fleets:
 			total_fighters += fleet.fighter_count
 			total_bombers += fleet.bomber_count
-		var fleet_text = "Fleets: %d (%d fighters" % [my_fleets.size(), total_fighters]
+		var fleet_text = _t("fleet_info_prefix") % [my_fleets.size(), total_fighters]
 		if total_bombers > 0:
-			fleet_text += ", %d bombers" % total_bombers
+			fleet_text += _t("fleet_info_bombers") % total_bombers
 		fleet_text += ")"
 		fleet_info_label.text = fleet_text
 	else:
-		fleet_info_label.text = "No fleets in transit"
+		fleet_info_label.text = _t("no_fleets")
 
 	system_info_label.text = ""
 
@@ -1655,7 +1697,7 @@ func _on_system_clicked(system: StarSystem) -> void:
 	if order_mode:
 		if order_mode_phase == 0:
 			if system.owner_id != current_player:
-				system_info_label.text = "Only owned systems can be selected as source!"
+				system_info_label.text = _t("only_owned")
 				return
 			order_pending_source_id = system.system_id
 			# Mark source system as selected
@@ -1664,7 +1706,7 @@ func _on_system_clicked(system: StarSystem) -> void:
 			selected_system = system
 			system.set_selected(true)
 			order_mode_phase = 1
-			system_info_label.text = "Click target system/station (double-click = instant order, ESC to cancel)"
+			system_info_label.text = _t("click_target")
 			return
 		elif order_mode_phase == 1:
 			_open_order_config(order_pending_source_id, system.system_id)
@@ -1825,11 +1867,11 @@ func _show_action_panel(system: StarSystem) -> void:
 	activate_shield_btn.modulate = BTN_ACTIVE if mode == StarSystem.ProductionMode.SHIELD_ACTIVATE else (BTN_DIM if _shield_unavailable else BTN_AVAILABLE)
 
 	# Update button text to show current state
-	produce_fighters_btn.text = "Produce Fighters"
-	produce_bombers_btn.text = "Produce Bombers"
-	upgrade_btn.text = "Upgrade Production (%d/%d)" % [system.production_rate, ShipTypes.MAX_PRODUCTION_RATE]
-	build_battery_btn.text = "Build Battery (%d/%d)" % [system.battery_count, ShipTypes.MAX_BATTERIES]
-	activate_shield_btn.text = "Activate Shield (%d/%d)" % [shield_line_count, ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
+	produce_fighters_btn.text = _t("prod_fighters")
+	produce_bombers_btn.text = _t("prod_bombers")
+	upgrade_btn.text = _t("upgrade_prod") % [system.production_rate, ShipTypes.MAX_PRODUCTION_RATE]
+	build_battery_btn.text = _t("build_battery") % [system.battery_count, ShipTypes.MAX_BATTERIES]
+	activate_shield_btn.text = _t("activate_shield") % [shield_line_count, ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
 
 	# Patrol button: disabled when FoW is off (no sensor purpose without FoW)
 	if not game_fow_enabled:
@@ -1920,71 +1962,71 @@ func _on_activate_shield_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		shield_select_source = selected_system
 		action_panel.visible = false
-		system_info_label.text = "Select partner system for shield line (ESC to cancel)"
+		system_info_label.text = _t("select_shield_partner")
 
 
 func _try_activate_shield(source: StarSystem, target: StarSystem) -> void:
 	# Validation
 	if source.system_id == target.system_id:
-		system_info_label.text = "Cannot create shield line to same system"
+		system_info_label.text = _t("shield_same")
 		shield_select_source = null
 		return
 
 	if source.owner_id != current_player:
-		system_info_label.text = "Source must be owned by you"
+		system_info_label.text = _t("shield_source_own")
 		shield_select_source = null
 		return
 
 	if target.owner_id != current_player:
-		system_info_label.text = "Target must be owned by you"
+		system_info_label.text = _t("shield_target_own")
 		shield_select_source = null
 		return
 
 	if target.battery_count < ShipTypes.SHIELD_MIN_BATTERIES:
-		system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
+		system_info_label.text = _t("shield_target_bat") % ShipTypes.SHIELD_MIN_BATTERIES
 		shield_select_source = null
 		return
 
 	if source.battery_count < ShipTypes.SHIELD_MIN_BATTERIES:
-		system_info_label.text = "Source needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
+		system_info_label.text = _t("shield_source_bat") % ShipTypes.SHIELD_MIN_BATTERIES
 		shield_select_source = null
 		return
 
 	var distance = source.get_distance_to(target)
 	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
-		system_info_label.text = "Systems too far apart"
+		system_info_label.text = _t("shield_too_far")
 		shield_select_source = null
 		return
 
 	if _count_shield_lines_for_system(source.system_id) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		system_info_label.text = "Source already has max shield lines"
+		system_info_label.text = _t("shield_source_max")
 		shield_select_source = null
 		return
 
 	if _count_shield_lines_for_system(target.system_id) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		system_info_label.text = "Target already has max shield lines"
+		system_info_label.text = _t("shield_target_max")
 		shield_select_source = null
 		return
 
 	# Check for duplicate line
 	if _shield_line_matches(source.system_id, target.system_id):
-		system_info_label.text = "Shield line already exists between these systems"
+		system_info_label.text = _t("shield_exists")
 		shield_select_source = null
 		return
 
 	# Check if either system is already activating
 	if source.production_mode == StarSystem.ProductionMode.SHIELD_ACTIVATE:
-		system_info_label.text = "Source is already activating a shield"
+		system_info_label.text = _t("shield_source_activating")
 		shield_select_source = null
 		return
 	if target.production_mode == StarSystem.ProductionMode.SHIELD_ACTIVATE:
-		system_info_label.text = "Target is already activating a shield"
+		system_info_label.text = _t("shield_target_activating")
 		shield_select_source = null
 		return
 
 	# Check structure limit
 	if not _can_add_shield_structure(source.system_id, target.system_id, current_player):
-		system_info_label.text = "Max %d independent shield structures reached" % ShipTypes.MAX_SHIELD_STRUCTURES
+		system_info_label.text = _t("shield_max_structures") % ShipTypes.MAX_SHIELD_STRUCTURES
 		shield_select_source = null
 		return
 
@@ -2004,7 +2046,7 @@ func _try_activate_shield(source: StarSystem, target: StarSystem) -> void:
 	})
 
 	shield_select_source = null
-	system_info_label.text = "Shield activation started between %s and %s" % [source.system_name, target.system_name]
+	system_info_label.text = _t("shield_started") % [source.system_name, target.system_name]
 	_show_owned_system_info(source)
 	queue_redraw()
 
@@ -2154,9 +2196,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _is_all_ai() and game_started and not game_ended:
 			ai_paused = !ai_paused
 			if ai_paused:
-				turn_label.text = "Turn: %d  PAUSED" % current_turn
+				turn_label.text = _t("turn_paused") % current_turn
 			else:
-				turn_label.text = "Turn: %d" % current_turn
+				turn_label.text = _t("turn_num") % current_turn
 			get_viewport().set_input_as_handled()
 			return
 
@@ -2167,7 +2209,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _is_valid_station_placement(mouse_pos):
 				_place_station(mouse_pos)
 			else:
-				system_info_label.text = "Invalid placement! Must be within range of own system/station, away from others."
+				system_info_label.text = _t("invalid_placement")
 			get_viewport().set_input_as_handled()
 			return
 
@@ -2209,7 +2251,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if f == 0 and b == 0:
 				f = 1
 			var turns := Fleet.calculate_travel_time(dist, f, b)
-			system_info_label.text = "Click to set intercept point — arrives in %d turns — Right-click or Escape to cancel" % turns
+			system_info_label.text = _t("intercept_hint") % turns
 		queue_redraw()
 
 	# Patrol mode: update preview line + status bar distance on mouse move
@@ -2223,7 +2265,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if f == 0 and b == 0:
 				f = 1  # fallback so calculate_travel_time doesn't divide by zero
 			var turns := Fleet.calculate_travel_time(dist, f, b)
-			system_info_label.text = "Click to set patrol waypoint — %d turns away — Right-click or Escape to cancel" % turns
+			system_info_label.text = _t("patrol_hint") % turns
 		queue_redraw()
 
 	# Patrol waypoint hover detection
@@ -2238,14 +2280,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				var ships := "%d F" % hit.fighter_count
 				if hit.bomber_count > 0:
 					ships += " + %d B" % hit.bomber_count
-				var mode := "continuous" if hit.cyclic else "finishing route"
-				var hint := " — double-click to order return" if hit.cyclic else ""
+				var mode := _t("patrol_mode_continuous") if hit.cyclic else _t("patrol_mode_finishing")
+				var hint := _t("patrol_cyclic_hint") if hit.cyclic else ""
 				var home_pos_h := _get_entity_world_pos(hit.source_system_id if hit.outbound else hit.target_system_id)
 				var turns_home_h := hit.get_turns_remaining(current_turn)
 				if hit.outbound and home_pos_h != Vector2.ZERO:
 					var dist_wp_home_h := hit.waypoint.distance_to(home_pos_h)
 					turns_home_h += Fleet.calculate_travel_time(dist_wp_home_h, hit.fighter_count, hit.bomber_count)
-				system_info_label.text = "Patrol [%s] — %s — %s — home in %d%s" % [ships, leg, mode, turns_home_h, hint]
+				system_info_label.text = _t("patrol_status") % [ships, leg, mode, turns_home_h, hint]
 			queue_redraw()
 
 	# Order arrow hover detection + blip tooltip
@@ -2281,7 +2323,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if new_hover != hovered_order_idx:
 				hovered_order_idx = new_hover
 				if hovered_order_idx < 0 and selected_order_idx < 0:
-					system_info_label.text = "ORDER MODE: Click an owned system/station as source..."
+					system_info_label.text = _t("order_mode")
 				queue_redraw()
 
 	# Patrol waypoint click / double-click detection
@@ -2293,9 +2335,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event.double_click:
 					if hit.cyclic:
 						hit.cyclic = false
-						system_info_label.text = "Patrol ordered to return home."
+						system_info_label.text = _t("patrol_return")
 					else:
-						system_info_label.text = "Patrol already returning home."
+						system_info_label.text = _t("patrol_returning")
 					queue_redraw()
 				else:
 					# Single click: select/deselect
@@ -2503,7 +2545,7 @@ func _on_touch_drag_delta(delta: Vector2) -> void:
 		var sys := patrol_source_system
 		var f := maxi(sys.fighter_count, 1)
 		var turns := Fleet.calculate_travel_time(dist, f, sys.bomber_count if f == sys.fighter_count else 0)
-		system_info_label.text = "Click to set patrol waypoint — %d turns — Right-click or Escape to cancel" % turns
+		system_info_label.text = _t("patrol_hint") % turns
 		queue_redraw()
 		return
 	if intercept_mode and intercept_source_system:
@@ -2511,7 +2553,7 @@ func _on_touch_drag_delta(delta: Vector2) -> void:
 		var dist := intercept_source_system.position.distance_to(intercept_point_preview)
 		var f := maxi(intercept_source_system.fighter_count, 1)
 		var turns := Fleet.calculate_travel_time(dist, f, 0)
-		system_info_label.text = "Click to set intercept point — arrives in %d turns — Right-click or Escape to cancel" % turns
+		system_info_label.text = _t("intercept_hint") % turns
 		queue_redraw()
 		return
 	if _single_finger_pan:
@@ -2657,7 +2699,7 @@ func _ensure_name_dialog() -> void:
 
 	# Title
 	var title := Label.new()
-	title.text = "Enter Player Name"
+	title.text = _t("enter_name")
 	title.add_theme_font_size_override("font_size", 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
@@ -2699,14 +2741,14 @@ func _ensure_name_dialog() -> void:
 	vbox.add_child(action_row)
 
 	var space_btn := Button.new()
-	space_btn.text = "SPACE"
+	space_btn.text = _t("space_key")
 	space_btn.custom_minimum_size = Vector2(180, 60)
 	space_btn.add_theme_font_size_override("font_size", 22)
 	action_row.add_child(space_btn)
 	space_btn.pressed.connect(func(): _name_overlay_text += " "; _name_overlay_label.text = _name_overlay_text + "|")
 
 	var ok_btn := Button.new()
-	ok_btn.text = "OK"
+	ok_btn.text = _t("ok_btn")
 	ok_btn.custom_minimum_size = Vector2(110, 60)
 	ok_btn.add_theme_font_size_override("font_size", 24)
 	action_row.add_child(ok_btn)
@@ -2717,7 +2759,7 @@ func _ensure_name_dialog() -> void:
 		_name_overlay.visible = false)
 
 	var cancel_btn := Button.new()
-	cancel_btn.text = "Cancel"
+	cancel_btn.text = _t("cancel")
 	cancel_btn.custom_minimum_size = Vector2(110, 60)
 	cancel_btn.add_theme_font_size_override("font_size", 24)
 	action_row.add_child(cancel_btn)
@@ -2761,7 +2803,7 @@ func _handle_touch_tap(screen_pos: Vector2) -> void:
 		if _is_valid_station_placement(world_pos):
 			_place_station(world_pos)
 		else:
-			system_info_label.text = "Invalid placement! Must be within range of own system/station, away from others."
+			system_info_label.text = _t("invalid_placement")
 		return
 	if patrol_mode:
 		patrol_waypoint_preview = world_pos
@@ -2880,9 +2922,9 @@ func _handle_touch_long_press(screen_pos: Vector2) -> void:
 		if patrol_hit != null:
 			if patrol_hit.cyclic:
 				patrol_hit.cyclic = false
-				system_info_label.text = "Patrol ordered to finish route."
+				system_info_label.text = _t("patrol_finish")
 			else:
-				system_info_label.text = "Patrol already finishing route."
+				system_info_label.text = _t("patrol_finishing")
 			queue_redraw()
 			return
 
@@ -3259,7 +3301,7 @@ func _on_send_max_confirmed() -> void:
 	)
 	for effect in crossings:
 		if effect["fighter_blocked"] and (effect["bomber_blocked"] or available_b == 0):
-			system_info_label.text = "Fleet blocked by enemy shield line!"
+			system_info_label.text = _t("fleet_blocked")
 			return
 
 	if total <= max_total:
@@ -3297,7 +3339,7 @@ func _on_send_all_confirmed() -> void:
 	var crossings = _get_shield_crossings(source_pos, target_pos, current_player, available_f, available_b)
 	for effect in crossings:
 		if effect["fighter_blocked"] and (effect["bomber_blocked"] or available_b == 0):
-			system_info_label.text = "Fleet blocked by enemy shield line!"
+			system_info_label.text = _t("fleet_blocked")
 			return
 
 	var distance: float = source_pos.distance_to(target_pos)
@@ -3391,7 +3433,7 @@ func _on_send_confirmed() -> void:
 			fully_blocked = true
 			break
 	if fully_blocked:
-		system_info_label.text = "Fleet blocked by enemy shield line!"
+		system_info_label.text = _t("fleet_blocked")
 		return
 
 	# Create fleet
@@ -3462,18 +3504,18 @@ func _on_end_turn_pressed() -> void:
 		if _mp_slow_mode and _mp_orders_submitted:
 			_network_backend.retract_turn()
 			_mp_orders_submitted = false
-			end_turn_button.text = "Submit Orders"
-			end_turn_button.tooltip_text = "Submit your orders for this turn (24-hour deadline starts on first submission)"
+			end_turn_button.text = _t("submit_orders")
+			end_turn_button.tooltip_text = _t("tt_submit_slow")
 			return
 		# Multiplayer: submit turn to server and wait
 		_network_backend.end_turn()
 		_mp_orders_submitted = true
 		if _mp_slow_mode:
-			end_turn_button.text = "Retract Orders"
+			end_turn_button.text = _t("retract_orders")
 			end_turn_button.disabled = false
 		else:
 			end_turn_button.disabled = true
-			end_turn_button.text = "Waiting..."
+			end_turn_button.text = _t("waiting")
 		return
 
 	_advance_to_next_player()
@@ -3935,7 +3977,7 @@ func _on_close_report_pressed() -> void:
 
 func _on_help_pressed() -> void:
 	var chapters: Dictionary = HelpTexts.CHAPTERS_DE if help_language == "de" else HelpTexts.CHAPTERS_EN
-	help_title_label.text = "Spielanleitung" if help_language == "de" else "Game Manual"
+	help_title_label.text = _t("help_title")
 	# Rebuild chapter buttons
 	for child in help_chapter_list.get_children():
 		child.queue_free()
@@ -3974,14 +4016,20 @@ func _on_close_help_pressed() -> void:
 
 func _on_language_de_pressed() -> void:
 	help_language = "de"
+	ui_language = "de"
+	UiStrings.lang = "de"
 	_update_language_buttons()
+	_refresh_ui_language()
 	if help_screen.visible:
 		_on_help_pressed()
 
 
 func _on_language_en_pressed() -> void:
 	help_language = "en"
+	ui_language = "en"
+	UiStrings.lang = "en"
 	_update_language_buttons()
+	_refresh_ui_language()
 	if help_screen.visible:
 		_on_help_pressed()
 
@@ -3989,8 +4037,20 @@ func _on_language_en_pressed() -> void:
 func _update_language_buttons() -> void:
 	var de_btn: Button = $HUD/SetupScreen/Scroll/VBox/LanguageBox/DeutschButton
 	var en_btn: Button = $HUD/SetupScreen/Scroll/VBox/LanguageBox/EnglishButton
-	_opt_btn(de_btn, help_language == "de")
-	_opt_btn(en_btn, help_language == "en")
+	_opt_btn(de_btn, ui_language == "de")
+	_opt_btn(en_btn, ui_language == "en")
+
+
+func _refresh_ui_language() -> void:
+	UiStrings.lang = ui_language
+	# Rebuild setup screen dropdowns with localized strings
+	_show_setup_screen()
+	# If help is open, refresh
+	if help_screen.visible:
+		_on_help_pressed()
+	# Update static top bar labels if game is running
+	if game_started and not setup_screen.visible:
+		_update_ui()
 
 
 ## Standing orders — Order mode toggle
@@ -4013,7 +4073,7 @@ func _on_orders_pressed() -> void:
 	order_pending_source_id = -1
 	selected_order_idx = -1
 	_set_button_highlighted(orders_button, true)
-	system_info_label.text = "ORDER MODE: Click an owned system/station as source..."
+	system_info_label.text = _t("order_mode")
 	queue_redraw()
 
 
@@ -4041,25 +4101,25 @@ func _exit_order_mode() -> void:
 ## Open the order config panel for creating or editing an order
 func _open_order_config(source_id: int, target_id: int, edit_idx: int = -1) -> void:
 	if source_id == target_id:
-		system_info_label.text = "Source and target must be different!"
+		system_info_label.text = _t("order_different")
 		return
 
 	# Check unique source constraint (skip if editing the same order)
 	if edit_idx < 0 and _source_has_order(source_id):
-		system_info_label.text = "This source already has an order! Edit the existing one."
+		system_info_label.text = _t("order_exists")
 		return
 
 	order_editing_idx = edit_idx
 	var src_name = _get_entity_display_name(source_id)
 	var tgt_name = _get_entity_display_name(target_id)
 
-	order_title_label.text = "Order: %s -> %s" % [src_name, tgt_name]
-	fighter_garrison_label.text = "Fighter Garrison:"
-	bomber_garrison_label.text = "Bomber Garrison:"
-	split_send_button.text = "Send Fighter/Bomber separately"
-	save_order_button.text = "Save"
-	delete_order_button.text = "Delete"
-	cancel_order_button.text = "Cancel"
+	order_title_label.text = _t("order_display") % [src_name, tgt_name]
+	fighter_garrison_label.text = _t("fighter_garrison")
+	bomber_garrison_label.text = _t("bomber_garrison")
+	split_send_button.text = _t("send_separate")
+	save_order_button.text = _t("save_action")
+	delete_order_button.text = _t("delete_btn")
+	cancel_order_button.text = _t("cancel")
 
 	if edit_idx >= 0 and standing_orders.has(current_player) and edit_idx < standing_orders[current_player].size():
 		var order = standing_orders[current_player][edit_idx]
@@ -4094,9 +4154,9 @@ func _update_order_info_label() -> void:
 	var fg = int(fighter_garrison_slider.value)
 	var bg = int(bomber_garrison_slider.value)
 	if fg == 0 and bg == 0:
-		order_info_label.text = "Sends: all ships each turn"
+		order_info_label.text = _t("sends_all")
 	else:
-		order_info_label.text = "Sends: all above %dF %dB each turn" % [fg, bg]
+		order_info_label.text = _t("sends_above") % [fg, bg]
 
 
 func _on_split_send_toggled() -> void:
@@ -4133,7 +4193,7 @@ func _on_save_order_pressed() -> void:
 	# Stay in order mode for easy chaining
 	order_mode_phase = 0
 	order_pending_source_id = -1
-	system_info_label.text = "ORDER MODE: Click an owned system/station as source..."
+	system_info_label.text = _t("order_mode")
 	queue_redraw()
 
 
@@ -4147,7 +4207,7 @@ func _on_delete_order_pressed() -> void:
 	_deselect_order_source()
 	order_mode_phase = 0
 	order_pending_source_id = -1
-	system_info_label.text = "ORDER MODE: Click an owned system/station as source..."
+	system_info_label.text = _t("order_mode")
 	queue_redraw()
 
 
@@ -4158,16 +4218,16 @@ func _on_cancel_order_pressed() -> void:
 	# Stay in order mode
 	order_mode_phase = 0
 	order_pending_source_id = -1
-	system_info_label.text = "ORDER MODE: Click an owned system/station as source..."
+	system_info_label.text = _t("order_mode")
 
 
 ## Create an instant order (double-click shortcut, garrison 0/0, split_send=true)
 func _create_instant_order(source_id: int, target_id: int) -> void:
 	if source_id == target_id:
-		system_info_label.text = "Source and target must be different!"
+		system_info_label.text = _t("order_different")
 		return
 	if _source_has_order(source_id):
-		system_info_label.text = "This source already has an order! Edit the existing one."
+		system_info_label.text = _t("order_exists")
 		return
 	if not standing_orders.has(current_player):
 		standing_orders[current_player] = []
@@ -4182,7 +4242,7 @@ func _create_instant_order(source_id: int, target_id: int) -> void:
 	# Stay in order mode, reset phase
 	order_mode_phase = 0
 	order_pending_source_id = -1
-	system_info_label.text = "ORDER MODE: Order created! Click next source..."
+	system_info_label.text = _t("order_created")
 	queue_redraw()
 
 
@@ -5037,7 +5097,7 @@ func _show_game_over(winner_id: int) -> void:
 	transition_screen.visible = false
 	game_over_blocker.visible = true
 	game_over_screen.visible = true
-	winner_label.text = "%s Wins!" % players[winner_id].player_name
+	winner_label.text = _t("wins") % players[winner_id].player_name
 	winner_label.add_theme_color_override("font_color", players[winner_id].color)
 
 
@@ -5833,7 +5893,7 @@ func _draw_standing_order_arrows() -> void:
 		if is_hov or is_sel:
 			var src_name = _get_entity_display_name(order["source_id"])
 			var tgt_name = _get_entity_display_name(order["target_id"])
-			system_info_label.text = "Order: %s -> %s | F-Garrison: %d, B-Garrison: %d" % [src_name, tgt_name, fg, bg]
+			system_info_label.text = _t("order_arrow_info") % [src_name, tgt_name, fg, bg]
 
 
 func _on_restart_pressed() -> void:
@@ -6096,7 +6156,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	$HUD/BottomBar.visible = true
 	transition_screen.visible = false
 	end_turn_button.disabled = false
-	end_turn_button.text = "End Turn"
+	end_turn_button.text = _t("end_turn")
 	_update_ui()
 	queue_redraw()
 
@@ -6283,8 +6343,8 @@ func _on_network_state_updated() -> void:
 	_mp_orders_submitted = false
 	_mp_deadline_unix = 0.0  # cleared until the server sends the new deadline via waiting_for_players
 	if _mp_slow_mode:
-		end_turn_button.text = "Submit Orders"
-		end_turn_button.tooltip_text = "Submit your orders for this turn (24-hour deadline starts on first submission)"
+		end_turn_button.text = _t("submit_orders")
+		end_turn_button.tooltip_text = _t("tt_submit_slow")
 		# Close any open panels — the turn resolved while the player was actively playing
 		send_panel.visible = false
 		action_panel.visible = false
@@ -6298,7 +6358,7 @@ func _on_network_state_updated() -> void:
 		order_mode = false
 		station_placement_mode = false
 	else:
-		end_turn_button.text = "End Turn"
+		end_turn_button.text = _t("end_turn")
 	transition_screen.visible = false
 	_waiting_missing_ids.clear()
 
@@ -6335,9 +6395,9 @@ func _on_network_waiting(ready: Array, missing: Array, slow_mode: bool, deadline
 		# FUT-28: update button label when server confirms retract or new turn starts
 		if _mp_slow_mode:
 			_mp_orders_submitted = false
-			end_turn_button.text = "Submit Orders"
+			end_turn_button.text = _t("submit_orders")
 			end_turn_button.disabled = false
-			end_turn_button.tooltip_text = "Submit your orders for this turn (24-hour deadline starts on first submission)"
+			end_turn_button.tooltip_text = _t("tt_submit_slow")
 			_mp_deadline_tick = 0.0  # force immediate countdown display
 			_update_slow_mode_deadline_label()
 		return
@@ -6367,9 +6427,9 @@ func _update_slow_mode_deadline_label() -> void:
 	secs_left = max(0, secs_left)
 	var hours := secs_left / 3600
 	var mins  := (secs_left % 3600) / 60
-	turn_label.text = "Turn: %d  |  %dh %02dm left" % [current_turn, hours, mins]
+	turn_label.text = _t("time_left") % [current_turn, hours, mins]
 	if _mp_orders_submitted:
-		end_turn_button.tooltip_text = "Retract your submission — deadline: %dh %02dm remaining" % [hours, mins]
+		end_turn_button.tooltip_text = _t("retract_deadline") % [hours, mins]
 
 
 ## Called when the server signals the game is over.
@@ -6405,7 +6465,7 @@ func _show_eliminated() -> void:
 	combat_report_screen.visible = false
 	game_over_blocker.visible = true
 	game_over_screen.visible = true
-	winner_label.text = "You have been eliminated!"
+	winner_label.text = _t("eliminated")
 	winner_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3, 1.0))
 
 
@@ -6449,7 +6509,7 @@ func _update_waiting_label() -> void:
 		return
 	var lines: Array[String] = []
 	if _waiting_missing_ids.is_empty() and _reconnect_countdowns.is_empty():
-		transition_label.text = "Processing turn…"
+		transition_label.text = _t("processing_turn")
 		return
 	if not _waiting_missing_ids.is_empty():
 		var names: Array[String] = []
@@ -6458,13 +6518,13 @@ func _update_waiting_label() -> void:
 				names.append(players[pid].player_name)
 			else:
 				names.append("Player %d" % (pid + 1))
-		lines.append("Waiting for:\n%s" % "\n".join(names))
+		lines.append(_t("waiting_for") % "\n".join(names))
 	for pid in _reconnect_countdowns:
 		var secs: int = int(ceil(_reconnect_countdowns[pid]))
 		var pname: String = "Player %d" % (pid + 1)
 		if pid < players.size():
 			pname = players[pid].player_name
-		lines.append("%s: reconnect window %ds" % [pname, secs])
+		lines.append(_t("reconnect_window") % [pname, secs])
 	transition_label.text = "\n\n".join(lines)
 
 
@@ -6630,7 +6690,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	$HUD/TopBar.visible = true
 	$HUD/BottomBar.visible = true
 	end_turn_button.disabled = false
-	end_turn_button.text = "End Turn"
+	end_turn_button.text = _t("end_turn")
 	transition_screen.visible = false
 
 	# Resume at the saved player's turn
@@ -6683,7 +6743,7 @@ func _create_save_load_ui() -> void:
 	margin.add_child(box)
 
 	_save_load_title = Label.new()
-	_save_load_title.text = "Save Game"
+	_save_load_title.text = _t("save_game_title")
 	_save_load_title.add_theme_font_size_override("font_size", 28)
 	_save_load_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_save_load_title)
@@ -6698,7 +6758,7 @@ func _create_save_load_ui() -> void:
 		_save_slot_buttons.append(btn)
 
 	var cancel_btn = Button.new()
-	cancel_btn.text = "Cancel"
+	cancel_btn.text = _t("cancel")
 	cancel_btn.add_theme_font_size_override("font_size", 20)
 	cancel_btn.pressed.connect(_on_save_load_cancel)
 	box.add_child(cancel_btn)
@@ -6707,11 +6767,11 @@ func _create_save_load_ui() -> void:
 ## Show the save/load panel in the given mode ("save" or "load").
 func _show_save_load_panel(mode: String) -> void:
 	_save_load_mode = mode
-	_save_load_title.text = "Save Game" if mode == "save" else "Load Game"
+	_save_load_title.text = _t("save_game_title") if mode == "save" else _t("load_game_title")
 	for i in range(SAVE_SLOTS.size()):
 		var info = _get_slot_info(SAVE_SLOTS[i])
 		if info.is_empty():
-			_save_slot_buttons[i].text = SAVE_SLOT_NAMES[i] + "   [empty]"
+			_save_slot_buttons[i].text = SAVE_SLOT_NAMES[i] + "   " + _t("slot_empty")
 			_save_slot_buttons[i].disabled = (mode == "load")
 		else:
 			_save_slot_buttons[i].text = SAVE_SLOT_NAMES[i] + "   " + info
@@ -6773,11 +6833,11 @@ func _on_quit_requested() -> void:
 	_quit_abort_mode = false
 	if _network_backend != null:
 		_quit_save_btn.visible = false
-		_quit_nosave_btn.text = "Leave & quit"
+		_quit_nosave_btn.text = _t("leave_quit")
 	else:
 		_quit_save_btn.visible = true
-		_quit_save_btn.text = "Save & Quit"
-		_quit_nosave_btn.text = "Quit without saving"
+		_quit_save_btn.text = _t("save_quit")
+		_quit_nosave_btn.text = _t("quit_nosave")
 	_quit_confirm_panel.visible = true
 
 
@@ -6791,11 +6851,11 @@ func _on_abort_game_pressed() -> void:
 	_quit_abort_mode = true
 	if _network_backend != null:
 		_quit_save_btn.visible = false
-		_quit_nosave_btn.text = "Leave & go to menu"
+		_quit_nosave_btn.text = _t("leave_menu")
 	else:
 		_quit_save_btn.visible = true
-		_quit_save_btn.text = "Save & go to menu"
-		_quit_nosave_btn.text = "Abort without saving"
+		_quit_save_btn.text = _t("save_menu")
+		_quit_nosave_btn.text = _t("abort_nosave")
 	_quit_confirm_panel.visible = true
 
 
@@ -6871,25 +6931,25 @@ func _create_quit_confirm_ui() -> void:
 	margin.add_child(box)
 
 	var title = Label.new()
-	title.text = "Quit game?"
+	title.text = _t("quit_game_title")
 	title.add_theme_font_size_override("font_size", 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
 	_quit_save_btn = Button.new()
-	_quit_save_btn.text = "Save & Quit"
+	_quit_save_btn.text = _t("save_quit")
 	_quit_save_btn.add_theme_font_size_override("font_size", 22)
 	_quit_save_btn.pressed.connect(_on_quit_save_pressed)
 	box.add_child(_quit_save_btn)
 
 	_quit_nosave_btn = Button.new()
-	_quit_nosave_btn.text = "Quit without saving"
+	_quit_nosave_btn.text = _t("quit_nosave")
 	_quit_nosave_btn.add_theme_font_size_override("font_size", 22)
 	_quit_nosave_btn.pressed.connect(_on_quit_nosave_pressed)
 	box.add_child(_quit_nosave_btn)
 
 	var cancel_btn = Button.new()
-	cancel_btn.text = "Cancel"
+	cancel_btn.text = _t("cancel")
 	cancel_btn.add_theme_font_size_override("font_size", 22)
 	cancel_btn.pressed.connect(_on_quit_cancel_pressed)
 	box.add_child(cancel_btn)

@@ -98,7 +98,7 @@ const INTERCEPT_RADIUS:          float = 25.0
 # Save / Load system
 const SAVE_VERSION: int = 2          # Increment when save format changes incompatibly
 const MIN_SUPPORTED_SAVE_VERSION: int = 1  # Saves older than this cannot be migrated
-const GAME_VERSION: String = "0.9.1"  # Major.Feature.Bugfix — shown in start screen and save files
+const GAME_VERSION: String = "0.9.2"  # Major.Feature.Bugfix — shown in start screen and save files
 
 
 ## Get the travel speed for a fleet based on composition
