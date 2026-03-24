@@ -319,8 +319,8 @@ var ai_delay_timer: Timer = null
 const AI_TURN_DELAY: float = 0.3
 
 # Help screen
-var help_language: String = "de"
-var ui_language: String = "de"
+var help_language: String = "en"
+var ui_language: String = "en"
 var _help_selected_chapter: String = ""
 
 
@@ -362,6 +362,7 @@ func _ready() -> void:
 	_setup_ui_connections()
 	_create_save_load_ui()
 	_create_quit_confirm_ui()
+	_load_language_pref()
 	_show_setup_screen()
 	if _touch_mode:
 		_apply_touch_ui_scaling()
@@ -4014,10 +4015,26 @@ func _on_close_help_pressed() -> void:
 	help_screen.visible = false
 
 
+func _save_language_pref() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("ui", "language", ui_language)
+	cfg.save("user://settings.cfg")
+
+
+func _load_language_pref() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://settings.cfg") == OK:
+		var lang: String = cfg.get_value("ui", "language", "en")
+		help_language = lang
+		ui_language = lang
+		UiStrings.lang = lang
+
+
 func _on_language_de_pressed() -> void:
 	help_language = "de"
 	ui_language = "de"
 	UiStrings.lang = "de"
+	_save_language_pref()
 	_update_language_buttons()
 	_refresh_ui_language()
 	if help_screen.visible:
@@ -4028,6 +4045,7 @@ func _on_language_en_pressed() -> void:
 	help_language = "en"
 	ui_language = "en"
 	UiStrings.lang = "en"
+	_save_language_pref()
 	_update_language_buttons()
 	_refresh_ui_language()
 	if help_screen.visible:

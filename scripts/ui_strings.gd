@@ -1,7 +1,7 @@
 class_name UiStrings
 extends RefCounted
 
-static var lang: String = "de"
+static var lang: String = "en"
 
 static func t(key: String) -> String:
 	var d: Dictionary = DE if lang == "de" else EN
