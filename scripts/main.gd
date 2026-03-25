@@ -271,9 +271,10 @@ var _blip_draw_happened: bool = true  # True until first apply; reset after each
 
 # Save / Load system (FUT-01)
 const SAVE_SLOTS: Array[String] = ["autosave", "slot_1", "slot_2", "slot_3", "slot_4", "slot_5"]
-const SAVE_SLOT_NAMES: Array[String] = ["Autospeichern", "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5"]
+const SAVE_SLOT_NAMES: Array[String] = ["autosave", "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5"]
 var _save_load_panel: Panel = null
 var _save_load_title: Label = null
+var _save_load_cancel_btn: Button = null
 var _save_slot_buttons: Array[Button] = []
 var _save_load_mode: String = ""  # "save" or "load"
 var _quit_pending: bool = false   # true when save panel was opened from quit dialog
@@ -281,6 +282,8 @@ var _quit_abort_mode: bool = false # true = abort to setup, false = quit applica
 var _quit_confirm_panel: Panel = null
 var _quit_save_btn: Button = null
 var _quit_nosave_btn: Button = null
+var _quit_cancel_btn: Button = null
+var _quit_title_lbl: Label = null
 var order_mode: bool = false           # Order creation mode active
 var order_mode_phase: int = 0          # 0=select source, 1=select target
 
@@ -364,6 +367,7 @@ func _ready() -> void:
 	_create_quit_confirm_ui()
 	_load_language_pref()
 	_show_setup_screen()
+	_refresh_ingame_texts()
 	if _touch_mode:
 		_apply_touch_ui_scaling()
 		# Re-fit after two frames so layout engine has processed scaled min-sizes
@@ -589,6 +593,7 @@ func _show_setup_screen() -> void:
 
 func _refresh_setup_texts() -> void:
 	var opts := $HUD/SetupScreen/Scroll/VBox/GameOptions
+	opts.get_node("GameOptionsLabel").text = _t("mp_game_options")
 	opts.get_node("GalaxyRow/GalaxyLbl").text = _t("galaxy_label")
 	galaxy_s_btn.text = _t("small")
 	galaxy_s_btn.tooltip_text = _t("tt_small")
@@ -621,6 +626,107 @@ func _refresh_setup_texts() -> void:
 	multiplayer_button.tooltip_text = _t("tt_multiplayer")
 	load_game_button.text = _t("load_game_btn")
 	load_game_button.tooltip_text = _t("tt_load_game")
+	$HUD/SetupScreen/Scroll/VBox/PlayerCountLabel.text = _t("player_count_label")
+
+
+func _refresh_ingame_texts() -> void:
+	# TopBar
+	orders_button.text = _t("orders_btn")
+	orders_button.tooltip_text = _t("tt_orders")
+	save_button.text = _t("save_btn")
+	save_button.tooltip_text = _t("tt_save")
+	build_station_btn.tooltip_text = _t("tt_build_station")
+	end_turn_button.text = _t("end_turn")
+	end_turn_button.tooltip_text = _t("tt_end_turn")
+	help_button.tooltip_text = _t("tt_help")
+	quit_game_button.tooltip_text = _t("tt_abort_game")
+	# SendPanel
+	$HUD/SendPanel/VBox/TitleLabel.text = _t("send_fleet_title")
+	$HUD/SendPanel/VBox/FighterLabel.text = _t("fighters_label")
+	$HUD/SendPanel/VBox/BomberLabel.text = _t("bombers_label")
+	send_button.text = _t("send_btn")
+	send_button.tooltip_text = _t("tt_send")
+	send_max_button.text = _t("send_max")
+	send_max_button.tooltip_text = _t("tt_send_max")
+	send_all_button.text = _t("send_all")
+	send_all_button.tooltip_text = _t("tt_send_all")
+	cancel_button.text = _t("cancel")
+	cancel_button.tooltip_text = _t("tt_cancel")
+	# ActionPanel
+	$HUD/ActionPanel/VBox/TitleLabel.text = _t("prod_mode")
+	patrol_btn.text = _t("patrol_btn")
+	patrol_btn.tooltip_text = _t("tt_patrol")
+	cancel_patrol_btn.text = _t("order_return")
+	cancel_patrol_btn.tooltip_text = _t("tt_order_return")
+	intercept_btn.text = _t("intercept_btn")
+	intercept_btn.tooltip_text = _t("tt_intercept")
+	action_close_btn.text = _t("close")
+	action_close_btn.tooltip_text = _t("tt_close")
+	# PatrolPanel
+	$HUD/PatrolPanel/VBox/TitleLabel.text = _t("send_patrol_title")
+	$HUD/PatrolPanel/VBox/PatrolFighterLabel.text = _t("fighters_label")
+	$HUD/PatrolPanel/VBox/PatrolBomberLabel.text = _t("bombers_label")
+	$HUD/PatrolPanel/VBox/PatrolBomberInfoLabel.text = _t("bomber_info")
+	$HUD/PatrolPanel/VBox/PatrolCyclicCheck.text = _t("continuous_patrol")
+	patrol_confirm_btn.text = _t("confirm")
+	patrol_confirm_btn.tooltip_text = _t("tt_confirm_patrol")
+	patrol_cancel_btn.text = _t("cancel")
+	patrol_cancel_btn.tooltip_text = _t("tt_cancel_patrol")
+	# InterceptPanel
+	$HUD/InterceptPanel/VBox/TitleLabel.text = _t("intercept_title")
+	$HUD/InterceptPanel/VBox/InterceptFighterLabel.text = _t("fighters_label")
+	$HUD/InterceptPanel/VBox/InterceptBomberLabel.text = _t("bombers_label")
+	intercept_confirm_btn.text = _t("confirm")
+	intercept_confirm_btn.tooltip_text = _t("tt_confirm_intercept")
+	intercept_cancel_btn.text = _t("cancel")
+	intercept_cancel_btn.tooltip_text = _t("tt_cancel_intercept")
+	# StationActionPanel
+	station_close_btn.text = _t("close")
+	station_close_btn.tooltip_text = _t("tt_close")
+	station_battery_btn.tooltip_text = _t("tt_station_battery")
+	station_shield_btn.tooltip_text = _t("tt_station_shield")
+	# GameOverScreen
+	$HUD/GameOverScreen/VBox/GameOverLabel.text = _t("game_over")
+	restart_button.text = _t("play_again")
+	restart_button.tooltip_text = _t("tt_play_again")
+	quit_button.text = _t("quit")
+	quit_button.tooltip_text = _t("tt_quit")
+	# HelpScreen
+	close_help_button.text = _t("close")
+	close_help_button.tooltip_text = _t("tt_close_help")
+	# OrderConfigPanel
+	fighter_garrison_label.text = _t("fighter_garrison")
+	bomber_garrison_label.text = _t("bomber_garrison")
+	split_send_button.tooltip_text = _t("tt_send_separate")
+	save_order_button.text = _t("save_btn")
+	save_order_button.tooltip_text = _t("tt_save_order")
+	delete_order_button.text = _t("delete_btn")
+	delete_order_button.tooltip_text = _t("tt_delete_order")
+	cancel_order_button.text = _t("cancel")
+	cancel_order_button.tooltip_text = _t("tt_cancel_order")
+	# TransitionScreen
+	continue_button.text = _t("continue_btn")
+	transition_quit_btn.tooltip_text = _t("tt_abort_game")
+	# ActionPanel — production button tooltips
+	produce_fighters_btn.tooltip_text = _t("tt_prod_fighters")
+	produce_bombers_btn.tooltip_text = _t("tt_prod_bombers")
+	upgrade_btn.tooltip_text = _t("tt_upgrade")
+	build_battery_btn.tooltip_text = _t("tt_battery")
+	activate_shield_btn.tooltip_text = _t("tt_shield")
+	# CombatReportScreen
+	close_report_button.text = _t("close")
+	# Quit confirm dialog (dynamically created)
+	if _quit_title_lbl:
+		_quit_title_lbl.text = _t("quit_game_title")
+	if _quit_cancel_btn:
+		_quit_cancel_btn.text = _t("cancel")
+	if _quit_save_btn:
+		_quit_save_btn.text = _t("save_quit")
+	if _quit_nosave_btn:
+		_quit_nosave_btn.text = _t("quit_nosave")
+	# Save/Load panel (dynamically created)
+	if _save_load_cancel_btn:
+		_save_load_cancel_btn.text = _t("cancel")
 
 
 func _on_player_count_changed(_index: int) -> void:
@@ -1803,11 +1909,11 @@ func _show_system_info(system: StarSystem) -> void:
 		if system.owner_id < 0:
 			if system.is_rebel:
 				var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
-				select_info = "%s - Rebel (+%d/turn, -%d/turn)" % [system.system_name, eff_rate, ShipTypes.REBELLION_PRODUCTION_DECAY]
+				select_info = _t("sys_rebel") % [system.system_name, eff_rate, ShipTypes.REBELLION_PRODUCTION_DECAY]
 			else:
-				select_info = "%s - Neutral (potential: +%d/turn)" % [system.system_name, system.production_rate]
+				select_info = _t("sys_neutral") % [system.system_name, system.production_rate]
 		else:
-			select_info = "%s - %s (+%d/turn)" % [system.system_name, players[system.owner_id].player_name, system.production_rate]
+			select_info = _t("sys_owned") % [system.system_name, players[system.owner_id].player_name, system.production_rate]
 		var memory = system_memory[current_player].get(system.system_id, {})
 		select_info += _format_intel_text(memory, system)
 		system_info_label.text = select_info
@@ -1835,11 +1941,11 @@ func _format_intel_text(memory: Dictionary, system: StarSystem) -> String:
 
 
 func _show_owned_system_info(system: StarSystem) -> void:
-	var info = "%s - F:%d B:%d (+%d/turn)" % [
+	var info = _t("sys_ships") % [
 		system.system_name, system.fighter_count, system.bomber_count, system.production_rate
 	]
 	if system.battery_count > 0:
-		info += " [%d batteries]" % system.battery_count
+		info += _t("sys_batteries_bracket") % system.battery_count
 	info += "\n%s" % system.get_production_mode_string()
 	system_info_label.text = info
 
@@ -2277,7 +2383,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			hovered_patrol_fleet = hit
 			if hit != null:
 				var home_id := hit.source_system_id if hit.outbound else hit.target_system_id
-				var leg := "outbound" if hit.outbound else "returning home"
+				var leg := _t("patrol_outbound") if hit.outbound else _t("patrol_inbound")
 				var ships := "%d F" % hit.fighter_count
 				if hit.bomber_count > 0:
 					ships += " + %d B" % hit.bomber_count
@@ -2303,11 +2409,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					continue  # Own-fleet blips are not drawn, so no tooltip either
 				if mouse_pos.distance_to(entry["pos"]) <= ShipTypes.FLEET_BLIP_RADIUS + 8.0:
 					match entry.get("size_hint", ""):
-						"klein":  blip_text = "Small squadron detected"
-						"mittel": blip_text = "Medium fleet detected"
-						"groß":   blip_text = "Large fleet detected"
-						"massiv": blip_text = "Massive fleet detected"
-						_:        blip_text = "Unknown fleet detected"
+						"klein":  blip_text = _t("blip_small")
+						"mittel": blip_text = _t("blip_medium")
+						"groß":   blip_text = _t("blip_large")
+						"massiv": blip_text = _t("blip_massive")
+						_:        blip_text = _t("blip_unknown")
 					break
 			if blip_text != "":
 				system_info_label.text = blip_text
@@ -3041,13 +3147,13 @@ func _on_system_hover_started(system: StarSystem) -> void:
 	elif system.owner_id < 0:
 		if system.is_rebel:
 			var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
-			info_text = "%s - Rebel (+%d/turn, -%d/turn | reconquer costs -2 prod)" % [
+			info_text = _t("sys_rebel_detail") % [
 				system.system_name, eff_rate, ShipTypes.REBELLION_PRODUCTION_DECAY
 			]
 		else:
-			info_text = "%s - Neutral (potential: +%d/turn)" % [system.system_name, system.production_rate]
+			info_text = _t("sys_neutral") % [system.system_name, system.production_rate]
 	else:
-		info_text = "%s - %s (+%d/turn)" % [
+		info_text = _t("sys_owned") % [
 			system.system_name, players[system.owner_id].player_name, system.production_rate
 		]
 
@@ -3061,9 +3167,9 @@ func _on_system_hover_started(system: StarSystem) -> void:
 		var fighter_time = Fleet.calculate_travel_time(distance, 1, 0)
 		var bomber_time = Fleet.calculate_travel_time(distance, 1, 1)
 		if fighter_time != bomber_time:
-			info_text += " [F:%d B:%d turns]" % [fighter_time, bomber_time]
+			info_text += _t("travel_time_two") % [fighter_time, bomber_time]
 		else:
-			info_text += " [%d turns]" % fighter_time
+			info_text += _t("travel_time_one") % fighter_time
 
 	system_info_label.text = info_text
 
@@ -3219,12 +3325,12 @@ func _update_send_count_label() -> void:
 	var travel_time = Fleet.calculate_travel_time(distance, fighters, bombers)
 	var morale = Fleet.calculate_fighter_morale(travel_time)
 
-	var text = "Send %d fighters" % fighters
+	var text = _t("send_count") % fighters
 	if morale < 1.0 and fighters > 0:
-		text += " (%d%% morale)" % int(morale * 100)
+		text += _t("send_morale") % int(morale * 100)
 	if bombers > 0:
-		text += ", %d bombers" % bombers
-	text += " (arrives in %d turns)" % max(1, travel_time)
+		text += _t("send_bombers") % bombers
+	text += _t("arrives_in") % max(1, travel_time)
 
 	# Shield crossing preview
 	var crossings = _get_shield_crossings(
@@ -3247,9 +3353,9 @@ func _update_send_count_label() -> void:
 				total_b_loss += effect["bomber_losses"]
 
 		if any_f_blocked and (any_b_blocked or bombers == 0):
-			text += "\nSHIELD: BLOCKED"
+			text += "\n" + _t("shield_send_label") + ": " + _t("shield_all_blocked")
 		elif any_f_blocked:
-			text += "\nSHIELD: Fighters BLOCKED"
+			text += "\n" + _t("shield_send_label") + ": " + _t("shield_f_blocked")
 			if total_b_loss > 0:
 				text += ", -%d B" % total_b_loss
 		else:
@@ -3259,9 +3365,9 @@ func _update_send_count_label() -> void:
 			if total_b_loss > 0:
 				loss_parts.append("-%d B" % total_b_loss)
 			if any_b_blocked:
-				loss_parts.append("B BLOCKED")
+				loss_parts.append(_t("shield_b_blocked"))
 			if loss_parts.size() > 0:
-				text += "\nSHIELD: " + ", ".join(loss_parts)
+				text += "\n" + _t("shield_send_label") + ": " + ", ".join(loss_parts)
 
 	send_count_label.text = text
 
@@ -3744,66 +3850,64 @@ func _show_combat_report() -> void:
 	var report_text = ""
 
 	if report_data.get("is_no_contact", false):
-		report_text += "INTERCEPT FLEET LOST\n"
+		report_text += _t("cr_intercept_lost") + "\n"
 		report_text += "%s  •  %s\n\n" % [
 			report_data["attacker_name"],
 			_format_fb(report_data["attacker_fighters"], report_data["attacker_bombers"])
 		]
-		report_text += "No enemy fleet in intercept radius.\nAll ships lost."
+		report_text += _t("cr_no_contact")
 
 	elif report_data.get("is_station_loss", false):
 		# Station loss report (SS-39): fleet arrived at destroyed station
-		report_text += "FLEET LOST\n"
+		report_text += _t("cr_fleet_lost") + "\n"
 		report_text += "%s  •  %s\n\n" % [
 			report_data["fleet_owner_name"],
 			_format_fb(report_data["lost_fighters"], report_data["lost_bombers"])
 		]
-		report_text += "Target station destroyed.\nAll ships lost."
+		report_text += _t("cr_station_destroyed")
 
 	elif report_data.get("is_rebellion", false):
 		# Rebellion-specific format
-		report_text += "REBELLION!\n"
-		report_text += "Rebels: %s\n\n" % _format_fb(report_data["attacker_fighters"], 0)
+		report_text += _t("cr_rebellion") + "\n"
+		report_text += _t("cr_rebels") % _format_fb(report_data["attacker_fighters"], 0) + "\n\n"
 
-		report_text += "GARRISON\n"
+		report_text += _t("cr_garrison") + "\n"
 		report_text += "%s  •  %s\n\n" % [
 			report_data["defender_name"],
 			_format_fb(report_data["defender_fighters"], report_data["defender_bombers"])
 		]
 
-		report_text += "LOSSES\n"
-		report_text += "Rebels: %s\n" % _format_fb(
-			report_data["attacker_fighter_losses"], 0
-		)
-		report_text += "Garrison: %s\n\n" % _format_fb(
+		report_text += _t("cr_losses") + "\n"
+		report_text += _t("cr_rebels") % _format_fb(report_data["attacker_fighter_losses"], 0) + "\n"
+		report_text += _t("cr_garrison_line") % _format_fb(
 			report_data["defender_fighter_losses"],
 			report_data["defender_bomber_losses"]
-		)
+		) + "\n\n"
 
-		report_text += "OUTCOME\n"
+		report_text += _t("cr_outcome") + "\n"
 		if report_data["winner_name"] == "Rebels":
-			report_text += "Rebels seize control with %s" % _format_fb(
+			report_text += _t("cr_rebels_seize") % _format_fb(
 				report_data["remaining_fighters"], 0
 			)
 		else:
-			report_text += "%s holds with %s" % [
+			report_text += _t("cr_holds") % [
 				report_data["winner_name"],
 				_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
 			]
 	else:
 		# Standard combat report format
-		report_text += "DEFENDER\n"
+		report_text += _t("cr_defender") + "\n"
 		report_text += "%s  •  %s\n\n" % [
 			report_data["defender_name"],
 			_format_fb(report_data["defender_fighters"], report_data["defender_bombers"])
 		]
-		report_text += "ATTACKER\n"
+		report_text += _t("cr_attacker") + "\n"
 		var attacker_morale = report_data.get("attacker_fighter_morale", 1.0)
 		var att_f = report_data["attacker_fighters"]
 		var att_b = report_data["attacker_bombers"]
 		if attacker_morale < 1.0 and att_f > 0:
 			var parts: Array[String] = []
-			parts.append("%d F (%d%% morale)" % [att_f, int(attacker_morale * 100)])
+			parts.append(_t("cr_morale_fighter") % [att_f, int(attacker_morale * 100)])
 			if att_b > 0:
 				parts.append("%d B" % att_b)
 			report_text += "%s  •  %s\n\n" % [report_data["attacker_name"], " / ".join(parts)]
@@ -3816,36 +3920,33 @@ func _show_combat_report() -> void:
 		var bat_f_kills = report_data.get("battery_fighter_kills", 0)
 		var bat_b_kills = report_data.get("battery_bomber_kills", 0)
 		if bat_f_kills > 0 or bat_b_kills > 0:
-			report_text += "BATTERIES\n"
-			report_text += "Destroyed %s\n\n" % _format_fb(bat_f_kills, bat_b_kills)
+			report_text += _t("cr_batteries") + "\n"
+			report_text += _t("cr_batteries_destroyed") % _format_fb(bat_f_kills, bat_b_kills) + "\n\n"
 
-		report_text += "LOSSES\n"
-		report_text += "Attacker: %s\n" % _format_fb(
+		report_text += _t("cr_losses") + "\n"
+		report_text += _t("cr_attacker_line") % _format_fb(
 			report_data["attacker_fighter_losses"],
 			report_data["attacker_bomber_losses"]
-		)
-		report_text += "Defender: %s\n\n" % _format_fb(
+		) + "\n"
+		report_text += _t("cr_defender_line") % _format_fb(
 			report_data["defender_fighter_losses"],
 			report_data["defender_bomber_losses"]
-		)
+		) + "\n\n"
 
 		if report_data.get("battery_losses", 0) > 0:
-			report_text += "BOMBER STRIKE\n"
-			report_text += "%d %s destroyed\n\n" % [
-				report_data["battery_losses"],
-				"battery" if report_data["battery_losses"] == 1 else "batteries"
-			]
+			report_text += _t("cr_bomber_strike") + "\n"
+			report_text += _t("cr_battery_n_destroyed") % report_data["battery_losses"] + "\n\n"
 
 		if report_data["production_damage"] > 0:
-			report_text += "BOMBER DAMAGE\n"
-			report_text += "Production reduced by %d\n\n" % report_data["production_damage"]
+			report_text += _t("cr_bomber_damage") + "\n"
+			report_text += _t("cr_prod_reduced") % report_data["production_damage"] + "\n\n"
 
 		if report_data.get("conquest_production_loss", 0) > 0 and report_data["system_id"] >= 0:
-			report_text += "CONQUEST\n"
-			report_text += "Production reduced by %d\n\n" % report_data["conquest_production_loss"]
+			report_text += _t("cr_conquest") + "\n"
+			report_text += _t("cr_prod_reduced") % report_data["conquest_production_loss"] + "\n\n"
 
-		report_text += "OUTCOME\n"
-		report_text += "%s wins with %s" % [
+		report_text += _t("cr_outcome") + "\n"
+		report_text += _t("cr_wins") % [
 			report_data["winner_name"],
 			_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
 		]
@@ -3854,8 +3955,8 @@ func _show_combat_report() -> void:
 		var surv_f = report_data.get("survivors_lost_fighters", 0)
 		var surv_b = report_data.get("survivors_lost_bombers", 0)
 		if surv_f > 0 or surv_b > 0:
-			report_text += "\n\nSURVIVORS LOST\n"
-			report_text += "%s lost with station" % _format_fb(surv_f, surv_b)
+			report_text += "\n\n" + _t("cr_survivors_lost") + "\n"
+			report_text += _t("cr_lost_with_station") % _format_fb(surv_f, surv_b)
 
 	report_label.text = report_text
 
@@ -4063,6 +4164,7 @@ func _refresh_ui_language() -> void:
 	UiStrings.lang = ui_language
 	# Rebuild setup screen dropdowns with localized strings
 	_show_setup_screen()
+	_refresh_ingame_texts()
 	# If help is open, refresh
 	if help_screen.visible:
 		_on_help_pressed()
@@ -6535,11 +6637,11 @@ func _update_waiting_label() -> void:
 			if pid < players.size():
 				names.append(players[pid].player_name)
 			else:
-				names.append("Player %d" % (pid + 1))
+				names.append(_t("player_default_name") % (pid + 1))
 		lines.append(_t("waiting_for") % "\n".join(names))
 	for pid in _reconnect_countdowns:
 		var secs: int = int(ceil(_reconnect_countdowns[pid]))
-		var pname: String = "Player %d" % (pid + 1)
+		var pname: String = _t("player_default_name") % (pid + 1)
 		if pid < players.size():
 			pname = players[pid].player_name
 		lines.append(_t("reconnect_window") % [pname, secs])
@@ -6729,8 +6831,8 @@ func _get_slot_info(slot_name: String) -> String:
 	var turn = int(envelope.get("state", {}).get("turn", 0))
 	var ts = int(envelope.get("timestamp", 0))
 	var dt = Time.get_datetime_dict_from_unix_time(ts)
-	return "Turn %d  %04d-%02d-%02d %02d:%02d" % [
-		turn, dt["year"], dt["month"], dt["day"], dt["hour"], dt["minute"]]
+	return "%s  %04d-%02d-%02d %02d:%02d" % [
+		_t("slot_turn") % turn, dt["year"], dt["month"], dt["day"], dt["hour"], dt["minute"]]
 
 
 ## Build the save/load overlay panel and slot buttons (called once from _ready).
@@ -6769,17 +6871,17 @@ func _create_save_load_ui() -> void:
 	_save_slot_buttons.clear()
 	for i in range(SAVE_SLOTS.size()):
 		var btn = Button.new()
-		btn.text = SAVE_SLOT_NAMES[i]
+		btn.text = _t(SAVE_SLOT_NAMES[i]) if i == 0 else SAVE_SLOT_NAMES[i]
 		btn.add_theme_font_size_override("font_size", 20)
 		btn.pressed.connect(_on_save_slot_pressed.bind(i))
 		box.add_child(btn)
 		_save_slot_buttons.append(btn)
 
-	var cancel_btn = Button.new()
-	cancel_btn.text = _t("cancel")
-	cancel_btn.add_theme_font_size_override("font_size", 20)
-	cancel_btn.pressed.connect(_on_save_load_cancel)
-	box.add_child(cancel_btn)
+	_save_load_cancel_btn = Button.new()
+	_save_load_cancel_btn.text = _t("cancel")
+	_save_load_cancel_btn.add_theme_font_size_override("font_size", 20)
+	_save_load_cancel_btn.pressed.connect(_on_save_load_cancel)
+	box.add_child(_save_load_cancel_btn)
 
 
 ## Show the save/load panel in the given mode ("save" or "load").
@@ -6788,11 +6890,12 @@ func _show_save_load_panel(mode: String) -> void:
 	_save_load_title.text = _t("save_game_title") if mode == "save" else _t("load_game_title")
 	for i in range(SAVE_SLOTS.size()):
 		var info = _get_slot_info(SAVE_SLOTS[i])
+		var slot_name: String = _t(SAVE_SLOT_NAMES[i]) if i == 0 else SAVE_SLOT_NAMES[i]
 		if info.is_empty():
-			_save_slot_buttons[i].text = SAVE_SLOT_NAMES[i] + "   " + _t("slot_empty")
+			_save_slot_buttons[i].text = slot_name + "   " + _t("slot_empty")
 			_save_slot_buttons[i].disabled = (mode == "load")
 		else:
-			_save_slot_buttons[i].text = SAVE_SLOT_NAMES[i] + "   " + info
+			_save_slot_buttons[i].text = slot_name + "   " + info
 			_save_slot_buttons[i].disabled = false
 		# Auto-Save slot (index 0) cannot be written manually
 		if mode == "save" and i == 0:
@@ -6948,11 +7051,11 @@ func _create_quit_confirm_ui() -> void:
 	box.add_theme_constant_override("separation", 14)
 	margin.add_child(box)
 
-	var title = Label.new()
-	title.text = _t("quit_game_title")
-	title.add_theme_font_size_override("font_size", 28)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	_quit_title_lbl = Label.new()
+	_quit_title_lbl.text = _t("quit_game_title")
+	_quit_title_lbl.add_theme_font_size_override("font_size", 28)
+	_quit_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_quit_title_lbl)
 
 	_quit_save_btn = Button.new()
 	_quit_save_btn.text = _t("save_quit")
@@ -6966,8 +7069,8 @@ func _create_quit_confirm_ui() -> void:
 	_quit_nosave_btn.pressed.connect(_on_quit_nosave_pressed)
 	box.add_child(_quit_nosave_btn)
 
-	var cancel_btn = Button.new()
-	cancel_btn.text = _t("cancel")
-	cancel_btn.add_theme_font_size_override("font_size", 22)
-	cancel_btn.pressed.connect(_on_quit_cancel_pressed)
-	box.add_child(cancel_btn)
+	_quit_cancel_btn = Button.new()
+	_quit_cancel_btn.text = _t("cancel")
+	_quit_cancel_btn.add_theme_font_size_override("font_size", 22)
+	_quit_cancel_btn.pressed.connect(_on_quit_cancel_pressed)
+	box.add_child(_quit_cancel_btn)

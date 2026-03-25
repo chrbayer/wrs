@@ -156,7 +156,7 @@ static func place_station(main: Node, pos: Vector2) -> void:
 	create_station_area(main, main.stations.size() - 1)
 
 	main.station_placement_mode = false
-	main.system_info_label.text = "%s build site placed! Send fleets to deliver material." % station["name"]
+	main.system_info_label.text = main._t("station_build_started") % station["name"]
 	main.queue_redraw()
 
 
@@ -244,9 +244,9 @@ static func on_station_hover_started(main: Node, station_id: int) -> void:
 		var fighter_time = Fleet.calculate_travel_time(distance, 1, 0)
 		var bomber_time = Fleet.calculate_travel_time(distance, 1, 1)
 		if fighter_time != bomber_time:
-			info += " [F:%d B:%d turns]" % [fighter_time, bomber_time]
+			info += main._t("travel_time_two") % [fighter_time, bomber_time]
 		else:
-			info += " [%d turns]" % fighter_time
+			info += main._t("travel_time_one") % fighter_time
 
 	main.system_info_label.text = info
 
@@ -268,11 +268,11 @@ static func get_station_info_text(main: Node, station: Dictionary) -> String:
 	var text = ""
 	if station["owner_id"] == main.current_player:
 		if not station["operative"]:
-			text = "%s (Building %d/%d)" % [sname, station["build_progress"], ShipTypes.STATION_BUILD_ROUNDS]
-			text += "  Material: %d/%d FÄ" % [station["material"], ShipTypes.STATION_BUILD_PER_ROUND]
+			text = "%s %s" % [sname, main._t("station_building_progress") % [station["build_progress"], ShipTypes.STATION_BUILD_ROUNDS]]
+			text += main._t("station_material_suffix") % [station["material"], ShipTypes.STATION_BUILD_PER_ROUND]
 			var sig_range = get_station_signature_range(main, station)
 			if sig_range > 0:
-				text += "  Sig: %dpx" % int(sig_range)
+				text += main._t("station_sig_range") % int(sig_range)
 		else:
 			text = sname
 			var ship_parts: Array[String] = []
@@ -283,21 +283,19 @@ static func get_station_info_text(main: Node, station: Dictionary) -> String:
 			if ship_parts.size() > 0:
 				text += "  " + " / ".join(ship_parts)
 			if station["battery_count"] > 0:
-				var bat_label = "battery" if station["battery_count"] == 1 else "batteries"
+				var bat_label = main._t("station_battery_singular") if station["battery_count"] == 1 else main._t("station_battery_plural")
 				text += "  [%d %s]" % [station["battery_count"], bat_label]
 			var sig_range = get_station_signature_range(main, station)
 			if sig_range > 0:
-				text += "  Sig: %dpx" % int(sig_range)
+				text += main._t("station_sig_range") % int(sig_range)
 			if station["building_battery"]:
 				var target_rounds = station["battery_count"] + 1
-				text += "\nBuilding Battery (%d/%d)  Material: %d/%d FÄ" % [
-					station["battery_build_progress"], target_rounds,
-					station["battery_material"], ShipTypes.STATION_BATTERY_PER_ROUND
-				]
+				text += "\n" + main._t("prod_battery_status") % [station["battery_build_progress"], target_rounds]
+				text += main._t("station_material_suffix") % [station["battery_material"], ShipTypes.STATION_BATTERY_PER_ROUND]
 			elif station.get("shield_activating", false):
-				text += "\nActivating Shield"
+				text += "\n" + main._t("station_activating_shield_line")
 	else:
-		var owner_name = "Unknown"
+		var owner_name = main._t("station_unknown_owner")
 		if station["owner_id"] >= 0:
 			owner_name = main.players[int(station["owner_id"])].player_name
 		text = "%s - %s" % [sname, owner_name]
@@ -317,7 +315,7 @@ static func on_station_clicked(main: Node, station_idx: int) -> void:
 	if main.order_mode:
 		if main.order_mode_phase == 0:
 			if station["owner_id"] != main.current_player:
-				main.system_info_label.text = "Only owned stations can be selected as source!"
+				main.system_info_label.text = main._t("only_owned")
 				return
 			main.order_pending_source_id = station["id"] + main.STATION_ID_OFFSET
 			# Mark source station as selected
@@ -326,7 +324,7 @@ static func on_station_clicked(main: Node, station_idx: int) -> void:
 				main.selected_system = null
 			main.selected_station_idx = station_idx
 			main.order_mode_phase = 1
-			main.system_info_label.text = "Click target system/station (double-click = instant order, ESC to cancel)"
+			main.system_info_label.text = main._t("click_target")
 			return
 		elif main.order_mode_phase == 1:
 			main._open_order_config(main.order_pending_source_id, station["id"] + main.STATION_ID_OFFSET)
@@ -412,13 +410,13 @@ static func on_station_double_clicked(main: Node, station_idx: int) -> void:
 static func show_station_action_panel(main: Node, station_idx: int) -> void:
 	var station = main.stations[station_idx]
 
-	main.station_title_label.text = station.get("name", "Station")
+	main.station_title_label.text = station.get("name", main._t("station_title"))
 
 	var _station_building = station["building_battery"]
 	var _station_batt_max = station["battery_count"] >= ShipTypes.STATION_MAX_BATTERIES
 	main.station_battery_btn.disabled = _station_batt_max
 	main.station_battery_btn.modulate = main.BTN_ACTIVE if _station_building else (main.BTN_DIM if _station_batt_max else main.BTN_AVAILABLE)
-	main.station_battery_btn.text = "Build Battery (%d/%d)" % [station["battery_count"], ShipTypes.STATION_MAX_BATTERIES]
+	main.station_battery_btn.text = main._t("build_battery_station") % [station["battery_count"], ShipTypes.STATION_MAX_BATTERIES]
 
 	var _station_activating = station.get("shield_activating", false)
 	var _station_shield_unavailable = not station["operative"] \
@@ -426,7 +424,7 @@ static func show_station_action_panel(main: Node, station_idx: int) -> void:
 		or count_shield_lines_for_station(main, station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM
 	main.station_shield_btn.disabled = _station_shield_unavailable
 	main.station_shield_btn.modulate = main.BTN_ACTIVE if _station_activating else (main.BTN_DIM if _station_shield_unavailable else main.BTN_AVAILABLE)
-	main.station_shield_btn.text = "Activate Shield (%d/%d)" % [
+	main.station_shield_btn.text = main._t("activate_shield") % [
 		count_shield_lines_for_station(main, station_idx), ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
 
 	# Position panel
@@ -471,7 +469,7 @@ static func on_station_shield_pressed(main: Node) -> void:
 		return
 	main._station_shield_source_idx = main.selected_station_idx
 	main.station_action_panel.visible = false
-	main.system_info_label.text = "Select partner system or station for shield line (ESC to cancel)"
+	main.system_info_label.text = main._t("select_shield_partner")
 
 
 static func on_station_close_pressed(main: Node) -> void:
@@ -490,8 +488,7 @@ static func on_build_station_pressed(main: Node) -> void:
 		main.queue_redraw()
 		return
 	if count_player_stations(main, main.current_player) >= ShipTypes.MAX_STATIONS_PER_PLAYER:
-		main.system_info_label.text = "Maximum stations reached (%d/%d)" % [
-			count_player_stations(main, main.current_player), ShipTypes.MAX_STATIONS_PER_PLAYER]
+		main.system_info_label.text = main._t("station_max") % [count_player_stations(main, main.current_player), ShipTypes.MAX_STATIONS_PER_PLAYER]
 		return
 	main.station_placement_mode = true
 	main._set_button_highlighted(main.build_station_btn, true)
@@ -503,7 +500,7 @@ static func on_build_station_pressed(main: Node) -> void:
 	main.send_panel.visible = false
 	main.action_panel.visible = false
 	main.station_action_panel.visible = false
-	main.system_info_label.text = "Click to place station (ESC to cancel)"
+	main.system_info_label.text = main._t("station_place_hint")
 	main.queue_redraw()
 
 
@@ -526,41 +523,41 @@ static func try_activate_shield_mixed_system_to_station(main: Node, source: Star
 	var station_id = station["id"] + main.STATION_ID_OFFSET
 
 	if source.owner_id != main.current_player:
-		main.system_info_label.text = "Source must be owned by you"
+		main.system_info_label.text = main._t("shield_source_own")
 		return
 	if station["owner_id"] != main.current_player:
-		main.system_info_label.text = "Target must be owned by you"
+		main.system_info_label.text = main._t("shield_target_own")
 		return
 	if not station["operative"]:
-		main.system_info_label.text = "Target station must be operative"
+		main.system_info_label.text = main._t("station_target_operative")
 		return
 	if source.battery_count < ShipTypes.SHIELD_MIN_BATTERIES:
-		main.system_info_label.text = "Source needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
+		main.system_info_label.text = main._t("shield_source_bat") % ShipTypes.SHIELD_MIN_BATTERIES
 		return
 	if station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		main.system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
+		main.system_info_label.text = main._t("shield_target_bat") % ShipTypes.SHIELD_MIN_BATTERIES
 		return
 	var distance = source.position.distance_to(station["position"])
 	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
-		main.system_info_label.text = "Too far apart"
+		main.system_info_label.text = main._t("shield_too_far")
 		return
 	if main._count_shield_lines_for_system(source.system_id) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		main.system_info_label.text = "Source already has max shield lines"
+		main.system_info_label.text = main._t("shield_source_max")
 		return
 	if count_shield_lines_for_station(main, target_station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		main.system_info_label.text = "Target already has max shield lines"
+		main.system_info_label.text = main._t("shield_target_max")
 		return
 	if main._shield_line_matches(source.system_id, station_id):
-		main.system_info_label.text = "Shield line already exists"
+		main.system_info_label.text = main._t("shield_exists")
 		return
 	if source.production_mode == StarSystem.ProductionMode.SHIELD_ACTIVATE:
-		main.system_info_label.text = "Source is already activating a shield"
+		main.system_info_label.text = main._t("shield_source_activating")
 		return
 	if station.get("shield_activating", false):
-		main.system_info_label.text = "Target is already activating a shield"
+		main.system_info_label.text = main._t("shield_target_activating")
 		return
 	if not main._can_add_shield_structure(source.system_id, station_id, main.current_player):
-		main.system_info_label.text = "Max %d independent shield structures reached" % ShipTypes.MAX_SHIELD_STRUCTURES
+		main.system_info_label.text = main._t("shield_max_structures") % ShipTypes.MAX_SHIELD_STRUCTURES
 		return
 
 	# Activate
@@ -575,7 +572,7 @@ static func try_activate_shield_mixed_system_to_station(main: Node, source: Star
 		"owner_id": main.current_player,
 		"progress": 0
 	})
-	main.system_info_label.text = "Shield activation started between %s and %s" % [source.system_name, station.get("name", "Station")]
+	main.system_info_label.text = main._t("shield_started") % [source.system_name, station.get("name", main._t("station_title"))]
 	main.queue_redraw()
 
 
@@ -585,41 +582,41 @@ static func try_activate_shield_mixed_station_to_system(main: Node, source_stati
 	var station_id = station["id"] + main.STATION_ID_OFFSET
 
 	if station["owner_id"] != main.current_player:
-		main.system_info_label.text = "Source must be owned by you"
+		main.system_info_label.text = main._t("shield_source_own")
 		return
 	if target.owner_id != main.current_player:
-		main.system_info_label.text = "Target must be owned by you"
+		main.system_info_label.text = main._t("shield_target_own")
 		return
 	if not station["operative"]:
-		main.system_info_label.text = "Source station must be operative"
+		main.system_info_label.text = main._t("station_source_operative")
 		return
 	if station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		main.system_info_label.text = "Source needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
+		main.system_info_label.text = main._t("shield_source_bat") % ShipTypes.SHIELD_MIN_BATTERIES
 		return
 	if target.battery_count < ShipTypes.SHIELD_MIN_BATTERIES:
-		main.system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
+		main.system_info_label.text = main._t("shield_target_bat") % ShipTypes.SHIELD_MIN_BATTERIES
 		return
 	var distance = station["position"].distance_to(target.position)
 	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
-		main.system_info_label.text = "Too far apart"
+		main.system_info_label.text = main._t("shield_too_far")
 		return
 	if count_shield_lines_for_station(main, source_station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		main.system_info_label.text = "Source already has max shield lines"
+		main.system_info_label.text = main._t("shield_source_max")
 		return
 	if main._count_shield_lines_for_system(target.system_id) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		main.system_info_label.text = "Target already has max shield lines"
+		main.system_info_label.text = main._t("shield_target_max")
 		return
 	if main._shield_line_matches(station_id, target.system_id):
-		main.system_info_label.text = "Shield line already exists"
+		main.system_info_label.text = main._t("shield_exists")
 		return
 	if station.get("shield_activating", false):
-		main.system_info_label.text = "Source is already activating a shield"
+		main.system_info_label.text = main._t("shield_source_activating")
 		return
 	if target.production_mode == StarSystem.ProductionMode.SHIELD_ACTIVATE:
-		main.system_info_label.text = "Target is already activating a shield"
+		main.system_info_label.text = main._t("shield_target_activating")
 		return
 	if not main._can_add_shield_structure(station_id, target.system_id, main.current_player):
-		main.system_info_label.text = "Max %d independent shield structures reached" % ShipTypes.MAX_SHIELD_STRUCTURES
+		main.system_info_label.text = main._t("shield_max_structures") % ShipTypes.MAX_SHIELD_STRUCTURES
 		return
 
 	# Activate
@@ -634,14 +631,14 @@ static func try_activate_shield_mixed_station_to_system(main: Node, source_stati
 		"owner_id": main.current_player,
 		"progress": 0
 	})
-	main.system_info_label.text = "Shield activation started between %s and %s" % [station.get("name", "Station"), target.system_name]
+	main.system_info_label.text = main._t("shield_started") % [station.get("name", main._t("station_title")), target.system_name]
 	main.queue_redraw()
 
 
 ## Activate shield: station source -> station target
 static func try_activate_shield_mixed_station_to_station(main: Node, source_station_idx: int, target_station_idx: int) -> void:
 	if source_station_idx == target_station_idx:
-		main.system_info_label.text = "Cannot create shield line to same station"
+		main.system_info_label.text = main._t("shield_same_station")
 		return
 	var src = main.stations[source_station_idx]
 	var tgt = main.stations[target_station_idx]
@@ -649,41 +646,41 @@ static func try_activate_shield_mixed_station_to_station(main: Node, source_stat
 	var tgt_id = tgt["id"] + main.STATION_ID_OFFSET
 
 	if src["owner_id"] != main.current_player:
-		main.system_info_label.text = "Source must be owned by you"
+		main.system_info_label.text = main._t("shield_source_own")
 		return
 	if tgt["owner_id"] != main.current_player:
-		main.system_info_label.text = "Target must be owned by you"
+		main.system_info_label.text = main._t("shield_target_own")
 		return
 	if not src["operative"] or not tgt["operative"]:
-		main.system_info_label.text = "Both stations must be operative"
+		main.system_info_label.text = main._t("station_both_operative")
 		return
 	if src["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		main.system_info_label.text = "Source needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
+		main.system_info_label.text = main._t("shield_source_bat") % ShipTypes.SHIELD_MIN_BATTERIES
 		return
 	if tgt["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES:
-		main.system_info_label.text = "Target needs at least %d batteries" % ShipTypes.SHIELD_MIN_BATTERIES
+		main.system_info_label.text = main._t("shield_target_bat") % ShipTypes.SHIELD_MIN_BATTERIES
 		return
 	var distance = src["position"].distance_to(tgt["position"])
 	if distance > UniverseGenerator.MAX_SYSTEM_DISTANCE:
-		main.system_info_label.text = "Too far apart"
+		main.system_info_label.text = main._t("shield_too_far")
 		return
 	if count_shield_lines_for_station(main, source_station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		main.system_info_label.text = "Source already has max shield lines"
+		main.system_info_label.text = main._t("shield_source_max")
 		return
 	if count_shield_lines_for_station(main, target_station_idx) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
-		main.system_info_label.text = "Target already has max shield lines"
+		main.system_info_label.text = main._t("shield_target_max")
 		return
 	if main._shield_line_matches(src_id, tgt_id):
-		main.system_info_label.text = "Shield line already exists"
+		main.system_info_label.text = main._t("shield_exists")
 		return
 	if src.get("shield_activating", false):
-		main.system_info_label.text = "Source is already activating a shield"
+		main.system_info_label.text = main._t("shield_source_activating")
 		return
 	if tgt.get("shield_activating", false):
-		main.system_info_label.text = "Target is already activating a shield"
+		main.system_info_label.text = main._t("shield_target_activating")
 		return
 	if not main._can_add_shield_structure(src_id, tgt_id, main.current_player):
-		main.system_info_label.text = "Max %d independent shield structures reached" % ShipTypes.MAX_SHIELD_STRUCTURES
+		main.system_info_label.text = main._t("shield_max_structures") % ShipTypes.MAX_SHIELD_STRUCTURES
 		return
 
 	# Activate
@@ -698,7 +695,7 @@ static func try_activate_shield_mixed_station_to_station(main: Node, source_stat
 		"owner_id": main.current_player,
 		"progress": 0
 	})
-	main.system_info_label.text = "Shield activation started between %s and %s" % [src.get("name", "Station"), tgt.get("name", "Station")]
+	main.system_info_label.text = main._t("shield_started") % [src.get("name", main._t("station_title")), tgt.get("name", main._t("station_title"))]
 	main.queue_redraw()
 
 

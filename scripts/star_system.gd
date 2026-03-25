@@ -384,21 +384,21 @@ func set_production_mode(mode: ProductionMode) -> void:
 func get_production_mode_string() -> String:
 	match production_mode:
 		ProductionMode.FIGHTERS:
-			return "Producing Fighters (+%d/turn)" % production_rate
+			return UiStrings.t("prod_fighters_status") % production_rate
 		ProductionMode.BOMBERS:
 			var total_turns = int(1.0 / ShipTypes.BOMBER_PRODUCTION_MULTIPLIER)
 			var done_turns = int(bomber_production_progress * total_turns)
-			return "Producing Bombers (%d/%d)" % [done_turns, total_turns]
+			return UiStrings.t("prod_bombers_status") % [done_turns, total_turns]
 		ProductionMode.UPGRADE:
 			var total_turns = production_rate
 			var done_turns = int(upgrade_progress * total_turns)
-			return "Upgrading (%d/%d)" % [done_turns, total_turns]
+			return UiStrings.t("prod_upgrade_status") % [done_turns, total_turns]
 		ProductionMode.BATTERY_BUILD:
 			var total_turns = battery_count + 1
 			var done_turns = int(battery_build_progress * total_turns)
-			return "Building Battery (%d/%d)" % [done_turns, total_turns]
+			return UiStrings.t("prod_battery_status") % [done_turns, total_turns]
 		ProductionMode.SHIELD_ACTIVATE:
-			return "Activating Shield (%d/%d)" % [shield_activate_progress, ShipTypes.SHIELD_ACTIVATE_TIME]
+			return UiStrings.t("prod_shield_status") % [shield_activate_progress, ShipTypes.SHIELD_ACTIVATE_TIME]
 	return "Unknown"
 
 

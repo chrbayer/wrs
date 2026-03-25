@@ -51,7 +51,7 @@ func _init(player_id: int, name: String = "", p_is_ai: bool = false, p_ai_tactic
 	elif is_ai:
 		player_name = "AI %d (%s)" % [player_id + 1, TACTIC_NAMES[ai_tactic]]
 	else:
-		player_name = "Player %d" % (player_id + 1)
+		player_name = UiStrings.t("player_default_name") % (player_id + 1)
 	if player_id >= 0 and player_id < PLAYER_COLORS.size():
 		color = PLAYER_COLORS[player_id]
 	else:

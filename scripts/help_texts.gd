@@ -45,7 +45,9 @@ Eroberte Systeme verlieren 1 Produktionsstufe.
 
 Neutrale Systeme: Fahre mit der Maus über ein neutrales System (oder tippe es an), um seine potenzielle Produktionskapazität zu sehen.""",
 
-	"Schiffstypen": """Fighter (Jäger):
+	"Schiffstypen": """Abkürzungen: F = Fighter (Jäger), B = Bomber
+
+Fighter (Jäger):
 • Schnell (150 Pixel/Runde)
 • Standard-Angriff und Verteidigung
 • Moral sinkt nach 2 Runden Reisezeit (-0.2/Runde, min 0.5x)
@@ -263,7 +265,9 @@ Conquered systems lose 1 production level.
 
 Neutral systems: hover over (or tap) a neutral system to see its potential production capacity.""",
 
-	"Ship Types": """Fighter:
+	"Ship Types": """Abbreviations: F = Fighter, B = Bomber
+
+Fighter:
 - Fast (150 pixels/turn)
 - Standard attack and defense
 - Morale drops after 2 turns of travel (-0.2/turn, min 0.5x)

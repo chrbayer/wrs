@@ -469,6 +469,7 @@
 | UI-35 | Standing orders are shown as arrows on the map (only visible in order mode) with hover info, click to select (glow effect), and double-click to edit | ✅ Done |
 | UI-36 | Fleet arrow and standing order arrow labels shall be positioned beside the arrow, not on it. The horizontal text anchor is adjusted based on the arrow angle: labels to the right of the arrow are left-aligned; labels to the left are right-aligned; labels above/below (nearly horizontal arrows) are centered | ✅ Done |
 | UI-37 | Button colour scheme (all interactive buttons): active/selected = cyan `Color(0,1,1)`; available/selectable = white `Color(1,1,1)`; not available = dimmed `Color(0.45,0.45,0.45)` + `disabled=true` | ✅ Done |
+| UI-38 | All user-visible text (buttons, labels, tooltips, status texts, combat reports, panel titles) shall be localized via `UiStrings.t(key)` / `_t(key)`. No hardcoded English or German strings may appear in the UI. New UI text must be added to both language dictionaries in `ui_strings.gd` before use. | ✅ Done |
 
 ---
 
@@ -815,7 +816,7 @@
 | FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds                    | ✅ Done |
 | FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | ✅ Done |
 | FUT-23 | Android port: touch controls, responsive UI scaling, APK export pipeline                           | ✅ Done (Phase 1–8) |
-| FUT-24 | Full German localization: all in-game UI strings, buttons, status texts, tooltips in German (currently English-only) | ❌ Not implemented |
+| FUT-24 | DE/EN localization: all in-game UI strings, buttons, status texts, tooltips switchable between German and English; language preference persisted across sessions | ✅ Done |
 | FUT-25 | Multiplayer extension: browse and join games that were explicitly marked public during creation, without knowing the game code | ✅ Done |
 | FUT-26 | User registration and login: persistent accounts with username/password, server-side identity       | ❌ Not implemented |
 | FUT-27 | In-game chat system: text chat between human players during multiplayer games                      | ❌ Not implemented |

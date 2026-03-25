@@ -37,19 +37,19 @@ static func show_patrol_selection_info(main: Node) -> void:
 	if main.selected_patrol_fleet == null:
 		return
 	var fleet: Fleet = main.selected_patrol_fleet
-	var leg: String = "outbound" if fleet.outbound else "returning home"
-	var ships: String = "%d fighters" % fleet.fighter_count
+	var leg: String = main._t("patrol_outbound") if fleet.outbound else main._t("patrol_inbound")
+	var ships: String = main._t("patrol_ships_fighters") % fleet.fighter_count
 	if fleet.bomber_count > 0:
-		ships += ", %d bombers" % fleet.bomber_count
+		ships += main._t("patrol_ships_bombers_sfx") % fleet.bomber_count
 	var turns: int = fleet.get_turns_remaining(main.current_turn)
-	var mode: String = "continuous" if fleet.cyclic else "finishing route"
-	var hint: String = "  (double-click to order return)" if fleet.cyclic else ""
+	var mode: String = main._t("patrol_mode_continuous") if fleet.cyclic else main._t("patrol_mode_finishing")
+	var hint: String = main._t("patrol_cyclic_hint") if fleet.cyclic else ""
 	var home_pos_s: Vector2 = main._get_entity_position(fleet.source_system_id if fleet.outbound else fleet.target_system_id)
 	var turns_home_s: int = turns
 	if fleet.outbound and home_pos_s != Vector2.ZERO:
 		var dist_wp_home_s: float = fleet.waypoint.distance_to(home_pos_s)
 		turns_home_s += Fleet.calculate_travel_time(dist_wp_home_s, fleet.fighter_count, fleet.bomber_count)
-	main.system_info_label.text = "Patrol selected [%s] — %s — %d turns remaining — %s — home in %d%s" % [ships, leg, turns, mode, turns_home_s, hint]
+	main.system_info_label.text = main._t("patrol_selection_status") % [ships, leg, turns, mode, turns_home_s, hint]
 
 
 ## Called when the "Patrol" button in the action panel is pressed.
@@ -61,7 +61,7 @@ static func on_patrol_pressed(main: Node) -> void:
 	main.patrol_mode = true
 	main.action_panel.visible = false
 	main.patrol_waypoint_preview = main.patrol_source_system.position
-	main.system_info_label.text = "Click to set patrol waypoint — Right-click or Escape to cancel"
+	main.system_info_label.text = main._t("patrol_hint_start")
 	main.queue_redraw()
 
 
@@ -132,17 +132,17 @@ static func update_patrol_count_label(main: Node) -> void:
 	var f := int(main.patrol_fighter_slider.value)
 	var b := int(main.patrol_bomber_slider.value)
 	if f + b == 0:
-		main.patrol_count_label.text = "No ships selected"
+		main.patrol_count_label.text = main._t("patrol_ships_none")
 	elif b > 0:
-		main.patrol_count_label.text = "%d fighters + %d bombers" % [f, b]
+		main.patrol_count_label.text = main._t("patrol_ships_two") % [f, b]
 	else:
-		main.patrol_count_label.text = "%d fighters" % f
+		main.patrol_count_label.text = main._t("patrol_ships_fighters") % f
 
 	# Distance label: turns from home to waypoint
 	if main.patrol_source_system:
 		var dist: float = main.patrol_source_system.position.distance_to(main.patrol_waypoint_preview)
 		var turns: int = Fleet.calculate_travel_time(dist, f, b)
-		main.patrol_dist_label.text = "Waypoint: %d turns away" % turns
+		main.patrol_dist_label.text = main._t("patrol_waypoint_dist") % turns
 	else:
 		main.patrol_dist_label.text = ""
 
@@ -211,7 +211,7 @@ static func on_intercept_pressed(main: Node) -> void:
 	main.intercept_mode = true
 	main.action_panel.visible = false
 	main.intercept_point_preview = main.intercept_source_system.position
-	main.system_info_label.text = "Click to set intercept point — Right-click or Escape to cancel"
+	main.system_info_label.text = main._t("intercept_hint_start")
 	main.queue_redraw()
 
 
@@ -261,15 +261,15 @@ static func update_intercept_count_label(main: Node) -> void:
 	var f := int(main.intercept_fighter_slider.value)
 	var b := int(main.intercept_bomber_slider.value)
 	if f + b == 0:
-		main.intercept_count_label.text = "No ships selected"
+		main.intercept_count_label.text = main._t("patrol_ships_none")
 	elif b > 0:
-		main.intercept_count_label.text = "%d fighters + %d bombers" % [f, b]
+		main.intercept_count_label.text = main._t("patrol_ships_two") % [f, b]
 	else:
-		main.intercept_count_label.text = "%d fighters" % f
+		main.intercept_count_label.text = main._t("patrol_ships_fighters") % f
 	if main.intercept_source_system:
 		var dist: float = main.intercept_source_system.position.distance_to(main.intercept_point_preview)
 		var turns: int = Fleet.calculate_travel_time(dist, f if f > 0 else 1, b)
-		main.intercept_dist_label.text = "Intercept point: %d turns away (turn %d)" % [turns, main.current_turn + turns]
+		main.intercept_dist_label.text = main._t("intercept_point_dist") % [turns, main.current_turn + turns]
 	else:
 		main.intercept_dist_label.text = ""
 
