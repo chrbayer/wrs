@@ -98,13 +98,23 @@ tooltip_text = "End your turn and let other players / AI take their turns"
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="HelpButton" type="Button" parent="HUD/TopBar"]
+[node name="RightButtons" type="HBoxContainer" parent="HUD/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ChatButton" type="Button" parent="HUD/TopBar/RightButtons"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "C"
+tooltip_text = "Toggle chat panel"
+
+[node name="HelpButton" type="Button" parent="HUD/TopBar/RightButtons"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "?"
 tooltip_text = "Show game instructions (Game Manual)"
 
-[node name="QuitGameButton" type="Button" parent="HUD/TopBar"]
+[node name="QuitGameButton" type="Button" parent="HUD/TopBar/RightButtons"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
@@ -951,6 +961,84 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Cancel"
 tooltip_text = "Cancel without saving"
+
+[node name="ChatPanel" type="Panel" parent="HUD"]
+visible = false
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_right = 0.0
+offset_top = 65.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/ChatPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = -12.0
+theme_override_constants/separation = 8
+
+[node name="TitleRow" type="HBoxContainer" parent="HUD/ChatPanel/VBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="HUD/ChatPanel/VBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "Chat"
+
+[node name="CloseChatButton" type="Button" parent="HUD/ChatPanel/VBox/TitleRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "X"
+
+[node name="RecipientRow" type="HBoxContainer" parent="HUD/ChatPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RecipientLabel" type="Label" parent="HUD/ChatPanel/VBox/RecipientRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "To:"
+
+[node name="RecipientOption" type="OptionButton" parent="HUD/ChatPanel/VBox/RecipientRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+
+[node name="MessageScroll" type="ScrollContainer" parent="HUD/ChatPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="MessageList" type="VBoxContainer" parent="HUD/ChatPanel/VBox/MessageScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="InputRow" type="HBoxContainer" parent="HUD/ChatPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="MessageInput" type="LineEdit" parent="HUD/ChatPanel/VBox/InputRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+placeholder_text = "Type a message..."
+max_length = 300
+
+[node name="CharCountLabel" type="Label" parent="HUD/ChatPanel/VBox/InputRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "0/300"
+
+[node name="SendMsgButton" type="Button" parent="HUD/ChatPanel/VBox/InputRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Send"
 
 [node name="TransitionLayer" type="CanvasLayer" parent="."]
 layer = 10

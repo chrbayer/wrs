@@ -170,8 +170,8 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var help_chapter_list: VBoxContainer = $HUD/HelpScreen/VBox/ContentHBox/ChapterScroll/ChapterList
 @onready var help_text_label: Label = $HUD/HelpScreen/VBox/ContentHBox/ContentScroll/HelpTextLabel
 @onready var close_help_button: Button = $HUD/HelpScreen/VBox/CloseHelpButton
-@onready var help_button: Button = $HUD/TopBar/HelpButton
-@onready var quit_game_button: Button = $HUD/TopBar/QuitGameButton
+@onready var help_button: Button = $HUD/TopBar/RightButtons/HelpButton
+@onready var quit_game_button: Button = $HUD/TopBar/RightButtons/QuitGameButton
 @onready var transition_quit_btn: Button = $TransitionLayer/TransitionScreen/QuitGameButton
 
 # Order config panel
@@ -188,10 +188,28 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var cancel_order_button: Button = $HUD/OrderConfigPanel/VBox/ButtonContainer/CancelOrderButton
 @onready var orders_button: Button = $HUD/TopBar/OrdersButton
 
+# Chat panel (FUT-27 Phase 1)
+@onready var chat_button: Button = $HUD/TopBar/RightButtons/ChatButton
+@onready var chat_panel: Panel = $HUD/ChatPanel
+@onready var chat_title_label: Label = $HUD/ChatPanel/VBox/TitleRow/TitleLabel
+@onready var close_chat_button: Button = $HUD/ChatPanel/VBox/TitleRow/CloseChatButton
+@onready var chat_recipient_label: Label = $HUD/ChatPanel/VBox/RecipientRow/RecipientLabel
+@onready var chat_recipient_option: OptionButton = $HUD/ChatPanel/VBox/RecipientRow/RecipientOption
+@onready var chat_message_scroll: ScrollContainer = $HUD/ChatPanel/VBox/MessageScroll
+@onready var chat_message_list: VBoxContainer = $HUD/ChatPanel/VBox/MessageScroll/MessageList
+@onready var chat_input: LineEdit = $HUD/ChatPanel/VBox/InputRow/MessageInput
+@onready var chat_char_count_label: Label = $HUD/ChatPanel/VBox/InputRow/CharCountLabel
+@onready var chat_send_btn: Button = $HUD/ChatPanel/VBox/InputRow/SendMsgButton
+
 # Send fleet state
 var send_source_system: StarSystem = null
 var send_target_system: StarSystem = null
 var show_fleet_arrow: bool = false
+
+# Chat state (FUT-27)
+var _chat_messages: Array[Dictionary] = []
+var _chat_has_unread: bool = false
+const CHAT_MAX_LENGTH: int = 300
 
 # Arrow drawing constants
 const ARROW_WIDTH: float = 3.0
@@ -543,6 +561,14 @@ func _setup_ui_connections() -> void:
 	bomber_garrison_slider.value_changed.connect(_on_order_slider_changed)
 	split_send_button.pressed.connect(_on_split_send_toggled)
 
+	# Chat connections (FUT-27)
+	chat_button.pressed.connect(_toggle_chat_panel)
+	close_chat_button.pressed.connect(_toggle_chat_panel)
+	chat_send_btn.pressed.connect(_send_chat_message)
+	chat_input.text_submitted.connect(func(_s: String): _send_chat_message())
+	chat_input.text_changed.connect(_on_chat_input_changed)
+	chat_recipient_option.item_selected.connect(func(_i: int): _refresh_chat_display())
+
 	# Create AI delay timer
 	ai_delay_timer = Timer.new()
 	ai_delay_timer.one_shot = true
@@ -727,6 +753,13 @@ func _refresh_ingame_texts() -> void:
 	# Save/Load panel (dynamically created)
 	if _save_load_cancel_btn:
 		_save_load_cancel_btn.text = _t("cancel")
+	# ChatPanel (FUT-27)
+	chat_button.text = _t("chat_btn")
+	chat_button.tooltip_text = _t("tt_chat")
+	chat_title_label.text = _t("chat_title")
+	chat_recipient_label.text = _t("chat_to")
+	chat_send_btn.text = _t("chat_send_btn")
+	chat_input.placeholder_text = _t("chat_placeholder")
 
 
 func _on_player_count_changed(_index: int) -> void:
@@ -903,6 +936,8 @@ func _start_game(player_configs: Array = []) -> void:
 	shield_line_memory.clear()
 	_fleet_blip_memory.clear()
 	_mp_blip_memory.clear()
+	_chat_messages.clear()
+	_chat_has_unread = false
 
 	# Clear stations
 	for station in stations:
@@ -1597,6 +1632,7 @@ func _show_player_transition() -> void:
 	patrol_panel.visible = false
 	station_action_panel.visible = false
 	order_config_panel.visible = false
+	chat_panel.visible = false
 	shield_select_source = null
 	station_placement_mode = false
 	selected_station_idx = -1
@@ -1662,6 +1698,7 @@ func _show_player_transition() -> void:
 
 func _on_continue_pressed() -> void:
 	transition_screen.visible = false
+	_unseal_messages_for(current_player)
 	_update_fog_of_war()
 	_execute_standing_orders(current_player)
 	_update_ui()
@@ -1730,6 +1767,12 @@ func _update_ui() -> void:
 		fleet_info_label.text = _t("no_fleets")
 
 	system_info_label.text = ""
+
+	# Chat button — only in hotseat with multiple human players
+	var multi_human := game_started and not server_mode and _count_human_players() > 1
+	chat_button.visible = multi_human
+	if not multi_human:
+		chat_panel.visible = false
 
 
 func _get_player_total_ships(player_id: int) -> int:
@@ -7094,3 +7137,116 @@ func _create_quit_confirm_ui() -> void:
 	_quit_cancel_btn.add_theme_font_size_override("font_size", 22)
 	_quit_cancel_btn.pressed.connect(_on_quit_cancel_pressed)
 	box.add_child(_quit_cancel_btn)
+
+
+# ── Chat (FUT-27 Phase 1 — Hotseat 1:1) ────────────────────────────────────
+
+func _toggle_chat_panel() -> void:
+	chat_panel.visible = not chat_panel.visible
+	if chat_panel.visible:
+		_chat_has_unread = false
+		_update_chat_button()
+		_populate_chat_recipients()
+		# Auto-select the first sender who has unread messages
+		var unread_sender := _first_unread_sender()
+		if unread_sender >= 0:
+			for i in range(chat_recipient_option.item_count):
+				if chat_recipient_option.get_item_id(i) == unread_sender:
+					chat_recipient_option.select(i)
+					break
+		_refresh_chat_display()
+		chat_input.grab_focus()
+
+
+func _first_unread_sender() -> int:
+	for msg in _chat_messages:
+		if msg["recipient_id"] == current_player and not msg.get("read", true):
+			return msg["sender_id"]
+	return -1
+
+
+func _update_chat_button() -> void:
+	chat_button.modulate = BTN_ACTIVE if _chat_has_unread else BTN_AVAILABLE
+
+
+func _populate_chat_recipients() -> void:
+	var prev_id: int = -1
+	if chat_recipient_option.item_count > 0:
+		prev_id = chat_recipient_option.get_item_id(chat_recipient_option.selected)
+	chat_recipient_option.clear()
+	var restore_idx: int = 0
+	for i in range(players.size()):
+		if i == current_player or players[i].is_ai:
+			continue
+		var idx := chat_recipient_option.item_count
+		chat_recipient_option.add_item(players[i].player_name, i)
+		if i == prev_id:
+			restore_idx = idx
+	if chat_recipient_option.item_count > 0:
+		chat_recipient_option.select(restore_idx)
+	chat_recipient_option.disabled = chat_recipient_option.item_count == 0
+
+
+func _refresh_chat_display() -> void:
+	for child in chat_message_list.get_children():
+		child.queue_free()
+	if chat_recipient_option.item_count == 0:
+		var info := Label.new()
+		info.text = _t("chat_no_recipients")
+		info.add_theme_font_size_override("font_size", 16)
+		chat_message_list.add_child(info)
+		return
+	var recipient_id: int = chat_recipient_option.get_item_id(chat_recipient_option.selected)
+	for msg in _chat_messages:
+		var is_to_me: bool = msg["recipient_id"] == current_player and msg["sender_id"] == recipient_id
+		var is_from_me: bool = msg["sender_id"] == current_player and msg["recipient_id"] == recipient_id
+		if not (is_to_me or is_from_me):
+			continue
+		if is_to_me and msg["sealed"]:
+			continue  # Received messages hidden until unsealed at turn start
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.size_flags_horizontal = Control.SIZE_FILL
+		var name_str: String = _t("chat_you") if is_from_me else msg["sender_name"]
+		lbl.text = "%s: %s" % [name_str, msg["text"]]
+		lbl.add_theme_font_size_override("font_size", 17)
+		if is_to_me and not msg.get("read", true):
+			lbl.add_theme_color_override("font_color", BTN_ACTIVE)  # Cyan = unread
+			msg["read"] = true
+		chat_message_list.add_child(lbl)
+	await get_tree().process_frame
+	chat_message_scroll.scroll_vertical = chat_message_scroll.get_v_scroll_bar().max_value
+
+
+func _on_chat_input_changed(new_text: String) -> void:
+	chat_char_count_label.text = "%d/%d" % [new_text.length(), CHAT_MAX_LENGTH]
+
+
+func _send_chat_message() -> void:
+	var text: String = chat_input.text.strip_edges()
+	if text.is_empty() or chat_recipient_option.item_count == 0:
+		return
+	var recipient_id: int = chat_recipient_option.get_item_id(chat_recipient_option.selected)
+	_chat_messages.append({
+		"sender_id": current_player,
+		"sender_name": players[current_player].player_name,
+		"recipient_id": recipient_id,
+		"text": text,
+		"turn": current_turn,
+		"sealed": true,
+	})
+	chat_input.text = ""
+	chat_char_count_label.text = "0/%d" % CHAT_MAX_LENGTH
+	_refresh_chat_display()
+
+
+func _unseal_messages_for(player_id: int) -> void:
+	var had_new := false
+	for msg in _chat_messages:
+		if msg["sealed"] and msg["recipient_id"] == player_id:
+			msg["sealed"] = false
+			msg["read"] = false  # Mark as unread until player views the conversation
+			had_new = true
+	if had_new:
+		_chat_has_unread = true
+		_update_chat_button()

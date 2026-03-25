@@ -404,6 +404,16 @@ const DE: Dictionary = {
 	# Multiplayer - additional
 	"connected_loading": "Verbunden — lade Spiel…",
 	"mp_server_status": "Server: %s",
+
+	# Chat (FUT-27)
+	"chat_btn": "C",
+	"tt_chat": "Chat-Panel öffnen/schließen",
+	"chat_title": "Chat",
+	"chat_to": "An:",
+	"chat_you": "Du",
+	"chat_send_btn": "Senden",
+	"chat_placeholder": "Nachricht eingeben...",
+	"chat_no_recipients": "Keine weiteren menschlichen Spieler",
 }
 
 const EN: Dictionary = {
@@ -803,4 +813,14 @@ const EN: Dictionary = {
 	# Multiplayer - additional
 	"connected_loading": "Connected — loading game…",
 	"mp_server_status": "Server: %s",
+
+	# Chat (FUT-27)
+	"chat_btn": "C",
+	"tt_chat": "Toggle chat panel",
+	"chat_title": "Chat",
+	"chat_to": "To:",
+	"chat_you": "You",
+	"chat_send_btn": "Send",
+	"chat_placeholder": "Type a message...",
+	"chat_no_recipients": "No other human players",
 }

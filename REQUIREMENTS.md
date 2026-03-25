@@ -790,6 +790,76 @@
 
 ---
 
+## In-Game Chat (FUT-27)
+
+> Concept document: `FUT-27-KONZEPT.md`
+> Implementation phases: 1 = Hotseat 1:1 (done), 2 = MP Global, 3 = MP 1:1, 4 = Lobby, 5 = Mobile input.
+
+### General / Shared
+
+| ID     | Requirement                                                                                                                          | Status |
+|--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
+| CH-01  | Chat shall be available whenever at least two human (non-AI) players are in the same game (Hotseat or Multiplayer)                   | ✅ Phase 1 |
+| CH-02  | Each chat message shall carry: `sender_id`, `sender_name`, `recipient_id` (−1 = global), `text`, `turn`, `ts` (Unix timestamp), `anonymous` (bool) | ✅ Phase 1 |
+| CH-03  | Messages shall be limited to `CHAT_MAX_LENGTH` characters; the UI shall show a live character counter and reject empty or oversized messages | ✅ Phase 1 |
+| CH-04  | A **C-button** in the top bar shall toggle the chat panel; the button shall glow cyan (`BTN_ACTIVE`) when there are unread messages    | ✅ Phase 1 |
+| CH-05  | The chat panel shall be a collapsible overlay (~330 px wide, full viewport height, right-aligned) that lies above the HUD without affecting game layout | ✅ Phase 1 |
+| CH-06  | All chat UI strings (button label, panel title, placeholder, recipient label, send button, "no recipients" info) shall be localized via `UiStrings.t(key)` / `_t(key)` | ✅ Phase 1 |
+| CH-07  | The C-button and chat panel shall be hidden automatically when no valid chat context exists (e.g., single-player, all-AI game, setup screen) | ✅ Phase 1 |
+| CH-08  | The chat panel shall close and `_chat_has_unread` shall be reset to `false` each time the player opens it                            | ✅ Phase 1 |
+| CH-09  | Pressing Enter in the message input field shall send the message (same as pressing the Send button)                                  | ✅ Phase 1 |
+
+### Hotseat — 1:1 Sealed Messages (Phase 1)
+
+| ID     | Requirement                                                                                                                          | Status |
+|--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
+| CH-10  | In Hotseat mode the chat shall offer **1:1 private messages only**; a Global Chat tab shall not be shown (players in the same room can speak directly) | ✅ Done |
+| CH-11  | Messages in Hotseat are **sealed** (`sealed: true`) when created; they are not visible to the recipient until the recipient's own turn begins | ✅ Done |
+| CH-12  | When a human player's turn begins (`_on_continue_pressed`), all sealed messages addressed to that player shall be unsealed (`sealed: false`) and the C-button shall glow cyan | ✅ Done |
+| CH-13  | The chat panel shall close automatically when the player-transition screen is shown, preventing the outgoing player from reading the next player's unsealed messages | ✅ Done |
+| CH-14  | The **recipient selector** (OptionButton) shall list all other human, non-eliminated players by name; it shall be disabled if no valid recipient exists | ✅ Done |
+| CH-15  | The message list shall display only the conversation between the current player and the currently selected recipient (sent + unsealed received messages) | ✅ Done |
+| CH-16  | The message list shall auto-scroll to the latest message whenever new messages are displayed or the panel is opened                   | ✅ Done |
+| CH-17  | The recipient selection shall persist across panel open/close cycles within the same player's turn; it shall re-populate correctly after player transitions | ✅ Done |
+| CH-18  | Chat history (`_chat_messages`) shall be cleared when a new game starts (`_start_game`)                                              | ✅ Done |
+| CH-19  | Chat state (`_chat_messages`, `_chat_has_unread`) shall not be saved or restored by the save/load system in Phase 1 (chat is ephemeral per session) | ✅ Done (by omission) |
+
+### MP Global Chat (Phase 2)
+
+| ID     | Requirement                                                                                                                          | Status |
+|--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
+| CH-20  | In Multiplayer mode the chat panel shall have a **Global** tab visible to all players                                                | ❌ Planned |
+| CH-21  | A client shall send a `chat_send` WebSocket message to the server; the server shall broadcast a `chat_message` to all connected players (or route it to a single recipient for 1:1) | ❌ Planned |
+| CH-22  | The server shall validate every incoming chat message: non-empty text, length ≤ `CHAT_MAX_LENGTH`, sender must be a participant of the game | ❌ Planned |
+| CH-23  | The server (`game_session.gd`) shall maintain a `_chat_history: Array[Dictionary]` capped at `CHAT_HISTORY_MAX` messages (FIFO); on join or reconnect the full history shall be sent as a `chat_history` batch message | ❌ Planned |
+| CH-24  | Eliminated players shall be able to send and receive chat messages (Global and 1:1) for the remainder of the game                   | ❌ Planned |
+
+### MP 1:1 Chat (Phase 3)
+
+| ID     | Requirement                                                                                                                          | Status |
+|--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
+| CH-25  | In Multiplayer mode the chat panel shall display **one tab per player** for private 1:1 conversations; a tab becomes visible when the first message in that conversation arrives or when the player clicks a player name | ❌ Planned |
+| CH-26  | Messages with `recipient_id = N` shall be routed by the server only to sender and recipient; no other player shall receive them      | ❌ Planned |
+| CH-27  | A **Send anonymously** checkbox shall be available in the Global Chat tab only; when active the `anonymous` flag is set and the server replaces `sender_id` with −1 in the broadcast copy (the original `sender_id` is retained server-side for moderation) | ❌ Planned |
+| CH-28  | Anonymous messages shall display as `Anonymous: <text>` in all recipients' chat panels, including the sender's own panel              | ❌ Planned |
+
+### Lobby Chat (Phase 4)
+
+| ID     | Requirement                                                                                                                          | Status |
+|--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
+| CH-29  | In the Multiplayer lobby (before game start) a **Global Chat** panel shall be permanently visible — no C-button toggle; it uses a layout integrated into the lobby screen | ❌ Planned |
+| CH-30  | Lobby chat shall support Global messages only; 1:1 is not available in the lobby                                                    | ❌ Planned |
+| CH-31  | Lobby chat messages are session-scoped and are not transferred to the in-game chat history when the game starts                      | ❌ Planned |
+
+### Mobile Input (Phase 5)
+
+| ID     | Requirement                                                                                                                          | Status |
+|--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
+| CH-32  | On touch devices (Phase 1–4) the chat panel shall display received messages in read-only mode; the input row and Send button shall be hidden until the virtual keyboard problem is resolved | ❌ Planned |
+| CH-33  | When mobile text input is enabled (Phase 5), tapping the message input field shall raise the virtual keyboard without covering the message list | ❌ Planned |
+
+---
+
 ## Future Requirements (Not in Original Spec)
 
 | ID     | Requirement                                                                                        | Status            |
@@ -819,7 +889,7 @@
 | FUT-24 | DE/EN localization: all in-game UI strings, buttons, status texts, tooltips switchable between German and English; language preference persisted across sessions | ✅ Done |
 | FUT-25 | Multiplayer extension: browse and join games that were explicitly marked public during creation, without knowing the game code | ✅ Done |
 | FUT-26 | User registration and login: persistent accounts with username/password, server-side identity       | ❌ Not implemented |
-| FUT-27 | In-game chat system: text chat between human players during multiplayer games                      | ❌ Not implemented |
+| FUT-27 | In-game chat system: 1:1 sealed messages in Hotseat (Phase 1 done); MP Global + 1:1 Chat, Lobby Chat, Mobile input planned. See CH-01–CH-26. | 🔧 Phase 1 done |
 | FUT-28 | Slow mode / play-by-mail: turns resolve at a configurable daily UTC deadline; retractable orders; no early resolution; configurable AI takeover on disconnect. See SM-01–SM-24. | ✅ Done |
 | FUT-29 | Alliance system: human players (and optionally AI) can form alliances — shared vision, non-aggression, coordinated victory | ❌ Not implemented |
 | FUT-30 | AI improvement: strength-based targeting, force ratios, interior forwarding, persistent `ai_state` (combat memory, nemesis, buildup, adaptive ratios, station/shield integration), rebellion consolidation, tactic rebalancing, headless simulator. See `AI-DESIGN.md`, `SIMULATION.md`. | ✅ Done |
@@ -908,6 +978,15 @@
 | STATION_CLICK_RADIUS | 20 px | Click detection radius for stations |
 | STATION_DIAMOND_SIZE | 12 px | Visual size of station diamond shape |
 | PATROL_DETAIL_RATIO | 0.4 | Inner patrol zone as fraction of sensor radius; systems within this distance get exact recon (fighter/bomber/battery counts) instead of "?" (EF-17a) |
+
+### Chat (FUT-27) — main.gd / game_session.gd
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| CHAT_MAX_LENGTH | 300 chars | Maximum length of a single chat message; enforced client-side (LineEdit `max_length`) and server-side (validation in `game_session._on_chat_send`) |
+| CHAT_HISTORY_MAX | 1000 messages | Maximum number of messages retained in `_chat_history` per game session on the server (FIFO: oldest entry removed when limit is exceeded). Phase 2+. |
+| CHAT_PANEL_WIDTH | 330 px | Width of the collapsible chat panel (fixed, right-aligned via anchor) |
+| CHAT_PANEL_TOP_OFFSET | 65 px | Top margin of the chat panel below the top bar |
 
 ### Multiplayer / Networking (FUT-22) — server_main.gd / game_session.gd
 
