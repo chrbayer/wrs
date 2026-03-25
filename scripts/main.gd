@@ -130,7 +130,7 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 
 # Setup screen
 @onready var setup_screen: Panel = $HUD/SetupScreen
-@onready var player_count_option: OptionButton = $HUD/SetupScreen/Scroll/VBox/PlayerCountOption
+@onready var player_count_option: OptionButton = $HUD/SetupScreen/Scroll/VBox/PlayerCountRow/PlayerCountOption
 @onready var player_config_container: VBoxContainer = $HUD/SetupScreen/Scroll/VBox/PlayerConfigContainer
 @onready var start_game_button: Button = $HUD/SetupScreen/Scroll/VBox/StartGameButton
 
@@ -626,7 +626,7 @@ func _refresh_setup_texts() -> void:
 	multiplayer_button.tooltip_text = _t("tt_multiplayer")
 	load_game_button.text = _t("load_game_btn")
 	load_game_button.tooltip_text = _t("tt_load_game")
-	$HUD/SetupScreen/Scroll/VBox/PlayerCountLabel.text = _t("player_count_label")
+	$HUD/SetupScreen/Scroll/VBox/PlayerCountRow/PlayerCountLabel.text = _t("player_count_label")
 
 
 func _refresh_ingame_texts() -> void:

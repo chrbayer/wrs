@@ -64,7 +64,7 @@ var _has_tried_load_game_fallback: bool = false
 @onready var game_code_input: LineEdit = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/JoinRow/GameCodeInput
 @onready var saved_games_section: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/SavedGamesSection
 @onready var saved_games_list: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/SavedGamesSection/SavedGamesScroll/SavedGamesList
-@onready var player_count_option: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PlayerCountOption
+@onready var player_count_option: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PlayerCountRow/PlayerCountOption
 @onready var player_config_container: VBoxContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PlayerConfigContainer
 @onready var create_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/CreateGameBtn
 
@@ -197,7 +197,7 @@ func _refresh_texts() -> void:
 	get_node(cp + "/PublicServerBtn").tooltip_text = _t("mp_tt_public_server")
 	get_node(cp + "/PlayerNameLabel").text = _t("mp_your_name")
 	get_node(cp + "/PasswordLabel").text = _t("mp_password")
-	get_node(cp + "/PlayerCountLabel").text = _t("mp_players_count")
+	get_node(cp + "/PlayerCountRow/PlayerCountLabel").text = _t("mp_players_count")
 	get_node(opts + "/GalaxyRow/GalaxyLbl").text = _t("galaxy_label")
 	mp_galaxy_s_btn.text = _t("small")
 	mp_galaxy_s_btn.tooltip_text = _t("tt_small")

@@ -551,14 +551,18 @@ text = "English"
 custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 
-[node name="PlayerCountLabel" type="Label" parent="HUD/SetupScreen/Scroll/VBox"]
+[node name="PlayerCountRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_override_constants/separation = 8
+
+[node name="PlayerCountLabel" type="Label" parent="HUD/SetupScreen/Scroll/VBox/PlayerCountRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
 text = "Number of Players:"
 
-[node name="PlayerCountOption" type="OptionButton" parent="HUD/SetupScreen/Scroll/VBox"]
+[node name="PlayerCountOption" type="OptionButton" parent="HUD/SetupScreen/Scroll/VBox/PlayerCountRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 20
 
 [node name="PlayerConfigContainer" type="VBoxContainer" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
@@ -586,7 +590,7 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Galaxy:"
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(150, 0)
 
 [node name="GalaxySBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/GalaxyRow"]
 layout_mode = 2
@@ -617,7 +621,7 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Combat:"
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(150, 0)
 
 [node name="CombatABtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow"]
 layout_mode = 2
@@ -648,7 +652,7 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Fog of War:"
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(150, 0)
 
 [node name="FowOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow"]
 layout_mode = 2
@@ -672,7 +676,7 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Victory:"
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(150, 0)
 
 [node name="VictoryConqBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow"]
 layout_mode = 2

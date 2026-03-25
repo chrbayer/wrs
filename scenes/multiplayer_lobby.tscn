@@ -92,11 +92,14 @@ secret = true
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
-[node name="PlayerCountLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
+[node name="PlayerCountRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
+theme_override_constants/separation = 8
+
+[node name="PlayerCountLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PlayerCountRow"]
 text = "Number of Players"
 theme_override_font_sizes/font_size = 20
 
-[node name="PlayerCountOption" type="OptionButton" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
+[node name="PlayerCountOption" type="OptionButton" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/PlayerCountRow"]
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 
@@ -120,7 +123,7 @@ theme_override_constants/separation = 8
 [node name="GalaxyLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
 theme_override_font_sizes/font_size = 20
 text = "Galaxy:"
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(150, 0)
 
 [node name="GalaxySBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/GalaxyRow"]
 theme_override_font_sizes/font_size = 20
@@ -146,7 +149,7 @@ theme_override_constants/separation = 8
 [node name="CombatLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
 theme_override_font_sizes/font_size = 20
 text = "Combat:"
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(150, 0)
 
 [node name="CombatABtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow"]
 theme_override_font_sizes/font_size = 20
@@ -172,7 +175,7 @@ theme_override_constants/separation = 8
 [node name="FowLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
 theme_override_font_sizes/font_size = 20
 text = "Fog of War:"
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(150, 0)
 
 [node name="FowOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow"]
 theme_override_font_sizes/font_size = 20
@@ -192,7 +195,7 @@ theme_override_constants/separation = 8
 [node name="VictoryLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
 theme_override_font_sizes/font_size = 20
 text = "Victory:"
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(150, 0)
 
 [node name="VictoryConqBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow"]
 theme_override_font_sizes/font_size = 20
