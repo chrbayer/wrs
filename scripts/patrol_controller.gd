@@ -185,6 +185,8 @@ static func on_patrol_confirm_pressed(main: Node) -> void:
 	fleet.outbound = true
 	fleet.cyclic = main.patrol_cyclic_check.button_pressed
 	main.fleets_in_transit.append(fleet)
+	main._game_logger.log_fleet_sent(main.current_turn, main.current_player, false,
+		sys.system_id, -1, fighters, bombers, -1, 0, "patrol")
 
 	main.patrol_panel.visible = false
 	main.patrol_source_system = null
@@ -302,6 +304,8 @@ static func on_intercept_confirm_pressed(main: Node) -> void:
 	fleet.is_intercept    = true
 	fleet.intercept_point = main.intercept_point_preview
 	main.fleets_in_transit.append(fleet)
+	main._game_logger.log_fleet_sent(main.current_turn, main.current_player, false,
+		sys.system_id, -1, fighters, bombers, -1, 0, "intercept")
 
 	main.intercept_panel.visible = false
 	main.intercept_source_system = null

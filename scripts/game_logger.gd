@@ -7,7 +7,8 @@ extends RefCounted
 ## Log levels:
 ##   RESULT  (0) — header + winner/turns only (minimal)
 ##   SUMMARY (1) — + per-turn snapshots
-##   FULL    (2) — + detailed events (combat, fleet_sent, rebellion, eliminated)
+##   FULL    (2) — + detailed events (combat, fleet_sent, patrol, intercept,
+##                   rebellion, eliminated, production, station_placed/destroyed)
 
 const LOG_RESULT  := 0
 const LOG_SUMMARY := 1
@@ -127,13 +128,15 @@ func log_combat_stage(report: Dictionary, turn: int) -> void:
 
 
 ## Log a human or AI fleet dispatch.
+## subtype: "" = normal send, "patrol" = patrol fleet, "intercept" = intercept fleet
 func log_fleet_sent(turn: int, player_id: int, is_ai: bool,
 		from_id: int, to_id: int,
 		fighters: int, bombers: int,
-		target_owner: int, target_fighters: int) -> void:
+		target_owner: int, target_fighters: int,
+		subtype: String = "") -> void:
 	if not enabled or log_level < LOG_FULL:
 		return
-	_events.append({
+	var ev := {
 		"type": "fleet_sent",
 		"turn": turn,
 		"player": player_id,
@@ -144,6 +147,39 @@ func log_fleet_sent(turn: int, player_id: int, is_ai: bool,
 		"bombers": bombers,
 		"target_owner": target_owner,
 		"target_fighters": target_fighters,
+	}
+	if subtype != "":
+		ev["subtype"] = subtype
+	_events.append(ev)
+
+
+## Log a player-initiated production mode change.
+## mode_int: StarSystem.ProductionMode value (0=fighters,1=bombers,2=upgrade,3=battery,4=shield)
+func log_production_change(turn: int, player_id: int, is_ai: bool,
+		system_id: int, mode_int: int) -> void:
+	if not enabled or log_level < LOG_FULL:
+		return
+	_events.append({
+		"type": "production",
+		"turn": turn,
+		"player": player_id,
+		"is_ai": is_ai,
+		"system": system_id,
+		"mode": mode_int,
+	})
+
+
+## Log a station being placed or destroyed.
+## event_type: "placed" or "destroyed"
+func log_station_event(turn: int, player_id: int, event_type: String,
+		station_id: int) -> void:
+	if not enabled or log_level < LOG_FULL:
+		return
+	_events.append({
+		"type": "station_" + event_type,
+		"turn": turn,
+		"player": player_id,
+		"station_id": station_id,
 	})
 
 

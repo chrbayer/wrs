@@ -772,14 +772,17 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 		if type == "set_production":
 			var sys = _find_system(order.get("system_id", -1))
 			if sys and sys.owner_id == player_id:
-				sys.set_production_mode(order.get("mode", 0) as StarSystem.ProductionMode)
+				var mode_int: int = order.get("mode", 0)
+				sys.set_production_mode(mode_int as StarSystem.ProductionMode)
+				_game._game_logger.log_production_change(_game.current_turn, player_id, false,
+					sys.system_id, mode_int)
 		elif type == "send_fleet":
 			_apply_send_fleet(player_id, order)
 		elif type == "activate_shield":
 			var sys_a = _find_system(order.get("system_a", -1))
 			var sys_b = _find_system(order.get("system_b", -1))
 			if sys_a and sys_b and sys_a.owner_id == player_id and sys_b.owner_id == player_id:
-				_game._try_activate_shield(sys_a, sys_b)
+				_game._try_activate_shield(sys_a, sys_b, false)
 		elif type == "build_station":
 			var pos = Vector2(float(order.get("x", 0.0)), float(order.get("y", 0.0)))
 			if _game._count_player_stations(player_id) < ShipTypes.MAX_STATIONS_PER_PLAYER:
@@ -863,7 +866,7 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 			continue
 		if change.has("shield_partner"):
 			var partner = game.systems[change["shield_partner"]]
-			game._try_activate_shield(sys, partner)
+			game._try_activate_shield(sys, partner, true)
 		elif change.has("shield_partner_station"):
 			var stn_idx: int = game._find_station_by_id(change["shield_partner_station"])
 			if stn_idx >= 0:
@@ -883,6 +886,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 								})
 		elif change.has("mode"):
 			sys.set_production_mode(change["mode"])
+			game._game_logger.log_production_change(current_turn, player_id, true,
+				sys.system_id, change["mode"])
 
 	# Station actions
 	for action in decisions.get("station_actions", []):
@@ -952,7 +957,7 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		source.remove_bombers(pb)
 		game.fleets_in_transit.append(fleet)
 		game._game_logger.log_fleet_sent(current_turn, player_id, true,
-			source.system_id, -1, pf, pb, -1, 0)
+			source.system_id, -1, pf, pb, -1, 0, "patrol")
 
 	# Intercept orders (J1)
 	for order in decisions.get("intercept_orders", []):
@@ -969,6 +974,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		fleet.intercept_point = ipt
 		source.remove_fighters(fi)
 		game.fleets_in_transit.append(fleet)
+		game._game_logger.log_fleet_sent(current_turn, player_id, true,
+			source.system_id, -1, fi, 0, -1, 0, "intercept")
 
 	return new_ai_state
 

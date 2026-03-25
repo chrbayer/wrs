@@ -2031,6 +2031,8 @@ func _position_action_panel() -> void:
 func _on_produce_fighters_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
+		_game_logger.log_production_change(current_turn, current_player, false,
+			selected_system.system_id, StarSystem.ProductionMode.FIGHTERS)
 		if _network_backend != null:
 			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.FIGHTERS)
 		_show_owned_system_info(selected_system)
@@ -2040,6 +2042,8 @@ func _on_produce_fighters_pressed() -> void:
 func _on_produce_bombers_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.BOMBERS)
+		_game_logger.log_production_change(current_turn, current_player, false,
+			selected_system.system_id, StarSystem.ProductionMode.BOMBERS)
 		if _network_backend != null:
 			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.BOMBERS)
 		_show_owned_system_info(selected_system)
@@ -2049,6 +2053,8 @@ func _on_produce_bombers_pressed() -> void:
 func _on_upgrade_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.UPGRADE)
+		_game_logger.log_production_change(current_turn, current_player, false,
+			selected_system.system_id, StarSystem.ProductionMode.UPGRADE)
 		if _network_backend != null:
 			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.UPGRADE)
 		_show_owned_system_info(selected_system)
@@ -2058,6 +2064,8 @@ func _on_upgrade_pressed() -> void:
 func _on_build_battery_pressed() -> void:
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.BATTERY_BUILD)
+		_game_logger.log_production_change(current_turn, current_player, false,
+			selected_system.system_id, StarSystem.ProductionMode.BATTERY_BUILD)
 		if _network_backend != null:
 			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.BATTERY_BUILD)
 		_show_owned_system_info(selected_system)
@@ -2072,7 +2080,7 @@ func _on_activate_shield_pressed() -> void:
 		system_info_label.text = _t("select_shield_partner")
 
 
-func _try_activate_shield(source: StarSystem, target: StarSystem) -> void:
+func _try_activate_shield(source: StarSystem, target: StarSystem, is_ai: bool = false) -> void:
 	# Validation
 	if source.system_id == target.system_id:
 		system_info_label.text = _t("shield_same")
@@ -2151,6 +2159,8 @@ func _try_activate_shield(source: StarSystem, target: StarSystem) -> void:
 		"owner_id": current_player,
 		"progress": 0
 	})
+	_game_logger.log_production_change(current_turn, current_player, is_ai,
+		source.system_id, StarSystem.ProductionMode.SHIELD_ACTIVATE)
 
 	shield_select_source = null
 	system_info_label.text = _t("shield_started") % [source.system_name, target.system_name]
@@ -3723,7 +3733,7 @@ func _execute_ai_turn() -> void:
 		if change.has("shield_partner"):
 			# AI wants to activate a shield line (system↔system)
 			var partner = systems[change["shield_partner"]]
-			_try_activate_shield(sys, partner)
+			_try_activate_shield(sys, partner, true)
 		elif change.has("shield_partner_station"):
 			# L1: AI wants to activate a shield line (system↔station)
 			var stn_idx = _find_station_by_id(change["shield_partner_station"])
@@ -3731,6 +3741,8 @@ func _execute_ai_turn() -> void:
 				_try_activate_shield_mixed_system_to_station(sys, stn_idx)
 		elif change.has("mode"):
 			sys.set_production_mode(change["mode"])
+			_game_logger.log_production_change(current_turn, current_player, true,
+				sys.system_id, change["mode"])
 
 	# Apply station actions
 	for action in decisions.get("station_actions", []):
@@ -3813,6 +3825,8 @@ func _execute_ai_turn() -> void:
 		src.remove_fighters(pf)
 		src.remove_bombers(pb)
 		fleets_in_transit.append(fleet)
+		_game_logger.log_fleet_sent(current_turn, current_player, true,
+			src.system_id, -1, pf, pb, -1, 0, "patrol")
 
 	# Apply intercept orders (J1)
 	for intercept in decisions.get("intercept_orders", []):
@@ -3829,6 +3843,8 @@ func _execute_ai_turn() -> void:
 		fleet.intercept_point = ipt
 		src.remove_fighters(fi)
 		fleets_in_transit.append(fleet)
+		_game_logger.log_fleet_sent(current_turn, current_player, true,
+			src.system_id, -1, fi, 0, -1, 0, "intercept")
 
 	# Advance to next player
 	_advance_to_next_player()
@@ -5607,7 +5623,9 @@ func _place_station(pos: Vector2) -> void:
 		_network_backend.build_station(pos)
 
 func _place_station_for_player(pos: Vector2, player_id: int) -> void:
+	var new_station_id: int = next_station_id
 	StationController.place_station_for_player(self, pos, player_id)
+	_game_logger.log_station_event(current_turn, player_id, "placed", new_station_id)
 
 func _create_station_area(station_idx: int) -> void:
 	StationController.create_station_area(self, station_idx)
@@ -5697,6 +5715,8 @@ func _resolve_station_combat(station: Dictionary, arriving_fleets: Dictionary) -
 	return StationController.resolve_station_combat(self, station, arriving_fleets)
 
 func _destroy_station(station_idx: int) -> void:
+	var st: Dictionary = stations[station_idx]
+	_game_logger.log_station_event(current_turn, st["owner_id"], "destroyed", st["id"])
 	StationController.destroy_station(self, station_idx)
 
 func _destroy_player_stations(player_id: int) -> void:
