@@ -16,4 +16,4 @@ ENV XDG_DATA_HOME=/data
 VOLUME /data
 EXPOSE 7778
 
-ENTRYPOINT ["/app/wrs_server", "--headless"]
+ENTRYPOINT ["/app/wrs_server", "--headless", "--", "--log-level=full"]
