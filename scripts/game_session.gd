@@ -790,6 +790,12 @@ func _try_form_alliance(neg_id: String) -> void:
 		"terminated_by": -1,
 		"termination_turn": -1,
 	})
+	# Phase 4 — Reveal all stations to both allied players
+	for station in _game.stations:
+		if station["owner_id"] == pa and pb not in station["discovered_by"]:
+			station["discovered_by"].append(pb)
+		elif station["owner_id"] == pb and pa not in station["discovered_by"]:
+			station["discovered_by"].append(pa)
 	_alliance_negotiations.erase(neg_id)
 	# Cancel any other negotiations involving these two players
 	var to_cancel: Array = []
@@ -1559,10 +1565,9 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 		return "target system not found"
 	if source_id == target_id:
 		return "source and target are the same"
-	# Phase 2 — Non-aggression: allied stars cannot be attacked
-	if tgt_sys.owner_id >= 0 and tgt_sys.owner_id != player_id \
-			and _are_allied_gs(player_id, tgt_sys.owner_id):
-		return "target belongs to an ally"
+	# Note: allied stars are allowed as targets (Phase 4 garrison landing).
+	# Allied stations are blocked client-side only (stations use STATION_ID_OFFSET IDs,
+	# not handled by _find_system, so no server check needed here).
 
 	return ""
 

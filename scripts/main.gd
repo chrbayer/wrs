@@ -1363,6 +1363,38 @@ func _update_fog_of_war() -> void:
 				"pos": trail_src_a.lerp(trail_tgt_a, p_prev_a), "turn": current_turn - 1,
 				"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
 			}
+	# Phase 4 — Share ally's radar detections (enemy fleets detected by allied sensors)
+	for ally_id in ally_ids:
+		var ally_sources := _get_sensor_sources_for_player(ally_id)
+		if ally_sources.is_empty():
+			continue
+		for fleet in fleets_in_transit:
+			if fleet.owner_id == current_player or fleet.owner_id in ally_ids:
+				continue  # Own and allied fleets already handled
+			var fkey := _fleet_key(fleet)
+			if _fleet_blip_memory.has(fkey):
+				continue  # Already detected by own sensors
+			var seg = _get_fleet_segment(fleet)
+			if seg.is_empty():
+				continue
+			var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+			var best_blip_pos := Vector2.ZERO
+			var best_hint := ""
+			for src in ally_sources:
+				var r_detect := minf(src["base"] + src["per_ship"] * sig, ShipTypes.SENSOR_MAX_RADIUS)
+				var closest := _closest_point_on_segment(src["pos"], seg["start"], seg["end"])
+				var dist: float = (src["pos"] as Vector2).distance_to(closest)
+				if dist > r_detect:
+					continue
+				if best_blip_pos == Vector2.ZERO:
+					best_blip_pos = closest
+				if best_hint == "" and dist <= r_detect * src["size_ratio"]:
+					best_hint = _fleet_size_hint(sig)
+			if best_blip_pos != Vector2.ZERO:
+				_fleet_blip_memory[fkey] = {
+					"pos": best_blip_pos, "turn": current_turn,
+					"size_hint": best_hint, "owner_id": fleet.owner_id,
+				}
 	_purge_blip_memory()
 
 
@@ -1571,6 +1603,39 @@ func update_blip_memory_for_player(player_id: int) -> void:
 				"pos": trail_src_b.lerp(trail_tgt_b, p_prev_b), "turn": current_turn - 1,
 				"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
 			}
+
+	# Phase 4 — Share ally's radar detections (enemy fleets detected by allied sensors)
+	for ally_id in allied_ids_b:
+		var ally_sources := _get_sensor_sources_for_player(ally_id)
+		if ally_sources.is_empty():
+			continue
+		for fleet in fleets_in_transit:
+			if fleet.owner_id == player_id or fleet.owner_id in allied_ids_b:
+				continue  # Own and allied fleets already handled
+			var fkey := _fleet_key(fleet)
+			if _mp_blip_memory[player_id].has(fkey):
+				continue  # Already detected by own sensors
+			var seg = _get_fleet_segment(fleet)
+			if seg.is_empty():
+				continue
+			var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+			var best_blip_pos := Vector2.ZERO
+			var best_hint := ""
+			for src in ally_sources:
+				var r_detect := minf(src["base"] + src["per_ship"] * sig, ShipTypes.SENSOR_MAX_RADIUS)
+				var closest := _closest_point_on_segment(src["pos"], seg["start"], seg["end"])
+				var dist: float = (src["pos"] as Vector2).distance_to(closest)
+				if dist > r_detect:
+					continue
+				if best_blip_pos == Vector2.ZERO:
+					best_blip_pos = closest
+				if best_hint == "" and dist <= r_detect * src["size_ratio"]:
+					best_hint = _fleet_size_hint(sig)
+			if best_blip_pos != Vector2.ZERO:
+				_mp_blip_memory[player_id][fkey] = {
+					"pos": best_blip_pos, "turn": current_turn,
+					"size_hint": best_hint, "owner_id": fleet.owner_id,
+				}
 
 	# Purge entries older than previous turn for this player
 	var to_erase: Array = []
@@ -3715,15 +3780,14 @@ func _on_send_confirmed() -> void:
 		system_info_label.text = _t("fleet_blocked")
 		return
 
-	# Phase 2 — Non-aggression: block sending to allied targets
-	var target_owner := -1
-	if send_target_system != null:
-		target_owner = send_target_system.owner_id
-	elif send_target_station_idx >= 0:
-		target_owner = stations[send_target_station_idx].get("owner_id", -1)
-	if target_owner >= 0 and target_owner != current_player and _are_allied(current_player, target_owner):
-		system_info_label.text = _t("fleet_allied_target")
-		return
+	# Phase 2/4 — Allied stations still cannot be targeted (Phase 2 non-aggression);
+	# allied star systems are allowed as garrison destinations (Phase 4).
+	if send_target_station_idx >= 0:
+		var tgt_station_owner := stations[send_target_station_idx].get("owner_id", -1)
+		if tgt_station_owner >= 0 and tgt_station_owner != current_player \
+				and _are_allied(current_player, tgt_station_owner):
+			system_info_label.text = _t("fleet_allied_target")
+			return
 
 	# Create fleet
 	var distance = source_pos.distance_to(target_pos)
@@ -4807,6 +4871,14 @@ func _process_turn_end() -> void:
 
 		var merged = Combat.merge_fleets_by_owner(fleets_here)
 
+		# Phase 4 — Allied garrison: fleets from allied players land without fighting
+		if old_owner >= 0:
+			for ally_id in _get_ally_ids(old_owner):
+				if merged.has(ally_id):
+					system.fighter_count += merged[ally_id]["fighters"]
+					system.bomber_count += merged[ally_id]["bombers"]
+					merged.erase(ally_id)
+
 		# Save original forces before combat modifies the dict
 		var reinforcement_fighters = 0
 		var reinforcement_bombers = 0
@@ -5696,6 +5768,7 @@ func _calculate_ring_bonuses() -> Dictionary:
 
 ## Calculate effective battery count including shield line neighbor support.
 ## Neighbors contribute their batteries x shield_density x 0.5.
+## Phase 4: allied operative stations also contribute support.
 func _get_effective_battery_count(system: StarSystem) -> int:
 	var base = system.battery_count
 	var support = 0.0
@@ -5710,6 +5783,16 @@ func _get_effective_battery_count(system: StarSystem) -> int:
 			var dist = system.position.distance_to(neighbor_pos)
 			var density = Combat.calculate_shield_density(dist)
 			support += _get_entity_battery_count(neighbor_id) * density * ShipTypes.SHIELD_BATTERY_SUPPORT_FACTOR
+	# Phase 4 — Allied operative stations also contribute battery support
+	var ally_ids_batt := _get_ally_ids(system.owner_id)
+	for station in stations:
+		if not (station["owner_id"] in ally_ids_batt):
+			continue
+		if not station["operative"] or station["battery_count"] <= 0:
+			continue
+		var dist := system.position.distance_to(station["position"])
+		var density := Combat.calculate_shield_density(dist)
+		support += station["battery_count"] * density * ShipTypes.SHIELD_BATTERY_SUPPORT_FACTOR
 	return base + int(support)
 
 
@@ -6319,10 +6402,11 @@ func _get_fleet_segment(fleet: Fleet) -> Dictionary:
 
 
 ## Returns list of sensor source dicts for current player (stars + operative stations + own patrol fleets).
-func _get_sensor_sources() -> Array:
+## Parameterized sensor-source builder used by Phase 4 shared-vision blip scan.
+func _get_sensor_sources_for_player(pid: int) -> Array:
 	var sources: Array = []
 	for sys in systems:
-		if sys.owner_id == current_player:
+		if sys.owner_id == pid:
 			sources.append({
 				"pos": sys.position,
 				"base": ShipTypes.SENSOR_BASE_STAR,
@@ -6330,7 +6414,7 @@ func _get_sensor_sources() -> Array:
 				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STAR,
 			})
 	for station in stations:
-		if station["owner_id"] == current_player and station["operative"]:
+		if station["owner_id"] == pid and station["operative"]:
 			sources.append({
 				"pos": station["position"],
 				"base": ShipTypes.SENSOR_BASE_STATION,
@@ -6338,7 +6422,7 @@ func _get_sensor_sources() -> Array:
 				"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_STATION,
 			})
 	for fleet in fleets_in_transit:
-		if fleet.is_patrol and fleet.owner_id == current_player:
+		if fleet.is_patrol and fleet.owner_id == pid:
 			var seg = _get_fleet_segment(fleet)
 			if not seg.is_empty():
 				sources.append({
@@ -6348,6 +6432,10 @@ func _get_sensor_sources() -> Array:
 					"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_PATROL,
 				})
 	return sources
+
+
+func _get_sensor_sources() -> Array:
+	return _get_sensor_sources_for_player(current_player)
 
 
 ## Removes blip memory entries older than the previous turn.
@@ -7661,6 +7749,12 @@ func _hotseat_try_form_alliance(neg_id: String) -> void:
 		"terminated_by": -1,
 		"termination_turn": -1,
 	})
+	# Phase 4 — Reveal all stations to both allied players
+	for station in stations:
+		if station["owner_id"] == pa and pb not in station["discovered_by"]:
+			station["discovered_by"].append(pb)
+		elif station["owner_id"] == pb and pa not in station["discovered_by"]:
+			station["discovered_by"].append(pa)
 	alliance_negotiations.remove_at(neg_idx)
 	# Cancel other negotiations involving these two players
 	alliance_negotiations = alliance_negotiations.filter(func(n):
