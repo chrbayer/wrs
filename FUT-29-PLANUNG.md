@@ -17,7 +17,7 @@ Ein Spieler kann einem anderen ein Bündnis anbieten. Beide verhandeln kooperati
 |-------|--------|--------|
 | **1** | Verhandlungs-UI, Angebot/Änderung/Zustimmung, Flottenübertragung als Zahlung, Bündnisanzeige, Kündigung mit Frist, Savegame-Integration | ✅ Fertig |
 | **2** | Non-Aggression-Erzwingung: Flotten auf verbündete Sterne/Stationen werden blockiert (Client + Server), verbündete Flotten können nicht abgefangen werden, verbündete Schildlinien wirken nicht auf verbündete Flotten | ✅ Fertig |
-| **3** | Shared Vision: verbündete Systeme aus FoW sichtbar | ❌ Offen |
+| **3** | Shared Vision: alle verbündeten Sterne/Stationen immer sichtbar mit vollen Sensordaten; verbündete Flotten als Blips sichtbar (ohne Sensorreichweitenbeschränkung); verbündetes Territorium löscht FoW-Overlay | ✅ Fertig |
 | **4** | Allianz-Kooperation: alle Blips des Verbündeten sichtbar, Garrison auf verbündeten Sternen, Stationen für Verbündete sichtbar und als Unterstützung | ❌ Offen |
 | **5** | Flottengeschenke innerhalb eines aktiven Bündnisses (freiwillige Transfers zwischen Verbündeten außerhalb der Gründungszahlung); AI-Bündnislogik | ❌ Offen |
 
@@ -213,4 +213,5 @@ Logistik-Subpanel (vor eigener Zustimmung):
 - [ ] Protokoll in FUT-22-KONZEPT.md ergänzt
 - [x] Phase 1 implementiert
 - [x] Phase 2 implementiert (Non-Aggression-Erzwingung)
-- [ ] Phase 3–5 geplant und implementiert
+- [x] Phase 3 implementiert (Shared Vision)
+- [ ] Phase 4–5 geplant und implementiert

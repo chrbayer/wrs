@@ -1161,11 +1161,17 @@ func _update_fog_of_war() -> void:
 	if not system_memory.has(current_player):
 		system_memory[current_player] = {}
 
+	# Phase 3 — Shared vision: ally IDs for current player
+	var ally_ids := _get_ally_ids(current_player)
+
 	# First, determine which systems are visible to current player
 	var owned_systems: Array[StarSystem] = []
+	var allied_systems: Array[StarSystem] = []
 	for system in systems:
 		if system.owner_id == current_player:
 			owned_systems.append(system)
+		elif system.owner_id in ally_ids:
+			allied_systems.append(system)
 
 	# Collect scan sources: {pos, radius} — owned systems/stations use MAX_SYSTEM_DISTANCE,
 	# patrol fleets use their actual sensor radius (SENSOR_BASE_PATROL + ships * PER_SHIP).
@@ -1205,9 +1211,11 @@ func _update_fog_of_war() -> void:
 		var system_visible = false
 		var patrol_detail := false
 
-		# Check if system is owned by current player
+		# Check if system is owned by current player or an active ally (Phase 3)
 		if system.owner_id == current_player:
 			system_visible = true
+		elif system.owner_id in ally_ids:
+			system_visible = true  # Phase 3 — always visible
 		else:
 			# Check point scan sources (owned stars + stations)
 			for src in scan_sources:
@@ -1227,7 +1235,8 @@ func _update_fog_of_war() -> void:
 		if system_visible:
 			system.show_system()
 			system.update_visuals()
-			if system.owner_id == current_player:
+			if system.owner_id == current_player or system.owner_id in ally_ids:
+				# Own and allied systems: full sensor data (Phase 3)
 				system.show_fighter_count()
 				system_memory[current_player][system.system_id] = {
 					"owner_id": system.owner_id,
@@ -1270,11 +1279,12 @@ func _update_fog_of_war() -> void:
 			else:
 				system.hide_system()
 
-	# Update shield line memory for fog of war
-	_update_shield_line_memory(owned_systems)
+	# Update shield line memory for fog of war (include allied systems for Phase 3)
+	var combined_visible_systems: Array[StarSystem] = owned_systems + allied_systems
+	_update_shield_line_memory(combined_visible_systems)
 
-	# Update visibility overlay texture
-	_update_visibility_texture(owned_systems)
+	# Update visibility overlay texture (allied territory also clears FoW — Phase 3)
+	_update_visibility_texture(combined_visible_systems)
 
 	# Radar-Blips: scan for enemy fleets within sensor range of own systems/stations
 	var sources = _get_sensor_sources()
@@ -1321,6 +1331,38 @@ func _update_fog_of_war() -> void:
 					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
 					"size_hint": best_hint, "owner_id": fleet.owner_id,
 				}
+	# Phase 3 — Allied fleets always visible as blips (no sensor range check)
+	for fleet in fleets_in_transit:
+		if not (fleet.owner_id in ally_ids):
+			continue
+		var seg = _get_fleet_segment(fleet)
+		if seg.is_empty():
+			continue
+		var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+		var key := _fleet_key(fleet)
+		_fleet_blip_memory[key] = {
+			"pos": seg["end"], "turn": current_turn,
+			"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+		}
+		var total_tt := fleet.arrival_turn - fleet.departure_turn
+		if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
+			var trail_src_a: Vector2
+			var trail_tgt_a: Vector2
+			if fleet.is_patrol:
+				if fleet.outbound:
+					trail_src_a = _get_entity_world_pos(fleet.source_system_id)
+					trail_tgt_a = fleet.waypoint
+				else:
+					trail_src_a = fleet.waypoint
+					trail_tgt_a = _get_entity_world_pos(fleet.target_system_id)
+			else:
+				trail_src_a = _get_entity_world_pos(fleet.source_system_id)
+				trail_tgt_a = _get_entity_world_pos(fleet.target_system_id)
+			var p_prev_a := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
+			_fleet_blip_memory["dim_" + key] = {
+				"pos": trail_src_a.lerp(trail_tgt_a, p_prev_a), "turn": current_turn - 1,
+				"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+			}
 	_purge_blip_memory()
 
 
@@ -1360,8 +1402,11 @@ func update_system_memory_for_player(player_id: int) -> void:
 				seg_e = fleet.waypoint.lerp(home_pos, pc)
 			patrol_corridors_m.append({"start": seg_s, "end": seg_e, "radius": r})
 
+	# Phase 3 — Shared vision: allied player IDs
+	var allied_ids_m := _get_ally_ids(player_id)
+
 	for system in systems:
-		var visible = system.owner_id == player_id
+		var visible = system.owner_id == player_id or system.owner_id in allied_ids_m
 		var patrol_detail_m := false
 		if not visible:
 			for src in scan_sources:
@@ -1377,7 +1422,8 @@ func update_system_memory_for_player(player_id: int) -> void:
 							patrol_detail_m = true
 							break
 		if visible:
-			if system.owner_id == player_id:
+			if system.owner_id == player_id or system.owner_id in allied_ids_m:
+				# Own and allied systems: full sensor data (Phase 3)
 				system_memory[player_id][system.system_id] = {
 					"owner_id": system.owner_id,
 					"fighter_count": system.fighter_count,
@@ -1443,10 +1489,15 @@ func update_blip_memory_for_player(player_id: int) -> void:
 					"size_ratio": ShipTypes.SENSOR_SIZE_RATIO_PATROL,
 				})
 
-	# Scan all enemy transit fleets
+	# Phase 3 — Shared vision: allied player IDs
+	var allied_ids_b := _get_ally_ids(player_id)
+
+	# Scan all non-own non-allied transit fleets (sensor range check)
 	for fleet in fleets_in_transit:
 		if fleet.owner_id == player_id:
 			continue
+		if fleet.owner_id in allied_ids_b:
+			continue  # Allied fleets handled separately below
 		var seg = _get_fleet_segment(fleet)
 		if seg.is_empty():
 			continue
@@ -1487,6 +1538,39 @@ func update_blip_memory_for_player(player_id: int) -> void:
 					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
 					"size_hint": best_hint, "owner_id": fleet.owner_id,
 				}
+
+	# Phase 3 — Allied fleets always visible as blips (no sensor range check)
+	for fleet in fleets_in_transit:
+		if not (fleet.owner_id in allied_ids_b):
+			continue
+		var seg = _get_fleet_segment(fleet)
+		if seg.is_empty():
+			continue
+		var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+		var key := _fleet_key(fleet)
+		_mp_blip_memory[player_id][key] = {
+			"pos": seg["end"], "turn": current_turn,
+			"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+		}
+		var total_tt_a := fleet.arrival_turn - fleet.departure_turn
+		if total_tt_a > 1 and current_turn - 1 > fleet.departure_turn:
+			var trail_src_b: Vector2
+			var trail_tgt_b: Vector2
+			if fleet.is_patrol:
+				if fleet.outbound:
+					trail_src_b = _get_entity_world_pos(fleet.source_system_id)
+					trail_tgt_b = fleet.waypoint
+				else:
+					trail_src_b = fleet.waypoint
+					trail_tgt_b = _get_entity_world_pos(fleet.target_system_id)
+			else:
+				trail_src_b = _get_entity_world_pos(fleet.source_system_id)
+				trail_tgt_b = _get_entity_world_pos(fleet.target_system_id)
+			var p_prev_b := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt_a), 0.0, 1.0)
+			_mp_blip_memory[player_id]["dim_" + key] = {
+				"pos": trail_src_b.lerp(trail_tgt_b, p_prev_b), "turn": current_turn - 1,
+				"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
+			}
 
 	# Purge entries older than previous turn for this player
 	var to_erase: Array = []
@@ -7482,6 +7566,19 @@ func _hotseat_alliance_approve(neg_id: String) -> void:
 func _hotseat_alliance_cancel(neg_id: String) -> void:
 	alliance_negotiations = alliance_negotiations.filter(
 		func(n): return n["negotiation_id"] != neg_id)
+
+
+## Returns an Array of player IDs that are actively allied with player_id.
+func _get_ally_ids(player_id: int) -> Array:
+	var ids: Array = []
+	for al in alliances:
+		if al["status"] != "active":
+			continue
+		if al.get("player_a") == player_id:
+			ids.append(al["player_b"])
+		elif al.get("player_b") == player_id:
+			ids.append(al["player_a"])
+	return ids
 
 
 ## Returns true if pid_a and pid_b are currently in an active alliance.

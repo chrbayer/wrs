@@ -37,6 +37,16 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		var s := serialize(game)
 		s["fow_enabled"] = false
 		return s
+	# Phase 3 — Shared vision: collect allied player IDs
+	var allied_ids: Dictionary = {}  # player_id -> true (for O(1) lookup)
+	for al in game.alliances:
+		if al.get("status") != "active":
+			continue
+		if al.get("player_a") == player_id:
+			allied_ids[al["player_b"]] = true
+		elif al.get("player_b") == player_id:
+			allied_ids[al["player_a"]] = true
+
 	# Build point scan sources (owned stars + stations)
 	var scan_sources: Array = []
 	for sys in game.systems:
@@ -72,7 +82,8 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 	# Determine which systems are currently visible
 	var visible_ids: Dictionary = {}  # system_id -> true
 	for sys in game.systems:
-		if sys.owner_id == player_id:
+		if sys.owner_id == player_id or allied_ids.has(sys.owner_id):
+			# Own and allied systems always visible (Phase 3)
 			visible_ids[sys.system_id] = true
 			continue
 		for src in scan_sources:
@@ -93,14 +104,14 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 	for sys in game.systems:
 		var sd = sys.to_dict()
 		if visible_ids.has(sys.system_id):
-			if sys.owner_id != player_id:
-				# Visible but not owned: apply FoW info from memory
+			if sys.owner_id != player_id and not allied_ids.has(sys.owner_id):
+				# Visible but not owned and not allied: apply FoW info from memory
 				var mem = player_memory.get(sys.system_id, {})
 				sd["fighter_count"] = mem.get("fighter_count", "?")
 				sd["bomber_count"] = mem.get("bomber_count", 0)
 				sd["battery_count"] = mem.get("battery_count", -1)
 				sd["fow_visible"] = true
-			# Owned: full data included as-is
+			# Owned or allied: full data included as-is (Phase 3)
 			systems_out.append(sd)
 		elif player_memory.has(sys.system_id):
 			# Not currently visible but remembered
