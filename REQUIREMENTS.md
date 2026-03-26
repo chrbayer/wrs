@@ -857,9 +857,9 @@
 
 | ID     | Requirement                                                                                                                          | Status |
 |--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
-| CH-29  | In the Multiplayer lobby (before game start) a **Global Chat** panel shall be permanently visible — no C-button toggle; it uses a layout integrated into the lobby screen | ❌ Planned |
-| CH-30  | Lobby chat shall support Global messages only; 1:1 is not available in the lobby                                                    | ❌ Planned |
-| CH-31  | Lobby chat messages are session-scoped and are not transferred to the in-game chat history when the game starts                      | ❌ Planned |
+| CH-29  | In the Multiplayer lobby (before game start) a **Global Chat** panel shall be permanently visible — no C-button toggle; it uses a layout integrated into the lobby screen | ✅ Phase 4 |
+| CH-30  | Lobby chat shall support Global messages only; 1:1 is not available in the lobby                                                    | ✅ Phase 4 |
+| CH-31  | Lobby chat messages are session-scoped and are not transferred to the in-game chat history when the game starts                      | ✅ Phase 4 |
 
 ### Mobile Input (Phase 5)
 
@@ -899,7 +899,7 @@
 | FUT-24 | DE/EN localization: all in-game UI strings, buttons, status texts, tooltips switchable between German and English; language preference persisted across sessions | ✅ Done |
 | FUT-25 | Multiplayer extension: browse and join games that were explicitly marked public during creation, without knowing the game code | ✅ Done |
 | FUT-26 | User registration and login: persistent accounts with username/password, server-side identity       | ❌ Not implemented |
-| FUT-27 | In-game chat system: Hotseat 1:1 sealed (Phase 1), MP Global (Phase 2), MP 1:1 (Phase 3) done; Lobby Chat, Mobile input planned. See CH-01–CH-39. | 🔧 Phase 3 done |
+| FUT-27 | In-game chat system: Hotseat 1:1 sealed (Phase 1), MP Global (Phase 2), MP 1:1 (Phase 3), Lobby Chat (Phase 4) done; Mobile input planned. See CH-01–CH-43. | 🔧 Phase 4 done |
 | FUT-28 | Slow mode / play-by-mail: turns resolve at a configurable daily UTC deadline; retractable orders; no early resolution; configurable AI takeover on disconnect. See SM-01–SM-24. | ✅ Done |
 | FUT-29 | Alliance system: human players (and optionally AI) can form alliances — shared vision, non-aggression, coordinated victory | ❌ Not implemented |
 | FUT-30 | AI improvement: strength-based targeting, force ratios, interior forwarding, persistent `ai_state` (combat memory, nemesis, buildup, adaptive ratios, station/shield integration), rebellion consolidation, tactic rebalancing, headless simulator. See `AI-DESIGN.md`, `SIMULATION.md`. | ✅ Done |

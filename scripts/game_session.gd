@@ -501,6 +501,22 @@ func _handle_chat_send(player_id: int, data: Dictionary) -> void:
 	var entry = _find_player(player_id)
 	if entry == null:
 		return
+	# Lobby chat: global-only broadcast, not stored in _chat_history (CH-31)
+	if state == SessionState.LOBBY:
+		var lobby_msg := {
+			"type": "chat_message",
+			"sender_id": player_id,
+			"sender_name": entry["player_name"],
+			"recipient_id": -1,
+			"text": text,
+			"turn": 0,
+			"ts": int(Time.get_unix_time_from_system()),
+			"anonymous": false,
+		}
+		for other in _players:
+			if not other["is_ai"] and not other["disconnected"]:
+				_send_to_player(other["player_id"], lobby_msg)
+		return
 	var recipient_id: int = int(data.get("recipient_id", -1))
 	var anonymous: bool = data.get("anonymous", false) and recipient_id == -1
 	var msg := {

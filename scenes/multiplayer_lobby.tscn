@@ -400,6 +400,41 @@ text = ""
 theme_override_font_sizes/font_size = 20
 custom_minimum_size = Vector2(0, 80)
 
+[node name="LobbyChatSection" type="VBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LobbyChatLabel" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection"]
+layout_mode = 2
+text = "Chat"
+theme_override_font_sizes/font_size = 20
+
+[node name="LobbyChatScroll" type="ScrollContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 150)
+
+[node name="LobbyChatLog" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection/LobbyChatScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 18
+
+[node name="LobbyChatInputRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LobbyChatInput" type="LineEdit" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection/LobbyChatInputRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Type a message..."
+theme_override_font_sizes/font_size = 20
+max_length = 300
+
+[node name="LobbyChatSendBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection/LobbyChatInputRow"]
+layout_mode = 2
+text = "Send"
+theme_override_font_sizes/font_size = 20
+
 [node name="StartGameBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel"]
 text = "Start Game"
 custom_minimum_size = Vector2(0, 44)

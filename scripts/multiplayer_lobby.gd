@@ -50,6 +50,9 @@ var _server_reachable: bool = false
 # fail after that, fall through to a fresh join_game attempt.
 var _has_tried_load_game_fallback: bool = false
 
+# FUT-27 Phase 4: Lobby chat
+var _lobby_chat_lines: Array[String] = []
+
 
 # ── Node references (set in _ready) ───────────────────────────────────────────
 
@@ -99,6 +102,11 @@ var _has_tried_load_game_fallback: bool = false
 
 @onready var waiting_code_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/GameCodeLabel
 @onready var player_list_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/PlayerListLabel
+@onready var lobby_chat_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection/LobbyChatLabel
+@onready var lobby_chat_scroll: ScrollContainer = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection/LobbyChatScroll
+@onready var lobby_chat_log: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection/LobbyChatScroll/LobbyChatLog
+@onready var lobby_chat_input: LineEdit = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection/LobbyChatInputRow/LobbyChatInput
+@onready var lobby_chat_send_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/LobbyChatSection/LobbyChatInputRow/LobbyChatSendBtn
 @onready var start_game_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/StartGameBtn
 @onready var waiting_back_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/BackBtn
 @onready var waiting_status_label: Label = $Background/Center/Panel/Scroll/MarginContainer/VBox/WaitingPanel/StatusLabel
@@ -136,6 +144,8 @@ func _ready() -> void:
 	back_btn.pressed.connect(_on_back_pressed)
 	start_game_btn.pressed.connect(_on_start_game_pressed)
 	waiting_back_btn.pressed.connect(_on_waiting_back_pressed)
+	lobby_chat_send_btn.pressed.connect(_on_lobby_chat_send)
+	lobby_chat_input.text_submitted.connect(func(_t): _on_lobby_chat_send())
 	mp_galaxy_s_btn.pressed.connect(func(): _mp_select_galaxy("small"))
 	mp_galaxy_m_btn.pressed.connect(func(): _mp_select_galaxy("medium"))
 	mp_galaxy_l_btn.pressed.connect(func(): _mp_select_galaxy("large"))
@@ -255,6 +265,9 @@ func _refresh_texts() -> void:
 	back_btn.tooltip_text = _t("mp_tt_back")
 	get_node(base + "/WaitingPanel/ShareHint").text = _t("mp_share_code")
 	get_node(base + "/WaitingPanel/PlayerListHeader").text = _t("mp_players_lobby")
+	lobby_chat_label.text = _t("chat_title")
+	lobby_chat_input.placeholder_text = _t("chat_placeholder")
+	lobby_chat_send_btn.text = _t("chat_send_btn")
 	start_game_btn.text = _t("mp_start")
 	start_game_btn.tooltip_text = _t("mp_tt_start")
 	waiting_back_btn.text = _t("mp_leave")
@@ -422,6 +435,7 @@ func _connect_and_send(player_name: String, is_host: bool, code: String, setting
 	_client.game_state_updated.connect(_on_game_state_updated_for_reconnect)
 	_client.server_error.connect(_on_server_error)
 	_client.lobby_closed.connect(_on_lobby_closed)
+	_client.chat_message_received.connect(_on_lobby_chat_message)
 
 	var url = _build_server_url()
 	_client.connect_to_server(url)
@@ -535,6 +549,31 @@ func _on_lobby_closed(_reason: String) -> void:
 	_show_panel(LobbyState.CONNECT)
 	connect_status_label.text = _t("mp_lobby_closed")
 	_disconnect_client()
+
+
+# ── FUT-27 Phase 4: Lobby chat ─────────────────────────────────────────────────
+
+func _on_lobby_chat_message(msg: Dictionary) -> void:
+	if _state != LobbyState.WAITING:
+		return
+	var sender: String = msg.get("sender_name", "?")
+	var text: String = msg.get("text", "")
+	_lobby_chat_lines.append("%s: %s" % [sender, text])
+	_refresh_lobby_chat()
+
+
+func _on_lobby_chat_send() -> void:
+	var text := lobby_chat_input.text.strip_edges()
+	if text.is_empty() or _client == null:
+		return
+	_client.send_chat(text)
+	lobby_chat_input.text = ""
+
+
+func _refresh_lobby_chat() -> void:
+	lobby_chat_log.text = "\n".join(_lobby_chat_lines)
+	lobby_chat_scroll.call_deferred("set_v_scroll",
+			lobby_chat_scroll.get_v_scroll_bar().max_value)
 
 
 func _localize_server_error(message: String) -> String:
@@ -660,6 +699,8 @@ func _cleanup_client() -> void:
 	_server_reachable = false
 	_has_tried_load_game_fallback = false
 	_slots.clear()
+	_lobby_chat_lines.clear()
+	lobby_chat_log.text = ""
 
 
 # ── FUT-01 Phase 2: Resume saved multiplayer game ─────────────────────────────
@@ -713,6 +754,7 @@ func _connect_and_load(game_code: String) -> void:
 	_client.game_started.connect(_on_game_started)
 	_client.game_state_updated.connect(_on_game_state_updated_for_reconnect)
 	_client.server_error.connect(_on_server_error)
+	_client.chat_message_received.connect(_on_lobby_chat_message)
 
 	var url = _build_server_url()
 	_client.connect_to_server(url)
