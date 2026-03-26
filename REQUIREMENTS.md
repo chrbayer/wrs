@@ -350,6 +350,8 @@
 | GS-09 | On server restart, `resume_from_save()` shall restore game settings from the save envelope with safe defaults for missing fields | ✅ Done |
 | GS-10 | Default values for all settings shall reproduce the current unmodified game behaviour | ✅ Done |
 | GS-11 | FoW-Off shall also apply in single-player and hotseat modes: all systems are fully visible and `system_memory` is populated with real troop counts (no "?" placeholders) | ✅ Done |
+| GS-12 | SP game settings (galaxy size, combat balance, FoW, victory condition, player count, human/AI + tactic per slot) shall be persisted to `user://settings.cfg [sp]` when the game is started and restored on next app launch so the setup screen opens with the last-used configuration | ✅ Done |
+| GS-13 | MP game creation settings (galaxy size, combat balance, FoW, victory condition, slow mode, turn deadline hour, AI-takeover threshold, public flag) shall be persisted to `user://settings.cfg [mp]` when a game is created and restored when the multiplayer lobby opens; SP and MP settings are stored in separate sections and do not affect each other | ✅ Done |
 
 ---
 
@@ -464,7 +466,7 @@
 | UI-30 | Send fleet dialog shall display fighter morale when below 100% | ✅ Done |
 | UI-31 | Setup screen allows per-player Human/AI selection with tactic choice | ✅ Done |
 | UI-32 | In all-AI spectator mode, Space key toggles pause/resume with "PAUSED" indicator | ✅ Done |
-| UI-33 | Setup screen shall restore previous game's settings (player count, human/AI, tactics) on restart | ✅ Done |
+| UI-33 | Setup screen shall restore previous game's settings (player count, human/AI, tactics) on in-session restart and across app sessions (persisted in `user://settings.cfg [sp]`) | ✅ Done |
 | UI-34 | An "Orders" button toggles order mode; clicking source then target opens a config panel for recurring fleet transfers with garrison thresholds. Each source can have only one order. Fighters/bombers are sent separately by default. Double-click target for instant order. | ✅ Done |
 | UI-35 | Standing orders are shown as arrows on the map (only visible in order mode) with hover info, click to select (glow effect), and double-click to edit | ✅ Done |
 | UI-36 | Fleet arrow and standing order arrow labels shall be positioned beside the arrow, not on it. The horizontal text anchor is adjusted based on the arrow angle: labels to the right of the arrow are left-aligned; labels to the left are right-aligned; labels above/below (nearly horizontal arrows) are centered | ✅ Done |

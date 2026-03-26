@@ -14,6 +14,7 @@ var current_player: int = 0
 # Game settings (FUT-06)
 var game_galaxy_size: String = "medium"
 var game_defender_bonus: float = Combat.DEFENDER_BONUS
+var _sp_combat_mode: String = "standard"  # mirrors game_defender_bonus as a string for persistence
 var game_fow_enabled: bool = true
 var game_victory_condition: String = "conquest"
 var game_started: bool = false
@@ -509,10 +510,10 @@ func _setup_ui_connections() -> void:
 	victory_conq_btn.pressed.connect(func(): _select_victory("conquest"))
 	victory_d75_btn.pressed.connect(func():  _select_victory("dom75"))
 	victory_d60_btn.pressed.connect(func():  _select_victory("dom60"))
-	_select_galaxy("medium")
-	_select_combat("standard")
-	_select_fow(true)
-	_select_victory("conquest")
+	_select_galaxy(game_galaxy_size)
+	_select_combat(_sp_combat_mode)
+	_select_fow(game_fow_enabled)
+	_select_victory(game_victory_condition)
 	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	quit_button.pressed.connect(func(): get_tree().quit())
@@ -915,6 +916,7 @@ func _on_start_game_pressed() -> void:
 	# Remember setup for restart
 	last_setup_player_count = player_count
 	last_setup_configs = player_configs.duplicate()
+	_save_sp_settings()
 
 	setup_screen.visible = false
 	# Show game UI
@@ -4181,7 +4183,20 @@ func _on_close_help_pressed() -> void:
 
 func _save_language_pref() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")  # preserve other sections ([sp], [mp])
 	cfg.set_value("ui", "language", ui_language)
+	cfg.save("user://settings.cfg")
+
+
+func _save_sp_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")
+	cfg.set_value("sp", "galaxy_size", game_galaxy_size)
+	cfg.set_value("sp", "combat_mode", _sp_combat_mode)
+	cfg.set_value("sp", "fow_enabled", game_fow_enabled)
+	cfg.set_value("sp", "victory", game_victory_condition)
+	cfg.set_value("sp", "player_count", last_setup_player_count)
+	cfg.set_value("sp", "player_configs", last_setup_configs)
 	cfg.save("user://settings.cfg")
 
 
@@ -4192,6 +4207,19 @@ func _load_language_pref() -> void:
 		help_language = lang
 		ui_language = lang
 		UiStrings.lang = lang
+		# SP game settings — set vars; _show_setup_screen will call _select_* with them
+		game_galaxy_size   = cfg.get_value("sp", "galaxy_size", "medium")
+		_sp_combat_mode    = cfg.get_value("sp", "combat_mode", "standard")
+		var bonus_map := {"aggressive": 1.0, "standard": Combat.DEFENDER_BONUS, "defensive": 2.0}
+		game_defender_bonus = bonus_map.get(_sp_combat_mode, Combat.DEFENDER_BONUS)
+		game_fow_enabled       = cfg.get_value("sp", "fow_enabled", true)
+		game_victory_condition = cfg.get_value("sp", "victory", "conquest")
+		var pcount: int = cfg.get_value("sp", "player_count", 0)
+		if pcount > 0:
+			last_setup_player_count = pcount
+			var configs = cfg.get_value("sp", "player_configs", [])
+			if configs is Array:
+				last_setup_configs = configs
 
 
 func _on_language_de_pressed() -> void:
@@ -6212,6 +6240,7 @@ func _select_galaxy(size: String) -> void:
 
 
 func _select_combat(mode: String) -> void:
+	_sp_combat_mode = mode
 	var bonus_map = {"aggressive": 1.0, "standard": Combat.DEFENDER_BONUS, "defensive": 2.0}
 	game_defender_bonus = bonus_map.get(mode, Combat.DEFENDER_BONUS)
 	_opt_btn(combat_a_btn, mode == "aggressive")

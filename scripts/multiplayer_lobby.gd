@@ -178,6 +178,7 @@ func _ready() -> void:
 	_mp_select_victory("conquest")
 	_mp_select_slow(false)
 	_mp_select_public(false)
+	_load_mp_settings()  # override defaults with persisted values
 	player_count_option.clear()
 	for n in [2, 3, 4]:
 		player_count_option.add_item(_t("players_count") % n, n)
@@ -377,6 +378,7 @@ func _on_create_pressed() -> void:
 		"slow_turn_hour":         _mp_slow_turn_hour,
 		"slow_ai_takeover_hours": _mp_slow_ai_takeover_hours,
 	}
+	_save_mp_settings()
 	_connect_and_send(player_name, true, "", settings)
 
 
@@ -884,6 +886,46 @@ func _mp_select_public(enabled: bool) -> void:
 	_mp_public = enabled
 	_opt_btn(mp_public_on_btn,  enabled)
 	_opt_btn(mp_public_off_btn, not enabled)
+
+
+# ── Settings persistence ───────────────────────────────────────────────────────
+
+const _SETTINGS_FILE := "user://settings.cfg"
+
+func _save_mp_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(_SETTINGS_FILE)
+	cfg.set_value("mp", "galaxy_size",          _mp_galaxy_size)
+	cfg.set_value("mp", "combat_balance",        _mp_combat_balance)
+	cfg.set_value("mp", "fow_enabled",           _mp_fow_enabled)
+	cfg.set_value("mp", "victory",               _mp_victory_condition)
+	cfg.set_value("mp", "slow_mode",             _mp_slow_mode)
+	cfg.set_value("mp", "slow_turn_hour",        _mp_slow_turn_hour)
+	cfg.set_value("mp", "slow_ai_takeover_hours", _mp_slow_ai_takeover_hours)
+	cfg.set_value("mp", "public",                _mp_public)
+	cfg.save(_SETTINGS_FILE)
+
+
+func _load_mp_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(_SETTINGS_FILE) != OK:
+		return
+	_mp_select_galaxy(cfg.get_value("mp", "galaxy_size", _mp_galaxy_size))
+	_mp_select_combat(cfg.get_value("mp", "combat_balance", _mp_combat_balance))
+	_mp_select_fow(cfg.get_value("mp", "fow_enabled", _mp_fow_enabled))
+	_mp_select_victory(cfg.get_value("mp", "victory", _mp_victory_condition))
+	_mp_select_slow(cfg.get_value("mp", "slow_mode", _mp_slow_mode))
+	_mp_select_public(cfg.get_value("mp", "public", _mp_public))
+	var hour: int = cfg.get_value("mp", "slow_turn_hour", _mp_slow_turn_hour)
+	_mp_slow_turn_hour = hour
+	var idx_h := mp_slow_hour_opt.get_item_index(hour)
+	if idx_h >= 0:
+		mp_slow_hour_opt.selected = idx_h
+	var takeover: int = cfg.get_value("mp", "slow_ai_takeover_hours", _mp_slow_ai_takeover_hours)
+	_mp_slow_ai_takeover_hours = takeover
+	var idx_t := mp_slow_takeover_opt.get_item_index(takeover)
+	if idx_t >= 0:
+		mp_slow_takeover_opt.selected = idx_t
 
 
 # ── FUT-25: Game browser ───────────────────────────────────────────────────────
