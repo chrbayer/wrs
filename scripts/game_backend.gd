@@ -17,6 +17,8 @@ signal player_disconnected(player_id: int, reconnect_timeout: float)
 signal player_reconnected(player_id: int)
 signal player_ai_takeover(player_id: int)
 signal player_self_eliminated()
+signal chat_message_received(msg: Dictionary)
+signal chat_history_received(messages: Array)
 
 
 # ── Game lifecycle ─────────────────────────────────────────────────────────────

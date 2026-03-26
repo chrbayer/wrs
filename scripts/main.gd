@@ -194,9 +194,11 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var chat_title_label: Label = $HUD/ChatPanel/VBox/TitleRow/TitleLabel
 @onready var close_chat_button: Button = $HUD/ChatPanel/VBox/TitleRow/CloseChatButton
 @onready var chat_recipient_label: Label = $HUD/ChatPanel/VBox/RecipientRow/RecipientLabel
-@onready var chat_recipient_option: OptionButton = $HUD/ChatPanel/VBox/RecipientRow/RecipientOption
+@onready var chat_recipient_buttons: HBoxContainer = $HUD/ChatPanel/VBox/RecipientRow/RecipientButtons
 @onready var chat_message_scroll: ScrollContainer = $HUD/ChatPanel/VBox/MessageScroll
 @onready var chat_message_list: VBoxContainer = $HUD/ChatPanel/VBox/MessageScroll/MessageList
+@onready var chat_anon_row: HBoxContainer = $HUD/ChatPanel/VBox/AnonRow
+@onready var chat_anon_check: Button = $HUD/ChatPanel/VBox/AnonRow/AnonCheckBox
 @onready var chat_input: LineEdit = $HUD/ChatPanel/VBox/InputRow/MessageInput
 @onready var chat_char_count_label: Label = $HUD/ChatPanel/VBox/InputRow/CharCountLabel
 @onready var chat_send_btn: Button = $HUD/ChatPanel/VBox/InputRow/SendMsgButton
@@ -209,6 +211,7 @@ var show_fleet_arrow: bool = false
 # Chat state (FUT-27)
 var _chat_messages: Array[Dictionary] = []
 var _chat_has_unread: bool = false
+var _chat_selected_recipient: int = -2  # -2 = Global, >=0 = player_id
 const CHAT_MAX_LENGTH: int = 300
 
 # Arrow drawing constants
@@ -567,7 +570,7 @@ func _setup_ui_connections() -> void:
 	chat_send_btn.pressed.connect(_send_chat_message)
 	chat_input.text_submitted.connect(func(_s: String): _send_chat_message())
 	chat_input.text_changed.connect(_on_chat_input_changed)
-	chat_recipient_option.item_selected.connect(func(_i: int): _refresh_chat_display())
+	chat_anon_check.toggled.connect(_on_chat_anon_toggled)
 
 	# Create AI delay timer
 	ai_delay_timer = Timer.new()
@@ -758,6 +761,7 @@ func _refresh_ingame_texts() -> void:
 	chat_button.tooltip_text = _t("tt_chat")
 	chat_title_label.text = _t("chat_title")
 	chat_recipient_label.text = _t("chat_to")
+	chat_anon_check.text = _t("chat_anon_check")
 	chat_send_btn.text = _t("chat_send_btn")
 	chat_input.placeholder_text = _t("chat_placeholder")
 
@@ -6271,6 +6275,8 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 	_network_backend.player_reconnected.connect(_on_network_player_reconnected)
 	_network_backend.player_ai_takeover.connect(_on_network_player_ai_takeover)
 	_network_backend.player_self_eliminated.connect(_on_network_player_self_eliminated)
+	_network_backend.chat_message_received.connect(_on_network_chat_message)
+	_network_backend.chat_history_received.connect(_on_network_chat_history)
 
 	var initial_state = _network_backend.get_game_state()
 	if not initial_state.is_empty():
@@ -6686,6 +6692,43 @@ func _on_network_player_ai_takeover(player_id: int) -> void:
 	_update_waiting_label()
 
 
+func _on_network_chat_message(msg: Dictionary) -> void:
+	var entry: Dictionary = msg.duplicate()
+	entry["sealed"] = false
+	var is_own: bool = entry["sender_id"] == _network_backend.get_local_player_id()
+	entry["read"] = is_own
+	_chat_messages.append(entry)
+	if not is_own:
+		if chat_panel.visible:
+			var sel := _chat_selected_recipient
+			var shows_this_msg: bool = (sel == -2 and entry.get("recipient_id", -99) == -1) \
+				or (sel == entry.get("sender_id", -99))
+			if shows_this_msg:
+				_refresh_chat_display()
+				return
+		_chat_has_unread = true
+		_update_chat_button()
+		if chat_panel.visible:
+			_update_recipient_highlights()
+	elif chat_panel.visible:
+		_refresh_chat_display()
+
+
+func _on_network_chat_history(messages: Array) -> void:
+	_chat_messages.clear()
+	for msg in messages:
+		var entry: Dictionary = (msg as Dictionary).duplicate()
+		entry["sealed"] = false
+		# Server sets read=true for messages the player received while connected,
+		# and read=false for messages that arrived while they were offline.
+		# Trust the server's value; no client-side override needed.
+		_chat_messages.append(entry)
+	_chat_has_unread = _chat_messages.any(func(m): return not m.get("read", true))
+	_update_chat_button()
+	if chat_panel.visible:
+		_refresh_chat_display()
+
+
 ## Build the waiting-screen label text from missing players + reconnect countdowns.
 func _update_waiting_label() -> void:
 	if not transition_screen.visible:
@@ -7050,6 +7093,9 @@ func _abort_game_to_setup() -> void:
 	_mp_slow_mode = false
 	_mp_orders_submitted = false
 	_mp_deadline_unix = 0.0
+	chat_panel.visible = false
+	_chat_messages.clear()
+	_chat_selected_recipient = -2
 	game_started = false
 	game_ended = false
 	# Clear star map nodes so the old galaxy doesn't show behind the setup screen
@@ -7149,18 +7195,16 @@ func _toggle_chat_panel() -> void:
 		_populate_chat_recipients()
 		# Auto-select the first sender who has unread messages
 		var unread_sender := _first_unread_sender()
-		if unread_sender >= 0:
-			for i in range(chat_recipient_option.item_count):
-				if chat_recipient_option.get_item_id(i) == unread_sender:
-					chat_recipient_option.select(i)
-					break
+		if unread_sender >= 0 and unread_sender != _chat_selected_recipient:
+			_chat_selected_recipient = unread_sender
 		_refresh_chat_display()
 		chat_input.grab_focus()
 
 
 func _first_unread_sender() -> int:
+	var local_id: int = _network_backend.get_local_player_id() if _network_backend != null else current_player
 	for msg in _chat_messages:
-		if msg["recipient_id"] == current_player and not msg.get("read", true):
+		if msg["recipient_id"] == local_id and not msg.get("read", true):
 			return msg["sender_id"]
 	return -1
 
@@ -7170,44 +7214,89 @@ func _update_chat_button() -> void:
 
 
 func _populate_chat_recipients() -> void:
-	var prev_id: int = -1
-	if chat_recipient_option.item_count > 0:
-		prev_id = chat_recipient_option.get_item_id(chat_recipient_option.selected)
-	chat_recipient_option.clear()
-	var restore_idx: int = 0
+	for child in chat_recipient_buttons.get_children():
+		child.queue_free()
+	var first_id: int = -99
+	if _network_backend != null:
+		var btn := _make_recipient_btn(_t("chat_global"), -2)
+		chat_recipient_buttons.add_child(btn)
+		if first_id == -99:
+			first_id = -2
+	var local_pid: int = _network_backend.get_local_player_id() if _network_backend != null else current_player
 	for i in range(players.size()):
-		if i == current_player or players[i].is_ai:
+		if i == local_pid or players[i].is_ai:
 			continue
-		var idx := chat_recipient_option.item_count
-		chat_recipient_option.add_item(players[i].player_name, i)
-		if i == prev_id:
-			restore_idx = idx
-	if chat_recipient_option.item_count > 0:
-		chat_recipient_option.select(restore_idx)
-	chat_recipient_option.disabled = chat_recipient_option.item_count == 0
+		var btn := _make_recipient_btn(players[i].player_name, i)
+		chat_recipient_buttons.add_child(btn)
+		if first_id == -99:
+			first_id = i
+	# Keep previous selection if still valid, otherwise fall back to first
+	var valid := false
+	for btn in chat_recipient_buttons.get_children():
+		if btn.get_meta("rid") == _chat_selected_recipient:
+			valid = true
+			break
+	if not valid and first_id != -99:
+		_chat_selected_recipient = first_id
+	_update_recipient_highlights()
+
+
+func _make_recipient_btn(label: String, recipient_id: int) -> Button:
+	var btn := Button.new()
+	btn.text = label
+	btn.set_meta("rid", recipient_id)
+	btn.add_theme_font_size_override("font_size", 18)
+	btn.pressed.connect(func():
+		_chat_selected_recipient = recipient_id
+		_update_recipient_highlights()
+		_refresh_chat_display()
+	)
+	return btn
 
 
 func _refresh_chat_display() -> void:
 	for child in chat_message_list.get_children():
 		child.queue_free()
-	if chat_recipient_option.item_count == 0:
+	if chat_recipient_buttons.get_child_count() == 0:
 		var info := Label.new()
 		info.text = _t("chat_no_recipients")
 		info.add_theme_font_size_override("font_size", 16)
 		chat_message_list.add_child(info)
 		return
-	var recipient_id: int = chat_recipient_option.get_item_id(chat_recipient_option.selected)
+	var recipient_id: int = _chat_selected_recipient
+	var local_id: int = _network_backend.get_local_player_id() if _network_backend != null else current_player
+	# Anonymous checkbox only for MP global chat
+	chat_anon_row.visible = _network_backend != null and recipient_id == -2
+	if not chat_anon_row.visible:
+		chat_anon_check.button_pressed = false
+		chat_anon_check.modulate = BTN_AVAILABLE
 	for msg in _chat_messages:
-		var is_to_me: bool = msg["recipient_id"] == current_player and msg["sender_id"] == recipient_id
-		var is_from_me: bool = msg["sender_id"] == current_player and msg["recipient_id"] == recipient_id
-		if not (is_to_me or is_from_me):
-			continue
-		if is_to_me and msg["sealed"]:
-			continue  # Received messages hidden until unsealed at turn start
+		var is_from_me: bool
+		var is_to_me: bool
+		if recipient_id == -2:
+			# Global chat (GLOBAL_ID=-2): show all global messages (data uses recipient_id=-1)
+			if msg.get("recipient_id", -99) != -1:
+				continue
+			is_from_me = msg["sender_id"] == local_id
+			is_to_me = not is_from_me
+		else:
+			# 1:1 Hotseat chat
+			is_to_me = msg["recipient_id"] == local_id and msg["sender_id"] == recipient_id
+			is_from_me = msg["sender_id"] == local_id and msg["recipient_id"] == recipient_id
+			if not (is_to_me or is_from_me):
+				continue
+			if is_to_me and msg["sealed"]:
+				continue  # Received messages hidden until unsealed at turn start
 		var lbl := Label.new()
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.size_flags_horizontal = Control.SIZE_FILL
-		var name_str: String = _t("chat_you") if is_from_me else msg["sender_name"]
+		var name_str: String
+		if msg.get("anonymous", false):
+			name_str = _t("chat_anonymous")
+		elif is_from_me:
+			name_str = _t("chat_you")
+		else:
+			name_str = msg["sender_name"]
 		lbl.text = "%s: %s" % [name_str, msg["text"]]
 		lbl.add_theme_font_size_override("font_size", 17)
 		if is_to_me and not msg.get("read", true):
@@ -7216,6 +7305,34 @@ func _refresh_chat_display() -> void:
 		chat_message_list.add_child(lbl)
 	await get_tree().process_frame
 	chat_message_scroll.scroll_vertical = chat_message_scroll.get_v_scroll_bar().max_value
+	_update_recipient_highlights()
+
+
+func _update_recipient_highlights() -> void:
+	var local_id: int = _network_backend.get_local_player_id() if _network_backend != null else current_player
+	for btn in chat_recipient_buttons.get_children():
+		var item_id: int = btn.get_meta("rid", -99)
+		var is_selected: bool = (item_id == _chat_selected_recipient)
+		var has_unread: bool = false
+		for msg in _chat_messages:
+			if not msg.get("read", true):
+				if item_id == -2 and msg.get("recipient_id", -99) == -1:
+					has_unread = true
+					break
+				elif item_id >= 0 and msg.get("sender_id", -99) == item_id \
+						and msg.get("recipient_id", -99) == local_id:
+					has_unread = true
+					break
+		if is_selected:
+			btn.modulate = BTN_ACTIVE        # cyan — currently open
+		elif has_unread:
+			btn.modulate = Color(1.0, 0.65, 0.0)  # orange — unread, not open
+		else:
+			btn.modulate = BTN_AVAILABLE     # white — no new messages
+
+
+func _on_chat_anon_toggled(pressed: bool) -> void:
+	_set_button_highlighted(chat_anon_check, pressed)
 
 
 func _on_chat_input_changed(new_text: String) -> void:
@@ -7224,15 +7341,25 @@ func _on_chat_input_changed(new_text: String) -> void:
 
 func _send_chat_message() -> void:
 	var text: String = chat_input.text.strip_edges()
-	if text.is_empty() or chat_recipient_option.item_count == 0:
+	if text.is_empty() or chat_recipient_buttons.get_child_count() == 0:
 		return
-	var recipient_id: int = chat_recipient_option.get_item_id(chat_recipient_option.selected)
+	var recipient_id: int = _chat_selected_recipient
+	# In MP mode all chat goes through the server; translate UI GLOBAL_ID (-2) → data -1
+	if _network_backend != null:
+		var net_recipient: int = -1 if recipient_id == -2 else recipient_id
+		var anonymous: bool = net_recipient == -1 and chat_anon_check.button_pressed
+		_network_backend.send_chat(text, net_recipient, anonymous)
+		chat_input.text = ""
+		chat_char_count_label.text = "0/%d" % CHAT_MAX_LENGTH
+		return
 	_chat_messages.append({
 		"sender_id": current_player,
 		"sender_name": players[current_player].player_name,
 		"recipient_id": recipient_id,
 		"text": text,
 		"turn": current_turn,
+		"ts": int(Time.get_unix_time_from_system()),
+		"anonymous": false,
 		"sealed": true,
 	})
 	chat_input.text = ""

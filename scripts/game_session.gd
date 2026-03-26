@@ -7,6 +7,8 @@ class_name GameSession
 ## The session is owned by ServerMain and lives as a child node.
 
 const DEBUG_SESSION = false  # Set true for verbose multiplayer debug output
+const CHAT_MAX_LENGTH := 300   # Must match main.gd CHAT_MAX_LENGTH
+const CHAT_HISTORY_MAX := 1000 # FIFO cap for _chat_history
 
 ## Emitted when the abandon timer expires. ServerMain listens and frees the session.
 signal session_abandoned()
@@ -71,6 +73,10 @@ var _slow_mode: bool = false
 var _turn_deadline_unix: float = 0.0      # Unix timestamp of next deadline
 var _slow_turn_hour: int = 23             # UTC hour for daily turn resolution (0-23)
 var _slow_ai_takeover_sec: float = 172800.0  # 48 h: inactivity before permanent AI takeover
+
+# In-game chat history — delivered to joining/reconnecting players (FUT-27)
+var _chat_history: Array[Dictionary] = []
+var _chat_msg_seq: int = 0  # Monotonic counter; stored in each message as "seq"
 
 # Combat reports for players who were disconnected during turn resolution.
 # Structure: player_id (int) -> Array[Array] where each inner Array is one turn's reports.
@@ -288,7 +294,11 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 		# Allow joining a running game when there is a human-configured slot that was
 		# started as an AI placeholder because no human joined before game start.
 		if target_slot == -1:
-			return {"error": "no open slots"}
+			# If there are disconnected slots, the game is in progress with missing players —
+			# return "game already started" so the lobby triggers the reconnect flow.
+			var has_disconnected := _players.any(func(e): return not e["is_ai"] \
+				and not e.get("ai_permanent", false) and e["disconnected"])
+			return {"error": "game already started" if has_disconnected else "no open slots"}
 		var unique_name = _unique_player_name(player_name)
 		var token = _generate_token()
 		_players.append({
@@ -323,6 +333,10 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 				var last_turn: Array = turns[-1]
 				_reconnect_combat_reports[target_slot] = [last_turn]
 				call_deferred("_send_to_player", target_slot, {"type": "combat_reports", "reports": last_turn})
+		# Deliver chat history (FUT-27)
+		var _ch_join := _chat_history_for(target_slot)
+		if not _ch_join.is_empty():
+			call_deferred("_send_to_player", target_slot, {"type": "chat_history", "messages": _ch_join})
 		# Notify the other players
 		_broadcast({"type": "player_reconnected", "player_id": target_slot})
 		print("GameSession %s: player %d joined running game as '%s'" % [game_code, target_slot, unique_name])
@@ -431,9 +445,16 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 						"game_code": game_code,
 						"state": state_data,
 					})
+					var _ch_first := _chat_history_for(entry["player_id"])
+					if not _ch_first.is_empty():
+						_send_to_player(entry["player_id"], {"type": "chat_history", "messages": _ch_first})
 				else:
 					_broadcast({"type": "player_reconnected", "player_id": entry["player_id"]})
 					_send_to_player(entry["player_id"], {"type": "game_state_update", "state": state_data})
+					# Deliver chat history on reconnect (FUT-27)
+					var _ch_recon := _chat_history_for(entry["player_id"])
+					if not _ch_recon.is_empty():
+						_send_to_player(entry["player_id"], {"type": "chat_history", "messages": _ch_recon})
 				# Deliver all combat reports accumulated while the player was disconnected.
 				# Reports are kept until the client sends "reports_acked".
 				var pending_pid = entry["player_id"]
@@ -467,8 +488,87 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 			_handle_end_turn(player_id)
 		"retract_turn":
 			_handle_retract_turn(player_id)
+		"chat_send":
+			_handle_chat_send(player_id, data)
 		_:
 			push_warning("GameSession %s: unknown message type '%s'" % [game_code, msg_type])
+
+
+func _handle_chat_send(player_id: int, data: Dictionary) -> void:
+	var text: String = data.get("text", "").strip_edges()
+	if text.is_empty() or text.length() > CHAT_MAX_LENGTH:
+		return
+	var entry = _find_player(player_id)
+	if entry == null:
+		return
+	var recipient_id: int = int(data.get("recipient_id", -1))
+	var anonymous: bool = data.get("anonymous", false) and recipient_id == -1
+	var msg := {
+		"type": "chat_message",
+		"sender_id": player_id,
+		"sender_name": entry["player_name"],
+		"recipient_id": recipient_id,
+		"text": text,
+		"turn": _game.current_turn if _game != null else 0,
+		"ts": int(Time.get_unix_time_from_system()),
+		"anonymous": anonymous,
+	}
+	var seq: int = _chat_msg_seq
+	_chat_msg_seq += 1
+	msg["seq"] = seq
+	if _chat_history.size() >= CHAT_HISTORY_MAX:
+		_chat_history.pop_front()
+	_chat_history.append(msg)  # History retains real sender_id for moderation
+	if recipient_id == -1:
+		if anonymous:
+			# Send the real message to the sender so they see their own name
+			_deliver_chat(player_id, msg, seq)
+			# Send anonymized version to everyone else
+			var anon_msg := msg.duplicate()
+			anon_msg["sender_id"] = -1
+			anon_msg["sender_name"] = ""
+			for other in _players:
+				if not other["is_ai"] and not other["disconnected"] and other["player_id"] != player_id:
+					_deliver_chat(other["player_id"], anon_msg, seq)
+		else:
+			for other in _players:
+				if not other["is_ai"] and not other["disconnected"]:
+					_deliver_chat(other["player_id"], msg, seq)
+	else:
+		_deliver_chat(player_id, msg, seq)
+		if recipient_id != player_id:
+			_deliver_chat(recipient_id, msg, seq)
+	_save_mp_game()
+
+
+# Send a chat message to a player and record delivery so history read-status is correct.
+# Only updates last_chat_seq when the player is currently connected.
+func _deliver_chat(player_id: int, msg: Dictionary, seq: int) -> void:
+	var entry = _find_player(player_id)
+	if entry == null:
+		return
+	_send_to_player(player_id, msg)
+	if not entry.get("disconnected", true):
+		entry["last_chat_seq"] = max(entry.get("last_chat_seq", -1), seq)
+
+
+# Return a filtered, read-annotated copy of _chat_history for one player.
+# Includes: global messages + messages where the player is sender or recipient.
+# Sets read=true for messages the player already received while connected.
+func _chat_history_for(player_id: int) -> Array:
+	var delivered_seq: int = -1
+	var entry = _find_player(player_id)
+	if entry != null:
+		delivered_seq = entry.get("last_chat_seq", -1)
+	var result: Array = []
+	for msg in _chat_history:
+		var rid: int = msg.get("recipient_id", -1)
+		var sid: int = msg.get("sender_id", -1)
+		if rid == -1 or sid == player_id or rid == player_id:
+			var m: Dictionary = msg.duplicate()
+			m["read"] = (msg.get("seq", -1) <= delivered_seq)
+			result.append(m)
+	return result
 
 
 func _handle_start_game(player_id: int, data: Dictionary) -> void:
@@ -1256,6 +1356,13 @@ func _check_abandon() -> void:
 
 # ── FUT-01 Phase 2: Server-side save / resume ──────────────────────────────────
 
+func _build_chat_delivered_dict() -> Dictionary:
+	var result := {}
+	for entry in _players:
+		result[str(entry["player_id"])] = entry.get("last_chat_seq", -1)
+	return result
+
+
 ## Persist full game state to user://mp_saves/<game_code>.json.
 ## Called after every resolved turn and before abandon tear-down.
 func _save_mp_game() -> void:
@@ -1282,6 +1389,9 @@ func _save_mp_game() -> void:
 		},
 		"turn_deadline_unix": _turn_deadline_unix,
 		"reconnect_combat_reports": _reconnect_combat_reports,
+		"chat_history": _chat_history,
+		"chat_msg_seq": _chat_msg_seq,
+		"chat_delivered": _build_chat_delivered_dict(),
 		"state": GameStateSerializer.serialize(_game),
 	}
 	DirAccess.make_dir_recursive_absolute("user://mp_saves")
@@ -1331,6 +1441,13 @@ func resume_from_save(envelope: Dictionary) -> bool:
 			_reconnect_combat_reports[int(pid_str)] = [reports_arr]
 		else:
 			_reconnect_combat_reports[int(pid_str)] = reports_arr
+	# Restore chat history
+	_chat_history.clear()
+	for entry in envelope.get("chat_history", []):
+		if entry is Dictionary:
+			_chat_history.append(entry)
+	_chat_msg_seq = envelope.get("chat_msg_seq", _chat_history.size())
+	var _chat_delivered_saved: Dictionary = envelope.get("chat_delivered", {})
 	# If the deadline passed during a server restart, recalculate for the next slot
 	if _slow_mode and _turn_deadline_unix > 0.0 and Time.get_unix_time_from_system() >= _turn_deadline_unix:
 		_turn_deadline_unix = _calculate_next_deadline()
@@ -1353,6 +1470,7 @@ func resume_from_save(envelope: Dictionary) -> bool:
 			"disconnected": true,
 			"orders_submitted": false,
 			"ever_connected": false,  # Triggers game_started on first reconnect
+			"last_chat_seq": int(_chat_delivered_saved.get(pid_str, -1)),
 		})
 
 	_max_players = saved_state["players"].size()

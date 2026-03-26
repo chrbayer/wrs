@@ -488,7 +488,7 @@ func _on_server_error(message: String) -> void:
 		return
 	if message in ["wrong password", "password required"]:
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = _t("mp_error") % message
+		connect_status_label.text = _t("mp_err_wrong_password")
 		password_input.grab_focus()
 		_disconnect_client()
 		return
@@ -527,7 +527,7 @@ func _on_server_error(message: String) -> void:
 		waiting_status_label.text = _t("mp_server_status") % message
 	else:
 		_show_panel(LobbyState.CONNECT)
-		connect_status_label.text = _t("mp_error") % message
+		connect_status_label.text = _localize_server_error(message)
 		_disconnect_client()
 
 
@@ -535,6 +535,19 @@ func _on_lobby_closed(_reason: String) -> void:
 	_show_panel(LobbyState.CONNECT)
 	connect_status_label.text = _t("mp_lobby_closed")
 	_disconnect_client()
+
+
+func _localize_server_error(message: String) -> String:
+	const ERROR_KEYS := {
+		"no open slots": "mp_err_no_slots",
+		"game not found": "mp_err_game_not_found",
+		"token expired": "mp_err_token_expired",
+		"already in a game": "mp_err_already_in_game",
+	}
+	for raw in ERROR_KEYS:
+		if raw in message:
+			return _t(ERROR_KEYS[raw])
+	return _t("mp_error") % message
 
 
 ## Pop the next token from the queue and send a reconnect request.

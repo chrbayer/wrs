@@ -29,6 +29,8 @@ signal player_ai_takeover(player_id: int)
 signal player_self_eliminated()
 signal game_list_received(games: Array)
 signal lobby_closed(reason: String)
+signal chat_message_received(msg: Dictionary)
+signal chat_history_received(messages: Array)
 
 var _peer: WebSocketPeer = WebSocketPeer.new()
 var _connected: bool = false
@@ -164,6 +166,10 @@ func send_load_game(game_code: String) -> void:
 	_send({"type": "load_game", "game_code": game_code.to_upper()})
 
 
+func send_chat(text: String, recipient_id: int = -1, anonymous: bool = false) -> void:
+	_send({"type": "chat_send", "text": text, "recipient_id": recipient_id, "anonymous": anonymous})
+
+
 # ── Message dispatch ───────────────────────────────────────────────────────────
 
 func _dispatch(data: Dictionary) -> void:
@@ -234,6 +240,10 @@ func _dispatch(data: Dictionary) -> void:
 			if DEBUG_NET:
 				print("[Net] server error: %s" % data.get("message", ""))
 			server_error.emit(data.get("message", "unknown error"))
+		"chat_message":
+			chat_message_received.emit(data)
+		"chat_history":
+			chat_history_received.emit(data.get("messages", []))
 
 
 # ── Internal ───────────────────────────────────────────────────────────────────

@@ -26,6 +26,8 @@ func _init(client: NetworkClient, player_id: int) -> void:
 	_client.player_reconnected.connect(func(pid): player_reconnected.emit(pid))
 	_client.player_ai_takeover.connect(func(pid): player_ai_takeover.emit(pid))
 	_client.player_self_eliminated.connect(func(): player_self_eliminated.emit())
+	_client.chat_message_received.connect(func(msg): chat_message_received.emit(msg))
+	_client.chat_history_received.connect(func(msgs): chat_history_received.emit(msgs))
 
 
 # ── GameBackend overrides ──────────────────────────────────────────────────────
@@ -99,6 +101,10 @@ func _on_waiting_for_players(ready: Array, missing: Array, slow_mode: bool, dead
 
 func _on_game_over(winner_id: int) -> void:
 	game_over.emit(winner_id)
+
+
+func send_chat(text: String, recipient_id: int = -1, anonymous: bool = false) -> void:
+	_client.send_chat(text, recipient_id, anonymous)
 
 
 ## Pre-populate the initial game state when reconnecting mid-game.

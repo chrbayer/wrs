@@ -1005,10 +1005,10 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "To:"
 
-[node name="RecipientOption" type="OptionButton" parent="HUD/ChatPanel/VBox/RecipientRow"]
+[node name="RecipientButtons" type="HBoxContainer" parent="HUD/ChatPanel/VBox/RecipientRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
+theme_override_constants/separation = 6
 
 [node name="MessageScroll" type="ScrollContainer" parent="HUD/ChatPanel/VBox"]
 layout_mode = 2
@@ -1018,6 +1018,15 @@ size_flags_vertical = 3
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
+
+[node name="AnonRow" type="HBoxContainer" parent="HUD/ChatPanel/VBox"]
+layout_mode = 2
+
+[node name="AnonCheckBox" type="Button" parent="HUD/ChatPanel/VBox/AnonRow"]
+layout_mode = 2
+toggle_mode = true
+theme_override_font_sizes/font_size = 16
+text = "Anonymous"
 
 [node name="InputRow" type="HBoxContainer" parent="HUD/ChatPanel/VBox"]
 layout_mode = 2

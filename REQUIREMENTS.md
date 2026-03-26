@@ -817,7 +817,7 @@
 | CH-11  | Messages in Hotseat are **sealed** (`sealed: true`) when created; they are not visible to the recipient until the recipient's own turn begins | ✅ Done |
 | CH-12  | When a human player's turn begins (`_on_continue_pressed`), all sealed messages addressed to that player shall be unsealed (`sealed: false`) and the C-button shall glow cyan | ✅ Done |
 | CH-13  | The chat panel shall close automatically when the player-transition screen is shown, preventing the outgoing player from reading the next player's unsealed messages | ✅ Done |
-| CH-14  | The **recipient selector** (OptionButton) shall list all other human, non-eliminated players by name; it shall be disabled if no valid recipient exists | ✅ Done |
+| CH-14  | The **recipient selector** shall list all other human, non-eliminated players by name as toggle buttons; it shall show no buttons if no valid recipient exists | ✅ Done |
 | CH-15  | The message list shall display only the conversation between the current player and the currently selected recipient (sent + unsealed received messages) | ✅ Done |
 | CH-16  | The message list shall auto-scroll to the latest message whenever new messages are displayed or the panel is opened                   | ✅ Done |
 | CH-17  | The recipient selection shall persist across panel open/close cycles within the same player's turn; it shall re-populate correctly after player transitions | ✅ Done |
@@ -828,20 +828,30 @@
 
 | ID     | Requirement                                                                                                                          | Status |
 |--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
-| CH-20  | In Multiplayer mode the chat panel shall have a **Global** tab visible to all players                                                | ❌ Planned |
-| CH-21  | A client shall send a `chat_send` WebSocket message to the server; the server shall broadcast a `chat_message` to all connected players (or route it to a single recipient for 1:1) | ❌ Planned |
-| CH-22  | The server shall validate every incoming chat message: non-empty text, length ≤ `CHAT_MAX_LENGTH`, sender must be a participant of the game | ❌ Planned |
-| CH-23  | The server (`game_session.gd`) shall maintain a `_chat_history: Array[Dictionary]` capped at `CHAT_HISTORY_MAX` messages (FIFO); on join or reconnect the full history shall be sent as a `chat_history` batch message | ❌ Planned |
+| CH-20  | In Multiplayer mode the chat panel shall have a **Global** tab visible to all players                                                | ✅ Phase 2 |
+| CH-21  | A client shall send a `chat_send` WebSocket message to the server; the server shall broadcast a `chat_message` to all connected players (or route it to a single recipient for 1:1) | ✅ Phase 2 |
+| CH-22  | The server shall validate every incoming chat message: non-empty text, length ≤ `CHAT_MAX_LENGTH`, sender must be a participant of the game | ✅ Phase 2 |
+| CH-23  | The server (`game_session.gd`) shall maintain a `_chat_history: Array[Dictionary]` capped at `CHAT_HISTORY_MAX` messages (FIFO); on join or reconnect a filtered history batch (`chat_history`) shall be sent containing only messages visible to that player (global messages and 1:1 messages where the player is sender or recipient) | ✅ Phase 2 |
+| CH-34  | When the server echoes the sender's own message back as a `chat_message`, the client shall store it with `read = true` and shall not trigger the unread indicator | ✅ Phase 2 |
+| CH-35  | When a global `chat_message` from another player arrives and the chat panel is open with the Global recipient selected, the message list shall refresh immediately without user interaction | ✅ Phase 2 |
+| CH-36  | When a global `chat_message` from another player arrives and the panel is closed or a non-global recipient is selected, `_chat_has_unread` shall be set to `true` and the C-button shall glow cyan | ✅ Phase 2 |
+| CH-37  | Each message in a `chat_history` batch carries a `read` flag set by the server: `true` if the player already received the message while connected, `false` if it arrived while they were offline; the client trusts this flag without override | ✅ Phase 2 |
+| CH-43  | The server shall assign a monotonic `seq` number to every chat message and track `last_chat_seq` per player (updated on each delivery to a connected player); this enables correct `read` flags in history batches and survives server restarts via the MP save file | ✅ Phase 2 |
+| CH-40  | The server shall persist `_chat_history` in the MP save file after every chat message (not only on turn resolution); on server restart the history shall be restored from the save file | ✅ Phase 2 |
+| CH-41  | Chat history shall be delivered to a player on all reconnect paths: normal reconnect, and save-resumed reconnect (first connect after server restart with a loaded game) | ✅ Phase 2 |
 | CH-24  | Eliminated players shall be able to send and receive chat messages (Global and 1:1) for the remainder of the game                   | ❌ Planned |
 
 ### MP 1:1 Chat (Phase 3)
 
 | ID     | Requirement                                                                                                                          | Status |
 |--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
-| CH-25  | In Multiplayer mode the chat panel shall display **one tab per player** for private 1:1 conversations; a tab becomes visible when the first message in that conversation arrives or when the player clicks a player name | ❌ Planned |
-| CH-26  | Messages with `recipient_id = N` shall be routed by the server only to sender and recipient; no other player shall receive them      | ❌ Planned |
-| CH-27  | A **Send anonymously** checkbox shall be available in the Global Chat tab only; when active the `anonymous` flag is set and the server replaces `sender_id` with −1 in the broadcast copy (the original `sender_id` is retained server-side for moderation) | ❌ Planned |
-| CH-28  | Anonymous messages shall display as `Anonymous: <text>` in all recipients' chat panels, including the sender's own panel              | ❌ Planned |
+| CH-25  | In Multiplayer mode the recipient selector shall include a **Global** button and one button per other human, non-AI player; selecting a button switches the active conversation | ✅ Phase 3 |
+| CH-26  | Messages with `recipient_id = N` shall be routed by the server only to sender and recipient; no other player shall receive them      | ✅ Phase 3 |
+| CH-38  | When a 1:1 message arrives and the sender's tab is currently open, the message list shall refresh immediately                        | ✅ Phase 3 |
+| CH-39  | 1:1 messages in Multiplayer are not sealed; they are delivered instantly without the Hotseat turn-boundary mechanism                  | ✅ Phase 3 |
+| CH-27  | A **Send anonymously** toggle button shall be available in the Global Chat view only; when active the `anonymous` flag is set and the server replaces `sender_id` with −1 in the broadcast copy (the original `sender_id` is retained server-side for moderation) | ✅ Phase 3 |
+| CH-28  | Anonymous messages shall display as `Anonymous: <text>` in all recipients' chat panels, including the sender's own panel              | ✅ Phase 3 |
+| CH-42  | The recipient selector buttons shall use color to convey state: selected = cyan (`BTN_ACTIVE`), has unread messages = orange, no new messages = white (`BTN_AVAILABLE`) | ✅ Phase 3 |
 
 ### Lobby Chat (Phase 4)
 
@@ -889,7 +899,7 @@
 | FUT-24 | DE/EN localization: all in-game UI strings, buttons, status texts, tooltips switchable between German and English; language preference persisted across sessions | ✅ Done |
 | FUT-25 | Multiplayer extension: browse and join games that were explicitly marked public during creation, without knowing the game code | ✅ Done |
 | FUT-26 | User registration and login: persistent accounts with username/password, server-side identity       | ❌ Not implemented |
-| FUT-27 | In-game chat system: 1:1 sealed messages in Hotseat (Phase 1 done); MP Global + 1:1 Chat, Lobby Chat, Mobile input planned. See CH-01–CH-26. | 🔧 Phase 1 done |
+| FUT-27 | In-game chat system: Hotseat 1:1 sealed (Phase 1), MP Global (Phase 2), MP 1:1 (Phase 3) done; Lobby Chat, Mobile input planned. See CH-01–CH-39. | 🔧 Phase 3 done |
 | FUT-28 | Slow mode / play-by-mail: turns resolve at a configurable daily UTC deadline; retractable orders; no early resolution; configurable AI takeover on disconnect. See SM-01–SM-24. | ✅ Done |
 | FUT-29 | Alliance system: human players (and optionally AI) can form alliances — shared vision, non-aggression, coordinated victory | ❌ Not implemented |
 | FUT-30 | AI improvement: strength-based targeting, force ratios, interior forwarding, persistent `ai_state` (combat memory, nemesis, buildup, adaptive ratios, station/shield integration), rebellion consolidation, tactic rebalancing, headless simulator. See `AI-DESIGN.md`, `SIMULATION.md`. | ✅ Done |
