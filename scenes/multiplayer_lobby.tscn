@@ -78,7 +78,6 @@ text = "Your Name"
 theme_override_font_sizes/font_size = 20
 
 [node name="PlayerNameInput" type="LineEdit" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel"]
-placeholder_text = "Player"
 custom_minimum_size = Vector2(0, 40)
 theme_override_font_sizes/font_size = 20
 

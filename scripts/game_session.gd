@@ -261,12 +261,17 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 	if _password != "" and password != _password:
 		return {"error": "wrong password"}
 
-	# Find the first unclaimed human-configured slot (slot 0 is always host)
+	# Find the first unclaimed human-configured slot.
+	# In LOBBY state slot 0 is also eligible — the original host may have left and
+	# a rejoining player should be able to reclaim it.
+	# In IN_PROGRESS state slot 0 is reserved for the host who created the game;
+	# mid-game joiners fill AI-placeholder slots starting from slot 1.
 	var claimed: Dictionary = {}
 	for e in _players:
 		claimed[e["player_id"]] = true
 	var target_slot = -1
-	for i in range(1, _slot_configs.size()):
+	var slot_search_start := 0 if state == SessionState.LOBBY else 1
+	for i in range(slot_search_start, _slot_configs.size()):
 		if _slot_configs[i]["type"] == "human" and not claimed.has(i):
 			target_slot = i
 			break

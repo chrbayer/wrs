@@ -1064,7 +1064,8 @@ func _generate_universe() -> void:
 		systems_container.add_child(system)
 		systems.append(system)
 
-	_update_fog_of_war()
+	if not server_mode:
+		_update_fog_of_war()
 
 
 func _update_fog_of_war() -> void:
@@ -4207,6 +4208,8 @@ func _load_language_pref() -> void:
 		help_language = lang
 		ui_language = lang
 		UiStrings.lang = lang
+		if server_mode:
+			return  # Server's game settings are set by game_session.gd — don't override
 		# SP game settings — set vars; _show_setup_screen will call _select_* with them
 		game_galaxy_size   = cfg.get_value("sp", "galaxy_size", "medium")
 		_sp_combat_mode    = cfg.get_value("sp", "combat_mode", "standard")

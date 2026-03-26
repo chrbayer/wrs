@@ -207,6 +207,7 @@ func _refresh_texts() -> void:
 	get_node(cp + "/PublicServerBtn").text = _t("mp_public_server")
 	get_node(cp + "/PublicServerBtn").tooltip_text = _t("mp_tt_public_server")
 	get_node(cp + "/PlayerNameLabel").text = _t("mp_your_name")
+	player_name_input.placeholder_text = _t("enter_name")
 	get_node(cp + "/PasswordLabel").text = _t("mp_password")
 	get_node(cp + "/PlayerCountRow/PlayerCountLabel").text = _t("mp_players_count")
 	get_node(opts + "/GalaxyRow/GalaxyLbl").text = _t("galaxy_label")
