@@ -355,7 +355,7 @@ func _rebuild_slot_config_rows(count: int) -> void:
 func _on_create_pressed() -> void:
 	var player_name = player_name_input.text.strip_edges()
 	if player_name.is_empty():
-		player_name = "Player 1"
+		player_name = _t("player_default_name") % 1
 	var count = _get_selected_player_count()
 	var slots: Array = [{"type": "human"}]  # Slot 0 = host
 	for row in player_config_container.get_children():
@@ -383,7 +383,7 @@ func _on_create_pressed() -> void:
 func _on_join_pressed() -> void:
 	var player_name = player_name_input.text.strip_edges()
 	if player_name.is_empty():
-		player_name = "Player"
+		player_name = _t("player_default_name") % 2
 	var code = game_code_input.text.strip_edges().to_upper()
 	if code.length() != 4:
 		connect_status_label.text = _t("mp_code_length")
@@ -604,7 +604,7 @@ func _try_next_rejoin_token() -> void:
 			_pending_join_code = _rejoin_code
 			var pname = player_name_input.text.strip_edges()
 			if pname.is_empty():
-				pname = "Player"
+				pname = _t("player_default_name") % 2
 			_client.send_join_game(_rejoin_code, pname, password_input.text.strip_edges())
 			return
 		# All tokens exhausted — fall back to load_game (may need to load from disk)
