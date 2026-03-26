@@ -204,6 +204,11 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var chat_char_count_label: Label = $HUD/ChatPanel/VBox/InputRow/CharCountLabel
 @onready var chat_send_btn: Button = $HUD/ChatPanel/VBox/InputRow/SendMsgButton
 
+# Diplomacy panel (FUT-29)
+@onready var diplomacy_button: Button = $HUD/TopBar/RightButtons/DiplomacyButton
+@onready var diplomacy_panel: Panel = $HUD/DiplomacyPanel
+@onready var diplomacy_content: VBoxContainer = $HUD/DiplomacyPanel/Scroll/VBox
+
 # Send fleet state
 var send_source_system: StarSystem = null
 var send_target_system: StarSystem = null
@@ -214,6 +219,16 @@ var _chat_messages: Array[Dictionary] = []
 var _chat_has_unread: bool = false
 var _chat_selected_recipient: int = -2  # -2 = Global, >=0 = player_id
 const CHAT_MAX_LENGTH: int = 300
+
+# Alliance / Diplomacy state (FUT-29)
+var alliances: Array = []             # Array of alliance dicts (shared game state)
+var alliance_negotiations: Array = [] # Array of negotiation dicts (hotseat or server snapshot)
+var _next_neg_seq: int = 0            # Hotseat only: negotiation ID counter
+var _next_alliance_seq: int = 0       # Hotseat only: alliance ID counter
+var _diplomacy_panel_open: bool = false
+var _diplomacy_notify: bool = false    # Highlight D-button on new events
+var _unseen_neg_ids: Dictionary = {}   # neg_id/alliance_id -> true (unread)
+var _diplo_offer_partner_id: int = -1  # Selected partner in new-offer form
 
 # Arrow drawing constants
 const ARROW_WIDTH: float = 3.0
@@ -573,6 +588,9 @@ func _setup_ui_connections() -> void:
 	chat_input.text_changed.connect(_on_chat_input_changed)
 	chat_anon_check.toggled.connect(_on_chat_anon_toggled)
 
+	# Diplomacy connections (FUT-29)
+	diplomacy_button.pressed.connect(_toggle_diplomacy_panel)
+
 	# Create AI delay timer
 	ai_delay_timer = Timer.new()
 	ai_delay_timer.one_shot = true
@@ -760,6 +778,7 @@ func _refresh_ingame_texts() -> void:
 	# ChatPanel (FUT-27)
 	chat_button.text = _t("chat_btn")
 	chat_button.tooltip_text = _t("tt_chat")
+	diplomacy_button.tooltip_text = _t("tt_diplomacy")
 	chat_title_label.text = _t("chat_title")
 	chat_recipient_label.text = _t("chat_to")
 	chat_anon_check.text = _t("chat_anon_check")
@@ -944,6 +963,10 @@ func _start_game(player_configs: Array = []) -> void:
 	_mp_blip_memory.clear()
 	_chat_messages.clear()
 	_chat_has_unread = false
+	alliances.clear()
+	alliance_negotiations.clear()
+	_next_neg_seq = 0
+	_next_alliance_seq = 0
 
 	# Clear stations
 	for station in stations:
@@ -1775,11 +1798,16 @@ func _update_ui() -> void:
 
 	system_info_label.text = ""
 
-	# Chat button — only in hotseat with multiple human players
+	# Chat / Diplomacy buttons — only in hotseat with multiple human players, or in MP
 	var multi_human := game_started and not server_mode and _count_human_players() > 1
+	var show_diplo := game_started and not server_mode and _count_human_players() > 1
 	chat_button.visible = multi_human
 	if not multi_human:
 		chat_panel.visible = false
+	diplomacy_button.visible = show_diplo
+	if not show_diplo:
+		diplomacy_panel.visible = false
+	diplomacy_button.modulate = BTN_ACTIVE if (_diplomacy_notify and not _diplomacy_panel_open) else BTN_AVAILABLE
 
 
 func _get_player_total_ships(player_id: int) -> int:
@@ -3707,6 +3735,10 @@ func _advance_to_next_player() -> void:
 		_game_logger.end_turn(current_turn, self)
 		current_player = 0
 		current_turn += 1
+		# FUT-29: process alliance expirations and terminations (hotseat only)
+		if not server_mode and _network_backend == null:
+			_hotseat_process_alliance_expirations()
+			_hotseat_process_alliance_terminations()
 		# Auto-save after each full round (single-player only)
 		if not server_mode and _network_backend == null:
 			save_game("autosave")
@@ -3715,6 +3747,16 @@ func _advance_to_next_player() -> void:
 	if _is_all_ai():
 		if _check_victory():
 			return
+
+	# Hotseat: notify + mark unseen for new player's pending negotiations
+	if _network_backend == null and not players[current_player].is_ai:
+		var my_negs := alliance_negotiations.filter(func(n):
+			return n.get("player_a") == current_player or n.get("player_b") == current_player)
+		var unread_negs := my_negs.filter(func(n):
+			return n.get("last_modified_by", -1) != current_player)
+		_diplomacy_notify = not unread_negs.is_empty()
+		for n in unread_negs:
+			_unseen_neg_ids[n.get("negotiation_id", "")] = true
 
 	# Show transition to next player (combat report shown after transition)
 	# Use call_deferred to avoid deep recursion with consecutive AI players
@@ -6309,6 +6351,7 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 	_network_backend.player_self_eliminated.connect(_on_network_player_self_eliminated)
 	_network_backend.chat_message_received.connect(_on_network_chat_message)
 	_network_backend.chat_history_received.connect(_on_network_chat_history)
+	_network_backend.alliance_event.connect(_on_network_alliance_event)
 
 	var initial_state = _network_backend.get_game_state()
 	if not initial_state.is_empty():
@@ -6336,6 +6379,8 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 			station["node"].queue_free()
 	stations.clear()
 	next_station_id = 0
+	alliances.clear()
+	alliance_negotiations.clear()
 
 	# Rebuild players
 	for pd in state["players"]:
@@ -6429,10 +6474,27 @@ func _apply_network_state(state: Dictionary) -> void:
 		else:
 			sys.show_system()
 
-	# Rebuild fleet list
+	# Rebuild fleet list.
+	# Preserve optimistic own fleets: mid-turn state_updates (e.g. alliance events) do not
+	# include pending orders yet — keep local own fleets that the server hasn't confirmed.
+	var _optimistic: Array[Fleet] = []
+	for f in fleets_in_transit:
+		if f.owner_id == current_player:
+			_optimistic.append(f)
 	fleets_in_transit.clear()
 	for fd in state["fleets"]:
 		fleets_in_transit.append(Fleet.from_dict(fd))
+	# Re-add optimistic fleets not yet in server state
+	for of in _optimistic:
+		var already := false
+		for sf in fleets_in_transit:
+			if sf.owner_id == of.owner_id and sf.source_system_id == of.source_system_id \
+					and sf.target_system_id == of.target_system_id \
+					and sf.departure_turn == of.departure_turn:
+				already = true
+				break
+		if not already:
+			fleets_in_transit.append(of)
 
 	# Shield lines and activations
 	shield_lines = state["shield_lines"].duplicate(true)
@@ -6544,6 +6606,13 @@ func _apply_network_state(state: Dictionary) -> void:
 
 	# FoW visual state is already applied per-system above from server flags.
 	# _update_fog_of_war() is only for the local single-player path.
+
+	# FUT-29: read alliance / negotiation data from server snapshot
+	alliance_negotiations = state.get("negotiations", [])
+	alliances = state.get("alliances", [])
+	if _diplomacy_panel_open:
+		_refresh_diplomacy_panel()
+
 	_update_ui()
 	queue_redraw()
 
@@ -6761,6 +6830,772 @@ func _on_network_chat_history(messages: Array) -> void:
 		_refresh_chat_display()
 
 
+# ── Diplomacy / Alliance (FUT-29) ───────────────────────────────────────────────
+
+func _on_network_alliance_event(data: Dictionary) -> void:
+	_diplomacy_notify = true
+	var event: String = data.get("event", "")
+	var unseen_id: String = data.get("negotiation_id", data.get("alliance_id", ""))
+	if unseen_id != "" and event in ["negotiation_changed", "negotiation_approved",
+			"termination_notice", "formed"]:
+		_unseen_neg_ids[unseen_id] = true
+	_update_ui()
+	if _diplomacy_panel_open:
+		_refresh_diplomacy_panel()
+
+
+func _toggle_diplomacy_panel() -> void:
+	_diplomacy_panel_open = not _diplomacy_panel_open
+	diplomacy_panel.visible = _diplomacy_panel_open
+	if _diplomacy_panel_open:
+		_diplomacy_notify = false
+		_update_ui()
+		_refresh_diplomacy_panel()
+		_unseen_neg_ids.clear()
+
+
+func _personalized_negotiations() -> Array:
+	# In MP, alliance_negotiations is already personalized from the server snapshot.
+	# In hotseat, we personalize here.
+	if _network_backend != null:
+		return alliance_negotiations
+	var result: Array = []
+	for neg in alliance_negotiations:
+		var is_a: bool = neg.get("player_a") == current_player
+		var partner_id: int = neg["player_b"] if is_a else neg["player_a"]
+		var out_f: int = neg["terms"]["pay_a_fighters"] if is_a else neg["terms"]["pay_b_fighters"]
+		var out_b: int = neg["terms"]["pay_a_bombers"]  if is_a else neg["terms"]["pay_b_bombers"]
+		var in_f: int  = neg["terms"]["pay_b_fighters"] if is_a else neg["terms"]["pay_a_fighters"]
+		var in_b: int  = neg["terms"]["pay_b_bombers"]  if is_a else neg["terms"]["pay_a_bombers"]
+		var sources: Array = neg["pay_a_sources"] if is_a else neg["pay_b_sources"]
+		var target: int    = neg["pay_a_target"]  if is_a else neg["pay_b_target"]
+		var logistics_ok: bool = true
+		if out_f > 0 or out_b > 0:
+			if sources.is_empty():
+				logistics_ok = false
+		if in_f > 0 or in_b > 0:
+			if target < 0:
+				logistics_ok = false
+		result.append({
+			"negotiation_id": neg.get("negotiation_id"),
+			"partner_id": partner_id,
+			"terms": neg.get("terms"),
+			"expires_turn": neg.get("expires_turn"),
+			"my_approved": current_player in neg.get("approved_by", []),
+			"partner_approved": partner_id in neg.get("approved_by", []),
+			"my_logistics_ok": logistics_ok,
+			"i_am_player_a": is_a,
+		})
+	return result
+
+
+func _personalized_alliances() -> Array:
+	# In MP, alliances is already personalized from server snapshot.
+	# In hotseat, we personalize here.
+	if _network_backend != null:
+		return alliances
+	var result: Array = []
+	for al in alliances:
+		if al.get("status", "") == "dissolved":
+			continue
+		var is_a: bool = al.get("player_a") == current_player
+		var partner_id: int = al["player_b"] if is_a else al["player_a"]
+		result.append({
+			"alliance_id": al.get("id", ""),
+			"partner_id": partner_id,
+			"notice_rounds": al.get("notice_rounds", 0),
+			"status": al.get("status", "active"),
+			"termination_turn": al.get("termination_turn", -1),
+			"formed_turn": al.get("formed_turn", 0),
+		})
+	return result
+
+
+func _refresh_diplomacy_panel() -> void:
+	# Clear existing dynamic content — remove_child first so the VBox layout
+	# is clean before new children are added (queue_free alone keeps nodes in
+	# the tree until end of frame, causing incorrect width calculations).
+	for child in diplomacy_content.get_children():
+		diplomacy_content.remove_child(child)
+		child.queue_free()
+
+	# Title row
+	var title_row := HBoxContainer.new()
+	title_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title_lbl := Label.new()
+	title_lbl.text = _t("diplomacy_title")
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(title_lbl)
+	var close_btn := Button.new()
+	close_btn.text = "X"
+	close_btn.pressed.connect(_toggle_diplomacy_panel)
+	title_row.add_child(close_btn)
+	diplomacy_content.add_child(title_row)
+
+	# --- Active Alliances ---
+	var al_hdr := Label.new()
+	al_hdr.text = _t("diplomacy_alliances")
+	diplomacy_content.add_child(al_hdr)
+
+	var active_alliances := _personalized_alliances()
+	if active_alliances.is_empty():
+		var no_al := Label.new()
+		no_al.text = _t("diplomacy_no_alliances")
+		diplomacy_content.add_child(no_al)
+	else:
+		for al in active_alliances:
+			_rebuild_alliance_row(al)
+
+	# Separator
+	diplomacy_content.add_child(HSeparator.new())
+
+	# --- Ongoing Negotiations ---
+	var neg_hdr := Label.new()
+	neg_hdr.text = _t("diplomacy_negotiations")
+	diplomacy_content.add_child(neg_hdr)
+
+	var my_negs := _personalized_negotiations()
+	if my_negs.is_empty():
+		var no_neg := Label.new()
+		no_neg.text = _t("diplomacy_no_negotiations")
+		diplomacy_content.add_child(no_neg)
+	else:
+		for neg in my_negs:
+			_rebuild_negotiation_row(neg)
+
+	# Separator
+	diplomacy_content.add_child(HSeparator.new())
+
+	# --- New Offer ---
+	_rebuild_new_offer_section()
+
+
+func _rebuild_alliance_row(al: Dictionary) -> void:
+	var row := VBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var partner_id: int = al.get("partner_id", -1)
+	var partner_name := _get_player_name(partner_id)
+	var status_key := "diplomacy_status_active" if al.get("status") == "active" else "diplomacy_status_terminating"
+	var notice_str := _t("diplomacy_notice_rounds") % al.get("notice_rounds", 0)
+	var info := Label.new()
+	info.text = "%s — %s | %s" % [partner_name, _t(status_key), notice_str]
+	row.add_child(info)
+	if al.get("status") == "terminating":
+		var dissolve_turn: int = al.get("termination_turn", 0) + al.get("notice_rounds", 0)
+		var dissolve_lbl := Label.new()
+		dissolve_lbl.text = _t("diplomacy_dissolves") % dissolve_turn
+		row.add_child(dissolve_lbl)
+	elif al.get("status") == "active":
+		var terminate_btn := Button.new()
+		terminate_btn.text = _t("diplomacy_terminate")
+		var al_id: String = al.get("alliance_id", "")
+		terminate_btn.pressed.connect(func(): _do_alliance_terminate(al_id))
+		row.add_child(terminate_btn)
+	diplomacy_content.add_child(row)
+
+
+func _rebuild_negotiation_row(neg: Dictionary) -> void:
+	var row := VBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var partner_id: int = neg.get("partner_id", -1)
+	var partner_name := _get_player_name(partner_id)
+	var terms = neg.get("terms", {})
+	var i_am_a: bool = neg.get("i_am_player_a", true)
+	var my_f: int    = terms.get("pay_a_fighters", 0) if i_am_a else terms.get("pay_b_fighters", 0)
+	var my_b: int    = terms.get("pay_a_bombers",  0) if i_am_a else terms.get("pay_b_bombers",  0)
+	var pt_f: int    = terms.get("pay_b_fighters", 0) if i_am_a else terms.get("pay_a_fighters", 0)
+	var pt_b: int    = terms.get("pay_b_bombers",  0) if i_am_a else terms.get("pay_a_bombers",  0)
+	var neg_id: String = neg.get("negotiation_id", "")
+
+	var info := Label.new()
+	info.text = "%s | %s | %s | %s" % [
+		partner_name,
+		_t("diplomacy_sends_fmt") % [my_f, my_b],
+		_t("diplomacy_receives_fmt") % [pt_f, pt_b],
+		_t("diplomacy_expires") % neg.get("expires_turn", 0)
+	]
+	if _unseen_neg_ids.has(neg_id):
+		info.add_theme_color_override("font_color", Color(0, 1, 1))
+	row.add_child(info)
+
+	# Approval status
+	if neg.get("my_approved", false):
+		var status_lbl := Label.new()
+		status_lbl.text = _t("diplomacy_approved_waiting")
+		row.add_child(status_lbl)
+	elif neg.get("partner_approved", false):
+		var status_lbl := Label.new()
+		status_lbl.text = _t("diplomacy_partner_approved")
+		row.add_child(status_lbl)
+
+	# Logistics section (only if not yet approved)
+	var needs_logistics: bool = (my_f > 0 or my_b > 0 or pt_f > 0 or pt_b > 0) and not neg.get("my_approved", false)
+	if needs_logistics:
+		_rebuild_logistics_section(row, neg, my_f, my_b, pt_f, pt_b, partner_id)
+
+	# Edit Terms toggle (both sides can modify)
+	if not neg.get("my_approved", false):
+		var edit_btn := Button.new()
+		edit_btn.text = _t("diplomacy_edit_terms")
+		var edit_form := VBoxContainer.new()
+		edit_form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		edit_form.visible = false
+		edit_btn.pressed.connect(func():
+			edit_form.visible = not edit_form.visible
+			diplomacy_content.get_parent().queue_sort()
+		)
+		row.add_child(edit_btn)
+		_build_terms_edit_form(edit_form, neg_id, partner_id,
+			terms.get("notice_rounds", 5), my_f, my_b, pt_f, pt_b)
+		row.add_child(edit_form)
+
+	# Action buttons
+	var btn_row := HBoxContainer.new()
+	btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var approve_btn := Button.new()
+	approve_btn.text = _t("diplomacy_approve")
+	var my_approved: bool = neg.get("my_approved", false)
+	approve_btn.disabled = not neg.get("my_logistics_ok", false) or my_approved
+	approve_btn.modulate = BTN_ACTIVE if my_approved else BTN_AVAILABLE
+	approve_btn.tooltip_text = _t("diplomacy_need_logistics") if not neg.get("my_logistics_ok", false) else ""
+	approve_btn.pressed.connect(func(): _do_alliance_approve(neg_id))
+	btn_row.add_child(approve_btn)
+
+	var cancel_btn := Button.new()
+	cancel_btn.text = _t("diplomacy_cancel_neg")
+	cancel_btn.pressed.connect(func(): _do_alliance_cancel(neg_id))
+	btn_row.add_child(cancel_btn)
+	row.add_child(btn_row)
+
+	diplomacy_content.add_child(row)
+
+
+func _get_reserved_ships(system_id: int, exclude_neg_id: String) -> Dictionary:
+	# Hotseat only: compute fighters/bombers already committed in other logistics entries.
+	if _network_backend != null:
+		return {}
+	var reserved := {"fighters": 0, "bombers": 0}
+	for neg in alliance_negotiations:
+		if neg.get("negotiation_id", "") == exclude_neg_id:
+			continue
+		var sources: Array = []
+		if neg.get("player_a") == current_player:
+			sources = neg.get("pay_a_sources", [])
+		elif neg.get("player_b") == current_player:
+			sources = neg.get("pay_b_sources", [])
+		for src in sources:
+			if int(src.get("system_id", -1)) == system_id:
+				reserved["fighters"] += int(src.get("fighters", 0))
+				reserved["bombers"]  += int(src.get("bombers",  0))
+	return reserved
+
+
+func _rebuild_logistics_section(parent: VBoxContainer, neg: Dictionary,
+		out_f: int, out_b: int, in_f: int, in_b: int, partner_id: int) -> void:
+	var neg_id: String = neg.get("negotiation_id", "")
+	var src_opt: OptionButton = null
+	var recv_opt: OptionButton = null
+
+	# Source picker — only if I send ships
+	if out_f > 0 or out_b > 0:
+		var src_lbl := Label.new()
+		src_lbl.text = _t("diplomacy_logistics_src") + " (%dF %dB)" % [out_f, out_b]
+		parent.add_child(src_lbl)
+		src_opt = OptionButton.new()
+		src_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var own_systems := systems.filter(func(s): return s.owner_id == current_player)
+		for sys in own_systems:
+			var res := _get_reserved_ships(sys.system_id, neg_id)
+			var avail_f: int = maxi(0, sys.fighter_count - res.get("fighters", 0))
+			var avail_b: int = maxi(0, sys.bomber_count  - res.get("bombers",  0))
+			if avail_f >= out_f and avail_b >= out_b:
+				src_opt.add_item("%s (F:%d B:%d)" % [sys.system_name, avail_f, avail_b])
+				src_opt.set_item_metadata(src_opt.item_count - 1, sys.system_id)
+		if src_opt.item_count == 0:
+			var no_src := Label.new()
+			no_src.text = _t("diplomacy_no_source")
+			parent.add_child(no_src)
+			src_opt = null
+		else:
+			parent.add_child(src_opt)
+
+	# Receive target picker — only if I receive ships (pick from my own systems)
+	if in_f > 0 or in_b > 0:
+		var recv_lbl := Label.new()
+		recv_lbl.text = _t("diplomacy_logistics_recv") + " (%dF %dB)" % [in_f, in_b]
+		parent.add_child(recv_lbl)
+		recv_opt = OptionButton.new()
+		recv_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var own_systems := systems.filter(func(s): return s.owner_id == current_player)
+		for sys in own_systems:
+			recv_opt.add_item(sys.system_name)
+			recv_opt.set_item_metadata(recv_opt.item_count - 1, sys.system_id)
+		parent.add_child(recv_opt)
+
+	var confirm_btn := Button.new()
+	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	confirm_btn.text = _t("diplomacy_logistics_done")
+	confirm_btn.modulate = BTN_ACTIVE if neg.get("my_logistics_ok", false) else BTN_AVAILABLE
+	confirm_btn.disabled = (out_f > 0 or out_b > 0) and src_opt == null
+	confirm_btn.pressed.connect(func():
+		var sources: Array = []
+		var recv_id: int = -1
+		if src_opt != null and src_opt.item_count > 0:
+			var src_id: int = src_opt.get_item_metadata(src_opt.selected)
+			sources = [{"system_id": src_id, "fighters": out_f, "bombers": out_b}]
+		if recv_opt != null and recv_opt.item_count > 0:
+			recv_id = recv_opt.get_item_metadata(recv_opt.selected)
+		_do_alliance_set_logistics(neg_id, sources, recv_id)
+	)
+	parent.add_child(confirm_btn)
+
+
+func _build_terms_edit_form(parent: VBoxContainer, neg_id: String, _partner_id: int,
+		cur_notice: int, cur_my_f: int, cur_my_b: int, cur_pt_f: int, cur_pt_b: int) -> void:
+	var notice_lbl := Label.new(); notice_lbl.text = _t("diplomacy_notice")
+	parent.add_child(notice_lbl)
+	var notice_spin := SpinBox.new(); notice_spin.min_value = 1; notice_spin.max_value = 50
+	notice_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notice_spin.value = cur_notice
+	parent.add_child(notice_spin)
+
+	var my_f_lbl := Label.new(); my_f_lbl.text = _t("diplomacy_my_fighters")
+	parent.add_child(my_f_lbl)
+	var my_f_spin := SpinBox.new(); my_f_spin.min_value = 0; my_f_spin.max_value = 9999
+	my_f_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	my_f_spin.value = cur_my_f
+	parent.add_child(my_f_spin)
+
+	var my_b_lbl := Label.new(); my_b_lbl.text = _t("diplomacy_my_bombers")
+	parent.add_child(my_b_lbl)
+	var my_b_spin := SpinBox.new(); my_b_spin.min_value = 0; my_b_spin.max_value = 9999
+	my_b_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	my_b_spin.value = cur_my_b
+	parent.add_child(my_b_spin)
+
+	var pt_f_lbl := Label.new(); pt_f_lbl.text = _t("diplomacy_partner_fighters")
+	parent.add_child(pt_f_lbl)
+	var pt_f_spin := SpinBox.new(); pt_f_spin.min_value = 0; pt_f_spin.max_value = 9999
+	pt_f_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pt_f_spin.value = cur_pt_f
+	parent.add_child(pt_f_spin)
+
+	var pt_b_lbl := Label.new(); pt_b_lbl.text = _t("diplomacy_partner_bombers")
+	parent.add_child(pt_b_lbl)
+	var pt_b_spin := SpinBox.new(); pt_b_spin.min_value = 0; pt_b_spin.max_value = 9999
+	pt_b_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pt_b_spin.value = cur_pt_b
+	parent.add_child(pt_b_spin)
+
+	# Find partner player_id from the raw negotiation data
+	var neg_data := alliance_negotiations.filter(func(n): return n.get("negotiation_id") == neg_id)
+	var pid: int = -1
+	if not neg_data.is_empty():
+		var i_am_a_raw: bool = neg_data[0].get("player_a", -1) == current_player \
+			if _network_backend == null else neg_data[0].get("i_am_player_a", true)
+		pid = neg_data[0].get("partner_id", -1) if _network_backend != null \
+			else (neg_data[0].get("player_b", -1) if i_am_a_raw else neg_data[0].get("player_a", -1))
+
+	var send_btn := Button.new()
+	send_btn.text = _t("diplomacy_send_offer")
+	send_btn.pressed.connect(func():
+		_do_alliance_negotiate(pid, int(notice_spin.value),
+			int(my_f_spin.value), int(my_b_spin.value),
+			int(pt_f_spin.value), int(pt_b_spin.value))
+	)
+	parent.add_child(send_btn)
+
+
+func _rebuild_new_offer_section() -> void:
+	var hdr := Label.new()
+	hdr.text = _t("diplomacy_new_offer")
+	diplomacy_content.add_child(hdr)
+
+	# Build list of eligible partners (human, not eliminated, no active alliance for either side)
+	var my_active_alliances := _personalized_alliances()
+	if not my_active_alliances.is_empty():
+		return  # current player is already in an alliance
+	# Collect all players currently in any active alliance (hotseat only; in MP the server enforces)
+	var in_alliance: Array = []
+	if _network_backend == null:
+		for al in alliances:
+			if al.get("status", "") != "dissolved":
+				in_alliance.append(al.get("player_a"))
+				in_alliance.append(al.get("player_b"))
+	var eligible: Array = []
+	for pid in range(players.size()):
+		if pid == current_player:
+			continue
+		if players[pid].is_ai or players[pid].is_eliminated:
+			continue
+		if pid in in_alliance:
+			continue
+		eligible.append(pid)
+
+	if eligible.is_empty():
+		var no_lbl := Label.new()
+		no_lbl.text = _t("diplomacy_no_opponents")
+		diplomacy_content.add_child(no_lbl)
+		return
+
+	# Partner selector
+	var partner_lbl := Label.new()
+	partner_lbl.text = _t("diplomacy_partner")
+	diplomacy_content.add_child(partner_lbl)
+	var partner_opt := OptionButton.new()
+	partner_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for pid in eligible:
+		partner_opt.add_item(_get_player_name(pid))
+		partner_opt.set_item_metadata(partner_opt.item_count - 1, pid)
+	diplomacy_content.add_child(partner_opt)
+
+	# Notice period
+	var notice_lbl := Label.new()
+	notice_lbl.text = _t("diplomacy_notice")
+	diplomacy_content.add_child(notice_lbl)
+	var notice_spin := SpinBox.new()
+	notice_spin.min_value = 1
+	notice_spin.max_value = 50
+	notice_spin.value = 5
+	notice_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diplomacy_content.add_child(notice_spin)
+
+	# Payment fields
+	var my_f_lbl := Label.new(); my_f_lbl.text = _t("diplomacy_my_fighters")
+	diplomacy_content.add_child(my_f_lbl)
+	var my_f_spin := SpinBox.new(); my_f_spin.min_value = 0; my_f_spin.max_value = 9999
+	my_f_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diplomacy_content.add_child(my_f_spin)
+
+	var my_b_lbl := Label.new(); my_b_lbl.text = _t("diplomacy_my_bombers")
+	diplomacy_content.add_child(my_b_lbl)
+	var my_b_spin := SpinBox.new(); my_b_spin.min_value = 0; my_b_spin.max_value = 9999
+	my_b_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diplomacy_content.add_child(my_b_spin)
+
+	var pt_f_lbl := Label.new(); pt_f_lbl.text = _t("diplomacy_partner_fighters")
+	diplomacy_content.add_child(pt_f_lbl)
+	var pt_f_spin := SpinBox.new(); pt_f_spin.min_value = 0; pt_f_spin.max_value = 9999
+	pt_f_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diplomacy_content.add_child(pt_f_spin)
+
+	var pt_b_lbl := Label.new(); pt_b_lbl.text = _t("diplomacy_partner_bombers")
+	diplomacy_content.add_child(pt_b_lbl)
+	var pt_b_spin := SpinBox.new(); pt_b_spin.min_value = 0; pt_b_spin.max_value = 9999
+	pt_b_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diplomacy_content.add_child(pt_b_spin)
+
+	var send_btn := Button.new()
+	send_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	send_btn.text = _t("diplomacy_send_offer")
+	send_btn.pressed.connect(func():
+		var pid: int = partner_opt.get_item_metadata(partner_opt.selected)
+		_do_alliance_negotiate(pid, int(notice_spin.value),
+			int(my_f_spin.value), int(my_b_spin.value),
+			int(pt_f_spin.value), int(pt_b_spin.value))
+	)
+	diplomacy_content.add_child(send_btn)
+
+
+## Backend-agnostic action helpers
+
+func _do_alliance_negotiate(partner_id: int, notice_rounds: int,
+		my_f: int, my_b: int, pt_f: int, pt_b: int) -> void:
+	if _network_backend != null:
+		_network_backend.alliance_negotiate(partner_id, notice_rounds, my_f, my_b, pt_f, pt_b)
+		# Clear unread for any existing negotiation with this partner (sender has seen it)
+		for neg in alliance_negotiations:
+			if neg.get("partner_id") == partner_id:
+				_unseen_neg_ids.erase(neg.get("negotiation_id", ""))
+				break
+	else:
+		_hotseat_alliance_negotiate(partner_id, notice_rounds, my_f, my_b, pt_f, pt_b)
+		for neg in alliance_negotiations:
+			if (neg.get("player_a") == current_player and neg.get("player_b") == partner_id) \
+					or (neg.get("player_a") == partner_id and neg.get("player_b") == current_player):
+				_unseen_neg_ids.erase(neg.get("negotiation_id", ""))
+				break
+	if _diplomacy_panel_open:
+		_refresh_diplomacy_panel()
+
+
+func _do_alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:
+	if _network_backend != null:
+		_network_backend.alliance_set_logistics(neg_id, sources, target)
+	else:
+		_hotseat_alliance_set_logistics(neg_id, sources, target)
+	if _diplomacy_panel_open:
+		_refresh_diplomacy_panel()
+
+
+func _do_alliance_approve(neg_id: String) -> void:
+	if _network_backend != null:
+		_network_backend.alliance_approve(neg_id)
+	else:
+		_hotseat_alliance_approve(neg_id)
+	if _diplomacy_panel_open:
+		_refresh_diplomacy_panel()
+
+
+func _do_alliance_cancel(neg_id: String) -> void:
+	if _network_backend != null:
+		_network_backend.alliance_cancel(neg_id)
+	else:
+		_hotseat_alliance_cancel(neg_id)
+	if _diplomacy_panel_open:
+		_refresh_diplomacy_panel()
+
+
+func _do_alliance_terminate(alliance_id: String) -> void:
+	if _network_backend != null:
+		_network_backend.alliance_terminate(alliance_id)
+	else:
+		_hotseat_alliance_terminate(alliance_id)
+	if _diplomacy_panel_open:
+		_refresh_diplomacy_panel()
+
+
+## Hotseat alliance methods — called by LocalGameBackend
+
+func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
+		my_f: int, my_b: int, pt_f: int, pt_b: int) -> void:
+	# Initiator is current_player
+	var pa: int = current_player
+	# Max 1 active alliance per player
+	for al in alliances:
+		if al.get("status", "") != "dissolved":
+			if al.get("player_a") == pa or al.get("player_b") == pa:
+				return
+			if al.get("player_a") == partner_id or al.get("player_b") == partner_id:
+				return
+	var terms := {
+		"notice_rounds": max(1, notice_rounds),
+		"pay_a_fighters": max(0, my_f), "pay_a_bombers": max(0, my_b),
+		"pay_b_fighters": max(0, pt_f), "pay_b_bombers": max(0, pt_b),
+	}
+	# Check for existing negotiation between these players
+	var neg_id: String = ""
+	for neg in alliance_negotiations:
+		if (neg["player_a"] == pa and neg["player_b"] == partner_id) or \
+		   (neg["player_a"] == partner_id and neg["player_b"] == pa):
+			neg_id = neg["negotiation_id"]
+			break
+	if neg_id == "":
+		neg_id = "neg_%d" % _next_neg_seq
+		_next_neg_seq += 1
+		alliance_negotiations.append({
+			"negotiation_id": neg_id,
+			"player_a": pa, "player_b": partner_id,
+			"created_turn": current_turn,
+			"expires_turn": current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS,
+			"terms": terms,
+			"pay_a_sources": [], "pay_a_target": -1,
+			"pay_b_sources": [], "pay_b_target": -1,
+			"approved_by": [],
+			"last_modified_by": pa,
+		})
+	else:
+		for neg in alliance_negotiations:
+			if neg["negotiation_id"] == neg_id:
+				neg["terms"] = terms
+				neg["last_modified_by"] = pa
+				neg["approved_by"] = []
+				_hotseat_revalidate_neg_logistics(neg_id)
+				break
+
+
+func _hotseat_revalidate_neg_logistics(neg_id: String) -> void:
+	for neg in alliance_negotiations:
+		if neg["negotiation_id"] != neg_id:
+			continue
+		for is_a in [true, false]:
+			var pid: int = neg["player_a"] if is_a else neg["player_b"]
+			var need_f: int = neg["terms"].get("pay_a_fighters" if is_a else "pay_b_fighters", 0)
+			var need_b: int = neg["terms"].get("pay_a_bombers"  if is_a else "pay_b_bombers",  0)
+			var src_key: String = "pay_a_sources" if is_a else "pay_b_sources"
+			if need_f == 0 and need_b == 0:
+				continue
+			var sources: Array = neg.get(src_key, [])
+			if sources.is_empty():
+				continue
+			var src_id: int = int(sources[0].get("system_id", -1))
+			var valid := false
+			for sys in systems:
+				if sys.system_id == src_id and sys.owner_id == pid:
+					valid = sys.fighter_count >= need_f and sys.bomber_count >= need_b
+					break
+			if not valid:
+				neg[src_key] = []
+		break
+
+
+func _hotseat_alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:
+	for neg in alliance_negotiations:
+		if neg["negotiation_id"] != neg_id:
+			continue
+		if neg["player_a"] != current_player and neg["player_b"] != current_player:
+			return
+		if neg["player_a"] == current_player:
+			neg["pay_a_sources"] = sources
+			neg["pay_a_target"] = target
+		else:
+			neg["pay_b_sources"] = sources
+			neg["pay_b_target"] = target
+		neg["approved_by"] = neg["approved_by"].filter(func(pid): return pid != current_player)
+		break
+
+
+func _hotseat_alliance_approve(neg_id: String) -> void:
+	var idx := -1
+	for i in range(alliance_negotiations.size()):
+		if alliance_negotiations[i]["negotiation_id"] == neg_id:
+			idx = i
+			break
+	if idx < 0:
+		return
+	var neg = alliance_negotiations[idx]
+	if neg["player_a"] != current_player and neg["player_b"] != current_player:
+		return
+	if not _hotseat_logistics_complete(neg, current_player):
+		return
+	if current_player not in neg["approved_by"]:
+		neg["approved_by"].append(current_player)
+		neg["last_modified_by"] = current_player
+	if neg["player_a"] in neg["approved_by"] and neg["player_b"] in neg["approved_by"]:
+		_hotseat_try_form_alliance(neg_id)
+
+
+func _hotseat_alliance_cancel(neg_id: String) -> void:
+	alliance_negotiations = alliance_negotiations.filter(
+		func(n): return n["negotiation_id"] != neg_id)
+
+
+func _hotseat_alliance_terminate(alliance_id: String) -> void:
+	for al in alliances:
+		if al["id"] != alliance_id:
+			continue
+		if al.get("player_a") != current_player and al.get("player_b") != current_player:
+			return
+		if al["status"] != "active":
+			return
+		al["status"] = "terminating"
+		al["terminated_by"] = current_player
+		al["termination_turn"] = current_turn
+		break
+
+
+func _hotseat_logistics_complete(neg: Dictionary, pid: int) -> bool:
+	var is_a: bool = neg["player_a"] == pid
+	# Outgoing: ships I send to partner
+	var out_f: int = neg["terms"]["pay_a_fighters"] if is_a else neg["terms"]["pay_b_fighters"]
+	var out_b: int = neg["terms"]["pay_a_bombers"]  if is_a else neg["terms"]["pay_b_bombers"]
+	# Incoming: ships partner sends to me (I must specify my receive target)
+	var in_f: int  = neg["terms"]["pay_b_fighters"] if is_a else neg["terms"]["pay_a_fighters"]
+	var in_b: int  = neg["terms"]["pay_b_bombers"]  if is_a else neg["terms"]["pay_a_bombers"]
+	if out_f > 0 or out_b > 0:
+		var sources: Array = neg["pay_a_sources"] if is_a else neg["pay_b_sources"]
+		if sources.is_empty():
+			return false
+	if in_f > 0 or in_b > 0:
+		var recv_target: int = neg["pay_a_target"] if is_a else neg["pay_b_target"]
+		if recv_target < 0:
+			return false
+	return true
+
+
+func _hotseat_try_form_alliance(neg_id: String) -> void:
+	var neg_idx := -1
+	for i in range(alliance_negotiations.size()):
+		if alliance_negotiations[i]["negotiation_id"] == neg_id:
+			neg_idx = i
+			break
+	if neg_idx < 0:
+		return
+	var neg = alliance_negotiations[neg_idx]
+	var pa: int = neg["player_a"]
+	var pb: int = neg["player_b"]
+	var terms = neg["terms"]
+	# Deduct payment A → B; destination = B's receive target (pay_b_target)
+	if terms["pay_a_fighters"] > 0 or terms["pay_a_bombers"] > 0:
+		if not _hotseat_deduct_and_send(pa, pb, neg["pay_a_sources"], neg["pay_b_target"],
+				terms["pay_a_fighters"], terms["pay_a_bombers"]):
+			alliance_negotiations.remove_at(neg_idx)
+			return
+	# Deduct payment B → A; destination = A's receive target (pay_a_target)
+	if terms["pay_b_fighters"] > 0 or terms["pay_b_bombers"] > 0:
+		if not _hotseat_deduct_and_send(pb, pa, neg["pay_b_sources"], neg["pay_a_target"],
+				terms["pay_b_fighters"], terms["pay_b_bombers"]):
+			alliance_negotiations.remove_at(neg_idx)
+			return
+	var alliance_id := "al_%d" % _next_alliance_seq
+	_next_alliance_seq += 1
+	alliances.append({
+		"id": alliance_id,
+		"player_a": pa, "player_b": pb,
+		"formed_turn": current_turn,
+		"notice_rounds": terms["notice_rounds"],
+		"status": "active",
+		"terminated_by": -1,
+		"termination_turn": -1,
+	})
+	alliance_negotiations.remove_at(neg_idx)
+	# Cancel other negotiations involving these two players
+	alliance_negotiations = alliance_negotiations.filter(func(n):
+		return n["player_a"] != pa and n["player_b"] != pa and \
+		       n["player_a"] != pb and n["player_b"] != pb
+	)
+
+
+func _hotseat_deduct_and_send(payer_id: int, recipient_id: int, sources: Array,
+		target_id: int, need_f: int, need_b: int) -> bool:
+	var target_pos := _get_entity_world_pos(target_id)
+	if target_pos == Vector2.ZERO:
+		return false
+	for src in sources:
+		var sys = _find_system_node(int(src.get("system_id", -1)))
+		if sys == null or sys.owner_id != payer_id:
+			return false
+		if sys.fighter_count < int(src.get("fighters", 0)):
+			return false
+		if sys.bomber_count < int(src.get("bombers", 0)):
+			return false
+	# All valid — deduct and create fleets
+	for src in sources:
+		var sys = _find_system_node(int(src.get("system_id", -1)))
+		var f: int = int(src.get("fighters", 0))
+		var b: int = int(src.get("bombers", 0))
+		if f == 0 and b == 0:
+			continue
+		sys.remove_fighters(f)
+		sys.remove_bombers(b)
+		var dist: float = sys.position.distance_to(target_pos)
+		fleets_in_transit.append(Fleet.new(recipient_id, f, sys.system_id, target_id,
+			current_turn, dist, b))
+	return true
+
+
+func _hotseat_process_alliance_expirations() -> void:
+	alliance_negotiations = alliance_negotiations.filter(func(neg):
+		return current_turn < neg.get("expires_turn", 0)
+	)
+
+
+func _hotseat_process_alliance_terminations() -> void:
+	for al in alliances:
+		if al["status"] != "terminating":
+			continue
+		var dissolve_turn: int = al.get("termination_turn", 0) + al.get("notice_rounds", 0)
+		if current_turn >= dissolve_turn:
+			al["status"] = "dissolved"
+
+
+## Returns the player name from the players array.
+func _get_player_name(player_id: int) -> String:
+	if player_id >= 0 and player_id < players.size():
+		return players[player_id].player_name
+	return _t("player_default_name") % (player_id + 1)
+
+
 ## Build the waiting-screen label text from missing players + reconnect countdowns.
 func _update_waiting_label() -> void:
 	if not transition_screen.visible:
@@ -6828,6 +7663,10 @@ func save_game(slot_name: String) -> void:
 			"victory":        game_victory_condition,
 		},
 		"state": state,
+		"alliances": alliances,
+		"alliance_negotiations": alliance_negotiations,
+		"alliance_next_neg_seq": _next_neg_seq,
+		"alliance_next_seq": _next_alliance_seq,
 	}
 	DirAccess.make_dir_recursive_absolute("user://saves")
 	var path = "user://saves/%s.json" % slot_name
@@ -6875,6 +7714,10 @@ func load_game(slot_name: String) -> bool:
 	game_fow_enabled       = gs.get("fow", true)
 	game_victory_condition = gs.get("victory", "conquest")
 	_start_game_from_state(migrated["state"])
+	alliances = migrated.get("alliances", [])
+	alliance_negotiations = migrated.get("alliance_negotiations", [])
+	_next_neg_seq = int(migrated.get("alliance_next_neg_seq", 0))
+	_next_alliance_seq = int(migrated.get("alliance_next_seq", 0))
 	return true
 
 
@@ -6906,6 +7749,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 	send_source_station_idx = -1
 	send_target_station_idx = -1
 	_station_shield_source_idx = -1
+	alliances.clear()
+	alliance_negotiations.clear()
 
 	# Rebuild players
 	for pd in state["players"]:

@@ -28,6 +28,7 @@ func _init(client: NetworkClient, player_id: int) -> void:
 	_client.player_self_eliminated.connect(func(): player_self_eliminated.emit())
 	_client.chat_message_received.connect(func(msg): chat_message_received.emit(msg))
 	_client.chat_history_received.connect(func(msgs): chat_history_received.emit(msgs))
+	_client.alliance_event_received.connect(func(d): alliance_event.emit(d))
 
 
 # ── GameBackend overrides ──────────────────────────────────────────────────────
@@ -105,6 +106,31 @@ func _on_game_over(winner_id: int) -> void:
 
 func send_chat(text: String, recipient_id: int = -1, anonymous: bool = false) -> void:
 	_client.send_chat(text, recipient_id, anonymous)
+
+
+# ── Alliance / Diplomacy (FUT-29) ───────────────────────────────────────────────
+
+func alliance_negotiate(partner_id: int, notice_rounds: int,
+		my_fighters: int, my_bombers: int,
+		partner_fighters: int, partner_bombers: int) -> void:
+	_client.send_alliance_negotiate(partner_id, notice_rounds,
+		my_fighters, my_bombers, partner_fighters, partner_bombers)
+
+
+func alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:
+	_client.send_alliance_set_logistics(neg_id, sources, target)
+
+
+func alliance_approve(neg_id: String) -> void:
+	_client.send_alliance_approve(neg_id)
+
+
+func alliance_cancel(neg_id: String) -> void:
+	_client.send_alliance_cancel(neg_id)
+
+
+func alliance_terminate(alliance_id: String) -> void:
+	_client.send_alliance_terminate(alliance_id)
 
 
 ## Pre-populate the initial game state when reconnecting mid-game.

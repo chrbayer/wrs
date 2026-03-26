@@ -78,6 +78,12 @@ var _slow_ai_takeover_sec: float = 172800.0  # 48 h: inactivity before permanent
 var _chat_history: Array[Dictionary] = []
 var _chat_msg_seq: int = 0  # Monotonic counter; stored in each message as "seq"
 
+# Alliance negotiations (FUT-29): negotiation_id -> {player_a, player_b, created_turn,
+#   expires_turn, terms, pay_a_sources, pay_a_target (A's recv sys), pay_b_sources, pay_b_target (B's recv sys), approved_by}
+var _alliance_negotiations: Dictionary = {}
+var _next_neg_seq: int = 0
+var _next_alliance_seq: int = 0
+
 # Combat reports for players who were disconnected during turn resolution.
 # Structure: player_id (int) -> Array[Array] where each inner Array is one turn's reports.
 # Delivered on reconnect; cleared on receipt of "reports_acked" from the client.
@@ -495,6 +501,16 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 			_handle_retract_turn(player_id)
 		"chat_send":
 			_handle_chat_send(player_id, data)
+		"alliance_negotiate":
+			_handle_alliance_negotiate(player_id, data)
+		"alliance_set_logistics":
+			_handle_alliance_set_logistics(player_id, data)
+		"alliance_approve":
+			_handle_alliance_approve(player_id, data)
+		"alliance_cancel_negotiation":
+			_handle_alliance_cancel(player_id, data)
+		"alliance_terminate":
+			_handle_alliance_terminate(player_id, data)
 		_:
 			push_warning("GameSession %s: unknown message type '%s'" % [game_code, msg_type])
 
@@ -590,6 +606,379 @@ func _chat_history_for(player_id: int) -> Array:
 			m["read"] = (msg.get("seq", -1) <= delivered_seq)
 			result.append(m)
 	return result
+
+
+# ── Alliance / Diplomacy handlers (FUT-29) ─────────────────────────────────────
+
+func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
+	if _game == null:
+		return
+	var target_id: int = int(data.get("target_id", -1))
+	if target_id < 0 or target_id >= _game.players.size() or target_id == player_id:
+		return
+	if _game.players[target_id].is_ai or _game.players[target_id].is_eliminated:
+		return
+	# Max 1 active alliance per player
+	for al in _game.alliances:
+		if (al["player_a"] == player_id or al["player_b"] == player_id) and al["status"] != "dissolved":
+			return
+		if (al["player_a"] == target_id or al["player_b"] == target_id) and al["status"] != "dissolved":
+			return
+	var terms_in: Dictionary = data.get("terms", {})
+	var terms := {
+		"notice_rounds": max(1, int(terms_in.get("notice_rounds", 1))),
+		"pay_a_fighters": max(0, int(terms_in.get("pay_a_fighters", 0))),
+		"pay_a_bombers":  max(0, int(terms_in.get("pay_a_bombers",  0))),
+		"pay_b_fighters": max(0, int(terms_in.get("pay_b_fighters", 0))),
+		"pay_b_bombers":  max(0, int(terms_in.get("pay_b_bombers",  0))),
+	}
+	# Check if there is already a negotiation between these two players; if so, update it
+	var neg_id: String = ""
+	for nid in _alliance_negotiations:
+		var neg = _alliance_negotiations[nid]
+		if (neg["player_a"] == player_id and neg["player_b"] == target_id) or \
+		   (neg["player_a"] == target_id and neg["player_b"] == player_id):
+			neg_id = nid
+			break
+	if neg_id == "":
+		# New negotiation — player_a is the initiator (lower id convention handled below)
+		neg_id = "neg_%d" % _next_neg_seq
+		_next_neg_seq += 1
+		_alliance_negotiations[neg_id] = {
+			"player_a": player_id, "player_b": target_id,
+			"created_turn": _game.current_turn,
+			"expires_turn": _game.current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS,
+			"terms": terms,
+			"pay_a_sources": [], "pay_a_target": -1,
+			"pay_b_sources": [], "pay_b_target": -1,
+			"approved_by": [],
+		}
+	else:
+		# Update existing negotiation — reset approvals only; logistics stay if still valid
+		var neg = _alliance_negotiations[neg_id]
+		neg["terms"] = terms
+		neg["approved_by"] = []
+		_revalidate_neg_logistics(neg)
+	# Only notify the OTHER side — sender already knows about their own change
+	_send_alliance_event([target_id], {
+		"type": "alliance_event", "event": "negotiation_changed", "negotiation_id": neg_id,
+	})
+	_push_state_to([player_id, target_id])
+
+
+func _handle_alliance_set_logistics(player_id: int, data: Dictionary) -> void:
+	var neg_id: String = str(data.get("negotiation_id", ""))
+	if not _alliance_negotiations.has(neg_id):
+		return
+	var neg = _alliance_negotiations[neg_id]
+	if neg["player_a"] != player_id and neg["player_b"] != player_id:
+		return
+	var sources: Array = data.get("sources", [])
+	var target: int = int(data.get("target", -1))
+	if neg["player_a"] == player_id:
+		neg["pay_a_sources"] = sources
+		neg["pay_a_target"] = target
+	else:
+		neg["pay_b_sources"] = sources
+		neg["pay_b_target"] = target
+	# Changing logistics resets own approval
+	neg["approved_by"] = neg["approved_by"].filter(func(pid): return pid != player_id)
+	_push_state_to([neg["player_a"], neg["player_b"]])
+
+
+func _handle_alliance_approve(player_id: int, data: Dictionary) -> void:
+	var neg_id: String = str(data.get("negotiation_id", ""))
+	if not _alliance_negotiations.has(neg_id):
+		return
+	var neg = _alliance_negotiations[neg_id]
+	if neg["player_a"] != player_id and neg["player_b"] != player_id:
+		return
+	# Only approve if logistics are complete for this player (if payment > 0)
+	if not _logistics_complete(neg, player_id):
+		return
+	if player_id not in neg["approved_by"]:
+		neg["approved_by"].append(player_id)
+	var other: int = neg["player_b"] if neg["player_a"] == player_id else neg["player_a"]
+	# Notify partner that this side approved
+	_send_alliance_event([other], {
+		"type": "alliance_event", "event": "negotiation_approved", "negotiation_id": neg_id,
+	})
+	# Check if both have approved
+	if neg["player_a"] in neg["approved_by"] and neg["player_b"] in neg["approved_by"]:
+		_try_form_alliance(neg_id)
+	else:
+		_push_state_to([player_id, other])
+
+
+func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
+	var neg_id: String = str(data.get("negotiation_id", ""))
+	if not _alliance_negotiations.has(neg_id):
+		return
+	var neg = _alliance_negotiations[neg_id]
+	if neg["player_a"] != player_id and neg["player_b"] != player_id:
+		return
+	var other: int = neg["player_b"] if neg["player_a"] == player_id else neg["player_a"]
+	_alliance_negotiations.erase(neg_id)
+	_send_alliance_event([other], {
+		"type": "alliance_event", "event": "negotiation_cancelled", "negotiation_id": neg_id,
+	})
+	_push_state_to([player_id, other])
+
+
+func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
+	var alliance_id: String = str(data.get("alliance_id", ""))
+	var found := false
+	for al in _game.alliances:
+		if al["id"] != alliance_id:
+			continue
+		if al["player_a"] != player_id and al["player_b"] != player_id:
+			return
+		if al["status"] != "active":
+			return
+		al["status"] = "terminating"
+		al["terminated_by"] = player_id
+		al["termination_turn"] = _game.current_turn
+		found = true
+		var other: int = al["player_b"] if al["player_a"] == player_id else al["player_a"]
+		_send_alliance_event([other], {
+			"type": "alliance_event", "event": "termination_notice", "alliance_id": alliance_id,
+		})
+		_push_state_to([player_id, other])
+		break
+	if not found:
+		push_warning("GameSession: alliance_terminate — alliance '%s' not found" % alliance_id)
+
+
+func _try_form_alliance(neg_id: String) -> void:
+	if not _alliance_negotiations.has(neg_id):
+		return
+	var neg = _alliance_negotiations[neg_id]
+	var pa: int = neg["player_a"]
+	var pb: int = neg["player_b"]
+	var terms = neg["terms"]
+	# Validate and deduct payments for player_a → player_b
+	if terms["pay_a_fighters"] > 0 or terms["pay_a_bombers"] > 0:
+		if not _deduct_payment(pa, neg["pay_a_sources"], terms["pay_a_fighters"], terms["pay_a_bombers"]):
+			_alliance_negotiations.erase(neg_id)
+			_send_alliance_event([pa, pb], {
+				"type": "alliance_event", "event": "negotiation_failed", "negotiation_id": neg_id,
+			})
+			return
+		# destination = B's receive target (pay_b_target)
+		_send_alliance_payment_fleet(pa, pb, neg["pay_a_sources"], neg["pay_b_target"],
+			terms["pay_a_fighters"], terms["pay_a_bombers"])
+	# Validate and deduct payments for player_b → player_a
+	if terms["pay_b_fighters"] > 0 or terms["pay_b_bombers"] > 0:
+		if not _deduct_payment(pb, neg["pay_b_sources"], terms["pay_b_fighters"], terms["pay_b_bombers"]):
+			_alliance_negotiations.erase(neg_id)
+			_send_alliance_event([pa, pb], {
+				"type": "alliance_event", "event": "negotiation_failed", "negotiation_id": neg_id,
+			})
+			return
+		# destination = A's receive target (pay_a_target)
+		_send_alliance_payment_fleet(pb, pa, neg["pay_b_sources"], neg["pay_a_target"],
+			terms["pay_b_fighters"], terms["pay_b_bombers"])
+	# Form alliance
+	var alliance_id := "al_%d" % _next_alliance_seq
+	_next_alliance_seq += 1
+	_game.alliances.append({
+		"id": alliance_id,
+		"player_a": pa, "player_b": pb,
+		"formed_turn": _game.current_turn,
+		"notice_rounds": terms["notice_rounds"],
+		"status": "active",
+		"terminated_by": -1,
+		"termination_turn": -1,
+	})
+	_alliance_negotiations.erase(neg_id)
+	# Cancel any other negotiations involving these two players
+	var to_cancel: Array = []
+	for nid in _alliance_negotiations:
+		var n = _alliance_negotiations[nid]
+		if n["player_a"] == pa or n["player_b"] == pa or n["player_a"] == pb or n["player_b"] == pb:
+			to_cancel.append(nid)
+	for nid in to_cancel:
+		_alliance_negotiations.erase(nid)
+	_send_alliance_event([pa, pb], {
+		"type": "alliance_event", "event": "formed", "alliance_id": alliance_id,
+	})
+	_push_state_to([pa, pb])
+
+
+## Validate that source systems have enough ships, then deduct them.
+## Returns false if validation fails (no deduction in that case).
+func _deduct_payment(payer_id: int, sources: Array, fighters: int, bombers: int) -> bool:
+	var total_f := 0
+	var total_b := 0
+	var sys_list: Array = []
+	for src in sources:
+		var sys = _find_system(int(src.get("system_id", -1)))
+		if sys == null or sys.owner_id != payer_id:
+			return false
+		total_f += int(src.get("fighters", 0))
+		total_b += int(src.get("bombers", 0))
+		if sys.fighter_count < int(src.get("fighters", 0)):
+			return false
+		if sys.bomber_count < int(src.get("bombers", 0)):
+			return false
+		sys_list.append({"sys": sys, "f": int(src.get("fighters", 0)), "b": int(src.get("bombers", 0))})
+	if total_f < fighters or total_b < bombers:
+		return false
+	for item in sys_list:
+		item["sys"].remove_fighters(item["f"])
+		item["sys"].remove_bombers(item["b"])
+	return true
+
+
+## Send one payment fleet per source system (owner = recipient, F-06).
+func _send_alliance_payment_fleet(payer_id: int, recipient_id: int, sources: Array,
+		target_id: int, _total_f: int, _total_b: int) -> void:
+	var target_pos: Vector2 = _game._get_entity_world_pos(target_id)
+	if target_pos == Vector2.ZERO:
+		return
+	for src in sources:
+		var f: int = int(src.get("fighters", 0))
+		var b: int = int(src.get("bombers", 0))
+		if f == 0 and b == 0:
+			continue
+		var sys = _find_system(int(src.get("system_id", -1)))
+		if sys == null:
+			continue
+		var dist: float = sys.position.distance_to(target_pos)
+		var fleet := Fleet.new(recipient_id, f, sys.system_id, target_id,
+			_game.current_turn, dist, b)
+		_game.fleets_in_transit.append(fleet)
+
+
+func _process_alliance_expirations() -> void:
+	var expired: Array = []
+	for neg_id in _alliance_negotiations:
+		var neg = _alliance_negotiations[neg_id]
+		if _game.current_turn >= neg["expires_turn"]:
+			expired.append(neg_id)
+	for neg_id in expired:
+		var neg = _alliance_negotiations[neg_id]
+		_send_alliance_event([neg["player_a"], neg["player_b"]], {
+			"type": "alliance_event", "event": "negotiation_expired", "negotiation_id": neg_id,
+		})
+		_alliance_negotiations.erase(neg_id)
+
+
+func _process_alliance_terminations() -> void:
+	for al in _game.alliances:
+		if al["status"] != "terminating":
+			continue
+		var dissolve_turn: int = al["termination_turn"] + al["notice_rounds"]
+		if _game.current_turn >= dissolve_turn:
+			al["status"] = "dissolved"
+			_send_alliance_event([al["player_a"], al["player_b"]], {
+				"type": "alliance_event", "event": "dissolved", "alliance_id": al["id"],
+			})
+
+
+## Returns negotiations involving the given player, personalised (partner_id field).
+func _negotiations_for(pid: int) -> Array:
+	var result: Array = []
+	for neg_id in _alliance_negotiations:
+		var neg = _alliance_negotiations[neg_id]
+		if neg["player_a"] != pid and neg["player_b"] != pid:
+			continue
+		var partner_id: int = neg["player_b"] if neg["player_a"] == pid else neg["player_a"]
+		var my_approved: bool = pid in neg["approved_by"]
+		var partner_approved: bool = partner_id in neg["approved_by"]
+		var my_logistics_ok: bool = _logistics_complete(neg, pid)
+		result.append({
+			"negotiation_id": neg_id,
+			"partner_id": partner_id,
+			"terms": neg["terms"],
+			"expires_turn": neg["expires_turn"],
+			"my_approved": my_approved,
+			"partner_approved": partner_approved,
+			"my_logistics_ok": my_logistics_ok,
+			"i_am_player_a": neg["player_a"] == pid,
+		})
+	return result
+
+
+## Returns active/terminating alliances involving the given player, personalised.
+func _alliances_for(pid: int) -> Array:
+	var result: Array = []
+	for al in _game.alliances:
+		if al["player_a"] != pid and al["player_b"] != pid:
+			continue
+		if al["status"] == "dissolved":
+			continue
+		var partner_id: int = al["player_b"] if al["player_a"] == pid else al["player_a"]
+		result.append({
+			"alliance_id": al["id"],
+			"partner_id": partner_id,
+			"notice_rounds": al["notice_rounds"],
+			"status": al["status"],
+			"termination_turn": al["termination_turn"],
+			"formed_turn": al["formed_turn"],
+		})
+	return result
+
+
+## Clears logistics source for each side whose committed ships no longer cover the terms.
+func _revalidate_neg_logistics(neg: Dictionary) -> void:
+	for is_a in [true, false]:
+		var pid: int = neg["player_a"] if is_a else neg["player_b"]
+		var need_f: int = neg["terms"].get("pay_a_fighters" if is_a else "pay_b_fighters", 0)
+		var need_b: int = neg["terms"].get("pay_a_bombers"  if is_a else "pay_b_bombers",  0)
+		var src_key: String = "pay_a_sources" if is_a else "pay_b_sources"
+		if need_f == 0 and need_b == 0:
+			continue
+		var sources: Array = neg.get(src_key, [])
+		if sources.is_empty():
+			continue
+		var src_id: int = int(sources[0].get("system_id", -1))
+		var sys = _find_system(src_id)
+		if sys == null or sys.owner_id != pid \
+				or sys.fighter_count < need_f or sys.bomber_count < need_b:
+			neg[src_key] = []
+
+
+## Returns true if the given player's logistics are complete for this negotiation.
+## Logistics are "complete" if their required payment is 0 OR if sources + target are set.
+func _logistics_complete(neg: Dictionary, pid: int) -> bool:
+	var is_a: bool = neg["player_a"] == pid
+	# Outgoing: ships I send to partner — need source
+	var out_f: int = neg["terms"]["pay_a_fighters"] if is_a else neg["terms"]["pay_b_fighters"]
+	var out_b: int = neg["terms"]["pay_a_bombers"]  if is_a else neg["terms"]["pay_b_bombers"]
+	# Incoming: ships partner sends me — need my receive target
+	var in_f: int  = neg["terms"]["pay_b_fighters"] if is_a else neg["terms"]["pay_a_fighters"]
+	var in_b: int  = neg["terms"]["pay_b_bombers"]  if is_a else neg["terms"]["pay_a_bombers"]
+	if out_f > 0 or out_b > 0:
+		var sources: Array = neg["pay_a_sources"] if is_a else neg["pay_b_sources"]
+		if sources.is_empty():
+			return false
+	if in_f > 0 or in_b > 0:
+		var recv_target: int = neg["pay_a_target"] if is_a else neg["pay_b_target"]
+		if recv_target < 0:
+			return false
+	return true
+
+
+## Send an alliance_event to a list of player_ids, personalised with partner_id.
+func _send_alliance_event(player_ids: Array, base: Dictionary) -> void:
+	for pid in player_ids:
+		var msg := base.duplicate(true)
+		# Determine partner_id from context
+		if base.has("negotiation_id") and _alliance_negotiations.has(base["negotiation_id"]):
+			var neg = _alliance_negotiations[base["negotiation_id"]]
+			msg["partner_id"] = neg["player_b"] if neg["player_a"] == pid else neg["player_a"]
+		elif base.has("alliance_id"):
+			for al in _game.alliances:
+				if al["id"] == base["alliance_id"]:
+					msg["partner_id"] = al["player_b"] if al["player_a"] == pid else al["player_a"]
+					break
+		_send_to_player(pid, msg)
+
+
+func _push_state_to(player_ids: Array) -> void:
+	for pid in player_ids:
+		_send_to_player(pid, {"type": "game_state_update", "state": _state_for(pid)})
 
 
 func _handle_start_game(player_id: int, data: Dictionary) -> void:
@@ -791,6 +1180,9 @@ func _resolve_turn() -> void:
 	# 4. Process the turn (production, rebellion, fleet movement, combat)
 	_game._process_turn_end()
 	_game.current_turn += 1
+	# FUT-29: process alliance expirations and terminations
+	_process_alliance_expirations()
+	_process_alliance_terminations()
 	# Purge stale blip entries now that current_turn advanced.
 	# _fleet_blip_memory (FoW-Off) and _mp_blip_memory (FoW-On per-player) both
 	# use turn < current_turn - 1 as the purge threshold, so entries written by
@@ -1190,7 +1582,10 @@ func _state_for(pid: int) -> Dictionary:
 	_game.update_system_memory_for_player(pid)
 	if _fow_enabled:
 		_game.update_blip_memory_for_player(pid)
-	return GameStateSerializer.serialize_for_player(_game, pid, _fow_enabled)
+	var state := GameStateSerializer.serialize_for_player(_game, pid, _fow_enabled)
+	state["negotiations"] = _negotiations_for(pid)
+	state["alliances"] = _alliances_for(pid)
+	return state
 
 
 # ── Broadcast helpers ──────────────────────────────────────────────────────────
@@ -1413,6 +1808,10 @@ func _save_mp_game() -> void:
 		"chat_history": _chat_history,
 		"chat_msg_seq": _chat_msg_seq,
 		"chat_delivered": _build_chat_delivered_dict(),
+		"alliance_negotiations": _alliance_negotiations,
+		"alliance_next_neg_seq": _next_neg_seq,
+		"alliance_next_seq": _next_alliance_seq,
+		"alliances": _game.alliances if _game != null else [],
 		"state": GameStateSerializer.serialize(_game),
 	}
 	DirAccess.make_dir_recursive_absolute("user://mp_saves")
@@ -1469,6 +1868,12 @@ func resume_from_save(envelope: Dictionary) -> bool:
 			_chat_history.append(entry)
 	_chat_msg_seq = envelope.get("chat_msg_seq", _chat_history.size())
 	var _chat_delivered_saved: Dictionary = envelope.get("chat_delivered", {})
+	# Restore alliance state (FUT-29)
+	_alliance_negotiations.clear()
+	for neg_id in envelope.get("alliance_negotiations", {}):
+		_alliance_negotiations[neg_id] = envelope["alliance_negotiations"][neg_id]
+	_next_neg_seq = int(envelope.get("alliance_next_neg_seq", 0))
+	_next_alliance_seq = int(envelope.get("alliance_next_seq", 0))
 	# If the deadline passed during a server restart, recalculate for the next slot
 	if _slow_mode and _turn_deadline_unix > 0.0 and Time.get_unix_time_from_system() >= _turn_deadline_unix:
 		_turn_deadline_unix = _calculate_next_deadline()
@@ -1516,6 +1921,11 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	add_child(_game)
 	_game.game_over.connect(_on_game_over)
 	_game._start_game_from_state(saved_state)
+	# FUT-29: restore alliance array from envelope (separate from game state serializer)
+	_game.alliances.clear()
+	for al in envelope.get("alliances", []):
+		if al is Dictionary:
+			_game.alliances.append(al)
 
 	state = SessionState.IN_PROGRESS
 	_resumed_from_save = true

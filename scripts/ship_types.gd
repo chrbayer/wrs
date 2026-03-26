@@ -30,6 +30,9 @@ const BOMBER_BATTERY_KILL_THRESHOLD: int = 4   # Bombers needed to destroy 1 bat
 const MIN_PRODUCTION_RATE: int = 1
 const MAX_PRODUCTION_RATE: int = 8
 
+# Alliance constants (FUT-29)
+const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation expires
+
 # Fighter morale (long travel penalty)
 const FIGHTER_MORALE_THRESHOLD: int = 2  # Travel turns without penalty
 const FIGHTER_MORALE_PENALTY: float = 0.2  # Attack reduction per turn beyond threshold

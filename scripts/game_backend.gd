@@ -19,6 +19,7 @@ signal player_ai_takeover(player_id: int)
 signal player_self_eliminated()
 signal chat_message_received(msg: Dictionary)
 signal chat_history_received(messages: Array)
+signal alliance_event(data: Dictionary)
 
 
 # ── Game lifecycle ─────────────────────────────────────────────────────────────
@@ -78,3 +79,27 @@ func get_game_state() -> Dictionary:
 ## Returns the player_id of the local human player.
 func get_local_player_id() -> int:
 	return 0
+
+
+# ── Alliance / Diplomacy (FUT-29) ───────────────────────────────────────────────
+
+func alliance_negotiate(partner_id: int, notice_rounds: int,
+		my_fighters: int, my_bombers: int,
+		partner_fighters: int, partner_bombers: int) -> void:
+	pass
+
+
+func alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:
+	pass
+
+
+func alliance_approve(neg_id: String) -> void:
+	pass
+
+
+func alliance_cancel(neg_id: String) -> void:
+	pass
+
+
+func alliance_terminate(alliance_id: String) -> void:
+	pass

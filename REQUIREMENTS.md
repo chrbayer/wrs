@@ -872,6 +872,128 @@
 
 ---
 
+## Alliance System (FUT-29)
+
+> Concept / planning document: `FUT-29-PLANUNG.md`
+> Implementation phases: 1 = Negotiation, formation, payment, termination, diplomacy UI (done); 2 = Non-aggression enforcement; 3 = Shared vision; 4 = Alliance cooperation (no interception, blip visibility, shield passthrough, shared garrisons/stations); 5 = Fleet gifts between allies + AI logic.
+
+### General Rules
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-01  | Each player may have at most **1 active alliance** at any time. Multiple simultaneous *negotiations* are permitted, but completing any negotiation while another is open immediately cancels all remaining open negotiations involving those two players. | ✅ Phase 1 |
+| AL-02  | An alliance may only be formed between two **human, non-eliminated, non-allied** players. Negotiations with AI players are not supported in Phase 1.               | ✅ Phase 1 |
+| AL-03  | An alliance is identified by a unique string ID (`al_N`) generated server-side (MP) or locally (hotseat).                                                         | ✅ Phase 1 |
+| AL-04  | All alliance data (active alliances array, negotiation state) shall be persisted in the save file and restored on load for both singleplayer/hotseat and MP modes.  | ✅ Phase 1 |
+| AL-05  | The **dominance victory condition** remains per-player: a player's ally's systems, ships, and stations do not count toward that player's dominance percentage. An ally's presence on the map effectively makes it harder for either allied player to reach the dominance threshold alone. | ✅ Phase 1 (by design) |
+
+### Negotiation Protocol
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-06  | Either player may initiate a negotiation by sending an offer to a valid partner. If a negotiation already exists between those two players, the existing negotiation is updated with the new terms. | ✅ Phase 1 |
+| AL-07  | The offer contains: **notice period** (≥ 1 round, no upper limit enforced), **payment A→B** (fighters + bombers, 0 = no payment), **payment B→A** (fighters + bombers, 0 = no payment). | ✅ Phase 1 |
+| AL-08  | Both sides may edit the terms at any time. Any change **resets all approvals** from both sides so the partner must re-review. Existing logistics are **preserved** but re-validated: if a side's source system no longer has enough ships for the updated amounts, that side's logistics are cleared automatically. | ✅ Phase 1 |
+| AL-09  | A negotiation expires automatically after `ALLIANCE_NEGOTIATION_TURNS` (= 10) turns. On expiry the negotiation is erased and both players receive a `negotiation_expired` push event. | ✅ Phase 1 |
+| AL-10  | A player may cancel a negotiation at any time with a `alliance_cancel_negotiation` message. Both players receive a `negotiation_cancelled` event.                   | ✅ Phase 1 |
+
+### Logistics (Approval Pre-Condition)
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-11  | Before a player may approve, they must configure **logistics** for their payment obligations: (a) if their **outgoing payment** > 0, select a **source system** (own system with enough available ships); (b) if their **incoming payment** > 0, select a **receive target** (own system where the inbound fleet lands). If both payments are 0, no logistics configuration is needed. | ✅ Phase 1 |
+| AL-12  | The **Approve** button in the Diplomacy Panel shall remain disabled until the player's logistics are complete. The UI shall display a tooltip explaining the missing prerequisite. | ✅ Phase 1 |
+| AL-13  | Changing logistics (source/target) resets only the **own** approval; the partner's approval is not revoked by a logistics change.                                   | ✅ Phase 1 |
+
+### Alliance Formation
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-14  | An alliance is formed **immediately** when both players have approved the current terms and both players' logistics are complete. There is no start delay.          | ✅ Phase 1 |
+| AL-15  | At formation the server re-validates that each payer's source systems still hold the required number of ships. If a source system has too few ships, the alliance **fails** (not formed). Both players receive a `negotiation_failed` event and the negotiation is erased. | ✅ Phase 1 |
+| AL-16  | Ships deducted as payment are immediately transferred: one `Fleet` per source system is created with the **recipient** as owner from the moment of departure (F-06). The fleet behaves as a normal fleet of the recipient: it can land on their stars, fights for them, is visible in their FoW range. | ✅ Phase 1 |
+| AL-17  | When the fleet arrives at the target star, normal arrival rules apply: if the star still belongs to the recipient, the garrison is reinforced; if it has changed hands, the fleet attacks. The alliance itself is unaffected by the star's ownership at arrival. | ✅ Phase 1 (by design) |
+| AL-18  | On successful formation all other open negotiations between those two players are cancelled. Any further negotiations with other players are not affected.           | ✅ Phase 1 |
+| AL-19  | On successful formation both players receive a `formed` push event with the new `alliance_id`. Subsequent state snapshots include the alliance in the `alliances` array. | ✅ Phase 1 |
+
+### Active Alliance
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-20  | An active alliance is stored as `{ id, player_a, player_b, formed_turn, notice_rounds, status: "active", terminated_by: -1, termination_turn: -1 }`.              | ✅ Phase 1 |
+| AL-21  | **Non-aggression enforcement** (preventing a fleet send to an allied star) is Phase 2 and not yet active.                                                         | ❌ Phase 2 |
+
+### Termination
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-22  | Either partner may terminate an active alliance at any time. On termination, `status` changes to `"terminating"`, `terminated_by` is set, and `termination_turn` records the current turn. | ✅ Phase 1 |
+| AL-23  | The alliance is **dissolved** (status `"dissolved"`) after `notice_rounds` turns have passed since `termination_turn`. Dissolution is processed at the start of each turn resolution, after `current_turn` is incremented. | ✅ Phase 1 |
+| AL-24  | When an alliance is dissolved both players receive a `dissolved` push event.                                                                                      | ✅ Phase 1 |
+| AL-25  | Fleets that were sent as payment and are still in transit at the time of dissolution are **not recalled**. They belong to the recipient (AL-16) and are treated as normal fleets. | ✅ Phase 1 (by design) |
+
+### Network Protocol (MP)
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-26  | Client → Server messages: `alliance_negotiate` (create/update offer), `alliance_set_logistics` (set sources + target), `alliance_approve` (approve current terms), `alliance_cancel_negotiation` (withdraw), `alliance_terminate` (initiate termination). | ✅ Phase 1 |
+| AL-27  | Server → Client push events (type `"alliance_event"`, field `event`): `negotiation_changed`, `negotiation_approved`, `negotiation_expired`, `negotiation_failed`, `negotiation_cancelled`, `formed`, `termination_notice`, `dissolved`. Each event is personalized with a `partner_id` field. | ✅ Phase 1 |
+| AL-28  | Server → Client state snapshots include `negotiations` (array of personalized negotiation records for this player) and `alliances` (array of personalized alliance records) alongside the regular game state. | ✅ Phase 1 |
+| AL-29  | Negotiation records in the snapshot include: `negotiation_id`, `partner_id`, `terms`, `expires_turn`, `my_approved`, `partner_approved`, `my_logistics_ok`, `i_am_player_a`. | ✅ Phase 1 |
+| AL-30  | Alliance records in the snapshot include: `alliance_id`, `partner_id`, `notice_rounds`, `status`, `termination_turn`, `formed_turn`. Dissolved alliances are excluded from the snapshot. | ✅ Phase 1 |
+| AL-31  | All alliance state is persisted in the MP save file (`alliance_negotiations`, `alliances`, `alliance_next_neg_seq`, `alliance_next_seq`) and restored on server restart. | ✅ Phase 1 |
+
+### Turn Resolution Order (MP Server)
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-32  | After `current_turn` is incremented in `_resolve_turn()`: (1) expired negotiations are removed, (2) `"terminating"` alliances whose notice period has elapsed are dissolved. This runs before `_distribute_turn_results()`. | ✅ Phase 1 |
+
+### Hotseat Support
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-33  | All alliance features (negotiation, logistics, approval, formation, termination) shall function identically in hotseat mode. It is assumed that inactive players do not look at the active player's screen. | ✅ Phase 1 |
+| AL-34  | In hotseat mode `alliances` and `alliance_negotiations` are stored directly on the `main.gd` node. Negotiation IDs and alliance IDs are generated with local sequence counters (`_next_neg_seq`, `_next_alliance_seq`). | ✅ Phase 1 |
+| AL-35  | Alliance expiration and termination processing runs at turn-end in `_advance_to_next_player()` for the hotseat path, guarded by `not server_mode and _network_backend == null`. | ✅ Phase 1 |
+| AL-36  | Alliance state is included in the hotseat save file envelope and restored on load.                                                                                | ✅ Phase 1 |
+
+### Diplomacy Panel (UI)
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-37  | A **D-button** in the top-bar RightButtons group shall toggle the Diplomacy Panel. The button shall be visible only when a game is running, in hotseat with ≥ 2 human players or in MP. | ✅ Phase 1 |
+| AL-38  | The Diplomacy Panel shall be a collapsible overlay (~375 px wide, full-height, positioned left of the Chat Panel) with a close button. Its content is rebuilt dynamically on each open/refresh. | ✅ Phase 1 |
+| AL-39  | The panel shall have three sections: **Active Alliances**, **Ongoing Negotiations**, **New Offer**. Each section is separated by a horizontal rule.                | ✅ Phase 1 |
+| AL-40  | **Active Alliances** section: each row shows partner name, status (`Active` / `Terminating`), notice period in rounds, and a **Terminate** button (if `status == "active"`). For terminating alliances the expected dissolution turn is displayed instead. | ✅ Phase 1 |
+| AL-41  | **Ongoing Negotiations** section: each row shows partner name, own outgoing payment (F+B), partner outgoing payment (F+B), expiry turn, and approval status. Both sides may edit terms via an **Edit Terms** toggle (inline collapsed form). **Approve** and **Cancel** buttons are present. If any payment is configured and the player has not yet approved, the logistics sub-form is shown. | ✅ Phase 1 |
+| AL-42  | **Logistics sub-form** (shown when any payment > 0 and not yet approved): (a) **Source picker** (outgoing payment > 0 only): own systems where available ships ≥ required; if none qualify, a label is shown and confirm is disabled. (b) **Receive target picker** (incoming payment > 0 only): own systems as landing destination for the inbound fleet. (c) **Confirm button**: calls `alliance_set_logistics`; highlighted cyan when logistics are already fully set (`my_logistics_ok = true`). | ✅ Phase 1 |
+| AL-43  | The **Approve** button is disabled until `my_logistics_ok` is true; a tooltip explains the prerequisite. Once approved (waiting for partner), the button is highlighted cyan and remains disabled until the partner changes terms (which resets approvals). | ✅ Phase 1 |
+| AL-44  | **New Offer** section: partner selector (eligible human players without an active alliance with the current player), notice-period SpinBox (min 1), four payment SpinBoxes (my fighters, my bombers, partner fighters, partner bombers), and a **Send Offer** button. | ✅ Phase 1 |
+| AL-45  | The **New Offer** section shows "No players available for alliance" when no eligible partner exists (all opponents are AI, eliminated, or already allied).           | ✅ Phase 1 |
+| AL-46  | All Diplomacy Panel UI strings shall be localized via `UiStrings.t(key)` in both German and English.                                                              | ✅ Phase 1 |
+
+### Notifications and Unread State
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-51  | The **D-button** shall be highlighted cyan when there are unseen alliance events for the current player (received offer, change, approval, or termination notice). The highlight is cleared when the player opens the Diplomacy Panel. | ✅ Phase 1 |
+| AL-52  | Negotiation rows whose latest change was made by the **other** party are rendered in **cyan text** as an unread indicator. In MP, unread state is set when an `alliance_event` push arrives; in hotseat it is set at turn start for negotiations whose `last_modified_by ≠ current_player`. Unread state is cleared per-negotiation when the player opens the panel. | ✅ Phase 1 |
+| AL-53  | `negotiation_changed` and `alliance_cancel_negotiation` push events are sent only to the **other** party; the sender receives a `game_state_update` snapshot instead. This prevents the sender's own panel from showing their offer as unread. | ✅ Phase 1 |
+| AL-54  | After the current player sends or updates terms, the unread marker for that negotiation is cleared immediately on their side. | ✅ Phase 1 |
+| AL-55  | The `last_modified_by` field on each negotiation record tracks which player last changed the terms or approved. It is set by both `alliance_negotiate` and `alliance_approve`. | ✅ Phase 1 |
+
+### Future Phases (Planned)
+
+| ID     | Requirement                                                                                                                                                      | Status          |
+|--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
+| AL-47  | **Phase 2 — Non-aggression enforcement:** Sending a fleet to a star owned by an active ally shall be rejected server-side with an error response. The UI shall block the send button and display an explanatory message when a fleet-send target is an allied star. | ❌ Phase 2 |
+| AL-48  | **Phase 3 — Shared vision:** Systems visible to an ally (within their FoW range) shall also be visible to the allied player.                                      | ❌ Phase 3 |
+| AL-49  | **Phase 4 — Alliance cooperation:** (a) Allied fleets shall not be intercepted by own patrol fleets. (b) All fleet blips of an active ally are visible to the player regardless of FoW range. (c) Shield lines are fully permeable for allied fleets (no attrition, no blockade effect). (d) Both allied players may maintain garrison on each other's stars (sending fleets to an allied star lands and merges instead of attacking). (e) Stations on allied stars are visible to the ally and contribute to shield-line support. | ❌ Phase 4 |
+| AL-50  | **Phase 5 — Fleet gifts + AI logic:** Voluntary fleet transfers between active allies outside of founding payment; AI alliance negotiation and acceptance logic.   | ❌ Phase 5 |
+
+---
+
 ## Future Requirements (Not in Original Spec)
 
 | ID     | Requirement                                                                                        | Status            |
@@ -903,7 +1025,7 @@
 | FUT-26 | User registration and login: persistent accounts with username/password, server-side identity       | ❌ Not implemented |
 | FUT-27 | In-game chat system: Hotseat 1:1 sealed (Phase 1), MP Global (Phase 2), MP 1:1 (Phase 3), Lobby Chat (Phase 4) done; Mobile input planned. See CH-01–CH-43. | 🔧 Phase 4 done |
 | FUT-28 | Slow mode / play-by-mail: turns resolve at a configurable daily UTC deadline; retractable orders; no early resolution; configurable AI takeover on disconnect. See SM-01–SM-24. | ✅ Done |
-| FUT-29 | Alliance system: human players (and optionally AI) can form alliances — shared vision, non-aggression, coordinated victory | ❌ Not implemented |
+| FUT-29 | Alliance system: human players (and optionally AI) can form alliances — negotiation, payment, non-aggression, shared vision, coordinated victory. See AL-01–AL-48. | 🔧 Phase 1 done |
 | FUT-30 | AI improvement: strength-based targeting, force ratios, interior forwarding, persistent `ai_state` (combat memory, nemesis, buildup, adaptive ratios, station/shield integration), rebellion consolidation, tactic rebalancing, headless simulator. See `AI-DESIGN.md`, `SIMULATION.md`. | ✅ Done |
 | FUT-31 | AI patrol scouting: replace `_add_scouting_orders` (sends 1 fighter to unknown system, lost on arrival) with cyclic patrol fleet mechanic. Benefits: no fighter lost, waypoint can be any position (explores star-free space). Requires: (1) extend `fleet_orders` format with `is_patrol`, `waypoint`, `cyclic` fields; (2) `game_session.gd` order processing creates `Fleet` with `is_patrol=true`; (3) `_add_scouting_orders` computes waypoint as midpoint between frontier and unknown region; (4) `_has_fleet_targeting` considers active patrol fleets in waypoint vicinity. Open question: does a patrol fleet in transit update `known_systems` in the AI state dict each round? | 🔲 Planned |
 

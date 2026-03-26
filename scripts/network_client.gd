@@ -31,6 +31,7 @@ signal game_list_received(games: Array)
 signal lobby_closed(reason: String)
 signal chat_message_received(msg: Dictionary)
 signal chat_history_received(messages: Array)
+signal alliance_event_received(data: Dictionary)
 
 var _peer: WebSocketPeer = WebSocketPeer.new()
 var _connected: bool = false
@@ -170,6 +171,39 @@ func send_chat(text: String, recipient_id: int = -1, anonymous: bool = false) ->
 	_send({"type": "chat_send", "text": text, "recipient_id": recipient_id, "anonymous": anonymous})
 
 
+# ── Alliance / Diplomacy (FUT-29) ───────────────────────────────────────────────
+
+func send_alliance_negotiate(partner_id: int, notice_rounds: int,
+		my_fighters: int, my_bombers: int,
+		partner_fighters: int, partner_bombers: int) -> void:
+	_send({
+		"type": "alliance_negotiate",
+		"target_id": partner_id,
+		"terms": {
+			"notice_rounds": notice_rounds,
+			"pay_a_fighters": my_fighters, "pay_a_bombers": my_bombers,
+			"pay_b_fighters": partner_fighters, "pay_b_bombers": partner_bombers,
+		}
+	})
+
+
+func send_alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:
+	_send({"type": "alliance_set_logistics", "negotiation_id": neg_id,
+		"sources": sources, "target": target})
+
+
+func send_alliance_approve(neg_id: String) -> void:
+	_send({"type": "alliance_approve", "negotiation_id": neg_id})
+
+
+func send_alliance_cancel(neg_id: String) -> void:
+	_send({"type": "alliance_cancel_negotiation", "negotiation_id": neg_id})
+
+
+func send_alliance_terminate(alliance_id: String) -> void:
+	_send({"type": "alliance_terminate", "alliance_id": alliance_id})
+
+
 # ── Message dispatch ───────────────────────────────────────────────────────────
 
 func _dispatch(data: Dictionary) -> void:
@@ -244,6 +278,8 @@ func _dispatch(data: Dictionary) -> void:
 			chat_message_received.emit(data)
 		"chat_history":
 			chat_history_received.emit(data.get("messages", []))
+		"alliance_event":
+			alliance_event_received.emit(data)
 
 
 # ── Internal ───────────────────────────────────────────────────────────────────

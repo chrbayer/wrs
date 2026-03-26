@@ -108,6 +108,13 @@ theme_override_font_sizes/font_size = 24
 text = "C"
 tooltip_text = "Toggle chat panel"
 
+[node name="DiplomacyButton" type="Button" parent="HUD/TopBar/RightButtons"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "D"
+tooltip_text = "Toggle diplomacy panel"
+visible = false
+
 [node name="HelpButton" type="Button" parent="HUD/TopBar/RightButtons"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
@@ -961,6 +968,31 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Cancel"
 tooltip_text = "Cancel without saving"
+
+[node name="DiplomacyPanel" type="Panel" parent="HUD"]
+visible = false
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -710.0
+offset_right = -330.0
+offset_top = 60.0
+offset_bottom = -65.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog")
+
+[node name="Scroll" type="ScrollContainer" parent="HUD/DiplomacyPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -10.0
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="HUD/DiplomacyPanel/Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
 [node name="ChatPanel" type="Panel" parent="HUD"]
 visible = false

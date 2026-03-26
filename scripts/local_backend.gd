@@ -60,6 +60,41 @@ func get_local_player_id() -> int:
 	return _game.current_player
 
 
+# ── Alliance / Diplomacy (FUT-29) ───────────────────────────────────────────────
+
+func alliance_negotiate(partner_id: int, notice_rounds: int,
+		my_fighters: int, my_bombers: int,
+		partner_fighters: int, partner_bombers: int) -> void:
+	if _game == null:
+		return
+	_game._hotseat_alliance_negotiate(partner_id, notice_rounds,
+		my_fighters, my_bombers, partner_fighters, partner_bombers)
+
+
+func alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:
+	if _game == null:
+		return
+	_game._hotseat_alliance_set_logistics(neg_id, sources, target)
+
+
+func alliance_approve(neg_id: String) -> void:
+	if _game == null:
+		return
+	_game._hotseat_alliance_approve(neg_id)
+
+
+func alliance_cancel(neg_id: String) -> void:
+	if _game == null:
+		return
+	_game._hotseat_alliance_cancel(neg_id)
+
+
+func alliance_terminate(alliance_id: String) -> void:
+	if _game == null:
+		return
+	_game._hotseat_alliance_terminate(alliance_id)
+
+
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 func _find_system(system_id: int) -> StarSystem:
