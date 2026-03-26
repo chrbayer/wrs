@@ -921,7 +921,7 @@
 | ID     | Requirement                                                                                                                                                      | Status          |
 |--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
 | AL-20  | An active alliance is stored as `{ id, player_a, player_b, formed_turn, notice_rounds, status: "active", terminated_by: -1, termination_turn: -1 }`.              | ✅ Phase 1 |
-| AL-21  | **Non-aggression enforcement** (preventing a fleet send to an allied star) is Phase 2 and not yet active.                                                         | ❌ Phase 2 |
+| AL-21  | An active alliance enforces non-aggression: fleet sends to allied stars/stations are blocked, allied fleets cannot be intercepted, allied shield lines do not affect allied fleets. See AL-47. | ✅ Phase 2 |
 
 ### Termination
 
@@ -987,9 +987,9 @@
 
 | ID     | Requirement                                                                                                                                                      | Status          |
 |--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
-| AL-47  | **Phase 2 — Non-aggression enforcement:** Sending a fleet to a star owned by an active ally shall be rejected server-side with an error response. The UI shall block the send button and display an explanatory message when a fleet-send target is an allied star. | ❌ Phase 2 |
+| AL-47  | **Phase 2 — Non-aggression enforcement:** (a) Sending a fleet to a star or station owned by an active ally shall be blocked client-side (hotseat) and rejected server-side (MP) with an error message `fleet_allied_target`. (b) Patrol intercepts shall skip allied fleets — `_resolve_intercept_combat` checks `_are_allied(intercept.owner_id, target.owner_id)` before engaging. (c) Shield-line attrition shall be skipped for allied fleets — `_apply_shield_attrition` checks `_are_allied(fleet.owner_id, line.owner_id)` before applying effects. | ✅ Phase 2 |
 | AL-48  | **Phase 3 — Shared vision:** Systems visible to an ally (within their FoW range) shall also be visible to the allied player.                                      | ❌ Phase 3 |
-| AL-49  | **Phase 4 — Alliance cooperation:** (a) Allied fleets shall not be intercepted by own patrol fleets. (b) All fleet blips of an active ally are visible to the player regardless of FoW range. (c) Shield lines are fully permeable for allied fleets (no attrition, no blockade effect). (d) Both allied players may maintain garrison on each other's stars (sending fleets to an allied star lands and merges instead of attacking). (e) Stations on allied stars are visible to the ally and contribute to shield-line support. | ❌ Phase 4 |
+| AL-49  | **Phase 4 — Alliance cooperation:** (a) All fleet blips of an active ally are visible to the player regardless of FoW range. (b) Both allied players may maintain garrison on each other's stars (sending fleets to an allied star lands and merges instead of attacking). (c) Stations on allied stars are visible to the ally and contribute to shield-line support. | ❌ Phase 4 |
 | AL-50  | **Phase 5 — Fleet gifts + AI logic:** Voluntary fleet transfers between active allies outside of founding payment; AI alliance negotiation and acceptance logic.   | ❌ Phase 5 |
 
 ---
@@ -1025,7 +1025,7 @@
 | FUT-26 | User registration and login: persistent accounts with username/password, server-side identity       | ❌ Not implemented |
 | FUT-27 | In-game chat system: Hotseat 1:1 sealed (Phase 1), MP Global (Phase 2), MP 1:1 (Phase 3), Lobby Chat (Phase 4) done; Mobile input planned. See CH-01–CH-43. | 🔧 Phase 4 done |
 | FUT-28 | Slow mode / play-by-mail: turns resolve at a configurable daily UTC deadline; retractable orders; no early resolution; configurable AI takeover on disconnect. See SM-01–SM-24. | ✅ Done |
-| FUT-29 | Alliance system: human players (and optionally AI) can form alliances — negotiation, payment, non-aggression, shared vision, coordinated victory. See AL-01–AL-48. | 🔧 Phase 1 done |
+| FUT-29 | Alliance system: human players (and optionally AI) can form alliances — negotiation, payment, non-aggression, shared vision, coordinated victory. See AL-01–AL-50. | 🔧 Phase 2 done |
 | FUT-30 | AI improvement: strength-based targeting, force ratios, interior forwarding, persistent `ai_state` (combat memory, nemesis, buildup, adaptive ratios, station/shield integration), rebellion consolidation, tactic rebalancing, headless simulator. See `AI-DESIGN.md`, `SIMULATION.md`. | ✅ Done |
 | FUT-31 | AI patrol scouting: replace `_add_scouting_orders` (sends 1 fighter to unknown system, lost on arrival) with cyclic patrol fleet mechanic. Benefits: no fighter lost, waypoint can be any position (explores star-free space). Requires: (1) extend `fleet_orders` format with `is_patrol`, `waypoint`, `cyclic` fields; (2) `game_session.gd` order processing creates `Fleet` with `is_patrol=true`; (3) `_add_scouting_orders` computes waypoint as midpoint between frontier and unknown region; (4) `_has_fleet_targeting` considers active patrol fleets in waypoint vicinity. Open question: does a patrol fleet in transit update `known_systems` in the AI state dict each round? | 🔲 Planned |
 

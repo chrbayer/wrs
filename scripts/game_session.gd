@@ -1554,10 +1554,15 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 	if src.bomber_count - queued_b < bombers:
 		return "not enough bombers"
 
-	if _find_system(target_id) == null:
+	var tgt_sys = _find_system(target_id)
+	if tgt_sys == null:
 		return "target system not found"
 	if source_id == target_id:
 		return "source and target are the same"
+	# Phase 2 — Non-aggression: allied stars cannot be attacked
+	if tgt_sys.owner_id >= 0 and tgt_sys.owner_id != player_id \
+			and _are_allied_gs(player_id, tgt_sys.owner_id):
+		return "target belongs to an ally"
 
 	return ""
 
@@ -1664,6 +1669,18 @@ func _get_missing_player_ids() -> Array:
 		if not entry["is_ai"] and not entry.get("ai_permanent", false) and not entry["orders_submitted"]:
 			result.append(entry["player_id"])
 	return result
+
+
+## Returns true if pid_a and pid_b are currently in an active alliance.
+func _are_allied_gs(pid_a: int, pid_b: int) -> bool:
+	for al in _alliances.values():
+		if al.get("status") != "active":
+			continue
+		var a: int = al.get("player_a", -1)
+		var b: int = al.get("player_b", -1)
+		if (a == pid_a and b == pid_b) or (a == pid_b and b == pid_a):
+			return true
+	return false
 
 
 func _find_system(system_id: int) -> StarSystem:

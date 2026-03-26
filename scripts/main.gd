@@ -3631,6 +3631,16 @@ func _on_send_confirmed() -> void:
 		system_info_label.text = _t("fleet_blocked")
 		return
 
+	# Phase 2 — Non-aggression: block sending to allied targets
+	var target_owner := -1
+	if send_target_system != null:
+		target_owner = send_target_system.owner_id
+	elif send_target_station_idx >= 0:
+		target_owner = stations[send_target_station_idx].get("owner_id", -1)
+	if target_owner >= 0 and target_owner != current_player and _are_allied(current_player, target_owner):
+		system_info_label.text = _t("fleet_allied_target")
+		return
+
 	# Create fleet
 	var distance = source_pos.distance_to(target_pos)
 	var source_id = _get_send_source_id()
@@ -4980,6 +4990,8 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 	for target in all_fleets:
 		if target.owner_id == intercept.owner_id:
 			continue
+		if _are_allied(intercept.owner_id, target.owner_id):
+			continue  # Phase 2 — allied fleets cannot be intercepted
 		if target.is_intercept and target.has_arrived(intercept_turn):
 			continue  # other intercept fleet arriving same turn — skip
 		# Segment-based detection: check if the path the target flies THIS turn
@@ -5092,6 +5104,8 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 	for line in shield_lines:
 		if line["owner_id"] == fleet.owner_id:
 			continue  # Own shields don't affect own fleets
+		if _are_allied(fleet.owner_id, line["owner_id"]):
+			continue  # Phase 2 — allied shield lines are passable
 
 		var pos_a = _get_entity_world_pos(line["system_a"])
 		var pos_b = _get_entity_world_pos(line["system_b"])
@@ -7468,6 +7482,18 @@ func _hotseat_alliance_approve(neg_id: String) -> void:
 func _hotseat_alliance_cancel(neg_id: String) -> void:
 	alliance_negotiations = alliance_negotiations.filter(
 		func(n): return n["negotiation_id"] != neg_id)
+
+
+## Returns true if pid_a and pid_b are currently in an active alliance.
+func _are_allied(pid_a: int, pid_b: int) -> bool:
+	for al in alliances:
+		if al["status"] != "active":
+			continue
+		var a: int = al.get("player_a", -1)
+		var b: int = al.get("player_b", -1)
+		if (a == pid_a and b == pid_b) or (a == pid_b and b == pid_a):
+			return true
+	return false
 
 
 func _hotseat_alliance_terminate(alliance_id: String) -> void:

@@ -15,10 +15,10 @@ Ein Spieler kann einem anderen ein Bündnis anbieten. Beide verhandeln kooperati
 
 | Phase | Inhalt | Status |
 |-------|--------|--------|
-| **1** | Verhandlungs-UI, Angebot/Änderung/Zustimmung, Flottenübertragung als Zahlung, Bündnisanzeige, Kündigung mit Frist, Savegame-Integration | ❌ Offen |
-| **2** | Non-Aggression-Erzwingung (UI-Block beim Flottensenden auf verbündeten Stern) | ❌ Offen |
+| **1** | Verhandlungs-UI, Angebot/Änderung/Zustimmung, Flottenübertragung als Zahlung, Bündnisanzeige, Kündigung mit Frist, Savegame-Integration | ✅ Fertig |
+| **2** | Non-Aggression-Erzwingung: Flotten auf verbündete Sterne/Stationen werden blockiert (Client + Server), verbündete Flotten können nicht abgefangen werden, verbündete Schildlinien wirken nicht auf verbündete Flotten | ✅ Fertig |
 | **3** | Shared Vision: verbündete Systeme aus FoW sichtbar | ❌ Offen |
-| **4** | Allianz-Kooperation: Flottenabfangen unterbinden, alle Blips des Verbündeten sichtbar, Schildlinien für verbündete Flotten durchlässig; geteilte Sterne und Stationen (beide Spieler können Garrison auf verbündeten Sternen unterhalten, Stationen sind für Verbündete sichtbar und wirken als Unterstützung) | ❌ Offen |
+| **4** | Allianz-Kooperation: alle Blips des Verbündeten sichtbar, Garrison auf verbündeten Sternen, Stationen für Verbündete sichtbar und als Unterstützung | ❌ Offen |
 | **5** | Flottengeschenke innerhalb eines aktiven Bündnisses (freiwillige Transfers zwischen Verbündeten außerhalb der Gründungszahlung); AI-Bündnislogik | ❌ Offen |
 
 ---
@@ -209,8 +209,8 @@ Logistik-Subpanel (vor eigener Zustimmung):
 ## Checkliste
 
 - [x] Alle offenen Fragen (F-01–F-15) geklärt
-- [ ] Requirements (AL-01 ff.) in REQUIREMENTS.md geschrieben
+- [x] Requirements (AL-01 ff.) in REQUIREMENTS.md geschrieben
 - [ ] Protokoll in FUT-22-KONZEPT.md ergänzt
-- [ ] Phase 1 implementiert
-- [ ] Phase 2 implementiert (Non-Aggression-Erzwingung)
+- [x] Phase 1 implementiert
+- [x] Phase 2 implementiert (Non-Aggression-Erzwingung)
 - [ ] Phase 3–5 geplant und implementiert
