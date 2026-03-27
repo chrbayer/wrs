@@ -219,6 +219,59 @@ Touch / Android:
 • Zwei-Finger-Pinch — Zoom
 • Doppeltippen auf leere Fläche — Karte auf alle Systeme einpassen""",
 
+	"Chat": """Der C-Button (Topzeile) öffnet/schließt das Chat-Panel. Der Button leuchtet cyan, wenn ungelesene Nachrichten vorliegen.
+
+Verfügbar in:
+• Hotseat (mind. 2 menschliche Spieler) — nur Privatnachrichten
+• Mehrspieler — Privatnachrichten (1:1) und Globaler Chat (an alle)
+
+Empfänger wählen: Im Mehrspieler oben im Panel auswählen ("All" = global, oder einzelner Spieler).
+
+Im Hotseat werden Nachrichten versiegelt — der Empfänger sieht sie erst am Beginn seines eigenen Zuges.
+
+Zeichenlimit: 300 Zeichen; ein Live-Zähler zeigt den Verbrauch. Leere Nachrichten werden nicht gesendet.
+
+Chat-History: Beim Wiederverbinden (Mehrspieler) werden alle verpassten Nachrichten automatisch nachgeliefert.""",
+
+	"Diplomatik": """Der D-Button (Topzeile) öffnet/schließt das Diplomatik-Panel. Der Button leuchtet cyan, wenn neue Ereignisse vorliegen (neues Angebot, geänderte Bedingungen, Zustimmung, Kündigung).
+
+Sichtbar nur wenn mind. 2 menschliche Spieler aktiv sind.
+
+Allianzen:
+• Jeder Spieler kann höchstens 1 aktive Allianz haben
+• Nur zwischen menschlichen, nicht eliminierten Spielern möglich
+
+Verhandlung starten (Bereich "New Offer"):
+• Partner wählen, Kündigungsfrist (mind. 1 Runde) einstellen
+• Optional: eigene Jäger/Bomber als Zahlung an Partner, Partner-Zahlung zurück
+• "Send Offer" schickt das Angebot ab; der Partner sieht es in seinem Panel (cyan markiert)
+• Beide Seiten können Bedingungen jederzeit ändern — jede Änderung setzt alle Zustimmungen zurück
+• Verhandlungen verfallen nach 10 Runden automatisch
+
+Logistik (bei Zahlungen > 0):
+• Vor der Zustimmung Quellsystem (ausgehend) und Empfangssystem (eingehend) wählen
+• Nur Systeme mit genug verfügbaren Schiffen erscheinen in der Auswahl
+• "Confirm Logistics" speichert die Auswahl (Bestätigungs-Button leuchtet cyan wenn ok)
+
+Allianz bilden:
+• Sobald beide Seiten zugestimmt haben und Logistik vollständig ist, wird die Allianz sofort gebildet
+• Zahlungsflotten werden direkt abgeschickt (gehören ab sofort dem Empfänger)
+
+Allianz-Effekte:
+• Kein Angriff auf verbündete Systeme/Stationen möglich
+• Geteilte Sicht: verbündete Systeme und Blips sind immer sichtbar (unabhängig von Sensorbereich)
+• Verbündete Sensoren decken auch Feinde auf (gemeinsames Radarnetz)
+• Eigene Flotten landen in verbündeten Systemen als Garnison statt zu kämpfen
+
+Freiwillige Flottengeschenke:
+• "Gift Fleet"-Button (Systemaktions-Panel) aktiviert Geschenk-Modus
+• Verbündetes Zielsystem anklicken → normales Sende-Panel öffnet sich
+
+Allianz kündigen:
+• "Terminate Alliance" im Panel starten; Allianz wechselt in Status "Terminating"
+• Nach Ablauf der vereinbarten Kündigungsfrist wird die Allianz aufgelöst
+• Bereits unterwegs befindliche Zahlungsflotten verbleiben beim Empfänger""",
+
 	"Webversion": """Das Spiel ist auch im Browser spielbar (wrs.criby.de). Speichern und Laden funktioniert im Browser — Spielstände werden im IndexedDB des Browsers abgelegt. Hinweis: Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
 }
 
@@ -438,6 +491,59 @@ Touch / Android:
 - Two-finger drag -- Pan map
 - Two-finger pinch -- Zoom
 - Double-tap empty area -- Fit map to all systems""",
+
+	"Chat": """The C-button (top bar) opens/closes the chat panel. The button glows cyan when there are unread messages.
+
+Available in:
+- Hotseat (2+ human players) -- private messages only
+- Multiplayer -- private messages (1:1) and global chat (to everyone)
+
+Choose recipient: In multiplayer, select at the top of the panel ("All" = global, or a specific player).
+
+In Hotseat, messages are sealed -- the recipient sees them only at the start of their own turn.
+
+Character limit: 300 characters; a live counter shows usage. Empty messages are not sent.
+
+Chat history: On reconnect (multiplayer), all messages sent while you were offline are delivered automatically.""",
+
+	"Diplomacy": """The D-button (top bar) opens/closes the Diplomacy panel. The button glows cyan when new events are pending (new offer, changed terms, partner approval, termination notice).
+
+Visible only when at least 2 human players are active.
+
+Alliances:
+- Each player can have at most 1 active alliance at a time
+- Only between human, non-eliminated players
+
+Start a negotiation (New Offer section):
+- Select a partner, set a notice period (minimum 1 turn)
+- Optionally: fighters/bombers you pay to the partner, and what the partner pays back
+- "Send Offer" sends the offer; the partner sees it in their panel (highlighted cyan)
+- Either side can change terms at any time -- any change resets all approvals
+- Negotiations expire automatically after 10 turns
+
+Logistics (required when payments > 0):
+- Before approving, select a source system (outgoing) and a receive target (incoming)
+- Only systems with enough available ships appear in the picker
+- "Confirm Logistics" saves the selection (button glows cyan when complete)
+
+Forming an alliance:
+- As soon as both sides have approved and logistics are complete, the alliance forms immediately
+- Payment fleets are dispatched at once and belong to the recipient from that moment
+
+Alliance effects:
+- Sending fleets to allied systems/stations is blocked
+- Shared vision: allied systems and blips are always visible regardless of sensor range
+- Allied sensor networks also reveal enemies (shared radar)
+- Your fleets land as garrison on allied systems instead of fighting
+
+Voluntary fleet gifts:
+- "Gift Fleet" button (system action panel) activates gift mode
+- Click an allied target system to open the normal send panel
+
+Terminating an alliance:
+- Click "Terminate Alliance"; status changes to "Terminating"
+- After the agreed notice period the alliance is dissolved
+- Payment fleets already in transit remain with the recipient""",
 
 	"Web Version": """The game is also playable in the browser (wrs.criby.de). Saving and loading works in the browser -- game data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
 }

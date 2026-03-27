@@ -603,6 +603,7 @@
 | MP-67 | AI patrol orders (I1) and intercept orders (J1) shall be applied in `game_session._apply_ai_orders`, mirroring the main.gd single-player handling | ✅ Done |
 | MP-68 | `game_session._apply_ai_orders` shall pass `current_turn` to `AiController.execute_turn` to enable staggered coordinated attacks (K3) | ✅ Done |
 | MP-69 | Fleet distance calculation in `game_session` shall use world-space positions (`source.position`, `_get_entity_world_pos`) instead of screen-space `global_position` | ✅ Done |
+| MP-70 | A human player shall be able to reclaim a slot that was permanently taken over by AI (`ai_permanent = true`): `join_player` in `IN_PROGRESS` state considers such slots as available; the existing `_players` entry is updated in place (new `peer_id`, new `token`, `ai_permanent` cleared, `orders_submitted` preserved if AI already submitted for the current turn). The game state is converted back to human (`is_ai = false`) and a `game_started` snapshot is sent to the rejoining player. | ✅ Done |
 
 ### Game Browser (FUT-25)
 
@@ -939,7 +940,7 @@
 | AL-26  | Client → Server messages: `alliance_negotiate` (create/update offer), `alliance_set_logistics` (set sources + target), `alliance_approve` (approve current terms), `alliance_cancel_negotiation` (withdraw), `alliance_terminate` (initiate termination). | ✅ Phase 1 |
 | AL-27  | Server → Client push events (type `"alliance_event"`, field `event`): `negotiation_changed`, `negotiation_approved`, `negotiation_expired`, `negotiation_failed`, `negotiation_cancelled`, `formed`, `termination_notice`, `dissolved`. Each event is personalized with a `partner_id` field. | ✅ Phase 1 |
 | AL-28  | Server → Client state snapshots include `negotiations` (array of personalized negotiation records for this player) and `alliances` (array of personalized alliance records) alongside the regular game state. | ✅ Phase 1 |
-| AL-29  | Negotiation records in the snapshot include: `negotiation_id`, `partner_id`, `terms`, `expires_turn`, `my_approved`, `partner_approved`, `my_logistics_ok`, `i_am_player_a`. | ✅ Phase 1 |
+| AL-29  | Negotiation records in the snapshot include: `negotiation_id`, `partner_id`, `terms`, `expires_turn`, `my_approved`, `partner_approved`, `my_logistics_ok`, `i_am_player_a`, `last_modified_by`. | ✅ Phase 1 |
 | AL-30  | Alliance records in the snapshot include: `alliance_id`, `partner_id`, `notice_rounds`, `status`, `termination_turn`, `formed_turn`. Dissolved alliances are excluded from the snapshot. | ✅ Phase 1 |
 | AL-31  | All alliance state is persisted in the MP save file (`alliance_negotiations`, `alliances`, `alliance_next_neg_seq`, `alliance_next_seq`) and restored on server restart. | ✅ Phase 1 |
 
@@ -982,6 +983,7 @@
 | AL-53  | `negotiation_changed` and `alliance_cancel_negotiation` push events are sent only to the **other** party; the sender receives a `game_state_update` snapshot instead. This prevents the sender's own panel from showing their offer as unread. | ✅ Phase 1 |
 | AL-54  | After the current player sends or updates terms, the unread marker for that negotiation is cleared immediately on their side. | ✅ Phase 1 |
 | AL-55  | The `last_modified_by` field on each negotiation record tracks which player last changed the terms or approved. It is set by both `alliance_negotiate` and `alliance_approve`. | ✅ Phase 1 |
+| AL-56  | In MP (especially Slow Mode), unread negotiation state shall be reconstructed from the game state snapshot each time a snapshot is applied (`_apply_network_state`): negotiations where `last_modified_by == partner_id` are marked unread; negotiations where `partner_approved = true` and `my_approved = false` are also marked unread. This ensures the D-button highlights correctly after a player reconnects and missed real-time push events. | ✅ Done |
 
 ### Future Phases (Planned)
 

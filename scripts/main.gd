@@ -407,6 +407,11 @@ func _ready() -> void:
 	_load_language_pref()
 	_show_setup_screen()
 	_refresh_ingame_texts()
+	# Remove ScrollContainer's default gray background so it doesn't show through
+	# the DiplomacyPanel's styled background.
+	var _diplo_scroll := get_node_or_null("HUD/DiplomacyPanel/Scroll")
+	if _diplo_scroll:
+		_diplo_scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	if _touch_mode:
 		_apply_touch_ui_scaling()
 		# Re-fit after two frames so layout engine has processed scaled min-sizes
@@ -3826,7 +3831,7 @@ func _on_send_confirmed() -> void:
 	# Phase 2/4 — Allied stations still cannot be targeted (Phase 2 non-aggression);
 	# allied star systems are allowed as garrison destinations (Phase 4).
 	if send_target_station_idx >= 0:
-		var tgt_station_owner := stations[send_target_station_idx].get("owner_id", -1)
+		var tgt_station_owner: int = stations[send_target_station_idx].get("owner_id", -1)
 		if tgt_station_owner >= 0 and tgt_station_owner != current_player \
 				and _are_allied(current_player, tgt_station_owner):
 			system_info_label.text = _t("fleet_allied_target")
@@ -3949,15 +3954,23 @@ func _advance_to_next_player() -> void:
 		if _check_victory():
 			return
 
-	# Hotseat: notify + mark unseen for new player's pending negotiations
+	# Hotseat: notify + mark unseen for new player's pending negotiations.
+	# Distinguish partner-approved (D highlight only) from partner-changed-terms
+	# (D highlight + cyan on info line). When partner approves, approved_by contains
+	# their id; when they change terms, approved_by is reset (empty for their side).
 	if _network_backend == null and not players[current_player].is_ai:
 		var my_negs := alliance_negotiations.filter(func(n):
 			return n.get("player_a") == current_player or n.get("player_b") == current_player)
-		var unread_negs := my_negs.filter(func(n):
-			return n.get("last_modified_by", -1) != current_player)
-		_diplomacy_notify = not unread_negs.is_empty()
-		for n in unread_negs:
-			_unseen_neg_ids[n.get("negotiation_id", "")] = true
+		for n in my_negs:
+			var partner_hs: int = n.get("player_b") if n.get("player_a") == current_player \
+				else n.get("player_a")
+			if n.get("last_modified_by", -1) != partner_hs:
+				continue
+			_diplomacy_notify = true
+			# Only mark info line unseen when partner changed terms (not just approved).
+			# A term change resets approved_by, so partner won't be in it.
+			if not (partner_hs in n.get("approved_by", [])):
+				_unseen_neg_ids[n.get("negotiation_id", "")] = true
 
 	# Show transition to next player (combat report shown after transition)
 	# Use call_deferred to avoid deep recursion with consecutive AI players
@@ -6840,6 +6853,22 @@ func _apply_network_state(state: Dictionary) -> void:
 	# FUT-29: read alliance / negotiation data from server snapshot
 	alliance_negotiations = state.get("negotiations", [])
 	alliances = state.get("alliances", [])
+	# Recompute D-button notify from snapshot so a player returning after being
+	# offline doesn't miss that their partner changed or approved terms.
+	_unseen_neg_ids.clear()
+	for neg in alliance_negotiations:
+		var partner_id: int = neg.get("partner_id", -1)
+		var neg_id: String = neg.get("negotiation_id", "")
+		# Partner last changed terms → mark as unread
+		if neg.get("last_modified_by", -1) == partner_id:
+			if neg_id != "":
+				_unseen_neg_ids[neg_id] = true
+		# Partner approved but we haven't yet → also worth highlighting
+		elif neg.get("partner_approved", false) and not neg.get("my_approved", false):
+			if neg_id != "":
+				_unseen_neg_ids[neg_id] = true
+	if not _unseen_neg_ids.is_empty():
+		_diplomacy_notify = true
 	if _diplomacy_panel_open:
 		_refresh_diplomacy_panel()
 
@@ -7063,21 +7092,39 @@ func _on_network_chat_history(messages: Array) -> void:
 # ── Diplomacy / Alliance (FUT-29) ───────────────────────────────────────────────
 
 func _on_network_alliance_event(data: Dictionary) -> void:
-	_diplomacy_notify = true
 	var event: String = data.get("event", "")
 	var unseen_id: String = data.get("negotiation_id", data.get("alliance_id", ""))
-	if unseen_id != "" and event in ["negotiation_changed", "negotiation_approved",
-			"termination_notice", "formed"]:
-		_unseen_neg_ids[unseen_id] = true
+	if event in ["negotiation_cancelled", "negotiation_expired"]:
+		# Negotiation is gone — clear its unseen marker and recompute notify
+		if unseen_id != "":
+			_unseen_neg_ids.erase(unseen_id)
+		_diplomacy_notify = not _unseen_neg_ids.is_empty()
+	else:
+		_diplomacy_notify = true
+		# negotiation_approved: D-button lights up but terms unchanged → no cyan on info line
+		if unseen_id != "" and event in ["negotiation_changed",
+				"termination_notice", "formed"]:
+			_unseen_neg_ids[unseen_id] = true
 	_update_ui()
 	if _diplomacy_panel_open:
 		_refresh_diplomacy_panel()
 
 
+func _reposition_diplomacy_panel() -> void:
+	# D-Panel sits at the right edge (same as C-Panel) unless C-Panel is visible,
+	# in which case it shifts left to sit beside it.
+	if chat_panel.visible:
+		diplomacy_panel.offset_left = -710.0
+		diplomacy_panel.offset_right = -330.0
+	else:
+		diplomacy_panel.offset_left = -380.0
+		diplomacy_panel.offset_right = 0.0
+
 func _toggle_diplomacy_panel() -> void:
 	_diplomacy_panel_open = not _diplomacy_panel_open
 	diplomacy_panel.visible = _diplomacy_panel_open
 	if _diplomacy_panel_open:
+		_reposition_diplomacy_panel()
 		_diplomacy_notify = false
 		_update_ui()
 		_refresh_diplomacy_panel()
@@ -7209,6 +7256,8 @@ func _rebuild_alliance_row(al: Dictionary) -> void:
 	var notice_str := _t("diplomacy_notice_rounds") % al.get("notice_rounds", 0)
 	var info := Label.new()
 	info.text = "%s — %s | %s" % [partner_name, _t(status_key), notice_str]
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.autowrap_mode = 3 # TextServer.AUTOWRAP_WORD_ARBITRARY
 	row.add_child(info)
 	if al.get("status") == "terminating":
 		var dissolve_turn: int = al.get("termination_turn", 0) + al.get("notice_rounds", 0)
@@ -7244,6 +7293,8 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 		_t("diplomacy_receives_fmt") % [pt_f, pt_b],
 		_t("diplomacy_expires") % neg.get("expires_turn", 0)
 	]
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.autowrap_mode = 3 # TextServer.AUTOWRAP_WORD_ARBITRARY
 	if _unseen_neg_ids.has(neg_id):
 		info.add_theme_color_override("font_color", Color(0, 1, 1))
 	row.add_child(info)
@@ -7256,6 +7307,7 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 	elif neg.get("partner_approved", false):
 		var status_lbl := Label.new()
 		status_lbl.text = _t("diplomacy_partner_approved")
+		status_lbl.add_theme_color_override("font_color", Color(0, 1, 1))
 		row.add_child(status_lbl)
 
 	# Logistics section (only if not yet approved)
@@ -7320,6 +7372,22 @@ func _get_reserved_ships(system_id: int, exclude_neg_id: String) -> Dictionary:
 	return reserved
 
 
+## Compact label + input row for the diplomacy panel forms.
+func _diplo_row(parent: VBoxContainer, lbl_text: String, input: Control) -> void:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var lbl := Label.new()
+	lbl.text = lbl_text
+	lbl.custom_minimum_size.x = 110.0
+	lbl.clip_text = true
+	row.add_child(lbl)
+	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if input is OptionButton:
+		(input as OptionButton).fit_to_longest_item = false
+	row.add_child(input)
+	parent.add_child(row)
+
+
 func _rebuild_logistics_section(parent: VBoxContainer, neg: Dictionary,
 		out_f: int, out_b: int, in_f: int, in_b: int, partner_id: int) -> void:
 	var neg_id: String = neg.get("negotiation_id", "")
@@ -7328,11 +7396,7 @@ func _rebuild_logistics_section(parent: VBoxContainer, neg: Dictionary,
 
 	# Source picker — only if I send ships
 	if out_f > 0 or out_b > 0:
-		var src_lbl := Label.new()
-		src_lbl.text = _t("diplomacy_logistics_src") + " (%dF %dB)" % [out_f, out_b]
-		parent.add_child(src_lbl)
 		src_opt = OptionButton.new()
-		src_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var own_systems := systems.filter(func(s): return s.owner_id == current_player)
 		for sys in own_systems:
 			var res := _get_reserved_ships(sys.system_id, neg_id)
@@ -7347,20 +7411,16 @@ func _rebuild_logistics_section(parent: VBoxContainer, neg: Dictionary,
 			parent.add_child(no_src)
 			src_opt = null
 		else:
-			parent.add_child(src_opt)
+			_diplo_row(parent, _t("diplomacy_logistics_src") + " (%dF %dB)" % [out_f, out_b], src_opt)
 
 	# Receive target picker — only if I receive ships (pick from my own systems)
 	if in_f > 0 or in_b > 0:
-		var recv_lbl := Label.new()
-		recv_lbl.text = _t("diplomacy_logistics_recv") + " (%dF %dB)" % [in_f, in_b]
-		parent.add_child(recv_lbl)
 		recv_opt = OptionButton.new()
-		recv_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var own_systems := systems.filter(func(s): return s.owner_id == current_player)
 		for sys in own_systems:
 			recv_opt.add_item(sys.system_name)
 			recv_opt.set_item_metadata(recv_opt.item_count - 1, sys.system_id)
-		parent.add_child(recv_opt)
+		_diplo_row(parent, _t("diplomacy_logistics_recv") + " (%dF %dB)" % [in_f, in_b], recv_opt)
 
 	var confirm_btn := Button.new()
 	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -7382,40 +7442,25 @@ func _rebuild_logistics_section(parent: VBoxContainer, neg: Dictionary,
 
 func _build_terms_edit_form(parent: VBoxContainer, neg_id: String, _partner_id: int,
 		cur_notice: int, cur_my_f: int, cur_my_b: int, cur_pt_f: int, cur_pt_b: int) -> void:
-	var notice_lbl := Label.new(); notice_lbl.text = _t("diplomacy_notice")
-	parent.add_child(notice_lbl)
 	var notice_spin := SpinBox.new(); notice_spin.min_value = 1; notice_spin.max_value = 50
-	notice_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notice_spin.value = cur_notice
-	parent.add_child(notice_spin)
+	_diplo_row(parent, _t("diplomacy_notice"), notice_spin)
 
-	var my_f_lbl := Label.new(); my_f_lbl.text = _t("diplomacy_my_fighters")
-	parent.add_child(my_f_lbl)
 	var my_f_spin := SpinBox.new(); my_f_spin.min_value = 0; my_f_spin.max_value = 9999
-	my_f_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	my_f_spin.value = cur_my_f
-	parent.add_child(my_f_spin)
+	_diplo_row(parent, _t("diplomacy_my_fighters"), my_f_spin)
 
-	var my_b_lbl := Label.new(); my_b_lbl.text = _t("diplomacy_my_bombers")
-	parent.add_child(my_b_lbl)
 	var my_b_spin := SpinBox.new(); my_b_spin.min_value = 0; my_b_spin.max_value = 9999
-	my_b_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	my_b_spin.value = cur_my_b
-	parent.add_child(my_b_spin)
+	_diplo_row(parent, _t("diplomacy_my_bombers"), my_b_spin)
 
-	var pt_f_lbl := Label.new(); pt_f_lbl.text = _t("diplomacy_partner_fighters")
-	parent.add_child(pt_f_lbl)
 	var pt_f_spin := SpinBox.new(); pt_f_spin.min_value = 0; pt_f_spin.max_value = 9999
-	pt_f_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pt_f_spin.value = cur_pt_f
-	parent.add_child(pt_f_spin)
+	_diplo_row(parent, _t("diplomacy_partner_fighters"), pt_f_spin)
 
-	var pt_b_lbl := Label.new(); pt_b_lbl.text = _t("diplomacy_partner_bombers")
-	parent.add_child(pt_b_lbl)
 	var pt_b_spin := SpinBox.new(); pt_b_spin.min_value = 0; pt_b_spin.max_value = 9999
-	pt_b_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pt_b_spin.value = cur_pt_b
-	parent.add_child(pt_b_spin)
+	_diplo_row(parent, _t("diplomacy_partner_bombers"), pt_b_spin)
 
 	# Find partner player_id from the raw negotiation data
 	var neg_data := alliance_negotiations.filter(func(n): return n.get("negotiation_id") == neg_id)
@@ -7468,52 +7513,28 @@ func _rebuild_new_offer_section() -> void:
 		diplomacy_content.add_child(no_lbl)
 		return
 
-	# Partner selector
-	var partner_lbl := Label.new()
-	partner_lbl.text = _t("diplomacy_partner")
-	diplomacy_content.add_child(partner_lbl)
+	# Partner selector — label + option on same line
 	var partner_opt := OptionButton.new()
-	partner_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for pid in eligible:
 		partner_opt.add_item(_get_player_name(pid))
 		partner_opt.set_item_metadata(partner_opt.item_count - 1, pid)
-	diplomacy_content.add_child(partner_opt)
+	_diplo_row(diplomacy_content, _t("diplomacy_partner"), partner_opt)
 
-	# Notice period
-	var notice_lbl := Label.new()
-	notice_lbl.text = _t("diplomacy_notice")
-	diplomacy_content.add_child(notice_lbl)
-	var notice_spin := SpinBox.new()
-	notice_spin.min_value = 1
-	notice_spin.max_value = 50
-	notice_spin.value = 5
-	notice_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	diplomacy_content.add_child(notice_spin)
+	# Notice period and payment fields — each label+input on one line
+	var notice_spin := SpinBox.new(); notice_spin.min_value = 1; notice_spin.max_value = 50; notice_spin.value = 5
+	_diplo_row(diplomacy_content, _t("diplomacy_notice"), notice_spin)
 
-	# Payment fields
-	var my_f_lbl := Label.new(); my_f_lbl.text = _t("diplomacy_my_fighters")
-	diplomacy_content.add_child(my_f_lbl)
 	var my_f_spin := SpinBox.new(); my_f_spin.min_value = 0; my_f_spin.max_value = 9999
-	my_f_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	diplomacy_content.add_child(my_f_spin)
+	_diplo_row(diplomacy_content, _t("diplomacy_my_fighters"), my_f_spin)
 
-	var my_b_lbl := Label.new(); my_b_lbl.text = _t("diplomacy_my_bombers")
-	diplomacy_content.add_child(my_b_lbl)
 	var my_b_spin := SpinBox.new(); my_b_spin.min_value = 0; my_b_spin.max_value = 9999
-	my_b_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	diplomacy_content.add_child(my_b_spin)
+	_diplo_row(diplomacy_content, _t("diplomacy_my_bombers"), my_b_spin)
 
-	var pt_f_lbl := Label.new(); pt_f_lbl.text = _t("diplomacy_partner_fighters")
-	diplomacy_content.add_child(pt_f_lbl)
 	var pt_f_spin := SpinBox.new(); pt_f_spin.min_value = 0; pt_f_spin.max_value = 9999
-	pt_f_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	diplomacy_content.add_child(pt_f_spin)
+	_diplo_row(diplomacy_content, _t("diplomacy_partner_fighters"), pt_f_spin)
 
-	var pt_b_lbl := Label.new(); pt_b_lbl.text = _t("diplomacy_partner_bombers")
-	diplomacy_content.add_child(pt_b_lbl)
 	var pt_b_spin := SpinBox.new(); pt_b_spin.min_value = 0; pt_b_spin.max_value = 9999
-	pt_b_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	diplomacy_content.add_child(pt_b_spin)
+	_diplo_row(diplomacy_content, _t("diplomacy_partner_bombers"), pt_b_spin)
 
 	var send_btn := Button.new()
 	send_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -8328,6 +8349,8 @@ func _create_quit_confirm_ui() -> void:
 
 func _toggle_chat_panel() -> void:
 	chat_panel.visible = not chat_panel.visible
+	if _diplomacy_panel_open:
+		_reposition_diplomacy_panel()
 	if chat_panel.visible:
 		_chat_has_unread = false
 		_update_chat_button()

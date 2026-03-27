@@ -278,9 +278,17 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 	var target_slot = -1
 	var slot_search_start := 0 if state == SessionState.LOBBY else 1
 	for i in range(slot_search_start, _slot_configs.size()):
-		if _slot_configs[i]["type"] == "human" and not claimed.has(i):
+		if _slot_configs[i]["type"] != "human":
+			continue
+		if not claimed.has(i):
 			target_slot = i
 			break
+		# In IN_PROGRESS: allow a human to reclaim a permanently AI-taken slot.
+		if state == SessionState.IN_PROGRESS:
+			var ex := _find_player(i)
+			if ex != null and ex.get("ai_permanent", false):
+				target_slot = i
+				break
 
 	if state == SessionState.LOBBY:
 		if target_slot == -1:
@@ -312,15 +320,26 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 			return {"error": "game already started" if has_disconnected else "no open slots"}
 		var unique_name = _unique_player_name(player_name)
 		var token = _generate_token()
-		_players.append({
-			"peer_id": peer_id,
-			"player_id": target_slot,
-			"player_name": unique_name,
-			"token": token,
-			"is_ai": false,
-			"disconnected": false,
-			"orders_submitted": false,
-		})
+		var existing_entry := _find_player(target_slot)
+		if existing_entry != null:
+			# Reclaim from permanent AI — update the entry in place.
+			existing_entry["peer_id"] = peer_id
+			existing_entry["player_name"] = unique_name
+			existing_entry["token"] = token
+			existing_entry["is_ai"] = false
+			existing_entry["disconnected"] = false
+			existing_entry["orders_submitted"] = _pending_orders.has(target_slot)
+			existing_entry.erase("ai_permanent")
+		else:
+			_players.append({
+				"peer_id": peer_id,
+				"player_id": target_slot,
+				"player_name": unique_name,
+				"token": token,
+				"is_ai": false,
+				"disconnected": false,
+				"orders_submitted": false,
+			})
 		# Convert the AI placeholder in the game state to a human player
 		if target_slot < _game.players.size():
 			_game.players[target_slot].is_ai = false
@@ -652,12 +671,14 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 			"pay_a_sources": [], "pay_a_target": -1,
 			"pay_b_sources": [], "pay_b_target": -1,
 			"approved_by": [],
+			"last_modified_by": player_id,
 		}
 	else:
 		# Update existing negotiation — reset approvals only; logistics stay if still valid
 		var neg = _alliance_negotiations[neg_id]
 		neg["terms"] = terms
 		neg["approved_by"] = []
+		neg["last_modified_by"] = player_id
 		_revalidate_neg_logistics(neg)
 	# Only notify the OTHER side — sender already knows about their own change
 	_send_alliance_event([target_id], {
@@ -902,6 +923,7 @@ func _negotiations_for(pid: int) -> Array:
 			"partner_approved": partner_approved,
 			"my_logistics_ok": my_logistics_ok,
 			"i_am_player_a": neg["player_a"] == pid,
+			"last_modified_by": neg.get("last_modified_by", -1),
 		})
 	return result
 
@@ -1678,7 +1700,9 @@ func _get_missing_player_ids() -> Array:
 
 ## Returns true if pid_a and pid_b are currently in an active alliance.
 func _are_allied_gs(pid_a: int, pid_b: int) -> bool:
-	for al in _alliances.values():
+	if _game == null:
+		return false
+	for al in _game.alliances:
 		if al.get("status") != "active":
 			continue
 		var a: int = al.get("player_a", -1)
