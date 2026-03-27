@@ -72,6 +72,10 @@ const DE: Dictionary = {
 	"patrol_btn": "Patrouille",
 	"order_return": "Rückkehr anordnen",
 	"intercept_btn": "Abfangen",
+	"gift_fleet_btn": "Flotte schenken",
+	"tt_gift_fleet": "Schiffe an einen verbündeten Spieler verschenken",
+	"gift_fleet_select": "Verbündeten Stern als Ziel wählen.",
+	"gift_fleet_no_ally": "Kein aktives Bündnis vorhanden.",
 
 	# Patrol Panel
 	"send_patrol_title": "Patrouille entsenden",
@@ -263,6 +267,7 @@ const DE: Dictionary = {
 	"tt_patrol": "Patrouille entsenden um feindliche Flotten zu erkennen",
 	"tt_order_return": "Patrouille erhält Rückkehrbefehl",
 	"tt_intercept": "Abfangflotte entsenden um eine feindliche Flotte abzufangen",
+	"gift_fleet_no_allied_star": "Nur verbündete Sterne als Ziel erlaubt.",
 	"tt_close": "Dieses Panel schließen",
 	"tt_confirm_patrol": "Patrouille entsenden",
 	"tt_cancel_patrol": "Patrouilleneinrichtung abbrechen",
@@ -528,6 +533,10 @@ const EN: Dictionary = {
 	"patrol_btn": "Patrol",
 	"order_return": "Order Return",
 	"intercept_btn": "Intercept",
+	"gift_fleet_btn": "Gift Fleet",
+	"tt_gift_fleet": "Gift ships to an allied player",
+	"gift_fleet_select": "Select an allied star as gift destination.",
+	"gift_fleet_no_ally": "No active alliance.",
 
 	# Patrol Panel
 	"send_patrol_title": "Send Patrol",
@@ -719,6 +728,7 @@ const EN: Dictionary = {
 	"tt_patrol": "Send a patrol fleet between two systems to intercept enemy fleets",
 	"tt_order_return": "Order the patrol fleet to return to its home system",
 	"tt_intercept": "Dispatch an intercept fleet to chase and engage an approaching enemy fleet",
+	"gift_fleet_no_allied_star": "Only allied stars are valid gift destinations.",
 	"tt_close": "Close this panel",
 	"tt_confirm_patrol": "Send the patrol fleet",
 	"tt_cancel_patrol": "Cancel patrol setup",

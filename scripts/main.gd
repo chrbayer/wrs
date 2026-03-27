@@ -85,6 +85,7 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var patrol_btn: Button = $HUD/ActionPanel/VBox/PatrolBtn
 @onready var cancel_patrol_btn: Button = $HUD/ActionPanel/VBox/CancelPatrolBtn
 @onready var intercept_btn: Button = $HUD/ActionPanel/VBox/InterceptBtn
+@onready var gift_fleet_btn: Button = $HUD/ActionPanel/VBox/GiftFleetBtn
 @onready var action_close_btn: Button = $HUD/ActionPanel/VBox/CloseBtn
 
 # Patrol overlay (drawn above stars, z_index=5)
@@ -282,6 +283,7 @@ const ENEMY_SCAN_COLOR = Color(1.0, 0.2, 0.2, 0.10)
 var shield_lines: Array = []           # [{system_a: int, system_b: int, owner_id: int}]
 var shield_activations: Array = []     # [{system_a: int, system_b: int, owner_id: int, progress: int}]
 var shield_select_source: StarSystem = null  # Partner selection mode
+var gift_fleet_mode: bool = false            # Phase 5: waiting for allied target selection
 var shield_line_memory: Dictionary = {} # player_id -> Array of {system_a, system_b, owner_id}
 
 # Space stations (FUT-20)
@@ -543,6 +545,7 @@ func _setup_ui_connections() -> void:
 	patrol_btn.pressed.connect(func(): PatrolController.on_patrol_pressed(self))
 	cancel_patrol_btn.pressed.connect(func(): PatrolController.on_cancel_patrol_pressed(self))
 	intercept_btn.pressed.connect(func(): PatrolController.on_intercept_pressed(self))
+	gift_fleet_btn.pressed.connect(_on_gift_fleet_pressed)
 	action_close_btn.pressed.connect(_on_action_close_pressed)
 
 	# Patrol panel connections
@@ -708,6 +711,8 @@ func _refresh_ingame_texts() -> void:
 	cancel_patrol_btn.tooltip_text = _t("tt_order_return")
 	intercept_btn.text = _t("intercept_btn")
 	intercept_btn.tooltip_text = _t("tt_intercept")
+	gift_fleet_btn.text = _t("gift_fleet_btn")
+	gift_fleet_btn.tooltip_text = _t("tt_gift_fleet")
 	action_close_btn.text = _t("close")
 	action_close_btn.tooltip_text = _t("tt_close")
 	# PatrolPanel
@@ -967,6 +972,7 @@ func _start_game(player_configs: Array = []) -> void:
 	alliance_negotiations.clear()
 	_next_neg_seq = 0
 	_next_alliance_seq = 0
+	gift_fleet_mode = false
 
 	# Clear stations
 	for station in stations:
@@ -2046,6 +2052,20 @@ func _on_system_clicked(system: StarSystem) -> void:
 			_open_order_config(order_pending_source_id, system.system_id)
 			return
 
+	# Phase 5 — Gift Fleet mode: pick an allied star as destination
+	if gift_fleet_mode:
+		gift_fleet_mode = false
+		if selected_system and selected_system.owner_id == current_player \
+				and selected_system.get_total_ships() > 0 \
+				and _are_allied(current_player, system.owner_id):
+			_start_send_fleet(selected_system, system)
+		elif not _are_allied(current_player, system.owner_id):
+			system_info_label.text = _t("gift_fleet_no_allied_star")
+			if selected_system and selected_system.owner_id == current_player:
+				_show_owned_system_info(selected_system)
+				_show_action_panel(selected_system)
+		return
+
 	# Station shield source selection mode (station -> system)
 	if _station_shield_source_idx >= 0:
 		_try_activate_shield_mixed_station_to_system(_station_shield_source_idx, system)
@@ -2224,6 +2244,11 @@ func _show_action_panel(system: StarSystem) -> void:
 	else:
 		intercept_btn.disabled = false
 		intercept_btn.modulate = BTN_AVAILABLE
+
+	# Gift Fleet button (Phase 5): only available when an active alliance exists
+	var has_ally := not _get_ally_ids(current_player).is_empty()
+	gift_fleet_btn.disabled = not has_ally
+	gift_fleet_btn.modulate = BTN_AVAILABLE if has_ally else BTN_DIM
 
 	# Position action panel
 	_position_action_panel()
@@ -2744,6 +2769,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _station_shield_source_idx >= 0:
 			_station_shield_source_idx = -1
 			system_info_label.text = ""
+		elif gift_fleet_mode:
+			gift_fleet_mode = false
+			system_info_label.text = ""
+			if selected_system and selected_system.owner_id == current_player:
+				_show_owned_system_info(selected_system)
+				_show_action_panel(selected_system)
 		elif shield_select_source:
 			shield_select_source = null
 			system_info_label.text = ""
@@ -3290,7 +3321,19 @@ func _handle_touch_long_press(screen_pos: Vector2) -> void:
 			return
 
 
+## Phase 5 — Gift Fleet: enter mode where the next allied star click opens the send panel.
+func _on_gift_fleet_pressed() -> void:
+	if _get_ally_ids(current_player).is_empty():
+		system_info_label.text = _t("gift_fleet_no_ally")
+		return
+	gift_fleet_mode = true
+	action_panel.visible = false
+	system_info_label.text = _t("gift_fleet_select")
+	queue_redraw()
+
+
 func _on_action_close_pressed() -> void:
+	gift_fleet_mode = false
 	action_panel.visible = false
 	patrol_panel.visible = false
 	patrol_mode = false
@@ -6567,6 +6610,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	next_station_id = 0
 	alliances.clear()
 	alliance_negotiations.clear()
+	gift_fleet_mode = false
 
 	# Rebuild players
 	for pd in state["players"]:
@@ -7968,6 +8012,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	_station_shield_source_idx = -1
 	alliances.clear()
 	alliance_negotiations.clear()
+	gift_fleet_mode = false
 
 	# Rebuild players
 	for pd in state["players"]:

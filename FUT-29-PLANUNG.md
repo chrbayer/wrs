@@ -19,7 +19,7 @@ Ein Spieler kann einem anderen ein Bündnis anbieten. Beide verhandeln kooperati
 | **2** | Non-Aggression-Erzwingung: Flotten auf verbündete Sterne/Stationen werden blockiert (Client + Server), verbündete Flotten können nicht abgefangen werden, verbündete Schildlinien wirken nicht auf verbündete Flotten | ✅ Fertig |
 | **3** | Shared Vision: alle verbündeten Sterne/Stationen immer sichtbar mit vollen Sensordaten; verbündete Flotten als Blips sichtbar (ohne Sensorreichweitenbeschränkung); verbündetes Territorium löscht FoW-Overlay | ✅ Fertig |
 | **4** | Allianz-Kooperation: alle Radar-Blips des Verbündeten sichtbar (geteiltes Sensornetz), Garrison auf verbündeten Sternen (Flottenankunft landet statt zu kämpfen), verbündete Stationen bei Bündnisschluss aufgedeckt, verbündete Stationen tragen zur Batterieunterstützung bei | ✅ Fertig |
-| **5** | Flottengeschenke innerhalb eines aktiven Bündnisses (freiwillige Transfers zwischen Verbündeten außerhalb der Gründungszahlung); AI-Bündnislogik | ❌ Offen |
+| **5** | Flottengeschenke innerhalb eines aktiven Bündnisses (freiwillige Transfers zwischen Verbündeten außerhalb der Gründungszahlung); AI-Bündnislogik | ✅ Fertig (Flottengeschenke; KI-Logik verschoben) |
 
 ---
 
@@ -215,4 +215,4 @@ Logistik-Subpanel (vor eigener Zustimmung):
 - [x] Phase 2 implementiert (Non-Aggression-Erzwingung)
 - [x] Phase 3 implementiert (Shared Vision)
 - [x] Phase 4 implementiert (Allianz-Kooperation)
-- [ ] Phase 5 geplant und implementiert
+- [x] Phase 5 implementiert (Flottengeschenke; KI-Logik auf spätere Phase verschoben)

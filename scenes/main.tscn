@@ -300,6 +300,12 @@ theme_override_font_sizes/font_size = 18
 text = "Intercept"
 tooltip_text = "Dispatch an intercept fleet to chase and engage an approaching enemy fleet"
 
+[node name="GiftFleetBtn" type="Button" parent="HUD/ActionPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Gift Fleet"
+tooltip_text = "Gift ships to an allied player"
+
 [node name="CloseBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
