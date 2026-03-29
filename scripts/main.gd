@@ -7162,6 +7162,9 @@ func _show_eliminated() -> void:
 	transition_screen.visible = false
 	combat_report_screen.visible = false
 	game_over_blocker.visible = true
+	# CH-24: eliminated player can still chat — make blocker non-blocking for input.
+	# game_ended = true already prevents all game actions.
+	game_over_blocker.mouse_filter = Control.MOUSE_FILTER_PASS
 	game_over_screen.visible = true
 	winner_label.text = _t("eliminated")
 	winner_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3, 1.0))
@@ -8537,7 +8540,10 @@ func _populate_chat_recipients() -> void:
 	for i in range(players.size()):
 		if i == local_pid or players[i].is_ai:
 			continue
-		var btn := _make_recipient_btn(players[i].player_name, i)
+		var label := players[i].player_name
+		if players[i].is_eliminated or _is_player_eliminated(i):
+			label += " [%s]" % _t("chat_eliminated")
+		var btn := _make_recipient_btn(label, i)
 		chat_recipient_buttons.add_child(btn)
 		if first_id == -99:
 			first_id = i
@@ -8685,6 +8691,16 @@ func _unseal_messages_for(player_id: int) -> void:
 			msg["sealed"] = false
 			msg["read"] = false  # Mark as unread until player views the conversation
 			had_new = true
+	# CH-24: also unseal messages for eliminated players whose turn will never come
+	for i in range(players.size()):
+		if i == player_id or players[i].is_ai:
+			continue
+		if not (players[i].is_eliminated or _is_player_eliminated(i)):
+			continue
+		for msg in _chat_messages:
+			if msg["sealed"] and msg["recipient_id"] == i:
+				msg["sealed"] = false
+				msg["read"] = false
 	if had_new:
 		_chat_has_unread = true
 		_update_chat_button()

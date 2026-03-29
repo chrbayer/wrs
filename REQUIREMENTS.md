@@ -842,7 +842,7 @@
 | CH-43  | The server shall assign a monotonic `seq` number to every chat message and track `last_chat_seq` per player (updated on each delivery to a connected player); this enables correct `read` flags in history batches and survives server restarts via the MP save file | ✅ Phase 2 |
 | CH-40  | The server shall persist `_chat_history` in the MP save file after every chat message (not only on turn resolution); on server restart the history shall be restored from the save file | ✅ Phase 2 |
 | CH-41  | Chat history shall be delivered to a player on all reconnect paths: normal reconnect, and save-resumed reconnect (first connect after server restart with a loaded game) | ✅ Phase 2 |
-| CH-24  | Eliminated players shall be able to send and receive chat messages (Global and 1:1) for the remainder of the game                   | ❌ Planned |
+| CH-24  | Eliminated players shall be able to send and receive chat messages (Global and 1:1) for the remainder of the game. In MP: `game_over_blocker` uses `MOUSE_FILTER_PASS` so the top-bar chat button stays clickable after elimination (`game_ended=true` already blocks all game actions). In hotseat: messages to eliminated players are unsealed at the next active player's turn start. Eliminated players appear in the recipient list with an `[eliminated]` label. | ✅ Done |
 
 ### MP 1:1 Chat (Phase 3)
 
