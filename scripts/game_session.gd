@@ -285,7 +285,7 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 			break
 		# In IN_PROGRESS: allow a human to reclaim a permanently AI-taken slot.
 		if state == SessionState.IN_PROGRESS:
-			var ex := _find_player(i)
+			var ex: Dictionary = _find_player(i) as Dictionary
 			if ex != null and ex.get("ai_permanent", false):
 				target_slot = i
 				break
@@ -320,7 +320,7 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 			return {"error": "game already started" if has_disconnected else "no open slots"}
 		var unique_name = _unique_player_name(player_name)
 		var token = _generate_token()
-		var existing_entry := _find_player(target_slot)
+		var existing_entry: Dictionary = _find_player(target_slot) as Dictionary
 		if existing_entry != null:
 			# Reclaim from permanent AI — update the entry in place.
 			existing_entry["peer_id"] = peer_id

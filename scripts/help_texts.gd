@@ -262,6 +262,8 @@ Allianz-Effekte:
 • Geteilte Sicht: verbündete Systeme und Blips sind immer sichtbar (unabhängig von Sensorbereich)
 • Verbündete Sensoren decken auch Feinde auf (gemeinsames Radarnetz)
 • Eigene Flotten landen in verbündeten Systemen als Garnison statt zu kämpfen
+• Kombinierter Angriff: Verbündete Flotten, die im gleichen Zug am selben Feindsystem ankommen, kämpfen als eine gemeinsame Kraft. Verluste werden proportional zum Beitrag aufgeteilt. Das eroberte System geht an den Spieler mit dem größten Flottenanteil (Jäger + Bomber×1,5; bei Gleichstand: niedrigere Spieler-ID). Der Kampfbericht zeigt die Verluste jedes Beteiligten.
+• Kombinierte Verteidigung: Stationierte Alliierten-Flotten (Garnison) werden im Kampfbericht als eigener Teilnehmer ausgewiesen; ihre Verluste werden proportional aufgeteilt.
 
 Freiwillige Flottengeschenke:
 • "Gift Fleet"-Button (Systemaktions-Panel) aktiviert Geschenk-Modus
@@ -535,6 +537,8 @@ Alliance effects:
 - Shared vision: allied systems and blips are always visible regardless of sensor range
 - Allied sensor networks also reveal enemies (shared radar)
 - Your fleets land as garrison on allied systems instead of fighting
+- Combined attack: allied fleets arriving at the same enemy system in the same turn fight as a single combined force. Losses are split proportionally by contribution. The conquered system goes to the player with the largest share (fighters + bombers×1.5; ties broken by lower player ID). The combat report shows each participant's losses individually.
+- Combined defense: allied garrison ships at a defended system are listed as a separate participant in the combat report; their losses are split proportionally.
 
 Voluntary fleet gifts:
 - "Gift Fleet" button (system action panel) activates gift mode

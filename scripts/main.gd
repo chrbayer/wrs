@@ -4250,10 +4250,25 @@ func _show_combat_report() -> void:
 			report_data["attacker_fighter_losses"],
 			report_data["attacker_bomber_losses"]
 		) + "\n"
+		# FUT-31: per-player attacker breakdown
+		if report_data.has("combined_attackers"):
+			for _ca in report_data["combined_attackers"]:
+				report_text += "  %s: -%s\n" % [
+					_get_owner_name(_ca["player_id"]),
+					_format_fb(_ca["fighter_losses"], _ca["bomber_losses"])
+				]
 		report_text += _t("cr_defender_line") % _format_fb(
 			report_data["defender_fighter_losses"],
 			report_data["defender_bomber_losses"]
-		) + "\n\n"
+		) + "\n"
+		# FUT-31: per-player defender breakdown
+		if report_data.has("combined_defenders"):
+			for _cd in report_data["combined_defenders"]:
+				report_text += "  %s: -%s\n" % [
+					_get_owner_name(_cd["player_id"]),
+					_format_fb(_cd["fighter_losses"], _cd["bomber_losses"])
+				]
+		report_text += "\n"
 
 		if report_data.get("battery_losses", 0) > 0:
 			report_text += _t("cr_bomber_strike") + "\n"
@@ -4927,37 +4942,85 @@ func _process_turn_end() -> void:
 
 		var merged = Combat.merge_fleets_by_owner(fleets_here)
 
-		# Phase 4 — Allied garrison: fleets from allied players land without fighting
+		# Phase 4 — Allied garrison: fleets from allied players land without fighting.
+		# FUT-31 Phase 2: track contributions before adding so losses can be attributed.
+		var allied_garrison: Dictionary = {}  # ally_id -> {fighters, bombers}
 		if old_owner >= 0:
 			for ally_id in _get_ally_ids(old_owner):
 				if merged.has(ally_id):
+					allied_garrison[ally_id] = {
+						"fighters": merged[ally_id]["fighters"],
+						"bombers":  merged[ally_id]["bombers"]
+					}
 					system.fighter_count += merged[ally_id]["fighters"]
-					system.bomber_count += merged[ally_id]["bombers"]
+					system.bomber_count  += merged[ally_id]["bombers"]
 					merged.erase(ally_id)
 
-		# Save original forces before combat modifies the dict
+		# Save reinforcement count for stage-0 defender display
 		var reinforcement_fighters = 0
-		var reinforcement_bombers = 0
+		var reinforcement_bombers  = 0
 		if merged.has(old_owner):
 			reinforcement_fighters = merged[old_owner]["fighters"]
-			reinforcement_bombers = merged[old_owner]["bombers"]
+			reinforcement_bombers  = merged[old_owner]["bombers"]
 
-		var original_attacker_forces = {}
-		for aid in merged.keys():
-			if aid != old_owner:
-				original_attacker_forces[aid] = {
-					"fighters": merged[aid]["fighters"],
-					"bombers": merged[aid]["bombers"],
-				}
+		# FUT-31 Phase 1: Merge allied attackers into combined groups before combat.
+		# attacker_contributions[rep_id][pid] = {fighters, bombers} — for loss split + report.
+		var attacker_contributions: Dictionary = {}
+		var merged_for_combat: Dictionary = {}
+		if merged.has(old_owner):
+			merged_for_combat[old_owner] = merged[old_owner]
+		for _atk_id in merged.keys():
+			if _atk_id == old_owner:
+				continue
+			var _placed := false
+			for _rep_id in attacker_contributions:
+				if _are_allied(_atk_id, _rep_id):
+					merged_for_combat[_rep_id]["fighters"] += merged[_atk_id]["fighters"]
+					merged_for_combat[_rep_id]["bombers"]  += merged[_atk_id]["bombers"]
+					# Update weighted morale in place
+					var _wt: float = merged[_atk_id]["fighters"]
+					var _n: float  = merged_for_combat[_rep_id].get("_morale_n", float(attacker_contributions[_rep_id].values()[0]["fighters"]))
+					var _old_m: float = merged_for_combat[_rep_id]["fighter_morale"]
+					merged_for_combat[_rep_id]["fighter_morale"] = (_old_m * _n + _wt * merged[_atk_id]["fighter_morale"]) / max(_n + _wt, 1.0)
+					merged_for_combat[_rep_id]["_morale_n"] = _n + _wt
+					attacker_contributions[_rep_id][_atk_id] = {
+						"fighters": merged[_atk_id]["fighters"], "bombers": merged[_atk_id]["bombers"] }
+					_placed = true
+					break
+			if not _placed:
+				merged_for_combat[_atk_id] = merged[_atk_id].duplicate()
+				merged_for_combat[_atk_id]["_morale_n"] = float(merged[_atk_id]["fighters"])
+				attacker_contributions[_atk_id] = { _atk_id: {
+					"fighters": merged[_atk_id]["fighters"], "bombers": merged[_atk_id]["bombers"] } }
+		for _rep_id in merged_for_combat:
+			merged_for_combat[_rep_id].erase("_morale_n")
+
+		# Backward-compat flat list of all individual attackers
+		var original_attacker_forces: Dictionary = {}
+		for _rep_id in attacker_contributions:
+			for _pid in attacker_contributions[_rep_id]:
+				original_attacker_forces[_pid] = attacker_contributions[_rep_id][_pid]
 
 		var eff_batteries = _get_effective_battery_count(system)
-		var result = Combat.resolve_system_combat(system, merged, eff_batteries)
+		var result = Combat.resolve_system_combat(system, merged_for_combat, eff_batteries)
 
 		# Track rebel state before modifying (used for extra reconquest penalty)
 		var was_rebel: bool = system.is_rebel
 
 		# Apply results to system
 		system.owner_id = result["winner"]
+		# FUT-31: If the winner is a combined-attacker representative, award system to top contributor.
+		if result["winner"] >= 0 and attacker_contributions.has(result["winner"]):
+			var _grp: Dictionary = attacker_contributions[result["winner"]]
+			if _grp.size() > 1:
+				var _best_pid: int = result["winner"]
+				var _best_score := -1.0
+				for _pid in _grp:
+					var _score: float = _grp[_pid]["fighters"] + _grp[_pid]["bombers"] * 1.5
+					if _score > _best_score or (_score == _best_score and _pid < _best_pid):
+						_best_score = _score
+						_best_pid   = _pid
+				system.owner_id = _best_pid
 		system.fighter_count = result["remaining_fighters"]
 		system.bomber_count = result["remaining_bombers"]
 
@@ -5038,12 +5101,94 @@ func _process_turn_end() -> void:
 				"conquest_production_loss": conquest_production_loss if is_last_stage else 0
 			}
 
+			# FUT-31: combined_attackers — per-player losses for merged attacker groups
+			var _stage_atk_id: int = stage["attacker_id"]
+			if attacker_contributions.has(_stage_atk_id):
+				var _grp_c: Dictionary = attacker_contributions[_stage_atk_id]
+				if _grp_c.size() > 1:
+					var _tot_f := 0
+					var _tot_b := 0
+					for _pid in _grp_c:
+						_tot_f += _grp_c[_pid]["fighters"]
+						_tot_b += _grp_c[_pid]["bombers"]
+					var _atk_fl: int = stage["attacker_fighter_losses"]
+					var _atk_bl: int = stage["attacker_bomber_losses"]
+					var _combined_atk: Array = []
+					var _rem_fl := _atk_fl
+					var _rem_bl := _atk_bl
+					var _pid_list: Array = _grp_c.keys()
+					for _ci in range(_pid_list.size()):
+						var _pid: int = _pid_list[_ci]
+						if _ci == _pid_list.size() - 1:
+							_combined_atk.append({"player_id": _pid,
+								"fighters": _grp_c[_pid]["fighters"], "bombers": _grp_c[_pid]["bombers"],
+								"fighter_losses": _rem_fl, "bomber_losses": _rem_bl})
+						else:
+							var _pfl := roundi(float(_atk_fl) * _grp_c[_pid]["fighters"] / max(_tot_f, 1))
+							var _pbl := roundi(float(_atk_bl) * _grp_c[_pid]["bombers"]  / max(_tot_b, 1))
+							_pfl = min(_pfl, _rem_fl)
+							_pbl = min(_pbl, _rem_bl)
+							_combined_atk.append({"player_id": _pid,
+								"fighters": _grp_c[_pid]["fighters"], "bombers": _grp_c[_pid]["bombers"],
+								"fighter_losses": _pfl, "bomber_losses": _pbl})
+							_rem_fl -= _pfl
+							_rem_bl -= _pbl
+					report_data["combined_attackers"] = _combined_atk
+					var _atk_name_parts: Array[String] = []
+					for _pid in _pid_list:
+						_atk_name_parts.append(_get_owner_name(_pid))
+					report_data["attacker_name"] = " + ".join(_atk_name_parts)
+
+			# FUT-31: combined_defenders — per-player losses split between owner and garrison
+			if stage_idx == 0 and not allied_garrison.is_empty() and old_owner >= 0:
+				var _def_tot_f: int = old_fighters
+				var _def_tot_b: int = old_bombers
+				for _gid in allied_garrison:
+					_def_tot_f += allied_garrison[_gid]["fighters"]
+					_def_tot_b += allied_garrison[_gid]["bombers"]
+				var _def_fl: int = stage["defender_fighter_losses"]
+				var _def_bl: int = stage["defender_bomber_losses"]
+				var _combined_def: Array = []
+				var _def_pids: Array[int] = [old_owner]
+				for _gid in allied_garrison:
+					_def_pids.append(_gid)
+				var _rem_dfl := _def_fl
+				var _rem_dbl := _def_bl
+				for _ci in range(_def_pids.size()):
+					var _pid: int = _def_pids[_ci]
+					var _pid_f: int = old_fighters if _pid == old_owner else (allied_garrison[_pid]["fighters"] as int)
+					var _pid_b: int = old_bombers  if _pid == old_owner else (allied_garrison[_pid]["bombers"]  as int)
+					if _ci == _def_pids.size() - 1:
+						_combined_def.append({"player_id": _pid,
+							"fighters": _pid_f, "bombers": _pid_b,
+							"fighter_losses": _rem_dfl, "bomber_losses": _rem_dbl})
+					else:
+						var _pfl := roundi(float(_def_fl) * _pid_f / max(_def_tot_f, 1))
+						var _pbl := roundi(float(_def_bl) * _pid_b / max(_def_tot_b, 1))
+						_pfl = min(_pfl, _rem_dfl)
+						_pbl = min(_pbl, _rem_dbl)
+						_combined_def.append({"player_id": _pid,
+							"fighters": _pid_f, "bombers": _pid_b,
+							"fighter_losses": _pfl, "bomber_losses": _pbl})
+						_rem_dfl -= _pfl
+						_rem_dbl -= _pbl
+				report_data["combined_defenders"] = _combined_def
+				var _def_name_parts: Array[String] = []
+				for _pid in _def_pids:
+					_def_name_parts.append(_get_owner_name(_pid, system.is_rebel))
+				report_data["defender_name"] = " + ".join(_def_name_parts)
+
 			# FUT-32: log this combat stage
 			_game_logger.log_combat_stage(report_data, current_turn)
 
-			# Add this stage's attacker and defender to cumulative tracking
-			if stage["attacker_id"] >= 0 and stage["attacker_id"] not in cumulative_involved:
-				cumulative_involved.append(stage["attacker_id"])
+			# Add this stage's attacker and all combined-group members to cumulative tracking
+			if _stage_atk_id >= 0:
+				if attacker_contributions.has(_stage_atk_id):
+					for _pid in attacker_contributions[_stage_atk_id]:
+						if _pid not in cumulative_involved:
+							cumulative_involved.append(_pid)
+				elif _stage_atk_id not in cumulative_involved:
+					cumulative_involved.append(_stage_atk_id)
 			if stage["defender_id"] >= 0 and stage["defender_id"] not in cumulative_involved:
 				cumulative_involved.append(stage["defender_id"])
 
@@ -5060,6 +5205,10 @@ func _process_turn_end() -> void:
 		for involved_id in original_attacker_forces.keys():
 			if involved_id not in all_involved:
 				all_involved.append(involved_id)
+		# FUT-31: allied garrison contributors also need combat intel update
+		for _gid in allied_garrison:
+			if _gid not in all_involved:
+				all_involved.append(_gid)
 
 		for player_id in all_involved:
 			if not system_memory.has(player_id):

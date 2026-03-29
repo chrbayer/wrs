@@ -1295,13 +1295,96 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 
 		# Enemy fleets: combat
 		if merged.size() > 0:
-			var result = resolve_station_combat(main, station, merged)
+			# FUT-31: Merge allied attackers into combined groups before combat.
+			var attacker_contributions: Dictionary = {}  # rep_id → {pid → {fighters, bombers}}
+			var merged_for_combat: Dictionary = {}
+			for _atk_id in merged.keys():
+				var _placed := false
+				for _rep_id in attacker_contributions:
+					if main._are_allied(_atk_id, _rep_id):
+						merged_for_combat[_rep_id]["fighters"] += merged[_atk_id]["fighters"]
+						merged_for_combat[_rep_id]["bombers"]  += merged[_atk_id]["bombers"]
+						var _wt: float = merged[_atk_id]["fighters"]
+						var _n: float  = merged_for_combat[_rep_id].get("_morale_n", float(attacker_contributions[_rep_id].values()[0]["fighters"]))
+						var _old_m: float = merged_for_combat[_rep_id]["fighter_morale"]
+						merged_for_combat[_rep_id]["fighter_morale"] = (_old_m * _n + _wt * merged[_atk_id]["fighter_morale"]) / max(_n + _wt, 1.0)
+						merged_for_combat[_rep_id]["_morale_n"] = _n + _wt
+						attacker_contributions[_rep_id][_atk_id] = {
+							"fighters": merged[_atk_id]["fighters"], "bombers": merged[_atk_id]["bombers"] }
+						_placed = true
+						break
+				if not _placed:
+					merged_for_combat[_atk_id] = merged[_atk_id].duplicate()
+					merged_for_combat[_atk_id]["_morale_n"] = float(merged[_atk_id]["fighters"])
+					attacker_contributions[_atk_id] = { _atk_id: {
+						"fighters": merged[_atk_id]["fighters"], "bombers": merged[_atk_id]["bombers"] } }
+			for _rep_id in merged_for_combat:
+				merged_for_combat[_rep_id].erase("_morale_n")
+
+			var result = resolve_station_combat(main, station, merged_for_combat)
+
+			# FUT-31: resolve winner to top contributor if a combined group won
+			var effective_winner: int = result["winner"]
+			if effective_winner >= 0 and attacker_contributions.has(effective_winner):
+				var _grp: Dictionary = attacker_contributions[effective_winner]
+				if _grp.size() > 1:
+					var _best_pid: int = effective_winner
+					var _best_score := -1.0
+					for _pid in _grp:
+						var _score: float = _grp[_pid]["fighters"] + _grp[_pid]["bombers"] * 1.5
+						if _score > _best_score or (_score == _best_score and _pid < _best_pid):
+							_best_score = _score
+							_best_pid   = _pid
+					effective_winner = _best_pid
+
+			# Helper: build combined_attackers array for report
+			var _primary_rep: int = result["winner"]
+			var _combined_atk: Array = []
+			if attacker_contributions.has(_primary_rep) and attacker_contributions[_primary_rep].size() > 1:
+				var _grp_c: Dictionary = attacker_contributions[_primary_rep]
+				var _tot_f := 0
+				var _tot_b := 0
+				for _pid in _grp_c:
+					_tot_f += _grp_c[_pid]["fighters"]
+					_tot_b += _grp_c[_pid]["bombers"]
+				var _atk_fl: int = result["attacker_fighter_losses"]
+				var _atk_bl: int = result["attacker_bomber_losses"]
+				var _rem_fl := _atk_fl
+				var _rem_bl := _atk_bl
+				var _pid_list: Array = _grp_c.keys()
+				for _ci in range(_pid_list.size()):
+					var _pid: int = _pid_list[_ci]
+					if _ci == _pid_list.size() - 1:
+						_combined_atk.append({"player_id": _pid,
+							"fighters": _grp_c[_pid]["fighters"], "bombers": _grp_c[_pid]["bombers"],
+							"fighter_losses": _rem_fl, "bomber_losses": _rem_bl})
+					else:
+						var _pfl := roundi(float(_atk_fl) * _grp_c[_pid]["fighters"] / max(_tot_f, 1))
+						var _pbl := roundi(float(_atk_bl) * _grp_c[_pid]["bombers"]  / max(_tot_b, 1))
+						_pfl = min(_pfl, _rem_fl)
+						_pbl = min(_pbl, _rem_bl)
+						_combined_atk.append({"player_id": _pid,
+							"fighters": _grp_c[_pid]["fighters"], "bombers": _grp_c[_pid]["bombers"],
+							"fighter_losses": _pfl, "bomber_losses": _pbl})
+						_rem_fl -= _pfl
+						_rem_bl -= _pbl
+
+			# Collect all involved attacker player IDs for report distribution
+			var all_attacker_ids: Array[int] = []
+			for _rep_id in attacker_contributions:
+				for _pid in attacker_contributions[_rep_id]:
+					if _pid not in all_attacker_ids:
+						all_attacker_ids.append(_pid)
 
 			# Apply results
 			if result["conquest_occurred"] or (result["winner"] != old_owner and result["winner"] >= 0):
 				# Station conquered = destroyed
-				# Create combat report
-				var attacker_id = result["winner"]
+				var attacker_name: String = main._get_owner_name(effective_winner)
+				if _combined_atk.size() > 0:
+					var _parts: Array[String] = []
+					for _ca in _combined_atk:
+						_parts.append(main._get_owner_name(_ca["player_id"]))
+					attacker_name = " + ".join(_parts)
 				var report_data = {
 					"system_name": station.get("name", "Station"),
 					"system_id": -1,
@@ -1311,7 +1394,7 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 					"defender_bombers": station["bomber_count"],
 					"defender_fighter_losses": result["defender_fighter_losses"],
 					"defender_bomber_losses": result["defender_bomber_losses"],
-					"attacker_name": main._get_owner_name(attacker_id),
+					"attacker_name": attacker_name,
 					"attacker_fighters": result["total_attacker_fighters"],
 					"attacker_bombers": result["total_attacker_bombers"],
 					"attacker_fighter_losses": result["attacker_fighter_losses"],
@@ -1319,7 +1402,7 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 					"attacker_fighter_morale": result["attacker_fighter_morale"],
 					"battery_fighter_kills": result["battery_fighter_kills"],
 					"battery_bomber_kills": result["battery_bomber_kills"],
-					"winner_name": main._get_owner_name(attacker_id) + " (Station destroyed)",
+					"winner_name": main._get_owner_name(effective_winner) + " (Station destroyed)",
 					"remaining_fighters": result["remaining_fighters"],
 					"remaining_bombers": result["remaining_bombers"],
 					"batteries_before": station["battery_count"],
@@ -1329,16 +1412,19 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 					"survivors_lost_fighters": result["remaining_fighters"],
 					"survivors_lost_bombers": result["remaining_bombers"],
 				}
+				if _combined_atk.size() > 0:
+					report_data["combined_attackers"] = _combined_atk
 
 				# Report for involved players
 				if old_owner >= 0:
 					if not main.pending_combat_reports.has(old_owner):
 						main.pending_combat_reports[old_owner] = []
 					main.pending_combat_reports[old_owner].append(report_data)
-				if attacker_id >= 0 and attacker_id != old_owner:
-					if not main.pending_combat_reports.has(attacker_id):
-						main.pending_combat_reports[attacker_id] = []
-					main.pending_combat_reports[attacker_id].append(report_data)
+				for _pid in all_attacker_ids:
+					if _pid >= 0 and _pid != old_owner:
+						if not main.pending_combat_reports.has(_pid):
+							main.pending_combat_reports[_pid] = []
+						main.pending_combat_reports[_pid].append(report_data)
 
 				destroy_station(main, station_idx)
 			else:
@@ -1346,12 +1432,18 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 				station["fighter_count"] = result["remaining_fighters"]
 				station["bomber_count"] = result["remaining_bombers"]
 
-				# Determine attacker for report (first enemy in merged)
-				var attacker_id = -1
-				for aid in merged.keys():
+				# Primary attacker for report: first rep in merged_for_combat (not owner)
+				var attacker_id: int = -1
+				for aid in merged_for_combat.keys():
 					if aid != old_owner:
 						attacker_id = aid
 						break
+				var attacker_name: String = main._get_owner_name(attacker_id)
+				if _combined_atk.size() > 0:
+					var _parts: Array[String] = []
+					for _ca in _combined_atk:
+						_parts.append(main._get_owner_name(_ca["player_id"]))
+					attacker_name = " + ".join(_parts)
 
 				var report_data = {
 					"system_name": station.get("name", "Station"),
@@ -1362,7 +1454,7 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 					"defender_bombers": station["bomber_count"] + result["defender_bomber_losses"],
 					"defender_fighter_losses": result["defender_fighter_losses"],
 					"defender_bomber_losses": result["defender_bomber_losses"],
-					"attacker_name": main._get_owner_name(attacker_id),
+					"attacker_name": attacker_name,
 					"attacker_fighters": result["total_attacker_fighters"],
 					"attacker_bombers": result["total_attacker_bombers"],
 					"attacker_fighter_losses": result["attacker_fighter_losses"],
@@ -1378,12 +1470,15 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 					"production_damage": 0,
 					"conquest_occurred": false
 				}
+				if _combined_atk.size() > 0:
+					report_data["combined_attackers"] = _combined_atk
 
 				if old_owner >= 0:
 					if not main.pending_combat_reports.has(old_owner):
 						main.pending_combat_reports[old_owner] = []
 					main.pending_combat_reports[old_owner].append(report_data)
-				if attacker_id >= 0 and attacker_id != old_owner:
-					if not main.pending_combat_reports.has(attacker_id):
-						main.pending_combat_reports[attacker_id] = []
-					main.pending_combat_reports[attacker_id].append(report_data)
+				for _pid in all_attacker_ids:
+					if _pid >= 0 and _pid != old_owner:
+						if not main.pending_combat_reports.has(_pid):
+							main.pending_combat_reports[_pid] = []
+						main.pending_combat_reports[_pid].append(report_data)
