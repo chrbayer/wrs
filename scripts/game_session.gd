@@ -770,6 +770,66 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
 		push_warning("GameSession: alliance_terminate — alliance '%s' not found" % alliance_id)
 
 
+## AL-60: AI-initiated alliance negotiation — like _handle_alliance_negotiate but
+## skips the "target must not be AI" guard so AI-to-human and AI-to-AI both work.
+## Payment is always 0; notice is always ALLIANCE_AI_NOTICE_ROUNDS (5).
+func _ai_alliance_negotiate(player_id: int, target_id: int) -> void:
+	if _game == null:
+		return
+	if target_id < 0 or target_id >= _game.players.size() or target_id == player_id:
+		return
+	if _game.players[target_id].is_eliminated:
+		return
+	# Max 1 active alliance per player (either side)
+	for al in _game.alliances:
+		if al.get("status", "") == "dissolved":
+			continue
+		if al["player_a"] == player_id or al["player_b"] == player_id:
+			return
+		if al["player_a"] == target_id or al["player_b"] == target_id:
+			return
+	var terms := {
+		"notice_rounds": 5,
+		"pay_a_fighters": 0, "pay_a_bombers": 0,
+		"pay_b_fighters": 0, "pay_b_bombers": 0,
+	}
+	# Reuse existing negotiation between these two if it exists
+	var neg_id: String = ""
+	for nid in _alliance_negotiations:
+		var neg = _alliance_negotiations[nid]
+		if (neg["player_a"] == player_id and neg["player_b"] == target_id) or \
+		   (neg["player_a"] == target_id and neg["player_b"] == player_id):
+			neg_id = nid
+			break
+	if neg_id == "":
+		neg_id = "neg_%d" % _next_neg_seq
+		_next_neg_seq += 1
+		_alliance_negotiations[neg_id] = {
+			"player_a": player_id, "player_b": target_id,
+			"created_turn": _game.current_turn,
+			"expires_turn": _game.current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS,
+			"terms": terms,
+			"pay_a_sources": [], "pay_a_target": -1,
+			"pay_b_sources": [], "pay_b_target": -1,
+			"approved_by": [player_id],
+			"last_modified_by": player_id,
+		}
+	else:
+		var neg = _alliance_negotiations[neg_id]
+		neg["terms"] = terms
+		neg["approved_by"] = [player_id]
+		neg["last_modified_by"] = player_id
+	# Notify human partner so they see the offer
+	if not _game.players[target_id].is_ai:
+		_send_alliance_event([target_id], {
+			"type": "alliance_event", "event": "negotiation_started", "negotiation_id": neg_id,
+		})
+		_push_state_to([target_id])
+	else:
+		# AI-to-AI: check if both sides have now approved (target AI auto-approves later)
+		_push_state_to([])
+
+
 func _try_form_alliance(neg_id: String) -> void:
 	if not _alliance_negotiations.has(neg_id):
 		return
@@ -1396,7 +1456,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		game.systems, game.fleets_in_transit,
 		game.system_memory, game.shield_lines,
 		game.shield_activations, game.stations,
-		ai_state, reports, current_turn
+		ai_state, reports, current_turn,
+		game.alliances, [], game.players
 	)
 	var new_ai_state: Dictionary = decisions.get("ai_state", {})
 
@@ -1517,6 +1578,18 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		game.fleets_in_transit.append(fleet)
 		game._game_logger.log_fleet_sent(current_turn, player_id, true,
 			source.system_id, -1, fi, 0, -1, 0, "intercept")
+
+	# AL-59–AL-68: Diplomacy actions (Phase B/C populates these)
+	for _dip_action in decisions.get("diplomacy_actions", []):
+		var _dip_type: String = _dip_action.get("type", "")
+		if _dip_type == "negotiate":
+			_ai_alliance_negotiate(player_id, int(_dip_action.get("partner_id", -1)))
+		elif _dip_type == "approve":
+			_handle_alliance_approve(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
+		elif _dip_type == "cancel":
+			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
+		elif _dip_type == "terminate":
+			_handle_alliance_terminate(player_id, {"alliance_id": str(_dip_action.get("alliance_id", ""))})
 
 	return new_ai_state
 

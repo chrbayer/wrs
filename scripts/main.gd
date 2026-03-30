@@ -4027,7 +4027,10 @@ func _execute_ai_turn() -> void:
 		stations,
 		player.ai_state,
 		pending_combat_reports.get(current_player, []),
-		current_turn
+		current_turn,
+		alliances,
+		alliance_negotiations,
+		players
 	)
 	player.ai_state = decisions.get("ai_state", {})
 
@@ -4151,6 +4154,18 @@ func _execute_ai_turn() -> void:
 		fleets_in_transit.append(fleet)
 		_game_logger.log_fleet_sent(current_turn, current_player, true,
 			src.system_id, -1, fi, 0, -1, 0, "intercept")
+
+	# AL-59–AL-68: Apply diplomacy actions (Phase B/C populates these)
+	for _dip_action in decisions.get("diplomacy_actions", []):
+		var _dip_type: String = _dip_action.get("type", "")
+		if _dip_type == "negotiate":
+			_hotseat_alliance_negotiate(_dip_action["partner_id"], 5, 0, 0, 0, 0)
+		elif _dip_type == "approve":
+			_hotseat_alliance_approve(_dip_action["negotiation_id"])
+		elif _dip_type == "cancel":
+			_hotseat_alliance_cancel(_dip_action["negotiation_id"])
+		elif _dip_type == "terminate":
+			_hotseat_alliance_terminate(_dip_action["alliance_id"])
 
 	# Advance to next player
 	_advance_to_next_player()

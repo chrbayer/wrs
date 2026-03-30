@@ -21,7 +21,7 @@ const BOMBER_STRIKE_MIN_BOMBERS: int = 15          # Min bombers to trigger stri
 const BOMBER_STRIKE_MIN_TARGET_BATTERIES: int = 3  # Min enemy batteries to be worth striking
 const BOMBER_STRIKE_FOLLOW_UP_DELAY: int = 8       # Turns after strike before fighter follow-up
 
-## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "patrol_orders": [...], "intercept_orders": [...], "ai_state": {...}}
+## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "patrol_orders": [...], "intercept_orders": [...], "ai_state": {...}, "diplomacy_actions": [...]}
 static func execute_turn(player_id: int, tactic: int,
 						 p_systems: Array, fleets: Array,
 						 p_system_memory: Dictionary,
@@ -30,10 +30,14 @@ static func execute_turn(player_id: int, tactic: int,
 						 p_stations: Array = [],
 						 p_ai_state: Dictionary = {},
 						 p_combat_reports: Array = [],
-						 p_current_turn: int = 0) -> Dictionary:
+						 p_current_turn: int = 0,
+						 p_alliances: Array = [],
+						 p_negotiations: Array = [],
+						 p_players_info: Array = []) -> Dictionary:
 	var state = _build_state(player_id, tactic, p_systems, fleets, p_system_memory,
 							 p_shield_lines, p_shield_activations, p_stations,
-							 p_ai_state, p_combat_reports, p_current_turn)
+							 p_ai_state, p_combat_reports, p_current_turn,
+							 p_alliances, p_negotiations, p_players_info)
 
 	# Staggered attack: carry forward still-pending scheduled attacks; collect due ones
 	var incoming_scheduled: Array = p_ai_state.get("scheduled_attacks", [])
@@ -105,6 +109,8 @@ static func execute_turn(player_id: int, tactic: int,
 	# Snapshot current memory for next turn's FoW delta, then return persistent state
 	state["new_ai_state"]["prev_system_memory"] = state["player_mem"].duplicate(true)
 	result["ai_state"] = state["new_ai_state"]
+	# AL-59–AL-68: diplomacy actions computed by _compute_diplomacy_actions (Phase B/C)
+	result["diplomacy_actions"] = _compute_diplomacy_actions(state, tactic)
 
 	return result
 
@@ -118,7 +124,10 @@ static func _build_state(player_id: int, tactic: int,
 						 p_stations: Array = [],
 						 p_ai_state: Dictionary = {},
 						 p_combat_reports: Array = [],
-						 p_current_turn: int = 0) -> Dictionary:
+						 p_current_turn: int = 0,
+						 p_alliances: Array = [],
+						 p_negotiations: Array = [],
+						 p_players_info: Array = []) -> Dictionary:
 	var owned: Array = []
 	for system in p_systems:
 		if system.owner_id == player_id:
@@ -368,6 +377,9 @@ static func _build_state(player_id: int, tactic: int,
 		"rebellion_pressure": rebellion_pressure,
 		"current_turn": p_current_turn,
 		"new_ai_state": new_ai_state,
+		"alliances": p_alliances,
+		"negotiations": p_negotiations,
+		"players_info": p_players_info,
 	}
 
 
@@ -2662,3 +2674,44 @@ static func _find_station_build_position(state: Dictionary) -> Vector2:
 			return candidate
 
 	return Vector2.ZERO
+
+
+# ── AL-59–AL-68: Diplomacy helpers ────────────────────────────────────────────
+
+## AL-67: Returns IDs of players who own known enemy systems (owner_id >= 0, != self).
+## Rebel / neutral systems (owner_id < 0) are excluded automatically.
+static func _get_known_enemies_filtered(state: Dictionary) -> Array:
+	var enemies: Dictionary = {}
+	var pid: int = state["player_id"]
+	for entry in state["known_systems"]:
+		var oid: int = entry.get("owner_id", -1)
+		if oid >= 0 and oid != pid:
+			enemies[oid] = true
+	return enemies.keys()
+
+
+## Returns IDs of all alliance partners of player_id from the raw alliances array.
+static func _get_ally_ids(player_id: int, alliances: Array) -> Array:
+	var ids: Array = []
+	for al in alliances:
+		if al.get("status", "") == "dissolved":
+			continue
+		if al.get("player_a") == player_id:
+			ids.append(al["player_b"])
+		elif al.get("player_b") == player_id:
+			ids.append(al["player_a"])
+	return ids
+
+
+## AL-64: Returns true if the tactic is eligible for diplomacy (not RUSH).
+static func _can_use_diplomacy(tactic: int) -> bool:
+	return tactic != Player.AiTactic.RUSH
+
+
+## AL-59–AL-68: Compute diplomacy actions for this turn.
+## Phase A: always returns []. Phase B/C will populate the list.
+static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
+	if not _can_use_diplomacy(tactic):
+		return []
+	# Phase B/C implementation goes here
+	return []
