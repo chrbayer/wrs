@@ -4897,6 +4897,12 @@ func _process_turn_end() -> void:
 					continue
 				if not _mp_blip_memory.has(p.id):
 					_mp_blip_memory[p.id] = {}
+				# FoW-On: mirror SP/Hotseat logic — 1-step flights always get a blip
+				# (they're never visible in transit); multi-step only if previously
+				# detected (existing entry). Never reveal undetected multi-step fleets.
+				var _already_detected: bool = _mp_blip_memory[p.id].has(key)
+				if total > 1 and not _already_detected:
+					continue
 				_mp_blip_memory[p.id][key] = {
 					"pos": blip_pos, "turn": current_turn,
 					"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,

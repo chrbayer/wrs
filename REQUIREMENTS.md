@@ -397,6 +397,7 @@
 | EF-15 | The client shall populate `_fleet_blip_memory` from the server's blip data in `_apply_network_state()` | ✅ Phase 3 done |
 | EF-15a | In FoW-Off MP, the client shall generate active blips client-side from `fleets_in_transit`; the server writes arrival dim blips into `fleet_blip_memory` for fleets arriving next turn | ✅ Done |
 | EF-15b | EF-11a and EF-11b (trail and arrival dim blips) shall apply identically in SP, Hotseat, and MP FoW-Off | ✅ Done |
+| EF-15c | In FoW-On MP, the server shall write arrival blips into `_mp_blip_memory` only when: (a) the fleet is a 1-step flight (never visible in transit — blip is always warranted), or (b) the player already has a detection entry for that fleet (multi-step fleet was seen in transit). Multi-step fleets that were never in sensor range shall not receive an arrival blip. | ✅ Done |
 
 ### Patrol (Phase 4) and Interception (Phase 5)
 
