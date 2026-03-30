@@ -2708,10 +2708,65 @@ static func _can_use_diplomacy(tactic: int) -> bool:
 	return tactic != Player.AiTactic.RUSH
 
 
+## AL-61: Evaluate whether to accept an incoming alliance offer.
+## Returns true (approve) or false (cancel).
+static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id: int,
+		neg: Dictionary = {}) -> bool:
+	if not _can_use_diplomacy(tactic):
+		return false
+	# AI cannot handle non-zero payment logistics — require zero payment on both sides
+	if not neg.is_empty():
+		var terms: Dictionary = neg.get("terms", {})
+		var has_payment: bool = (
+			terms.get("pay_a_fighters", 0) > 0 or terms.get("pay_a_bombers", 0) > 0 or
+			terms.get("pay_b_fighters", 0) > 0 or terms.get("pay_b_bombers", 0) > 0
+		)
+		if has_payment:
+			return false
+	var pid: int = state["player_id"]
+	# Reject if on cooldown with this partner
+	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
+	if cooldowns.has(partner_id) and (cooldowns[partner_id] as int) > state["current_turn"]:
+		return false
+	# Reject if partner is currently a known enemy (owns systems we consider hostile)
+	var known_enemies: Array = _get_known_enemies_filtered(state)
+	if partner_id in known_enemies:
+		return false
+	# Reject if already allied (should not happen, but guard it)
+	if partner_id in _get_ally_ids(pid, state["alliances"]):
+		return false
+	# Accept: alliance is free and can't hurt (payment is always 0 for AI)
+	return true
+
+
 ## AL-59–AL-68: Compute diplomacy actions for this turn.
-## Phase A: always returns []. Phase B/C will populate the list.
+## Phase B: respond to incoming negotiations (approve / cancel).
 static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 	if not _can_use_diplomacy(tactic):
 		return []
-	# Phase B/C implementation goes here
-	return []
+	var pid: int = state["player_id"]
+	var actions: Array = []
+
+	# Phase B: respond to open negotiations where it is our turn to reply
+	for neg in state["negotiations"]:
+		var pa: int = neg.get("player_a", -1)
+		var pb: int = neg.get("player_b", -1)
+		if pa != pid and pb != pid:
+			continue
+		var partner_id: int = pb if pa == pid else pa
+		var approved_by: Array = neg.get("approved_by", [])
+		# Skip if we already approved (or cancelled implies it's gone)
+		if pid in approved_by:
+			continue
+		# Skip if we were the last to modify — we're waiting for the partner's reply
+		var last_mod: int = neg.get("last_modified_by", -1)
+		if last_mod == pid:
+			continue
+		# It's the partner's proposal (or partner just modified terms): evaluate
+		var neg_id: String = neg.get("negotiation_id", "")
+		if _evaluate_incoming_offer(state, tactic, partner_id, neg):
+			actions.append({"type": "approve", "negotiation_id": neg_id})
+		else:
+			actions.append({"type": "cancel", "negotiation_id": neg_id})
+
+	return actions

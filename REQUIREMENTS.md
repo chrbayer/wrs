@@ -1005,7 +1005,7 @@
 |--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
 | AL-59  | The AI evaluates each turn whether forming an alliance with another player is strategically useful. | ⏳ Phase A done |
 | AL-60  | The AI initiates a `negotiate` action with the most suitable partner when conditions are met. | ⏳ Phase A done |
-| AL-61  | The AI reacts to incoming negotiations (accept or reject) based on tactical benefit. | ❌ Phase B |
+| AL-61  | The AI reacts to incoming negotiations (accept or reject) based on tactical benefit. Accepts if: tactic ≠ RUSH, no cooldown, partner not a known enemy, both-side payment = 0 (AI cannot handle logistics). Cancels otherwise. | ✅ Phase B |
 | AL-62  | The AI evaluates existing alliances each turn and terminates them if they become unfavourable. | ❌ Phase C |
 | AL-63  | After terminating an alliance, the AI observes a cooldown of 10 turns before re-negotiating with the same partner. Cooldown is stored in `ai_state["alliance_cooldowns"]`. | ❌ Phase C |
 | AL-64  | Only AI tactics FORTRESS, ECONOMY, and BALANCED are diplomatically active. RUSH never initiates or accepts alliances. | ⏳ Phase A done |

@@ -1438,18 +1438,40 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 		return
 	# Disconnected human players get BALANCED AI
 	var tactic = Player.AiTactic.BALANCED if is_disconnected else player.ai_tactic
-	player.ai_state = GameSession.apply_ai_orders(
+	# Build flat Array from _alliance_negotiations dict for AI consumption
+	var _negs_arr: Array = []
+	for _nid in _alliance_negotiations:
+		var _neg: Dictionary = _alliance_negotiations[_nid].duplicate()
+		_neg["negotiation_id"] = _nid
+		_negs_arr.append(_neg)
+	var result: Dictionary = GameSession.apply_ai_orders(
 		_game, player_id, tactic, player.ai_state,
 		_game.pending_combat_reports.get(player_id, []),
-		_game.current_turn
+		_game.current_turn,
+		_negs_arr
 	)
+	player.ai_state = result.get("new_ai_state", {})
+	# AL-59–AL-68: apply diplomacy actions via instance methods
+	for _dip_action in result.get("diplomacy_actions", []):
+		var _dip_type: String = _dip_action.get("type", "")
+		if _dip_type == "negotiate":
+			_ai_alliance_negotiate(player_id, int(_dip_action.get("partner_id", -1)))
+		elif _dip_type == "approve":
+			_handle_alliance_approve(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
+		elif _dip_type == "cancel":
+			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
+		elif _dip_type == "terminate":
+			_handle_alliance_terminate(player_id, {"alliance_id": str(_dip_action.get("alliance_id", ""))})
 
 
 ## FUT-32 (Architecture 2B): Static entry point used by simulation_runner.gd.
 ## Applies AI orders for one player slot directly against a game node.
-## tactic: int from Player.AiTactic.  Returns updated ai_state dict.
+## tactic: int from Player.AiTactic.
+## Returns {"new_ai_state": Dictionary, "diplomacy_actions": Array}.
+## Diplomacy actions require instance methods — callers must apply them separately.
 static func apply_ai_orders(game: Node, player_id: int, tactic: int,
-		ai_state: Dictionary, reports: Array, current_turn: int) -> Dictionary:
+		ai_state: Dictionary, reports: Array, current_turn: int,
+		p_negotiations: Array = []) -> Dictionary:
 	game.update_system_memory_for_player(player_id)
 	var decisions = AiController.execute_turn(
 		player_id, tactic,
@@ -1457,7 +1479,7 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		game.system_memory, game.shield_lines,
 		game.shield_activations, game.stations,
 		ai_state, reports, current_turn,
-		game.alliances, [], game.players
+		game.alliances, p_negotiations, game.players
 	)
 	var new_ai_state: Dictionary = decisions.get("ai_state", {})
 
@@ -1579,19 +1601,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		game._game_logger.log_fleet_sent(current_turn, player_id, true,
 			source.system_id, -1, fi, 0, -1, 0, "intercept")
 
-	# AL-59–AL-68: Diplomacy actions (Phase B/C populates these)
-	for _dip_action in decisions.get("diplomacy_actions", []):
-		var _dip_type: String = _dip_action.get("type", "")
-		if _dip_type == "negotiate":
-			_ai_alliance_negotiate(player_id, int(_dip_action.get("partner_id", -1)))
-		elif _dip_type == "approve":
-			_handle_alliance_approve(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
-		elif _dip_type == "cancel":
-			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
-		elif _dip_type == "terminate":
-			_handle_alliance_terminate(player_id, {"alliance_id": str(_dip_action.get("alliance_id", ""))})
-
-	return new_ai_state
+	# AL-59–AL-68: diplomacy_actions require instance methods; returned to caller
+	return {"new_ai_state": new_ai_state, "diplomacy_actions": decisions.get("diplomacy_actions", [])}
 
 
 # ── Order validation ───────────────────────────────────────────────────────────

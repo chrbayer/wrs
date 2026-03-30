@@ -135,7 +135,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 				game, pid, tactic_int, game.players[pid].ai_state,
 				game.pending_combat_reports.get(pid, []),
 				game.current_turn
-			)
+			).get("new_ai_state", {})
 
 		# FUT-32: snapshot active players before resolution
 		var active_before: Array[int] = []
