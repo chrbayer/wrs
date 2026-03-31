@@ -2963,4 +2963,5 @@ static func _add_gift_fleet_orders(state: Dictionary, fleet_orders: Array) -> vo
 			"target_id": best_target_id,
 			"fighters": GIFT_AMOUNT,
 			"bombers": 0,
+			"subtype": "gift",
 		})

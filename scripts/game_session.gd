@@ -1578,7 +1578,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 				_s_tgt_fighters = _s_sys.fighter_count
 				break
 		game._game_logger.log_fleet_sent(current_turn, player_id, true,
-			source.system_id, target_id, fighters, bombers, _s_tgt_owner, _s_tgt_fighters)
+			source.system_id, target_id, fighters, bombers, _s_tgt_owner, _s_tgt_fighters,
+			order.get("subtype", ""))
 
 	# Patrol orders (I1)
 	for order in decisions.get("patrol_orders", []):

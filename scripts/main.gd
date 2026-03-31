@@ -4113,7 +4113,8 @@ func _execute_ai_turn() -> void:
 				_ai_tgt_fighters = _ai_sys.fighter_count
 				break
 		_game_logger.log_fleet_sent(current_turn, current_player, true,
-			source.system_id, target_id, fighters, bombers, _ai_tgt_owner, _ai_tgt_fighters)
+			source.system_id, target_id, fighters, bombers, _ai_tgt_owner, _ai_tgt_fighters,
+			order.get("subtype", ""))
 
 	# Apply patrol orders (I1)
 	for patrol in decisions.get("patrol_orders", []):
