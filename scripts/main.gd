@@ -7818,6 +7818,7 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 			"approved_by": [],
 			"last_modified_by": pa,
 		})
+		_game_logger.log_alliance_event(current_turn, "negotiation_started", pa, partner_id, neg_id)
 	else:
 		for neg in alliance_negotiations:
 			if neg["negotiation_id"] == neg_id:
@@ -7826,6 +7827,7 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 				neg["approved_by"] = []
 				_hotseat_revalidate_neg_logistics(neg_id)
 				break
+		_game_logger.log_alliance_event(current_turn, "negotiation_updated", pa, partner_id, neg_id)
 
 
 func _hotseat_revalidate_neg_logistics(neg_id: String) -> void:
@@ -7885,11 +7887,18 @@ func _hotseat_alliance_approve(neg_id: String) -> void:
 	if current_player not in neg["approved_by"]:
 		neg["approved_by"].append(current_player)
 		neg["last_modified_by"] = current_player
+	var _ap_partner: int = neg["player_b"] if neg["player_a"] == current_player else neg["player_a"]
+	_game_logger.log_alliance_event(current_turn, "approved", current_player, _ap_partner, neg_id)
 	if neg["player_a"] in neg["approved_by"] and neg["player_b"] in neg["approved_by"]:
 		_hotseat_try_form_alliance(neg_id)
 
 
 func _hotseat_alliance_cancel(neg_id: String) -> void:
+	for _cn in alliance_negotiations:
+		if _cn["negotiation_id"] == neg_id:
+			var _cp: int = _cn["player_b"] if _cn["player_a"] == current_player else _cn["player_a"]
+			_game_logger.log_alliance_event(current_turn, "cancelled", current_player, _cp, neg_id)
+			break
 	alliance_negotiations = alliance_negotiations.filter(
 		func(n): return n["negotiation_id"] != neg_id)
 
@@ -7930,6 +7939,9 @@ func _hotseat_alliance_terminate(alliance_id: String) -> void:
 		al["status"] = "terminating"
 		al["terminated_by"] = current_player
 		al["termination_turn"] = current_turn
+		var _tp: int = al["player_b"] if al["player_a"] == current_player else al["player_a"]
+		_game_logger.log_alliance_event(current_turn, "terminate_initiated",
+			current_player, _tp, "", al["id"])
 		break
 
 
@@ -7968,12 +7980,14 @@ func _hotseat_try_form_alliance(neg_id: String) -> void:
 	if terms["pay_a_fighters"] > 0 or terms["pay_a_bombers"] > 0:
 		if not _hotseat_deduct_and_send(pa, pb, neg["pay_a_sources"], neg["pay_b_target"],
 				terms["pay_a_fighters"], terms["pay_a_bombers"]):
+			_game_logger.log_alliance_event(current_turn, "formation_failed", pa, pb, neg_id)
 			alliance_negotiations.remove_at(neg_idx)
 			return
 	# Deduct payment B → A; destination = A's receive target (pay_a_target)
 	if terms["pay_b_fighters"] > 0 or terms["pay_b_bombers"] > 0:
 		if not _hotseat_deduct_and_send(pb, pa, neg["pay_b_sources"], neg["pay_a_target"],
 				terms["pay_b_fighters"], terms["pay_b_bombers"]):
+			_game_logger.log_alliance_event(current_turn, "formation_failed", pa, pb, neg_id)
 			alliance_negotiations.remove_at(neg_idx)
 			return
 	var alliance_id := "al_%d" % _next_alliance_seq
@@ -7987,6 +8001,7 @@ func _hotseat_try_form_alliance(neg_id: String) -> void:
 		"terminated_by": -1,
 		"termination_turn": -1,
 	})
+	_game_logger.log_alliance_event(current_turn, "formed", pa, pb, "", alliance_id)
 	# Phase 4 — Reveal all stations to both allied players
 	for station in stations:
 		if station["owner_id"] == pa and pb not in station["discovered_by"]:
@@ -8042,6 +8057,8 @@ func _hotseat_process_alliance_terminations() -> void:
 		var dissolve_turn: int = al.get("termination_turn", 0) + al.get("notice_rounds", 0)
 		if current_turn >= dissolve_turn:
 			al["status"] = "dissolved"
+			_game_logger.log_alliance_event(current_turn, "dissolved",
+				al["player_a"], al["player_b"], "", al["id"])
 
 
 ## Returns the player name from the players array.

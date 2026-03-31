@@ -673,6 +673,8 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 			"approved_by": [],
 			"last_modified_by": player_id,
 		}
+		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_started",
+			player_id, target_id, neg_id)
 	else:
 		# Update existing negotiation — reset approvals only; logistics stay if still valid
 		var neg = _alliance_negotiations[neg_id]
@@ -680,6 +682,8 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 		neg["approved_by"] = []
 		neg["last_modified_by"] = player_id
 		_revalidate_neg_logistics(neg)
+		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_updated",
+			player_id, target_id, neg_id)
 	# Only notify the OTHER side — sender already knows about their own change
 	_send_alliance_event([target_id], {
 		"type": "alliance_event", "event": "negotiation_changed", "negotiation_id": neg_id,
@@ -720,6 +724,8 @@ func _handle_alliance_approve(player_id: int, data: Dictionary) -> void:
 	if player_id not in neg["approved_by"]:
 		neg["approved_by"].append(player_id)
 	var other: int = neg["player_b"] if neg["player_a"] == player_id else neg["player_a"]
+	_game._game_logger.log_alliance_event(_game.current_turn, "approved",
+		player_id, other, neg_id)
 	# Notify partner that this side approved
 	_send_alliance_event([other], {
 		"type": "alliance_event", "event": "negotiation_approved", "negotiation_id": neg_id,
@@ -739,6 +745,8 @@ func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
 	if neg["player_a"] != player_id and neg["player_b"] != player_id:
 		return
 	var other: int = neg["player_b"] if neg["player_a"] == player_id else neg["player_a"]
+	_game._game_logger.log_alliance_event(_game.current_turn, "cancelled",
+		player_id, other, neg_id)
 	_alliance_negotiations.erase(neg_id)
 	_send_alliance_event([other], {
 		"type": "alliance_event", "event": "negotiation_cancelled", "negotiation_id": neg_id,
@@ -761,6 +769,8 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
 		al["termination_turn"] = _game.current_turn
 		found = true
 		var other: int = al["player_b"] if al["player_a"] == player_id else al["player_a"]
+		_game._game_logger.log_alliance_event(_game.current_turn, "terminate_initiated",
+			player_id, other, "", alliance_id)
 		_send_alliance_event([other], {
 			"type": "alliance_event", "event": "termination_notice", "alliance_id": alliance_id,
 		})
@@ -801,7 +811,8 @@ func _ai_alliance_negotiate(player_id: int, target_id: int) -> void:
 		   (neg["player_a"] == target_id and neg["player_b"] == player_id):
 			neg_id = nid
 			break
-	if neg_id == "":
+	var _ai_neg_is_new: bool = neg_id == ""
+	if _ai_neg_is_new:
 		neg_id = "neg_%d" % _next_neg_seq
 		_next_neg_seq += 1
 		_alliance_negotiations[neg_id] = {
@@ -819,6 +830,9 @@ func _ai_alliance_negotiate(player_id: int, target_id: int) -> void:
 		neg["terms"] = terms
 		neg["approved_by"] = [player_id]
 		neg["last_modified_by"] = player_id
+	_game._game_logger.log_alliance_event(_game.current_turn,
+		"negotiation_started" if _ai_neg_is_new else "negotiation_updated",
+		player_id, target_id, neg_id)
 	# Notify human partner so they see the offer
 	if not _game.players[target_id].is_ai:
 		_send_alliance_event([target_id], {
@@ -840,6 +854,7 @@ func _try_form_alliance(neg_id: String) -> void:
 	# Validate and deduct payments for player_a → player_b
 	if terms["pay_a_fighters"] > 0 or terms["pay_a_bombers"] > 0:
 		if not _deduct_payment(pa, neg["pay_a_sources"], terms["pay_a_fighters"], terms["pay_a_bombers"]):
+			_game._game_logger.log_alliance_event(_game.current_turn, "formation_failed", pa, pb, neg_id)
 			_alliance_negotiations.erase(neg_id)
 			_send_alliance_event([pa, pb], {
 				"type": "alliance_event", "event": "negotiation_failed", "negotiation_id": neg_id,
@@ -851,6 +866,7 @@ func _try_form_alliance(neg_id: String) -> void:
 	# Validate and deduct payments for player_b → player_a
 	if terms["pay_b_fighters"] > 0 or terms["pay_b_bombers"] > 0:
 		if not _deduct_payment(pb, neg["pay_b_sources"], terms["pay_b_fighters"], terms["pay_b_bombers"]):
+			_game._game_logger.log_alliance_event(_game.current_turn, "formation_failed", pa, pb, neg_id)
 			_alliance_negotiations.erase(neg_id)
 			_send_alliance_event([pa, pb], {
 				"type": "alliance_event", "event": "negotiation_failed", "negotiation_id": neg_id,
@@ -886,6 +902,7 @@ func _try_form_alliance(neg_id: String) -> void:
 			to_cancel.append(nid)
 	for nid in to_cancel:
 		_alliance_negotiations.erase(nid)
+	_game._game_logger.log_alliance_event(_game.current_turn, "formed", pa, pb, "", alliance_id)
 	_send_alliance_event([pa, pb], {
 		"type": "alliance_event", "event": "formed", "alliance_id": alliance_id,
 	})
@@ -958,6 +975,8 @@ func _process_alliance_terminations() -> void:
 		var dissolve_turn: int = al["termination_turn"] + al["notice_rounds"]
 		if _game.current_turn >= dissolve_turn:
 			al["status"] = "dissolved"
+			_game._game_logger.log_alliance_event(_game.current_turn, "dissolved",
+				al["player_a"], al["player_b"], "", al["id"])
 			_send_alliance_event([al["player_a"], al["player_b"]], {
 				"type": "alliance_event", "event": "dissolved", "alliance_id": al["id"],
 			})

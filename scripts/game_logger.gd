@@ -195,6 +195,29 @@ func log_eliminated(turn: int, player_id: int, by_player: int) -> void:
 	})
 
 
+## Log an alliance lifecycle event.
+## event: "negotiation_started" | "negotiation_updated" | "approved" | "cancelled" |
+##        "formed" | "formation_failed" | "terminate_initiated" | "dissolved"
+## negotiation_id / alliance_id: include only if relevant (pass "" otherwise).
+func log_alliance_event(turn: int, event: String,
+		player_a: int, player_b: int,
+		negotiation_id: String = "", alliance_id: String = "") -> void:
+	if not enabled or log_level < LOG_FULL:
+		return
+	var ev := {
+		"type": "alliance_event",
+		"turn": turn,
+		"event": event,
+		"player_a": player_a,
+		"player_b": player_b,
+	}
+	if negotiation_id != "":
+		ev["negotiation_id"] = negotiation_id
+	if alliance_id != "":
+		ev["alliance_id"] = alliance_id
+	_events.append(ev)
+
+
 # ── Finalisation ─────────────────────────────────────────────────────────────
 
 ## Assemble the complete game dictionary.  Call from _show_game_over.
