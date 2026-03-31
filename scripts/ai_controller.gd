@@ -2739,8 +2739,102 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 	return true
 
 
+## AL-62/AL-63: Strength of a player estimated from known/owned systems.
+## Uses fighter_count + bomber_count * 1.5; "?" values count as 0.
+static func _compute_known_strength(state: Dictionary, player_id: int) -> float:
+	var pid: int = state["player_id"]
+	if player_id == pid:
+		var s := 0.0
+		for sys in state["owned_systems"]:
+			s += sys.fighter_count + sys.bomber_count * 1.5
+		for fleet in state["my_fleets"]:
+			s += fleet.fighter_count + fleet.bomber_count * 1.5
+		return s
+	# For others: sum visible systems
+	var s := 0.0
+	for entry in state["known_systems"]:
+		if entry.get("owner_id", -1) != player_id:
+			continue
+		var f = entry.get("fighter_count", 0)
+		var b = entry.get("bomber_count", 0)
+		s += (float(f) if f is int else 0.0) + (float(b) if b is int else 0.0) * 1.5
+	return s
+
+
+## AL-62: Should the AI terminate its active alliance with partner_id?
+## Terminates if: partner dominates (strength > own * 1.5) OR partner
+## is also allied with a known enemy of the AI (conflict of interest).
+static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> bool:
+	var pid: int = state["player_id"]
+	var own_str: float = _compute_known_strength(state, pid)
+	var partner_str: float = _compute_known_strength(state, partner_id)
+	if partner_str > own_str * 1.5 and own_str > 0.0:
+		return true
+	# Conflict of interest: partner also allied with an enemy of ours
+	var partner_allies: Array = _get_ally_ids(partner_id, state["alliances"])
+	for eid in _get_known_enemies_filtered(state):
+		if eid in partner_allies:
+			return true
+	return false
+
+
+## AL-59: Should the AI seek a new alliance this turn?
+## True if: no active/terminating alliance, has known enemies, viable partner exists.
+static func _evaluate_alliance_want(state: Dictionary, tactic: int) -> bool:
+	if not _can_use_diplomacy(tactic):
+		return false
+	var pid: int = state["player_id"]
+	# Already in an alliance (active or terminating = still bound)
+	for al in state["alliances"]:
+		var st: String = al.get("status", "")
+		if st == "dissolved":
+			continue
+		if al.get("player_a") == pid or al.get("player_b") == pid:
+			return false
+	# Need at least one enemy to justify an alliance
+	if _get_known_enemies_filtered(state).is_empty():
+		return false
+	return true
+
+
+## AL-60: Choose the best alliance partner.
+## Scores candidates by number of AI enemies they are NOT (shared threat);
+## ties broken by highest known strength (stronger partner = more useful).
+## Returns partner player_id, or -1 if none found.
+static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
+	var pid: int = state["player_id"]
+	var known_enemies: Array = _get_known_enemies_filtered(state)
+	var ally_ids: Array = _get_ally_ids(pid, state["alliances"])
+	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
+	var best_id: int = -1
+	var best_score: int = -1
+	var best_str: float = -1.0
+	for i in range(state["players_info"].size()):
+		var p = state["players_info"][i]
+		if p.is_eliminated or i == pid:
+			continue
+		if i in ally_ids:
+			continue
+		if cooldowns.has(i) and (cooldowns[i] as int) > state["current_turn"]:
+			continue
+		if i in known_enemies:
+			continue  # Don't ally with known enemies
+		# Count AI enemies that are not this candidate (shared threat value)
+		var score := 0
+		for eid in known_enemies:
+			if eid != i:
+				score += 1
+		var cand_str: float = _compute_known_strength(state, i)
+		if score > best_score or (score == best_score and cand_str > best_str):
+			best_score = score
+			best_str = cand_str
+			best_id = i
+	return best_id
+
+
 ## AL-59–AL-68: Compute diplomacy actions for this turn.
 ## Phase B: respond to incoming negotiations (approve / cancel).
+## Phase C: terminate unfavourable alliances; initiate new negotiations.
 static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 	if not _can_use_diplomacy(tactic):
 		return []
@@ -2768,5 +2862,35 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			actions.append({"type": "approve", "negotiation_id": neg_id})
 		else:
 			actions.append({"type": "cancel", "negotiation_id": neg_id})
+
+	# Phase C: evaluate existing alliances for termination (AL-62/AL-63)
+	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
+	for al in state["alliances"]:
+		if al.get("status", "") != "active":
+			continue
+		var al_pa: int = al.get("player_a", -1)
+		var al_pb: int = al.get("player_b", -1)
+		if al_pa != pid and al_pb != pid:
+			continue
+		var al_partner: int = al_pb if al_pa == pid else al_pa
+		if _evaluate_terminate_alliance(state, al_partner):
+			actions.append({"type": "terminate", "alliance_id": al.get("id", "")})
+			# AL-63: record cooldown immediately so it persists in ai_state
+			cooldowns[al_partner] = state["current_turn"] + 10
+			state["new_ai_state"]["alliance_cooldowns"] = cooldowns
+
+	# Phase C: initiate new alliance if conditions are met (AL-59/AL-60)
+	# Only if no pending outgoing negotiation exists
+	var has_pending_outgoing: bool = false
+	for neg in state["negotiations"]:
+		var np_pa: int = neg.get("player_a", -1)
+		var np_pb: int = neg.get("player_b", -1)
+		if (np_pa == pid or np_pb == pid) and neg.get("last_modified_by", -1) == pid:
+			has_pending_outgoing = true
+			break
+	if not has_pending_outgoing and _evaluate_alliance_want(state, tactic):
+		var target_id: int = _choose_alliance_partner(state, tactic)
+		if target_id >= 0:
+			actions.append({"type": "negotiate", "partner_id": target_id})
 
 	return actions

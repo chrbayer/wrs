@@ -1003,16 +1003,16 @@
 
 | ID     | Requirement                                                                                                                                                      | Status          |
 |--------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
-| AL-59  | The AI evaluates each turn whether forming an alliance with another player is strategically useful. | ⏳ Phase A done |
-| AL-60  | The AI initiates a `negotiate` action with the most suitable partner when conditions are met. | ⏳ Phase A done |
+| AL-59  | The AI evaluates each turn whether forming an alliance with another player is strategically useful. True if: no active/terminating alliance, has known enemies, viable partner found. | ✅ Phase C |
+| AL-60  | The AI initiates a `negotiate` action with the most suitable partner when conditions are met. Partner scored by shared-enemy count (AI enemies ≠ candidate); ties broken by highest known strength. | ✅ Phase C |
 | AL-61  | The AI reacts to incoming negotiations (accept or reject) based on tactical benefit. Accepts if: tactic ≠ RUSH, no cooldown, partner not a known enemy, both-side payment = 0 (AI cannot handle logistics). Cancels otherwise. | ✅ Phase B |
-| AL-62  | The AI evaluates existing alliances each turn and terminates them if they become unfavourable. | ❌ Phase C |
-| AL-63  | After terminating an alliance, the AI observes a cooldown of 10 turns before re-negotiating with the same partner. Cooldown is stored in `ai_state["alliance_cooldowns"]`. | ❌ Phase C |
-| AL-64  | Only AI tactics FORTRESS, ECONOMY, and BALANCED are diplomatically active. RUSH never initiates or accepts alliances. | ⏳ Phase A done |
-| AL-65  | AI-proposed alliance terms always have payment 0 for both sides (no fleet logistics needed). | ⏳ Phase A done |
-| AL-66  | AI-initiated alliance termination uses a fixed notice period of 5 rounds. | ⏳ Phase A done |
-| AL-67  | `_get_known_enemies_filtered()` returns enemy player IDs derived from `known_systems`; systems with `owner_id < 0` (neutral/rebel) are excluded automatically. | ⏳ Phase A done |
-| AL-68  | `apply_ai_orders()` in `game_session.gd` processes the `diplomacy_actions` array returned by `AiController.execute_turn()` and calls the appropriate internal alliance functions. | ⏳ Phase A done |
+| AL-62  | The AI evaluates existing alliances each turn and terminates them if they become unfavourable: partner strength > own * 1.5, or partner is also allied with a known enemy of the AI. | ✅ Phase C |
+| AL-63  | After terminating an alliance, the AI observes a cooldown of 10 turns before re-negotiating with the same partner. Cooldown is stored in `ai_state["alliance_cooldowns"]`. | ✅ Phase C |
+| AL-64  | Only AI tactics FORTRESS, ECONOMY, and BALANCED are diplomatically active. RUSH never initiates or accepts alliances. | ✅ Phase A |
+| AL-65  | AI-proposed alliance terms always have payment 0 for both sides (no fleet logistics needed). | ✅ Phase A |
+| AL-66  | AI-initiated alliance termination uses a fixed notice period of 5 rounds. | ✅ Phase A |
+| AL-67  | `_get_known_enemies_filtered()` returns enemy player IDs derived from `known_systems`; systems with `owner_id < 0` (neutral/rebel) are excluded automatically. | ✅ Phase A |
+| AL-68  | `apply_ai_orders()` in `game_session.gd` processes the `diplomacy_actions` array returned by `AiController.execute_turn()` and calls the appropriate internal alliance functions. | ✅ Phase A |
 
 ---
 
