@@ -19,7 +19,7 @@ Ein Spieler kann einem anderen ein Bündnis anbieten. Beide verhandeln kooperati
 | **2** | Non-Aggression-Erzwingung: Flotten auf verbündete Sterne/Stationen werden blockiert (Client + Server), verbündete Flotten können nicht abgefangen werden, verbündete Schildlinien wirken nicht auf verbündete Flotten | ✅ Fertig |
 | **3** | Shared Vision: alle verbündeten Sterne/Stationen immer sichtbar mit vollen Sensordaten; verbündete Flotten als Blips sichtbar (ohne Sensorreichweitenbeschränkung); verbündetes Territorium löscht FoW-Overlay | ✅ Fertig |
 | **4** | Allianz-Kooperation: alle Radar-Blips des Verbündeten sichtbar (geteiltes Sensornetz), Garrison auf verbündeten Sternen (Flottenankunft landet statt zu kämpfen), verbündete Stationen bei Bündnisschluss aufgedeckt, verbündete Stationen tragen zur Batterieunterstützung bei | ✅ Fertig |
-| **5** | Flottengeschenke innerhalb eines aktiven Bündnisses (freiwillige Transfers zwischen Verbündeten außerhalb der Gründungszahlung); AI-Bündnislogik | ✅ Fertig (Flottengeschenke; KI-Logik verschoben) |
+| **5** | Flottengeschenke innerhalb eines aktiven Bündnisses (freiwillige Transfers zwischen Verbündeten außerhalb der Gründungszahlung); AI-Bündnislogik | ✅ Fertig |
 
 ---
 
@@ -53,7 +53,7 @@ Flotten, die als Zahlung bereits abgeflogen sind, werden normal zugestellt. Sie 
 Bei bis zu 4 Spielern machen Mehrfachbündnisse keinen Sinn. Jeder Spieler kann maximal 1 aktives Bündnis haben. Mehrere gleichzeitige *Verhandlungen* sind möglich (F-03), aber sobald eines abgeschlossen wird, sind alle anderen automatisch beendet.
 
 **F-10 — KI-Integration: eigene Phase, niedrige Prio** ✅
-KI-Bündnislogik (Auto-Antwort, taktische Bewertung) ist zusammen mit Allianz-Flottengeschenken als Phase 5 vorgesehen.
+KI-Bündnislogik (Auto-Antwort, taktische Bewertung) wurde in FUT-29 Phase A–D implementiert (AL-49, AL-50, AL-59–AL-68).
 
 **F-12 — UI-Einstiegspunkt: eigenes Diplomatie-Panel** ✅
 Neuer HUD-Button öffnet ein dediziertes Diplomatie-Panel. Chat-Integration nur begleitend (z.B. System-Nachricht im Chat bei Bündnisschluss), keine direkte Steuerung über den Chat.
@@ -215,4 +215,4 @@ Logistik-Subpanel (vor eigener Zustimmung):
 - [x] Phase 2 implementiert (Non-Aggression-Erzwingung)
 - [x] Phase 3 implementiert (Shared Vision)
 - [x] Phase 4 implementiert (Allianz-Kooperation)
-- [x] Phase 5 implementiert (Flottengeschenke; KI-Logik auf spätere Phase verschoben)
+- [x] Phase 5 implementiert (Flottengeschenke + KI-Logik AL-59–AL-68)

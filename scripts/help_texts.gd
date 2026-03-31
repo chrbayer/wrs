@@ -239,7 +239,7 @@ Sichtbar nur wenn mind. 2 menschliche Spieler aktiv sind.
 
 Allianzen:
 • Jeder Spieler kann höchstens 1 aktive Allianz haben
-• Nur zwischen menschlichen, nicht eliminierten Spielern möglich
+• Zwischen menschlichen und KI-Spielern möglich (nicht eliminierte Spieler)
 
 Verhandlung starten (Bereich "New Offer"):
 • Partner wählen, Kündigungsfrist (mind. 1 Runde) einstellen
@@ -272,7 +272,15 @@ Freiwillige Flottengeschenke:
 Allianz kündigen:
 • "Terminate Alliance" im Panel starten; Allianz wechselt in Status "Terminating"
 • Nach Ablauf der vereinbarten Kündigungsfrist wird die Allianz aufgelöst
-• Bereits unterwegs befindliche Zahlungsflotten verbleiben beim Empfänger""",
+• Bereits unterwegs befindliche Zahlungsflotten verbleiben beim Empfänger
+
+KI-Diplomatie:
+• Taktiken FORTRESS, ECONOMY und BALANCED verhandeln aktiv: sie akzeptieren Angebote ohne Zahlungsforderungen und initiieren selbst Bündnisse mit strategisch geeigneten Partnern
+• RUSH verhandelt nie und lehnt alle Angebote ab
+• KI-Bündnisangebote haben immer Zahlung 0 auf beiden Seiten; Kündigungsfrist fest 5 Runden
+• KI kündigt Bündnisse wenn der Partner zu dominant wird (>1,5× eigene Stärke) oder sich mit einem bekannten Feind verbündet
+• Nach Kündigung: 10 Runden Abkühlphase vor erneuter Verhandlung mit demselben Partner
+• Verbündete KI schickt automatisch Flottengeschenke wenn der Garrison des Verbündeten unter 8 Fighter fällt""",
 
 	"Webversion": """Das Spiel ist auch im Browser spielbar (wrs.criby.de). Speichern und Laden funktioniert im Browser — Spielstände werden im IndexedDB des Browsers abgelegt. Hinweis: Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
 }
@@ -514,7 +522,7 @@ Visible only when at least 2 human players are active.
 
 Alliances:
 - Each player can have at most 1 active alliance at a time
-- Only between human, non-eliminated players
+- Between human and AI players (non-eliminated)
 
 Start a negotiation (New Offer section):
 - Select a partner, set a notice period (minimum 1 turn)
@@ -547,7 +555,15 @@ Voluntary fleet gifts:
 Terminating an alliance:
 - Click "Terminate Alliance"; status changes to "Terminating"
 - After the agreed notice period the alliance is dissolved
-- Payment fleets already in transit remain with the recipient""",
+- Payment fleets already in transit remain with the recipient
+
+AI diplomacy:
+- Tactics FORTRESS, ECONOMY, and BALANCED negotiate actively: they accept zero-payment offers and initiate alliances with strategically suitable partners
+- RUSH never negotiates and rejects all offers
+- AI alliance offers always have payment 0 on both sides; notice period fixed at 5 turns
+- The AI terminates alliances if the partner becomes too dominant (>1.5× own strength) or allies with a known enemy
+- After termination: 10-turn cooldown before the same AI re-negotiates with the same partner
+- Allied AI automatically sends gift fleets when an ally's garrison drops below 8 fighters""",
 
 	"Web Version": """The game is also playable in the browser (wrs.criby.de). Saving and loading works in the browser -- game data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
 }

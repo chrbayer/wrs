@@ -2,7 +2,7 @@
 
 `scripts/ai_controller.gd` — vollständig statisch, kein Zustand zwischen Runden.
 
-Stand: v0.9.2 (2026-03-23)
+Stand: v0.9.3 (2026-03-31)
 
 ---
 
@@ -14,9 +14,13 @@ Stand: v0.9.2 (2026-03-23)
 AiController.execute_turn(player_id, tactic, p_systems, fleets,
                            p_system_memory, p_shield_lines,
                            p_shield_activations, p_stations,
-                           p_ai_state, p_combat_reports)
-  → { production_changes, fleet_orders, station_actions, ai_state }
+                           p_ai_state, p_combat_reports, p_current_turn,
+                           p_alliances, p_negotiations, p_players_info)
+  → { production_changes, fleet_orders, station_actions,
+      patrol_orders, intercept_orders, ai_state, diplomacy_actions }
 ```
+
+`p_alliances`, `p_negotiations`, `p_players_info` sind optional (default `[]`). Werden von `_execute_ai_turn()` (SP/Hotseat) und `_apply_ai_orders()` (MP) befüllt. `diplomacy_actions` enthält diplomatische Aktionen dieser Runde (siehe Abschnitt 8).
 
 ### Phasenentscheidung
 
@@ -33,7 +37,9 @@ execute_turn()
 
   Nach allen Taktiken (immer):
   ├─ _add_rebel_reconquest_orders()   höchste Priorität
-  └─ _add_station_orders()            identisch für alle
+  ├─ _add_station_orders()            identisch für alle
+  ├─ _add_gift_fleet_orders()         Flottengeschenke an Verbündete (D1)
+  └─ _compute_diplomacy_actions()     diplomacy_actions befüllen (AL-59–AL-68)
 ```
 
 ---
@@ -54,6 +60,9 @@ execute_turn()
 | `enemy_stations` | Array | Entdeckte feindliche Stationen |
 | `shield_lines` | Array | Aktive Schildlinien |
 | `shield_activations` | Array | Schildlinien in Aktivierung |
+| `alliances` | Array | Alle Bündnisse (roh, inkl. dissolved) |
+| `negotiations` | Array | Offene Bündnisverhandlungen (roh, mit `negotiation_id`) |
+| `players_info` | Array | `Player`-Objekte (indiziert nach player_id); für Eliminiert-Check |
 
 **FoW-Prinzip:** Keine Informationen über feindliche Flotten, keine Produktionsmodi fremder Systeme. `fighter_count` in `known_systems` kann `"?"` (unbekannt) oder `int` (bekannt) sein; alle KI-Entscheidungen prüfen mit `is int` vor Nutzung. Exakte Zahlen entstehen durch Patrol-Innenzone (EF-17a) oder nach Kampf.
 
@@ -87,6 +96,7 @@ execute_turn()
 | `cumulative_prod_damage` | Dict | Kumulierter Bomber-Produktionsschaden (Score +50%) | — |
 | `bomber_strike_target_id` | int | Ziel des laufenden Bomber-Strike (−1 = keiner) | bis Follow-up |
 | `bomber_strike_sent_turn` | int | Runde, in der der Strike gestartet wurde | bis Follow-up |
+| `alliance_cooldowns` | Dict | `{partner_id: erste_erlaubte_runde}` — Abkühlphase nach Kündigung | — |
 
 ---
 
@@ -522,6 +532,71 @@ Sobald alle neutralen Systeme vergeben sind, wechselt BALANCED in die Late-Phase
 | 6. System↔Station Schild | ≥2 Stationsbatterien + benachbartes eigenes System (L1) | Schildlinie aktivieren |
 | 7. Stationsverteidigung | Bedrohte eigene Station, nächstes System mit Überschuss (L2) | Verstärkungsflotte |
 | 8. Garrison-Verbrauch (L3) | Station baut Batterie + Feind in Reichweite | Garrison erhöht (Verbrauch antizipiert) |
+
+---
+
+## 8. Diplomatie-Logik (AL-59–AL-68)
+
+Implementiert in `_compute_diplomacy_actions()` und `_add_gift_fleet_orders()` am Ende von `execute_turn()`.
+
+### Berechtigte Taktiken
+
+| Taktik | Kann initiieren | Akzeptiert Angebote | Flottengeschenke |
+|--------|----------------|---------------------|-----------------|
+| RUSH | ✗ | ✗ | ✗ |
+| FORTRESS | ✓ | ✓ | ✓ |
+| ECONOMY | ✓ | ✓ | ✓ |
+| BALANCED | ✓ | ✓ | ✓ |
+
+### Phase B — Reaktiv: eingehende Verhandlungen
+
+`_evaluate_incoming_offer()` gibt `true` (approve) zurück wenn:
+- Taktik ≠ RUSH
+- Zahlung auf beiden Seiten = 0 (KI hat keine Logistik)
+- Partner nicht in `known_enemies` (kein bekanntes Feind-System des Partners sichtbar)
+- Kein Cooldown für diesen Partner aktiv
+- Nicht bereits mit diesem Partner verbündet
+
+Andernfalls: `cancel`.
+
+### Phase C — Aktiv: Bündnis initiieren / kündigen
+
+**Partner-Auswahl** (`_choose_alliance_partner()`):
+1. Kandidaten: nicht eliminiert, nicht selbst, keine aktive Allianz, kein Cooldown, nicht in `known_enemies`
+2. Score = Anzahl bekannter Feinde, die **nicht** der Kandidat sind (gemeinsame Feinde)
+3. Gleichstand → höchste bekannte Stärke des Kandidaten (Jäger + Bomber×1,5 aus `known_systems`)
+4. Kein Kandidat → kein Angebot
+
+**Bündnis initiieren** (`_evaluate_alliance_want()`): initiiert wenn kein aktives/kündigendes Bündnis, ≥1 bekannter Feind, ≥1 Kandidat vorhanden, kein laufendes eigenes Angebot.
+
+**Kündigung** (`_evaluate_terminate_alliance()`): kündigt wenn:
+- Partner-Stärke > eigene × 1,5 (Dominanz-Gefahr)
+- ODER Partner ist mit einem bekannten Feind verbündet (Interessenkonflikt)
+
+Nach Kündigung: `ai_state["alliance_cooldowns"][partner_id] = current_turn + 10`
+
+### Phase D — Kooperativ: Flottengeschenke
+
+`_add_gift_fleet_orders()` — einmal pro Runde, RUSH ausgeschlossen:
+
+| Konstante | Wert | Bedeutung |
+|-----------|------|-----------|
+| `GIFT_GARRISON_THRESHOLD` | 8 | Verbündetes System braucht Hilfe wenn Fighter < 8 |
+| `GIFT_SURPLUS_MIN` | 20 | Eigenes Quellsystem braucht mind. 20 Fighter |
+| `GIFT_AMOUNT` | 10 | Zu verschenkende Fighter |
+
+Wählt das verbündete System mit dem niedrigsten Garrison (< Schwelle), das noch nicht in `fleet_orders` angesteuert wird, und schickt `GIFT_AMOUNT` Fighter vom nächstgelegenen Überschuss-System. Loggt als `fleet_sent` mit `subtype="gift"`.
+
+### diplomacy_actions — Rückgabe-Format
+
+```gdscript
+[
+  {"type": "negotiate", "partner_id": int},          # Verhandlung initiieren
+  {"type": "approve",   "negotiation_id": String},   # Angebot annehmen
+  {"type": "cancel",    "negotiation_id": String},   # Angebot ablehnen
+  {"type": "terminate", "alliance_id": String},      # Bündnis kündigen
+]
+```
 
 ---
 
