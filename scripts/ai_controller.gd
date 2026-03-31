@@ -21,6 +21,11 @@ const BOMBER_STRIKE_MIN_BOMBERS: int = 15          # Min bombers to trigger stri
 const BOMBER_STRIKE_MIN_TARGET_BATTERIES: int = 3  # Min enemy batteries to be worth striking
 const BOMBER_STRIKE_FOLLOW_UP_DELAY: int = 8       # Turns after strike before fighter follow-up
 
+## AI tuning constants — gift fleets (Phase D / AL-50)
+const GIFT_GARRISON_THRESHOLD: int = 8   # Ally system garrison below this triggers a gift
+const GIFT_SURPLUS_MIN: int = 20         # AI source must have at least this many fighters
+const GIFT_AMOUNT: int = 10              # Fighters to send as a gift per turn
+
 ## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "patrol_orders": [...], "intercept_orders": [...], "ai_state": {...}, "diplomacy_actions": [...]}
 static func execute_turn(player_id: int, tactic: int,
 						 p_systems: Array, fleets: Array,
@@ -106,10 +111,13 @@ static func execute_turn(player_id: int, tactic: int,
 		result["station_actions"] = []
 	_add_station_orders(state, result)
 
+	# D1: gift fleets to struggling allies (AL-50 AI logic)
+	_add_gift_fleet_orders(state, result["fleet_orders"])
+
 	# Snapshot current memory for next turn's FoW delta, then return persistent state
 	state["new_ai_state"]["prev_system_memory"] = state["player_mem"].duplicate(true)
 	result["ai_state"] = state["new_ai_state"]
-	# AL-59–AL-68: diplomacy actions computed by _compute_diplomacy_actions (Phase B/C)
+	# AL-59–AL-68: diplomacy actions computed by _compute_diplomacy_actions (Phase B/C/D)
 	result["diplomacy_actions"] = _compute_diplomacy_actions(state, tactic)
 
 	return result
@@ -2894,3 +2902,65 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			actions.append({"type": "negotiate", "partner_id": target_id})
 
 	return actions
+
+
+## D1: Gift fleet orders — send fighters to allied systems with low garrison.
+## Only FORTRESS / ECONOMY / BALANCED tactics; at most one gift per turn.
+## Relies on AL-49 arrival logic: fleets sent to allied systems land as garrison.
+static func _add_gift_fleet_orders(state: Dictionary, fleet_orders: Array) -> void:
+	if not _can_use_diplomacy(state["tactic"]):
+		return
+	var pid: int = state["player_id"]
+	var ally_ids: Array = _get_ally_ids(pid, state["alliances"])
+	if ally_ids.is_empty():
+		return
+
+	# Find the ally system most in need of help
+	var best_target_id: int = -1
+	var best_target_pos: Vector2 = Vector2.ZERO
+	var best_garrison: int = GIFT_GARRISON_THRESHOLD  # Only help if strictly below threshold
+
+	for entry in state["known_systems"]:
+		var oid: int = entry.get("owner_id", -1)
+		if not (oid in ally_ids):
+			continue
+		var f = entry.get("fighter_count", "?")
+		if not (f is int):
+			continue
+		var fi: int = f as int
+		if fi >= best_garrison:
+			continue
+		# Skip if we already have an order targeting this system this turn
+		var tid: int = entry.get("system_id", -1)
+		var already_queued: bool = false
+		for order in fleet_orders:
+			if order.get("target_id", -1) == tid:
+				already_queued = true
+				break
+		if already_queued:
+			continue
+		best_garrison = fi
+		best_target_id = tid
+		best_target_pos = entry.get("position", Vector2.ZERO)
+
+	if best_target_id < 0:
+		return
+
+	# Find nearest owned source system with surplus fighters
+	var best_src_id: int = -1
+	var best_dist: float = INF
+	for sys in state["owned_systems"]:
+		if sys.fighter_count < GIFT_SURPLUS_MIN:
+			continue
+		var dist: float = sys.position.distance_to(best_target_pos)
+		if dist < best_dist:
+			best_dist = dist
+			best_src_id = sys.system_id
+
+	if best_src_id >= 0:
+		fleet_orders.append({
+			"source_id": best_src_id,
+			"target_id": best_target_id,
+			"fighters": GIFT_AMOUNT,
+			"bombers": 0,
+		})
