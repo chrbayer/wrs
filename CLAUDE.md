@@ -92,3 +92,4 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 - Commit-Stil: kurze imperative Zeile, dann Aufzählung der Änderungen (siehe `git log`)
 - Sprache der Commits: Englisch
 - Nach größeren Features: alle betroffenen Dokumente aktualisieren (Requirements, Balance, FUT-Bewertung)
+- Nach Änderungen an KI-Mechaniken oder Balance: Simulationslauf zur Verifikation anfordern, bevor committet wird

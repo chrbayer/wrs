@@ -99,9 +99,12 @@ static func execute_turn(player_id: int, tactic: int,
 			if state["all_systems"][src_id].owner_id == state["player_id"]:
 				result["fleet_orders"].append(order)
 
-	# I1: patrol orders — disabled for AI (FoW via system_memory makes scouting redundant;
-	# intercepts are also disabled, so patrol has no effective use for AI)
-	result["patrol_orders"] = []
+	# I1: frontier patrol orders — disabled for AI (FoW via system_memory makes
+	# early-warning redundant; intercepts also disabled, so patrol has no effective
+	# use for AI). Scouting patrols to unknown regions are the exception (FUT-31).
+	if not result.has("patrol_orders"):
+		result["patrol_orders"] = []
+	_add_scouting_orders(state, result["patrol_orders"])
 
 	# J1: intercept orders — disabled for AI (no evidence of effectiveness, wastes fighters)
 	result["intercept_orders"] = []
@@ -803,6 +806,15 @@ static func _has_fleet_targeting_from(state: Dictionary, source_id: int) -> bool
 	return false
 
 
+## Returns true if any active patrol fleet has its waypoint within radius of pos.
+## Used by _add_scouting_orders to avoid double-patrolling the same unknown region.
+static func _has_patrol_near(state: Dictionary, pos: Vector2, radius: float) -> bool:
+	for fleet in state["my_fleets"]:
+		if fleet.is_patrol and fleet.waypoint.distance_to(pos) <= radius:
+			return true
+	return false
+
+
 static func _weakest_enemy_player(state: Dictionary) -> int:
 	var enemy_strength: Dictionary = {}
 	for known in state["known_systems"]:
@@ -1256,9 +1268,11 @@ static func _add_opportunistic_attacks(state: Dictionary, fleet_orders: Array,
 			fleet_orders.append(order)
 
 
-## Send one scout fighter from a rear system toward the highest-priority unknown system.
-## F5: score unknowns by proximity to known enemy systems (strategic value over raw distance).
-static func _add_scouting_orders(state: Dictionary, fleet_orders: Array) -> void:
+## FUT-31: Send one non-cyclic scouting patrol from a rear system toward the
+## highest-priority unknown region. Waypoint = midpoint between source and target;
+## fighters return home after one round trip (cyclic=false, no fighter lost).
+## F5: score unknowns by proximity to known enemy systems.
+static func _add_scouting_orders(state: Dictionary, patrol_orders: Array) -> void:
 	var known_ids: Dictionary = {}
 	for k in state["known_systems"]:
 		known_ids[k["system_id"]] = true
@@ -1267,7 +1281,9 @@ static func _add_scouting_orders(state: Dictionary, fleet_orders: Array) -> void
 	var unknown: Array = []
 	for sys in state["all_systems"]:
 		if not known_ids.has(sys.system_id):
-			if not _has_fleet_targeting(state, sys.system_id):  # D4: don't send 2nd scout
+			# D4: skip if a fleet or patrol already covers this area
+			if not _has_fleet_targeting(state, sys.system_id) and \
+					not _has_patrol_near(state, sys.position, 80.0):
 				unknown.append(sys)
 	if unknown.is_empty():
 		return
@@ -1279,17 +1295,23 @@ static func _add_scouting_orders(state: Dictionary, fleet_orders: Array) -> void
 	for sys in state["owned_systems"]:
 		if _is_frontier(sys, state):
 			continue
-		if sys.fighter_count < 8:
+		if sys.fighter_count < 6:  # lower threshold: patrol returns fighters
 			continue
 		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		# Skip if this system already has a patrol originating from it
+		var has_patrol: bool = false
+		for fleet in state["my_fleets"]:
+			if fleet.is_patrol and fleet.source_system_id == sys.system_id:
+				has_patrol = true
+				break
+		if has_patrol:
 			continue
 		var best: StarSystem = null
 		var best_score: float = -INF
 		for u in unknown:
 			var d: float = sys.position.distance_to(u.position)
-			# Base score: inverse distance from scout source
 			var score: float = 1.0 / (d + 1.0)
-			# F5: bonus for proximity to known enemy territory
 			for epos in enemy_positions:
 				var ed: float = u.position.distance_to(epos)
 				score += 0.5 / (ed + 1.0)
@@ -1298,7 +1320,16 @@ static func _add_scouting_orders(state: Dictionary, fleet_orders: Array) -> void
 				best = u
 		if best == null:
 			continue
-		fleet_orders.append({"source_id": sys.system_id, "target_id": best.system_id, "fighters": 1, "bombers": 0})
+		# Waypoint: the unknown system itself — patrol corridor must reach it
+		# so sensor range covers the target and reveals fighter count.
+		var waypoint: Vector2 = best.position
+		patrol_orders.append({
+			"source_id": sys.system_id,
+			"waypoint": waypoint,
+			"fighters": 3,
+			"bombers": 0,
+			"cyclic": false,
+		})
 		return
 
 
@@ -1510,7 +1541,6 @@ static func _execute_rush(state: Dictionary) -> Dictionary:
 	if state.get("recently_attacked", {}).size() > 0:
 		_add_threat_response(state, fleet_orders, 2)
 	_add_interior_forwarding(state, fleet_orders, 2)
-	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
@@ -1735,7 +1765,6 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 				break
 
 	_add_interior_forwarding(state, fleet_orders, push_garrison)
-	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
@@ -1943,7 +1972,6 @@ static func _execute_economy(state: Dictionary) -> Dictionary:
 					var order: Dictionary = _build_fleet_order(sys, near["system_id"], 0.6, 0.0, 4)
 					if not order.is_empty():
 						fleet_orders.append(order)
-		_add_scouting_orders(state, fleet_orders)
 	else:
 		# Launch bomber strike if idle and bombers ready (parallel to normal fighter attacks)
 		if not econ_strike_pending and _total_bombers(state) >= BOMBER_STRIKE_MIN_BOMBERS:
@@ -2215,9 +2243,6 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	# Push surplus from interior to frontier
 	_add_interior_forwarding(state, fleet_orders, 5)
 
-	# K1: scouting reveals unexplored corridors for future safe expansion
-	_add_scouting_orders(state, fleet_orders)
-
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
@@ -2333,7 +2358,6 @@ static func _execute_balanced_late(state: Dictionary) -> Dictionary:
 					fleet_orders.append(order)
 
 	_add_interior_forwarding(state, fleet_orders, 6)
-	_add_scouting_orders(state, fleet_orders)
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
 
