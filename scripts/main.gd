@@ -3784,7 +3784,8 @@ func _on_send_all_confirmed() -> void:
 			_tgt_fighters = _sys.fighter_count
 			break
 	_game_logger.log_fleet_sent(current_turn, current_player, false,
-		_get_send_source_id(), _tgt_id, available_f, available_b, _tgt_owner, _tgt_fighters)
+		_get_send_source_id(), _tgt_id, available_f, available_b, _tgt_owner, _tgt_fighters,
+		"", Fleet.calculate_travel_time(distance, available_f, available_b))
 
 	# Multiplayer: send as a single order (server creates one fleet)
 	if _network_backend != null:
@@ -4114,7 +4115,7 @@ func _execute_ai_turn() -> void:
 				break
 		_game_logger.log_fleet_sent(current_turn, current_player, true,
 			source.system_id, target_id, fighters, bombers, _ai_tgt_owner, _ai_tgt_fighters,
-			order.get("subtype", ""))
+			order.get("subtype", ""), Fleet.calculate_travel_time(distance, fighters, bombers))
 
 	# Apply patrol orders (I1)
 	for patrol in decisions.get("patrol_orders", []):
@@ -4136,7 +4137,8 @@ func _execute_ai_turn() -> void:
 		src.remove_bombers(pb)
 		fleets_in_transit.append(fleet)
 		_game_logger.log_fleet_sent(current_turn, current_player, true,
-			src.system_id, -1, pf, pb, -1, 0, "patrol")
+			src.system_id, -1, pf, pb, -1, 0, "patrol",
+			Fleet.calculate_travel_time(dist, pf, pb))
 
 	# Apply intercept orders (J1)
 	for intercept in decisions.get("intercept_orders", []):
@@ -4154,7 +4156,8 @@ func _execute_ai_turn() -> void:
 		src.remove_fighters(fi)
 		fleets_in_transit.append(fleet)
 		_game_logger.log_fleet_sent(current_turn, current_player, true,
-			src.system_id, -1, fi, 0, -1, 0, "intercept")
+			src.system_id, -1, fi, 0, -1, 0, "intercept",
+			Fleet.calculate_travel_time(dist, fi, 0))
 
 	# AL-59–AL-68: Apply diplomacy actions (Phase B/C populates these)
 	for _dip_action in decisions.get("diplomacy_actions", []):
@@ -5144,7 +5147,10 @@ func _process_turn_end() -> void:
 				"production_damage": result["production_damage"] if is_last_stage else 0,
 				"battery_losses": result.get("battery_losses", 0) if is_last_stage else 0,
 				"conquest_occurred": result["conquest_occurred"] if is_last_stage else false,
-				"conquest_production_loss": conquest_production_loss if is_last_stage else 0
+				"conquest_production_loss": conquest_production_loss if is_last_stage else 0,
+				"eff_batteries": eff_batteries,
+				"combat_rounds": stage.get("combat_rounds", 0),
+				"production_rate": system.production_rate,
 			}
 
 			# FUT-31: combined_attackers — per-player losses for merged attacker groups
@@ -5528,6 +5534,10 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 				distance, fleet.fighter_count, fleet.bomber_count
 			)
 
+			# Snapshot before applying losses (FUT-33 logging)
+			var f_before := fleet.fighter_count
+			var b_before := fleet.bomber_count
+
 			# Apply blockade: blocked ships are lost
 			if effect["fighter_blocked"]:
 				fleet.fighter_count = 0
@@ -5538,6 +5548,16 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 				fleet.bomber_count = 0
 			else:
 				fleet.bomber_count = max(0, fleet.bomber_count - effect["bomber_losses"])
+
+			# FUT-33: log shield crossing
+			_game_logger.log_shield_crossing(
+				current_turn, fleet.owner_id,
+				line["system_a"], line["system_b"], line["owner_id"],
+				bat_a, bat_b, effect,
+				f_before, b_before,
+				fleet.fighter_count, fleet.bomber_count,
+				fleet.is_intercept
+			)
 
 			# Fleet destroyed - will be dropped when checking total ships
 			if fleet.fighter_count <= 0 and fleet.bomber_count <= 0:
@@ -6061,6 +6081,15 @@ func _check_shield_breaks() -> void:
 		   bat_a >= ShipTypes.SHIELD_MIN_BATTERIES and \
 		   bat_b >= ShipTypes.SHIELD_MIN_BATTERIES:
 			remaining_lines.append(line)
+		else:
+			# FUT-33: log why the line broke
+			var reason: String
+			if owner_a != line["owner_id"] or owner_b != line["owner_id"]:
+				reason = "ownership_changed"
+			else:
+				reason = "battery_loss"
+			_game_logger.log_shield_break(current_turn, line["owner_id"],
+				line["system_a"], line["system_b"], reason)
 	shield_lines = remaining_lines
 
 	# Check activations

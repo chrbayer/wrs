@@ -1446,7 +1446,8 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 			_mp_tgt_fighters = _mp_sys.fighter_count
 			break
 	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
-		source.system_id, target_id, fighters, bombers, _mp_tgt_owner, _mp_tgt_fighters)
+		source.system_id, target_id, fighters, bombers, _mp_tgt_owner, _mp_tgt_fighters,
+		"", Fleet.calculate_travel_time(distance, fighters, bombers))
 
 
 func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
@@ -1579,7 +1580,7 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 				break
 		game._game_logger.log_fleet_sent(current_turn, player_id, true,
 			source.system_id, target_id, fighters, bombers, _s_tgt_owner, _s_tgt_fighters,
-			order.get("subtype", ""))
+			order.get("subtype", ""), Fleet.calculate_travel_time(distance, fighters, bombers))
 
 	# Patrol orders (I1)
 	for order in decisions.get("patrol_orders", []):
@@ -1601,7 +1602,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		source.remove_bombers(pb)
 		game.fleets_in_transit.append(fleet)
 		game._game_logger.log_fleet_sent(current_turn, player_id, true,
-			source.system_id, -1, pf, pb, -1, 0, "patrol")
+			source.system_id, -1, pf, pb, -1, 0, "patrol",
+			Fleet.calculate_travel_time(dist, pf, pb))
 
 	# Intercept orders (J1)
 	for order in decisions.get("intercept_orders", []):
@@ -1619,7 +1621,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		source.remove_fighters(fi)
 		game.fleets_in_transit.append(fleet)
 		game._game_logger.log_fleet_sent(current_turn, player_id, true,
-			source.system_id, -1, fi, 0, -1, 0, "intercept")
+			source.system_id, -1, fi, 0, -1, 0, "intercept",
+			Fleet.calculate_travel_time(dist, fi, 0))
 
 	# AL-59–AL-68: diplomacy_actions require instance methods; returned to caller
 	return {"new_ai_state": new_ai_state, "diplomacy_actions": decisions.get("diplomacy_actions", [])}

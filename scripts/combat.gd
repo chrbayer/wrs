@@ -19,6 +19,7 @@ class CombatResult:
 	var battery_kills: int  # Ships destroyed by batteries
 	var production_damage: int  # Production rate reduction from bomber attack
 	var conquest_occurred: bool  # Whether ownership changed
+	var combat_rounds: int  # Number of combat rounds fought (0 for battery-only)
 
 	func _init(winner: int, rem_fighters: int, rem_bombers: int,
 			   att_f_losses: int, att_b_losses: int,
@@ -33,6 +34,7 @@ class CombatResult:
 		battery_kills = 0
 		production_damage = 0
 		conquest_occurred = false
+		combat_rounds = 0
 
 	func get_attacker_total_losses() -> int:
 		return attacker_fighter_losses + attacker_bomber_losses
@@ -176,6 +178,7 @@ static func resolve_combat(att_fighters: int, att_bombers: int, attacker_id: int
 		initial_def_b - defenders_b
 	)
 	result.battery_kills = battery_kills
+	result.combat_rounds = round_count
 
 	return result
 
@@ -407,6 +410,7 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 					"stage_winner": system_owner,
 					"remaining_fighters": result["remaining_fighters"],
 					"remaining_bombers": result["remaining_bombers"],
+					"combat_rounds": 0,
 				})
 		waves = surviving_waves
 
@@ -476,6 +480,7 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 				"stage_winner": attacker_id,
 				"remaining_fighters": att_fighters,
 				"remaining_bombers": att_bombers,
+				"combat_rounds": 0,
 			})
 		else:
 			# Combat!
@@ -535,6 +540,7 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 				"stage_winner": combat_result.winner_id,
 				"remaining_fighters": combat_result.remaining_fighters,
 				"remaining_bombers": combat_result.remaining_bombers,
+				"combat_rounds": combat_result.combat_rounds,
 			})
 
 	# Calculate production damage from bomber attack (FUT-12)
