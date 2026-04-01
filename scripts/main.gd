@@ -4913,12 +4913,36 @@ func _process_turn_end() -> void:
 					continue
 				if not _mp_blip_memory.has(p.id):
 					_mp_blip_memory[p.id] = {}
-				# FoW-On: mirror SP/Hotseat logic — 1-step flights always get a blip
-				# (they're never visible in transit); multi-step only if previously
-				# detected (existing entry). Never reveal undetected multi-step fleets.
+				# FoW-On: only write arrival blip if fleet was previously detected OR
+				# (1-step flights only) blip_pos is within sensor range of p's sensors.
+				# Multi-step fleets never detected: skip entirely.
+				# 1-step flights depart and arrive in the same turn, so they never appear
+				# in update_blip_memory_for_player — sensor-check the midpoint instead.
 				var _already_detected: bool = _mp_blip_memory[p.id].has(key)
-				if total > 1 and not _already_detected:
-					continue
+				if not _already_detected:
+					if total > 1:
+						continue  # multi-step, never detected — don't reveal
+					# 1-step: check sensor range at blip_pos
+					var _in_range := false
+					for _asrc in systems:
+						if _asrc.owner_id != p.id:
+							continue
+						var _ar := minf(ShipTypes.SENSOR_BASE_STAR + ShipTypes.SENSOR_PER_SHIP_STAR * sig,
+										ShipTypes.SENSOR_MAX_RADIUS)
+						if _asrc.position.distance_to(blip_pos) <= _ar:
+							_in_range = true
+							break
+					if not _in_range:
+						for _ast in stations:
+							if _ast["owner_id"] != p.id or not _ast["operative"]:
+								continue
+							var _ar := minf(ShipTypes.SENSOR_BASE_STATION + ShipTypes.SENSOR_PER_SHIP_STATION * sig,
+											ShipTypes.SENSOR_MAX_RADIUS)
+							if (_ast["position"] as Vector2).distance_to(blip_pos) <= _ar:
+								_in_range = true
+								break
+					if not _in_range:
+						continue
 				_mp_blip_memory[p.id][key] = {
 					"pos": blip_pos, "turn": current_turn,
 					"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
@@ -8580,7 +8604,10 @@ func _populate_chat_recipients() -> void:
 		if i == local_pid or players[i].is_ai:
 			continue
 		var label := players[i].player_name
-		if players[i].is_eliminated or _is_player_eliminated(i):
+		var _chat_elim: bool = players[i].is_eliminated
+		if _network_backend == null:
+			_chat_elim = _chat_elim or _is_player_eliminated(i)
+		if _chat_elim:
 			label += " [%s]" % _t("chat_eliminated")
 		var btn := _make_recipient_btn(label, i)
 		chat_recipient_buttons.add_child(btn)
