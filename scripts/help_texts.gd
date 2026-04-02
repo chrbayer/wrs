@@ -95,7 +95,7 @@ Blips (rote/graue Punkte auf der Karte):
 • Grauer Blip = Detektionspunkt aus der Vorrunde (für Richtungsbestimmung)
 • Zwei Blips -> Geschwindigkeit und Kurs der Flotte ablesbar -> Abfang möglich
 • Blips verschwinden nach 2 Runden ohne erneute Detektion
-• Kleine Flotten (< Schwellenwert) erzeugen keinen Blip (zu schwaches Signal)
+• Kleine Flotten haben einen kleineren Detektionsradius — sie können unentdeckt durch Lücken zwischen Sensoren fliegen
 • Auch Patrouillenflotten erzeugen Blips, wenn sie feindlichen Sensorbereich durchqueren""",
 
 	"Patrouillen": """Über den "Patrol"-Button (im Produktionspanel eines eigenen Systems) kannst du eine Patrouille entsenden.
@@ -111,7 +111,7 @@ Blips (rote/graue Punkte auf der Karte):
 
 Zwei-Zonen-Sensor:
 • Äußere Zone (voller Sensorradius): Systeme und Flotten werden sichtbar, Schiffszahlen als "?" angezeigt
-• Innere Zone (ca. 60% des Radius, heller Kreis in der Vorschau): exakte Fighter-, Bomber- und Batteriezahlen werden aufgedeckt — wie ein eigenes Scan-System""",
+• Innere Zone (ca. 40% des Radius, heller Kreis in der Vorschau): exakte Fighter-, Bomber- und Batteriezahlen werden aufgedeckt — wie ein eigenes Scan-System""",
 
 	"Abfangflotten": """Wenn ein Blip eine feindliche Flotte anzeigt, kannst du eine Abfangflotte entsenden.
 
@@ -179,7 +179,7 @@ Je höher die Dominanz, desto gefährlicher die Rebellion:
 • Ein Teil der Garnisons-Fighter läuft zu den Rebellen über (bis zu 50 %, proportional zur Dominanz). Bomber bleiben loyal.
 • Rebellen haben keinen Heimvorteil des Verteidigers — sie sind die Einheimischen.
 • Rebellensysteme produzieren jede Runde Fighter (anders als normale neutrale Systeme).
-• Die Produktionsrate sinkt um 2 pro Runde (Untergrenze: 1) — handle schnell!
+• Die Produktionsrate sinkt um 1 pro Runde (Untergrenze: 1) — handle schnell!
 • Rückeroberung kostet -2 Produktionspunkte (normal -1, plus -1 Kriegsschaden).
 • Batterien schützen vor Rebellion (voll ausgebaute Systeme sind immun).""",
 
@@ -401,7 +401,7 @@ Blips (red/grey dots on the map):
 - Grey blip = detection point from the previous turn (for direction tracking)
 - Two blips -> speed and heading of the fleet readable -> interception possible
 - Blips disappear after 2 turns without a fresh detection
-- Small fleets (below threshold) produce no blip (signal too weak)
+- Small fleets have a smaller detection radius -- they can slip through gaps between sensors undetected
 - Patrol fleets also produce blips if they enter enemy sensor range""",
 
 	"Patrols": """Use the "Patrol" button (in a system's production panel) to send out a patrol fleet.
@@ -417,7 +417,7 @@ Blips (red/grey dots on the map):
 
 Two-zone sensor:
 - Outer zone (full sensor radius): systems and fleets become visible, ship counts shown as "?"
-- Inner zone (~60% of radius, brighter circle in the dispatch preview): exact fighter, bomber, and battery counts are revealed -- equivalent to your own system's scan""",
+- Inner zone (~40% of radius, brighter circle in the dispatch preview): exact fighter, bomber, and battery counts are revealed -- equivalent to your own system's scan""",
 
 	"Intercept Fleets": """When a blip reveals an enemy fleet, you can dispatch an intercept fleet.
 
@@ -485,7 +485,7 @@ The higher the dominance, the more dangerous the rebellion:
 - Some garrison fighters defect to the rebels (up to 50%, proportional to dominance). Bombers remain loyal.
 - Rebels have no defender bonus -- they are the locals.
 - Rebel systems produce fighters every turn (unlike normal neutral systems).
-- Their production rate drops by 2 per turn (floor: 1) -- act fast!
+- Their production rate drops by 1 per turn (floor: 1) -- act fast!
 - Reconquering costs -2 production (normal -1, plus -1 war damage).
 - Batteries protect against rebellion (fully upgraded systems are immune).""",
 
