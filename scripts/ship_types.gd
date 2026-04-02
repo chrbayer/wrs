@@ -44,6 +44,18 @@ const CONQUEST_PRODUCTION_LOSS: int = 1
 # Fleet size limit — fleets exceeding this are split into waves for combat
 const MAX_FLEET_SIZE: int = 40
 
+# Raider faction (FUT-34)
+const RAIDER_OWNER_ID: int = -2              # Distinguishes raiders from neutral (-1)
+const RAIDER_FIRST_ATTACK_TURN: int = 50     # Earliest possible raid
+const RAIDER_INTERVAL_BASE: int = 20         # Turns between raids (base, before variance)
+const RAIDER_INTERVAL_MIN: int = 6           # Hard minimum interval
+const RAIDER_INTERVAL_SCALE: float = 0.04    # Interval shrinks by this per turn beyond T50
+const RAIDER_INTERVAL_VARIANCE: float = 0.35 # ±35% random jitter on interval
+const RAIDER_MIN_FIGHTERS: int = 10          # Minimum fighter count per raid
+const RAIDER_UNIVERSE_FRACTION: float = 0.025 # Raid size = 2.5% of total universe fighters
+const RAIDER_HOLD_TURNS: int = 5             # Turns raiders hold a system before abandoning
+const RAIDER_SPAWN_DISTANCE: float = 200.0   # Spawn offset from target system (world units)
+
 # Rebellion mechanic
 const REBELLION_DOMINANCE_FACTOR: float = 1.3
 const REBELLION_DOMINANCE_WEIGHT_SYSTEMS: float = 4.0
@@ -97,6 +109,20 @@ const SENSOR_SIZE_RATIO_PATROL:  float = 0.45
 const PATROL_DETAIL_RATIO:       float = 0.4  # Inner zone: patrol provides exact recon within this fraction of sensor radius
 const FLEET_BLIP_RADIUS:         float = 5.0
 const INTERCEPT_RADIUS:          float = 25.0
+
+# Entity ID namespacing
+const STATION_ID_OFFSET: int = 1000  # Station entity IDs = station["id"] + STATION_ID_OFFSET
+
+# Server / slow-mode defaults (used by server_main.gd and game_session.gd)
+const SLOW_TURN_HOUR_DEFAULT: int = 23          # UTC hour for daily turn resolution (0–23)
+const SLOW_AI_TAKEOVER_HOURS_DEFAULT: int = 48  # Inactivity hours before AI permanently takes over
+const SLOW_MIN_DEADLINE_LEAD_SEC: float = 3600.0 # Minimum lead time before deadline (1 h)
+const ABANDON_TIMEOUT_SEC_DEFAULT: float = 300.0  # Session keep-alive after all players disconnect
+const LOBBY_TIMEOUT_PUBLIC_SEC: float = 1800.0    # Max lobby age for public games (30 min)
+const LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = 604800.0  # Max lobby age for slow-mode public games (7 days)
+
+# UI layout
+const CHAT_PANEL_WIDTH: float = 330.0  # Width of the collapsible chat/diplomacy side panel
 
 # Save / Load system
 const SAVE_VERSION: int = 2          # Increment when save format changes incompatibly

@@ -24,6 +24,7 @@ const PLAYER_COLORS = [
 
 const NEUTRAL_COLOR = Color(0.5, 0.5, 0.5)  # Gray for neutral systems
 const REBEL_COLOR = Color(1.0, 0.5, 0.1)   # Orange for rebel systems
+const RAIDER_COLOR = Color(0.8, 0.2, 0.8)  # Purple for raiders (FUT-34)
 
 
 const TACTIC_NAMES = {
@@ -67,6 +68,8 @@ static func get_rebel_color() -> Color:
 
 
 static func get_player_color(player_id: int) -> Color:
+	if player_id == ShipTypes.RAIDER_OWNER_ID:
+		return RAIDER_COLOR
 	if player_id >= 0 and player_id < PLAYER_COLORS.size():
 		return PLAYER_COLORS[player_id]
 	return NEUTRAL_COLOR

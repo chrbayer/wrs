@@ -150,6 +150,29 @@ Sichtbarkeit — Stationen sind standardmäßig unsichtbar, erkennbar durch:
 • Waffensignatur: jedes garnisionierte Schiff + 10 px; im Bau ab Fortschritt 1: 30 px Bausignatur
 • Eigene Stationen zeigen im Info-Panel ihren aktuellen Signaturradius""",
 
+	"Raider": """Ab Runde 50 greifen unabhängige Raider-Flotten (lila) das Universum an. Sie sind keine Spielerfraktion — Diplomatie oder Bündnisse sind nicht möglich.
+
+Stärke und Häufigkeit:
+• Stärke: 2,5 % aller Fighter im Universum (Garrison + Transit aller Spieler), mindestens 10 Fighter
+• Erster Angriff: Runde 50. Danach alle ~20 Runden, mit ±35 % Zufallsvarianz
+• Das Intervall verkürzt sich im Spielverlauf (Minimum: 6 Runden)
+
+Ablauf eines Angriffs:
+• Zufälliges Sternsystem wird ausgewählt (jedes System außer anderen Raider-Systemen kann Ziel sein)
+• Raider-Flotte spawnt 200 Einheiten außerhalb der Karte und fliegt auf das Zielsystem zu
+• Ankündigungsmeldung: alle nicht eliminierten Spieler erhalten sofort "Raiders incoming!" mit Zielname und Stärke — unabhängig von Sensorreichweite
+• FoW: Die Raider-Flotte auf der Karte ist nur sichtbar, wenn das Zielsystem in deiner Sensorreichweite liegt
+
+Kampf und Occupation:
+• Raider kämpfen wie ein normaler Angreifer (kein Verteidigerbonus für Raider)
+• Defender-Bonus (1,5×) gilt für den Systemverteidiger normal
+• Flotten über 40 Schiffe kämpfen in Wellen
+• Wenn Raider gewinnen: System wird 5 Runden gehalten (lila), dann aufgegeben und neutral
+• Raider produzieren nichts in gehaltenen Systemen
+• Wenn Raider verlieren oder abandonen: System fällt an den vorherigen Besitzer zurück (neutral wenn niemand sonst)
+
+Kampfbericht: Spieler im Sensorbereich des Zielsystems erhalten den vollständigen Kampfbericht. Alle anderen erhalten nur die Ankündigungsmeldung.""",
+
 	"Rebellion": """Wenn ein Spieler zu dominant wird (Systeme, Produktion, Kampfstärke), können neutrale Rebellen in seinen Systemen aufstehen.
 
 Je höher die Dominanz, desto gefährlicher die Rebellion:
@@ -432,6 +455,29 @@ Visibility -- stations are invisible by default, detected via:
 - Fleet scan: fleets larger than 5 ships -- range = (size - 5) x 3 px
 - Weapon signature: each garrisoned ship +10 px; under construction from progress 1: 30 px build signature
 - Your own stations show their current signature range in the info panel""",
+
+	"Raiders": """From turn 50 onward, independent raider fleets (purple) strike across the universe. They are not a player faction -- diplomacy and alliances are impossible.
+
+Strength and frequency:
+- Strength: 2.5% of all fighters in the universe (garrison + in-transit from all players), minimum 10 fighters
+- First attack: turn 50. Roughly every 20 turns thereafter, with ±35% random variance
+- The interval shortens as the game progresses (minimum: 6 turns)
+
+How a raid works:
+- A random star system is chosen as the target (any system except other raider-held systems)
+- The raider fleet spawns 200 units off the map edge and flies toward the target
+- Announcement: all non-eliminated players immediately receive a "Raiders incoming!" message with the target name and fighter count -- regardless of sensor range
+- FoW: the raider fleet is only visible on the map if the target system is within your sensor range
+
+Combat and occupation:
+- Raiders fight as a standard attacker (no defender bonus for the raiders themselves)
+- The defender's bonus (1.5×) applies normally for the system owner
+- Fleets over 40 ships fight in waves
+- If the raiders win: the system is held for 5 turns (shown in purple), then abandoned and reverted to neutral
+- Raiders produce nothing in held systems
+- If the raiders lose or abandon: the system reverts to neutral
+
+Combat report: players whose sensor range covers the target system receive the full combat report. All other players receive only the initial announcement.""",
 
 	"Rebellion": """When a player becomes too dominant (systems, production, combat strength), neutral rebels may rise in their systems.
 

@@ -30,6 +30,12 @@ var cyclic:    bool = true
 var is_intercept:    bool = false
 var intercept_point: Vector2 = Vector2.ZERO
 
+## Raider fleet field (FUT-34)
+## spawn_position: world-space origin for fleets that have no source system
+## (owner_id == ShipTypes.RAIDER_OWNER_ID, source_system_id == -1).
+## Used for blip/segment calculations that need a source position.
+var spawn_position: Vector2 = Vector2.ZERO
+
 ## Legacy constant for backwards compatibility
 const TRAVEL_SPEED: float = 150.0
 
@@ -121,6 +127,9 @@ func to_dict() -> Dictionary:
 		d["is_intercept"] = true
 		d["intercept_point_x"] = intercept_point.x
 		d["intercept_point_y"] = intercept_point.y
+	if spawn_position != Vector2.ZERO:
+		d["spawn_pos_x"] = spawn_position.x
+		d["spawn_pos_y"] = spawn_position.y
 	return d
 
 
@@ -137,4 +146,6 @@ static func from_dict(d: Dictionary) -> Fleet:
 	if d.get("is_intercept", false):
 		f.is_intercept = true
 		f.intercept_point = Vector2(d.get("intercept_point_x", 0.0), d.get("intercept_point_y", 0.0))
+	if d.has("spawn_pos_x"):
+		f.spawn_position = Vector2(d["spawn_pos_x"], d["spawn_pos_y"])
 	return f

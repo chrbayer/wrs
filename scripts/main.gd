@@ -226,6 +226,10 @@ var alliances: Array = []             # Array of alliance dicts (shared game sta
 var alliance_negotiations: Array = [] # Array of negotiation dicts (hotseat or server snapshot)
 var _next_neg_seq: int = 0            # Hotseat only: negotiation ID counter
 var _next_alliance_seq: int = 0       # Hotseat only: alliance ID counter
+
+# Raider state (FUT-34)
+var _next_raid_turn: int = ShipTypes.RAIDER_FIRST_ATTACK_TURN
+var _raider_held_systems: Dictionary = {}  # system_id (str key) -> turns_held (int)
 var _diplomacy_panel_open: bool = false
 var _diplomacy_notify: bool = false    # Highlight D-button on new events
 var _unseen_neg_ids: Dictionary = {}   # neg_id/alliance_id -> true (unread)
@@ -287,7 +291,6 @@ var gift_fleet_mode: bool = false            # Phase 5: waiting for allied targe
 var shield_line_memory: Dictionary = {} # player_id -> Array of {system_a, system_b, owner_id}
 
 # Space stations (FUT-20)
-const STATION_ID_OFFSET: int = 1000
 const STATION_CLICK_RADIUS: float = 20.0
 const STATION_DIAMOND_SIZE: float = 12.0
 var stations: Array = []               # Array of station Dictionaries
@@ -445,7 +448,7 @@ func _draw() -> void:
 					var perp = Vector2(-dir.y, dir.x)
 					# Shorten at target
 					var tr: float = STATION_DIAMOND_SIZE + 5
-					if tgt_id < STATION_ID_OFFSET and tgt_id < systems.size():
+					if tgt_id < ShipTypes.STATION_ID_OFFSET and tgt_id < systems.size():
 						tr = systems[tgt_id]._get_radius() + 10
 					var aend = tgt_pos - dir * tr
 					draw_line(src_pos, aend, preview_color, FLEET_ARROW_WIDTH)
@@ -977,6 +980,8 @@ func _start_game(player_configs: Array = []) -> void:
 	alliance_negotiations.clear()
 	_next_neg_seq = 0
 	_next_alliance_seq = 0
+	_next_raid_turn = ShipTypes.RAIDER_FIRST_ATTACK_TURN
+	_raider_held_systems = {}
 	gift_fleet_mode = false
 
 	# Clear stations
@@ -1159,6 +1164,8 @@ func _update_fog_of_war() -> void:
 							trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 					else:
 						trail_src = _get_entity_world_pos(fleet.source_system_id)
+						if trail_src == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+							trail_src = fleet.spawn_position
 						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
 					_fleet_blip_memory["dim_" + key] = {
@@ -1336,6 +1343,8 @@ func _update_fog_of_war() -> void:
 						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 				else:
 					trail_src = _get_entity_world_pos(fleet.source_system_id)
+					if trail_src == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+						trail_src = fleet.spawn_position
 					trail_tgt = _get_entity_world_pos(fleet.target_system_id)
 				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
 				_fleet_blip_memory["dim_" + _fleet_key(fleet)] = {
@@ -1608,6 +1617,8 @@ func update_blip_memory_for_player(player_id: int) -> void:
 					trail_tgt_b = _get_entity_world_pos(fleet.target_system_id)
 			else:
 				trail_src_b = _get_entity_world_pos(fleet.source_system_id)
+				if trail_src_b == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+					trail_src_b = fleet.spawn_position
 				trail_tgt_b = _get_entity_world_pos(fleet.target_system_id)
 			var p_prev_b := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt_a), 0.0, 1.0)
 			_mp_blip_memory[player_id]["dim_" + key] = {
@@ -2158,7 +2169,9 @@ func _show_system_info(system: StarSystem) -> void:
 		_show_owned_system_info(system)
 	else:
 		var select_info: String
-		if system.owner_id < 0:
+		if system.owner_id == ShipTypes.RAIDER_OWNER_ID:
+			select_info = _t("sys_owned") % [system.system_name, "Raiders", system.production_rate]
+		elif system.owner_id < 0:
 			if system.is_rebel:
 				var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
 				select_info = _t("sys_rebel") % [system.system_name, eff_rate, ShipTypes.REBELLION_PRODUCTION_DECAY]
@@ -3424,11 +3437,16 @@ func _on_system_hover_started(system: StarSystem) -> void:
 		# Show remembered (outdated) info
 		var owner_name = "Unknown"
 		if memory.has("owner_id"):
-			if memory["owner_id"] < 0:
+			var mem_oid: int = int(memory["owner_id"])
+			if mem_oid == ShipTypes.RAIDER_OWNER_ID:
+				owner_name = "Raiders"
+			elif mem_oid < 0:
 				owner_name = "Neutral"
 			else:
-				owner_name = players[int(memory["owner_id"])].player_name
+				owner_name = players[mem_oid].player_name
 		info_text = "%s - %s (last seen)" % [system.system_name, owner_name]
+	elif system.owner_id == ShipTypes.RAIDER_OWNER_ID:
+		info_text = _t("sys_owned") % [system.system_name, "Raiders", system.production_rate]
 	elif system.owner_id < 0:
 		if system.is_rebel:
 			var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
@@ -4190,7 +4208,26 @@ func _show_combat_report() -> void:
 	# Build structured report text
 	var report_text = ""
 
-	if report_data.get("is_no_contact", false):
+	if report_data.get("is_raid_news", false):
+		# FUT-34: lightweight global raid notification — no combat detail
+		report_text = "Raiders incoming!\n\n"
+		report_text += "%d fighters heading for %s (%s)" % [
+			report_data["fighters"],
+			report_data["system_name"],
+			report_data["target_owner_name"],
+		]
+		report_label.text = report_text
+		# Clear any previously selected system; do not highlight target (fleet not arrived yet)
+		if combat_report_system:
+			combat_report_system.set_selected(false)
+			combat_report_system = null
+		combat_report_position = Vector2.ZERO
+		_position_combat_report_panel()
+		combat_report_screen.visible = true
+		end_turn_button.disabled = true
+		return
+
+	elif report_data.get("is_no_contact", false):
 		report_text += _t("cr_intercept_lost") + "\n"
 		report_text += "%s  •  %s\n\n" % [
 			report_data["attacker_name"],
@@ -4811,6 +4848,9 @@ func _process_turn_end() -> void:
 	# 2. Rebellions (after production, before fleet arrival)
 	_process_rebellions()
 
+	# 2b. Raiders (FUT-34): spawn raids and handle held system abandonment
+	_process_raiders()
+
 	# 2a. Fleet scan (discover stations while in transit)
 	_perform_fleet_scan()
 
@@ -4858,7 +4898,7 @@ func _process_turn_end() -> void:
 			var target_id = fleet.target_system_id
 			if _is_station_id(target_id):
 				# Fleet targeting a station
-				var station_id = target_id - STATION_ID_OFFSET
+				var station_id = target_id - ShipTypes.STATION_ID_OFFSET
 				var station_idx = _find_station_by_id(station_id)
 				if station_idx < 0:
 					# Station destroyed — generate loss report for fleet owner
@@ -4888,6 +4928,9 @@ func _process_turn_end() -> void:
 		if fleet.arrival_turn != current_turn + 1:
 			continue
 		var src_pos := _get_entity_world_pos(fleet.source_system_id)
+		# Raider fleets have no source system — use spawn_position as source
+		if src_pos == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+			src_pos = fleet.spawn_position
 		var tgt_pos := _get_entity_world_pos(fleet.target_system_id)
 		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
 			continue
@@ -5244,8 +5287,17 @@ func _process_turn_end() -> void:
 			if stage["defender_id"] >= 0 and stage["defender_id"] not in cumulative_involved:
 				cumulative_involved.append(stage["defender_id"])
 
-			# All players involved so far receive the report (information continuity)
-			for player_id in cumulative_involved:
+			# All players involved so far receive the report (information continuity).
+			# FUT-34: for raider attacks, also include any other player whose scan range
+			# covers the target system (they can observe the battle via FoW).
+			var _report_recipients: Array[int] = cumulative_involved.duplicate()
+			if _stage_atk_id == ShipTypes.RAIDER_OWNER_ID:
+				for _p in players:
+					if _p.id in _report_recipients or _is_player_eliminated(_p.id):
+						continue
+					if _player_can_see_system(_p.id, system):
+						_report_recipients.append(_p.id)
+			for player_id in _report_recipients:
 				if not pending_combat_reports.has(player_id):
 					pending_combat_reports[player_id] = []
 				pending_combat_reports[player_id].append(report_data)
@@ -5310,7 +5362,7 @@ func _process_shield_activations() -> void:
 ## Set shield activation progress on a system or station endpoint
 func _set_shield_activate_progress(entity_id: int, progress: int) -> void:
 	if _is_station_id(entity_id):
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			stations[idx]["shield_activate_progress"] = progress
 	else:
@@ -5321,7 +5373,7 @@ func _set_shield_activate_progress(entity_id: int, progress: int) -> void:
 ## Reset a shield activation endpoint (system -> FIGHTERS mode, station -> clear flag)
 func _reset_shield_activate_endpoint(entity_id: int) -> void:
 	if _is_station_id(entity_id):
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			stations[idx]["shield_activating"] = false
 			stations[idx]["shield_activate_progress"] = 0
@@ -5502,6 +5554,10 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 		# Intercept: source system -> free-space intercept point
 		source_pos = _get_entity_world_pos(fleet.source_system_id)
 		target_pos = fleet.intercept_point
+	elif fleet.spawn_position != Vector2.ZERO and fleet.source_system_id < 0:
+		# Raider fleet: spawn_position -> target system (no source system)
+		source_pos = fleet.spawn_position
+		target_pos = _get_entity_world_pos(fleet.target_system_id)
 	elif fleet.source_system_id < 0:
 		# Inbound patrol: waypoint -> home system
 		source_pos = fleet.waypoint
@@ -5716,7 +5772,124 @@ func _process_rebellions() -> void:
 	_check_shield_breaks()
 
 
+## FUT-34: Spawn raider attacks and manage held systems.
+func _process_raiders() -> void:
+	# Phase 1: track which systems raiders currently hold; increment hold counter.
+	# Systems no longer owned by raiders (reconquered) are removed from tracking.
+	var currently_held: Array[int] = []
+	for sys in systems:
+		if sys.owner_id == ShipTypes.RAIDER_OWNER_ID:
+			currently_held.append(sys.system_id)
+
+	for sid_key in _raider_held_systems.keys().duplicate():
+		var sid: int = int(sid_key)
+		if sid not in currently_held:
+			_raider_held_systems.erase(sid_key)  # reconquered
+			continue
+		_raider_held_systems[sid_key] = int(_raider_held_systems[sid_key]) + 1
+		if int(_raider_held_systems[sid_key]) >= ShipTypes.RAIDER_HOLD_TURNS:
+			# Raiders abandon the system — revert to neutral
+			var sys = _find_system_node(sid)
+			if sys:
+				sys.owner_id = -1
+				sys.fighter_count = 0
+				sys.bomber_count = 0
+				sys.is_rebel = false
+				sys.update_visuals()
+			_game_logger.log_raid_abandoned(current_turn, sid, int(_raider_held_systems[sid_key]))
+			_raider_held_systems.erase(sid_key)
+
+	# Register any newly captured raider systems
+	for sys in systems:
+		if sys.owner_id == ShipTypes.RAIDER_OWNER_ID:
+			var key := str(sys.system_id)
+			if not _raider_held_systems.has(key):
+				_raider_held_systems[key] = 0
+
+	# Phase 2: spawn a new raid if it's time
+	if current_turn < _next_raid_turn:
+		return
+
+	# Find player-owned systems as raid targets
+	var targets: Array[StarSystem] = []
+	for sys in systems:
+		if sys.owner_id >= 0 and not _is_player_eliminated(sys.owner_id):
+			targets.append(sys)
+	if targets.is_empty():
+		return
+
+	var target: StarSystem = targets.pick_random()
+
+	# Raider strength: fraction of total fighters currently in the universe.
+	# Counts garrison + in-transit (own fleets only, excludes raiders themselves).
+	var universe_fighters: int = 0
+	for sys in systems:
+		universe_fighters += sys.fighter_count + sys.bomber_count
+	for fleet in fleets_in_transit:
+		if fleet.owner_id == ShipTypes.RAIDER_OWNER_ID:
+			continue
+		universe_fighters += fleet.fighter_count + fleet.bomber_count
+	var raider_fighters: int = max(ShipTypes.RAIDER_MIN_FIGHTERS,
+		int(float(universe_fighters) * ShipTypes.RAIDER_UNIVERSE_FRACTION))
+
+	# Spawn position: random direction from target, RAIDER_SPAWN_DISTANCE away
+	var angle: float = randf() * TAU
+	var spawn_pos: Vector2 = target.position \
+		+ Vector2(cos(angle), sin(angle)) * ShipTypes.RAIDER_SPAWN_DISTANCE
+
+	# Create the raider fleet (source_system_id = -1: no home system)
+	var dist: float = spawn_pos.distance_to(target.position)
+	var raid_fleet := Fleet.new(ShipTypes.RAIDER_OWNER_ID, raider_fighters,
+		-1, target.system_id, current_turn, dist)
+	raid_fleet.spawn_position = spawn_pos
+	fleets_in_transit.append(raid_fleet)
+
+	# Schedule next raid: interval shrinks with turns, ±35% random jitter
+	var turns_since_start: int = max(0, current_turn - ShipTypes.RAIDER_FIRST_ATTACK_TURN)
+	var base_interval: int = max(ShipTypes.RAIDER_INTERVAL_MIN,
+		ShipTypes.RAIDER_INTERVAL_BASE - int(float(turns_since_start) * ShipTypes.RAIDER_INTERVAL_SCALE))
+	var jitter: int = int(float(base_interval) * ShipTypes.RAIDER_INTERVAL_VARIANCE * randf_range(-1.0, 1.0))
+	_next_raid_turn = current_turn + max(ShipTypes.RAIDER_INTERVAL_MIN, base_interval + jitter)
+
+	_game_logger.log_raid_spawned(current_turn, target.system_id, target.owner_id,
+		raider_fighters, universe_fighters, spawn_pos)
+
+	# Global raid news: brief one-liner for all active players regardless of FoW.
+	# Shown as a lightweight report entry (no combat detail, just the event notice).
+	var _raid_news := {
+		"is_raid_news": true,
+		"system_name": target.system_name,
+		"system_id":   target.system_id,
+		"target_owner_name": _get_owner_name(target.owner_id),
+		"fighters": raider_fighters,
+	}
+	for _p in players:
+		if _is_player_eliminated(_p.id):
+			continue
+		if not pending_combat_reports.has(_p.id):
+			pending_combat_reports[_p.id] = []
+		pending_combat_reports[_p.id].append(_raid_news)
+
+
+## Returns true if player_id's scan range currently reaches sys (FUT-34).
+## Used to decide whether a player receives a raider combat report.
+func _player_can_see_system(player_id: int, sys: StarSystem) -> bool:
+	for owned in systems:
+		if owned.owner_id != player_id:
+			continue
+		if owned.position.distance_to(sys.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+			return true
+	for station in stations:
+		if station["owner_id"] != player_id or not station["operative"]:
+			continue
+		if (station["position"] as Vector2).distance_to(sys.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+			return true
+	return false
+
+
 func _get_owner_name(owner_id: int, is_rebel: bool = false) -> String:
+	if owner_id == ShipTypes.RAIDER_OWNER_ID:
+		return "Raiders"
 	if owner_id < 0:
 		return "Rebels" if is_rebel else "Neutral"
 	return players[owner_id].player_name
@@ -5746,7 +5919,10 @@ func _check_victory() -> bool:
 			if system_counts[player_id] > 0:
 				players_with_systems.append(player_id)
 		# Fleets keep a player alive — stations do NOT (can't produce without a home system)
+		# Raider fleets (owner_id < 0) don't count for victory purposes.
 		for fleet in fleets_in_transit:
+			if fleet.owner_id < 0:
+				continue
 			if fleet.owner_id not in players_with_systems:
 				players_with_systems.append(fleet.owner_id)
 		if players_with_systems.size() == 1:
@@ -5889,7 +6065,7 @@ func _draw_single_shield_line(line: Dictionary, is_activating: bool) -> void:
 ## Check if a shield endpoint (system or station) is visible
 func _is_shield_endpoint_visible(entity_id: int) -> bool:
 	if _is_station_id(entity_id):
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			return _is_station_visible_to(stations[idx], current_player)
 		return false
@@ -5901,7 +6077,7 @@ func _is_shield_endpoint_visible(entity_id: int) -> bool:
 ## Check if a shield endpoint is currently directly visible (not just remembered)
 func _is_shield_endpoint_currently_visible(entity_id: int) -> bool:
 	if _is_station_id(entity_id):
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			return _is_station_in_scan_range(stations[idx], current_player) or stations[idx]["owner_id"] == current_player
 		return false
@@ -6124,8 +6300,8 @@ func _find_system_node(sid: int) -> StarSystem:
 
 ## Get position for any entity (system or station) by ID
 func _get_entity_position(entity_id: int) -> Vector2:
-	if entity_id >= STATION_ID_OFFSET:
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+	if entity_id >= ShipTypes.STATION_ID_OFFSET:
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			return stations[idx]["position"]
 		return Vector2.ZERO
@@ -6136,8 +6312,8 @@ func _get_entity_position(entity_id: int) -> Vector2:
 ## Use this for game-logic and MapContainer-child drawing (BlipOverlay etc.)
 ## rather than _get_entity_position(), which returns screen-space for systems.
 func _get_entity_world_pos(entity_id: int) -> Vector2:
-	if entity_id >= STATION_ID_OFFSET:
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+	if entity_id >= ShipTypes.STATION_ID_OFFSET:
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			return stations[idx]["position"]
 		return Vector2.ZERO
@@ -6146,8 +6322,8 @@ func _get_entity_world_pos(entity_id: int) -> Vector2:
 
 ## Get owner for any entity by ID
 func _get_entity_owner(entity_id: int) -> int:
-	if entity_id >= STATION_ID_OFFSET:
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+	if entity_id >= ShipTypes.STATION_ID_OFFSET:
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			return stations[idx]["owner_id"]
 		return -1
@@ -6156,12 +6332,12 @@ func _get_entity_owner(entity_id: int) -> int:
 
 ## Check if an entity ID refers to a station
 func _is_station_id(entity_id: int) -> bool:
-	return entity_id >= STATION_ID_OFFSET
+	return entity_id >= ShipTypes.STATION_ID_OFFSET
 
 ## Get battery count for any entity by ID
 func _get_entity_battery_count(entity_id: int) -> int:
-	if entity_id >= STATION_ID_OFFSET:
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+	if entity_id >= ShipTypes.STATION_ID_OFFSET:
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			return stations[idx]["battery_count"]
 		return 0
@@ -6345,7 +6521,7 @@ func _draw_fleet_arrows() -> void:
 		var current_pos = source_pos.lerp(target_pos, progress)
 
 		var target_radius: float = STATION_DIAMOND_SIZE + 5
-		if fleet.target_system_id < STATION_ID_OFFSET:
+		if fleet.target_system_id < ShipTypes.STATION_ID_OFFSET:
 			var tgt_sys = _find_system_node(fleet.target_system_id)
 			if tgt_sys:
 				target_radius = tgt_sys._get_radius() + 10
@@ -6399,7 +6575,7 @@ func _draw_fleet_blips_on(c: Node2D) -> void:
 			var owner_id: int = entry.get("owner_id", -1)
 			if owner_id == current_player:
 				continue
-			var base_color: Color = players[owner_id].color if owner_id >= 0 and owner_id < players.size() else Color(1, 1, 1)
+			var base_color: Color = Player.get_player_color(owner_id) if owner_id >= 0 or owner_id == ShipTypes.RAIDER_OWNER_ID else Color(1, 1, 1)
 			if pass_turn == current_turn:
 				c.draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS,
 							Color(base_color.r, base_color.g, base_color.b, pulse))
@@ -6435,8 +6611,8 @@ func _overlaps_entity(pos: Vector2) -> bool:
 
 
 func _get_entity_display_name(entity_id: int) -> String:
-	if entity_id >= STATION_ID_OFFSET:
-		var idx = _find_station_by_id(entity_id - STATION_ID_OFFSET)
+	if entity_id >= ShipTypes.STATION_ID_OFFSET:
+		var idx = _find_station_by_id(entity_id - ShipTypes.STATION_ID_OFFSET)
 		if idx >= 0:
 			return stations[idx].get("name", "Station")
 		return "???"
@@ -6462,8 +6638,8 @@ func _execute_standing_orders(player_id: int) -> void:
 
 		var source_fighters: int = 0
 		var source_bombers: int = 0
-		if source_id >= STATION_ID_OFFSET:
-			var idx = _find_station_by_id(source_id - STATION_ID_OFFSET)
+		if source_id >= ShipTypes.STATION_ID_OFFSET:
+			var idx = _find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
 			if idx >= 0:
 				source_fighters = stations[idx]["fighter_count"]
 				source_bombers = stations[idx]["bomber_count"]
@@ -6496,8 +6672,8 @@ func _execute_standing_orders(player_id: int) -> void:
 		else:
 			_create_order_fleet_waves(player_id, send_f, send_b, source_id, target_id, distance)
 
-		if source_id >= STATION_ID_OFFSET:
-			var idx = _find_station_by_id(source_id - STATION_ID_OFFSET)
+		if source_id >= ShipTypes.STATION_ID_OFFSET:
+			var idx = _find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
 			if idx >= 0:
 				stations[idx]["fighter_count"] = maxi(0, stations[idx]["fighter_count"] - send_f)
 				stations[idx]["bomber_count"] = maxi(0, stations[idx]["bomber_count"] - send_b)
@@ -6568,7 +6744,7 @@ func _draw_standing_order_arrows() -> void:
 		var arrow_color = Color(base_color.r, base_color.g, base_color.b, alpha)
 
 		var target_radius: float = STATION_DIAMOND_SIZE + 5
-		if order["target_id"] < STATION_ID_OFFSET and order["target_id"] < systems.size():
+		if order["target_id"] < ShipTypes.STATION_ID_OFFSET and order["target_id"] < systems.size():
 			target_radius = systems[order["target_id"]]._get_radius() + 10
 		var arrow_end = target_pos - direction * target_radius
 
@@ -6672,6 +6848,9 @@ func _get_fleet_segment(fleet: Fleet) -> Dictionary:
 			return {}
 	else:
 		src_pos = _get_entity_world_pos(fleet.source_system_id)
+		# Raider fleets have no source system — use spawn_position instead
+		if src_pos == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+			src_pos = fleet.spawn_position
 		tgt_pos = _get_entity_world_pos(fleet.target_system_id)
 		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
 			return {}
@@ -7077,6 +7256,9 @@ func _apply_network_state(state: Dictionary) -> void:
 	# FUT-29: read alliance / negotiation data from server snapshot
 	alliance_negotiations = state.get("negotiations", [])
 	alliances = state.get("alliances", [])
+	# FUT-34: restore raider state from server snapshot
+	_next_raid_turn = int(state.get("next_raid_turn", _next_raid_turn))
+	_raider_held_systems = state.get("raider_held_systems", _raider_held_systems)
 	# Recompute D-button notify from snapshot so a player returning after being
 	# offline doesn't miss that their partner changed or approved terms.
 	_unseen_neg_ids.clear()
@@ -7341,8 +7523,8 @@ func _reposition_diplomacy_panel() -> void:
 	# D-Panel sits at the right edge (same as C-Panel) unless C-Panel is visible,
 	# in which case it shifts left to sit beside it.
 	if chat_panel.visible:
-		diplomacy_panel.offset_left = -710.0
-		diplomacy_panel.offset_right = -330.0
+		diplomacy_panel.offset_left = -(380.0 + ShipTypes.CHAT_PANEL_WIDTH)
+		diplomacy_panel.offset_right = -ShipTypes.CHAT_PANEL_WIDTH
 	else:
 		diplomacy_panel.offset_left = -380.0
 		diplomacy_panel.offset_right = 0.0
@@ -8304,6 +8486,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 	current_player = int(state["current_player"])
 	current_turn = int(state["turn"])
 	next_station_id = int(state.get("next_station_id", 0))
+	_next_raid_turn = int(state.get("next_raid_turn", ShipTypes.RAIDER_FIRST_ATTACK_TURN))
+	_raider_held_systems = state.get("raider_held_systems", {})
 	game_started = true
 	game_ended = false
 
