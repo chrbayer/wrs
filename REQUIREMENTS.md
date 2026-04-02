@@ -1016,6 +1016,54 @@
 
 ---
 
+## Raiders (FUT-34)
+
+| ID    | Requirement                                                                                                                      | Status |
+|-------|----------------------------------------------------------------------------------------------------------------------------------|--------|
+| RA-01 | A raider faction shall exist with owner ID `RAIDER_OWNER_ID = -2`, distinct from neutral (-1) and from any real player. Raiders are not a playable faction; no diplomacy or alliance is possible with them. | ✅ Done |
+| RA-02 | Raider strength per raid is `max(RAIDER_MIN_FIGHTERS, int(universe_fighters × RAIDER_UNIVERSE_FRACTION))`. `universe_fighters` counts all garrison ships plus all in-transit ships, excluding raider fleets. | ✅ Done |
+| RA-03 | The first raid occurs at turn `RAIDER_FIRST_ATTACK_TURN`. Subsequent raids use a variable interval: `max(RAIDER_INTERVAL_MIN, RAIDER_INTERVAL_BASE − turns_since_start × RAIDER_INTERVAL_SCALE)` ± `RAIDER_INTERVAL_VARIANCE × base` (uniform jitter). Raids accelerate over the game. | ✅ Done |
+| RA-04 | The raider attack target is a random non-raider-owned system. Raiders may attack player-owned, neutral, or rebel systems with equal probability. | ✅ Done |
+| RA-05 | The raider fleet spawns at `RAIDER_SPAWN_DISTANCE` world-units from the target system with `source_system_id = -1` and a `spawn_position` set for trail/attrition calculations. | ✅ Done |
+| RA-06 | Raider fleets are subject to normal fog of war: a raider fleet is visible to a player only if the fleet's target system is within that player's sensor range (`serialize_for_player` filters by `visible_system_ids`). | ✅ Done |
+| RA-07 | At raid spawn time, a lightweight `is_raid_news` combat report entry is appended to all non-eliminated players' `pending_combat_reports`, showing: target system name, owner name, and raider fighter count. | ✅ Done |
+| RA-08 | Raider combat uses standard `Combat.resolve_combat()` with the default defender bonus (1.5×) and MAX_FLEET_SIZE wave splitting. | ✅ Done |
+| RA-09 | On successful conquest the system owner is set to `RAIDER_OWNER_ID`. The system is tracked in `_raider_held_systems: Dictionary` (system_id → turns_held). Raiders produce nothing from held systems. | ✅ Done |
+| RA-10 | Raider-held systems are abandoned after `RAIDER_HOLD_TURNS` turns, reverting to neutral (owner_id = -1, fighters = 0). `log_raid_abandoned()` is called. | ✅ Done |
+| RA-11 | Combat reports from raider attacks are sent to all players whose fog of war includes the target system (`_player_can_see_system()`). | ✅ Done |
+| RA-12 | AI controllers treat raider-owned systems as enemy territory via `_is_enemy_frontier()`. | ✅ Done |
+| RA-13 | Raiders use a distinct display color: `Player.RAIDER_COLOR = Color(0.8, 0.2, 0.8)` (purple). This color is applied in `_get_owner_color()`, `get_player_color()`, blip colors, and UI labels. | ✅ Done |
+| RA-14 | Raiders never count as a player for victory condition checks (`if fleet.owner_id < 0: continue`). | ✅ Done |
+| RA-15 | Raider state is persisted across save/load: `next_raid_turn` and `raider_held_systems` are serialized and restored in `_start_game_from_state()` and `_apply_network_state()`. | ✅ Done |
+| RA-16 | The simulation logger records: `log_raid_spawned(turn, system_id, fighters, universe_fighters)` at spawn, `log_raid_abandoned(turn, system_id, turns_held)` on abandonment. Combat events from raid attacks use the standard combat log format. | ✅ Done |
+
+---
+
+## Contested Systems (FUT-35)
+
+| ID    | Requirement                                                                                                                      | Status |
+|-------|----------------------------------------------------------------------------------------------------------------------------------|--------|
+| CS-01 | At game start, exactly `CONTESTED_SYSTEM_COUNT` (2) systems are designated as contested. Contested status is assigned during universe initialization, after player starting systems are placed. | ✅ Done |
+| CS-02 | Contested systems are selected from all player-owned and neutral systems using a centrality score: the system that minimises the sum of distances to each active player's nearest system is most central. Candidates are drawn from the top-third best-scoring systems and shuffled for variety. | ✅ Done |
+| CS-03 | Contested systems are displayed with an animated gold ring (`Color(1.0, 0.82, 0.0, 0.92)`) regardless of fog of war — every player always sees which systems are contested. The ring animates via `Time.get_ticks_msec()` and triggers `queue_redraw()` each frame. | ✅ Done |
+| CS-04 | A hover over a contested system shows the `[CONTESTED]` tag and the system's current contested state (owner, double-production countdown, pending rotation). | ✅ Done |
+| CS-05 | **Immediate conquest bounty (Tier 1):** when a player conquers a contested system from another player (PvP conquest only), they immediately receive fighters equal to `max(CONTESTED_BOUNTY_FIGHTER_MIN, int(universe_fighters × CONTESTED_BOUNTY_FIGHTER_FRACTION × CONTESTED_CONQUEST_BOUNTY_FRACTION))`. This bounty is cached per system at turn start (`_contested_imm_bounty_cache`) and awarded into the winning player's home system garrison. | ✅ Done |
+| CS-06 | Conquests from neutral owner (neutral→player) do not award the immediate bounty and do not count as PvP. Raider re-conquests do not count as PvP. Only player-to-player takeovers qualify. | ✅ Done |
+| CS-07 | **PvP tracking:** when a PvP conquest occurs on a contested system, the system ID is recorded in `_contested_pvp_happened: Dictionary`. This flag gates the full rotation bounty (CS-09). | ✅ Done |
+| CS-08 | **Rotation advance notice:** `CONTESTED_ADVANCE_NOTICE_TURNS` (5) turns before the next rotation turn, all non-eliminated players receive an `is_contested_notice` combat report entry identifying which system will rotate out, which new system will become contested, and the turn number of the rotation. | ✅ Done |
+| CS-09 | **Full rotation bounty (Tier 2):** at turn `_next_contested_rotation_turn`, the player currently holding the rotating-out contested system receives a full bounty — but only if `_contested_pvp_happened` contains that system ID (≥1 PvP conquest occurred on it). The bounty is awarded before the system ID is replaced. | ✅ Done |
+| CS-10 | The full rotation bounty is one of 4 options chosen with equal probability: (a) fighters: `max(CONTESTED_BOUNTY_FIGHTER_MIN, int(universe_fighters × CONTESTED_BOUNTY_FIGHTER_FRACTION))`; (b) bombers: `max(CONTESTED_BOUNTY_BOMBER_MIN, int(universe_fighters × CONTESTED_BOUNTY_BOMBER_FRACTION))`; (c) +1 defense battery on the contested system; (d) `CONTESTED_BOUNTY_DOUBLE_PROD_TURNS` (3) turns of double production on the contested system. | ✅ Done |
+| CS-11 | **Double production:** when a contested system has a double-production bonus active, `ring_bonus += 1.0` is added in the production loop for that system each turn. This stacks additively with any shield ring bonus. The countdown is stored in `_contested_double_prod: Dictionary` (str(system_id) → turns_remaining) and decremented each turn. | ✅ Done |
+| CS-12 | Rotation occurs every `CONTESTED_ROTATION_INTERVAL` (50) turns. At rotation: the rotating-out system loses contested status; a new system is selected via the centrality algorithm (CS-02), excluding currently contested systems; the full bounty may be awarded to its holder (CS-09); `_next_contested_rotation_turn` advances by `CONTESTED_ROTATION_INTERVAL`. | ✅ Done |
+| CS-13 | The replacement contested system is selected using the same centrality algorithm (CS-02). Currently contested system IDs are excluded from the candidate pool. | ✅ Done |
+| CS-14 | Combat reports generated for contested events: `is_contested_notice` (advance notice), `is_contested_rotated` (system rotated, new IDs shown), `is_contested_bounty` (bounty type and quantity awarded). These are appended to `pending_combat_reports` for the relevant player(s). | ✅ Done |
+| CS-15 | AI controllers receive the contested system ID list as a parameter to `execute_turn()`. The `_add_coordinated_attack()` function applies a ×2.0 score multiplier to contested system targets, making them priority attack objectives. | ✅ Done |
+| CS-16 | Six state fields are persisted: `_contested_system_ids` (Array[int]), `_next_contested_rotation_turn` (int), `_contested_pending_remove` (int, -1 if none), `_contested_pending_add` (int, -1 if none), `_contested_double_prod` (Dictionary), `_contested_pvp_happened` (Dictionary). All fields are serialized by `game_state_serializer.gd` and restored in `_start_game_from_state()` and `_apply_network_state()`. | ✅ Done |
+| CS-17 | Save file version is bumped to 3 (`SAVE_VERSION = 3`). `save_migrator.gd` implements `_v2_to_v3()` which injects all 6 contested fields with safe defaults into existing v2 save files. | ✅ Done |
+| CS-18 | The simulation logger records: `log_contested_conquest_bounty(turn, system_id, winner_id, fighters, bombers)` on immediate bounty award; `log_contested_rotation_bounty(turn, system_id, winner_id, bounty: Dictionary)` on full rotation bounty award; `log_contested_rotation(turn, removed_id, added_id, new_ids: Array)` on each rotation. | ✅ Done |
+
+---
+
 ## Future Requirements (Not in Original Spec)
 
 | ID     | Requirement                                                                                        | Status            |
@@ -1139,6 +1187,36 @@
 | STATION_DIAMOND_SIZE | 12 px | Visual size of station diamond shape |
 | PATROL_DETAIL_RATIO | 0.4 | Inner patrol zone as fraction of sensor radius; systems within this distance get exact recon (fighter/bomber/battery counts) instead of "?" (EF-17a) |
 
+### Raiders (FUT-34) — main.gd
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| RAIDER_OWNER_ID | -2 | Owner ID for the raider faction (distinct from neutral -1 and all real players ≥ 0) |
+| RAIDER_UNIVERSE_FRACTION | 0.025 | Raid strength as fraction of total universe ships (garrison + in-transit, excl. raider fleets) |
+| RAIDER_MIN_FIGHTERS | 10 | Minimum raiders per attack (floor for universe-fraction calculation) |
+| RAIDER_FIRST_ATTACK_TURN | 50 | Turn at which the first raider attack occurs |
+| RAIDER_INTERVAL_BASE | 20 | Base interval in turns between raider attacks (before scaling and jitter) |
+| RAIDER_INTERVAL_MIN | 6 | Minimum interval in turns between raider attacks |
+| RAIDER_INTERVAL_SCALE | 0.04 | Reduction of interval per turn elapsed (raids accelerate over time) |
+| RAIDER_INTERVAL_VARIANCE | 0.35 | ± jitter fraction applied to computed interval (uniform distribution) |
+| RAIDER_SPAWN_DISTANCE | 200 px | Distance from target system at which raider fleet spawns |
+| RAIDER_HOLD_TURNS | 5 | Turns raiders hold a captured system before abandoning it (reverts to neutral) |
+
+### Contested Systems (FUT-35) — main.gd
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| CONTESTED_SYSTEM_COUNT | 2 | Number of simultaneously contested systems |
+| CONTESTED_ROTATION_INTERVAL | 50 turns | Turns between contested system rotations |
+| CONTESTED_ADVANCE_NOTICE_TURNS | 5 turns | Turns before rotation at which advance-notice reports are sent |
+| CONTESTED_BOUNTY_FIGHTER_FRACTION | 0.05 (5%) | Full-rotation bounty fighters as fraction of universe ships |
+| CONTESTED_BOUNTY_BOMBER_FRACTION | 0.025 (2.5%) | Full-rotation bounty bombers as fraction of universe ships |
+| CONTESTED_BOUNTY_FIGHTER_MIN | 10 | Minimum fighters for fighter bounty |
+| CONTESTED_BOUNTY_BOMBER_MIN | 5 | Minimum bombers for bomber bounty |
+| CONTESTED_BOUNTY_BATTERY | 1 | Batteries awarded for battery bounty |
+| CONTESTED_BOUNTY_DOUBLE_PROD_TURNS | 3 turns | Duration of double-production bounty |
+| CONTESTED_CONQUEST_BOUNTY_FRACTION | 0.25 (25%) | Immediate conquest bounty as fraction of full fighter bounty |
+
 ### Chat (FUT-27) — main.gd / game_session.gd
 
 | Parameter | Value | Description |
@@ -1208,3 +1286,5 @@
 - **Update 2026-03-23 (c):** Shield attrition consistency fixes. (1) Intercept fleets now subject to shield attrition along source→intercept_point path before combat; if destroyed by shields, combat is skipped (EF-20 updated). (2) Every patrol leg is now subject to shield attrition — outbound (home→waypoint) and inbound (waypoint→home), cyclic and non-cyclic alike; patrols destroyed by attrition are not requeued (EF-19g added). SL-12 updated to document path definitions for patrol and intercept.
 - **Update 2026-03-23 (b):** Patrol two-zone sensor (EF-17a). Patrol FoW scan now has two concentric zones: outer zone (full sensor radius) makes systems visible with `"?"` for troop counts; inner zone (radius × `PATROL_DETAIL_RATIO = 0.4`) writes exact fighter/bomber/battery counts to `system_memory`. Visual: inner zone arc drawn as brighter concentric circle in dispatch preview and selected-patrol overlay. New constant: `PATROL_DETAIL_RATIO` (0.4) in `ship_types.gd`. Changes in `main.gd`: `_update_fog_of_war()` and `update_system_memory_for_player()`.
 - **Update 2026-03-23:** Bomber battery destruction + AI Strike Package (FUT-30 extension). (1) Bomber speed raised from 75 to 100 px/turn (2/3 of fighter). (2) New combat mechanic: during battery pre-combat, surviving bombers destroy batteries — `floor(surviving_bombers / BOMBER_BATTERY_KILL_THRESHOLD)` batteries destroyed per wave, immediately effective for subsequent waves and persisted after combat even on attacker loss. Fighter escort scales to absorb battery fire (`ceil(bat_count × BATTERY_DAMAGE_PER_ROUND)` fighters), protecting bombers through the pre-combat phase. Combat report shows "BOMBER STRIKE: N batteries destroyed". (3) AI Strike Package for FORTRESS, ECONOMY, BALANCED: when `total_bombers ≥ 15` and a target with ≥3 batteries exists, a bomber strike fleet is dispatched with scaled fighter escort; after `BOMBER_STRIKE_FOLLOW_UP_DELAY` turns the coordinated attack focuses on the struck system. Fighter attacks are never suppressed during the strike — bombers operate in parallel. New constants: `BOMBER_BATTERY_KILL_THRESHOLD` (4), `BOMBER_STRIKE_MIN_BOMBERS` (15), `BOMBER_STRIKE_MIN_TARGET_BATTERIES` (3), `BOMBER_STRIKE_FOLLOW_UP_DELAY` (8).
+- **Update 2026-04-02:** Raiders (FUT-34, RA-01–RA-16). External late-game pressure faction. Universe-scaled raid strength (`RAIDER_UNIVERSE_FRACTION = 0.025`, down from 0.12 after simulation verification). Raids begin at turn 50, accelerate over time, target random systems, spawn 200px from target. Raider-held systems abandoned after 5 turns. Global raid-news combat report on spawn; FoW-filtered combat reports on conquest. AI treats raider systems as enemy. Color: purple. Save/load: `next_raid_turn` + `raider_held_systems`. Logger: `log_raid_spawned`, `log_raid_abandoned`. Simulation (100 games, 4P, medium): avg 28 raids/game, avg 122F strength, ~9% capture rate, ~7.7 system-captures/game. 10 new parameters (RAIDER_*).
+- **Update 2026-04-02:** Contested Systems (FUT-35, CS-01–CS-18). Two systems perpetually designated as high-value objectives via centrality selection. Two-tier bounty: (a) immediate PvP conquest reward (25% of full fighter bounty, min 10F, awarded instantly to conquering player); (b) full rotation bounty at 50-turn rotation point — only if ≥1 PvP conquest occurred. Full bounty: 4 options with equal probability (fighters 5%, bombers 2.5%, +1 battery, 3-turn double production), all universe-scaled. Animated gold ring visible regardless of FoW. Advance notice 5 turns before rotation. AI prioritises contested targets (×2 score). Double production stacks with shield ring bonus. SAVE_VERSION 2→3; v2→v3 migration in `save_migrator.gd`. Logger: `log_contested_conquest_bounty`, `log_contested_rotation_bounty`, `log_contested_rotation`. Constants centralised in `ship_types.gd`; server/slow-mode defaults also centralised. 10 new parameters (CONTESTED_*).
