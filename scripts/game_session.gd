@@ -71,8 +71,8 @@ var _save_timestamp: float = 0.0    # Unix timestamp from the save envelope
 # FUT-28: Slow mode — daily wall-clock deadline, players may adjust orders freely until then
 var _slow_mode: bool = false
 var _turn_deadline_unix: float = 0.0      # Unix timestamp of next deadline
-var _slow_turn_hour: int = 23             # UTC hour for daily turn resolution (0-23)
-var _slow_ai_takeover_sec: float = 172800.0  # 48 h: inactivity before permanent AI takeover
+var _slow_turn_hour: int = ShipTypes.SLOW_TURN_HOUR_DEFAULT
+var _slow_ai_takeover_sec: float = ShipTypes.SLOW_AI_TAKEOVER_HOURS_DEFAULT * 3600.0
 
 # In-game chat history — delivered to joining/reconnecting players (FUT-27)
 var _chat_history: Array[Dictionary] = []
@@ -127,7 +127,7 @@ func _calculate_next_deadline() -> float:
 	else:
 		deadline = now + (86400 - seconds_since_midnight + target_seconds_from_midnight)
 	# Ensure at least 1 h in the future — avoid immediate fire when game starts near deadline
-	if deadline - now < 3600.0:
+	if deadline - now < ShipTypes.SLOW_MIN_DEADLINE_LEAD_SEC:
 		deadline += 86400.0
 	return deadline
 
@@ -197,8 +197,8 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 	_fow_enabled      = settings.get("fow", true)
 	_victory_condition = settings.get("victory", "conquest")
 	_slow_mode              = settings.get("slow_mode", false)
-	_slow_turn_hour         = int(settings.get("slow_turn_hour", 23))
-	_slow_ai_takeover_sec   = float(settings.get("slow_ai_takeover_hours", 48)) * 3600.0
+	_slow_turn_hour         = int(settings.get("slow_turn_hour", ShipTypes.SLOW_TURN_HOUR_DEFAULT))
+	_slow_ai_takeover_sec   = float(settings.get("slow_ai_takeover_hours", ShipTypes.SLOW_AI_TAKEOVER_HOURS_DEFAULT)) * 3600.0
 	var slots_raw = settings.get("slots", [])
 	_slot_configs = []
 	for i in range(_max_players):
@@ -1518,7 +1518,7 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 				if stn["owner_id"] == player_id and stn["operative"]:
 					if stn["battery_count"] >= ShipTypes.SHIELD_MIN_BATTERIES and not stn.get("shield_activating", false):
 						if sys.battery_count >= ShipTypes.SHIELD_MIN_BATTERIES:
-							var stn_eid: int = stn["id"] + game.STATION_ID_OFFSET
+							var stn_eid: int = stn["id"] + ShipTypes.STATION_ID_OFFSET
 							if not game._shield_line_matches(sys.system_id, stn_eid):
 								sys.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
 								sys.shield_activate_partner_id = stn_eid
@@ -1998,8 +1998,8 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_victory_condition = gs.get("victory", "conquest")
 	_public            = gs.get("public", false)
 	_slow_mode              = gs.get("slow_mode", false)
-	_slow_turn_hour         = int(gs.get("slow_turn_hour", 23))
-	_slow_ai_takeover_sec   = float(gs.get("slow_ai_takeover_hours", 48)) * 3600.0
+	_slow_turn_hour         = int(gs.get("slow_turn_hour", ShipTypes.SLOW_TURN_HOUR_DEFAULT))
+	_slow_ai_takeover_sec   = float(gs.get("slow_ai_takeover_hours", ShipTypes.SLOW_AI_TAKEOVER_HOURS_DEFAULT)) * 3600.0
 	_turn_deadline_unix     = float(envelope.get("turn_deadline_unix", 0.0))
 	# Restore pending combat reports for disconnected players
 	var saved_reports = envelope.get("reconnect_combat_reports", {})

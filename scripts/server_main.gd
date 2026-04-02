@@ -10,14 +10,14 @@ extends Node
 ## Or for dev:  godot --headless res://scripts/server_main.gd
 
 const DEFAULT_PORT: int = 7778
-const DEFAULT_ABANDON_TIMEOUT_SEC: float = 300.0
+const DEFAULT_ABANDON_TIMEOUT_SEC: float = ShipTypes.ABANDON_TIMEOUT_SEC_DEFAULT
 const DEFAULT_RECONNECT_TIMEOUT_SEC: float = 60.0
 const DEFAULT_INACTIVITY_TIMEOUT_SEC: float = 0.0
 const DEFAULT_TOKEN_EXPIRY_SEC: float = 0.0  # 0 = disabled
 # FUT-25: public lobby timeouts — how long a public lobby waits for players before closing.
 # Private lobbies have no timeout. Real-time: 30 min; slow-mode: 7 days.
-const DEFAULT_LOBBY_TIMEOUT_PUBLIC_SEC: float = 1800.0       # 30 min
-const DEFAULT_LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = 604800.0  # 7 days
+const DEFAULT_LOBBY_TIMEOUT_PUBLIC_SEC: float = ShipTypes.LOBBY_TIMEOUT_PUBLIC_SEC
+const DEFAULT_LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = ShipTypes.LOBBY_TIMEOUT_PUBLIC_SLOW_SEC
 const MAX_FAILED_ATTEMPTS: int = 10
 const ATTEMPT_WINDOW_SEC: float = 60.0
 

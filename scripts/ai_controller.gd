@@ -779,9 +779,11 @@ static func _is_frontier(system: StarSystem, state: Dictionary) -> bool:
 
 
 ## True only if an enemy (not neutral) system is within range — used for battery building.
+## Raiders (RAIDER_OWNER_ID = -2) count as enemies even though their owner_id < 0.
 static func _is_enemy_frontier(system: StarSystem, state: Dictionary) -> bool:
 	for other in state["all_systems"]:
-		if other.owner_id <= 0 or other.owner_id == state["player_id"]:
+		if (other.owner_id <= 0 and other.owner_id != ShipTypes.RAIDER_OWNER_ID) \
+				or other.owner_id == state["player_id"]:
 			continue
 		if system.position.distance_to(other.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
 			return true
@@ -1868,7 +1870,7 @@ static func _find_fortress_shield_partner(state: Dictionary) -> Dictionary:
 				continue
 			if station.get("shield_activating", false):
 				continue
-			var stn_eid: int = station["id"] + STATION_ID_OFFSET
+			var stn_eid: int = station["id"] + ShipTypes.STATION_ID_OFFSET
 			if _count_ai_shield_lines(state, stn_eid) >= ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM:
 				continue
 			if _ai_shield_line_exists(state, source.system_id, stn_eid):
@@ -2452,9 +2454,6 @@ static func _ai_path_shield_cost(state: Dictionary, source_pos: Vector2, target_
 
 # ── Station helpers (FUT-20) ─────────────────────────────────────
 
-const STATION_ID_OFFSET: int = 1000
-
-
 ## Add station-related fleet orders and actions to the result.
 ## Handles material delivery, enemy station attacks, and station building.
 static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
@@ -2469,7 +2468,7 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 			continue
 		if station["fighter_count"] >= 5:
 			continue
-		var stn_target_id: int = station["id"] + STATION_ID_OFFSET
+		var stn_target_id: int = station["id"] + ShipTypes.STATION_ID_OFFSET
 		if _has_fleet_targeting(state, stn_target_id):
 			continue
 		var threatened: bool = false
@@ -2501,7 +2500,7 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 	for station in own_stations:
 		if station["operative"]:
 			continue
-		var station_target_id = station["id"] + STATION_ID_OFFSET
+		var station_target_id = station["id"] + ShipTypes.STATION_ID_OFFSET
 		if _has_fleet_targeting(state, station_target_id):
 			continue
 		# Find nearest system with enough fighters to send
@@ -2528,7 +2527,7 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 	for station in own_stations:
 		if not station["operative"] or not station["building_battery"]:
 			continue
-		var station_target_id = station["id"] + STATION_ID_OFFSET
+		var station_target_id = station["id"] + ShipTypes.STATION_ID_OFFSET
 		if _has_fleet_targeting(state, station_target_id):
 			continue
 		var best_sys: StarSystem = null
@@ -2556,7 +2555,7 @@ static func _add_station_orders(state: Dictionary, result: Dictionary) -> void:
 	for station in enemy_stations:
 		if not station["operative"]:
 			continue
-		var station_target_id = station["id"] + STATION_ID_OFFSET
+		var station_target_id = station["id"] + ShipTypes.STATION_ID_OFFSET
 		if _has_fleet_targeting(state, station_target_id):
 			continue
 		var garrison = station["fighter_count"] + station["bomber_count"]

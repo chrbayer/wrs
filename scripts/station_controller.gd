@@ -317,7 +317,7 @@ static func on_station_clicked(main: Node, station_idx: int) -> void:
 			if station["owner_id"] != main.current_player:
 				main.system_info_label.text = main._t("only_owned")
 				return
-			main.order_pending_source_id = station["id"] + main.STATION_ID_OFFSET
+			main.order_pending_source_id = station["id"] + ShipTypes.STATION_ID_OFFSET
 			# Mark source station as selected
 			if main.selected_system:
 				main.selected_system.set_selected(false)
@@ -327,7 +327,7 @@ static func on_station_clicked(main: Node, station_idx: int) -> void:
 			main.system_info_label.text = main._t("click_target")
 			return
 		elif main.order_mode_phase == 1:
-			main._open_order_config(main.order_pending_source_id, station["id"] + main.STATION_ID_OFFSET)
+			main._open_order_config(main.order_pending_source_id, station["id"] + ShipTypes.STATION_ID_OFFSET)
 			return
 
 	# Shield partner selection mode (source is a star system, target is a station)
@@ -387,7 +387,7 @@ static func on_station_double_clicked(main: Node, station_idx: int) -> void:
 
 	# Order mode double-click on target station = instant order
 	if main.order_mode and main.order_mode_phase == 1:
-		main._create_instant_order(main.order_pending_source_id, main.stations[station_idx]["id"] + main.STATION_ID_OFFSET)
+		main._create_instant_order(main.order_pending_source_id, main.stations[station_idx]["id"] + ShipTypes.STATION_ID_OFFSET)
 		return
 
 	var station = main.stations[station_idx]
@@ -506,7 +506,7 @@ static func on_build_station_pressed(main: Node) -> void:
 
 ## Count shield lines connected to a station
 static func count_shield_lines_for_station(main: Node, station_idx: int) -> int:
-	var station_id = main.stations[station_idx]["id"] + main.STATION_ID_OFFSET
+	var station_id = main.stations[station_idx]["id"] + ShipTypes.STATION_ID_OFFSET
 	var count = 0
 	for line in main.shield_lines:
 		if line["system_a"] == station_id or line["system_b"] == station_id:
@@ -520,7 +520,7 @@ static func count_shield_lines_for_station(main: Node, station_idx: int) -> int:
 ## Activate shield: star system source -> station target
 static func try_activate_shield_mixed_system_to_station(main: Node, source: StarSystem, target_station_idx: int) -> void:
 	var station = main.stations[target_station_idx]
-	var station_id = station["id"] + main.STATION_ID_OFFSET
+	var station_id = station["id"] + ShipTypes.STATION_ID_OFFSET
 
 	if source.owner_id != main.current_player:
 		main.system_info_label.text = main._t("shield_source_own")
@@ -579,7 +579,7 @@ static func try_activate_shield_mixed_system_to_station(main: Node, source: Star
 ## Activate shield: station source -> star system target
 static func try_activate_shield_mixed_station_to_system(main: Node, source_station_idx: int, target: StarSystem) -> void:
 	var station = main.stations[source_station_idx]
-	var station_id = station["id"] + main.STATION_ID_OFFSET
+	var station_id = station["id"] + ShipTypes.STATION_ID_OFFSET
 
 	if station["owner_id"] != main.current_player:
 		main.system_info_label.text = main._t("shield_source_own")
@@ -642,8 +642,8 @@ static func try_activate_shield_mixed_station_to_station(main: Node, source_stat
 		return
 	var src = main.stations[source_station_idx]
 	var tgt = main.stations[target_station_idx]
-	var src_id = src["id"] + main.STATION_ID_OFFSET
-	var tgt_id = tgt["id"] + main.STATION_ID_OFFSET
+	var src_id = src["id"] + ShipTypes.STATION_ID_OFFSET
+	var tgt_id = tgt["id"] + ShipTypes.STATION_ID_OFFSET
 
 	if src["owner_id"] != main.current_player:
 		main.system_info_label.text = main._t("shield_source_own")
@@ -803,7 +803,7 @@ static func get_send_source_id(main: Node) -> int:
 	if main.send_source_system:
 		return main.send_source_system.system_id
 	if main.send_source_station_idx >= 0:
-		return main.stations[main.send_source_station_idx]["id"] + main.STATION_ID_OFFSET
+		return main.stations[main.send_source_station_idx]["id"] + ShipTypes.STATION_ID_OFFSET
 	return -1
 
 
@@ -812,7 +812,7 @@ static func get_send_target_id(main: Node) -> int:
 	if main.send_target_system:
 		return main.send_target_system.system_id
 	if main.send_target_station_idx >= 0:
-		return main.stations[main.send_target_station_idx]["id"] + main.STATION_ID_OFFSET
+		return main.stations[main.send_target_station_idx]["id"] + ShipTypes.STATION_ID_OFFSET
 	return -1
 
 
@@ -991,7 +991,7 @@ static func destroy_station(main: Node, station_idx: int) -> void:
 	if station.has("node") and station["node"]:
 		station["node"].queue_free()
 	# Remove shield lines connected to this station
-	var station_id = station["id"] + main.STATION_ID_OFFSET
+	var station_id = station["id"] + ShipTypes.STATION_ID_OFFSET
 	main.shield_lines = main.shield_lines.filter(func(l): return l["system_a"] != station_id and l["system_b"] != station_id)
 	main.shield_activations = main.shield_activations.filter(func(a): return a["system_a"] != station_id and a["system_b"] != station_id)
 	main.stations.remove_at(station_idx)
