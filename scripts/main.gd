@@ -5226,11 +5226,14 @@ func _process_turn_end() -> void:
 		system.bomber_count = result["remaining_bombers"]
 
 		# Apply conquest penalty (FUT-08) — only for player-owned systems (PR-11)
+		# Exception: contested systems (FUT-35) are exempt from production loss to reward aggression.
 		var conquest_production_loss: int = 0
 		if result["conquest_occurred"] and result["winner"] >= 0:
-			system.apply_conquest_penalty()
-			conquest_production_loss += ShipTypes.CONQUEST_PRODUCTION_LOSS
-			# Batteries take 50% damage on conquest
+			var is_contested_target: bool = _contested_system_ids.has(system.system_id)
+			if not is_contested_target:
+				system.apply_conquest_penalty()
+				conquest_production_loss += ShipTypes.CONQUEST_PRODUCTION_LOSS
+			# Batteries take 50% damage on conquest regardless
 			if system.battery_count > 0:
 				system.battery_count = system.battery_count / 2  # Integer division rounds down
 			system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
@@ -6052,16 +6055,24 @@ func _init_contested_systems() -> void:
 		if reachable >= 2:
 			scored.append({"sid": sys.system_id, "avg": total_dist / reachable})
 
-	# Sort by average distance ascending (most central first)
-	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
+	# Weighted random: more central systems have higher probability (weight = 1 / avg_distance).
+	# This ensures variety across games while still favouring central positions.
+	var total_w: float = 0.0
+	for entry in scored:
+		entry["weight"] = 1.0 / max(entry["avg"], 1.0)
+		total_w += entry["weight"]
 
-	# Pick from best 50% to add some variety, not always the exact same two
-	var pool_size := max(ShipTypes.CONTESTED_SYSTEM_COUNT, scored.size() / 2)
-	var pool: Array = scored.slice(0, pool_size)
-	pool.shuffle()
-
-	for i in range(mini(ShipTypes.CONTESTED_SYSTEM_COUNT, pool.size())):
-		_contested_system_ids.append(pool[i]["sid"])
+	var remaining: Array = scored.duplicate()
+	for _i in range(mini(ShipTypes.CONTESTED_SYSTEM_COUNT, remaining.size())):
+		var r: float = randf() * total_w
+		var cum: float = 0.0
+		for j in range(remaining.size()):
+			cum += remaining[j]["weight"]
+			if cum >= r:
+				_contested_system_ids.append(remaining[j]["sid"])
+				total_w -= remaining[j]["weight"]
+				remaining.remove_at(j)
+				break
 
 	_next_contested_rotation_turn = current_turn + ShipTypes.CONTESTED_ROTATION_INTERVAL
 
@@ -6213,9 +6224,17 @@ func _pick_contested_replacement(exclude_ids: Array[int]) -> int:
 
 	if scored.is_empty():
 		return -1
-	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
-	var pool_size := max(1, scored.size() / 3)
-	return scored[randi() % pool_size]["sid"]
+	var total_w: float = 0.0
+	for entry in scored:
+		entry["weight"] = 1.0 / max(entry["avg"], 1.0)
+		total_w += entry["weight"]
+	var r: float = randf() * total_w
+	var cum: float = 0.0
+	for entry in scored:
+		cum += entry["weight"]
+		if cum >= r:
+			return entry["sid"]
+	return scored[0]["sid"]
 
 
 func _get_owner_name(owner_id: int, is_rebel: bool = false) -> String:
