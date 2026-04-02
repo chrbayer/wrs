@@ -1499,7 +1499,9 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		game.system_memory, game.shield_lines,
 		game.shield_activations, game.stations,
 		ai_state, reports, current_turn,
-		game.alliances, p_negotiations, game.players
+		game.alliances, p_negotiations, game.players,
+		game._contested_system_ids,
+		game._next_contested_rotation_turn
 	)
 	var new_ai_state: Dictionary = decisions.get("ai_state", {})
 

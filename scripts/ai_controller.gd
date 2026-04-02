@@ -26,6 +26,50 @@ const GIFT_GARRISON_THRESHOLD: int = 8   # Ally system garrison below this trigg
 const GIFT_SURPLUS_MIN: int = 20         # AI source must have at least this many fighters
 const GIFT_AMOUNT: int = 10              # Fighters to send as a gift per turn
 
+## FUT-35: Cap outgoing fighters from owned contested systems so they keep a minimum garrison.
+## Near rotation (within CONTESTED_ADVANCE_NOTICE_TURNS), keep all fighters (don't send any out).
+static func _protect_contested_garrisons(state: Dictionary, fleet_orders: Array) -> void:
+	var contested_ids: Array = state.get("contested_ids", [])
+	if contested_ids.is_empty():
+		return
+	var sys_map: Dictionary = {}
+	for sys in state["owned_systems"]:
+		sys_map[sys.system_id] = sys
+	var turn: int = state.get("current_turn", 0)
+	var rot_turn: int = state.get("next_contested_rotation_turn", 0)
+	var near_rotation: bool = rot_turn > 0 and (rot_turn - turn) <= ShipTypes.CONTESTED_ADVANCE_NOTICE_TURNS
+	for order in fleet_orders:
+		var src_id: int = order.get("source_id", -1)
+		if not contested_ids.has(src_id) or not sys_map.has(src_id):
+			continue
+		var sys = sys_map[src_id]
+		var min_keep: int = sys.fighter_count if near_rotation else ShipTypes.AI_CONTESTED_HOLD_GARRISON
+		var max_send: int = max(0, sys.fighter_count - min_keep)
+		if order.get("fighters", 0) > max_send:
+			order["fighters"] = max_send
+
+
+## FUT-35: Override production to FIGHTERS on owned contested systems with low garrison.
+static func _boost_contested_production(state: Dictionary, production_changes: Array) -> void:
+	var contested_ids: Array = state.get("contested_ids", [])
+	if contested_ids.is_empty():
+		return
+	for sys in state["owned_systems"]:
+		if not contested_ids.has(sys.system_id):
+			continue
+		if sys.fighter_count >= ShipTypes.AI_CONTESTED_HOLD_GARRISON:
+			continue
+		# Find existing production change for this system and override it, or append one
+		var found: bool = false
+		for pc in production_changes:
+			if pc["system_id"] == sys.system_id:
+				pc["mode"] = StarSystem.ProductionMode.FIGHTERS
+				found = true
+				break
+		if not found:
+			production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
+
+
 ## Main entry point: returns {"production_changes": [...], "fleet_orders": [...], "station_actions": [...], "patrol_orders": [...], "intercept_orders": [...], "ai_state": {...}, "diplomacy_actions": [...]}
 static func execute_turn(player_id: int, tactic: int,
 						 p_systems: Array, fleets: Array,
@@ -39,12 +83,14 @@ static func execute_turn(player_id: int, tactic: int,
 						 p_alliances: Array = [],
 						 p_negotiations: Array = [],
 						 p_players_info: Array = [],
-						 p_contested_ids: Array = []) -> Dictionary:
+						 p_contested_ids: Array = [],
+						 p_next_contested_rotation_turn: int = 0) -> Dictionary:
 	var state = _build_state(player_id, tactic, p_systems, fleets, p_system_memory,
 							 p_shield_lines, p_shield_activations, p_stations,
 							 p_ai_state, p_combat_reports, p_current_turn,
 							 p_alliances, p_negotiations, p_players_info)
 	state["contested_ids"] = p_contested_ids
+	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
 
 	# Staggered attack: carry forward still-pending scheduled attacks; collect due ones
 	var incoming_scheduled: Array = p_ai_state.get("scheduled_attacks", [])
@@ -88,6 +134,12 @@ static func execute_turn(player_id: int, tactic: int,
 	else:
 		state["new_ai_state"]["phase"] = "idle"
 		result = {"production_changes": [], "fleet_orders": []}
+
+	# Contested systems: garrison protection + production override (all tactics)
+	if not result.has("production_changes"):
+		result["production_changes"] = []
+	_protect_contested_garrisons(state, result.get("fleet_orders", []))
+	_boost_contested_production(state, result["production_changes"])
 
 	# H3: reconquer own rebel systems — highest priority across all tactics
 	if not result.has("fleet_orders"):
@@ -1002,8 +1054,12 @@ static func _find_best_expansion_target(source_pos: Vector2, candidates: Array, 
 		# C1: bonus for systems we've bombed into weakness
 		if prod_damage.has(sid):
 			score *= 1.0 + minf(float(prod_damage[sid]) * 0.1, 0.5)
-		# C2: penalty for contested systems (risky to hold)
-		if contested.has(sid):
+		# FUT-35: contested bounty targets get an expansion bonus; exempt from C2 penalty
+		# (frequent ownership changes are expected and indicate the bounty is active)
+		if state.get("contested_ids", []).has(sid):
+			score *= 2.0
+		# C2: penalty for non-FUT-35 systems that frequently change hands (risky to hold)
+		elif contested.has(sid):
 			score *= maxf(1.0 - float(contested[sid]) * 0.2, 0.3)
 		# K1: penalty when target lies in the same direction as a known enemy
 		if not enemy_dirs.is_empty():
@@ -1146,9 +1202,13 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 				score *= 1.3  # H2: pressure dominant enemies — accelerates their rebellions
 			if enemy_rings.has(tid):
 				score *= 0.7  # I3: ring-protected systems are harder to hold after conquest
-			# FUT-35: contested systems are high-priority targets (bounty reward)
+			# FUT-35: contested systems are high-priority targets (bounty reward);
+			# escalate further within the advance-notice window before rotation
 			if state.get("contested_ids", []).has(tid):
-				score *= 2.0  # Contested systems score double
+				var _rot: int = state.get("next_contested_rotation_turn", 0)
+				var _turn: int = state.get("current_turn", 0)
+				var _near_rot: bool = _rot > 0 and (_rot - _turn) <= ShipTypes.CONTESTED_ADVANCE_NOTICE_TURNS
+				score *= ShipTypes.AI_CONTESTED_ROTATION_BOOST if _near_rot else 2.0
 			# Rush avoids heavily-fortified targets — batteries bleed attacking forces and
 			# negate Rush's numbers advantage; better to cherry-pick soft targets instead
 			if state.get("tactic", "") == "Rush":

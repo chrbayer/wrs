@@ -64,6 +64,8 @@ const AI_RATIO_RUSH: float = 1.5      # Rush: unchanged — target selection han
 const AI_RATIO_ECONOMY: float = 1.8   # Economy: more conservative — wastes fewer units on marginal attacks
 const AI_RATIO_BALANCED: float = 1.8  # Balanced: same
 const AI_RATIO_FORTRESS: float = 2.0  # Fortress: high confidence required — must not bleed its wall
+const AI_CONTESTED_HOLD_GARRISON: int = 15      # Minimum fighters kept in an owned contested system
+const AI_CONTESTED_ROTATION_BOOST: float = 4.0  # Score multiplier on contested targets within advance-notice window
 
 # Contested systems (FUT-35)
 const CONTESTED_SYSTEM_COUNT: int = 2                    # Fixed number of contested systems

@@ -4079,7 +4079,8 @@ func _execute_ai_turn() -> void:
 		alliances,
 		alliance_negotiations,
 		players,
-		_contested_system_ids
+		_contested_system_ids,
+		_next_contested_rotation_turn
 	)
 	player.ai_state = decisions.get("ai_state", {})
 
