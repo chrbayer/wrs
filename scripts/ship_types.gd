@@ -56,6 +56,15 @@ const RAIDER_UNIVERSE_FRACTION: float = 0.025 # Raid size = 2.5% of total univer
 const RAIDER_HOLD_TURNS: int = 5             # Turns raiders hold a system before abandoning
 const RAIDER_SPAWN_DISTANCE: float = 200.0   # Spawn offset from target system (world units)
 
+# AI coordinated-attack tuning
+const RUSH_AVOID_BATTERY_THRESHOLD: int = 3      # Rush discounts targets with this many batteries or more
+const RUSH_BATTERY_SCORE_PENALTY: float = 0.25   # Score multiplier applied by Rush to heavily-fortified targets
+# Required force ratios by tactic (multiplied against estimated defender strength)
+const AI_RATIO_RUSH: float = 1.5      # Rush: unchanged — target selection handles avoidance
+const AI_RATIO_ECONOMY: float = 1.8   # Economy: more conservative — wastes fewer units on marginal attacks
+const AI_RATIO_BALANCED: float = 1.8  # Balanced: same
+const AI_RATIO_FORTRESS: float = 2.0  # Fortress: high confidence required — must not bleed its wall
+
 # Contested systems (FUT-35)
 const CONTESTED_SYSTEM_COUNT: int = 2                    # Fixed number of contested systems
 const CONTESTED_ROTATION_INTERVAL: int = 50             # Turns between rotations

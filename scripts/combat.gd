@@ -325,6 +325,7 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 		"remaining_bombers": system_bombers,
 		"log": [],
 		"conquest_occurred": false,
+		"ownership_changed": false,
 		"production_damage": 0,
 		"battery_kills": 0,
 		"battery_losses": 0,
@@ -456,6 +457,7 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 			# Only count as conquest if previously owned by a player (PR-11: no penalty for neutrals)
 			if original_owner >= 0:
 				result["conquest_occurred"] = true
+			result["ownership_changed"] = true  # always true: neutral→player is also an ownership change
 			result["log"].append("Player %d claims empty system with %d fighters, %d bombers" % [
 				attacker_id + 1, att_fighters, att_bombers
 			])
@@ -513,7 +515,8 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 
 			# Check if conquest occurred
 			if combat_result.winner_id != result["winner"] and combat_result.winner_id != -1:
-				if result["winner"] != -1:  # Was owned, now conquered
+				result["ownership_changed"] = true  # any takeover (neutral or player)
+				if result["winner"] != -1:  # Was player-owned — production penalty applies
 					result["conquest_occurred"] = true
 
 			result["winner"] = combat_result.winner_id

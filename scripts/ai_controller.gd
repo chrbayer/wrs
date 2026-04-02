@@ -1149,6 +1149,12 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 			# FUT-35: contested systems are high-priority targets (bounty reward)
 			if state.get("contested_ids", []).has(tid):
 				score *= 2.0  # Contested systems score double
+			# Rush avoids heavily-fortified targets — batteries bleed attacking forces and
+			# negate Rush's numbers advantage; better to cherry-pick soft targets instead
+			if state.get("tactic", "") == "Rush":
+				var bat_count: int = t.get("battery_count", -1)
+				if bat_count >= ShipTypes.RUSH_AVOID_BATTERY_THRESHOLD:
+					score *= ShipTypes.RUSH_BATTERY_SCORE_PENALTY
 			if score > best_score:
 				best_score = score
 				best_target = t
@@ -1160,7 +1166,13 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 	var is_depleted: bool = depleted.has(target_id)
 	var is_damaged: bool = damaged.has(target_id)
 	var is_reconquest: bool = reconquest.has(target_id)
-	var required_ratio: float = 1.0 if is_depleted else 1.5
+	var _base_ratio: float
+	match state.get("tactic", ""):
+		"Rush":    _base_ratio = ShipTypes.AI_RATIO_RUSH
+		"Fortress": _base_ratio = ShipTypes.AI_RATIO_FORTRESS
+		"Economy": _base_ratio = ShipTypes.AI_RATIO_ECONOMY
+		_:         _base_ratio = ShipTypes.AI_RATIO_BALANCED
+	var required_ratio: float = 1.0 if is_depleted else _base_ratio
 	if is_damaged:
 		required_ratio -= 0.3  # A1: easier to commit when we already hurt them
 	if is_reconquest:

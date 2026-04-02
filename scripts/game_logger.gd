@@ -160,7 +160,7 @@ func log_combat_stage(report: Dictionary, turn: int) -> void:
 			"conquest_prod_loss": report.get("conquest_production_loss", 0),
 			"combat_rounds": report.get("combat_rounds", 0),
 			"production_rate": report.get("production_rate", 0),
-			"captured": report.get("conquest_occurred", false),
+			"captured": report.get("ownership_changed", report.get("conquest_occurred", false)),
 		})
 
 

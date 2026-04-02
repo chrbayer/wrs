@@ -5314,6 +5314,7 @@ func _process_turn_end() -> void:
 				"production_damage": result["production_damage"] if is_last_stage else 0,
 				"battery_losses": result.get("battery_losses", 0) if is_last_stage else 0,
 				"conquest_occurred": result["conquest_occurred"] if is_last_stage else false,
+				"ownership_changed": result.get("ownership_changed", false) if is_last_stage else false,
 				"conquest_production_loss": conquest_production_loss if is_last_stage else 0,
 				"eff_batteries": eff_batteries,
 				"combat_rounds": stage.get("combat_rounds", 0),
