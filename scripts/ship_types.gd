@@ -56,6 +56,18 @@ const RAIDER_UNIVERSE_FRACTION: float = 0.025 # Raid size = 2.5% of total univer
 const RAIDER_HOLD_TURNS: int = 5             # Turns raiders hold a system before abandoning
 const RAIDER_SPAWN_DISTANCE: float = 200.0   # Spawn offset from target system (world units)
 
+# Contested systems (FUT-35)
+const CONTESTED_SYSTEM_COUNT: int = 2                    # Fixed number of contested systems
+const CONTESTED_ROTATION_INTERVAL: int = 50             # Turns between rotations
+const CONTESTED_ADVANCE_NOTICE_TURNS: int = 5           # Advance notice turns before rotation
+const CONTESTED_BOUNTY_FIGHTER_FRACTION: float = 0.05   # Full bounty: fighters = universe_fighters × this
+const CONTESTED_BOUNTY_BOMBER_FRACTION: float = 0.025   # Full bounty: bombers = universe_fighters × this
+const CONTESTED_BOUNTY_FIGHTER_MIN: int = 10            # Minimum fighters in bounty
+const CONTESTED_BOUNTY_BOMBER_MIN: int = 5              # Minimum bombers in bounty
+const CONTESTED_BOUNTY_BATTERY: int = 1                 # Battery bounty (fixed)
+const CONTESTED_BOUNTY_DOUBLE_PROD_TURNS: int = 3       # Double-production bounty (fixed turns)
+const CONTESTED_CONQUEST_BOUNTY_FRACTION: float = 0.25  # Immediate conquest bounty = 25% of full
+
 # Rebellion mechanic
 const REBELLION_DOMINANCE_FACTOR: float = 1.3
 const REBELLION_DOMINANCE_WEIGHT_SYSTEMS: float = 4.0
@@ -125,7 +137,7 @@ const LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = 604800.0  # Max lobby age for slow-
 const CHAT_PANEL_WIDTH: float = 330.0  # Width of the collapsible chat/diplomacy side panel
 
 # Save / Load system
-const SAVE_VERSION: int = 2          # Increment when save format changes incompatibly
+const SAVE_VERSION: int = 3          # Increment when save format changes incompatibly
 const MIN_SUPPORTED_SAVE_VERSION: int = 1  # Saves older than this cannot be migrated
 const GAME_VERSION: String = "0.9.3"  # Major.Feature.Bugfix — shown in start screen and save files
 

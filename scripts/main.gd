@@ -230,6 +230,14 @@ var _next_alliance_seq: int = 0       # Hotseat only: alliance ID counter
 # Raider state (FUT-34)
 var _next_raid_turn: int = ShipTypes.RAIDER_FIRST_ATTACK_TURN
 var _raider_held_systems: Dictionary = {}  # system_id (str key) -> turns_held (int)
+
+# Contested systems (FUT-35)
+var _contested_system_ids: Array[int] = []
+var _next_contested_rotation_turn: int = 0
+var _contested_pending_remove: int = -1
+var _contested_pending_add: int = -1
+var _contested_double_prod: Dictionary = {}   # str(system_id) -> turns_remaining (int)
+var _contested_pvp_happened: Dictionary = {}  # str(system_id) -> true (had >= 1 PvP conquest)
 var _diplomacy_panel_open: bool = false
 var _diplomacy_notify: bool = false    # Highlight D-button on new events
 var _unseen_neg_ids: Dictionary = {}   # neg_id/alliance_id -> true (unread)
@@ -434,6 +442,7 @@ func _draw() -> void:
 	if game_started and not setup_screen.visible:
 		_draw_shield_lines()
 		StationController.draw_stations(self)
+		_draw_contested_markers()
 		if order_mode:
 			_draw_standing_order_arrows()
 			# Draw static preview arrow from source to target while config panel is open
@@ -982,6 +991,12 @@ func _start_game(player_configs: Array = []) -> void:
 	_next_alliance_seq = 0
 	_next_raid_turn = ShipTypes.RAIDER_FIRST_ATTACK_TURN
 	_raider_held_systems = {}
+	_contested_system_ids.clear()
+	_next_contested_rotation_turn = 0
+	_contested_pending_remove = -1
+	_contested_pending_add = -1
+	_contested_double_prod = {}
+	_contested_pvp_happened = {}
 	gift_fleet_mode = false
 
 	# Clear stations
@@ -1025,6 +1040,9 @@ func _start_game(player_configs: Array = []) -> void:
 				"tactic": Player.TACTIC_NAMES.get(p.ai_tactic, ""),
 			})
 		_game_logger.start_game(_game_seed, "sp", player_infos, game_galaxy_size, system_count)
+
+	# FUT-35: Designate contested systems (requires universe + players to be ready)
+	_init_contested_systems()
 
 	# Start game
 	current_turn = 1
@@ -3463,6 +3481,17 @@ func _on_system_hover_started(system: StarSystem) -> void:
 	# Show known combat intel
 	info_text += _format_intel_text(memory, system)
 
+	# FUT-35: contested system indicator
+	if _contested_system_ids.has(system.system_id):
+		info_text += "\n[CONTESTED]"
+		if _contested_pending_remove == system.system_id:
+			var turns_left := _next_contested_rotation_turn - current_turn
+			info_text += " (losing status in %d turns)" % turns_left
+		elif _contested_pvp_happened.get(str(system.system_id), false):
+			info_text += " (bounty active at rotation)"
+		else:
+			info_text += " (bounty activates after first PvP conquest)"
+
 	# Show travel time if another system is selected
 	if selected_system and selected_system != system:
 		var distance = selected_system.get_distance_to(system)
@@ -4049,7 +4078,8 @@ func _execute_ai_turn() -> void:
 		current_turn,
 		alliances,
 		alliance_negotiations,
-		players
+		players,
+		_contested_system_ids
 	)
 	player.ai_state = decisions.get("ai_state", {})
 
@@ -4208,7 +4238,71 @@ func _show_combat_report() -> void:
 	# Build structured report text
 	var report_text = ""
 
-	if report_data.get("is_raid_news", false):
+	if report_data.get("is_contested_notice", false):
+		# FUT-35: advance notice of upcoming contested rotation
+		combat_report_title.text = "=== Contested System Rotation ==="
+		report_text = "CONTESTED SYSTEM ROTATION IN %d TURNS\n\n" % report_data["turns_until"]
+		report_text += "%s will lose contested status.\n" % report_data["system_name"]
+		if report_data.get("new_system_name", "") != "":
+			report_text += "%s will become contested." % report_data["new_system_name"]
+		report_label.text = report_text
+		if combat_report_system:
+			combat_report_system.set_selected(false)
+			combat_report_system = null
+		combat_report_position = Vector2.ZERO
+		_position_combat_report_panel()
+		combat_report_screen.visible = true
+		end_turn_button.disabled = true
+		return
+
+	elif report_data.get("is_contested_rotated", false):
+		# FUT-35: rotation completed
+		combat_report_title.text = "=== Contested Systems Updated ==="
+		report_text = "CONTESTED SYSTEMS HAVE ROTATED\n\nCurrent contested systems:\n"
+		for sid in report_data["system_ids"]:
+			var s := _find_system_node(sid)
+			report_text += "• %s\n" % (s.system_name if s else "?")
+		report_label.text = report_text
+		if combat_report_system:
+			combat_report_system.set_selected(false)
+			combat_report_system = null
+		combat_report_position = Vector2.ZERO
+		_position_combat_report_panel()
+		combat_report_screen.visible = true
+		end_turn_button.disabled = true
+		return
+
+	elif report_data.get("is_contested_bounty", false):
+		# FUT-35: rotation bounty awarded
+		combat_report_title.text = "=== Contested Bounty: %s ===" % report_data["system_name"]
+		report_text = "CONTESTED BOUNTY AWARDED\n\n"
+		report_text += "%s held %s through rotation.\n\n" % [
+			report_data["winner_name"], report_data["system_name"]]
+		report_text += "Reward:\n"
+		if report_data.get("fighters", 0) > 0:
+			report_text += "+%d Fighters\n" % report_data["fighters"]
+		if report_data.get("bombers", 0) > 0:
+			report_text += "+%d Bombers\n" % report_data["bombers"]
+		if report_data.get("batteries", 0) > 0:
+			report_text += "+%d Battery\n" % report_data["batteries"]
+		if report_data.get("double_prod_turns", 0) > 0:
+			report_text += "+%d turns double production\n" % report_data["double_prod_turns"]
+		report_label.text = report_text
+		var _bounty_sys := _find_system_node(report_data.get("system_id", -1))
+		if _bounty_sys:
+			combat_report_system = _bounty_sys
+			combat_report_position = _bounty_sys.position
+		else:
+			if combat_report_system:
+				combat_report_system.set_selected(false)
+				combat_report_system = null
+			combat_report_position = Vector2.ZERO
+		_position_combat_report_panel()
+		combat_report_screen.visible = true
+		end_turn_button.disabled = true
+		return
+
+	elif report_data.get("is_raid_news", false):
 		# FUT-34: lightweight global raid notification — no combat detail
 		report_text = "Raiders incoming!\n\n"
 		report_text += "%d fighters heading for %s (%s)" % [
@@ -4337,6 +4431,12 @@ func _show_combat_report() -> void:
 		if report_data.get("conquest_production_loss", 0) > 0 and report_data["system_id"] >= 0:
 			report_text += _t("cr_conquest") + "\n"
 			report_text += _t("cr_prod_reduced") % report_data["conquest_production_loss"] + "\n\n"
+
+		# FUT-35: immediate contested bounty
+		var _imm_b: int = report_data.get("contested_imm_bounty_fighters", 0)
+		if _imm_b > 0:
+			report_text += "--- CONTESTED BOUNTY ---\n"
+			report_text += "+%d fighters (conquest bonus)\n\n" % _imm_b
 
 		report_text += _t("cr_outcome") + "\n"
 		report_text += _t("cr_wins") % [
@@ -4841,6 +4941,10 @@ func _process_turn_end() -> void:
 	for system in systems:
 		if system.owner_id >= 0:
 			var bonus = ring_bonuses.get(system.system_id, 0.0)
+			# FUT-35: double-production bonus (stacks with ring bonus)
+			var dp_key := str(system.system_id)
+			if _contested_double_prod.has(dp_key):
+				bonus += 1.0
 			system.process_production(bonus)
 		elif system.is_rebel:
 			system.process_production()
@@ -4850,6 +4954,9 @@ func _process_turn_end() -> void:
 
 	# 2b. Raiders (FUT-34): spawn raids and handle held system abandonment
 	_process_raiders()
+
+	# 2c. Contested systems (FUT-35): rotation, double-prod tick, rotation bounty
+	_process_contested()
 
 	# 2a. Fleet scan (discover stations while in transit)
 	_perform_fleet_scan()
@@ -5024,6 +5131,7 @@ func _process_turn_end() -> void:
 	_process_station_fleet_arrivals(arriving_at_stations)
 
 	# 4. Resolve combats
+	var _contested_imm_bounty_cache: Dictionary = {}  # str(sid) -> fighters awarded
 	for system_id in arriving_fleets:
 		var system = systems[system_id]
 		var fleets_here = arriving_fleets[system_id]
@@ -5145,6 +5253,22 @@ func _process_turn_end() -> void:
 
 		system.update_visuals()
 
+		# FUT-35: Contested conquest — small immediate bounty (25%) on PvP takeover
+		if result["conquest_occurred"] and result["winner"] >= 0 and old_owner >= 0 \
+				and _contested_system_ids.has(system.system_id):
+			var _sid_key := str(system.system_id)
+			_contested_pvp_happened[_sid_key] = true
+			var _univ_f := _count_universe_fighters()
+			var _imm_f := max(ShipTypes.CONTESTED_BOUNTY_FIGHTER_MIN,
+				int(float(_univ_f) * ShipTypes.CONTESTED_BOUNTY_FIGHTER_FRACTION
+					* ShipTypes.CONTESTED_CONQUEST_BOUNTY_FRACTION))
+			system.fighter_count += _imm_f
+			system.update_visuals()
+			_game_logger.log_contested_conquest_bounty(current_turn, system.system_id,
+				result["winner"], _imm_f, 0)
+			# Store for report display (consumed in _build_per_stage_report below)
+			_contested_imm_bounty_cache[str(system.system_id)] = _imm_f
+
 		# Build per-stage combat reports
 		var stages = result["stages"]
 		# Track all players involved across stages (for information continuity)
@@ -5194,6 +5318,7 @@ func _process_turn_end() -> void:
 				"eff_batteries": eff_batteries,
 				"combat_rounds": stage.get("combat_rounds", 0),
 				"production_rate": system.production_rate,
+				"contested_imm_bounty_fighters": _contested_imm_bounty_cache.get(str(system_id), 0) if is_last_stage else 0,
 			}
 
 			# FUT-31: combined_attackers — per-player losses for merged attacker groups
@@ -5885,6 +6010,210 @@ func _player_can_see_system(player_id: int, sys: StarSystem) -> bool:
 		if (station["position"] as Vector2).distance_to(sys.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
 			return true
 	return false
+
+
+## Returns total fighters + bombers across all garrison and in-transit fleets,
+## excluding raider fleets. Used for universe-fraction calculations.
+func _count_universe_fighters() -> int:
+	var total: int = 0
+	for sys in systems:
+		total += sys.fighter_count + sys.bomber_count
+	for fleet in fleets_in_transit:
+		if fleet.owner_id == ShipTypes.RAIDER_OWNER_ID:
+			continue
+		total += fleet.fighter_count + fleet.bomber_count
+	return total
+
+
+## FUT-35: Designate CONTESTED_SYSTEM_COUNT neutral systems as contested at game start.
+## Picks the most centrally reachable systems (minimum average distance to all players).
+func _init_contested_systems() -> void:
+	var player_home_ids: Array[int] = []
+	for p in players:
+		player_home_ids.append(p.home_system_id)
+
+	# Score each non-home system by average distance to nearest system of each active player
+	var scored: Array = []
+	for sys in systems:
+		if sys.system_id in player_home_ids:
+			continue
+		var total_dist: float = 0.0
+		var reachable: int = 0
+		for p in players:
+			var min_d: float = INF
+			for owned in systems:
+				if owned.owner_id == p.id:
+					min_d = minf(min_d, owned.position.distance_to(sys.position))
+			if min_d < INF:
+				total_dist += min_d
+				reachable += 1
+		if reachable >= 2:
+			scored.append({"sid": sys.system_id, "avg": total_dist / reachable})
+
+	# Sort by average distance ascending (most central first)
+	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
+
+	# Pick from best 50% to add some variety, not always the exact same two
+	var pool_size := max(ShipTypes.CONTESTED_SYSTEM_COUNT, scored.size() / 2)
+	var pool: Array = scored.slice(0, pool_size)
+	pool.shuffle()
+
+	for i in range(mini(ShipTypes.CONTESTED_SYSTEM_COUNT, pool.size())):
+		_contested_system_ids.append(pool[i]["sid"])
+
+	_next_contested_rotation_turn = current_turn + ShipTypes.CONTESTED_ROTATION_INTERVAL
+
+
+## FUT-35: Tick double-prod counters, handle advance notice, and execute rotation + full bounty.
+func _process_contested() -> void:
+	# Tick double-production timers
+	for sid_key in _contested_double_prod.keys().duplicate():
+		_contested_double_prod[sid_key] = int(_contested_double_prod[sid_key]) - 1
+		if int(_contested_double_prod[sid_key]) <= 0:
+			_contested_double_prod.erase(sid_key)
+
+	if _contested_system_ids.is_empty():
+		return
+
+	# Advance notice: 5 turns before rotation, announce which system loses and which gains
+	var notice_turn := _next_contested_rotation_turn - ShipTypes.CONTESTED_ADVANCE_NOTICE_TURNS
+	if current_turn == notice_turn and _contested_pending_remove < 0:
+		# Pick which system to rotate out (random among current)
+		_contested_pending_remove = _contested_system_ids[randi() % _contested_system_ids.size()]
+		# Pick a central replacement (exclude current contested and home systems)
+		_contested_pending_add = _pick_contested_replacement(_contested_system_ids)
+		if _contested_pending_remove >= 0 or _contested_pending_add >= 0:
+			var remove_sys := _find_system_node(_contested_pending_remove)
+			var add_sys := _find_system_node(_contested_pending_add) if _contested_pending_add >= 0 else null
+			var _notice := {
+				"is_contested_notice": true,
+				"system_name": remove_sys.system_name if remove_sys else "?",
+				"system_id": _contested_pending_remove,
+				"new_system_name": add_sys.system_name if add_sys else "?",
+				"turns_until": ShipTypes.CONTESTED_ADVANCE_NOTICE_TURNS,
+			}
+			for _p in players:
+				if _is_player_eliminated(_p.id): continue
+				if not pending_combat_reports.has(_p.id): pending_combat_reports[_p.id] = []
+				pending_combat_reports[_p.id].append(_notice)
+
+	# Execute rotation
+	if current_turn >= _next_contested_rotation_turn:
+		var removed_id := _contested_pending_remove
+		var added_id := _contested_pending_add
+
+		# Award full bounty to holder of rotating-out system (if PvP happened)
+		if removed_id >= 0:
+			_try_award_rotation_bounty(removed_id)
+			_contested_system_ids.erase(removed_id)
+			_contested_pvp_happened.erase(str(removed_id))
+
+		if added_id >= 0 and not _contested_system_ids.has(added_id):
+			_contested_system_ids.append(added_id)
+
+		_contested_pending_remove = -1
+		_contested_pending_add = -1
+		_next_contested_rotation_turn = current_turn + ShipTypes.CONTESTED_ROTATION_INTERVAL
+
+		_game_logger.log_contested_rotation(current_turn, removed_id, added_id,
+			_contested_system_ids.duplicate())
+
+		# Announce rotation completion to all players
+		var _rot_notice := {
+			"is_contested_rotated": true,
+			"system_ids": _contested_system_ids.duplicate(),
+			"system_id": -1,
+			"system_name": "",
+		}
+		for _p in players:
+			if _is_player_eliminated(_p.id): continue
+			if not pending_combat_reports.has(_p.id): pending_combat_reports[_p.id] = []
+			pending_combat_reports[_p.id].append(_rot_notice)
+
+
+## FUT-35: Award full rotation bounty to the holder of a contested system (if PvP happened).
+func _try_award_rotation_bounty(system_id: int) -> void:
+	var sys := _find_system_node(system_id)
+	if sys == null or sys.owner_id < 0:
+		return  # Neutral or raider-held — no bounty
+	if not _contested_pvp_happened.get(str(system_id), false):
+		return  # No PvP conquest happened — no bounty
+
+	var bounty := _roll_contested_full_bounty()
+	sys.fighter_count += bounty["fighters"]
+	sys.bomber_count  += bounty["bombers"]
+	if bounty["batteries"] > 0:
+		sys.battery_count = mini(sys.battery_count + bounty["batteries"], ShipTypes.MAX_BATTERIES)
+	if bounty["double_prod_turns"] > 0:
+		_contested_double_prod[str(system_id)] = bounty["double_prod_turns"]
+	sys.update_visuals()
+
+	_game_logger.log_contested_rotation_bounty(current_turn, system_id, sys.owner_id, bounty)
+
+	# Notify all active players
+	var sys_name := sys.system_name
+	var winner_name := _get_owner_name(sys.owner_id)
+	var _bounty_notice := {
+		"is_contested_bounty": true,
+		"system_name": sys_name,
+		"system_id": system_id,
+		"winner_name": winner_name,
+		"fighters": bounty["fighters"],
+		"bombers": bounty["bombers"],
+		"batteries": bounty["batteries"],
+		"double_prod_turns": bounty["double_prod_turns"],
+	}
+	for _p in players:
+		if _is_player_eliminated(_p.id): continue
+		if not pending_combat_reports.has(_p.id): pending_combat_reports[_p.id] = []
+		pending_combat_reports[_p.id].append(_bounty_notice)
+
+
+## FUT-35: Roll one of 4 bounty options with equal probability (universe-scaled).
+func _roll_contested_full_bounty() -> Dictionary:
+	var univ_f := _count_universe_fighters()
+	var full_f := max(ShipTypes.CONTESTED_BOUNTY_FIGHTER_MIN,
+		int(float(univ_f) * ShipTypes.CONTESTED_BOUNTY_FIGHTER_FRACTION))
+	var full_b := max(ShipTypes.CONTESTED_BOUNTY_BOMBER_MIN,
+		int(float(univ_f) * ShipTypes.CONTESTED_BOUNTY_BOMBER_FRACTION))
+	var options := [
+		{"fighters": full_f, "bombers": 0, "batteries": 0, "double_prod_turns": 0},
+		{"fighters": 0, "bombers": full_b, "batteries": 0, "double_prod_turns": 0},
+		{"fighters": 0, "bombers": 0, "batteries": ShipTypes.CONTESTED_BOUNTY_BATTERY, "double_prod_turns": 0},
+		{"fighters": 0, "bombers": 0, "batteries": 0, "double_prod_turns": ShipTypes.CONTESTED_BOUNTY_DOUBLE_PROD_TURNS},
+	]
+	return options[randi() % options.size()].duplicate()
+
+
+## FUT-35: Pick a replacement contested system — most centrally reachable, not already contested.
+func _pick_contested_replacement(exclude_ids: Array[int]) -> int:
+	var player_home_ids: Array[int] = []
+	for p in players:
+		player_home_ids.append(p.home_system_id)
+
+	var scored: Array = []
+	for sys in systems:
+		if sys.system_id in exclude_ids or sys.system_id in player_home_ids:
+			continue
+		var total_dist: float = 0.0
+		var reachable: int = 0
+		for p in players:
+			if _is_player_eliminated(p.id): continue
+			var min_d: float = INF
+			for owned in systems:
+				if owned.owner_id == p.id:
+					min_d = minf(min_d, owned.position.distance_to(sys.position))
+			if min_d < INF:
+				total_dist += min_d
+				reachable += 1
+		if reachable >= 2:
+			scored.append({"sid": sys.system_id, "avg": total_dist / reachable})
+
+	if scored.is_empty():
+		return -1
+	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
+	var pool_size := max(1, scored.size() / 3)
+	return scored[randi() % pool_size]["sid"]
 
 
 func _get_owner_name(owner_id: int, is_rebel: bool = false) -> String:
@@ -6711,6 +7040,48 @@ func _create_order_fleet_waves(player_id: int, send_f: int, send_b: int, source_
 		remaining_b -= wave_b
 
 
+## FUT-35: Draw golden contested-system rings (always visible, FoW-independent).
+## Full ring for active contested systems; faded ring for pending-remove;
+## pulsing ring for pending-add (preview). Animated ticks rotate over time.
+const _CONTESTED_COLOR := Color(1.0, 0.82, 0.0, 0.92)
+const _CONTESTED_RING_W := 3.0
+const _CONTESTED_SEGMENTS := 28
+
+func _draw_contested_markers() -> void:
+	if _contested_system_ids.is_empty() and _contested_pending_remove < 0 and _contested_pending_add < 0:
+		return
+	var t := float(Time.get_ticks_msec()) / 1000.0
+	for sid in _contested_system_ids:
+		var sys := _find_system_node(sid)
+		if sys == null: continue
+		var sp := _world_to_screen(sys.position)
+		var r := (sys._get_radius() + 9.0) * _map_zoom
+		draw_arc(sp, r, 0.0, TAU, _CONTESTED_SEGMENTS, _CONTESTED_COLOR, _CONTESTED_RING_W)
+		# 4 rotating tick marks
+		for i in range(4):
+			var angle := t * 0.6 + i * PI * 0.5
+			var inner := sp + Vector2(cos(angle), sin(angle)) * (r + 1.0)
+			var outer := sp + Vector2(cos(angle), sin(angle)) * (r + 6.0)
+			draw_line(inner, outer, _CONTESTED_COLOR, 2.0)
+	# Faded ring for system about to lose contested status
+	if _contested_pending_remove >= 0:
+		var sys := _find_system_node(_contested_pending_remove)
+		if sys:
+			var sp := _world_to_screen(sys.position)
+			var r := (sys._get_radius() + 9.0) * _map_zoom
+			draw_arc(sp, r, 0.0, TAU, _CONTESTED_SEGMENTS,
+				Color(1.0, 0.82, 0.0, 0.3), _CONTESTED_RING_W)
+	# Pulsing ring for incoming contested system
+	if _contested_pending_add >= 0:
+		var sys := _find_system_node(_contested_pending_add)
+		if sys:
+			var sp := _world_to_screen(sys.position)
+			var r := (sys._get_radius() + 9.0) * _map_zoom
+			var alpha := 0.35 + 0.35 * sin(t * 3.0)
+			draw_arc(sp, r, 0.0, TAU, _CONTESTED_SEGMENTS,
+				Color(1.0, 0.82, 0.0, alpha), _CONTESTED_RING_W)
+
+
 ## Draw standing order arrows in order mode.
 func _draw_standing_order_arrows() -> void:
 	if not standing_orders.has(current_player):
@@ -7259,6 +7630,14 @@ func _apply_network_state(state: Dictionary) -> void:
 	# FUT-34: restore raider state from server snapshot
 	_next_raid_turn = int(state.get("next_raid_turn", _next_raid_turn))
 	_raider_held_systems = state.get("raider_held_systems", _raider_held_systems)
+	_contested_system_ids.clear()
+	for v in state.get("contested_system_ids", []):
+		_contested_system_ids.append(int(v))
+	_next_contested_rotation_turn = int(state.get("next_contested_rotation_turn", 0))
+	_contested_pending_remove = int(state.get("contested_pending_remove", -1))
+	_contested_pending_add = int(state.get("contested_pending_add", -1))
+	_contested_double_prod = state.get("contested_double_prod", {})
+	_contested_pvp_happened = state.get("contested_pvp_happened", {})
 	# Recompute D-button notify from snapshot so a player returning after being
 	# offline doesn't miss that their partner changed or approved terms.
 	_unseen_neg_ids.clear()
@@ -8334,6 +8713,9 @@ func _process(delta: float) -> void:
 	if not server_mode and game_started:
 		_patrol_overlay.queue_redraw()
 		_blip_overlay.queue_redraw()
+		# FUT-35: animated contested markers need continuous redraw
+		if not _contested_system_ids.is_empty():
+			queue_redraw()
 
 	# FUT-28: tick deadline countdown in slow mode (shown before and after submission)
 	if _mp_slow_mode and _mp_deadline_unix > 0.0:
@@ -8488,6 +8870,14 @@ func _start_game_from_state(state: Dictionary) -> void:
 	next_station_id = int(state.get("next_station_id", 0))
 	_next_raid_turn = int(state.get("next_raid_turn", ShipTypes.RAIDER_FIRST_ATTACK_TURN))
 	_raider_held_systems = state.get("raider_held_systems", {})
+	_contested_system_ids.clear()
+	for v in state.get("contested_system_ids", []):
+		_contested_system_ids.append(int(v))
+	_next_contested_rotation_turn = int(state.get("next_contested_rotation_turn", 0))
+	_contested_pending_remove = int(state.get("contested_pending_remove", -1))
+	_contested_pending_add = int(state.get("contested_pending_add", -1))
+	_contested_double_prod = state.get("contested_double_prod", {})
+	_contested_pvp_happened = state.get("contested_pvp_happened", {})
 	game_started = true
 	game_ended = false
 

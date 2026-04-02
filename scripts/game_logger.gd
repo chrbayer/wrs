@@ -304,6 +304,49 @@ func log_raid_abandoned(turn: int, system_id: int, turns_held: int) -> void:
 	})
 
 
+## Log an immediate contested bounty (25% on PvP conquest, FUT-35).
+func log_contested_conquest_bounty(turn: int, system_id: int, winner_id: int, fighters: int, bombers: int) -> void:
+	if not enabled or log_level < LOG_FULL:
+		return
+	_events.append({
+		"type": "contested_conquest_bounty",
+		"turn": turn,
+		"system": system_id,
+		"winner": winner_id,
+		"fighters": fighters,
+		"bombers": bombers,
+	})
+
+
+## Log a full rotation bounty awarded at rotation time (FUT-35).
+func log_contested_rotation_bounty(turn: int, system_id: int, winner_id: int, bounty: Dictionary) -> void:
+	if not enabled or log_level < LOG_FULL:
+		return
+	_events.append({
+		"type": "contested_rotation_bounty",
+		"turn": turn,
+		"system": system_id,
+		"winner": winner_id,
+		"fighters": bounty.get("fighters", 0),
+		"bombers": bounty.get("bombers", 0),
+		"batteries": bounty.get("batteries", 0),
+		"double_prod_turns": bounty.get("double_prod_turns", 0),
+	})
+
+
+## Log a contested system rotation (FUT-35).
+func log_contested_rotation(turn: int, removed_id: int, added_id: int, new_ids: Array) -> void:
+	if not enabled or log_level < LOG_FULL:
+		return
+	_events.append({
+		"type": "contested_rotation",
+		"turn": turn,
+		"removed": removed_id,
+		"added": added_id,
+		"contested_ids": new_ids.duplicate(),
+	})
+
+
 ## Log player elimination.  by_player = -1 if rebels / unknown.
 func log_eliminated(turn: int, player_id: int, by_player: int) -> void:
 	if not enabled or log_level < LOG_FULL:

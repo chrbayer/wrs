@@ -18,6 +18,12 @@ static func serialize(game: Node) -> Dictionary:
 		"next_station_id": game.next_station_id,
 		"next_raid_turn": game._next_raid_turn,
 		"raider_held_systems": game._raider_held_systems.duplicate(true),
+		"contested_system_ids": game._contested_system_ids.duplicate(),
+		"next_contested_rotation_turn": game._next_contested_rotation_turn,
+		"contested_pending_remove": game._contested_pending_remove,
+		"contested_pending_add": game._contested_pending_add,
+		"contested_double_prod": game._contested_double_prod.duplicate(true),
+		"contested_pvp_happened": game._contested_pvp_happened.duplicate(true),
 		"players": _serialize_players(game.players),
 		"systems": _serialize_systems(game.systems),
 		"fleets": _serialize_fleets(game.fleets_in_transit),
@@ -188,6 +194,12 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		"next_station_id": game.next_station_id,
 		"next_raid_turn": game._next_raid_turn,
 		"raider_held_systems": game._raider_held_systems.duplicate(true),
+		"contested_system_ids": game._contested_system_ids.duplicate(),
+		"next_contested_rotation_turn": game._next_contested_rotation_turn,
+		"contested_pending_remove": game._contested_pending_remove,
+		"contested_pending_add": game._contested_pending_add,
+		"contested_double_prod": game._contested_double_prod.duplicate(true),
+		"contested_pvp_happened": game._contested_pvp_happened.duplicate(true),
 		"for_player": player_id,
 		"fow_enabled": true,
 		"dominance": game._get_player_dominance(player_id),
@@ -269,6 +281,16 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 	# Fleet blip memory (FUT-05 Phase 2)
 	var min_turn: int = int(data["turn"]) - 1
 	game._fleet_blip_memory = _deserialize_fleet_blip_memory(data.get("fleet_blip_memory", {}), min_turn)
+
+	# Contested systems (FUT-35)
+	game._contested_system_ids.clear()
+	for v in data.get("contested_system_ids", []):
+		game._contested_system_ids.append(int(v))
+	game._next_contested_rotation_turn = int(data.get("next_contested_rotation_turn", 0))
+	game._contested_pending_remove = int(data.get("contested_pending_remove", -1))
+	game._contested_pending_add = int(data.get("contested_pending_add", -1))
+	game._contested_double_prod = data.get("contested_double_prod", {})
+	game._contested_pvp_happened = data.get("contested_pvp_happened", {})
 
 
 # ── Players ────────────────────────────────────────────────────────────────────

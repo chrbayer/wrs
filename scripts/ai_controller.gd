@@ -38,11 +38,13 @@ static func execute_turn(player_id: int, tactic: int,
 						 p_current_turn: int = 0,
 						 p_alliances: Array = [],
 						 p_negotiations: Array = [],
-						 p_players_info: Array = []) -> Dictionary:
+						 p_players_info: Array = [],
+						 p_contested_ids: Array = []) -> Dictionary:
 	var state = _build_state(player_id, tactic, p_systems, fleets, p_system_memory,
 							 p_shield_lines, p_shield_activations, p_stations,
 							 p_ai_state, p_combat_reports, p_current_turn,
 							 p_alliances, p_negotiations, p_players_info)
+	state["contested_ids"] = p_contested_ids
 
 	# Staggered attack: carry forward still-pending scheduled attacks; collect due ones
 	var incoming_scheduled: Array = p_ai_state.get("scheduled_attacks", [])
@@ -1144,6 +1146,9 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 				score *= 1.3  # H2: pressure dominant enemies — accelerates their rebellions
 			if enemy_rings.has(tid):
 				score *= 0.7  # I3: ring-protected systems are harder to hold after conquest
+			# FUT-35: contested systems are high-priority targets (bounty reward)
+			if state.get("contested_ids", []).has(tid):
+				score *= 2.0  # Contested systems score double
 			if score > best_score:
 				best_score = score
 				best_target = t

@@ -39,9 +39,29 @@ static func migrate(envelope: Dictionary) -> Dictionary:
 static func _step(envelope: Dictionary, v: int) -> Dictionary:
 	match v:
 		1: return _v1_to_v2(envelope)
+		2: return _v2_to_v3(envelope)
 		_:
 			push_error("SaveMigrator: no migration defined from v%d to v%d" % [v, v + 1])
 			return {}
+
+
+## v2 → v3: add contested system state fields.
+static func _v2_to_v3(envelope: Dictionary) -> Dictionary:
+	var e: Dictionary = envelope.duplicate(true)
+	var gs: Dictionary = e.get("game_state", e)
+	if not gs.has("contested_system_ids"):
+		gs["contested_system_ids"] = []
+	if not gs.has("next_contested_rotation_turn"):
+		gs["next_contested_rotation_turn"] = 0
+	if not gs.has("contested_pending_remove"):
+		gs["contested_pending_remove"] = -1
+	if not gs.has("contested_pending_add"):
+		gs["contested_pending_add"] = -1
+	if not gs.has("contested_double_prod"):
+		gs["contested_double_prod"] = {}
+	if not gs.has("contested_pvp_happened"):
+		gs["contested_pvp_happened"] = {}
+	return e
 
 
 ## v1 → v2: add ai_state: {} to every player entry.

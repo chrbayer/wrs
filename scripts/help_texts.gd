@@ -150,6 +150,25 @@ Sichtbarkeit — Stationen sind standardmäßig unsichtbar, erkennbar durch:
 • Waffensignatur: jedes garnisionierte Schiff + 10 px; im Bau ab Fortschritt 1: 30 px Bausignatur
 • Eigene Stationen zeigen im Info-Panel ihren aktuellen Signaturradius""",
 
+	"Umkämpfte Systeme": """Zu Spielbeginn werden 2 Sternsysteme als umkämpfte Ziele (goldener Ring) markiert. Alle Spieler sehen diese Markierungen unabhängig vom Fog of War.
+
+Zweistufige Belohnungen:
+• Sofort-Bonus: Beim PvP-Sieg (Spieler übernimmt System von einem anderen Spieler) werden sofort kämpfende Einheiten als Belohnung gutgeschrieben (~25% der vollen Belohnung).
+• Rotations-Bonus: Alle ~50 Runden rotiert der Status. Wer das System zum Rotationszeitpunkt hält und es vorher mindestens einmal im PvP gewonnen hat, bekommt die volle Belohnung.
+
+Volle Belohnung (Größe skaliert mit den Gesamtfightern im Universum):
+• Fighter-Bonus (~5% der Universumsfighter)
+• Bomber-Bonus (~2,5% der Universumsfighter)
+• +1 Batterie
+• 3 Runden doppelte Produktion
+(Eine der vier Optionen wird zufällig ausgewählt)
+
+Rotation:
+• 5 Runden vorher: Ankündigung welches System den Status verliert und welches neu dazukommt
+• Neues contested System wird so gewählt, dass es für mehrere Spieler erreichbar ist
+
+Das eigene Halten alleine belohnt nicht — der Bonus feuert nur wenn das System vorher im Kampf gewechselt hat. Neutrale Übernahmen zählen nicht.""",
+
 	"Raider": """Ab Runde 50 greifen unabhängige Raider-Flotten (lila) das Universum an. Sie sind keine Spielerfraktion — Diplomatie oder Bündnisse sind nicht möglich.
 
 Stärke und Häufigkeit:
@@ -455,6 +474,25 @@ Visibility -- stations are invisible by default, detected via:
 - Fleet scan: fleets larger than 5 ships -- range = (size - 5) x 3 px
 - Weapon signature: each garrisoned ship +10 px; under construction from progress 1: 30 px build signature
 - Your own stations show their current signature range in the info panel""",
+
+	"Contested Systems": """At game start, 2 star systems are designated as contested objectives (gold ring). All players can see these markers regardless of Fog of War.
+
+Two-tier bounty system:
+- Immediate bonus: on a PvP conquest (a player takes a system from another player), fighters are immediately awarded as a conquest bonus (~25% of the full bounty).
+- Rotation bonus: every ~50 turns the contested status rotates. The player holding the system at rotation time receives the full bounty — but only if the system has changed hands at least once via PvP conquest.
+
+Full bounty (scales with total universe fighters):
+- Fighter bonus (~5% of universe fighters)
+- Bomber bonus (~2.5% of universe fighters)
+- +1 Battery
+- 3 turns of double production
+(One of the four options is chosen at random)
+
+Rotation:
+- 5 turns before rotation: announcement of which system loses status and which becomes contested
+- The new contested system is chosen to be reachable by multiple players
+
+Holding a system passively does not reward — the rotation bounty only fires if the system has been contested in PvP first. Taking a neutral system does not count.""",
 
 	"Raiders": """From turn 50 onward, independent raider fleets (purple) strike across the universe. They are not a player faction -- diplomacy and alliances are impossible.
 
