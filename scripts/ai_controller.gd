@@ -1210,11 +1210,15 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 				var _near_rot: bool = _rot > 0 and (_rot - _turn) <= ShipTypes.CONTESTED_ADVANCE_NOTICE_TURNS
 				score *= ShipTypes.AI_CONTESTED_ROTATION_BOOST if _near_rot else 2.0
 			# Rush avoids heavily-fortified targets — batteries bleed attacking forces and
-			# negate Rush's numbers advantage; better to cherry-pick soft targets instead
+			# negate Rush's numbers advantage; better to cherry-pick soft targets instead.
+			# Apply penalty even when battery count is unknown but presence is confirmed
+			# (FoW: count=-1 but has_batteries=true means the system was seen with batteries).
 			if state.get("tactic", "") == "Rush":
 				var bat_count: int = t.get("battery_count", -1)
 				if bat_count >= ShipTypes.RUSH_AVOID_BATTERY_THRESHOLD:
 					score *= ShipTypes.RUSH_BATTERY_SCORE_PENALTY
+				elif bat_count < 0 and t.get("has_batteries", false):
+					score *= ShipTypes.RUSH_BATTERY_UNKNOWN_PENALTY
 			if score > best_score:
 				best_score = score
 				best_target = t
