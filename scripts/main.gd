@@ -6052,24 +6052,14 @@ func _init_contested_systems() -> void:
 		if reachable >= 2:
 			scored.append({"sid": sys.system_id, "avg": total_dist / reachable})
 
-	# Weighted random: more central systems have higher probability (weight = 1 / avg_distance).
-	# This ensures variety across games while still favouring central positions.
-	var total_w: float = 0.0
-	for entry in scored:
-		entry["weight"] = 1.0 / max(entry["avg"], 1.0)
-		total_w += entry["weight"]
+	# Pick from best 50% to add some variety, not always the exact same two
+	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
+	var pool_size := max(ShipTypes.CONTESTED_SYSTEM_COUNT, scored.size() / 2)
+	var pool: Array = scored.slice(0, pool_size)
+	pool.shuffle()
 
-	var remaining: Array = scored.duplicate()
-	for _i in range(mini(ShipTypes.CONTESTED_SYSTEM_COUNT, remaining.size())):
-		var r: float = randf() * total_w
-		var cum: float = 0.0
-		for j in range(remaining.size()):
-			cum += remaining[j]["weight"]
-			if cum >= r:
-				_contested_system_ids.append(remaining[j]["sid"])
-				total_w -= remaining[j]["weight"]
-				remaining.remove_at(j)
-				break
+	for i in range(mini(ShipTypes.CONTESTED_SYSTEM_COUNT, pool.size())):
+		_contested_system_ids.append(pool[i]["sid"])
 
 	_next_contested_rotation_turn = current_turn + ShipTypes.CONTESTED_ROTATION_INTERVAL
 
@@ -6221,17 +6211,9 @@ func _pick_contested_replacement(exclude_ids: Array[int]) -> int:
 
 	if scored.is_empty():
 		return -1
-	var total_w: float = 0.0
-	for entry in scored:
-		entry["weight"] = 1.0 / max(entry["avg"], 1.0)
-		total_w += entry["weight"]
-	var r: float = randf() * total_w
-	var cum: float = 0.0
-	for entry in scored:
-		cum += entry["weight"]
-		if cum >= r:
-			return entry["sid"]
-	return scored[0]["sid"]
+	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
+	var pool_size := max(1, scored.size() / 3)
+	return scored[randi() % pool_size]["sid"]
 
 
 func _get_owner_name(owner_id: int, is_rebel: bool = false) -> String:
