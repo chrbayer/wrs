@@ -166,6 +166,7 @@ Volle Belohnung (Größe skaliert mit den Gesamtfightern im Universum):
 Rotation:
 • 5 Runden vorher: Ankündigung welches System den Status verliert und welches neu dazukommt
 • Neues contested System wird so gewählt, dass es für mehrere Spieler erreichbar ist
+• In diesen letzten 5 Runden: Eroberung des herausrotierenden Systems verursacht keinen Produktionsmalus
 
 Das eigene Halten alleine belohnt nicht — der Bonus feuert nur wenn das System vorher im Kampf gewechselt hat. Neutrale Übernahmen zählen nicht.""",
 
@@ -491,6 +492,7 @@ Full bounty (scales with total universe fighters):
 Rotation:
 - 5 turns before rotation: announcement of which system loses status and which becomes contested
 - The new contested system is chosen to be reachable by multiple players
+- During these final 5 turns: conquering the rotating-out system does not incur the conquest production penalty
 
 Holding a system passively does not reward — the rotation bounty only fires if the system has been contested in PvP first. Taking a neutral system does not count.""",
 
