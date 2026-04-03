@@ -130,7 +130,7 @@
 | ~~PR-09~~ | ~~After building a battery, production mode shall switch to Maintain Batteries~~ | ~~Removed~~ |
 | ~~PR-09a~~ | ~~After building a battery, maintenance toggle shall be enabled automatically~~ | ~~Removed~~ |
 | ~~PR-13~~ | ~~Battery maintenance is an independent toggle, orthogonal to production mode~~ | ~~Removed~~ |
-| PR-10 | Conquering an enemy system shall reduce its production rate by `CONQUEST_PRODUCTION_LOSS`. Exception: contested systems are exempt from this penalty (CS-23). | ✅ Done |
+| PR-10 | Conquering an enemy system shall reduce its production rate by `CONQUEST_PRODUCTION_LOSS` | ✅ Done |
 | PR-11 | Conquest penalty shall not apply to neutral systems (exception: rebel systems per RB-14) | ✅ Done |
 | PR-12 | Production rate reductions shall respect `MIN_PRODUCTION_RATE`          | ✅ Done |
 | PR-14 | On conquest, production mode shall reset to Fighters                    | ✅ Done |
@@ -1065,7 +1065,7 @@
 | CS-20 | When the AI owns a contested system whose garrison falls below `AI_CONTESTED_HOLD_GARRISON`, production is overridden to FIGHTERS regardless of the tactic's normal production logic (`_boost_contested_production()`). An existing production-change entry for the system is updated in place; if none exists, a new entry is appended. | ✅ Done |
 | CS-21 | Contested bounty targets are exempted from the AI's C2 ownership-churn penalty in `_find_best_expansion_target()`. Instead they receive a ×2.0 expansion bonus. Rationale: frequent hand-changes on a FUT-35 contested system indicate the rotation bounty is active — the C2 penalty would incorrectly discourage capturing it. | ✅ Done |
 | CS-22 | The simulation `combat` log event gains an `ownership_changed` field (bool) that is `true` whenever the system owner changed — including neutral→player takeovers. `conquest_occurred` retains its original meaning (production penalty, PR-11: only true for player→player). The `captured` field in the log uses `ownership_changed` so that neutral expansion is correctly recorded in simulation output. | ✅ Done |
-| CS-23 | During the advance-notice window (`current_turn ≥ next_rotation_turn − CONTESTED_ADVANCE_NOTICE_TURNS`), conquering the **rotating-out** contested system (`_contested_pending_remove`) does not apply `CONQUEST_PRODUCTION_LOSS`. Battery damage and FIGHTERS-mode reset still apply. Rationale: in the decisive final turns before bonus payout, aggressive play should not be penalised. Outside this window the standard penalty applies. | ✅ Done |
+| ~~CS-23~~ | ~~Conquest-penalty exemption for contested systems.~~ Reverted — simulation showed net negative effect on stalemate rate regardless of exemption scope. Standard `CONQUEST_PRODUCTION_LOSS` applies to all conquests including contested systems. | ~~Done~~ |
 
 ---
 

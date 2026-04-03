@@ -5226,16 +5226,11 @@ func _process_turn_end() -> void:
 		system.bomber_count = result["remaining_bombers"]
 
 		# Apply conquest penalty (FUT-08) — only for player-owned systems (PR-11)
-		# Exception (CS-23): no penalty when conquering the rotating-out contested system
-		# during the advance-notice window — aggression in the decisive final turns is not penalised.
 		var conquest_production_loss: int = 0
 		if result["conquest_occurred"] and result["winner"] >= 0:
-			var in_notice_window: bool = current_turn >= _next_contested_rotation_turn - ShipTypes.CONTESTED_ADVANCE_NOTICE_TURNS
-			var is_rotating_out: bool = system.system_id == _contested_pending_remove
-			if not (in_notice_window and is_rotating_out):
-				system.apply_conquest_penalty()
-				conquest_production_loss += ShipTypes.CONQUEST_PRODUCTION_LOSS
-			# Batteries take 50% damage on conquest regardless
+			system.apply_conquest_penalty()
+			conquest_production_loss += ShipTypes.CONQUEST_PRODUCTION_LOSS
+			# Batteries take 50% damage on conquest
 			if system.battery_count > 0:
 				system.battery_count = system.battery_count / 2  # Integer division rounds down
 			system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
