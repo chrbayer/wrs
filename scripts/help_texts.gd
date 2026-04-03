@@ -22,6 +22,30 @@ KI-Taktiken:
 
 Mehrere menschliche Spieler am selben Gerät: Hotseat-Modus (s.u.).""",
 
+	"Spieloptionen": """Im Setup-Bildschirm stehen folgende Optionen zur Verfügung:
+
+Galaxiegröße: Small / Medium (Standard) / Large
+• Bestimmt die Systemanzahl: 8+3n / 15+5n / 22+7n (n = Spieleranzahl)
+
+Kampfbalance: Aggressive / Standard / Defensive
+• Verteidigerbonus: 1.0 / 1.5 / 2.0 — höhere Werte begünstigen den Verteidiger
+
+Kriegsnebel: An (Standard) / Aus
+• Aus: alle Systeme und Flotten immer sichtbar
+
+Siegbedingung: Conquest / 75% Dom. / 60% Dom.
+• Conquest: letzter Spieler mit mindestens einem System gewinnt
+• Dominanz: wer den Schwellwert der Gesamtproduktion kontrolliert, gewinnt
+
+Rebellionen: An (Standard) / Aus
+• Aus: kein Aufstandsrisiko, keine Rebellen-Systeme — Spiele enden deutlich schneller, aggressive Taktiken dominieren (nicht empfohlen)
+
+Raider: An (Standard) / Aus
+• Aus: keine Raider-Angriffe ab Runde 50
+
+Contested Systems: Aus (Standard) / An
+• An: zwei zentrale Systeme werden als umstrittene Ziele markiert (Gold-Ring) mit Boni für Halter""",
+
 	"Hotseat": """Wenn mehrere Slots auf "Human" gestellt sind und kein Netzwerkspiel läuft, spielen alle Spieler nacheinander am selben Gerät.
 
 • Nach jedem Zug erscheint der Übergabe-Bildschirm ("Player X's Turn")
@@ -346,6 +370,30 @@ AI tactics:
 - Random -- randomly picks one of the above tactics
 
 Multiple human players on one device: use Hotseat mode (see below).""",
+
+	"Game Options": """The setup screen offers the following options:
+
+Galaxy Size: Small / Medium (default) / Large
+• Sets system count: 8+3n / 15+5n / 22+7n (n = player count)
+
+Combat Balance: Aggressive / Standard / Defensive
+• Defender bonus: 1.0 / 1.5 / 2.0 — higher values favour the defender
+
+Fog of War: On (default) / Off
+• Off: all systems and fleets always visible
+
+Victory: Conquest / 75% Dom. / 60% Dom.
+• Conquest: last player with at least one system wins
+• Dominance: first to control the threshold of total production wins
+
+Rebellions: On (default) / Off
+• Off: no uprising risk, no rebel systems — games end much faster and aggressive tactics dominate (not recommended)
+
+Raiders: On (default) / Off
+• Off: no raider attacks from turn 50
+
+Contested Systems: Off (default) / On
+• On: two central systems are marked as objectives (gold ring) with bounties for the holder""",
 
 	"Hotseat": """If multiple slots are set to "Human" and no network game is running, all players take turns on the same device.
 

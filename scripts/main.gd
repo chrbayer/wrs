@@ -17,6 +17,9 @@ var game_defender_bonus: float = Combat.DEFENDER_BONUS
 var _sp_combat_mode: String = "standard"  # mirrors game_defender_bonus as a string for persistence
 var game_fow_enabled: bool = true
 var game_victory_condition: String = "conquest"
+var game_rebels_enabled: bool = true
+var game_raiders_enabled: bool = true
+var game_contested_enabled: bool = false
 var game_started: bool = false
 var game_ended: bool = false
 var ai_paused: bool = false
@@ -148,6 +151,12 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var victory_conq_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryConqBtn
 @onready var victory_d75_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryD75Btn
 @onready var victory_d60_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryD60Btn
+@onready var rebels_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow/RebelsOnBtn
+@onready var rebels_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow/RebelsOffBtn
+@onready var raiders_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidersRow/RaidersOnBtn
+@onready var raiders_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidersRow/RaidersOffBtn
+@onready var contested_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow/ConquestOnBtn
+@onready var contested_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow/ConquestOffBtn
 @onready var multiplayer_button: Button = $HUD/SetupScreen/Scroll/VBox/MultiplayerButton
 @onready var load_game_button: Button = $HUD/SetupScreen/Scroll/VBox/LoadGameButton
 @onready var version_label: Label = $HUD/SetupScreen/Scroll/VBox/VersionLabel
@@ -544,10 +553,19 @@ func _setup_ui_connections() -> void:
 	victory_conq_btn.pressed.connect(func(): _select_victory("conquest"))
 	victory_d75_btn.pressed.connect(func():  _select_victory("dom75"))
 	victory_d60_btn.pressed.connect(func():  _select_victory("dom60"))
+	rebels_on_btn.pressed.connect(func():  _select_rebels(true))
+	rebels_off_btn.pressed.connect(func(): _select_rebels(false))
+	raiders_on_btn.pressed.connect(func():  _select_raiders(true))
+	raiders_off_btn.pressed.connect(func(): _select_raiders(false))
+	contested_on_btn.pressed.connect(func():  _select_contested(true))
+	contested_off_btn.pressed.connect(func(): _select_contested(false))
 	_select_galaxy(game_galaxy_size)
 	_select_combat(_sp_combat_mode)
 	_select_fow(game_fow_enabled)
 	_select_victory(game_victory_condition)
+	_select_rebels(game_rebels_enabled)
+	_select_raiders(game_raiders_enabled)
+	_select_contested(game_contested_enabled)
 	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	quit_button.pressed.connect(func(): get_tree().quit())
@@ -688,6 +706,21 @@ func _refresh_setup_texts() -> void:
 	victory_d75_btn.tooltip_text = _t("tt_dom75")
 	victory_d60_btn.text = _t("dom60")
 	victory_d60_btn.tooltip_text = _t("tt_dom60")
+	opts.get_node("RebelsRow/RebelsLbl").text = _t("rebels_label")
+	rebels_on_btn.text = _t("on")
+	rebels_on_btn.tooltip_text = _t("tt_rebels_on")
+	rebels_off_btn.text = _t("off")
+	rebels_off_btn.tooltip_text = _t("tt_rebels_off")
+	opts.get_node("RaidersRow/RaidersLbl").text = _t("raiders_label")
+	raiders_on_btn.text = _t("on")
+	raiders_on_btn.tooltip_text = _t("tt_raiders_on")
+	raiders_off_btn.text = _t("off")
+	raiders_off_btn.tooltip_text = _t("tt_raiders_off")
+	opts.get_node("ConquestRow/ConquestLbl").text = _t("contested_label")
+	contested_on_btn.text = _t("on")
+	contested_on_btn.tooltip_text = _t("tt_contested_on")
+	contested_off_btn.text = _t("off")
+	contested_off_btn.tooltip_text = _t("tt_contested_off")
 	start_game_button.text = _t("start_game")
 	start_game_button.tooltip_text = _t("tt_start_game")
 	multiplayer_button.text = _t("multiplayer_btn")
@@ -1042,7 +1075,8 @@ func _start_game(player_configs: Array = []) -> void:
 		_game_logger.start_game(_game_seed, "sp", player_infos, game_galaxy_size, system_count)
 
 	# FUT-35: Designate contested systems (requires universe + players to be ready)
-	_init_contested_systems()
+	if game_contested_enabled:
+		_init_contested_systems()
 
 	# Start game
 	current_turn = 1
@@ -4624,6 +4658,9 @@ func _save_sp_settings() -> void:
 	cfg.set_value("sp", "combat_mode", _sp_combat_mode)
 	cfg.set_value("sp", "fow_enabled", game_fow_enabled)
 	cfg.set_value("sp", "victory", game_victory_condition)
+	cfg.set_value("sp", "rebels_enabled", game_rebels_enabled)
+	cfg.set_value("sp", "raiders_enabled", game_raiders_enabled)
+	cfg.set_value("sp", "contested_enabled", game_contested_enabled)
 	cfg.set_value("sp", "player_count", last_setup_player_count)
 	cfg.set_value("sp", "player_configs", last_setup_configs)
 	cfg.save("user://settings.cfg")
@@ -4645,6 +4682,9 @@ func _load_language_pref() -> void:
 		game_defender_bonus = bonus_map.get(_sp_combat_mode, Combat.DEFENDER_BONUS)
 		game_fow_enabled       = cfg.get_value("sp", "fow_enabled", true)
 		game_victory_condition = cfg.get_value("sp", "victory", "conquest")
+		game_rebels_enabled           = cfg.get_value("sp", "rebels_enabled", true)
+		game_raiders_enabled          = cfg.get_value("sp", "raiders_enabled", true)
+		game_contested_enabled = cfg.get_value("sp", "contested_enabled", false)
 		var pcount: int = cfg.get_value("sp", "player_count", 0)
 		if pcount > 0:
 			last_setup_player_count = pcount
@@ -4951,13 +4991,16 @@ func _process_turn_end() -> void:
 			system.process_production()
 
 	# 2. Rebellions (after production, before fleet arrival)
-	_process_rebellions()
+	if game_rebels_enabled:
+		_process_rebellions()
 
 	# 2b. Raiders (FUT-34): spawn raids and handle held system abandonment
-	_process_raiders()
+	if game_raiders_enabled:
+		_process_raiders()
 
 	# 2c. Contested systems (FUT-35): rotation, double-prod tick, rotation bounty
-	_process_contested()
+	if game_contested_enabled:
+		_process_contested()
 
 	# 2a. Fleet scan (discover stations while in transit)
 	_perform_fleet_scan()
@@ -5260,7 +5303,7 @@ func _process_turn_end() -> void:
 			var _sid_key := str(system.system_id)
 			_contested_pvp_happened[_sid_key] = true
 			var _univ_f := _count_universe_fighters()
-			var _imm_f := max(ShipTypes.CONTESTED_BOUNTY_FIGHTER_MIN,
+			var _imm_f: int = maxi(ShipTypes.CONTESTED_BOUNTY_FIGHTER_MIN,
 				int(float(_univ_f) * ShipTypes.CONTESTED_BOUNTY_FIGHTER_FRACTION
 					* ShipTypes.CONTESTED_CONQUEST_BOUNTY_FRACTION))
 			system.fighter_count += _imm_f
@@ -6054,7 +6097,7 @@ func _init_contested_systems() -> void:
 
 	# Pick from best 50% to add some variety, not always the exact same two
 	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
-	var pool_size := max(ShipTypes.CONTESTED_SYSTEM_COUNT, scored.size() / 2)
+	var pool_size: int = maxi(ShipTypes.CONTESTED_SYSTEM_COUNT, scored.size() / 2)
 	var pool: Array = scored.slice(0, pool_size)
 	pool.shuffle()
 
@@ -6172,9 +6215,9 @@ func _try_award_rotation_bounty(system_id: int) -> void:
 ## FUT-35: Roll one of 4 bounty options with equal probability (universe-scaled).
 func _roll_contested_full_bounty() -> Dictionary:
 	var univ_f := _count_universe_fighters()
-	var full_f := max(ShipTypes.CONTESTED_BOUNTY_FIGHTER_MIN,
+	var full_f: int = maxi(ShipTypes.CONTESTED_BOUNTY_FIGHTER_MIN,
 		int(float(univ_f) * ShipTypes.CONTESTED_BOUNTY_FIGHTER_FRACTION))
-	var full_b := max(ShipTypes.CONTESTED_BOUNTY_BOMBER_MIN,
+	var full_b: int = maxi(ShipTypes.CONTESTED_BOUNTY_BOMBER_MIN,
 		int(float(univ_f) * ShipTypes.CONTESTED_BOUNTY_BOMBER_FRACTION))
 	var options := [
 		{"fighters": full_f, "bombers": 0, "batteries": 0, "double_prod_turns": 0},
@@ -6212,7 +6255,7 @@ func _pick_contested_replacement(exclude_ids: Array[int]) -> int:
 	if scored.is_empty():
 		return -1
 	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
-	var pool_size := max(1, scored.size() / 3)
+	var pool_size: int = maxi(1, scored.size() / 3)
 	return scored[randi() % pool_size]["sid"]
 
 
@@ -7320,6 +7363,24 @@ func _select_victory(mode: String) -> void:
 	_opt_btn(victory_conq_btn, mode == "conquest")
 	_opt_btn(victory_d75_btn,  mode == "dom75")
 	_opt_btn(victory_d60_btn,  mode == "dom60")
+
+
+func _select_rebels(enabled: bool) -> void:
+	game_rebels_enabled = enabled
+	_opt_btn(rebels_on_btn,  enabled)
+	_opt_btn(rebels_off_btn, not enabled)
+
+
+func _select_raiders(enabled: bool) -> void:
+	game_raiders_enabled = enabled
+	_opt_btn(raiders_on_btn,  enabled)
+	_opt_btn(raiders_off_btn, not enabled)
+
+
+func _select_contested(enabled: bool) -> void:
+	game_contested_enabled = enabled
+	_opt_btn(contested_on_btn,  enabled)
+	_opt_btn(contested_off_btn, not enabled)
 
 
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────

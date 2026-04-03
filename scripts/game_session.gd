@@ -95,6 +95,9 @@ var _galaxy_size: String = "medium"
 var _combat_balance: String = "standard"
 var _fow_enabled: bool = true
 var _victory_condition: String = "conquest"
+var _rebels_enabled: bool = true
+var _raiders_enabled: bool = true
+var _contested_enabled: bool = false
 
 ## FUT-32: game logging level for MP server (-1 = off/default; set via --log-level=result|summary|full)
 var _mp_log_level: int = -1
@@ -196,6 +199,9 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 	_combat_balance   = settings.get("combat_balance", "standard")
 	_fow_enabled      = settings.get("fow", true)
 	_victory_condition = settings.get("victory", "conquest")
+	_rebels_enabled          = settings.get("rebels", true)
+	_raiders_enabled         = settings.get("raiders", true)
+	_contested_enabled = settings.get("contested", false)
 	_slow_mode              = settings.get("slow_mode", false)
 	_slow_turn_hour         = int(settings.get("slow_turn_hour", ShipTypes.SLOW_TURN_HOUR_DEFAULT))
 	_slow_ai_takeover_sec   = float(settings.get("slow_ai_takeover_hours", ShipTypes.SLOW_AI_TAKEOVER_HOURS_DEFAULT)) * 3600.0
@@ -1115,9 +1121,12 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	var _sz_per = {"small": 3, "medium": 5, "large": 7}
 	_game.system_count = _sz_bases.get(_galaxy_size, 15) + player_configs.size() * _sz_per.get(_galaxy_size, 5)
 	var _bal_map = {"aggressive": 1.0, "standard": Combat.DEFENDER_BONUS, "defensive": 2.0}
-	_game.game_defender_bonus    = _bal_map.get(_combat_balance, Combat.DEFENDER_BONUS)
-	_game.game_fow_enabled       = _fow_enabled
-	_game.game_victory_condition = _victory_condition
+	_game.game_defender_bonus           = _bal_map.get(_combat_balance, Combat.DEFENDER_BONUS)
+	_game.game_fow_enabled              = _fow_enabled
+	_game.game_victory_condition        = _victory_condition
+	_game.game_rebels_enabled           = _rebels_enabled
+	_game.game_raiders_enabled          = _raiders_enabled
+	_game.game_contested_enabled = _contested_enabled
 	_game.server_mode = true
 	add_child(_game)
 	# Connect game_over signal to handle victory
@@ -2069,9 +2078,12 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_game = scene.instantiate()
 	_game.player_count = _max_players
 	var _bal_map = {"aggressive": 1.0, "standard": Combat.DEFENDER_BONUS, "defensive": 2.0}
-	_game.game_defender_bonus    = _bal_map.get(_combat_balance, Combat.DEFENDER_BONUS)
-	_game.game_fow_enabled       = _fow_enabled
-	_game.game_victory_condition = _victory_condition
+	_game.game_defender_bonus           = _bal_map.get(_combat_balance, Combat.DEFENDER_BONUS)
+	_game.game_fow_enabled              = _fow_enabled
+	_game.game_victory_condition        = _victory_condition
+	_game.game_rebels_enabled           = _rebels_enabled
+	_game.game_raiders_enabled          = _raiders_enabled
+	_game.game_contested_enabled = _contested_enabled
 	_game.server_mode = true
 	add_child(_game)
 	_game.game_over.connect(_on_game_over)

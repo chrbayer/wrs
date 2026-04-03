@@ -39,6 +39,18 @@ Ein rundenbasiertes Strategiespiel, entwickelt mit [Godot 4.6](https://godotengi
 Das Projekt in Godot 4.6 öffnen und die Hauptszene (`scenes/main.tscn`) starten.
 Im Setup-Screen Spieleranzahl und KI-Taktiken wählen, dann „New Game" klicken.
 
+Verfügbare Spieloptionen:
+
+| Option | Default | Beschreibung |
+|--------|---------|--------------|
+| Galaxy Size | Medium | Kartengröße: Small / Medium / Large |
+| Combat Balance | Standard | Verteidigerbonus: Aggressive / Standard / Defensive |
+| Fog of War | On | Kriegsnebel an/aus |
+| Victory | Conquest | Siegbedingung: Conquest / 75% Dom. / 60% Dom. |
+| Rebellions | On | Rebellionsmechanik an/aus |
+| Raiders | On | Raider-Angriffe ab Runde 50 an/aus |
+| Contested Systems | Off | FUT-35 Contested-Systems-Feature an/aus |
+
 ### Android (APK)
 
 ```bash

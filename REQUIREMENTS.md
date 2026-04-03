@@ -352,6 +352,11 @@
 | GS-11 | FoW-Off shall also apply in single-player and hotseat modes: all systems are fully visible and `system_memory` is populated with real troop counts (no "?" placeholders) | ✅ Done |
 | GS-12 | SP game settings (galaxy size, combat balance, FoW, victory condition, player count, human/AI + tactic per slot) shall be persisted to `user://settings.cfg [sp]` when the game is started and restored on next app launch so the setup screen opens with the last-used configuration | ✅ Done |
 | GS-13 | MP game creation settings (galaxy size, combat balance, FoW, victory condition, slow mode, turn deadline hour, AI-takeover threshold, public flag) shall be persisted to `user://settings.cfg [mp]` when a game is created and restored when the multiplayer lobby opens; SP and MP settings are stored in separate sections and do not affect each other | ✅ Done |
+| GS-14 | The setup screen shall offer a **Rebellions** toggle: On (default) / Off. When off, `_process_rebellions()` is skipped entirely each turn — no uprisings can trigger. | ✅ Done |
+| GS-15 | The setup screen shall offer a **Raiders** toggle: On (default) / Off. When off, `_process_raiders()` is skipped entirely each turn — no raider fleets spawn. | ✅ Done |
+| GS-16 | The setup screen shall offer a **Contested Systems** toggle: Off (default) / On. When off, `_init_contested_systems()` is not called at game start and `_process_contested()` is skipped each turn — no gold-ring objectives, no bounties, no rotation. | ✅ Done |
+| GS-17 | GS-14–GS-16 are exposed as CLI flags in `simulation_runner.gd`: `--rebels=0\|1` (default 1), `--raiders=0\|1` (default 1), `--contested=0\|1` (default 0). The active values are recorded in the `config` block of `summary.json`. | ✅ Done |
+| GS-18 | GS-14–GS-16 are passed via the `settings` dict in multiplayer (`multiplayer_lobby.gd` → `GameSession.add_player()`). Defaults match SP defaults. MP lobby does not yet expose a UI toggle for these — host values are used. | ✅ Done |
 
 ---
 
@@ -1078,7 +1083,7 @@
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
 | FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | ✅ Phase 1–5b done |
-| FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition). See `FUT-06-KONZEPT.md` and GS-01–GS-11 | ✅ Done |
+| FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition, rebels/raiders/contested-systems toggles). See GS-01–GS-18 | ✅ Done |
 | FUT-07 | Second ship type (Bomber)                                                                          | ✅ Done |
 | FUT-08 | Conquest reduces production rate                                                                   | ✅ Done |
 | FUT-09 | Production rate upgrades                                                                           | ✅ Done |

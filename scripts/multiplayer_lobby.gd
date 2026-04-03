@@ -26,6 +26,9 @@ var _mp_galaxy_size: String = "medium"
 var _mp_combat_balance: String = "standard"
 var _mp_fow_enabled: bool = true
 var _mp_victory_condition: String = "conquest"
+var _mp_rebels_enabled: bool = true
+var _mp_raiders_enabled: bool = true
+var _mp_contested_enabled: bool = false
 # FUT-28: slow mode — daily wall-clock deadline
 var _mp_slow_mode: bool = false
 var _mp_slow_turn_hour: int = 23        # UTC hour (default 23:00 = midnight CET winter)
@@ -80,6 +83,12 @@ var _lobby_chat_lines: Array[String] = []
 @onready var mp_combat_d_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatDBtn
 @onready var mp_fow_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOnBtn
 @onready var mp_fow_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOffBtn
+@onready var mp_rebels_on_btn:    Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RebelsRow/RebelsOnBtn
+@onready var mp_rebels_off_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RebelsRow/RebelsOffBtn
+@onready var mp_raiders_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidersRow/RaidersOnBtn
+@onready var mp_raiders_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidersRow/RaidersOffBtn
+@onready var mp_contested_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ContestedRow/ContestedOnBtn
+@onready var mp_contested_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ContestedRow/ContestedOffBtn
 @onready var mp_victory_conq_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryConqBtn
 @onready var mp_victory_d75_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD75Btn
 @onready var mp_victory_d60_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD60Btn
@@ -154,6 +163,12 @@ func _ready() -> void:
 	mp_combat_d_btn.pressed.connect(func(): _mp_select_combat("defensive"))
 	mp_fow_on_btn.pressed.connect(func():  _mp_select_fow(true))
 	mp_fow_off_btn.pressed.connect(func(): _mp_select_fow(false))
+	mp_rebels_on_btn.pressed.connect(func():    _mp_select_rebels(true))
+	mp_rebels_off_btn.pressed.connect(func():   _mp_select_rebels(false))
+	mp_raiders_on_btn.pressed.connect(func():   _mp_select_raiders(true))
+	mp_raiders_off_btn.pressed.connect(func():  _mp_select_raiders(false))
+	mp_contested_on_btn.pressed.connect(func():  _mp_select_contested(true))
+	mp_contested_off_btn.pressed.connect(func(): _mp_select_contested(false))
 	mp_victory_conq_btn.pressed.connect(func(): _mp_select_victory("conquest"))
 	mp_victory_d75_btn.pressed.connect(func():  _mp_select_victory("dom75"))
 	mp_victory_d60_btn.pressed.connect(func():  _mp_select_victory("dom60"))
@@ -175,6 +190,9 @@ func _ready() -> void:
 	_mp_select_galaxy("medium")
 	_mp_select_combat("standard")
 	_mp_select_fow(true)
+	_mp_select_rebels(true)
+	_mp_select_raiders(true)
+	_mp_select_contested(false)
 	_mp_select_victory("conquest")
 	_mp_select_slow(false)
 	_mp_select_public(false)
@@ -229,6 +247,21 @@ func _refresh_texts() -> void:
 	mp_fow_on_btn.tooltip_text = _t("mp_tt_fow_on")
 	mp_fow_off_btn.text = _t("fow_off")
 	mp_fow_off_btn.tooltip_text = _t("mp_tt_fow_off")
+	get_node(opts + "/RebelsRow/RebelsLbl").text = _t("rebels_label")
+	mp_rebels_on_btn.text = _t("on")
+	mp_rebels_on_btn.tooltip_text = _t("tt_rebels_on")
+	mp_rebels_off_btn.text = _t("off")
+	mp_rebels_off_btn.tooltip_text = _t("tt_rebels_off")
+	get_node(opts + "/RaidersRow/RaidersLbl").text = _t("raiders_label")
+	mp_raiders_on_btn.text = _t("on")
+	mp_raiders_on_btn.tooltip_text = _t("tt_raiders_on")
+	mp_raiders_off_btn.text = _t("off")
+	mp_raiders_off_btn.tooltip_text = _t("tt_raiders_off")
+	get_node(opts + "/ContestedRow/ContestedLbl").text = _t("contested_label")
+	mp_contested_on_btn.text = _t("on")
+	mp_contested_on_btn.tooltip_text = _t("tt_contested_on")
+	mp_contested_off_btn.text = _t("off")
+	mp_contested_off_btn.tooltip_text = _t("tt_contested_off")
 	get_node(opts + "/VictoryRow/VictoryLbl").text = _t("victory_label")
 	mp_victory_conq_btn.text = _t("conquest")
 	mp_victory_conq_btn.tooltip_text = _t("tt_conquest")
@@ -372,8 +405,11 @@ func _on_create_pressed() -> void:
 		"password":       password_input.text.strip_edges(),
 		"galaxy_size":    _mp_galaxy_size,
 		"combat_balance": _mp_combat_balance,
-		"fow":            _mp_fow_enabled,
-		"victory":        _mp_victory_condition,
+		"fow":              _mp_fow_enabled,
+		"victory":          _mp_victory_condition,
+		"rebels":           _mp_rebels_enabled,
+		"raiders":          _mp_raiders_enabled,
+		"contested": _mp_contested_enabled,
 		"public":         _mp_public,
 		"slow_mode":              _mp_slow_mode,
 		"slow_turn_hour":         _mp_slow_turn_hour,
@@ -869,6 +905,24 @@ func _mp_select_fow(enabled: bool) -> void:
 	_opt_btn(mp_fow_off_btn, not enabled)
 
 
+func _mp_select_rebels(enabled: bool) -> void:
+	_mp_rebels_enabled = enabled
+	_opt_btn(mp_rebels_on_btn,  enabled)
+	_opt_btn(mp_rebels_off_btn, not enabled)
+
+
+func _mp_select_raiders(enabled: bool) -> void:
+	_mp_raiders_enabled = enabled
+	_opt_btn(mp_raiders_on_btn,  enabled)
+	_opt_btn(mp_raiders_off_btn, not enabled)
+
+
+func _mp_select_contested(enabled: bool) -> void:
+	_mp_contested_enabled = enabled
+	_opt_btn(mp_contested_on_btn,  enabled)
+	_opt_btn(mp_contested_off_btn, not enabled)
+
+
 func _mp_select_victory(mode: String) -> void:
 	_mp_victory_condition = mode
 	_opt_btn(mp_victory_conq_btn, mode == "conquest")
@@ -899,6 +953,9 @@ func _save_mp_settings() -> void:
 	cfg.set_value("mp", "galaxy_size",          _mp_galaxy_size)
 	cfg.set_value("mp", "combat_balance",        _mp_combat_balance)
 	cfg.set_value("mp", "fow_enabled",           _mp_fow_enabled)
+	cfg.set_value("mp", "rebels_enabled",        _mp_rebels_enabled)
+	cfg.set_value("mp", "raiders_enabled",       _mp_raiders_enabled)
+	cfg.set_value("mp", "contested_enabled",     _mp_contested_enabled)
 	cfg.set_value("mp", "victory",               _mp_victory_condition)
 	cfg.set_value("mp", "slow_mode",             _mp_slow_mode)
 	cfg.set_value("mp", "slow_turn_hour",        _mp_slow_turn_hour)
@@ -914,6 +971,9 @@ func _load_mp_settings() -> void:
 	_mp_select_galaxy(cfg.get_value("mp", "galaxy_size", _mp_galaxy_size))
 	_mp_select_combat(cfg.get_value("mp", "combat_balance", _mp_combat_balance))
 	_mp_select_fow(cfg.get_value("mp", "fow_enabled", _mp_fow_enabled))
+	_mp_select_rebels(cfg.get_value("mp", "rebels_enabled", _mp_rebels_enabled))
+	_mp_select_raiders(cfg.get_value("mp", "raiders_enabled", _mp_raiders_enabled))
+	_mp_select_contested(cfg.get_value("mp", "contested_enabled", _mp_contested_enabled))
 	_mp_select_victory(cfg.get_value("mp", "victory", _mp_victory_condition))
 	_mp_select_slow(cfg.get_value("mp", "slow_mode", _mp_slow_mode))
 	_mp_select_public(cfg.get_value("mp", "public", _mp_public))

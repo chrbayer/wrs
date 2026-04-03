@@ -722,6 +722,78 @@ toggle_mode = true
 text = "60% Dom."
 tooltip_text = "Win by controlling 60% of all star systems"
 
+[node name="RebelsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RebelsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Rebellions:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="RebelsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+tooltip_text = "Rebellions enabled: dominant players risk uprisings in their own systems"
+
+[node name="RebelsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+tooltip_text = "Rebellions disabled: no uprisings"
+
+[node name="RaidersRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RaidersLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Raiders:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="RaidersOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+tooltip_text = "Raiders enabled: from turn 50 onward, independent raider fleets attack"
+
+[node name="RaidersOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+tooltip_text = "Raiders disabled: no raider attacks"
+
+[node name="ConquestRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ConquestLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Contested Sys.:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="ConquestOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+tooltip_text = "Contested Systems enabled: two central systems are marked as objectives (gold ring) with bounties for the holder"
+
+[node name="ConquestOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+tooltip_text = "Contested Systems disabled: no contested objectives"
+
 [node name="StartGameButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32

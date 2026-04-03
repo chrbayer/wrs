@@ -21,6 +21,9 @@ extends Node
 ##                          dom75    — player controlling ≥75% of total production wins
 ##                          conquest — last player standing wins
 ##   --log-level=LEVEL    off|result|summary|full (simulator treats off as full)
+##   --rebels=0|1         Rebellion mechanic on/off (default: 1)
+##   --raiders=0|1        Raider attacks on/off (default: 1)
+##   --contested=0|1      Contested Systems mechanic on/off (default: 0)
 ##
 ## Output:
 ##   <out>/games.jsonl   — one JSONL line per completed game
@@ -92,6 +95,9 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	var map: String = _cfg["map"]
 	game.system_count = _sz_bases.get(map, 15) + n * _sz_per.get(map, 5)
 	game.game_galaxy_size = map
+	game.game_rebels_enabled           = _cfg.get("rebels", true)
+	game.game_raiders_enabled          = _cfg.get("raiders", true)
+	game.game_contested_enabled = _cfg.get("contested", false)
 	game.server_mode = true
 	add_child(game)
 
@@ -294,6 +300,9 @@ func _write_summary(out_dir: String) -> void:
 			"map": _cfg["map"],
 			"base_seed": _cfg["base_seed"],
 			"log_level": _cfg["log_level_name"],
+			"rebels": _cfg["rebels"],
+			"raiders": _cfg["raiders"],
+			"contested": _cfg["contested"],
 		},
 		"total_games": total,
 		"games_timed_out": timed_out_count,
@@ -359,5 +368,8 @@ func _parse_args() -> bool:
 		"log_level": log_level,
 		"log_level_name": log_level_name,
 		"victory": victory_raw,
+		"rebels": args.get("rebels", "1") != "0",
+		"raiders": args.get("raiders", "1") != "0",
+		"contested": args.get("contested", "0") != "0",
 	}
 	return true
