@@ -366,6 +366,7 @@ var _touch_mode: bool = false          # True when touchscreen detected
 var _touch_ui_scaled: bool = false     # True after _apply_touch_ui_scaling() ran once
 var _name_dialog_target: LineEdit = null  # Target LineEdit for touch name-entry overlay
 var _touch_handler: TouchHandler = null  # Gesture state machine (Phase 2+)
+var _has_hw_keyboard: bool = false       # True after any real key event received
 
 # ── Map pan / zoom (FUT-23 Phase 3) ─────────────────────────────────────────
 const MAP_ZOOM_MIN: float = 0.25
@@ -436,6 +437,19 @@ func _ready() -> void:
 		_apply_touch_ui_scaling()
 		# Re-fit after two frames so layout engine has processed scaled min-sizes
 		_resize_setup_screen_after_scale.call_deferred()
+		# CH-32: hide chat input row until virtual keyboard is confirmed (or HW keyboard detected).
+		var _chat_ir := get_node_or_null("HUD/ChatPanel/VBox/InputRow")
+		if _chat_ir:
+			_chat_ir.visible = false
+		# Wire up native virtual keyboard show/hide on chat input focus.
+		chat_input.focus_entered.connect(func():
+			if not _has_hw_keyboard:
+				DisplayServer.virtual_keyboard_show(chat_input.text)
+		)
+		chat_input.focus_exited.connect(func():
+			if not _has_hw_keyboard:
+				DisplayServer.virtual_keyboard_hide()
+		)
 
 
 func _draw() -> void:
@@ -446,6 +460,10 @@ func _draw() -> void:
 		var tex_offset := _map_offset - _fow_gen_offset * tex_zoom
 		draw_texture_rect(visibility_texture,
 			Rect2(tex_offset, visibility_texture.get_size() * tex_zoom), false)
+
+	# Universe boundary marker (touch + web only)
+	if (_touch_mode or OS.has_feature("web")) and game_started and not setup_screen.visible:
+		_draw_universe_border()
 
 	# Draw shield lines after visibility overlay, before fleet arrow
 	if game_started and not setup_screen.visible:
@@ -2591,6 +2609,16 @@ func _count_shield_structures(adj: Dictionary) -> int:
 
 
 func _input(event: InputEvent) -> void:
+	# Detect hardware keyboard: any real key press marks it as present.
+	if _touch_mode and not _has_hw_keyboard \
+			and event is InputEventKey and not event.echo \
+			and event.physical_keycode != KEY_NONE:
+		_has_hw_keyboard = true
+		# Chat input row can now be used without the virtual keyboard.
+		var ir := get_node_or_null("HUD/ChatPanel/VBox/InputRow")
+		if ir:
+			ir.visible = true
+
 	# On touch devices: intercept screen-touch on setup screen to force
 	# LineEdit focus + virtual keyboard.
 	if _touch_mode and setup_screen.visible \
@@ -2897,6 +2925,23 @@ func _map_to_world(screen_pos: Vector2) -> Vector2:
 func _world_to_screen(world_pos: Vector2) -> Vector2:
 	return world_pos * _map_zoom + _map_offset
 
+## Draw a dashed border around the universe AABB (touch mode + web only).
+func _draw_universe_border() -> void:
+	if systems.is_empty():
+		return
+	var aabb := _systems_aabb()
+	var pad  := UniverseGenerator.MAP_EDGE_MARGIN
+	var bpos := (aabb.position - Vector2(pad, pad)) * _map_zoom + _map_offset
+	var bsize := (aabb.size + Vector2(pad, pad) * 2.0) * _map_zoom
+	var col  := Color(0.5, 0.5, 0.8, 0.35)
+	var w    := 1.5
+	var d    := 12.0
+	draw_dashed_line(bpos, bpos + Vector2(bsize.x, 0.0), col, w, d)
+	draw_dashed_line(bpos + Vector2(bsize.x, 0.0), bpos + bsize, col, w, d)
+	draw_dashed_line(bpos + bsize, bpos + Vector2(0.0, bsize.y), col, w, d)
+	draw_dashed_line(bpos + Vector2(0.0, bsize.y), bpos, col, w, d)
+
+
 ## Axis-aligned bounding box of all system world positions.
 func _systems_aabb() -> Rect2:
 	if systems.is_empty():
@@ -2920,21 +2965,39 @@ func _zoom_to_fit(padding: float = 80.0) -> void:
 	_map_offset = vp * 0.5 - aabb.get_center() * _map_zoom
 	_apply_map_transform()
 
-## Clamp _map_offset so at least `margin` px of the systems AABB is always visible.
-func _clamp_map_offset(margin: float = 80.0) -> void:
+## Clamp _map_offset so the universe border stays visible.
+## When the border fits in the viewport it is kept fully visible (MAP_PAN_MARGIN).
+## When it is larger than the viewport, at least MAP_PAN_OVERLAP px remain on screen.
+func _clamp_map_offset() -> void:
 	if systems.is_empty():
 		return
 	var vp   := get_viewport().get_visible_rect().size
 	var aabb := _systems_aabb()
-	# Screen-space edges of the world AABB
-	var sx0 := aabb.position.x * _map_zoom + _map_offset.x
-	var sx1 := aabb.end.x      * _map_zoom + _map_offset.x
-	var sy0 := aabb.position.y * _map_zoom + _map_offset.y
-	var sy1 := aabb.end.y      * _map_zoom + _map_offset.y
-	if sx1 < margin:        _map_offset.x += margin - sx1
-	elif sx0 > vp.x - margin: _map_offset.x -= sx0 - (vp.x - margin)
-	if sy1 < margin:        _map_offset.y += margin - sy1
-	elif sy0 > vp.y - margin: _map_offset.y -= sy0 - (vp.y - margin)
+	var pad  := UniverseGenerator.MAP_EDGE_MARGIN
+	var border := aabb.grow(pad)
+	# Border edges in screen space
+	var bx0 := border.position.x * _map_zoom + _map_offset.x
+	var bx1 := border.end.x      * _map_zoom + _map_offset.x
+	var by0 := border.position.y * _map_zoom + _map_offset.y
+	var by1 := border.end.y      * _map_zoom + _map_offset.y
+	var bw  := bx1 - bx0
+	var bh  := by1 - by0
+	var m   := ShipTypes.MAP_PAN_MARGIN
+	var ov  := ShipTypes.MAP_PAN_OVERLAP
+	# X axis
+	if bw <= vp.x:
+		if bx0 < m:        _map_offset.x += m - bx0
+		if bx1 > vp.x - m: _map_offset.x -= bx1 - (vp.x - m)
+	else:
+		if bx1 < ov:        _map_offset.x += ov - bx1
+		elif bx0 > vp.x - ov: _map_offset.x -= bx0 - (vp.x - ov)
+	# Y axis
+	if bh <= vp.y:
+		if by0 < m:        _map_offset.y += m - by0
+		if by1 > vp.y - m: _map_offset.y -= by1 - (vp.y - m)
+	else:
+		if by1 < ov:        _map_offset.y += ov - by1
+		elif by0 > vp.y - ov: _map_offset.y -= by0 - (vp.y - ov)
 
 ## Apply the current _map_zoom / _map_offset to MapContainer.
 func _apply_map_transform() -> void:
@@ -9084,6 +9147,11 @@ func _on_load_game_from_setup_pressed() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_on_quit_requested()
+	elif what == NOTIFICATION_WM_SIZE_CHANGED:
+		# Invalidate FoW texture so _draw() skips reprojection with stale size.
+		# It will be regenerated at the start of the next turn.
+		visibility_texture = null
+		queue_redraw()
 
 
 ## Intercept window close — quit the application.
@@ -9239,7 +9307,30 @@ func _toggle_chat_panel() -> void:
 		if unread_sender >= 0 and unread_sender != _chat_selected_recipient:
 			_chat_selected_recipient = unread_sender
 		_refresh_chat_display()
-		chat_input.grab_focus()
+		var _chat_ir := get_node_or_null("HUD/ChatPanel/VBox/InputRow")
+		if _chat_ir and (_chat_ir.visible or not _touch_mode):
+			chat_input.grab_focus()
+		# Touch mode: show input row and trigger VK; check after delay if VK appeared.
+		if _touch_mode and not _has_hw_keyboard and _chat_ir:
+			_chat_ir.visible = true
+			chat_input.grab_focus()
+			_check_vk_appeared.call_deferred()
+
+
+## Check if the native virtual keyboard appeared after a short delay (CH-33).
+## If it did, the input row stays visible. If it didn't (VK height = 0),
+## hide it again — a custom keyboard fallback can be added in a future phase.
+func _check_vk_appeared() -> void:
+	await get_tree().create_timer(0.35).timeout
+	var ir := get_node_or_null("HUD/ChatPanel/VBox/InputRow")
+	if ir == null or _has_hw_keyboard:
+		return
+	if DisplayServer.virtual_keyboard_get_height() > 0:
+		# Native VK is working — keep the row visible.
+		pass
+	else:
+		# Native VK did not appear — hide input row until custom KB is implemented.
+		ir.visible = false
 
 
 func _first_unread_sender() -> int:

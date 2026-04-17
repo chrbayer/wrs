@@ -22,10 +22,6 @@ window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
-[input_devices]
-
-pointing/emulate_mouse_from_touch=true
-
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

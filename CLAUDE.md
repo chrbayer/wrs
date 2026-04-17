@@ -85,6 +85,25 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 - **Gesten:** `TouchHandler`-Node: tap → select, double_tap → open panel, long_press → open panel (ersetzt Doppelklick AN-09), pinch → zoom, two_finger_pan/drag → pan.
 - **Bounds:** `_clamp_map_offset()` verhindert Off-Screen-Pan. `_zoom_to_fit()` passt Zoom auf alle Systeme an (Spielstart, Doppeltap auf leere Fläche).
 
+## Build & Export
+
+```bash
+# Android APK (Debug, mit Debug-Keystore signiert)
+./build_android.sh --debug          # → exports/wrs_debug.apk
+
+# Android APK (Release)
+WRS_KEYSTORE_PATH=... WRS_KEYSTORE_ALIAS=... WRS_KEYSTORE_PASS=... ./build_android.sh
+
+# Linux Client (headless)
+godot --headless --export-release "Linux/X11" exports/wrs_linux.x86_64
+
+# Projekt starten (Desktop)
+godot scenes/main.tscn
+```
+
+Export-Templates: `~/.local/share/godot/export_templates/4.6.2.stable/`
+Android Build Template: `android/build/` (aus `android_source.zip` der Export-Templates)
+
 ## Workflow
 
 - Branch: `feature/fut-23-touch-controls`

@@ -147,11 +147,13 @@ const LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = 604800.0  # Max lobby age for slow-
 
 # UI layout
 const CHAT_PANEL_WIDTH: float = 330.0  # Width of the collapsible chat/diplomacy side panel
+const MAP_PAN_MARGIN: float = 40.0     # Screen-edge margin when universe fits in viewport
+const MAP_PAN_OVERLAP: float = 120.0   # Minimum visible px of universe border when universe larger than viewport
 
 # Save / Load system
 const SAVE_VERSION: int = 3          # Increment when save format changes incompatibly
 const MIN_SUPPORTED_SAVE_VERSION: int = 1  # Saves older than this cannot be migrated
-const GAME_VERSION: String = "0.9.3"  # Major.Feature.Bugfix — shown in start screen and save files
+const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start screen and save files
 
 
 ## Get the travel speed for a fleet based on composition
