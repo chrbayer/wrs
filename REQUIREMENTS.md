@@ -173,6 +173,22 @@
 
 ---
 
+## Raid (FUT-42)
+
+| ID   | Requirement                                                              | Status |
+|------|--------------------------------------------------------------------------|--------|
+| RD-01 | A fleet may be dispatched in **Raid** mode (`Fleet.is_raid`), chosen via a single "Raid" checkbox in the send dialog. Raid mode is available for any enemy/neutral target a normal attack could reach. | 🔲 In progress |
+| RD-02 | A raid fights exactly `RAID_COMBAT_ROUNDS` ship-to-ship round(s) on arrival, then the surviving attackers retreat. A raid **never occupies or conquers** the target, even if it eliminates the entire garrison. | 🔲 In progress |
+| RD-03 | Raid combat sequence: (1) shield-line attrition on the inbound path (as any fleet); (2) full battery pre-combat salvo incl. saturation (C-23); (3) bomber precision strike vs batteries (C-21); (4) `RAID_COMBAT_ROUNDS` ship round(s) with `DEFENDER_BONUS`; (5) bomber production damage (FUT-12 formula). Implemented in `Combat.resolve_raid()`. | 🔲 In progress |
+| RD-04 | When raid and assault fleets arrive at the same system in the same turn, **raids resolve first** (against the original garrison), then assaults against the weakened garrison. Raids are resolved **per fleet individually** (each returns to its own source); no cross-fleet/owner merging. | 🔲 In progress |
+| RD-05 | A raid reduces the target garrison by the combat losses; the system's **owner is unchanged** even if the garrison is eliminated (left with remaining/zero garrison). Production damage and destroyed batteries persist. | 🔲 In progress |
+| RD-06 | Surviving raiders form a **normal return fleet** (`is_raid = false`) with `source_system_id` = raided system, `target_system_id` = original source. It is subject to shield attrition like any fleet. If the source system was captured while the raid was out, the return fleet performs a normal (hostile) arrival — fleets are never redirected mid-flight. | 🔲 In progress |
+| RD-07 | A raid produces a combat report for involved players showing damage dealt, losses taken, batteries destroyed, production damage, and surviving ships returning. | 🔲 In progress |
+| RD-08 | AI tactics do **not** use raids in v1 (human-only); a sim-validated Bomber-tactic integration is deferred (see `FUT-42-RAID-PLANUNG.md`). | 🔲 In progress |
+| RD-09 | `Fleet.is_raid` is serialized (`to_dict`/`from_dict`); `SAVE_VERSION` is incremented with an additive migration. | 🔲 In progress |
+
+---
+
 ## Rebellion
 
 | ID   | Requirement                                                              | Status |
@@ -1118,6 +1134,7 @@
 | FUT-38 | Transporter unit (concept stub): morale anchor (negates travel-morale penalty for the escorted stack) + carrier (bombers travel at fighter speed). See `FUT-38-TRANSPORTER-PLANUNG.md`. | 📝 Konzept |
 | FUT-39 | Balance pass 2026-06-25 + AI tactic force-ratio bugfix. Battery saturation (C-23), `BOMBER_DEFENSE` 0.67→0.8, shield tuning (`SHIELD_BLOCKADE_THRESHOLD` 2.5→3.0, `SHIELD_BATTERY_SUPPORT_FACTOR` 0.5→0.3). Sim-validated (4×160 paired games): tactic-parity spread 30→14 pts, stalemates 39%→19%. See update note 2026-06-25. | ✅ Done |
 | FUT-40 | AI tool usage. A: station build gate on reachable neutrals (built ~4× more). A2: defensive station placement bridging shield-line gaps. B: shields beyond Fortress — **abandoned** (shields are a comparative good; spreading them regresses balance — Fortress-only is intended). C: Bomber AI tactic — strong duelist (74% head-to-head) but FFA spoiler, so kept selectable-only (`SELECTABLE_TACTICS`), not in the auto-rotation. See `FUT-40-KI-WERKZEUGNUTZUNG-PLANUNG.md`. | ✅ Done |
+| FUT-42 | Fleet **Raid** mode: a fleet fights one round then survivors retreat to source; never conquers. Raids-first resolution, full battery salvo, bomber production-sabotage/battery-snipe synergy. Human-only in v1 (AI deferred). See RD-01–RD-09, `FUT-42-RAID-PLANUNG.md`. | 🔲 In progress |
 | FUT-41 | Fortress AI passivity — **investigated, no fix.** Tried a "sortie from strength" relief (lower the coordinated-attack ratio when fortified / holding a clear advantage / large surplus). Result: duel win rate barely moved (4.7%→7.0%), while FFA timeouts spiked 19%→41% and the other tactics regressed. Conclusion: Fortress's 1:1 weakness is largely **inherent to the turtle archetype** (slow start, non-decisive sorties, hard-countered by bombers); forcing aggression turns it into a bad Balanced and breaks its FFA role. Fortress is left as-is — a defensive specialist, strong in its FFA survival niche, weak 1:1 by design. | ✅ Investigated |
 
 ---
@@ -1167,6 +1184,7 @@
 | FIGHTER_MORALE_PENALTY | 0.2 (20%) | Attack power reduction per turn beyond threshold |
 | FIGHTER_MORALE_MIN | 0.5 (50%) | Minimum fighter morale (attack power floor) |
 | MAX_FLEET_SIZE | 40 | Maximum ships per combat wave (merged fleets exceeding this are split) |
+| RAID_COMBAT_ROUNDS | 1 | Ship-to-ship rounds a raiding fleet fights before survivors retreat (FUT-42) |
 | REBELLION_DOMINANCE_FACTOR | 1.3 | Rebellion triggers when player power > avg power × this factor |
 | REBELLION_DOMINANCE_WEIGHT_SYSTEMS | 4.0 | Weight of system count in power score |
 | REBELLION_DOMINANCE_WEIGHT_COMBAT | 0.1 | Weight of combat power (fighter equivalents) in power score |

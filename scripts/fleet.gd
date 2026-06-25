@@ -36,6 +36,11 @@ var intercept_point: Vector2 = Vector2.ZERO
 ## Used for blip/segment calculations that need a source position.
 var spawn_position: Vector2 = Vector2.ZERO
 
+## Raid mode (FUT-42): true for an outbound raiding fleet — it fights one round on arrival,
+## never occupies, and its survivors spawn a normal return fleet to source_system_id.
+## The return fleet itself is a normal fleet (is_raid = false).
+var is_raid: bool = false
+
 ## Legacy constant for backwards compatibility
 const TRAVEL_SPEED: float = 150.0
 
@@ -130,6 +135,8 @@ func to_dict() -> Dictionary:
 	if spawn_position != Vector2.ZERO:
 		d["spawn_pos_x"] = spawn_position.x
 		d["spawn_pos_y"] = spawn_position.y
+	if is_raid:
+		d["is_raid"] = true
 	return d
 
 
@@ -148,4 +155,6 @@ static func from_dict(d: Dictionary) -> Fleet:
 		f.intercept_point = Vector2(d.get("intercept_point_x", 0.0), d.get("intercept_point_y", 0.0))
 	if d.has("spawn_pos_x"):
 		f.spawn_position = Vector2(d["spawn_pos_x"], d["spawn_pos_y"])
+	if d.get("is_raid", false):
+		f.is_raid = true
 	return f

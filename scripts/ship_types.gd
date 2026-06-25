@@ -49,6 +49,10 @@ const CONQUEST_PRODUCTION_LOSS: int = 1
 # Fleet size limit — fleets exceeding this are split into waves for combat
 const MAX_FLEET_SIZE: int = 40
 
+# Raid mode (FUT-42): a raiding fleet fights this many ship-to-ship rounds, then survivors
+# retreat to the source system. A raid never occupies/conquers the target.
+const RAID_COMBAT_ROUNDS: int = 1
+
 # Raider faction (FUT-34)
 const RAIDER_OWNER_ID: int = -2              # Distinguishes raiders from neutral (-1)
 const RAIDER_FIRST_ATTACK_TURN: int = 50     # Earliest possible raid

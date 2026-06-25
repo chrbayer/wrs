@@ -88,7 +88,8 @@ static func resolve_battery_combat(battery_count: int, attacker_fighters: int, a
 static func resolve_combat(att_fighters: int, att_bombers: int, attacker_id: int,
 						   def_fighters: int, def_bombers: int, defender_id: int,
 						   battery_count: int = 0, attacker_fighter_morale: float = 1.0,
-						   defender_bonus: float = DEFENDER_BONUS) -> CombatResult:
+						   defender_bonus: float = DEFENDER_BONUS,
+						   max_rounds: int = MAX_COMBAT_ROUNDS) -> CombatResult:
 	var attackers_f = att_fighters
 	var attackers_b = att_bombers
 	var defenders_f = def_fighters
@@ -111,7 +112,7 @@ static func resolve_combat(att_fighters: int, att_bombers: int, attacker_id: int
 	# Phase 2: Ship-to-ship combat
 	var round_count = 0
 
-	while (attackers_f + attackers_b) > 0 and (defenders_f + defenders_b) > 0 and round_count < MAX_COMBAT_ROUNDS:
+	while (attackers_f + attackers_b) > 0 and (defenders_f + defenders_b) > 0 and round_count < max_rounds:
 		round_count += 1
 
 		# Calculate attack power for this round (attacker morale affects fighter attack only)
@@ -565,5 +566,72 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 			result["production_damage"] = int(ceil(damage_ratio))
 			if result["production_damage"] > 0:
 				result["log"].append("Bomber attack damages production by %d" % result["production_damage"])
+
+	return result
+
+
+## FUT-42: Resolve a single raiding fleet against a system — RAID_COMBAT_ROUNDS ship rounds, no
+## occupation. Ownership never changes; surviving attackers retreat (caller spawns the return fleet).
+## raid_force: {"fighters": int, "bombers": int, "fighter_morale": float}
+## Returns: survivor_fighters/survivor_bombers (retreat), def_fighter_losses/def_bomber_losses (apply
+##   to garrison), battery_kills, battery_losses (batteries destroyed), production_damage, log.
+static func resolve_raid(system: StarSystem, raid_force: Dictionary, effective_battery_count: int = -1) -> Dictionary:
+	var result := {
+		"survivor_fighters": 0, "survivor_bombers": 0,
+		"def_fighter_losses": 0, "def_bomber_losses": 0,
+		"battery_kills": 0, "battery_losses": 0,
+		"production_damage": 0, "log": [],
+	}
+	var owner: int = system.owner_id
+	var def_f: int = system.fighter_count
+	var def_b: int = system.bomber_count
+	var bat_count: int = effective_battery_count if effective_battery_count >= 0 else system.battery_count
+	var total_raid_bombers: int = raid_force.get("bombers", 0)
+	var morale: float = raid_force.get("fighter_morale", 1.0)
+
+	# Split into waves; each wave: battery salvo (+ saturation) + bomber precision strike + one round.
+	var waves: Array = split_into_waves(0, raid_force.get("fighters", 0), raid_force.get("bombers", 0), morale)
+	waves.sort_custom(func(a, b):
+		return calculate_attack_power(a["fighters"], a["bombers"], a["fighter_morale"]) > calculate_attack_power(b["fighters"], b["bombers"], b["fighter_morale"]))
+
+	var wave_index: int = 0
+	for wave in waves:
+		var wf: int = wave["fighters"]
+		var wb: int = wave["bombers"]
+		if bat_count > 0:
+			var eff: float = maxf(ShipTypes.BATTERY_WAVE_MIN, pow(1.0 - ShipTypes.BATTERY_WAVE_DECAY, wave_index))
+			var br: Dictionary = resolve_battery_combat(bat_count, wf, wb, eff)
+			wf = max(0, wf - br["fighter_kills"])
+			wb = max(0, wb - br["bomber_kills"])
+			result["battery_kills"] += br["fighter_kills"] + br["bomber_kills"]
+			if wb > 0:
+				var killed: int = mini(wb / ShipTypes.BOMBER_BATTERY_KILL_THRESHOLD, bat_count)
+				if killed > 0:
+					bat_count -= killed
+					result["battery_losses"] += killed
+		wave_index += 1
+		if wf + wb <= 0:
+			continue
+		if def_f + def_b <= 0:
+			# Garrison already gutted by an earlier wave — survivors just retreat
+			result["survivor_fighters"] += wf
+			result["survivor_bombers"] += wb
+			continue
+		# One ship-to-ship round (batteries already fired → pass battery_count 0)
+		var cr: CombatResult = resolve_combat(wf, wb, -99, def_f, def_b, owner, 0, morale, DEFENDER_BONUS, ShipTypes.RAID_COMBAT_ROUNDS)
+		# resolve_combat reports losses for BOTH sides regardless of the nominal winner
+		def_f = max(0, def_f - cr.defender_fighter_losses)
+		def_b = max(0, def_b - cr.defender_bomber_losses)
+		result["def_fighter_losses"] += cr.defender_fighter_losses
+		result["def_bomber_losses"] += cr.defender_bomber_losses
+		result["survivor_fighters"] += max(0, wf - cr.attacker_fighter_losses)
+		result["survivor_bombers"] += max(0, wb - cr.attacker_bomber_losses)
+
+	# Production damage from bombers (FUT-12 formula), only on player-owned systems
+	if total_raid_bombers > 0 and owner >= 0:
+		var original_defenders: int = system.fighter_count + system.bomber_count
+		if original_defenders > 0:
+			var ratio: float = minf(float(total_raid_bombers) / float(original_defenders), 3.0)
+			result["production_damage"] = int(ceil(ratio))
 
 	return result
