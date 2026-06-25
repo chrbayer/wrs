@@ -2718,6 +2718,11 @@ static func _ai_consider_station_build(state: Dictionary, result: Dictionary) ->
 ## Find a good position for AI to build a station.
 ## L4: tries multiple angles and distances from the frontier toward the nearest enemy.
 static func _find_station_build_position(state: Dictionary) -> Vector2:
+	# FUT-40 A2: prefer a defensive gap-filling position (bridge a shield-line gap) when one exists
+	var def_pos: Vector2 = _find_defensive_station_position(state)
+	if def_pos != Vector2.ZERO:
+		return def_pos
+
 	var all_systems = state["all_systems"]
 	var all_stations = state["all_stations"]
 
@@ -2795,6 +2800,46 @@ static func _find_station_build_position(state: Dictionary) -> Vector2:
 
 			return candidate
 
+	return Vector2.ZERO
+
+
+## FUT-40 A2: find a position that bridges a shield-line gap between two owned battery-rich
+## systems too far apart for a direct line (distance in (MAX, 2×MAX)). A station at their
+## midpoint makes both legs (system↔station) shield-capable. Requires ≥1 frontier endpoint
+## so it closes an actual defensive gap rather than decorating the interior.
+static func _find_defensive_station_position(state: Dictionary) -> Vector2:
+	var owned: Array = state["owned_systems"]
+	var min_bat: int = ShipTypes.SHIELD_MIN_BATTERIES
+	var max_d: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
+	var min_d: float = UniverseGenerator.MIN_SYSTEM_DISTANCE
+	for i in range(owned.size()):
+		var a = owned[i]
+		if a.battery_count < min_bat:
+			continue
+		for j in range(i + 1, owned.size()):
+			var b = owned[j]
+			if b.battery_count < min_bat:
+				continue
+			var d: float = a.position.distance_to(b.position)
+			# Too close → direct line already possible; too far → midpoint legs exceed range
+			if d <= max_d or d > 2.0 * max_d:
+				continue
+			if not _is_frontier(a, state) and not _is_frontier(b, state):
+				continue
+			var mid: Vector2 = (a.position + b.position) * 0.5
+			# Validate placement: not too close to any existing system or station
+			var ok: bool = true
+			for sys in state["all_systems"]:
+				if mid.distance_to(sys.position) < min_d:
+					ok = false
+					break
+			if ok:
+				for st in state["all_stations"]:
+					if mid.distance_to(st["position"]) < min_d:
+						ok = false
+						break
+			if ok:
+				return mid
 	return Vector2.ZERO
 
 
