@@ -64,9 +64,20 @@ Rest der Fighter = Fracht (volle Moral). Bomber = immer Fracht. Geschwindigkeit/
    Träger über MP direkt von einer Station starten. (Bekannte, vorbestehende Rand-Lücke: ein *Raid von
    einer Station* verliert seine Überlebenden, da der Raid-Rückkehr-Pfad nur System-Quellen kennt.)
 
-## KI (deferred)
-Wie bei Raids v1 **human-only**: Intercept ist für die KI ohnehin deaktiviert, der RPS-Konter griffe also
-nicht — die KI würde einen ungekonterten Tiefschlag bekommen. Später sim-validiert (mit KI-Intercept).
+## KI — bewusst human-only (Entscheidung 2026-06-26)
+Träger bleiben **dauerhaft human-only**, nicht nur „v1 deferred". Begründung (im Code verifiziert):
+- **Konter fehlt der KI:** Der Träger ist gezielt nur über Intercept konterbar (CR-05). In `ai_controller.gd`
+  ist Intercept aber bewusst aus (`result["intercept_orders"] = []`, „no evidence of effectiveness, wastes
+  fighters"). KI-Träger wären in KI-vs-KI ein **ungekonterter Tiefschlag** → verzerrt Balance, trifft das
+  bestätigte Muster „mehr KI-Breite → FFA-Timeouts steigen".
+- **Vorbedingung dünn:** Träger werden an Stationen gebaut; die KI baut Stationen nur spät/konditional
+  (`_ai_consider_station_build`) und produziert dort nur Batterien. Trägernutzung bräuchte neue
+  Entscheidungslogik für ein seltenes Late-Game-Randverhalten — geringer ROI.
+- **Asymmetrie ist gewollt:** ein human-exklusives taktisches Werkzeug (wie in vielen Strategiespielen).
+
+Wiedervorlage nur in dieser Reihenfolge: (1) funktionsfähiges KI-Intercept, (2) moderate KI-Trägerlogik,
+(3) Simulationsvalidierung. Der höhere KI-Hebel ist ohnehin FUT-40 (KI nutzt Stationen/Schilde überhaupt
+sinnvoll) — siehe `FUT-40-KI-WERKZEUGNUTZUNG-PLANUNG.md`.
 
 ## Offen/tunebar
 Baukosten (FÄ an Station) + Bauzeit; Träger-Defense im Intercept (0); ob der Rückflug abfangbar ist (leere
