@@ -72,6 +72,7 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var send_panel: Panel = $HUD/SendPanel
 @onready var fighter_slider: HSlider = $HUD/SendPanel/VBox/FighterSlider
 @onready var bomber_slider: HSlider = $HUD/SendPanel/VBox/BomberSlider
+var raid_check: CheckBox = null  # FUT-42: "Raid" toggle, created programmatically in _ready
 @onready var send_count_label: Label = $HUD/SendPanel/VBox/CountLabel
 @onready var send_button: Button = $HUD/SendPanel/VBox/SendButtonContainer/SendButton
 @onready var send_max_button: Button = $HUD/SendPanel/VBox/SendButtonContainer/SendMaxButton
@@ -554,6 +555,13 @@ func _setup_ui_connections() -> void:
 	cancel_button.pressed.connect(_on_send_cancelled)
 	fighter_slider.value_changed.connect(_on_fighter_slider_changed)
 	bomber_slider.value_changed.connect(_on_bomber_slider_changed)
+	# FUT-42: programmatic "Raid" checkbox in the send panel (avoids editing main.tscn)
+	raid_check = CheckBox.new()
+	raid_check.text = _t("raid")
+	raid_check.name = "RaidCheck"
+	raid_check.tooltip_text = _t("raid")
+	bomber_slider.get_parent().add_child(raid_check)
+	bomber_slider.get_parent().move_child(raid_check, bomber_slider.get_index() + 1)
 	continue_button.pressed.connect(_on_continue_pressed)
 	player_count_option.item_selected.connect(_on_player_count_changed)
 	start_game_button.pressed.connect(_on_start_game_pressed)
@@ -3997,6 +4005,13 @@ func _on_send_confirmed() -> void:
 		bombers
 	)
 
+	# FUT-42: raid mode applies only to enemy/neutral SYSTEM targets (not own/allied, not stations)
+	if raid_check and raid_check.button_pressed and send_target_system != null \
+			and send_target_station_idx < 0:
+		var _tgt_owner: int = send_target_system.owner_id
+		if _tgt_owner != current_player and not _are_allied(current_player, _tgt_owner):
+			fleet.is_raid = true
+
 	# Remove ships from source
 	if send_source_system:
 		send_source_system.remove_fighters(fighters)
@@ -4014,6 +4029,8 @@ func _on_send_confirmed() -> void:
 
 	# Update UI
 	send_panel.visible = false
+	if raid_check:
+		raid_check.button_pressed = false  # FUT-42: reset raid toggle after each send
 	show_fleet_arrow = false
 	queue_redraw()
 	_update_ui()
@@ -4030,6 +4047,8 @@ func _on_send_confirmed() -> void:
 
 func _on_send_cancelled() -> void:
 	send_panel.visible = false
+	if raid_check:
+		raid_check.button_pressed = false  # FUT-42: reset raid toggle on cancel
 	show_fleet_arrow = false
 	queue_redraw()
 	send_source_system = null

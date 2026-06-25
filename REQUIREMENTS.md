@@ -185,7 +185,7 @@
 | RD-06 | Surviving raiders form a **normal return fleet** (`is_raid = false`) with `source_system_id` = raided system, `target_system_id` = original source. It is subject to shield attrition like any fleet. If the source system was captured while the raid was out, the return fleet performs a normal (hostile) arrival — fleets are never redirected mid-flight. | 🔲 In progress |
 | RD-07 | A raid produces a combat report for involved players showing damage dealt, losses taken, batteries destroyed, production damage, and surviving ships returning. | 🔲 In progress |
 | RD-08 | AI tactics do **not** use raids in v1 (human-only); a sim-validated Bomber-tactic integration is deferred (see `FUT-42-RAID-PLANUNG.md`). | 🔲 In progress |
-| RD-09 | `Fleet.is_raid` is serialized (`to_dict`/`from_dict`); `SAVE_VERSION` is incremented with an additive migration. | 🔲 In progress |
+| RD-09 | `Fleet.is_raid` is serialized as an optional key in `to_dict`/`from_dict` (absent ⇒ false), consistent with `is_patrol`/`is_intercept`. The field is additive and backward-compatible — no `SAVE_VERSION` bump required (old saves load with `is_raid=false`; new saves degrade gracefully in older builds). | ✅ Done |
 
 ---
 
