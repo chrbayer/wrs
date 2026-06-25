@@ -1,0 +1,49 @@
+# FUT-40 — KI nutzt ihre Werkzeuge (Schilde, Stationen, Bomber-Taktik)
+
+> Status: **In Arbeit.** Die KI lässt zwei Hauptfeatures (FUT-19 Schildlinien, FUT-20 Stationen) in
+> KI-Spielen brachliegen und baut kaum Bomber. Ziel: diese Werkzeuge in KI-Partien lebendig machen.
+> Jede Änderung per Simulation verifizieren, bevor committet wird.
+
+## Befunde (aus Simulationsanalyse, 160 Spiele)
+
+- **Schilde:** ⌀ 2.5 Kreuzungen/Spiel. Gebaut **nur von Fortress** (`_find_fortress_shield_partner`
+  wird ausschließlich aus `_execute_fortress` aufgerufen). Rush/Economy/Balanced bilden nie Schilde.
+- **Stationen:** 8 Platzierungen in 160 Spielen. `_ai_consider_station_build` blockt bei
+  `neutrals.size() > 0` — durch memory-basierte „bekannte" (auch unerreichbare) Neutrale praktisch nie erfüllt.
+- **Bomber:** Nur Balanced baut nennenswert; Rush nie. Kein dedizierter Bomber-Spielstil mehr
+  (Enum: NONE/RANDOM/RUSH/FORTRESS/ECONOMY/BALANCED).
+
+## Arbeitsstränge
+
+### A — Stationsbau-Gate lockern  *(zuerst, am isoliertesten/messbarsten)*
+`_ai_consider_station_build`: `neutrals.size() > 0` ersetzen durch „keine **erreichbaren** Neutralen
+nahe der Front" (z.B. innerhalb `MAX_SYSTEM_DISTANCE × 1.5` eines eigenen Systems). Erhält die Absicht
+(erst in echte Systeme expandieren), entsperrt aber den Bau, wenn lokale Expansion erschöpft ist.
+Messung: `station_placed`/Spiel sowie Win%/Timeout (Stationen kosten 24+ FÄ — dürfen nicht schaden).
+**Status: implementiert, in Simulation.**
+
+### A2 — Defensiver Stationsbau (Schildlinien-Lücken füllen)
+Stationen sind nicht nur offensives Staging. Eine Station kann eine **Schildlinien-Lücke überbrücken**:
+zwei eigene batteriestarke Systeme, die für eine direkte Linie zu weit auseinander liegen (>`MAX_SYSTEM_DISTANCE`),
+lassen sich über eine dazwischen gesetzte Station **verketten** (System↔Station↔System; die L1-System↔Station-
+Schildlinien existieren bereits). Aktuell platziert `_find_station_build_position` Stationen nur Richtung
+nächstem Feind. Erweiterung: Kandidatenposition auch am Mittelpunkt zweier eigener ≥2-Batterie-Systeme,
+deren Abstand im Bereich (`MAX_SYSTEM_DISTANCE`, `2 × MAX_SYSTEM_DISTANCE`) liegt und deren beide Teilstrecken
+≤`MAX_SYSTEM_DISTANCE` werden — schließt eine sonst unschützbare Frontlücke. Danach Schildaktivierung über
+die neue Station (Strang B / vorhandene L1-Logik). Priorität gegenüber offensiver Platzierung je nach Lage
+(unter Druck defensiv, sonst offensiv).
+
+### B — Schilde über Fortress hinaus
+Schildbau-Logik aus Fortress in einen taktik-neutralen Helfer ziehen; Balanced/Economy bauen Schilde
+auf **ruhigen** Fronten (kein aktiver Angriff), wenn batteriestarke Systempaare vorhanden sind.
+Risiko: Über-Fortifizierung → Win%/Timeout beobachten.
+
+### C — Bomber-Taktik zurückholen
+Neuer Enum-Wert `BOMBER`; `_execute_bomber`: bomberlastige Produktion, Ziele = batterie-/schildstarke
+Systeme (Counter aktiv ausspielen). Tuning so, dass es kein schlechteres Balanced ist. `class_name`-Cache
+nicht betroffen (kein neues Skript). Simulation mit BOMBER in der Taktik-Rotation.
+
+## Offene Fragen
+- ~~Sollen Stationen auch *defensiv* gebaut werden?~~ **Ja** (Strang A2): Schildlinien-Lücken füllen.
+- Bomber-Taktik: eigener Force-Ratio-Wert (`AI_RATIO_*`)?
+- Verhältnis zu den deaktivierten Subsystemen (Patrouille I1 / Intercept J1) — reaktivieren oder entfernen?

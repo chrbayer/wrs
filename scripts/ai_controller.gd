@@ -2691,10 +2691,16 @@ static func _ai_consider_station_build(state: Dictionary, result: Dictionary) ->
 	if own_stations.size() >= ShipTypes.MAX_STATIONS_PER_PLAYER:
 		return
 
-	# Only build late-game: no neutrals reachable, large fighter surplus, not under attack
+	# Only build late-game: local expansion exhausted, large fighter surplus, not under attack.
+	# FUT-40 A: gate on *reachable* neutrals (within frontier reach), not all known neutrals —
+	# far/unreachable known neutrals (FoW memory) must not block station building forever.
 	var neutrals: Array = _get_known_neutrals(state)
-	if neutrals.size() > 0:
-		return  # Expand into real systems first — they produce, stations don't
+	var neutral_reach: float = UniverseGenerator.MAX_SYSTEM_DISTANCE * 1.5
+	for n in neutrals:
+		var n_pos: Vector2 = n["position"]
+		for sys in state["owned_systems"]:
+			if sys.position.distance_to(n_pos) <= neutral_reach:
+				return  # a reachable neutral exists — expand into it first
 	if state.get("recently_attacked", {}).size() > 0:
 		return
 	if state["owned_systems"].size() < 5:
