@@ -1213,7 +1213,7 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 			# negate Rush's numbers advantage; better to cherry-pick soft targets instead.
 			# Apply penalty even when battery count is unknown but presence is confirmed
 			# (FoW: count=-1 but has_batteries=true means the system was seen with batteries).
-			if state.get("tactic", "") == "Rush":
+			if state.get("tactic", -1) == Player.AiTactic.RUSH:
 				var bat_count: int = t.get("battery_count", -1)
 				if bat_count >= ShipTypes.RUSH_AVOID_BATTERY_THRESHOLD:
 					score *= ShipTypes.RUSH_BATTERY_SCORE_PENALTY
@@ -1231,11 +1231,15 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 	var is_damaged: bool = damaged.has(target_id)
 	var is_reconquest: bool = reconquest.has(target_id)
 	var _base_ratio: float
-	match state.get("tactic", ""):
-		"Rush":    _base_ratio = ShipTypes.AI_RATIO_RUSH
-		"Fortress": _base_ratio = ShipTypes.AI_RATIO_FORTRESS
-		"Economy": _base_ratio = ShipTypes.AI_RATIO_ECONOMY
-		_:         _base_ratio = ShipTypes.AI_RATIO_BALANCED
+	var _ratio_tactic: int = state.get("tactic", Player.AiTactic.BALANCED)
+	if _ratio_tactic == Player.AiTactic.RUSH:
+		_base_ratio = ShipTypes.AI_RATIO_RUSH
+	elif _ratio_tactic == Player.AiTactic.FORTRESS:
+		_base_ratio = ShipTypes.AI_RATIO_FORTRESS
+	elif _ratio_tactic == Player.AiTactic.ECONOMY:
+		_base_ratio = ShipTypes.AI_RATIO_ECONOMY
+	else:
+		_base_ratio = ShipTypes.AI_RATIO_BALANCED
 	var required_ratio: float = 1.0 if is_depleted else _base_ratio
 	if is_damaged:
 		required_ratio -= 0.3  # A1: easier to commit when we already hurt them
