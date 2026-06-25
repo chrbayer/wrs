@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Represents a player in the game
 
-enum AiTactic { NONE, RANDOM, RUSH, FORTRESS, ECONOMY, BALANCED }
+enum AiTactic { NONE, RANDOM, RUSH, FORTRESS, ECONOMY, BALANCED, BOMBER }
 
 var id: int
 var player_name: String
@@ -34,9 +34,15 @@ const TACTIC_NAMES = {
 	AiTactic.FORTRESS: "Fortress",
 	AiTactic.ECONOMY: "Economy",
 	AiTactic.BALANCED: "Balanced",
+	AiTactic.BOMBER: "Bomber",
 }
 
+# Default auto-assignment pool (RANDOM / sim default) — kept FFA-balanced WITHOUT Bomber:
+# a dedicated Bomber AI spoils 4-way games (drags them to timeout, see FUT-40 C). Bomber is a
+# strong duelist and remains fully playable, but only when explicitly selected — not auto-assigned.
 const CONCRETE_TACTICS = [AiTactic.RUSH, AiTactic.FORTRESS, AiTactic.ECONOMY, AiTactic.BALANCED]
+# Manually-selectable tactics (lobby/setup dropdowns) — superset including Bomber.
+const SELECTABLE_TACTICS = [AiTactic.RUSH, AiTactic.FORTRESS, AiTactic.ECONOMY, AiTactic.BALANCED, AiTactic.BOMBER]
 
 
 func _init(player_id: int, name: String = "", p_is_ai: bool = false, p_ai_tactic: AiTactic = AiTactic.NONE) -> void:

@@ -73,6 +73,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 | `FUT-22-KONZEPT.md` | Multiplayer-Architektur, Protokoll, Implementierungsstatus |
 | `FUT-37-LLM-KI-PLANUNG.md` | Konzept: LLM-gestützter KI-Spieler (zurückgestellt) |
 | `FUT-38-TRANSPORTER-PLANUNG.md` | Stub: Transporter-Einheit (Moral-Anker + Bomber-Träger) |
+| `FUT-40-KI-WERKZEUGNUTZUNG-PLANUNG.md` | KI nutzt Werkzeuge: Stationen (A/A2), Schilde (B verworfen), Bomber-Taktik (C) |
 | `Spezifikation.md` | Original-Spezifikation (historisch) |
 | `ToDo.md` | Aufgabenliste (nicht committen) |
 

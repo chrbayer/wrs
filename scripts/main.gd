@@ -940,6 +940,7 @@ func _rebuild_player_config(count: int) -> void:
 		tactic_option.add_item(_t("fortress"), Player.AiTactic.FORTRESS)
 		tactic_option.add_item(_t("economy"), Player.AiTactic.ECONOMY)
 		tactic_option.add_item(_t("balanced"), Player.AiTactic.BALANCED)
+		tactic_option.add_item(_t("bomber"), Player.AiTactic.BOMBER)
 		tactic_option.name = "TacticOption_%d" % i
 		tactic_option.custom_minimum_size = Vector2(130, 0)
 		tactic_option.visible = false

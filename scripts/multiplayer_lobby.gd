@@ -132,6 +132,7 @@ const TACTIC_NAMES: Dictionary = {
 	Player.AiTactic.FORTRESS: "fortress",
 	Player.AiTactic.ECONOMY: "economy",
 	Player.AiTactic.BALANCED: "balanced",
+	Player.AiTactic.BOMBER: "bomber",
 }
 
 
@@ -373,6 +374,7 @@ func _rebuild_slot_config_rows(count: int) -> void:
 		tactic_opt.add_item(_t("fortress"), Player.AiTactic.FORTRESS)
 		tactic_opt.add_item(_t("economy"), Player.AiTactic.ECONOMY)
 		tactic_opt.add_item(_t("balanced"), Player.AiTactic.BALANCED)
+		tactic_opt.add_item(_t("bomber"), Player.AiTactic.BOMBER)
 		tactic_opt.select(tactic_opt.get_item_index(Player.AiTactic.BALANCED))
 		tactic_opt.custom_minimum_size = Vector2(120, 36)
 		tactic_opt.add_theme_font_size_override("font_size", 20)

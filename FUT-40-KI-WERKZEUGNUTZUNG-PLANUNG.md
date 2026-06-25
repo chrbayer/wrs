@@ -67,10 +67,32 @@ Patt; die spät-gewinnende Fortress verliert ihren Siegpfad). Das **validiert da
 (Schilde nur von Fortress) als korrekt — der „KI baut kaum Schilde"-Befund ist für Schilde *gewollt*, kein Bug.
 Schilde bleiben Fortress' Alleinstellungsmerkmal.
 
-### C — Bomber-Taktik zurückholen
-Neuer Enum-Wert `BOMBER`; `_execute_bomber`: bomberlastige Produktion, Ziele = batterie-/schildstarke
-Systeme (Counter aktiv ausspielen). Tuning so, dass es kein schlechteres Balanced ist. `class_name`-Cache
-nicht betroffen (kein neues Skript). Simulation mit BOMBER in der Taktik-Rotation.
+### C — Bomber-Taktik zurückholen  *(umgesetzt — als optionale Nicht-Default-Taktik)*
+Neuer Enum-Wert `BOMBER`; `_execute_bomber`: bomberlastige Produktion (~1/3 Flottenanteil, alle Interior-
+MAX-Systeme), Ziele = batterie-/schildstarke Systeme, Bomber in Hauptangriffen, Fernschläge (kein Moral-Malus).
+
+**Befund per 1:1-Round-Robin (Idee: alle Taktikpaare, 2 Spieler, 64 Spiele/Paar — isoliert reine Matchup-
+Stärke ohne FFA-Kingmaking/Spoiler-Confound):**
+
+| Taktik | Head-to-head | | Taktik | Head-to-head |
+|--------|--------------|---|--------|--------------|
+| Bomber | **74%** | | Rush | 44% |
+| Balanced | 64% | | Fortress | **4.7%** |
+| Economy | 60% | | | |
+
+Fast strikte Rangleiter (kein RPS): Bomber › Balanced › Economy › Rush › Fortress. Erkenntnisse:
+1. **Bomber ist im Duell die stärkste Taktik** (schlägt jeden; Fortress 60:0) — über *strategische*
+   Eigenschaften (Produktionsschaden, Moral-Immunität, Defense-Umgehung), **nicht** Kampfwerte:
+   `BOMBER_DEFENSE` 0.67 vs 0.8 ergibt bytegleiche Matchups (Bomber ist Offensiv-Einheit, Defense fast irrelevant).
+2. **Aber im 4er-FFA ist Bomber ein Spoiler** (15% Siege, **48% Timeout** statt 19%): zermürbt alle per
+   Produktionsschaden, gewinnt selbst zu langsam → Patt. Ratio-Tuning (50%→33% Bomberanteil) ändert die FFA-Quote nicht.
+3. **Fortress ist die eigentlich kaputte Taktik** (4.7% Duell, verliert jedes Matchup) — funktioniert nur im
+   FFA via Überleben/Kingmaking, ergreift nie die Initiative. → **FUT-41-Kandidat.**
+4. **Economy ist gesund** (60% Duell) — *kein* Wackelkandidat; Prämisse „Economy raus" damit widerlegt.
+
+**Entscheidung:** Economy bleibt in der Default-/Auto-Rotation (`CONCRETE_TACTICS` — FFA bleibt ausbalanciert).
+Bomber ist als starker Duellist erhalten, aber **nur manuell wählbar** (`SELECTABLE_TACTICS`, Setup-/Lobby-
+Dropdowns), *nicht* auto-zugewiesen — sonst spoilert er das FFA. `class_name`-Cache nicht betroffen (kein neues Skript).
 
 ## Offene Fragen
 - ~~Sollen Stationen auch *defensiv* gebaut werden?~~ **Ja** (Strang A2): Schildlinien-Lücken füllen.

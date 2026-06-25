@@ -18,6 +18,7 @@ KI-Taktiken:
 • Balanced — ausgewogene Strategie: Batterien an der Frontlinie, koordinierte Angriffe, Bombereinsätze im Spätverlauf
 • Fortress — baut viele Batterien und Schildlinien, defensiv; greift nur bei klarer Überlegenheit an
 • Economy — priorisiert Produktionsupgrades; schaltet auf Angriff wenn wirtschaftlich dominant
+• Bomber — bomberlastig: greift befestigte Systeme an, Fernschläge ohne Moral-Malus, Produktionssabotage (nur manuell wählbar)
 • Random — wählt zufällig eine der obigen Taktiken
 
 Mehrere menschliche Spieler am selben Gerät: Hotseat-Modus (s.u.).""",
@@ -368,6 +369,7 @@ AI tactics:
 - Balanced -- well-rounded strategy: batteries on the front line, coordinated attacks, bomber strikes in the late game
 - Fortress -- builds many batteries and shield lines, plays defensively; attacks only with clear superiority
 - Economy -- prioritises production upgrades; switches to attack mode when economically dominant
+- Bomber -- bomber-heavy: strikes fortified systems, long-range attacks with no morale penalty, production sabotage (manual selection only)
 - Random -- randomly picks one of the above tactics
 
 Multiple human players on one device: use Hotseat mode (see below).""",
