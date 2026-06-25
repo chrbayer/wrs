@@ -48,10 +48,24 @@ ruhige Runde. Folge: flächendeckende Schilde → defensiveres Meta → **Fortre
 steigen, die schild-ignorierenden Tempo-Taktiken (Rush/Economy) übernehmen. Entspricht dem bereits im
 Code dokumentierten „runaway"-Problem (Balanced+Fortress-Fallback), hier als Schild-Variante.
 
-**Redesign-Ansatz (offen):** Schildaktivierung *selektiv* statt opportunistisch — z.B. nur bei
-Stalemate-Druck (`expansion_stall_turns`/`stalemate_scale`), nur 1 Struktur pro Spieler statt bis zum
-Max, oder nur als gezielter Frontabschnitt-Schutz gegen einen identifizierten Angreifer. Erst mit klarem
-selektivem Trigger erneut versuchen.
+**Selektiver Redesign — ebenfalls verworfen.** Zweiter Versuch: Schild nur bei `expansion_stall_turns ≥ 15`,
+max. *eine* Linie pro Nicht-Fortress-Spieler, ruhige Front. Ergebnis:
+
+| Metrik | A2 | naive B | selektive B2 |
+|--------|----|---------|--------------|
+| shield_crossing | 490 | 2278 | 1081 (6.7/Spiel) |
+| Win% R/E/F/B | 23/19/13/26 | 31/26/0/17 | 26/11/**3**/32 |
+| Timeout | 19% | 26% | **28%** |
+
+Weniger extrem, aber **immer noch klare Regression** (Fortress 3%, Economy halbiert, Timeout 28%). Grund:
+der Stall-Trigger feuert im Spätspiel für *jeden* Spieler → fast alle bauen ihre eine Linie → das Meta
+verklebt trotzdem. Stillstand ist genau der Moment, in dem die Schildwand am meisten schadet.
+
+**Fazit B — abgeschlossen, nicht weiterverfolgen.** Schilde sind ein **komparatives Gut**: stark, wenn nur
+*einer* sie hat (überlebt länger, konvertiert spät), wertlos/schädlich, wenn *alle* sie haben (universelles
+Patt; die spät-gewinnende Fortress verliert ihren Siegpfad). Das **validiert das ursprüngliche Design**
+(Schilde nur von Fortress) als korrekt — der „KI baut kaum Schilde"-Befund ist für Schilde *gewollt*, kein Bug.
+Schilde bleiben Fortress' Alleinstellungsmerkmal.
 
 ### C — Bomber-Taktik zurückholen
 Neuer Enum-Wert `BOMBER`; `_execute_bomber`: bomberlastige Produktion, Ziele = batterie-/schildstarke
