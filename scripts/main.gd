@@ -4266,6 +4266,8 @@ func _execute_ai_turn() -> void:
 			distance,
 			bombers
 		)
+		if order.get("raid", false):  # FUT-42: AI raid (Bomber tactic)
+			fleet.is_raid = true
 
 		source.remove_fighters(fighters)
 		source.remove_bombers(bombers)
@@ -4370,6 +4372,12 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 			var dist: float = system.position.distance_to(src_sys.position)
 			fleets_in_transit.append(Fleet.new(rf.owner_id, surv_f, system.system_id,
 				rf.source_system_id, current_turn, dist, surv_b))
+		# FUT-42: log the raid (counts actual raids resolved — visible in the simulation)
+		_game_logger.log_raid_attack(current_turn, rf.owner_id, system.system_id, owner_before,
+			rr["def_fighter_losses"] + rr["def_bomber_losses"],
+			(rf.fighter_count - surv_f) + (rf.bomber_count - surv_b),
+			rr["battery_losses"], rr["production_damage"], surv_f + surv_b)
+
 		# Raid combat report (name-based so it reads correctly for raider and defender alike).
 		var report := {
 			"is_raid": true,

@@ -2250,10 +2250,56 @@ static func _execute_bomber(state: Dictionary) -> Dictionary:
 				if not order.is_empty():
 					fleet_orders.append(order)
 
+	# FUT-42: hit-and-run raids — project interior bombers at fortified/economic targets (they return)
+	_add_bomber_raids(state, fleet_orders)
+
 	_add_interior_forwarding(state, fleet_orders, 5)
 
 	return {"production_changes": production_changes, "fleet_orders": fleet_orders}
 
+
+## FUT-42: Bomber-tactic raids. Sends interior bomber stockpiles (+ light escort) as hit-and-run
+## raids (raid=true) on battery-rich / high-production enemy systems within extended range (bombers
+## ignore the morale penalty). The fleet survives and returns — low-risk economic/battery harassment.
+## Bounded to `max_raids` per turn. Test feature (FUT-42 AI integration).
+static func _add_bomber_raids(state: Dictionary, fleet_orders: Array, max_raids: int = 2) -> void:
+	var enemies: Array = _get_known_enemies(state)
+	if enemies.is_empty():
+		return
+	var raids_sent: int = 0
+	for sys in state["owned_systems"]:
+		if raids_sent >= max_raids:
+			break
+		if sys.bomber_count < 6:
+			continue  # need a meaningful bomber payload
+		if _has_fleet_targeting_from(state, sys.system_id):
+			continue
+		# Pick the most worthwhile raid target in extended range (production + battery snipe value).
+		var best: Dictionary = {}
+		var best_score: float = 0.0
+		for e in enemies:
+			if _has_fleet_targeting(state, e["system_id"]):
+				continue
+			var d: float = sys.position.distance_to(e["position"])
+			if d > UniverseGenerator.MAX_SYSTEM_DISTANCE * 2.5:
+				continue
+			var bat: int = e.get("battery_count", -1)
+			var score: float = float(e.get("production_rate", 3))
+			if bat >= 2:
+				score += float(bat) * 2.0  # battery-rich systems are prime snipe targets
+			score = score / maxf(1.0, d / 200.0)
+			if score > best_score:
+				best_score = score
+				best = e
+		if best.is_empty():
+			continue
+		# Send all bombers + a light escort (absorbs battery fire); keep a small garrison.
+		var escort: int = clampi(sys.fighter_count - 5, 0, sys.bomber_count)
+		fleet_orders.append({
+			"source_id": sys.system_id, "target_id": best["system_id"],
+			"fighters": escort, "bombers": sys.bomber_count, "raid": true,
+		})
+		raids_sent += 1
 
 
 static func _execute_balanced(state: Dictionary) -> Dictionary:

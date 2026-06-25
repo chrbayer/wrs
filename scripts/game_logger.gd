@@ -304,6 +304,26 @@ func log_raid_abandoned(turn: int, system_id: int, turns_held: int) -> void:
 	})
 
 
+## Log a fleet raid (FUT-42): one-round hit-and-run, survivors retreat. Counts actual raids resolved.
+func log_raid_attack(turn: int, attacker_id: int, target_system: int, target_owner: int,
+		def_losses: int, att_losses: int, batteries_destroyed: int, production_damage: int,
+		survivors: int) -> void:
+	if not enabled or log_level < LOG_FULL:
+		return
+	_events.append({
+		"type": "raid_attack",
+		"turn": turn,
+		"attacker_id": attacker_id,
+		"target_system": target_system,
+		"target_owner": target_owner,
+		"def_losses": def_losses,
+		"att_losses": att_losses,
+		"batteries_destroyed": batteries_destroyed,
+		"production_damage": production_damage,
+		"survivors": survivors,
+	})
+
+
 ## Log an immediate contested bounty (25% on PvP conquest, FUT-35).
 func log_contested_conquest_bounty(turn: int, system_id: int, winner_id: int, fighters: int, bombers: int) -> void:
 	if not enabled or log_level < LOG_FULL:

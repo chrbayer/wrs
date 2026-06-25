@@ -1584,6 +1584,8 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		var distance = source.position.distance_to(target_pos)
 		var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
 							  current_turn, distance, bombers)
+		if order.get("raid", false):  # FUT-42: AI raid (Bomber tactic)
+			fleet.is_raid = true
 		source.remove_fighters(fighters)
 		source.remove_bombers(bombers)
 		game.fleets_in_transit.append(fleet)

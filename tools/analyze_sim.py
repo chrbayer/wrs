@@ -116,6 +116,33 @@ def analyse(games: list[dict]) -> None:
         avg = sum(vals) / len(vals)
         print(f"{tactic:<14} {len(vals):>11} {avg:>9.1f}")
 
+    # FUT-42: raid activity
+    raid_total = 0
+    raid_games = 0
+    raid_by_tactic: dict[str, int] = defaultdict(int)
+    raid_bat = 0
+    raid_prod = 0
+    for g in games:
+        pid_to_tactic = {p["id"]: tactic_of(p) for p in g.get("players", [])}
+        n_here = 0
+        for ev in g.get("events", []):
+            if ev.get("type") == "raid_attack":
+                raid_total += 1
+                n_here += 1
+                raid_bat += ev.get("batteries_destroyed", 0)
+                raid_prod += ev.get("production_damage", 0)
+                t = pid_to_tactic.get(ev.get("attacker_id", -1))
+                if t:
+                    raid_by_tactic[t] += 1
+        if n_here:
+            raid_games += 1
+    print("\n--- Raids (FUT-42) ---")
+    print(f"Total raids: {raid_total}  ({raid_total/total:.2f}/game, in {raid_games}/{total} games)")
+    if raid_total:
+        print(f"  batteries sniped: {raid_bat}   production damage dealt: {raid_prod}")
+        for t in sorted(raid_by_tactic):
+            print(f"  {t:<12} {raid_by_tactic[t]} raids")
+
     # Human vs AI win rates (if mixed games)
     human_wins = 0
     human_games = 0
