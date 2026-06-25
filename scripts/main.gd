@@ -2319,6 +2319,8 @@ func _show_owned_system_info(system: StarSystem) -> void:
 	]
 	if system.battery_count > 0:
 		info += _t("sys_batteries_bracket") % system.battery_count
+	if system.carrier_count > 0:
+		info += _t("sys_carriers_bracket") % system.carrier_count
 	info += "\n%s" % system.get_production_mode_string()
 	system_info_label.text = info
 
@@ -4451,8 +4453,9 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 		if surv_f + surv_b > 0 and rf.source_system_id >= 0 and rf.source_system_id < systems.size():
 			var src_sys = systems[rf.source_system_id]
 			var dist: float = system.position.distance_to(src_sys.position)
+			# FUT-38: a carrier accompanying a raid returns home with the surviving force.
 			fleets_in_transit.append(Fleet.new(rf.owner_id, surv_f, system.system_id,
-				rf.source_system_id, current_turn, dist, surv_b))
+				rf.source_system_id, current_turn, dist, surv_b, rf.carrier_count))
 		# FUT-42: log the raid (counts actual raids resolved — visible in the simulation)
 		_game_logger.log_raid_attack(current_turn, rf.owner_id, system.system_id, owner_before,
 			rr["def_fighter_losses"] + rr["def_bomber_losses"],
@@ -5456,6 +5459,15 @@ func _process_turn_end() -> void:
 		var old_bombers = system.bomber_count
 		var old_batteries = system.battery_count
 
+		# FUT-38 Phase 5: carriers arriving with assault/reinforcement fleets. Carriers are
+		# non-combatants (their cargo has already been unpacked into fighters/bombers); they only
+		# survive under the post-combat owner (or an ally of it), and a change of ownership wipes
+		# the previous owner's parked carriers.
+		var arriving_carriers: Dictionary = {}  # owner_id -> carrier_count
+		for _cf in fleets_here:
+			if _cf.carrier_count > 0:
+				arriving_carriers[_cf.owner_id] = arriving_carriers.get(_cf.owner_id, 0) + _cf.carrier_count
+
 		var merged = Combat.merge_fleets_by_owner(fleets_here)
 
 		# Phase 4 — Allied garrison: fleets from allied players land without fighting.
@@ -5539,6 +5551,15 @@ func _process_turn_end() -> void:
 				system.owner_id = _best_pid
 		system.fighter_count = result["remaining_fighters"]
 		system.bomber_count = result["remaining_bombers"]
+
+		# FUT-38 Phase 5: resolve carrier survival now that the post-combat owner is final.
+		# Ownership change destroys the previous owner's parked carriers (defenceless once the
+		# system falls); surviving carriers belong to the new owner or its allies.
+		if old_owner != system.owner_id:
+			system.carrier_count = 0
+		for _cid in arriving_carriers:
+			if _cid == system.owner_id or _are_allied(_cid, system.owner_id):
+				system.carrier_count += arriving_carriers[_cid]
 
 		# Apply conquest penalty (FUT-08) — only for player-owned systems (PR-11)
 		var conquest_production_loss: int = 0

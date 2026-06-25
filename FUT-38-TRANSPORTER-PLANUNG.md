@@ -43,13 +43,15 @@ Neue Felder: `carrier_count` (0/1), `escort_fighter_count` (Teilmenge der Fighte
 Rest der Fighter = Fracht (volle Moral). Bomber = immer Fracht. Geschwindigkeit/Moral leiten sich daraus ab.
 
 ## Phasen
-1. **Engine/Datenmodell:** `ShipTypes.Type.CARRIER` + Konstanten; `Fleet`-Felder + `get_fleet_speed`
-   (Träger → Fighter-Speed) + gemischte `get_fighter_morale`; Headless-Test. ← *zuerst*
-2. **Stations-Produktion:** Träger an Stationen bauen (`station_controller`).
-3. **Senden/Start ab Station:** UI — Träger-Toggle + Fracht/Geleit-Fighter-Aufteilung.
-4. **Intercept-Interaktion:** nur Geleiter verteidigen; Träger + Fracht hart gekillt, sonst.
-5. **Ziel-Drop + Rückkehr zur Station:** Zielkampf mit gemischter Moral.
-6. **MP-Order-Kette + Save** (additive Felder).
+1. ✅ **Engine/Datenmodell:** `ShipTypes.Type.CARRIER` + Konstanten; `Fleet`-Felder + `get_fleet_speed`
+   (Träger → Fighter-Speed) + gemischte `get_fighter_morale`; Headless-Test.
+2. ✅ **Stations-Produktion:** Träger an Stationen bauen (`station_controller`).
+3. ✅ **Senden/Start ab Station:** UI — Träger-Toggle + Fracht/Geleit-Fighter-Aufteilung.
+4. ⏳ **Intercept-Interaktion:** nur Geleiter verteidigen; Träger + Fracht hart gekillt, sonst.
+5. ✅ **Ziel-Drop:** Zielkampf mit gemischter Moral; Träger überlebt iff Flotte gewinnt → garnisoniert
+   am Ziel (System *oder* Station), sonst zerstört. Raid-begleitender Träger kehrt mit Überlebenden heim.
+   Kein erzwungener Rückflug (CR-06/CR-10).
+6. ⏳ **MP-Order-Kette + Save** (additive Felder).
 
 ## KI (deferred)
 Wie bei Raids v1 **human-only**: Intercept ist für die KI ohnehin deaktiviert, der RPS-Konter griffe also

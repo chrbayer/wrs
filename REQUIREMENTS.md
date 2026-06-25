@@ -193,14 +193,14 @@
 
 | ID   | Requirement                                                              | Status |
 |------|--------------------------------------------------------------------------|--------|
-| CR-01 | A **Carrier** (`ShipTypes.Type.CARRIER`) is a mobile capital transport. Each carrier lifts up to `CARRIER_CAPACITY` cargo (bombers + carried fighters); a fleet may hold several carriers and its cargo must fit `carrier_count × CARRIER_CAPACITY`. Escort fighters fly alongside and do **not** count against capacity. Carriers are built **at a station** (not a star). | 🔲 In progress |
-| CR-02 | A fleet led by a carrier travels at `FIGHTER_SPEED` even with bombers aboard (the carrier ferries them). | 🔲 In progress |
-| CR-03 | Cargo (carried bombers + carried fighters) arrives at **full fighter morale** (1.0) regardless of travel distance. Escort fighters in the same fleet keep the **normal travel-morale penalty**. A carrier fleet's `fighter_count` splits into `escort_fighter_count` (escort) and the remainder (carried). | 🔲 In progress |
-| CR-04 | A carrier **never fights** — not in intercept combat, not in destination combat. | 🔲 In progress |
+| CR-01 | A **Carrier** (`ShipTypes.Type.CARRIER`) is a mobile capital transport. Each carrier lifts up to `CARRIER_CAPACITY` cargo (bombers + carried fighters); a fleet may hold several carriers and its cargo must fit `carrier_count × CARRIER_CAPACITY`. Escort fighters fly alongside and do **not** count against capacity. Carriers are built **at a station** (not a star). | ✅ Done |
+| CR-02 | A fleet led by a carrier travels at `FIGHTER_SPEED` even with bombers aboard (the carrier ferries them). | ✅ Done |
+| CR-03 | Cargo (carried bombers + carried fighters) arrives at **full fighter morale** (1.0) regardless of travel distance. Escort fighters in the same fleet keep the **normal travel-morale penalty**. A carrier fleet's `fighter_count` splits into `escort_fighter_count` (escort) and the remainder (carried). | ✅ Done |
+| CR-04 | A carrier **never fights** — not in intercept combat, not in destination combat. | 🔲 Destination done; intercept pending |
 | CR-05 | When a carrier fleet is intercepted, only the **escort fighters** fight the interceptor (with their morale penalty). If the escort is eliminated (or absent), the **carrier and all cargo** (carried fighters + bombers) are destroyed; surviving escort fighters continue to the target as a normal fleet. | 🔲 In progress |
-| CR-06 | At the destination the carrier does not fight; its cargo assaults / raids / reinforces normally using a blended fighter morale (carried 1.0 + escort penalty, ship-weighted). The carrier **survives iff the fleet wins** (or the destination is friendly) — it then garrisons there and is re-usable. If the fleet loses, the carrier is destroyed. No forced return. | 🔲 In progress |
-| CR-10 | Carriers can be **freely moved after being built**: a carrier is a third garrison unit (`carrier_count` on systems/stations) that travels in fleets and parks in garrisons between moves, not bound to its build station. | 🔲 In progress |
-| CR-07 | Send/launch UI for carrier fleets (from a station): a carrier toggle plus a cargo-vs-escort split for fighters. | 🔲 In progress |
+| CR-06 | At the destination the carrier does not fight; its cargo assaults / raids / reinforces normally using a blended fighter morale (carried 1.0 + escort penalty, ship-weighted). The carrier **survives iff the fleet wins** (or the destination is friendly) — it then garrisons there and is re-usable. If the fleet loses, the carrier is destroyed. No forced return. | ✅ Done |
+| CR-10 | Carriers can be **freely moved after being built**: a carrier is a third garrison unit (`carrier_count` on systems/stations) that travels in fleets and parks in garrisons between moves, not bound to its build station. | ✅ Done |
+| CR-07 | Send/launch UI for carrier fleets (from a station): a carrier toggle plus a cargo-vs-escort split for fighters. | ✅ Done |
 | CR-08 | AI does **not** use carriers in v1 (human-only; AI intercept is disabled, so the RPS counter would not apply). Deferred, sim-validated later. | 🔲 In progress |
 | CR-09 | `Fleet.carrier_count` / `escort_fighter_count` are serialized as optional keys (additive, backward-compatible; no `SAVE_VERSION` bump). Carrier flag threaded through the MP order chain. | 🔲 In progress |
 

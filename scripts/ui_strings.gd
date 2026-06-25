@@ -234,6 +234,7 @@ const DE: Dictionary = {
 	"prod_shield_status": "Schild aktivieren (%d/%d)",
 	# System / fleet info labels
 	"sys_batteries_bracket": "  [%d Batterien]",
+	"sys_carriers_bracket": "  [%d Träger]",
 	"blip_small": "Kleine Staffel entdeckt",
 	"blip_medium": "Mittlere Flotte entdeckt",
 	"blip_large": "Große Flotte entdeckt",
@@ -713,6 +714,7 @@ const EN: Dictionary = {
 	"prod_shield_status": "Activating Shield (%d/%d)",
 	# System / fleet info labels
 	"sys_batteries_bracket": "  [%d batteries]",
+	"sys_carriers_bracket": "  [%d carriers]",
 	"blip_small": "Small squadron detected",
 	"blip_medium": "Medium fleet detected",
 	"blip_large": "Large fleet detected",
