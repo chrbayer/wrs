@@ -127,8 +127,10 @@ func send_set_production(system_id: int, mode: int) -> void:
 	_send({"type": "set_production", "system_id": system_id, "mode": mode})
 
 
-func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false) -> void:
-	_send({"type": "send_fleet", "source": source, "target": target, "fighters": fighters, "bombers": bombers, "raid": raid})
+func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false,
+		carriers: int = 0, escort: int = 0) -> void:
+	_send({"type": "send_fleet", "source": source, "target": target, "fighters": fighters,
+		"bombers": bombers, "raid": raid, "carriers": carriers, "escort": escort})
 
 
 func send_activate_shield(system_a: int, system_b: int) -> void:
@@ -141,6 +143,10 @@ func send_build_station(position: Vector2) -> void:
 
 func send_build_station_battery(station_id: int) -> void:
 	_send({"type": "build_station_battery", "station_id": station_id})
+
+
+func send_build_station_carrier(station_id: int) -> void:
+	_send({"type": "build_station_carrier", "station_id": station_id})
 
 
 func send_end_turn() -> void:

@@ -33,11 +33,13 @@ func set_production(system_id: int, mode: int) -> void:
 		system.set_production_mode(mode as StarSystem.ProductionMode)
 
 
-func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false) -> void:
+func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false,
+		carriers: int = 0, escort: int = 0) -> void:
 	if _game == null:
 		return
 	# Delegate to main.gd's existing send logic. The raid flag is unused via this programmatic
-	# path in v1 (AI / standing orders do not raid); FUT-42 raids are a human UI action.
+	# path in v1 (AI / standing orders do not raid); FUT-42 raids are a human UI action. Carriers
+	# are a human UI action too (built/sent directly in main.gd), so carriers/escort are unused here.
 	if _game.has_method("_send_fleet_from_system"):
 		_game._send_fleet_from_system(source, target, fighters, bombers)
 

@@ -40,7 +40,8 @@ func set_production(system_id: int, mode: int) -> void:
 	pass
 
 
-func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false) -> void:
+func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false,
+		carriers: int = 0, escort: int = 0) -> void:
 	pass
 
 
@@ -53,6 +54,10 @@ func build_station(position: Vector2) -> void:
 
 
 func build_station_battery(station_id: int) -> void:
+	pass
+
+
+func build_station_carrier(station_id: int) -> void:
 	pass
 
 

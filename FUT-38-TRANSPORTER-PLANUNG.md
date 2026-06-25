@@ -53,7 +53,13 @@ Rest der Fighter = Fracht (volle Moral). Bomber = immer Fracht. Geschwindigkeit/
 5. ✅ **Ziel-Drop:** Zielkampf mit gemischter Moral; Träger überlebt iff Flotte gewinnt → garnisoniert
    am Ziel (System *oder* Station), sonst zerstört. Raid-begleitender Träger kehrt mit Überlebenden heim.
    Kein erzwungener Rückflug (CR-06/CR-10).
-6. ⏳ **MP-Order-Kette + Save** (additive Felder).
+6. 🟡 **MP-Order-Kette + Save** (additive Felder): Carrier/Escort durch `send_fleet` (Backend → Client →
+   Server validate+apply, System-Quellen) gefädelt; `build_station_carrier`-Order ergänzt; Flotten-
+   Serialisierung war bereits additiv (Phase 1). **Offene Vorbedingung:** ein Träger lässt sich über MP
+   *nicht direkt von einer Station starten*, weil der Server Stations-Quellen/-Ziele in `send_fleet`
+   generell ablehnt und `build_station`/`build_station_battery`/`activate_shield` gar nicht im Order-Queue-
+   Match stehen (vorbestehende MP-Lücke, nicht trägerspezifisch). System-geparkte Träger (CR-10) sind über
+   MP voll sendbar. Volle MP-Trägernutzung erst nach allgemeiner Stations-Send-Unterstützung.
 
 ## KI (deferred)
 Wie bei Raids v1 **human-only**: Intercept ist für die KI ohnehin deaktiviert, der RPS-Konter griffe also

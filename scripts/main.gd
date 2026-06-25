@@ -4108,7 +4108,7 @@ func _on_send_confirmed() -> void:
 	# Multiplayer: notify server. Local state is optimistic and will be
 	# reconciled when the server sends back the post-turn state.
 	if _network_backend != null:
-		_network_backend.send_fleet(source_id, target_id, fighters, bombers, fleet.is_raid)
+		_network_backend.send_fleet(source_id, target_id, fighters, bombers, fleet.is_raid, carriers, escort)
 
 	# Update UI
 	send_panel.visible = false
@@ -7128,7 +7128,8 @@ func _on_station_carrier_pressed() -> void:
 	if selected_station_idx < 0:
 		return
 	StationController.on_station_carrier_pressed(self)
-	# MP wiring (build_station_carrier order) deferred to FUT-38 Phase 6
+	if _network_backend != null:
+		_network_backend.build_station_carrier(stations[selected_station_idx]["id"])
 
 
 func _on_station_battery_pressed() -> void:

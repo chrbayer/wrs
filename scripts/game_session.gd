@@ -518,7 +518,11 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 	match msg_type:
 		"start_game":
 			_handle_start_game(player_id, data)
-		"set_production", "send_fleet":
+		"set_production", "send_fleet", "build_station_carrier":
+			# FUT-38 CR-09: build_station_carrier queued like other per-turn orders.
+			# NOTE: build_station / build_station_battery / activate_shield have apply+validate
+			# handlers but are absent from this queue match (pre-existing) — they are not yet wired
+			# through MP. Carrier build is queued here so its order type is reachable.
 			_queue_order(player_id, data)
 		"end_turn":
 			_handle_end_turn(player_id)
@@ -1426,6 +1430,20 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 						st["building_battery"] = true
 						st["battery_build_progress"] = 0
 						st["battery_material"] = 0
+		elif type == "build_station_carrier":
+			# FUT-38 CR-09: start carrier construction at the station (mirrors StationController
+			# .on_station_carrier_pressed). Carrier and battery share the build slot.
+			var idx = _game._find_station_by_id(order.get("station_id", -1))
+			if idx >= 0:
+				var st = _game.stations[idx]
+				if st["owner_id"] == player_id and st["operative"]:
+					st["building_battery"] = false
+					st["building_carrier"] = true
+					st["carrier_build_progress"] = 0
+					st["carrier_material"] = StationController.ships_to_fae(
+						st["fighter_count"], st["bomber_count"])
+					st["fighter_count"] = 0
+					st["bomber_count"] = 0
 
 
 func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
@@ -1436,13 +1454,25 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 	var bombers: int = order.get("bombers", 0)
 	if fighters > source.fighter_count or bombers > source.bomber_count:
 		return
+	# FUT-38 CR-09: carrier/escort threaded through the order chain. Only system sources are
+	# supported here (carriers park in system garrisons and move freely, CR-10). Launching a
+	# carrier directly from a station over MP additionally needs general station-source send
+	# support, which the server does not yet provide.
+	var carriers: int = order.get("carriers", 0)
+	var escort: int = clampi(order.get("escort", 0), 0, fighters)
+	if carriers > source.carrier_count:
+		return
+	if carriers > 0:
+		var cargo: int = bombers + (fighters - escort)
+		if cargo > carriers * ShipTypes.CARRIER_CAPACITY:
+			return
 	var target_id: int = order.get("target", -1)
 	var target_pos: Vector2 = _game._get_entity_world_pos(target_id)
 	if target_pos == Vector2.ZERO:
 		return
 	var distance = source.position.distance_to(target_pos)
 	var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
-						  _game.current_turn, distance, bombers)
+						  _game.current_turn, distance, bombers, carriers, escort)
 	# FUT-42: raid mode — only for enemy/neutral targets (not own/allied). The shared main.gd
 	# combat loop handles the raids-first pass + return fleets.
 	if order.get("raid", false):
@@ -1451,6 +1481,7 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 			fleet.is_raid = true
 	source.remove_fighters(fighters)
 	source.remove_bombers(bombers)
+	source.carrier_count = max(0, source.carrier_count - carriers)
 	_game.fleets_in_transit.append(fleet)
 	# FUT-32: log human fleet dispatch
 	var _mp_tgt_owner := -1
@@ -1659,7 +1690,7 @@ func _validate_order(player_id: int, order: Dictionary) -> String:
 		return _validate_send_fleet(player_id, order)
 	elif msg_type == "activate_shield":
 		return _validate_activate_shield(player_id, order)
-	elif msg_type in ["build_station", "build_station_battery"]:
+	elif msg_type in ["build_station", "build_station_battery", "build_station_carrier"]:
 		return ""  # Validated at apply time (placement and ownership checks)
 	return ""
 
@@ -1707,6 +1738,18 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 		return "not enough fighters"
 	if src.bomber_count - queued_b < bombers:
 		return "not enough bombers"
+
+	# FUT-38 CR-09: validate carrier count + cargo capacity for carrier sends.
+	var carriers: int = order.get("carriers", 0)
+	if carriers < 0:
+		return "negative carrier count"
+	if carriers > src.carrier_count:
+		return "not enough carriers"
+	if carriers > 0:
+		var escort: int = clampi(order.get("escort", 0), 0, fighters)
+		var cargo: int = bombers + (fighters - escort)
+		if cargo > carriers * ShipTypes.CARRIER_CAPACITY:
+			return "over carrier capacity"
 
 	var tgt_sys = _find_system(target_id)
 	if tgt_sys == null:
