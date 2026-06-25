@@ -486,6 +486,18 @@ Sobald alle neutralen Systeme vergeben sind, wechselt BALANCED in die Late-Phase
 
 ---
 
+### 4.7 BOMBER (FUT-40 C)
+
+**Nur manuell wählbar** (`SELECTABLE_TACTICS`), nicht im Auto-Pool (`CONCRETE_TACTICS`) — eine dedizierte Bomber-KI ist im Duell die stärkste Taktik (74% head-to-head), spoilert aber das 4er-FFA (zu langsamer Sieg + flächiger Produktionsschaden → 48% Timeout).
+
+**Profil:** Anti-Festungs-Disruptor. Bomberlastige Produktion (Anteil ~1/3 der Flotte via `tb*2 < tf`; *alle* Interior-MAX-Systeme speisen Bomber, anders als BALANCED mit nur einem Slot). Enemy-Frontier baut 2 Batterien (Defense), dann Fighter (Garrison/Eskorte/Expansion). Sub-MAX-Systeme upgraden bei Bestand ≥30, sonst Fighter.
+
+**Offensive:** Bomber-Strike-Package feuert aggressiv (Schwelle 10 Bomber statt `BOMBER_STRIKE_MIN_BOMBERS`=15) auf das batteriereichste Ziel; koordinierter Angriff trägt Bomber (bomber_fraction 0,7) mit erhöhter Reichweite (max_range_mult 3,0, da Bomber keinen Moral-Malus haben); Per-System-Fallback schickt Fighter + alle Bomber. Force-Ratio `AI_RATIO_BOMBER` (1,6).
+
+**Stärke/Schwäche:** Gewinnt Abnutzungskriege über Produktionsschaden, Moral-Immunität und Batterie-/Schild-Umgehung — *nicht* über Kampfwerte (`BOMBER_DEFENSE` 0,67 vs 0,8 ergibt im Duell identische Ergebnisse). Schwäche: zu wenige Schiffe zum schnellen Erobern → im Mehrspieler-FFA Spoiler statt Sieger.
+
+---
+
 ## 5. Parameter-Referenz
 
 | Parameter | RUSH | FORTRESS | ECONOMY | BALANCED |

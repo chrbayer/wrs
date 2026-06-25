@@ -1241,6 +1241,8 @@ static func _add_coordinated_attack(state: Dictionary, fleet_orders: Array,
 		_base_ratio = ShipTypes.AI_RATIO_FORTRESS
 	elif _ratio_tactic == Player.AiTactic.ECONOMY:
 		_base_ratio = ShipTypes.AI_RATIO_ECONOMY
+	elif _ratio_tactic == Player.AiTactic.BOMBER:
+		_base_ratio = ShipTypes.AI_RATIO_BOMBER
 	else:
 		_base_ratio = ShipTypes.AI_RATIO_BALANCED
 	var required_ratio: float = 1.0 if is_depleted else _base_ratio
@@ -2222,7 +2224,6 @@ static func _execute_bomber(state: Dictionary) -> Dictionary:
 			strike_tid = bt["system_id"]
 
 	# ── Coordinated attack carrying bombers, long range (no morale penalty) ─────
-	var coord_threshold: float = (1.7 if offensive_window else 2.0) * _s_scale
 	if enemies.size() > 0:
 		var attack_targets: Array = enemies
 		if follow_up_ready and strike_tid >= 0:

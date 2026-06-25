@@ -69,6 +69,7 @@ const AI_RATIO_RUSH: float = 1.5      # Rush: unchanged — target selection han
 const AI_RATIO_ECONOMY: float = 1.5   # Economy: restored to 1.5 — needs aggression to convert production into wins
 const AI_RATIO_BALANCED: float = 1.6  # Balanced: moderate increase over original 1.5
 const AI_RATIO_FORTRESS: float = 2.0  # Fortress: high confidence required — must not bleed its wall
+const AI_RATIO_BOMBER: float = 1.6    # Bomber: aligned with Balanced — its edge is the bomber toolkit (production damage, bypass), not a lower ratio (FUT-40 C)
 const RUSH_BATTERY_UNKNOWN_PENALTY: float = 0.5  # Rush score penalty when target has batteries but exact count unknown
 const AI_CONTESTED_HOLD_GARRISON: int = 15      # Minimum fighters kept in an owned contested system
 const AI_CONTESTED_ROTATION_BOOST: float = 4.0  # Score multiplier on contested targets within advance-notice window

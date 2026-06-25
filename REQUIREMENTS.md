@@ -1247,6 +1247,7 @@
 | AI_RATIO_ECONOMY | 1.5 | Required force ratio for Economy (restored from 1.8 — Economy must convert production lead into attacks) |
 | AI_RATIO_BALANCED | 1.6 | Required force ratio for Balanced (moderate increase over original 1.5) |
 | AI_RATIO_FORTRESS | 2.0 | Required force ratio for Fortress (only attacks when clearly dominant; preserves its defensive wall) |
+| AI_RATIO_BOMBER | 1.6 | Required force ratio for the Bomber tactic (aligned with Balanced; its edge is the bomber toolkit, not a lower ratio) |
 | AI_CONTESTED_HOLD_GARRISON | 15 | Minimum fighters kept in an owned contested system; fleet orders are capped to enforce this |
 | AI_CONTESTED_ROTATION_BOOST | 4.0 (×4.0) | Score multiplier applied to contested targets within the advance-notice window before rotation (vs. ×2.0 otherwise) |
 
