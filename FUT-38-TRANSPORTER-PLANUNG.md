@@ -53,13 +53,16 @@ Rest der Fighter = Fracht (volle Moral). Bomber = immer Fracht. Geschwindigkeit/
 5. ✅ **Ziel-Drop:** Zielkampf mit gemischter Moral; Träger überlebt iff Flotte gewinnt → garnisoniert
    am Ziel (System *oder* Station), sonst zerstört. Raid-begleitender Träger kehrt mit Überlebenden heim.
    Kein erzwungener Rückflug (CR-06/CR-10).
-6. 🟡 **MP-Order-Kette + Save** (additive Felder): Carrier/Escort durch `send_fleet` (Backend → Client →
-   Server validate+apply, System-Quellen) gefädelt; `build_station_carrier`-Order ergänzt; Flotten-
-   Serialisierung war bereits additiv (Phase 1). **Offene Vorbedingung:** ein Träger lässt sich über MP
-   *nicht direkt von einer Station starten*, weil der Server Stations-Quellen/-Ziele in `send_fleet`
-   generell ablehnt und `build_station`/`build_station_battery`/`activate_shield` gar nicht im Order-Queue-
-   Match stehen (vorbestehende MP-Lücke, nicht trägerspezifisch). System-geparkte Träger (CR-10) sind über
-   MP voll sendbar. Volle MP-Trägernutzung erst nach allgemeiner Stations-Send-Unterstützung.
+6. ✅ **MP-Order-Kette + Save** (additive Felder): Carrier/Escort durch `send_fleet` (Backend → Client →
+   Server validate+apply) gefädelt; `build_station_carrier`-Order ergänzt; Flotten-Serialisierung war
+   bereits additiv (Phase 1). **Vorbestehende MP-Lücke mit-behoben (MP-71/MP-72):** `handle_message`
+   reihte nur `set_production`/`send_fleet` ein — `build_station`/`build_station_battery`/`activate_shield`
+   hatten Apply+Validate-Handler, fehlten aber im Queue-Match (→ verworfen, MP-64/65/66 faktisch tot);
+   alle vier (+ `build_station_carrier`) werden nun eingereiht. `send_fleet` löst jetzt Stationen als
+   Quelle **und** Ziel auf (Entity-IDs ≥ `STATION_ID_OFFSET`) in validate + apply, debitiert die
+   Stations-Garnison und routet über den geteilten main.gd-Stations-Ankunfts-Loop. Damit lassen sich
+   Träger über MP direkt von einer Station starten. (Bekannte, vorbestehende Rand-Lücke: ein *Raid von
+   einer Station* verliert seine Überlebenden, da der Raid-Rückkehr-Pfad nur System-Quellen kennt.)
 
 ## KI (deferred)
 Wie bei Raids v1 **human-only**: Intercept ist für die KI ohnehin deaktiviert, der RPS-Konter griffe also

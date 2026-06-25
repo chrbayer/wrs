@@ -518,11 +518,12 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 	match msg_type:
 		"start_game":
 			_handle_start_game(player_id, data)
-		"set_production", "send_fleet", "build_station_carrier":
-			# FUT-38 CR-09: build_station_carrier queued like other per-turn orders.
-			# NOTE: build_station / build_station_battery / activate_shield have apply+validate
-			# handlers but are absent from this queue match (pre-existing) — they are not yet wired
-			# through MP. Carrier build is queued here so its order type is reachable.
+		"set_production", "send_fleet", \
+		"build_station", "build_station_battery", "build_station_carrier", \
+		"activate_shield":
+			# All per-turn orders are validated + queued here and applied in _apply_orders.
+			# (build_station / build_station_battery / activate_shield previously had apply+validate
+			# handlers but were missing from this match → dropped; now wired for MP station support.)
 			_queue_order(player_id, data)
 		"end_turn":
 			_handle_end_turn(player_id)
@@ -1447,52 +1448,84 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 
 
 func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
-	var source = _find_system(order.get("source", -1))
-	if source == null or source.owner_id != player_id:
-		return
+	# Source may be a system OR a station (stations use STATION_ID_OFFSET entity IDs). The shared
+	# main.gd arrival loop routes station-targeted fleets and resolves station positions, so once the
+	# fleet is created with the right entity IDs and the source garrison is debited, the rest is shared.
+	var source_id: int = order.get("source", -1)
 	var fighters: int = order.get("fighters", 0)
 	var bombers: int = order.get("bombers", 0)
-	if fighters > source.fighter_count or bombers > source.bomber_count:
-		return
-	# FUT-38 CR-09: carrier/escort threaded through the order chain. Only system sources are
-	# supported here (carriers park in system garrisons and move freely, CR-10). Launching a
-	# carrier directly from a station over MP additionally needs general station-source send
-	# support, which the server does not yet provide.
 	var carriers: int = order.get("carriers", 0)
 	var escort: int = clampi(order.get("escort", 0), 0, fighters)
-	if carriers > source.carrier_count:
+
+	# Resolve the source entity into owner + available counts.
+	var src_sys: StarSystem = null
+	var src_station: Dictionary = {}
+	var src_owner := -1
+	var avail_f := 0
+	var avail_b := 0
+	var avail_c := 0
+	if _game._is_station_id(source_id):
+		var idx: int = _game._find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
+		if idx < 0:
+			return
+		src_station = _game.stations[idx]
+		if not src_station.get("operative", false):
+			return
+		src_owner = src_station["owner_id"]
+		avail_f = src_station["fighter_count"]
+		avail_b = src_station["bomber_count"]
+		avail_c = src_station.get("carrier_count", 0)
+	else:
+		src_sys = _find_system(source_id)
+		if src_sys == null:
+			return
+		src_owner = src_sys.owner_id
+		avail_f = src_sys.fighter_count
+		avail_b = src_sys.bomber_count
+		avail_c = src_sys.carrier_count
+	if src_owner != player_id:
 		return
+	if fighters > avail_f or bombers > avail_b or carriers > avail_c:
+		return
+	# FUT-38 CR-09: carrier cargo must fit capacity.
 	if carriers > 0:
 		var cargo: int = bombers + (fighters - escort)
 		if cargo > carriers * ShipTypes.CARRIER_CAPACITY:
 			return
+
 	var target_id: int = order.get("target", -1)
 	var target_pos: Vector2 = _game._get_entity_world_pos(target_id)
 	if target_pos == Vector2.ZERO:
 		return
-	var distance = source.position.distance_to(target_pos)
-	var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
+	var source_pos: Vector2 = _game._get_entity_world_pos(source_id)
+	var distance = source_pos.distance_to(target_pos)
+	var fleet = Fleet.new(player_id, fighters, source_id, target_id,
 						  _game.current_turn, distance, bombers, carriers, escort)
 	# FUT-42: raid mode — only for enemy/neutral targets (not own/allied). The shared main.gd
 	# combat loop handles the raids-first pass + return fleets.
 	if order.get("raid", false):
-		var _rt_owner: int = _game._get_entity_owner(target_id) if _game.has_method("_get_entity_owner") else -1
+		var _rt_owner: int = _game._get_entity_owner(target_id)
 		if _rt_owner != player_id and not _game._are_allied(player_id, _rt_owner):
 			fleet.is_raid = true
-	source.remove_fighters(fighters)
-	source.remove_bombers(bombers)
-	source.carrier_count = max(0, source.carrier_count - carriers)
+	# Debit the source garrison.
+	if src_sys != null:
+		src_sys.remove_fighters(fighters)
+		src_sys.remove_bombers(bombers)
+		src_sys.carrier_count = max(0, src_sys.carrier_count - carriers)
+	else:
+		src_station["fighter_count"] = max(0, avail_f - fighters)
+		src_station["bomber_count"] = max(0, avail_b - bombers)
+		src_station["carrier_count"] = max(0, avail_c - carriers)
 	_game.fleets_in_transit.append(fleet)
 	# FUT-32: log human fleet dispatch
-	var _mp_tgt_owner := -1
+	var _mp_tgt_owner: int = _game._get_entity_owner(target_id)
 	var _mp_tgt_fighters := 0
 	for _mp_sys in _game.systems:
 		if _mp_sys.system_id == target_id:
-			_mp_tgt_owner = _mp_sys.owner_id
 			_mp_tgt_fighters = _mp_sys.fighter_count
 			break
 	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
-		source.system_id, target_id, fighters, bombers, _mp_tgt_owner, _mp_tgt_fighters,
+		source_id, target_id, fighters, bombers, _mp_tgt_owner, _mp_tgt_fighters,
 		"", Fleet.calculate_travel_time(distance, fighters, bombers))
 
 
@@ -1719,31 +1752,54 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 	if fighters == 0 and bombers == 0:
 		return "empty fleet"
 
-	var src = _find_system(source_id)
-	if src == null:
-		return "source system not found"
-	if src.owner_id != player_id:
-		return "source system not owned by you"
+	# Source may be a system OR an operative station owned by the player.
+	var src_owner := -1
+	var src_avail_f := 0
+	var src_avail_b := 0
+	var src_avail_c := 0
+	if _game._is_station_id(source_id):
+		var idx: int = _game._find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
+		if idx < 0:
+			return "source station not found"
+		var st: Dictionary = _game.stations[idx]
+		if not st.get("operative", false):
+			return "source station not operative"
+		src_owner = st["owner_id"]
+		src_avail_f = st["fighter_count"]
+		src_avail_b = st["bomber_count"]
+		src_avail_c = st.get("carrier_count", 0)
+	else:
+		var src = _find_system(source_id)
+		if src == null:
+			return "source system not found"
+		src_owner = src.owner_id
+		src_avail_f = src.fighter_count
+		src_avail_b = src.bomber_count
+		src_avail_c = src.carrier_count
+	if src_owner != player_id:
+		return "source not owned by you"
 
-	# Count already-queued ships leaving this system this turn
+	# Count already-queued ships leaving this source this turn
 	var queued_f: int = 0
 	var queued_b: int = 0
+	var queued_c: int = 0
 	if _pending_orders.has(player_id):
 		for prev in _pending_orders[player_id]["orders"]:
 			if prev.get("type") == "send_fleet" and prev.get("source") == source_id:
 				queued_f += int(prev.get("fighters", 0))
 				queued_b += int(prev.get("bombers", 0))
+				queued_c += int(prev.get("carriers", 0))
 
-	if src.fighter_count - queued_f < fighters:
+	if src_avail_f - queued_f < fighters:
 		return "not enough fighters"
-	if src.bomber_count - queued_b < bombers:
+	if src_avail_b - queued_b < bombers:
 		return "not enough bombers"
 
 	# FUT-38 CR-09: validate carrier count + cargo capacity for carrier sends.
 	var carriers: int = order.get("carriers", 0)
 	if carriers < 0:
 		return "negative carrier count"
-	if carriers > src.carrier_count:
+	if src_avail_c - queued_c < carriers:
 		return "not enough carriers"
 	if carriers > 0:
 		var escort: int = clampi(order.get("escort", 0), 0, fighters)
@@ -1751,14 +1807,13 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 		if cargo > carriers * ShipTypes.CARRIER_CAPACITY:
 			return "over carrier capacity"
 
-	var tgt_sys = _find_system(target_id)
-	if tgt_sys == null:
-		return "target system not found"
+	# Target may be a system OR a station; _get_entity_world_pos resolves both (ZERO = unknown).
 	if source_id == target_id:
 		return "source and target are the same"
-	# Note: allied stars are allowed as targets (Phase 4 garrison landing).
-	# Allied stations are blocked client-side only (stations use STATION_ID_OFFSET IDs,
-	# not handled by _find_system, so no server check needed here).
+	if _game._get_entity_world_pos(target_id) == Vector2.ZERO:
+		return "target not found"
+	# Note: allied stars are allowed as targets (Phase 4 garrison landing); the shared arrival/
+	# combat code resolves enemy/allied station targets the same way it does for systems.
 
 	return ""
 
