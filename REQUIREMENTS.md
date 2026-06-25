@@ -184,7 +184,7 @@
 | RD-05 | A raid reduces the target garrison by the combat losses; the system's **owner is unchanged** even if the garrison is eliminated (left with remaining/zero garrison). Production damage and destroyed batteries persist. | ✅ Done |
 | RD-06 | Surviving raiders form a **normal return fleet** (`is_raid = false`) with `source_system_id` = raided system, `target_system_id` = original source. It is subject to shield attrition like any fleet. If the source system was captured while the raid was out, the return fleet performs a normal (hostile) arrival — fleets are never redirected mid-flight. | ✅ Done |
 | RD-07 | A raid produces a combat report for involved players showing damage dealt, losses taken, batteries destroyed, production damage, and surviving ships returning. | ✅ Done |
-| RD-08 | AI tactics do **not** use raids in v1 (human-only); a sim-validated Bomber-tactic integration is deferred (see `FUT-42-RAID-PLANUNG.md`). | ✅ Done |
+| RD-08 | Only the **Bomber** tactic (selectable-only, not in the default auto-rotation) uses raids — a test integration (`_add_bomber_raids`, ≤2/turn at battery-rich/high-production targets). Sim shows it works (302 raids / 160 games, batteries sniped + production damage) but does not improve the AI and slightly raises FFA timeouts. Other tactics never raid; the default rotation is unaffected. | ✅ Done |
 | RD-09 | `Fleet.is_raid` is serialized as an optional key in `to_dict`/`from_dict` (absent ⇒ false), consistent with `is_patrol`/`is_intercept`. The field is additive and backward-compatible — no `SAVE_VERSION` bump required (old saves load with `is_raid=false`; new saves degrade gracefully in older builds). | ✅ Done |
 
 ---

@@ -51,14 +51,17 @@ kein owner-übergreifendes Mergen.
 5. **Save:** `SAVE_VERSION` +1, Migration (neues Fleet-Feld ist additiv → triviale Migration).
 6. **KI:** in v1 nicht aktiv (siehe unten).
 
-## KI-Integration (Konzept, v1 nicht aktiv)
-KI-Raids würden — wie 3× belegt (Schild-B, Bomber-FFA, Fortress-Sortie) — das FFA-Gleichgewicht Richtung
-Timeout kippen, also v1 **menschen-only**. Späterer Ansatz, sim-validiert:
-- **Bomber-Taktik** als natürlicher Raid-Nutzer: statt eines Voll-Assaults auf ein batteriereiches/wirtschaftlich
-  starkes Ziel einen Raid schicken (Produktionssabotage + Batterie-Snipe), Flotte bleibt erhalten.
-- Trigger: Ziel zu stark für profitablen Assault (`required_ratio` nicht erfüllt), aber lohnendes Wirtschafts-/
-  Batterieziel in Reichweite → Raid statt nichts.
-- Risiko: Raid-Spam der KI → muss limitiert + sim-getestet werden (Timeout-Quote beobachten).
+## KI-Integration (testweise umgesetzt — nur Bomber-Taktik)
+`_add_bomber_raids()`: die **Bomber-Taktik** (selectable-only, nicht in der Default-Rotation) schickt
+Interior-Bomber-Bestände (+ leichte Eskorte) als Raids auf batterie-/produktionsstarke Feindsysteme in
+erweiterter Reichweite (Bomber ignorieren Moral). Gedeckelt auf 2/Runde.
+
+**Sim-Befund (Bomber-Roster, 160 Spiele):** 302 Raids (1.89/Spiel, in 35/160 Spielen), 523 Batterien gesnipet,
+298 Produktionsschaden. **Aber:** Bomber-Win% unverändert (15%), FFA-Timeouts 48→51%, Rush 4.4→1.9
+(Raid-Produktionsschaden trifft Rushs Snowball). → Bestätigt zum 4. Mal „KI-Aggression → mehr Patt".
+KI-Raids verbessern die KI *nicht* — daher bewusst **hinter der selectable-only Bomber-Taktik gehalten**;
+die Default-Rotation bleibt unberührt. Raid-Zahl ist jetzt im Simulator sichtbar (`analyze_sim.py`,
+Sektion „Raids (FUT-42)").
 
 ## Requirements
 Siehe `REQUIREMENTS.md` Abschnitt „Raid (FUT-42)" (RD-01…) + Parameter `RAID_COMBAT_ROUNDS`.
