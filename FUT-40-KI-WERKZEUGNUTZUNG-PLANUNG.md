@@ -33,10 +33,25 @@ deren Abstand im Bereich (`MAX_SYSTEM_DISTANCE`, `2 × MAX_SYSTEM_DISTANCE`) lie
 die neue Station (Strang B / vorhandene L1-Logik). Priorität gegenüber offensiver Platzierung je nach Lage
 (unter Druck defensiv, sonst offensiv).
 
-### B — Schilde über Fortress hinaus
-Schildbau-Logik aus Fortress in einen taktik-neutralen Helfer ziehen; Balanced/Economy bauen Schilde
-auf **ruhigen** Fronten (kein aktiver Angriff), wenn batteriestarke Systempaare vorhanden sind.
-Risiko: Über-Fortifizierung → Win%/Timeout beobachten.
+### B — Schilde über Fortress hinaus  *(Naiver Versuch verworfen)*
+Erster Versuch (`_add_shield_activation` Post-Step: Balanced/Economy aktivieren Schilde auf ruhigen
+Fronten, sobald ein batteriestarkes Paar existiert) **regressierte hart** und wurde zurückgenommen:
+
+| Metrik | A2 (vorher) | B (naiv) |
+|--------|-------------|----------|
+| shield_crossing | 490 | 2278 (14/Spiel) |
+| Win% Rush/Eco/Fort/Bal | 23/19/13/26 | 31/26/**0**/17 |
+| Timeout | 19% | 26% |
+
+**Ursache:** Trigger zu aggressiv — aktiviert Schilde, wann immer *irgendein* Paar vorhanden ist, jede
+ruhige Runde. Folge: flächendeckende Schilde → defensiveres Meta → **Fortress gewinnt 0 Spiele**, Patts
+steigen, die schild-ignorierenden Tempo-Taktiken (Rush/Economy) übernehmen. Entspricht dem bereits im
+Code dokumentierten „runaway"-Problem (Balanced+Fortress-Fallback), hier als Schild-Variante.
+
+**Redesign-Ansatz (offen):** Schildaktivierung *selektiv* statt opportunistisch — z.B. nur bei
+Stalemate-Druck (`expansion_stall_turns`/`stalemate_scale`), nur 1 Struktur pro Spieler statt bis zum
+Max, oder nur als gezielter Frontabschnitt-Schutz gegen einen identifizierten Angreifer. Erst mit klarem
+selektivem Trigger erneut versuchen.
 
 ### C — Bomber-Taktik zurückholen
 Neuer Enum-Wert `BOMBER`; `_execute_bomber`: bomberlastige Produktion, Ziele = batterie-/schildstarke
