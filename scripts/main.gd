@@ -126,6 +126,7 @@ var raid_check: CheckBox = null  # FUT-42: "Raid" toggle, created programmatical
 @onready var station_action_panel: Panel = $HUD/StationActionPanel
 @onready var station_battery_btn: Button = $HUD/StationActionPanel/VBox/BuildBatteryBtn
 @onready var station_shield_btn: Button = $HUD/StationActionPanel/VBox/ActivateShieldBtn
+var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, created in _ready
 @onready var station_close_btn: Button = $HUD/StationActionPanel/VBox/CloseBtn
 @onready var station_title_label: Label = $HUD/StationActionPanel/VBox/TitleLabel
 
@@ -624,6 +625,12 @@ func _setup_ui_connections() -> void:
 	# Station UI connections
 	build_station_btn.pressed.connect(func(): StationController.on_build_station_pressed(self))
 	station_battery_btn.pressed.connect(_on_station_battery_pressed)
+	# FUT-38: programmatic "Build Carrier" button in the station action panel
+	station_carrier_btn = Button.new()
+	station_carrier_btn.name = "BuildCarrierBtn"
+	station_carrier_btn.pressed.connect(_on_station_carrier_pressed)
+	station_battery_btn.get_parent().add_child(station_carrier_btn)
+	station_battery_btn.get_parent().move_child(station_carrier_btn, station_battery_btn.get_index() + 1)
 	station_shield_btn.pressed.connect(func(): StationController.on_station_shield_pressed(self))
 	station_close_btn.pressed.connect(func(): StationController.on_station_close_pressed(self))
 
@@ -6970,6 +6977,13 @@ func _on_station_double_clicked(station_idx: int) -> void:
 
 func _show_station_action_panel(station_idx: int) -> void:
 	StationController.show_station_action_panel(self, station_idx)
+
+func _on_station_carrier_pressed() -> void:
+	if selected_station_idx < 0:
+		return
+	StationController.on_station_carrier_pressed(self)
+	# MP wiring (build_station_carrier order) deferred to FUT-38 Phase 6
+
 
 func _on_station_battery_pressed() -> void:
 	if selected_station_idx < 0:

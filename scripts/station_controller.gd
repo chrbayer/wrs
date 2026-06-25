@@ -147,6 +147,9 @@ static func place_station(main: Node, pos: Vector2) -> void:
 		"building_battery": false,
 		"battery_build_progress": 0,
 		"battery_material": 0,
+		"building_carrier": false,
+		"carrier_build_progress": 0,
+		"carrier_material": 0,
 		"discovered_by": [main.current_player],
 		"node": null,
 	}
@@ -178,6 +181,9 @@ static func place_station_for_player(main: Node, pos: Vector2, player_id: int) -
 		"building_battery": false,
 		"battery_build_progress": 0,
 		"battery_material": 0,
+		"building_carrier": false,
+		"carrier_build_progress": 0,
+		"carrier_material": 0,
 		"discovered_by": [player_id],
 		"node": null,
 	}
@@ -420,6 +426,13 @@ static func show_station_action_panel(main: Node, station_idx: int) -> void:
 	main.station_battery_btn.modulate = main.BTN_ACTIVE if _station_building else (main.BTN_DIM if _station_batt_max else main.BTN_AVAILABLE)
 	main.station_battery_btn.text = main._t("build_battery_station") % [station["battery_count"], ShipTypes.STATION_MAX_BATTERIES]
 
+	# FUT-38: carrier build button (created programmatically in main._ready)
+	if main.station_carrier_btn:
+		var _building_carrier = station.get("building_carrier", false)
+		main.station_carrier_btn.disabled = not station["operative"]
+		main.station_carrier_btn.modulate = main.BTN_ACTIVE if _building_carrier else (main.BTN_AVAILABLE if station["operative"] else main.BTN_DIM)
+		main.station_carrier_btn.text = main._t("build_carrier_station") % station.get("carrier_count", 0)
+
 	var _station_activating = station.get("shield_activating", false)
 	var _station_shield_unavailable = not station["operative"] \
 		or station["battery_count"] < ShipTypes.SHIELD_MIN_BATTERIES \
@@ -455,6 +468,25 @@ static func on_station_battery_pressed(main: Node) -> void:
 	# Immediately consume garrison fighters/bombers as build material
 	var garrison_fae = ships_to_fae(station["fighter_count"], station["bomber_count"])
 	station["battery_material"] += garrison_fae
+	station["fighter_count"] = 0
+	station["bomber_count"] = 0
+	main.system_info_label.text = get_station_info_text(main, station)
+	show_station_action_panel(main, main.selected_station_idx)
+
+
+## FUT-38: start building a carrier at the station. Shares the build slot with batteries.
+static func on_station_carrier_pressed(main: Node) -> void:
+	if main.selected_station_idx < 0:
+		return
+	var station = main.stations[main.selected_station_idx]
+	if station["owner_id"] != main.current_player or not station["operative"]:
+		return
+	station["building_battery"] = false  # carrier and battery share the build slot
+	station["building_carrier"] = true
+	station["carrier_build_progress"] = 0
+	station["carrier_material"] = 0
+	# Consume garrison fighters/bombers as build material
+	station["carrier_material"] += ships_to_fae(station["fighter_count"], station["bomber_count"])
 	station["fighter_count"] = 0
 	station["bomber_count"] = 0
 	main.system_info_label.text = get_station_info_text(main, station)
@@ -847,10 +879,24 @@ static func process_station_building(main: Node) -> void:
 					station["building_battery"] = false
 					station["battery_build_progress"] = 0
 					station["battery_material"] = 0
+			# Carrier construction (FUT-38)
+			elif station.get("building_carrier", false):
+				if station["carrier_material"] >= ShipTypes.CARRIER_BUILD_PER_ROUND:
+					station["carrier_material"] -= ShipTypes.CARRIER_BUILD_PER_ROUND
+					station["carrier_build_progress"] += 1
+					var carrier_rounds := int(ceil(float(ShipTypes.CARRIER_BUILD_COST) / float(ShipTypes.CARRIER_BUILD_PER_ROUND)))
+					if station["carrier_build_progress"] >= carrier_rounds:
+						station["carrier_count"] = station.get("carrier_count", 0) + 1
+						station["building_carrier"] = false
+						station["carrier_build_progress"] = 0
+						station["carrier_material"] = 0
 
 
 ## Process fleet arrival at a station
 static func process_fleet_arrival_at_station(main: Node, fleet: Fleet, station: Dictionary) -> void:
+	# FUT-38: carriers always park in the station garrison (never consumed as material)
+	if fleet.carrier_count > 0:
+		station["carrier_count"] = station.get("carrier_count", 0) + fleet.carrier_count
 	# Under construction: ships become material
 	if not station["operative"]:
 		var fae = ships_to_fae(fleet.fighter_count, fleet.bomber_count)

@@ -88,6 +88,7 @@ const DE: Dictionary = {
 	# Station Panel
 	"station_title": "Station",
 	"build_battery_station": "Batterie bauen (%d/%d)",
+	"build_carrier_station": "Träger bauen (%d)",
 	"station_build_started": "%s: Bauplatz markiert! Schicke Flotten um Material zu liefern.",
 	"station_max": "Maximale Stationenanzahl erreicht (%d/%d)",
 	"station_place_hint": "Klicke zum Platzieren der Station (ESC zum Abbrechen)",
@@ -563,6 +564,7 @@ const EN: Dictionary = {
 	# Station Panel
 	"station_title": "Station",
 	"build_battery_station": "Build Battery (%d/%d)",
+	"build_carrier_station": "Build Carrier (%d)",
 	"station_build_started": "%s build site placed! Send fleets to deliver material.",
 	"station_max": "Maximum stations reached (%d/%d)",
 	"station_place_hint": "Click to place station (ESC to cancel)",
