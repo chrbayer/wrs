@@ -73,6 +73,11 @@ var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 @onready var fighter_slider: HSlider = $HUD/SendPanel/VBox/FighterSlider
 @onready var bomber_slider: HSlider = $HUD/SendPanel/VBox/BomberSlider
 var raid_check: CheckBox = null  # FUT-42: "Raid" toggle, created programmatically in _ready
+# FUT-38: carrier send controls (created programmatically in _ready)
+var carrier_label: Label = null
+var carrier_slider: HSlider = null
+var escort_label: Label = null
+var escort_slider: HSlider = null
 @onready var send_count_label: Label = $HUD/SendPanel/VBox/CountLabel
 @onready var send_button: Button = $HUD/SendPanel/VBox/SendButtonContainer/SendButton
 @onready var send_max_button: Button = $HUD/SendPanel/VBox/SendButtonContainer/SendMaxButton
@@ -563,6 +568,23 @@ func _setup_ui_connections() -> void:
 	raid_check.tooltip_text = _t("raid")
 	bomber_slider.get_parent().add_child(raid_check)
 	bomber_slider.get_parent().move_child(raid_check, bomber_slider.get_index() + 1)
+	# FUT-38: carrier + escort send controls (hidden unless the source has carriers)
+	var _send_vbox := bomber_slider.get_parent()
+	carrier_label = Label.new()
+	carrier_label.name = "CarrierLabel"
+	carrier_slider = HSlider.new()
+	carrier_slider.name = "CarrierSlider"
+	carrier_slider.step = 1
+	carrier_slider.value_changed.connect(func(_v): _update_carrier_send_labels())
+	escort_label = Label.new()
+	escort_label.name = "EscortLabel"
+	escort_slider = HSlider.new()
+	escort_slider.name = "EscortSlider"
+	escort_slider.step = 1
+	escort_slider.value_changed.connect(func(_v): _update_carrier_send_labels())
+	for n in [carrier_label, carrier_slider, escort_label, escort_slider]:
+		_send_vbox.add_child(n)
+		n.visible = false
 	continue_button.pressed.connect(_on_continue_pressed)
 	player_count_option.item_selected.connect(_on_player_count_changed)
 	start_game_button.pressed.connect(_on_start_game_pressed)
@@ -3628,6 +3650,43 @@ func _on_system_hover_ended(_system: StarSystem) -> void:
 		system_info_label.text = ""
 
 
+## FUT-38: carriers available at the current send source (system or station)
+func _send_source_carrier_count() -> int:
+	if send_source_system:
+		return send_source_system.carrier_count
+	if send_source_station_idx >= 0:
+		return stations[send_source_station_idx].get("carrier_count", 0)
+	return 0
+
+
+## FUT-38: show/configure the carrier + escort send controls based on the source's carriers.
+func _configure_carrier_send_controls() -> void:
+	var carriers := _send_source_carrier_count()
+	var show_ctrl := carriers > 0
+	for n in [carrier_label, carrier_slider, escort_label, escort_slider]:
+		if n:
+			n.visible = show_ctrl
+	if not show_ctrl:
+		if carrier_slider:
+			carrier_slider.value = 0
+		if escort_slider:
+			escort_slider.value = 0
+		return
+	carrier_slider.max_value = carriers
+	carrier_slider.value = 0
+	escort_slider.max_value = fighter_slider.max_value
+	escort_slider.value = 0
+	_update_carrier_send_labels()
+
+
+## FUT-38: update the carrier/escort labels from the slider values.
+func _update_carrier_send_labels() -> void:
+	if carrier_label and carrier_slider:
+		carrier_label.text = _t("carrier_send") % int(carrier_slider.value)
+	if escort_label and escort_slider:
+		escort_label.text = _t("escort_send") % int(escort_slider.value)
+
+
 func _start_send_fleet(source: StarSystem, target: StarSystem) -> void:
 	send_source_system = source
 	send_target_system = target
@@ -3655,6 +3714,7 @@ func _start_send_fleet(source: StarSystem, target: StarSystem) -> void:
 	_position_send_panel()
 
 	_update_send_count_label()
+	_configure_carrier_send_controls()
 
 
 ## Utility: Position a panel near a source->target route without overlapping the arrow or stars.
@@ -3968,8 +4028,11 @@ func _on_send_all_confirmed() -> void:
 func _on_send_confirmed() -> void:
 	var fighters = int(fighter_slider.value)
 	var bombers = int(bomber_slider.value) if bomber_slider.visible else 0
+	# FUT-38: carrier + escort from the (optional) carrier controls
+	var carriers = int(carrier_slider.value) if (carrier_slider and carrier_slider.visible) else 0
+	var escort = clampi(int(escort_slider.value) if (escort_slider and escort_slider.visible) else 0, 0, fighters)
 
-	if fighters <= 0 and bombers <= 0:
+	if fighters <= 0 and bombers <= 0 and carriers <= 0:
 		send_panel.visible = false
 		show_fleet_arrow = false
 		queue_redraw()
@@ -3998,6 +4061,13 @@ func _on_send_confirmed() -> void:
 			system_info_label.text = _t("fleet_allied_target")
 			return
 
+	# FUT-38: capacity check — cargo (bombers + carried fighters) must fit the carriers
+	if carriers > 0:
+		var cargo: int = bombers + (fighters - escort)
+		if cargo > carriers * ShipTypes.CARRIER_CAPACITY:
+			system_info_label.text = _t("carrier_over_capacity") % (carriers * ShipTypes.CARRIER_CAPACITY)
+			return
+
 	# Create fleet
 	var distance = source_pos.distance_to(target_pos)
 	var source_id = _get_send_source_id()
@@ -4009,7 +4079,9 @@ func _on_send_confirmed() -> void:
 		target_id,
 		current_turn,
 		distance,
-		bombers
+		bombers,
+		carriers,
+		escort
 	)
 
 	# FUT-42: raid mode applies only to enemy/neutral SYSTEM targets (not own/allied, not stations)
@@ -4019,14 +4091,16 @@ func _on_send_confirmed() -> void:
 		if _tgt_owner != current_player and not _are_allied(current_player, _tgt_owner):
 			fleet.is_raid = true
 
-	# Remove ships from source
+	# Remove ships from source (incl. carriers — FUT-38)
 	if send_source_system:
 		send_source_system.remove_fighters(fighters)
 		send_source_system.remove_bombers(bombers)
+		send_source_system.carrier_count = max(0, send_source_system.carrier_count - carriers)
 	elif send_source_station_idx >= 0:
 		var src = stations[send_source_station_idx]
 		src["fighter_count"] = max(0, src["fighter_count"] - fighters)
 		src["bomber_count"] = max(0, src["bomber_count"] - bombers)
+		src["carrier_count"] = max(0, src.get("carrier_count", 0) - carriers)
 	fleets_in_transit.append(fleet)
 
 	# Multiplayer: notify server. Local state is optimistic and will be

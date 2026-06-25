@@ -758,6 +758,7 @@ static func start_send_fleet_to_station(main: Node, source: StarSystem, target_s
 	main.queue_redraw()
 	position_send_panel_generic(main)
 	main._update_send_count_label()
+	main._configure_carrier_send_controls()
 
 
 ## Start send fleet from station to station
@@ -785,6 +786,7 @@ static func start_send_fleet_station_to_station(main: Node, src_idx: int, tgt_id
 	main.queue_redraw()
 	position_send_panel_generic(main)
 	main._update_send_count_label()
+	main._configure_carrier_send_controls()
 
 
 ## Start send fleet from station to system
@@ -812,6 +814,7 @@ static func start_send_fleet_from_station(main: Node, src_idx: int, target: Star
 	main.queue_redraw()
 	position_send_panel_generic(main)
 	main._update_send_count_label()
+	main._configure_carrier_send_controls()
 
 
 ## Get the current send source position (system or station)
