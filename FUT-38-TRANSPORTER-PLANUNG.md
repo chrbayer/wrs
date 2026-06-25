@@ -8,10 +8,12 @@ Ein großer **Träger** projiziert eine ganze Schlagkraft schnell und ausgeruht 
 selbst wehrlos und nur über Intercept zu kontern, was wiederum Geleitschutz (mit Moral-Preis) erzwingt.
 
 ## Festgelegtes Design
-- **Ein großer Träger pro Flotte** (Kapital-Einheit, nicht gestapelt). Liftet die *ganze* Flotte (keine
-  Kapazitätsrechnung).
+- **Träger = mobile Kapital-Einheit mit Kapazität** (`CARRIER_CAPACITY`). Mehrere Träger pro Flotte möglich;
+  **Fracht (Bomber + getragene Fighter) ≤ `carrier_count × CARRIER_CAPACITY`**. Geleit-Fighter fliegen
+  nebenher und zählen *nicht* gegen die Kapazität.
 - **An einer Station gebaut** (`STATION_BUILD`-artiger Modus), nicht am Stern → Stationen = Träger-Werften.
-  Macht den Träger zu einem stations-gebundenen, späten Kapital-Asset.
+  **Nach dem Bau frei bewegbar:** der Träger liegt zwischen Einsätzen in einer Garnison (System/Station,
+  als dritter Garnisons-Zähler) und reist in Flotten — *nicht* stationsgebunden.
 - **Träger kämpft nicht** (weder Intercept noch Zielkampf — reine Fracht-/Logistik-Einheit).
 - Eine Träger-Flotte bewegt sich bei **`FIGHTER_SPEED`** (Bomber „reiten" mit → kein Bomber-Speed-Malus).
 - **Fracht** (getragene Bomber + getragene Fighter): **volle Moral** (Fighter 1.0 auf jeder Distanz);
@@ -26,10 +28,11 @@ selbst wehrlos und nur über Intercept zu kontern, was wiederum Geleitschutz (mi
 - Gewinnen die Geleiter → Träger setzt die Reise fort.
 
 ## Ziel & Lebenszyklus
-- Am Ziel **kämpft der Träger nicht**: er setzt die Fracht ab. Die abgesetzten Schiffe assaultieren/raiden/
-  verstärken normal (gemischte Moral: getragene Fighter 1.0 + Geleit-Fighter mit Malus → gewichteter Mittel).
-- **Träger + Geleit-Überlebende kehren zur Ursprungs-Station zurück** (wiederverwendbares Fähr-Asset).
-- Vorschlag/Default — tunebar.
+- Am Ziel **kämpft der Träger nicht**: die Fracht assaultiert/raidet/verstärkt normal (gemischte Moral:
+  getragene Fighter 1.0 + Geleit-Fighter mit Malus → gewichteter Mittel).
+- **Der Träger reist mit der Flotte und überlebt am Ziel genau dann, wenn die Flotte gewinnt** (bzw. das Ziel
+  freundlich ist) → er garnisoniert dort und ist re-einsetzbar. Verliert die Flotte → Träger zerstört
+  (er war ungeschützt dabei). Kein erzwungener Rückflug; freie Bewegung ist die ganze Pointe.
 
 ## Schere-Stein-Papier
 **Träger-Tiefschlag** (schnell, ausgeruht, aber wehrlos) → **Intercept** (harter Konter) → **Geleitschutz**

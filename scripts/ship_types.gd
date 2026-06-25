@@ -58,6 +58,8 @@ const RAID_COMBAT_ROUNDS: int = 1
 # escort fighters defend it. Built like a station structure (material delivered over rounds).
 const CARRIER_BUILD_COST: int = 20       # Total FÄ to build a carrier at a station
 const CARRIER_BUILD_PER_ROUND: int = 5   # FÄ consumed per build round
+const CARRIER_CAPACITY: int = 30         # Cargo (bombers + carried fighters) liftable per carrier;
+                                         # fleet cargo must fit carrier_count × this. Escort uncapped.
 
 # Raider faction (FUT-34)
 const RAIDER_OWNER_ID: int = -2              # Distinguishes raiders from neutral (-1)
