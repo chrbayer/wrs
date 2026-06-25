@@ -127,8 +127,8 @@ func send_set_production(system_id: int, mode: int) -> void:
 	_send({"type": "set_production", "system_id": system_id, "mode": mode})
 
 
-func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
-	_send({"type": "send_fleet", "source": source, "target": target, "fighters": fighters, "bombers": bombers})
+func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false) -> void:
+	_send({"type": "send_fleet", "source": source, "target": target, "fighters": fighters, "bombers": bombers, "raid": raid})
 
 
 func send_activate_shield(system_a: int, system_b: int) -> void:

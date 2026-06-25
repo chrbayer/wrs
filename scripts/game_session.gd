@@ -1443,6 +1443,12 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 	var distance = source.position.distance_to(target_pos)
 	var fleet = Fleet.new(player_id, fighters, source.system_id, target_id,
 						  _game.current_turn, distance, bombers)
+	# FUT-42: raid mode — only for enemy/neutral targets (not own/allied). The shared main.gd
+	# combat loop handles the raids-first pass + return fleets.
+	if order.get("raid", false):
+		var _rt_owner: int = _game._get_entity_owner(target_id) if _game.has_method("_get_entity_owner") else -1
+		if _rt_owner != player_id and not _game._are_allied(player_id, _rt_owner):
+			fleet.is_raid = true
 	source.remove_fighters(fighters)
 	source.remove_bombers(bombers)
 	_game.fleets_in_transit.append(fleet)

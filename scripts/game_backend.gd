@@ -40,7 +40,7 @@ func set_production(system_id: int, mode: int) -> void:
 	pass
 
 
-func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
+func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false) -> void:
 	pass
 
 

@@ -4025,7 +4025,7 @@ func _on_send_confirmed() -> void:
 	# Multiplayer: notify server. Local state is optimistic and will be
 	# reconciled when the server sends back the post-turn state.
 	if _network_backend != null:
-		_network_backend.send_fleet(source_id, target_id, fighters, bombers)
+		_network_backend.send_fleet(source_id, target_id, fighters, bombers, fleet.is_raid)
 
 	# Update UI
 	send_panel.visible = false

@@ -1,6 +1,7 @@
 # FUT-42 — Flottenmodus „Raid" (Planung)
 
-> Status: **In Umsetzung.** Festgelegte Entscheidungen (User): Raids-first-Auflösung,
+> Status: **Umgesetzt (SP + MP, getestet).** KI-Nutzung bewusst deferred (siehe unten).
+> Festgelegte Entscheidungen (User): Raids-first-Auflösung,
 > `RAID_COMBAT_ROUNDS = 1` als Konstante, **volle** Batterie-Salve im Raid. UI = ein Häkchen „Raid".
 > „Unterwegs nicht umlenkbar" bleibt Spiel-DNA — kein Abort/Evade.
 

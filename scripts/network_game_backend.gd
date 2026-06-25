@@ -48,8 +48,8 @@ func set_production(system_id: int, mode: int) -> void:
 	_client.send_set_production(system_id, mode)
 
 
-func send_fleet(source: int, target: int, fighters: int, bombers: int) -> void:
-	_client.send_fleet(source, target, fighters, bombers)
+func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: bool = false) -> void:
+	_client.send_fleet(source, target, fighters, bombers, raid)
 
 
 func activate_shield(system_a: int, system_b: int) -> void:
