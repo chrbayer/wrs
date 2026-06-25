@@ -71,6 +71,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 | `FUT-07-14-BEWERTUNG.md` | Detailbewertung FUT-07 bis FUT-14 |
 | `FUT-19-20-PLANUNG.md` | Planungsdokument Schildlinien + Stationen |
 | `FUT-22-KONZEPT.md` | Multiplayer-Architektur, Protokoll, Implementierungsstatus |
+| `FUT-37-LLM-KI-PLANUNG.md` | Konzept: LLM-gestützter KI-Spieler (zurückgestellt) |
 | `Spezifikation.md` | Original-Spezifikation (historisch) |
 | `ToDo.md` | Aufgabenliste (nicht committen) |
 

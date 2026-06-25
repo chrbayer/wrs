@@ -1,0 +1,112 @@
+# FUT-37 — LLM-gestützter KI-Spieler (Planung)
+
+> Status: **Konzept / zurückgestellt.** Erst Balance-Feintuning (B/E + Shield-Mathematik) abschließen,
+> dann umsetzen. Dieses Dokument hält die Architektur-Ideen fest, damit sie später direkt umsetzbar sind.
+
+## 1. Ziel
+
+Ein KI-Spieler, dessen Entscheidungen ganz oder teilweise von einem **lokalen LLM** (z.B. Qwen3-MoE,
+`qwen3-30b-a3b` o.ä.) stammen. Reizvoll ist nicht primär die Siegrate (die handgetunte heuristische KI
+ist taktisch stark), sondern:
+
+- **variantenreicheres, „menschlicheres", erklärbares Spiel**,
+- **natürlichsprachige Diplomatie/Chat** (klarer LLM-Vorteil),
+- experimentelle Plattform für „doctrine"-getriebenes Verhalten.
+
+## 2. Architektur-Fit (gut vorbereitet)
+
+`AiController.execute_turn()` ist bereits eine **reine Funktion**: Spielzustand rein → Order-Dictionary
+raus (`production_changes`, `fleet_orders`, `station_actions`, `patrol_orders`, `intercept_orders`,
+`diplomacy_actions`, `ai_state`). Diese Orders sind:
+
+- **JSON-serialisierbar** (werden im MP bereits übers Netz übertragen),
+- serverseitig durch **`game_session._validate_order()`** validiert.
+
+→ Ein LLM-Spieler ist damit nur eine **alternative Implementierung mit identischem Output-Vertrag**:
+`LlmAiController` parallel zu `AiController`, per Spieler auswählbar. **Kein Eingriff in die Spiellogik.**
+
+### Andockpunkte im Code
+
+| Punkt | Datei | Rolle für LLM-KI |
+|-------|-------|------------------|
+| `AiController.execute_turn()` | `ai_controller.gd` | Vertrag/Signatur, den `LlmAiController` nachbildet |
+| `game_session._validate_order()` | `game_session.gd` | bestehende Order-Validierung — illegale LLM-Züge verwerfen |
+| FoW-Filter | `game_state_serializer.gd` | liefert FoW-gefilterten Zustand (kein Cheating) |
+| `system_memory` (`"?"` für Unbekanntes) | diverse | Grundlage des Prompt-Zustands |
+| Diplomatie | `_compute_diplomacy_actions`, Chat-System | idealer erster LLM-Einsatzort |
+
+## 3. Anbindung (Transport)
+
+Godot spricht via `HTTPRequest` async gegen einen **lokalen** Inferenz-Server:
+
+- **Ollama** (`localhost:11434`, `format: json`) — einfachster Einstieg, oder
+- **llama.cpp**-Server (OpenAI-kompatibles Endpoint, unterstützt **GBNF-Grammar**).
+
+Die Turn-Auflösung ist ohnehin asynchron; ein `await` auf die LLM-Antwort fügt sich ein.
+
+## 4. Die drei echten Hürden
+
+### 4.1 Simulation ist tabu
+Ein Spiel dauert ⌀ ~340–380 Runden → ~340+ LLM-Calls **pro KI-Spieler**. Bei 2–5 s/Call lokal =
+15–30 min **pro Spiel**. Für Live-Partien (rundenbasiert, Mensch wartet eh) okay — für den
+160-Spiele-Balance-Batch **unmöglich**.
+→ **Die heuristische `AiController` bleibt der Simulations-Spieler. LLM nur für echte Partien.**
+
+### 4.2 LLMs sind schwach in Geometrie
+Distanzen, „welches System ist in Reichweite", Kampfkraft-Schätzung darf das Modell **nicht selbst
+rechnen** (sonst halluziniert es illegale Züge).
+→ **Vorverdaute Optionen** in den Prompt: pro eigenem System eine Liste erreichbarer Ziele mit
+`distance`, `in_range`, `est_strength`, `my_surplus`. Das Modell **wählt** nur noch aus validierten
+Aktionen. Hebt Qualität enorm, hält Züge legal.
+
+### 4.3 Fog of War / kein Cheating
+Der Prompt muss durch denselben FoW-Filter wie die heuristische KI (`game_state_serializer`,
+`system_memory` → `"?"`). Sonst sieht das LLM mehr als ein fairer Spieler.
+
+## 5. Output absichern
+
+- **llama.cpp:** GBNF-Grammar erzwingt das Order-Schema hart.
+- **Ollama:** `format: json` + JSON-Schema im Prompt.
+- Danach **immer** durch `_validate_order()` jagen; ungültige Orders verwerfen statt anwenden.
+- Fallback: bei Timeout/Parse-Fehler heuristische KI für diesen Zug übernehmen lassen (robust).
+
+## 6. Empfohlener Phasenplan
+
+### Phase 1 — LLM-Diplomatie-Layer (größter Mehrwert, kleinstes Risiko)
+Nur die Chat-/Diplomatie-Ebene: natürlichsprachige Allianz-Angebote, Verhandlung, Bluffs.
+Latenz-unkritisch (gelegentliche Nachricht). Spielmechanik bleibt heuristisch.
+
+### Phase 2 — Hybrid: LLM-Strategie + heuristische Ausführung
+LLM entscheidet alle N Runden die **Strategie-Ebene** („expandieren vs. turteln", „wen angreifen",
+Doctrine), die heuristische KI führt **konkrete Flotten** aus. Beste Qualität, beherrschbare Latenz,
+nutzt die ausgereifte Mechanik-Logik.
+
+### Phase 3 (optional) — Voll-LLM-KI
+Jeder Zug komplett vom Modell (mit vorverdauten Optionen). Reiz qualitativ, vermutlich taktisch
+schwächer als die Heuristik. Nur als Experiment/Showcase.
+
+## 7. Prompt-Bausteine (Skizze)
+
+1. **Regeln (Digest):** kondensierte Mechanik aus `REQUIREMENTS.md` — Kampf (Defender-Bonus 1.5,
+   Batterien, Wellen, Moral), Fighter/Bomber-Rollen, Schildlinien, Stationen, Rebellion, Raiders,
+   Contested Systems. Einmalig, gecacht.
+2. **Zustand (FoW-gefiltert):** eigene Systeme (id, pos, fighters, bombers, batteries, prod_rate/mode),
+   bekannte Fremd-/Neutralsysteme (mit `"?"`), eigene Flotten in Transit, Schildlinien, Stationen,
+   aktuelle Runde, Diplomatie-Status.
+3. **Vorberechnete Aktionsoptionen:** pro System legale Ziele + Metriken (s. 4.2).
+4. **Output-Schema:** striktes JSON = Order-Dictionary (s. 2).
+
+## 8. Offene Fragen / Risiken
+
+- Modellwahl & Kontextlänge (großer Map-Zustand kann 2–6k Token erreichen).
+- Konsistenz über viele Runden (ohne „state drift") — `ai_state`-Äquivalent für LLM?
+- Determinismus/Reproduzierbarkeit für Debugging (Seed/Temperature).
+- UX: Wartezeit pro Zug sichtbar machen; Fallback-Anzeige bei LLM-Ausfall.
+- Soll LLM-KI im MP gegen Menschen erlaubt sein (Server-seitige Inferenz nötig)?
+
+## 9. Aufwandsschwerpunkt
+
+Der Hauptaufwand liegt **nicht** in der Spiellogik (Vertrag steht), sondern in:
+1. State→Prompt-Serializer mit vorberechneten Optionen,
+2. Output-Validierung + Heuristik-Fallback,
+3. (Phase 1) Diplomatie-Prompting.

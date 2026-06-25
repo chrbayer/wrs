@@ -13,7 +13,7 @@ const BOMBER_SPEED: float = 100.0  # 2/3 of fighter speed
 const FIGHTER_ATTACK: float = 1.0
 const BOMBER_ATTACK: float = 1.5  # 3/2 attack power
 const FIGHTER_DEFENSE: float = 1.0
-const BOMBER_DEFENSE: float = 0.67  # 2/3 defense
+const BOMBER_DEFENSE: float = 0.8  # raised from 0.67 (FUT balance test E)
 
 # Production rates
 const BOMBER_PRODUCTION_MULTIPLIER: float = 0.5  # Bombers produce at half rate (FUT-07)
@@ -25,6 +25,11 @@ const BATTERY_VS_BOMBER: float = 0.5  # Reduced effectiveness vs bombers
 const BATTERY_DAMAGE_PER_ROUND: float = 3.0  # Damage dealt per battery per round
 # Note: Battery build time now scales with level (1 turn for 1st, 2 for 2nd, etc.)
 const BOMBER_BATTERY_KILL_THRESHOLD: int = 4   # Bombers needed to destroy 1 battery (precision strike)
+# Battery saturation (FUT balance test B): batteries lose effectiveness against each
+# successive attack wave in the same turn (compounding), floored at BATTERY_WAVE_MIN.
+# Rewards massed multi-wave assaults as a turtle-breaker without requiring bombers.
+const BATTERY_WAVE_DECAY: float = 0.2   # Effectiveness multiplier loss per wave after the first
+const BATTERY_WAVE_MIN: float = 0.4     # Minimum battery effectiveness floor
 
 # Production rate limits
 const MIN_PRODUCTION_RATE: int = 1
@@ -94,14 +99,14 @@ const REBELLION_DEFECTION_MAX: float = 0.5     # Maximum fraction of garrison th
 # Shield line constants (FUT-19)
 const SHIELD_MIN_BATTERIES: int = 2
 const SHIELD_DAMAGE_FACTOR: float = 0.04
-const SHIELD_BLOCKADE_THRESHOLD: float = 2.5
+const SHIELD_BLOCKADE_THRESHOLD: float = 3.0  # raised from 2.5 — fighters harder to fully wall out
 const SHIELD_BOMBER_RESISTANCE: float = 0.5
 const SHIELD_ACTIVATE_TIME: int = 2
 const MAX_SHIELD_LINES_PER_SYSTEM: int = 2
 const MAX_SHIELD_STRUCTURES: int = 2
 const SHIELD_RING_BONUS_INNER: float = 0.25
 const SHIELD_RING_BONUS_RING: float = 0.12
-const SHIELD_BATTERY_SUPPORT_FACTOR: float = 0.5  # Neighbor battery contribution scaled by density
+const SHIELD_BATTERY_SUPPORT_FACTOR: float = 0.3  # Neighbor battery contribution scaled by density (lowered from 0.5; capped at 2 neighbors via MAX_SHIELD_LINES_PER_SYSTEM)
 
 # Space station constants (FUT-20)
 const STATION_BUILD_COST: int = 24       # Total FÄ to build station

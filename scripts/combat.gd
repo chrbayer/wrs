@@ -55,14 +55,15 @@ static func calculate_defense_power(fighters: int, bombers: int) -> float:
 
 ## Process battery combat phase
 ## Returns Dictionary with "fighter_kills" and "bomber_kills"
-static func resolve_battery_combat(battery_count: int, attacker_fighters: int, attacker_bombers: int) -> Dictionary:
+static func resolve_battery_combat(battery_count: int, attacker_fighters: int, attacker_bombers: int,
+								   effectiveness: float = 1.0) -> Dictionary:
 	var result = {"fighter_kills": 0, "bomber_kills": 0}
 
 	if battery_count <= 0:
 		return result
 
-	# Each battery deals damage each round
-	var total_battery_damage = battery_count * ShipTypes.BATTERY_DAMAGE_PER_ROUND
+	# Each battery deals damage each round (scaled by saturation effectiveness, FUT test B)
+	var total_battery_damage = battery_count * ShipTypes.BATTERY_DAMAGE_PER_ROUND * effectiveness
 
 	# Batteries prioritize fighters (more effective against them)
 	# Allocate damage: prefer fighters first
@@ -284,6 +285,9 @@ static func calculate_shield_effect(bat_a: int, bat_b: int, distance: float,
 	var density = calculate_shield_density(distance)
 	var min_bat = mini(bat_a, bat_b)
 	var sum_bat = bat_a + bat_b
+	# Two-axis model: attrition uses total firepower of BOTH endpoints (sum_bat) — every
+	# battery fires on the crossing fleet; blockade uses the weaker endpoint (min_bat) —
+	# an impenetrable wall requires both ends to be strong.
 	var blockade_value = min_bat * density
 
 	var fighter_blocked = blockade_value >= ShipTypes.SHIELD_BLOCKADE_THRESHOLD
@@ -364,9 +368,13 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 			return calculate_attack_power(a["fighters"], a["bombers"], a["fighter_morale"]) > calculate_attack_power(b["fighters"], b["bombers"], b["fighter_morale"])
 		)
 
+		var wave_index = 0
 		for wave in waves:
 			wave["bat_count_before"] = bat_count
-			var battery_result = resolve_battery_combat(bat_count, wave["fighters"], wave["bombers"])
+			# Battery saturation (FUT test B): each successive wave faces weaker battery fire
+			var bat_effectiveness = maxf(ShipTypes.BATTERY_WAVE_MIN, pow(1.0 - ShipTypes.BATTERY_WAVE_DECAY, wave_index))
+			wave_index += 1
+			var battery_result = resolve_battery_combat(bat_count, wave["fighters"], wave["bombers"], bat_effectiveness)
 			wave["fighters"] = max(0, wave["fighters"] - battery_result["fighter_kills"])
 			wave["bombers"] = max(0, wave["bombers"] - battery_result["bomber_kills"])
 			wave["bat_fighter_kills"] = battery_result["fighter_kills"]

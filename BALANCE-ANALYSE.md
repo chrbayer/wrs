@@ -579,3 +579,32 @@ Das aktuelle Spiel ist **solide balanciert** mit einem leichten Defensiv-Uberhan
 **Beide Features mussen zusammen implementiert werden.** FUT-19 allein wurde das Spiel zu defensiv-lastig machen. FUT-20 allein ergibt ohne Schildlinien wenig Sinn (keine Barriere zum Umgehen).
 
 Die grosste verbleibende Herausforderung ist die **AI-Erweiterung**. Ohne intelligente AI-Nutzung von Schildlinien und Stationen werden diese Features nur Human-Spielern zugute kommen, was die Balance in gemischten Spielen (Human vs AI) verschiebt.
+
+---
+
+## 11. Balance-Pass 2026-06-25 (sim-validiert)
+
+Gepaarte parallele Simulation (4 Bedingungen × 160 Spiele, 4P medium, identische Per-Worker-Seeds). Alle Läufe **inkl.** des unten genannten Taktik-Bugfix.
+
+### 11.1 Voraussetzung: Taktik-Bugfix
+`_add_coordinated_attack()` verglich `state["tactic"]` (int-Enum) gegen die Strings `"Rush"/"Fortress"/"Economy"`. Folge: der Force-Ratio-`match` traf nie → **alle** Taktiken nutzten `AI_RATIO_BALANCED` (1.6) statt ihrer eigenen Werte (Rush/Economy 1.5, **Fortress 2.0**); Rush' Batterie-Ausweich-Penalty war tot. Das verfälschte das KI-Verhalten im ausgelieferten Spiel und hätte jede Balance-Messung wertlos gemacht. Fix → Enum-Vergleiche, `match`→`if/elif`.
+
+### 11.2 Maßnahmen
+- **B — Batterie-Sättigung:** Batterien verlieren gegen jede *folgende* Angriffswelle derselben Runde an Wirkung (`max(BATTERY_WAVE_MIN 0.4, 0.8^i)`, größte Welle zuerst). Massierte Angriffe brechen Festungen progressiv — **Turtle-Konter ohne Bomber-Zwang.**
+- **E — `BOMBER_DEFENSE` 0.67→0.8:** Der Bomber-nutzende Balanced war chancenlos (4.4% Win); 0.8 macht ihn konkurrenzfähig.
+- **Shield (Tuning für menschliches Spiel):** `SHIELD_BLOCKADE_THRESHOLD` 2.5→3.0 (Fighter werden von mittel-distanten 5+5-Linien nicht mehr total ausgesperrt; Schilde *verzögern* statt *verhindern*); `SHIELD_BATTERY_SUPPORT_FACTOR` 0.5→0.3 (entschärft das Nachbar-Batterie-Stacking der „Dreifach-Verteidigung").
+- **Zwei-Achsen-Attrition bestätigt:** Attrition = `sum_bat` (Gesamtfeuerkraft beider Enden), Blockade = `min_bat` (schwächstes Glied). Ein Experiment mit `2×min_bat` wurde als Regression verworfen; das Modell ist jetzt in `combat.gd` kommentiert.
+
+### 11.3 Ergebnisse
+
+| Bedingung | Rush | Economy | Fortress | Balanced | Timeout | Ø Runden |
+|-----------|------|---------|----------|----------|---------|----------|
+| Baseline (nur Bugfix) | 34% | 15% | 8% | 4% | 39% | 376 |
+| nur E | 19% | 15% | 9% | 13% | 44% | 376 |
+| nur B | 31% | 10% | 13% | 20% | 26% | 342 |
+| **B+E** | **24%** | **19%** | **12%** | **26%** | **19%** | **314** |
+
+**Fazit:** Taktik-Parität-Spanne von 30 auf 14 Punkte verengt, Patts halbiert (39%→19%). B löst das Stalemate-Problem (Fortress kann sich nicht mehr endlos einigeln, fragile Expandierer fallen, wenn Offensive funktioniert); E macht den Bomber-Pfad viabel. Shield-Konstanten sind sim-neutral (Schilde ⌀ 2.5×/Spiel in KI-Partien) und wurden per Direktmathematik geprüft.
+
+### 11.4 Offener Befund (vertagt → FUT-38-Kandidat)
+Die KI baut **Schilde selten und Stationen praktisch nie** (8 Platzierungen in 160 Spielen). FUT-19/20 liegen in KI-Spielen brach — exakt das in Abschnitt 8.4 genannte Risiko. Eigenes KI-Verhaltens-Projekt, kein Konstanten-Tweak. Parallel: LLM-KI-Konzept in `FUT-37-LLM-KI-PLANUNG.md`.
