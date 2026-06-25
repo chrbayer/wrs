@@ -143,6 +143,46 @@ def analyse(games: list[dict]) -> None:
         for t in sorted(raid_by_tactic):
             print(f"  {t:<12} {raid_by_tactic[t]} raids")
 
+    # FUT-19/20/40: station & shield activity (AI tool usage)
+    st_placed = 0
+    st_destroyed = 0
+    sh_cross = 0
+    sh_break = 0
+    st_by_tactic: dict[str, int] = defaultdict(int)
+    games_with_station = 0
+    games_with_shield = 0
+    for g in games:
+        pid_to_tactic = {p["id"]: tactic_of(p) for p in g.get("players", [])}
+        st_here = 0
+        sh_here = 0
+        for ev in g.get("events", []):
+            et = ev.get("type")
+            if et == "station_placed":
+                st_placed += 1
+                st_here += 1
+                t = pid_to_tactic.get(ev.get("player", -1))
+                if t:
+                    st_by_tactic[t] += 1
+            elif et == "station_destroyed":
+                st_destroyed += 1
+            elif et == "shield_crossing":
+                sh_cross += 1
+                sh_here += 1
+            elif et == "shield_break":
+                sh_break += 1
+        if st_here:
+            games_with_station += 1
+        if sh_here:
+            games_with_shield += 1
+    print("\n--- Stations & Shields (FUT-19/20/40) ---")
+    print(f"Stations placed: {st_placed}  ({st_placed/total:.2f}/game, in "
+          f"{games_with_station}/{total} games)   destroyed: {st_destroyed}")
+    if st_by_tactic:
+        for t in sorted(st_by_tactic):
+            print(f"  {t:<12} {st_by_tactic[t]} placed")
+    print(f"Shield crossings: {sh_cross}  ({sh_cross/total:.2f}/game, in "
+          f"{games_with_shield}/{total} games)   breaks: {sh_break}")
+
     # Human vs AI win rates (if mixed games)
     human_wins = 0
     human_games = 0
