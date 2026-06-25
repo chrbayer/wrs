@@ -41,28 +41,38 @@ var spawn_position: Vector2 = Vector2.ZERO
 ## The return fleet itself is a normal fleet (is_raid = false).
 var is_raid: bool = false
 
+## Carrier (FUT-38): carrier_count is 0 or 1. A carrier fleet moves at fighter speed (bombers
+## ride) and its CARGO (bombers + non-escort fighters) arrives at full morale. escort_fighter_count
+## is the subset of fighter_count that flies as escort — they keep the travel-morale penalty and
+## are the only ships that fight an interceptor. The carrier itself never fights.
+var carrier_count: int = 0
+var escort_fighter_count: int = 0
+
 ## Legacy constant for backwards compatibility
 const TRAVEL_SPEED: float = 150.0
 
 
 func _init(owner: int, fighters: int, source: int, target: int,
-		   current_turn: int, distance: float, bombers: int = 0) -> void:
+		   current_turn: int, distance: float, bombers: int = 0,
+		   carriers: int = 0, escort_fighters: int = 0) -> void:
 	owner_id = owner
 	fighter_count = fighters
 	bomber_count = bombers
+	carrier_count = carriers
+	escort_fighter_count = escort_fighters
 	source_system_id = source
 	target_system_id = target
 	departure_turn = current_turn
 
-	# Calculate arrival turn based on distance and slowest ship
+	# Calculate arrival turn based on distance and slowest ship (carrier ferries at fighter speed)
 	var speed = get_fleet_speed()
 	var travel_time = ceili(distance / speed)
 	arrival_turn = current_turn + max(1, travel_time)
 
 
-## Get the travel speed for this fleet (slowest ship determines speed)
+## Get the travel speed for this fleet (slowest ship determines speed; carrier overrides to fighter)
 func get_fleet_speed() -> float:
-	return ShipTypes.get_fleet_speed(fighter_count, bomber_count)
+	return ShipTypes.get_fleet_speed(fighter_count, bomber_count, carrier_count)
 
 
 ## Calculate travel time for a given distance
@@ -71,9 +81,9 @@ func get_travel_time(distance: float) -> int:
 	return max(1, ceili(distance / speed))
 
 
-## Static method to calculate travel time for a potential fleet
-static func calculate_travel_time(distance: float, fighters: int, bombers: int) -> int:
-	var speed = ShipTypes.get_fleet_speed(fighters, bombers)
+## Static method to calculate travel time for a potential fleet (carrier ferries at fighter speed)
+static func calculate_travel_time(distance: float, fighters: int, bombers: int, carriers: int = 0) -> int:
+	var speed = ShipTypes.get_fleet_speed(fighters, bombers, carriers)
 	return max(1, ceili(distance / speed))
 
 
@@ -93,10 +103,17 @@ func has_bombers() -> bool:
 	return bomber_count > 0
 
 
-## Calculate fighter morale based on travel time (long travel reduces attack power)
+## Calculate fighter morale based on travel time (long travel reduces attack power).
+## FUT-38: in a carrier fleet, carried fighters arrive at full morale; only escort fighters keep
+## the travel penalty. Returns the ship-weighted blend across carried + escort fighters.
 func get_fighter_morale() -> float:
 	var travel_time = arrival_turn - departure_turn
-	return calculate_fighter_morale(travel_time)
+	var base_morale = calculate_fighter_morale(travel_time)
+	if carrier_count <= 0 or fighter_count <= 0:
+		return base_morale
+	var escort = clampi(escort_fighter_count, 0, fighter_count)
+	var carried = fighter_count - escort
+	return (carried * 1.0 + escort * base_morale) / float(fighter_count)
 
 
 ## Static method for morale preview (e.g., in send dialog)
@@ -137,6 +154,9 @@ func to_dict() -> Dictionary:
 		d["spawn_pos_y"] = spawn_position.y
 	if is_raid:
 		d["is_raid"] = true
+	if carrier_count > 0:
+		d["carrier_count"] = carrier_count
+		d["escort_fighter_count"] = escort_fighter_count
 	return d
 
 
@@ -157,4 +177,7 @@ static func from_dict(d: Dictionary) -> Fleet:
 		f.spawn_position = Vector2(d["spawn_pos_x"], d["spawn_pos_y"])
 	if d.get("is_raid", false):
 		f.is_raid = true
+	if d.get("carrier_count", 0) > 0:
+		f.carrier_count = d["carrier_count"]
+		f.escort_fighter_count = d.get("escort_fighter_count", 0)
 	return f

@@ -189,6 +189,22 @@
 
 ---
 
+## Carrier / Träger (FUT-38)
+
+| ID   | Requirement                                                              | Status |
+|------|--------------------------------------------------------------------------|--------|
+| CR-01 | A **Carrier** (`ShipTypes.Type.CARRIER`) is a capital transport unit. One carrier leads a whole fleet (no per-ship capacity). Carriers are built **at a station**, not at a star system. | 🔲 In progress |
+| CR-02 | A fleet led by a carrier travels at `FIGHTER_SPEED` even with bombers aboard (the carrier ferries them). | 🔲 In progress |
+| CR-03 | Cargo (carried bombers + carried fighters) arrives at **full fighter morale** (1.0) regardless of travel distance. Escort fighters in the same fleet keep the **normal travel-morale penalty**. A carrier fleet's `fighter_count` splits into `escort_fighter_count` (escort) and the remainder (carried). | 🔲 In progress |
+| CR-04 | A carrier **never fights** — not in intercept combat, not in destination combat. | 🔲 In progress |
+| CR-05 | When a carrier fleet is intercepted, only the **escort fighters** fight the interceptor (with their morale penalty). If the escort is eliminated (or absent), the **carrier and all cargo** (carried fighters + bombers) are destroyed; surviving escort fighters continue to the target as a normal fleet. | 🔲 In progress |
+| CR-06 | At the destination the carrier drops its cargo, which assaults / raids / reinforces normally using a blended fighter morale (carried 1.0 + escort penalty, ship-weighted). The carrier and surviving escorts then **return to the origin station** (reusable ferry). | 🔲 In progress |
+| CR-07 | Send/launch UI for carrier fleets (from a station): a carrier toggle plus a cargo-vs-escort split for fighters. | 🔲 In progress |
+| CR-08 | AI does **not** use carriers in v1 (human-only; AI intercept is disabled, so the RPS counter would not apply). Deferred, sim-validated later. | 🔲 In progress |
+| CR-09 | `Fleet.carrier_count` / `escort_fighter_count` are serialized as optional keys (additive, backward-compatible; no `SAVE_VERSION` bump). Carrier flag threaded through the MP order chain. | 🔲 In progress |
+
+---
+
 ## Rebellion
 
 | ID   | Requirement                                                              | Status |
@@ -1131,7 +1147,7 @@
 | FUT-35 | Contested systems: two rotating bounty objectives. Two-tier reward — immediate fighter bonus on PvP conquest; full bounty (fighters / bombers / battery / double-production) at rotation if ≥1 PvP occurred. AI-aware: garrison protection, production override, score escalation near rotation. See CS-01–CS-22. | ✅ Done |
 | FUT-36 | AI patrol scouting: non-cyclic 3-fighter scout to unknown systems; reveals fighter count via sensor range on single round trip. See `_add_scouting_orders()` in `ai_controller.gd`. | ✅ Done |
 | FUT-37 | LLM-backed AI player (concept). `LlmAiController` reusing the `execute_turn()` order contract + `_validate_order()`; local inference (Ollama/llama.cpp); phased rollout (diplomacy → hybrid → full). Not viable for the simulation harness. See `FUT-37-LLM-KI-PLANUNG.md`. | 📝 Konzept |
-| FUT-38 | Transporter unit (concept stub): morale anchor (negates travel-morale penalty for the escorted stack) + carrier (bombers travel at fighter speed). See `FUT-38-TRANSPORTER-PLANUNG.md`. | 📝 Konzept |
+| FUT-38 | **Carrier** capital unit (in progress): station-built ferry that moves a whole fleet at fighter speed with cargo at full morale; never fights; hard-countered by intercept (destroys carrier + cargo) unless escort fighters (morale-penalised) defend it. RPS: carrier strike → intercept → escort. See CR-01–CR-09, `FUT-38-TRANSPORTER-PLANUNG.md`. | 🔲 In progress |
 | FUT-39 | Balance pass 2026-06-25 + AI tactic force-ratio bugfix. Battery saturation (C-23), `BOMBER_DEFENSE` 0.67→0.8, shield tuning (`SHIELD_BLOCKADE_THRESHOLD` 2.5→3.0, `SHIELD_BATTERY_SUPPORT_FACTOR` 0.5→0.3). Sim-validated (4×160 paired games): tactic-parity spread 30→14 pts, stalemates 39%→19%. See update note 2026-06-25. | ✅ Done |
 | FUT-40 | AI tool usage. A: station build gate on reachable neutrals (built ~4× more). A2: defensive station placement bridging shield-line gaps. B: shields beyond Fortress — **abandoned** (shields are a comparative good; spreading them regresses balance — Fortress-only is intended). C: Bomber AI tactic — strong duelist (74% head-to-head) but FFA spoiler, so kept selectable-only (`SELECTABLE_TACTICS`), not in the auto-rotation. See `FUT-40-KI-WERKZEUGNUTZUNG-PLANUNG.md`. | ✅ Done |
 | FUT-42 | Fleet **Raid** mode: a fleet fights one round then survivors retreat to source; never conquers. Raids-first resolution, full battery salvo, bomber production-sabotage/battery-snipe synergy. Human-only in v1 (AI deferred). See RD-01–RD-09, `FUT-42-RAID-PLANUNG.md`. | ✅ Done |
@@ -1185,6 +1201,8 @@
 | FIGHTER_MORALE_MIN | 0.5 (50%) | Minimum fighter morale (attack power floor) |
 | MAX_FLEET_SIZE | 40 | Maximum ships per combat wave (merged fleets exceeding this are split) |
 | RAID_COMBAT_ROUNDS | 1 | Ship-to-ship rounds a raiding fleet fights before survivors retreat (FUT-42) |
+| CARRIER_BUILD_COST | 20 FÄ | Total material to build a carrier at a station (FUT-38) |
+| CARRIER_BUILD_PER_ROUND | 5 FÄ | Material consumed per carrier build round (FUT-38) |
 | REBELLION_DOMINANCE_FACTOR | 1.3 | Rebellion triggers when player power > avg power × this factor |
 | REBELLION_DOMINANCE_WEIGHT_SYSTEMS | 4.0 | Weight of system count in power score |
 | REBELLION_DOMINANCE_WEIGHT_COMBAT | 0.1 | Weight of combat power (fighter equivalents) in power score |

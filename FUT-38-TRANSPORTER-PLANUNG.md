@@ -1,16 +1,57 @@
-# FUT-38 — Transporter (Planung)
+# FUT-38 — Träger (Carrier) — Planung
 
-> Status: **Konzept / Stub.** Nur die Kernideen festgehalten, noch keine Ausarbeitung.
+> Status: **Design festgelegt, Umsetzung in Phasen.** Größtes Feature bisher (dritter Schiffstyp +
+> Stations-Produktion + Intercept-Interaktion + Fracht/Geleit-Split). Entscheidungen vom User gelockt.
 
-Neue Einheit, die als **Force-Multiplier für Tiefschläge** dient (statt linear „mehr Fighter").
-Zwei Ideen, die zusammen den Sinn ausmachen:
+## Kernidee
+Ein großer **Träger** projiziert eine ganze Schlagkraft schnell und ausgeruht ins Feindgebiet — ist aber
+selbst wehrlos und nur über Intercept zu kontern, was wiederum Geleitschutz (mit Moral-Preis) erzwingt.
 
-1. **Moral-Anker** — hebt den Reise-Moral-Malus für den gesamten begleiteten Stack auf
-   (fixe Kosten statt linearer Flottenverdopplung; lohnt erst ab Flottengröße X).
-2. **Träger** — lässt mitreisende **Bomber bei Fighter-Speed** fahren (statt 100), macht den
-   langsamen Bomber für Fernangriffe einsetzbar.
+## Festgelegtes Design
+- **Ein großer Träger pro Flotte** (Kapital-Einheit, nicht gestapelt). Liftet die *ganze* Flotte (keine
+  Kapazitätsrechnung).
+- **An einer Station gebaut** (`STATION_BUILD`-artiger Modus), nicht am Stern → Stationen = Träger-Werften.
+  Macht den Träger zu einem stations-gebundenen, späten Kapital-Asset.
+- **Träger kämpft nicht** (weder Intercept noch Zielkampf — reine Fracht-/Logistik-Einheit).
+- Eine Träger-Flotte bewegt sich bei **`FIGHTER_SPEED`** (Bomber „reiten" mit → kein Bomber-Speed-Malus).
+- **Fracht** (getragene Bomber + getragene Fighter): **volle Moral** (Fighter 1.0 auf jeder Distanz);
+  kämpft **nicht** gegen einen Interceptor.
+- **Geleitschutz** (Fighter in *derselben* Flotte, als Begleiter deklariert): **normaler Moral-Malus**,
+  aber **kämpft** gegen den Interceptor.
 
-Gegenspiel: der Transporter ist ein lohnendes Ziel — zerstört man ihn unterwegs, kollabiert der
-Tiefschlag (Stack verliert Moral/Bomber-Speed).
+## Intercept (der Konter) — Entscheidung 1a
+- Wird eine Träger-Flotte abgefangen, kämpfen **nur die Geleit-Fighter** (mit Malus).
+- Verlieren die Geleiter (oder keine vorhanden) → **Träger + komplette Fracht (getragene Fighter + Bomber)
+  zerstört**. Überlebende Geleit-Fighter fliegen als normale Flotte weiter zum Ziel.
+- Gewinnen die Geleiter → Träger setzt die Reise fort.
 
-(Offen: Kosten/Bauzeit, Stats, KI-Nutzung, UI, Multiplayer-Serialisierung — später.)
+## Ziel & Lebenszyklus
+- Am Ziel **kämpft der Träger nicht**: er setzt die Fracht ab. Die abgesetzten Schiffe assaultieren/raiden/
+  verstärken normal (gemischte Moral: getragene Fighter 1.0 + Geleit-Fighter mit Malus → gewichteter Mittel).
+- **Träger + Geleit-Überlebende kehren zur Ursprungs-Station zurück** (wiederverwendbares Fähr-Asset).
+- Vorschlag/Default — tunebar.
+
+## Schere-Stein-Papier
+**Träger-Tiefschlag** (schnell, ausgeruht, aber wehrlos) → **Intercept** (harter Konter) → **Geleitschutz**
+(schützt, aber Begleiter kommen müde an). Belebt Stationen *und* das aktuell unterausgelastete Intercept-System.
+
+## Datenmodell (Fleet)
+Neue Felder: `carrier_count` (0/1), `escort_fighter_count` (Teilmenge der Fighter, die Geleit sind).
+Rest der Fighter = Fracht (volle Moral). Bomber = immer Fracht. Geschwindigkeit/Moral leiten sich daraus ab.
+
+## Phasen
+1. **Engine/Datenmodell:** `ShipTypes.Type.CARRIER` + Konstanten; `Fleet`-Felder + `get_fleet_speed`
+   (Träger → Fighter-Speed) + gemischte `get_fighter_morale`; Headless-Test. ← *zuerst*
+2. **Stations-Produktion:** Träger an Stationen bauen (`station_controller`).
+3. **Senden/Start ab Station:** UI — Träger-Toggle + Fracht/Geleit-Fighter-Aufteilung.
+4. **Intercept-Interaktion:** nur Geleiter verteidigen; Träger + Fracht hart gekillt, sonst.
+5. **Ziel-Drop + Rückkehr zur Station:** Zielkampf mit gemischter Moral.
+6. **MP-Order-Kette + Save** (additive Felder).
+
+## KI (deferred)
+Wie bei Raids v1 **human-only**: Intercept ist für die KI ohnehin deaktiviert, der RPS-Konter griffe also
+nicht — die KI würde einen ungekonterten Tiefschlag bekommen. Später sim-validiert (mit KI-Intercept).
+
+## Offen/tunebar
+Baukosten (FÄ an Station) + Bauzeit; Träger-Defense im Intercept (0); ob der Rückflug abfangbar ist (leere
+Fähre = geringeres Risiko). Requirements: `REQUIREMENTS.md` Abschnitt „Träger (FUT-38)" (CR-01…).

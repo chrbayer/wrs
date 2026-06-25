@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Ship type constants for Weltraumschlacht
 
-enum Type { FIGHTER, BOMBER }
+enum Type { FIGHTER, BOMBER, CARRIER }
 
 # Movement speeds (pixels per turn)
 const FIGHTER_SPEED: float = 150.0
@@ -52,6 +52,12 @@ const MAX_FLEET_SIZE: int = 40
 # Raid mode (FUT-42): a raiding fleet fights this many ship-to-ship rounds, then survivors
 # retreat to the source system. A raid never occupies/conquers the target.
 const RAID_COMBAT_ROUNDS: int = 1
+
+# Carrier (FUT-38): a capital transport built at a station. One carrier ferries a whole fleet at
+# fighter speed with cargo at full morale; it never fights. Hard-countered by intercept unless
+# escort fighters defend it. Built like a station structure (material delivered over rounds).
+const CARRIER_BUILD_COST: int = 20       # Total FÄ to build a carrier at a station
+const CARRIER_BUILD_PER_ROUND: int = 5   # FÄ consumed per build round
 
 # Raider faction (FUT-34)
 const RAIDER_OWNER_ID: int = -2              # Distinguishes raiders from neutral (-1)
@@ -166,8 +172,11 @@ const MIN_SUPPORTED_SAVE_VERSION: int = 1  # Saves older than this cannot be mig
 const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start screen and save files
 
 
-## Get the travel speed for a fleet based on composition
-static func get_fleet_speed(fighter_count: int, bomber_count: int) -> float:
+## Get the travel speed for a fleet based on composition.
+## FUT-38: a carrier ferries bombers at fighter speed (no bomber speed penalty).
+static func get_fleet_speed(fighter_count: int, bomber_count: int, carrier_count: int = 0) -> float:
+	if carrier_count > 0:
+		return FIGHTER_SPEED
 	if bomber_count > 0:
 		return BOMBER_SPEED
 	return FIGHTER_SPEED
