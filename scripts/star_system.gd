@@ -23,6 +23,7 @@ enum ProductionMode {
 @export var bomber_count: int = 0
 @export var production_rate: int = 2  # Fighters produced per turn
 @export var battery_count: int = 0  # Defense batteries (max 5)
+@export var carrier_count: int = 0  # FUT-38: parked carriers (capital transports) in this garrison
 
 var production_mode: ProductionMode = ProductionMode.FIGHTERS
 var bomber_production_progress: float = 0.0  # Batch delivery every 2 turns
@@ -415,6 +416,7 @@ func to_dict() -> Dictionary:
 		"bomber_count": bomber_count,
 		"production_rate": production_rate,
 		"battery_count": battery_count,
+		"carrier_count": carrier_count,
 		"production_mode": int(production_mode),
 		"bomber_production_progress": bomber_production_progress,
 		"upgrade_progress": upgrade_progress,
@@ -437,6 +439,7 @@ func apply_dict(d: Dictionary) -> void:
 	bomber_count = d["bomber_count"]
 	production_rate = d["production_rate"]
 	battery_count = d["battery_count"]
+	carrier_count = d.get("carrier_count", 0)  # FUT-38 (additive; old saves lack it)
 	production_mode = d["production_mode"] as ProductionMode
 	bomber_production_progress = d["bomber_production_progress"]
 	upgrade_progress = d["upgrade_progress"]
