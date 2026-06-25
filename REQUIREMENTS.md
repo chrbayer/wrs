@@ -1145,7 +1145,7 @@
 | FIGHTER_ATTACK | 1.0× | Fighter attack power multiplier |
 | BOMBER_ATTACK | 1.5× | Bomber attack power multiplier |
 | FIGHTER_DEFENSE | 1.0× | Fighter defense power multiplier |
-| BOMBER_DEFENSE | 0.67× | Bomber defense power multiplier |
+| BOMBER_DEFENSE | 0.8× | Bomber defense power multiplier (raised from 0.67, FUT-39) |
 | ~~FIGHTER_PRODUCTION_RATE~~ | ~~0.5~~ | ~~Removed: fighters now deliver instantly each turn~~ |
 | BOMBER_PRODUCTION_MULTIPLIER | 0.5 | Bomber production rate multiplier (half of fighter rate) |
 | MAX_BATTERIES | 5 | Maximum defense batteries per system |
@@ -1153,6 +1153,8 @@
 | BATTERY_VS_BOMBER | 0.5× | Battery effectiveness against bombers |
 | BATTERY_DAMAGE_PER_ROUND | 3.0 | Damage dealt per battery per combat round |
 | BOMBER_BATTERY_KILL_THRESHOLD | 4 | Surviving bombers needed to destroy 1 battery during precision strike (C-21) |
+| BATTERY_WAVE_DECAY | 0.2 (20%) | Battery effectiveness lost per successive attack wave in the same turn (compounding, FUT-39, C-23) |
+| BATTERY_WAVE_MIN | 0.4 (40%) | Minimum battery effectiveness floor under wave saturation (C-23) |
 | ~~BATTERY_BUILD_TURNS~~ | ~~2~~ | ~~Turns required to build one battery~~ (now scales with level) |
 | ~~BATTERY_DECAY_PER_TURN~~ | ~~1~~ | ~~Removed: batteries no longer decay~~ |
 | ~~MAINTENANCE_PRODUCTION_MULTIPLIER~~ | ~~1/2~~ | ~~Removed: maintenance removed entirely~~ |
@@ -1175,14 +1177,14 @@
 | REBELLION_DEFECTION_MAX | 0.5 (50%) | Maximum fraction of garrison fighters that can defect |
 | SHIELD_MIN_BATTERIES | 2 | Minimum batteries per system to participate in a shield line |
 | SHIELD_DAMAGE_FACTOR | 0.04 (4%) | Base attrition loss rate per shield-power-point × density |
-| SHIELD_BLOCKADE_THRESHOLD | 2.5 | Fighters blocked when `min(bat_a, bat_b) × density >= 2.5`; bombers at `>= 5.0` |
+| SHIELD_BLOCKADE_THRESHOLD | 3.0 | Fighters blocked when `min(bat_a, bat_b) × density >= 3.0`; bombers at `>= 6.0` (raised from 2.5, FUT-39) |
 | SHIELD_BOMBER_RESISTANCE | 0.5 (50%) | Bomber damage reduction through shields (halved attrition, doubled blockade threshold) |
 | SHIELD_ACTIVATE_TIME | 2 turns | Duration of shield activation (both systems blocked) |
 | MAX_SHIELD_LINES_PER_SYSTEM | 2 | Maximum shield lines per system (active + activating) |
 | MAX_SHIELD_STRUCTURES | 2 | Maximum independent shield structures (connected components) per player |
 | SHIELD_RING_BONUS_INNER | 0.25 (25%) | Production bonus for systems fully enclosed by a shield ring |
 | SHIELD_RING_BONUS_RING | 0.12 (12%) | Production bonus for systems on the ring itself |
-| SHIELD_BATTERY_SUPPORT_FACTOR | 0.5 (50%) | Neighbor battery contribution factor (× shield density) for shield line battery support |
+| SHIELD_BATTERY_SUPPORT_FACTOR | 0.3 (30%) | Neighbor battery contribution factor (× shield density) for shield line battery support (lowered from 0.5, FUT-39) |
 | STATION_BUILD_COST | 24 FÄ | Total fighter-equivalents to build a station |
 | STATION_BUILD_PER_ROUND | 8 FÄ | Material consumed per build round |
 | STATION_BUILD_ROUNDS | 3 rounds | Rounds to complete station at full supply |
