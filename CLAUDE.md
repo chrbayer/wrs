@@ -72,6 +72,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 | `FUT-19-20-PLANUNG.md` | Planungsdokument Schildlinien + Stationen |
 | `FUT-22-KONZEPT.md` | Multiplayer-Architektur, Protokoll, Implementierungsstatus |
 | `FUT-37-LLM-KI-PLANUNG.md` | Konzept: LLM-gestützter KI-Spieler (zurückgestellt) |
+| `FUT-38-TRANSPORTER-PLANUNG.md` | Stub: Transporter-Einheit (Moral-Anker + Bomber-Träger) |
 | `Spezifikation.md` | Original-Spezifikation (historisch) |
 | `ToDo.md` | Aufgabenliste (nicht committen) |
 
