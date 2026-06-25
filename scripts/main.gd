@@ -4737,6 +4737,11 @@ func _show_combat_report() -> void:
 			_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
 		]
 
+		# FUT-38 CR-05: carrier + cargo destroyed when its escort was breached in an intercept.
+		if report_data.get("carrier_killed", false):
+			var _cargo := _format_fb(report_data.get("carrier_cargo_f", 0), report_data.get("carrier_cargo_b", 0))
+			report_text += "\n\n" + _t("cr_carrier_destroyed") % _cargo
+
 		# SS-38: Survivors lost with destroyed station
 		var surv_f = report_data.get("survivors_lost_fighters", 0)
 		var surv_b = report_data.get("survivors_lost_bombers", 0)
@@ -5939,14 +5944,56 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 
 		had_contact = true
 
+		# FUT-38 CR-04/CR-05: a carrier never fights. When a carrier fleet is intercepted only its
+		# escort fighters defend (with their travel-morale penalty); carried fighters, bombers and the
+		# carrier itself stay out of the fight. If the escort loses, the carrier + all cargo are
+		# destroyed and any surviving escort flies on as a normal fleet; if the escort wins, the
+		# whole carrier fleet continues with its escort reduced to the survivors.
+		var carrier_killed := false
+		var killed_cargo_f := 0
+		var killed_cargo_b := 0
+		var killed_carriers := 0
+		var def_fighters_engaged := target.fighter_count
+		var def_bombers_engaged := target.bomber_count
+		# defender_bonus is a linear multiplier on defender power (1.0 = neutral, as in normal
+		# free-space intercepts). For a carrier the escort fights with its travel-morale penalty,
+		# applied here as the defender-power multiplier.
+		var def_bonus := 1.0
+		if target.carrier_count > 0:
+			var escort: int = clampi(target.escort_fighter_count, 0, target.fighter_count)
+			def_fighters_engaged = escort
+			def_bombers_engaged = 0
+			def_bonus = target.get_escort_morale()
+
 		# Engage — no defender bonus in free space, no batteries
 		var result = Combat.resolve_combat(
 			intercept.fighter_count, intercept.bomber_count, intercept.owner_id,
-			target.fighter_count, target.bomber_count, target.owner_id,
-			0, intercept.get_fighter_morale(), 1.0)
+			def_fighters_engaged, def_bombers_engaged, target.owner_id,
+			0, intercept.get_fighter_morale(), def_bonus)
 
-		target.fighter_count = result.remaining_fighters
-		target.bomber_count  = result.remaining_bombers
+		if target.carrier_count > 0:
+			var escort: int = clampi(target.escort_fighter_count, 0, target.fighter_count)
+			var carried_f: int = target.fighter_count - escort
+			var surviving_escort: int = result.remaining_fighters
+			if result.winner_id == target.owner_id and surviving_escort > 0:
+				# Escort held — carrier + cargo continue, escort reduced to survivors.
+				target.fighter_count = carried_f + surviving_escort
+				target.escort_fighter_count = surviving_escort
+				# bomber_count and carrier_count unchanged
+			else:
+				# Escort lost (or absent) — carrier + all cargo destroyed; surviving escort flies
+				# on as a plain fleet (no carrier, no cargo).
+				carrier_killed = true
+				killed_cargo_f = carried_f
+				killed_cargo_b = target.bomber_count
+				killed_carriers = target.carrier_count
+				target.fighter_count = surviving_escort
+				target.bomber_count = 0
+				target.carrier_count = 0
+				target.escort_fighter_count = 0
+		else:
+			target.fighter_count = result.remaining_fighters
+			target.bomber_count  = result.remaining_bombers
 
 		var report_data := {
 			"system_name": loc_label,
@@ -5980,6 +6027,10 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 			"production_damage": 0,
 			"conquest_occurred": false,
 			"conquest_production_loss": 0,
+			"carrier_killed": carrier_killed,
+			"carrier_cargo_f": killed_cargo_f,
+			"carrier_cargo_b": killed_cargo_b,
+			"carriers_destroyed": killed_carriers,
 		}
 		for pid in [intercept.owner_id, target.owner_id]:
 			if pid < 0:

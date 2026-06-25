@@ -47,7 +47,9 @@ Rest der Fighter = Fracht (volle Moral). Bomber = immer Fracht. Geschwindigkeit/
    (Träger → Fighter-Speed) + gemischte `get_fighter_morale`; Headless-Test.
 2. ✅ **Stations-Produktion:** Träger an Stationen bauen (`station_controller`).
 3. ✅ **Senden/Start ab Station:** UI — Träger-Toggle + Fracht/Geleit-Fighter-Aufteilung.
-4. ⏳ **Intercept-Interaktion:** nur Geleiter verteidigen; Träger + Fracht hart gekillt, sonst.
+4. ✅ **Intercept-Interaktion:** nur Geleiter verteidigen (Eskorten-Moral als Verteidiger-Multiplikator);
+   Eskorte verliert/fehlt → Träger + komplette Fracht zerstört, Überlebende fliegen als normale Flotte
+   weiter; Eskorte gewinnt → Träger reist mit Rest-Eskorte weiter (CR-04/CR-05).
 5. ✅ **Ziel-Drop:** Zielkampf mit gemischter Moral; Träger überlebt iff Flotte gewinnt → garnisoniert
    am Ziel (System *oder* Station), sonst zerstört. Raid-begleitender Träger kehrt mit Überlebenden heim.
    Kein erzwungener Rückflug (CR-06/CR-10).
@@ -60,3 +62,15 @@ nicht — die KI würde einen ungekonterten Tiefschlag bekommen. Später sim-val
 ## Offen/tunebar
 Baukosten (FÄ an Station) + Bauzeit; Träger-Defense im Intercept (0); ob der Rückflug abfangbar ist (leere
 Fähre = geringeres Risiko). Requirements: `REQUIREMENTS.md` Abschnitt „Träger (FUT-38)" (CR-01…).
+
+### Zurückgestellt: Träger bei verlorenem Kampf *erobern* statt zerstören
+Idee (User): Geht der Kampf verloren, fällt der wehrlose Träger dem Sieger als Beute zu, statt vernichtet
+zu werden (thematisch: geentert statt gesprengt). **Für v1 verworfen — Zerstörung bleibt.** Gründe:
+- **KI kann Träger nicht nutzen** (CR-08, human-only). Ein an die KI verlorener Träger wäre ein totes Asset.
+- **Bricht das „Verlust = Zerstörung"-Idiom**: Stationen werden bei Eroberung *zerstört* (`station_controller`),
+  Batterien halbiert — Capture wäre genau gegenläufig.
+- **Verstärkt den Intercept-Konter zu stark** und umgeht den teuren Stations-Gate (CR-01): ein Spieler ohne
+  Stationstech bekäme einen frei beweglichen Träger geschenkt (CR-10).
+- **Swing/Snowball**: doppelter Ausschlag zugunsten des Kampfsiegers → Kingmaking-Risiko.
+Wiedervorlage erst, wenn (a) die KI Träger nutzt und (b) per Simulation gegen Snowball/Intercept-Overreward
+validiert. Dann ggf. als getunte Option (z. B. nur bei Intercept, oder nur ein Anteil erobert).

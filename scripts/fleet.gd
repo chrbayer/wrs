@@ -116,6 +116,12 @@ func get_fighter_morale() -> float:
 	return (carried * 1.0 + escort * base_morale) / float(fighter_count)
 
 
+## FUT-38: morale of the escort fighters alone (the only ships that fight an interceptor).
+## This is the plain travel-morale penalty — the carried-cargo full-morale bonus does not apply.
+func get_escort_morale() -> float:
+	return calculate_fighter_morale(arrival_turn - departure_turn)
+
+
 ## Static method for morale preview (e.g., in send dialog)
 static func calculate_fighter_morale(travel_time: int) -> float:
 	var penalty_turns = max(0, travel_time - ShipTypes.FIGHTER_MORALE_THRESHOLD)
