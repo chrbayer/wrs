@@ -4322,6 +4322,62 @@ func _execute_ai_turn() -> void:
 	_advance_to_next_player()
 
 
+## FUT-42: resolve each raid fleet against a system — one round, no occupation. Reduces garrison /
+## batteries / production, spawns a normal return fleet for survivors, and emits a raid report.
+func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
+	# Largest attack value first (consistent with assault wave ordering).
+	raid_fleets.sort_custom(func(a, b):
+		return Combat.calculate_attack_power(a.fighter_count, a.bomber_count, a.get_fighter_morale()) > \
+			Combat.calculate_attack_power(b.fighter_count, b.bomber_count, b.get_fighter_morale()))
+	for rf in raid_fleets:
+		var owner_before: int = system.owner_id
+		var raid_force := {"fighters": rf.fighter_count, "bombers": rf.bomber_count,
+			"fighter_morale": rf.get_fighter_morale()}
+		var eff_bat := _get_effective_battery_count(system)
+		var rr := Combat.resolve_raid(system, raid_force, eff_bat)
+		# Apply to the system — ownership never changes.
+		system.fighter_count = max(0, system.fighter_count - rr["def_fighter_losses"])
+		system.bomber_count = max(0, system.bomber_count - rr["def_bomber_losses"])
+		if rr["battery_losses"] > 0:
+			system.battery_count = max(0, system.battery_count - rr["battery_losses"])
+		if rr["production_damage"] > 0:
+			system.apply_production_damage(rr["production_damage"])
+		system.update_visuals()
+		# Spawn return fleet for survivors (normal fleet: raided system → original source).
+		var surv_f: int = rr["survivor_fighters"]
+		var surv_b: int = rr["survivor_bombers"]
+		if surv_f + surv_b > 0 and rf.source_system_id >= 0 and rf.source_system_id < systems.size():
+			var src_sys = systems[rf.source_system_id]
+			var dist: float = system.position.distance_to(src_sys.position)
+			fleets_in_transit.append(Fleet.new(rf.owner_id, surv_f, system.system_id,
+				rf.source_system_id, current_turn, dist, surv_b))
+		# Raid combat report (name-based so it reads correctly for raider and defender alike).
+		var report := {
+			"is_raid": true,
+			"system_name": system.system_name,
+			"system_id": system.system_id,
+			"attacker_name": _get_owner_name(rf.owner_id),
+			"defender_name": _get_owner_name(owner_before, system.is_rebel),
+			"raid_def_f_losses": rr["def_fighter_losses"],
+			"raid_def_b_losses": rr["def_bomber_losses"],
+			"raid_att_f_losses": rf.fighter_count - surv_f,
+			"raid_att_b_losses": rf.bomber_count - surv_b,
+			"raid_batteries_destroyed": rr["battery_losses"],
+			"raid_production_damage": rr["production_damage"],
+			"raid_survivor_f": surv_f,
+			"raid_survivor_b": surv_b,
+		}
+		var recipients: Array = []
+		if rf.owner_id >= 0:
+			recipients.append(rf.owner_id)
+		if owner_before >= 0 and owner_before != rf.owner_id:
+			recipients.append(owner_before)
+		for pid in recipients:
+			if not pending_combat_reports.has(pid):
+				pending_combat_reports[pid] = []
+			pending_combat_reports[pid].append(report)
+
+
 func _show_combat_report() -> void:
 	if not pending_combat_reports.has(current_player):
 		return
@@ -4336,6 +4392,33 @@ func _show_combat_report() -> void:
 
 	# Build structured report text
 	var report_text = ""
+
+	if report_data.get("is_raid", false):
+		# FUT-42: raid report — name-based so it reads correctly for raider and defender.
+		combat_report_title.text = "=== RAID: %s ===" % report_data["system_name"]
+		report_text = "%s raided %s (%s).\n\n" % [
+			report_data["attacker_name"], report_data["system_name"], report_data["defender_name"]]
+		report_text += "%s losses: %d F, %d B\n" % [
+			report_data["defender_name"], report_data["raid_def_f_losses"], report_data["raid_def_b_losses"]]
+		if report_data["raid_batteries_destroyed"] > 0:
+			report_text += "Batteries destroyed: %d\n" % report_data["raid_batteries_destroyed"]
+		if report_data["raid_production_damage"] > 0:
+			report_text += "Production damage: %d\n" % report_data["raid_production_damage"]
+		report_text += "\n%s losses: %d F, %d B\n" % [
+			report_data["attacker_name"], report_data["raid_att_f_losses"], report_data["raid_att_b_losses"]]
+		report_text += "Survivors returning to base: %d F, %d B" % [
+			report_data["raid_survivor_f"], report_data["raid_survivor_b"]]
+		report_label.text = report_text
+		var _rsys := _find_system_node(report_data.get("system_id", -1))
+		if _rsys:
+			combat_report_system = _rsys
+			combat_report_position = _rsys.position
+		else:
+			combat_report_position = Vector2.ZERO
+		_position_combat_report_panel()
+		combat_report_screen.visible = true
+		end_turn_button.disabled = true
+		return
 
 	if report_data.get("is_contested_notice", false):
 		# FUT-35: advance notice of upcoming contested rotation
@@ -5244,6 +5327,23 @@ func _process_turn_end() -> void:
 		var system = systems[system_id]
 		var fleets_here = arriving_fleets[system_id]
 		var old_owner = system.owner_id
+
+		# FUT-42: raids resolve FIRST (against the original garrison), then assaults against the
+		# weakened garrison. A raid fleet targeting an owned/allied system is treated as a normal
+		# reinforcement (falls through to the assault/merge path).
+		var raid_fleets: Array = []
+		var assault_fleets: Array = []
+		for _f in fleets_here:
+			if _f.is_raid and _f.owner_id != old_owner and not _are_allied(_f.owner_id, old_owner):
+				raid_fleets.append(_f)
+			else:
+				assault_fleets.append(_f)
+		if not raid_fleets.is_empty():
+			_resolve_raids_at_system(system, raid_fleets)
+		if assault_fleets.is_empty():
+			continue
+		fleets_here = assault_fleets
+
 		var old_fighters = system.fighter_count
 		var old_bombers = system.bomber_count
 		var old_batteries = system.battery_count
