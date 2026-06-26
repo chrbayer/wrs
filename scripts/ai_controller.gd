@@ -2472,8 +2472,21 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 	var attack_garrison: int = 5  # always 5 for attack source; threat_garrison protects frontier
 	var attack_fraction: float = 0.65 if under_attack else 0.75
 	var coord_threshold: float = (1.8 if offensive_window else 2.2) * _s_scale
+	# FUT-43 (Balanced focus): like Rush, concentrate the coordinated attack on ONE enemy owner
+	# (nemesis, else weakest) instead of spreading across every front. Multi-front sprawl is the
+	# root cause of Balanced's mid-game collapse (strong 1v1, weak FFA): it over-expands early,
+	# can't hold thin conquests, and bleeds out. Single-target focus lets it convert its lead.
+	var bal_focus_owner: int = state.get("nemesis_id", -1)
+	if bal_focus_owner < 0:
+		bal_focus_owner = _weakest_enemy_player(state)
+	# Enemies belonging to the focus owner (fall back to all enemies if none are known).
+	var bal_focus_enemies: Array = enemies
+	if bal_focus_owner >= 0:
+		var _fe: Array = enemies.filter(func(e): return e["owner_id"] == bal_focus_owner)
+		if not _fe.is_empty():
+			bal_focus_enemies = _fe
 	if enemies.size() > 0:
-		var attack_targets: Array = enemies
+		var attack_targets: Array = bal_focus_enemies
 		if bal_follow_up_ready and bal_strike_tid >= 0:
 			var focused: Array = enemies.filter(func(e): return e["system_id"] == bal_strike_tid)
 			if not focused.is_empty():
@@ -2483,7 +2496,9 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 		if chosen_tid < 0 or chosen_tid != state.get("attack_target_id", -1):
 			state["new_ai_state"]["attack_target_age"] = 0
 
-	# Per-system fallback: enemy attacks for systems not yet committed
+	# Per-system fallback: enemy attacks for systems not yet committed. FUT-43: restrict to the
+	# focus owner so frontier systems reinforce the single front instead of each peeling off to
+	# their own nearest enemy (the multi-front sprawl that thins the empire).
 	for sys in state["owned_systems"]:
 		if sys.fighter_count <= 4:
 			continue
@@ -2499,17 +2514,14 @@ static func _execute_balanced_mid(state: Dictionary) -> Dictionary:
 		# C2: offensive window lowers threshold; S1: stalemate_scale reduces further
 		var per_sys_threshold: float = (1.3 if offensive_window else 1.7) * _s_scale
 		if enemies.size() > 0 and sys.fighter_count > 10:
-			var target: Dictionary = _find_nearest_untargeted(sys.position, enemies, state)
+			var target: Dictionary = _find_nearest_untargeted(sys.position, bal_focus_enemies, state)
 			if not target.is_empty() and _can_overpower_adj(sys.fighter_count - 5, target, per_sys_threshold, failed_attacks):
 				var order: Dictionary = _build_fleet_order(sys, target["system_id"], 0.75, 1.0, 5)
 				if not order.is_empty():
 					fleet_orders.append(order)
 
 	# B3: opportunistic secondary attacks on a different front
-	var bal_main_owner: int = state.get("nemesis_id", -1)
-	if bal_main_owner < 0:
-		bal_main_owner = _weakest_enemy_player(state)
-	_add_opportunistic_attacks(state, fleet_orders, bal_main_owner, 4)
+	_add_opportunistic_attacks(state, fleet_orders, bal_focus_owner, 4)
 
 	# Push surplus from interior to frontier
 	_add_interior_forwarding(state, fleet_orders, 5)
