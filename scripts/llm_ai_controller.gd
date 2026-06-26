@@ -1,0 +1,165 @@
+class_name LlmAiController
+extends Node
+
+## FUT-37 — LLM-backed AI player (Phase 2 hybrid; diplomacy deferred).
+##
+## Node (owns an HTTPRequest) that mirrors AiController.execute_turn's contract but resolves the turn
+## by asking a local llama.cpp model (:8001). The model SELECTS among engine-generated legal options
+## (LlmPromptBuilder); the engine builds the actual orders (amounts/garrisons) — "LLM decides, engine
+## executes". Any failure (timeout / bad JSON / illegal ids) falls back to the heuristic AiController
+## for that turn, so a turn is never lost or illegal.
+##
+## v1 = single-stage end-to-end PoC (one call → orders). The two-stage doctrine→selection flow
+## (FUT-37 §10.1) layers on top once this loop is proven against a live model.
+
+var persona_key: String = LlmConfig.DEFAULT_PERSONA
+var _http: HTTPRequest
+
+
+func _ready() -> void:
+	_http = HTTPRequest.new()
+	_http.timeout = LlmConfig.REQUEST_TIMEOUT_SEC
+	add_child(_http)
+
+
+## Async turn resolution — same inputs as AiController.execute_turn, same output dict.
+func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: Array,
+		p_system_memory: Dictionary, p_shield_lines: Array = [], p_shield_activations: Array = [],
+		p_stations: Array = [], p_ai_state: Dictionary = {}, p_combat_reports: Array = [],
+		p_current_turn: int = 0, p_alliances: Array = [], p_negotiations: Array = [],
+		p_players_info: Array = [], p_contested_ids: Array = [],
+		p_next_contested_rotation_turn: int = 0) -> Dictionary:
+
+	var state: Dictionary = AiController._build_state(player_id, tactic, p_systems, fleets,
+		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state,
+		p_combat_reports, p_current_turn, p_alliances, p_negotiations, p_players_info)
+	state["contested_ids"] = p_contested_ids
+	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
+
+	var messages := [
+		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key)},
+		{"role": "user", "content": LlmPromptBuilder.world_state(state) + "\n\n"
+			+ LlmPromptBuilder.action_options(state)
+			+ "\n\nDecide this turn. Output ONLY the Stage 2 orders JSON."},
+	]
+	var content: String = await _chat(messages)
+	if content.is_empty():
+		push_warning("LlmAiController: no/invalid response — heuristic fallback this turn.")
+		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
+			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
+			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+
+	var orders = _map_orders(content, state)
+	if orders == null:
+		push_warning("LlmAiController: unparseable orders — heuristic fallback this turn.")
+		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
+			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
+			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+	return orders
+
+
+## POST the chat request; return the assistant message content, or "" on any failure.
+func _chat(messages: Array) -> String:
+	var body := JSON.stringify({
+		"model": LlmConfig.MODEL,
+		"messages": messages,
+		"temperature": LlmConfig.TEMPERATURE,
+		"response_format": {"type": "json_object"},
+		"cache_prompt": true,
+	})
+	var err := _http.request(LlmConfig.ENDPOINT, ["Content-Type: application/json"],
+		HTTPClient.METHOD_POST, body)
+	if err != OK:
+		return ""
+	var res: Array = await _http.request_completed  # [result, code, headers, body]
+	if int(res[1]) != 200:
+		return ""
+	var parsed = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("choices"):
+		return ""
+	var choices = parsed["choices"]
+	if typeof(choices) != TYPE_ARRAY or choices.is_empty():
+		return ""
+	return str(choices[0].get("message", {}).get("content", ""))
+
+
+## Map the model's order JSON onto the engine order contract, validating every id against the
+## FoW state. The engine (_build_fleet_order) decides amounts. Returns null if the JSON is unusable.
+func _map_orders(content: String, state: Dictionary):
+	var data = JSON.parse_string(content)
+	if typeof(data) != TYPE_DICTIONARY:
+		return null
+
+	# Index owned systems by id; collect legal target ids (known, not self).
+	var owned_by_id: Dictionary = {}
+	for sys in state.get("owned_systems", []):
+		owned_by_id[sys.system_id] = sys
+	var pid: int = state.get("player_id", -1)
+	var known_ids: Dictionary = {}
+	for k in state.get("known_systems", []):
+		if int(k.get("owner_id", -1)) != pid:
+			known_ids[int(k.get("system_id", -1))] = true
+
+	var fleet_orders: Array = []
+	var seen_sources: Dictionary = {}  # one fleet per source system this turn
+	for key in ["attacks", "expansions"]:
+		for mv in data.get(key, []):
+			if typeof(mv) != TYPE_DICTIONARY:
+				continue
+			var from_id: int = int(mv.get("from", -1))
+			var to_id: int = int(mv.get("to", -1))
+			if not owned_by_id.has(from_id) or seen_sources.has(from_id):
+				continue
+			if not known_ids.has(to_id):
+				continue  # illegal/unknown target → skip
+			var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id, 0.75, 0.0, 4)
+			if not order.is_empty():
+				fleet_orders.append(order)
+				seen_sources[from_id] = true
+
+	var production_changes: Array = []
+	for pc in data.get("production", []):
+		if typeof(pc) != TYPE_DICTIONARY:
+			continue
+		var sid: int = int(pc.get("system", -1))
+		if not owned_by_id.has(sid):
+			continue
+		var mode = _mode_from_string(str(pc.get("mode", "")))
+		if mode >= 0:
+			production_changes.append({"system_id": sid, "mode": mode})
+
+	# Persist for next-turn FoW delta + carry persona; doctrine persistence comes with stage 1.
+	var ai_state: Dictionary = state.get("new_ai_state", {})
+	ai_state["prev_system_memory"] = state.get("player_mem", {}).duplicate(true)
+	ai_state["llm_persona"] = persona_key
+
+	return {
+		"production_changes": production_changes,
+		"fleet_orders": fleet_orders,
+		"station_actions": [],
+		"patrol_orders": [],
+		"intercept_orders": [],
+		"ai_state": ai_state,
+		"diplomacy_actions": [],
+	}
+
+
+func _mode_from_string(m: String) -> int:
+	match m.to_lower():
+		"fighters": return StarSystem.ProductionMode.FIGHTERS
+		"bombers": return StarSystem.ProductionMode.BOMBERS
+		"upgrade": return StarSystem.ProductionMode.UPGRADE
+		"battery": return StarSystem.ProductionMode.BATTERY_BUILD
+	return -1
+
+
+func _fallback(player_id: int, tactic: int, p_systems: Array, fleets: Array,
+		p_system_memory: Dictionary, p_shield_lines: Array, p_shield_activations: Array,
+		p_stations: Array, p_ai_state: Dictionary, p_combat_reports: Array, p_current_turn: int,
+		p_alliances: Array, p_negotiations: Array, p_players_info: Array, p_contested_ids: Array,
+		p_next_contested_rotation_turn: int) -> Dictionary:
+	# BALANCED is a sane heuristic stand-in for an LLM player's tactic slot.
+	return AiController.execute_turn(player_id, Player.AiTactic.BALANCED, p_systems, fleets,
+		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state,
+		p_combat_reports, p_current_turn, p_alliances, p_negotiations, p_players_info,
+		p_contested_ids, p_next_contested_rotation_turn)
