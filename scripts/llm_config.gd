@@ -8,7 +8,8 @@ const MODEL: String = "qwen-moe"
 const ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"
 const CONTEXT_TOKENS: int = 262144     # 256k — generous; full rules + rich history fit without trimming
 const TEMPERATURE: float = 0.7         # some variety / "personality"; lower = more deterministic
-const REQUEST_TIMEOUT_SEC: float = 30.0 # per call; on timeout the heuristic AI takes the turn (fallback)
+const REQUEST_TIMEOUT_SEC: float = 600.0 # per call (10 min); generous for a slow local MoE / cold cache.
+                                          # On timeout the heuristic AI takes the turn (fallback). 0 = no limit.
 
 ## Personas — a short natural-language temperament appended AFTER the shared rules digest (so the big
 ## rules prefix stays KV-cached across all LLM players; only this short suffix differs per player).
