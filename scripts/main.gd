@@ -978,6 +978,7 @@ func _rebuild_player_config(count: int) -> void:
 		tactic_option.add_item(_t("economy"), Player.AiTactic.ECONOMY)
 		tactic_option.add_item(_t("balanced"), Player.AiTactic.BALANCED)
 		tactic_option.add_item(_t("bomber"), Player.AiTactic.BOMBER)
+		tactic_option.add_item("LLM", Player.AiTactic.LLM)  # FUT-37: local-model AI player
 		tactic_option.name = "TacticOption_%d" % i
 		tactic_option.custom_minimum_size = Vector2(130, 0)
 		tactic_option.visible = false
@@ -1985,7 +1986,7 @@ func _show_player_transition() -> void:
 			await get_tree().process_frame
 			if game_ended or not game_started:
 				return
-		_execute_ai_turn()
+		await _execute_ai_turn()  # FUT-37: awaits the async LLM path; heuristic returns immediately
 		if _single_human:
 			transition_screen.visible = false
 			continue_button.visible = true
@@ -4254,6 +4255,18 @@ func _count_human_players() -> int:
 	return count
 
 
+## FUT-37: one persistent LlmAiController node per LLM player (holds its HTTPRequest + persona).
+var _llm_controllers: Dictionary = {}  # player_id -> LlmAiController
+
+func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
+	if not _llm_controllers.has(pid):
+		var c := LlmAiController.new()
+		c.persona_key = persona if not persona.is_empty() else LlmConfig.DEFAULT_PERSONA
+		add_child(c)
+		_llm_controllers[pid] = c
+	return _llm_controllers[pid]
+
+
 func _execute_ai_turn() -> void:
 	if current_player >= players.size():
 		return
@@ -4263,25 +4276,37 @@ func _execute_ai_turn() -> void:
 	if not _is_all_ai():
 		_update_fog_of_war()
 
-	# Get AI decisions
-	var decisions = AiController.execute_turn(
-		current_player,
-		player.ai_tactic,
-		systems,
-		fleets_in_transit,
-		system_memory,
-		shield_lines,
-		shield_activations,
-		stations,
-		player.ai_state,
-		pending_combat_reports.get(current_player, []),
-		current_turn,
-		alliances,
-		alliance_negotiations,
-		players,
-		_contested_system_ids,
-		_next_contested_rotation_turn
-	)
+	# Get AI decisions. FUT-37: an LLM player resolves its turn asynchronously via a local model;
+	# every other tactic uses the synchronous heuristic. The LLM path falls back to the heuristic
+	# internally on any failure, so the turn is always resolved.
+	var decisions: Dictionary
+	if player.ai_tactic == Player.AiTactic.LLM:
+		var llm := _get_llm_controller(current_player, player.llm_persona)
+		decisions = await llm.execute_turn_async(
+			current_player, player.ai_tactic, systems, fleets_in_transit, system_memory,
+			shield_lines, shield_activations, stations, player.ai_state,
+			pending_combat_reports.get(current_player, []), current_turn,
+			alliances, alliance_negotiations, players,
+			_contested_system_ids, _next_contested_rotation_turn)
+	else:
+		decisions = AiController.execute_turn(
+			current_player,
+			player.ai_tactic,
+			systems,
+			fleets_in_transit,
+			system_memory,
+			shield_lines,
+			shield_activations,
+			stations,
+			player.ai_state,
+			pending_combat_reports.get(current_player, []),
+			current_turn,
+			alliances,
+			alliance_negotiations,
+			players,
+			_contested_system_ids,
+			_next_contested_rotation_turn
+		)
 	player.ai_state = decisions.get("ai_state", {})
 
 	# Apply production changes
