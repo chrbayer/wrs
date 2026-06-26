@@ -1923,6 +1923,10 @@ func _update_shield_line_memory(owned_systems: Array[StarSystem]) -> void:
 func _show_player_transition() -> void:
 	if server_mode:
 		return  # GameSession drives the turn loop on the server
+	# FUT-37: kick off LLM inference for all LLM players as soon as the round begins, so the model
+	# thinks during other players' turns (the LLM's FoW view is stable within a round). Idempotent
+	# per turn — only the first call each round actually starts the requests.
+	_prefetch_llm_round()
 	# Skip eliminated players
 	if _is_player_eliminated(current_player):
 		_advance_to_next_player()
@@ -4257,6 +4261,8 @@ func _count_human_players() -> int:
 
 ## FUT-37: one persistent LlmAiController node per LLM player (holds its HTTPRequest + persona).
 var _llm_controllers: Dictionary = {}  # player_id -> LlmAiController
+## FUT-37: prefetched LLM decisions. pid -> {"turn": int, "done": bool, "result": Dictionary}
+var _llm_prefetch: Dictionary = {}
 
 func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 	if not _llm_controllers.has(pid):
@@ -4265,6 +4271,30 @@ func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 		add_child(c)
 		_llm_controllers[pid] = c
 	return _llm_controllers[pid]
+
+
+## Start (once per round) the LLM inference for every live LLM player, so it overlaps other turns.
+func _prefetch_llm_round() -> void:
+	for p in players:
+		if not p.is_ai or p.ai_tactic != Player.AiTactic.LLM or _is_player_eliminated(p.id):
+			continue
+		if _llm_prefetch.get(p.id, {}).get("turn", -1) == current_turn:
+			continue  # already prefetched for this turn
+		_llm_prefetch[p.id] = {"turn": current_turn, "done": false, "result": {}}
+		_run_llm_prefetch(p.id, current_turn)  # fire-and-forget coroutine
+
+
+func _run_llm_prefetch(pid: int, turn: int) -> void:
+	var player = players[pid]
+	var llm := _get_llm_controller(pid, player.llm_persona)
+	# _build_state snapshots synchronously before the HTTP await, so passing live arrays is safe.
+	var result: Dictionary = await llm.execute_turn_async(
+		pid, player.ai_tactic, systems, fleets_in_transit, system_memory,
+		shield_lines, shield_activations, stations, player.ai_state,
+		pending_combat_reports.get(pid, []), turn, alliances, alliance_negotiations,
+		players, _contested_system_ids, _next_contested_rotation_turn)
+	if _llm_prefetch.get(pid, {}).get("turn", -1) == turn:  # still relevant
+		_llm_prefetch[pid] = {"turn": turn, "done": true, "result": result}
 
 
 func _execute_ai_turn() -> void:
@@ -4281,13 +4311,22 @@ func _execute_ai_turn() -> void:
 	# internally on any failure, so the turn is always resolved.
 	var decisions: Dictionary
 	if player.ai_tactic == Player.AiTactic.LLM:
-		var llm := _get_llm_controller(current_player, player.llm_persona)
-		decisions = await llm.execute_turn_async(
-			current_player, player.ai_tactic, systems, fleets_in_transit, system_memory,
-			shield_lines, shield_activations, stations, player.ai_state,
-			pending_combat_reports.get(current_player, []), current_turn,
-			alliances, alliance_negotiations, players,
-			_contested_system_ids, _next_contested_rotation_turn)
+		var pf: Dictionary = _llm_prefetch.get(current_player, {})
+		if pf.get("turn", -1) == current_turn:
+			# Prefetched at round start — wait for it to finish (usually already done).
+			while not _llm_prefetch[current_player].get("done", false):
+				await get_tree().process_frame
+			decisions = _llm_prefetch[current_player]["result"]
+		else:
+			# Not prefetched (edge case) — run it now.
+			var llm := _get_llm_controller(current_player, player.llm_persona)
+			decisions = await llm.execute_turn_async(
+				current_player, player.ai_tactic, systems, fleets_in_transit, system_memory,
+				shield_lines, shield_activations, stations, player.ai_state,
+				pending_combat_reports.get(current_player, []), current_turn,
+				alliances, alliance_negotiations, players,
+				_contested_system_ids, _next_contested_rotation_turn)
+		_llm_prefetch.erase(current_player)
 	else:
 		decisions = AiController.execute_turn(
 			current_player,

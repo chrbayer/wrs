@@ -11,6 +11,10 @@ const TEMPERATURE: float = 0.7         # some variety / "personality"; lower = m
 const REQUEST_TIMEOUT_SEC: float = 600.0 # per call (10 min); generous for a slow local MoE / cold cache.
                                           # On timeout the heuristic AI takes the turn (fallback). 0 = no limit.
 
+# Logging — full prompts + raw responses are appended here for iterating on prompt/parsing.
+const LOG_PROMPTS: bool = true
+const LOG_PATH: String = "user://llm_log.txt"  # absolute path printed to console on first write
+
 ## Personas — a short natural-language temperament appended AFTER the shared rules digest (so the big
 ## rules prefix stays KV-cached across all LLM players; only this short suffix differs per player).
 ## They flavour the Stage-1 doctrine → characterful, varied play (the point of the LLM player).

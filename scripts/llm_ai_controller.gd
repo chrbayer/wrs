@@ -42,7 +42,10 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 			+ LlmPromptBuilder.action_options(state)
 			+ "\n\nDecide this turn. Output ONLY the Stage 2 orders JSON."},
 	]
+	_log("turn %d player %d [%s]" % [p_current_turn, player_id, persona_key], messages, "")
 	var content: String = await _chat(messages)
+	_log("turn %d player %d RESPONSE" % [p_current_turn, player_id], [],
+		content if not content.is_empty() else "(empty / request failed)")
 	if content.is_empty():
 		push_warning("LlmAiController: no/invalid response — heuristic fallback this turn.")
 		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
@@ -142,6 +145,27 @@ func _map_orders(content: String, state: Dictionary):
 		"ai_state": ai_state,
 		"diplomacy_actions": [],
 	}
+
+
+## Append the prompt/response to the log file (full content) + a short console marker.
+static var _log_path_announced := false
+func _log(header: String, messages: Array, response: String) -> void:
+	if not LlmConfig.LOG_PROMPTS:
+		return
+	var body := "\n===== %s @ %s =====\n" % [header, Time.get_datetime_string_from_system()]
+	for m in messages:
+		body += "[%s]\n%s\n" % [m.get("role", "?"), m.get("content", "")]
+	if not response.is_empty():
+		body += response + "\n"
+	var f := FileAccess.open(LlmConfig.LOG_PATH, FileAccess.READ_WRITE if FileAccess.file_exists(LlmConfig.LOG_PATH) else FileAccess.WRITE)
+	if f:
+		f.seek_end()
+		f.store_string(body)
+		f.close()
+	if not _log_path_announced:
+		_log_path_announced = true
+		print("[LLM] logging prompts/responses to: ", ProjectSettings.globalize_path(LlmConfig.LOG_PATH))
+	print("[LLM] ", header, response.substr(0, 80) if not response.is_empty() else "")
 
 
 func _mode_from_string(m: String) -> int:
