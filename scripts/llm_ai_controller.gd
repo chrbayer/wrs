@@ -19,6 +19,7 @@ var _http: HTTPRequest
 func _ready() -> void:
 	_http = HTTPRequest.new()
 	_http.timeout = LlmConfig.REQUEST_TIMEOUT_SEC
+	_http.body_size_limit = -1  # no cap on the response body (long reasoning + JSON)
 	add_child(_http)
 
 
@@ -67,6 +68,7 @@ func _chat(messages: Array) -> String:
 		"model": LlmConfig.MODEL,
 		"messages": messages,
 		"temperature": LlmConfig.TEMPERATURE,
+		"max_tokens": LlmConfig.MAX_TOKENS,
 		"response_format": {"type": "json_object"},
 		"cache_prompt": true,
 	})
@@ -89,7 +91,10 @@ func _chat(messages: Array) -> String:
 ## Map the model's order JSON onto the engine order contract, validating every id against the
 ## FoW state. The engine (_build_fleet_order) decides amounts. Returns null if the JSON is unusable.
 func _map_orders(content: String, state: Dictionary):
-	var data = JSON.parse_string(content)
+	var json_str := _extract_json(content)
+	if json_str.is_empty():
+		return null
+	var data = JSON.parse_string(json_str)
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
 
@@ -166,6 +171,46 @@ func _log(header: String, messages: Array, response: String) -> void:
 		_log_path_announced = true
 		print("[LLM] logging prompts/responses to: ", ProjectSettings.globalize_path(LlmConfig.LOG_PATH))
 	print("[LLM] ", header, response.substr(0, 80) if not response.is_empty() else "")
+
+
+## Extract the first balanced {...} JSON object from a model response that may also contain
+## reasoning text (Qwen <think>…</think>), markdown fences, or trailing commentary. Returns "" if none.
+func _extract_json(content: String) -> String:
+	var t := content
+	# Strip <think>…</think> reasoning blocks (their braces would confuse the scan).
+	while true:
+		var ts := t.find("<think>")
+		if ts == -1:
+			break
+		var te := t.find("</think>", ts)
+		if te == -1:
+			break  # unterminated think → leave as-is; the brace scan finds the first JSON object
+		t = t.substr(0, ts) + t.substr(te + 8)
+	# Scan for the first balanced top-level object (string-aware).
+	var start := t.find("{")
+	if start == -1:
+		return ""
+	var depth := 0
+	var in_str := false
+	var esc := false
+	for i in range(start, t.length()):
+		var ch := t[i]
+		if in_str:
+			if esc:
+				esc = false
+			elif ch == "\\":
+				esc = true
+			elif ch == "\"":
+				in_str = false
+		elif ch == "\"":
+			in_str = true
+		elif ch == "{":
+			depth += 1
+		elif ch == "}":
+			depth -= 1
+			if depth == 0:
+				return t.substr(start, i - start + 1)
+	return ""  # unbalanced / truncated
 
 
 func _mode_from_string(m: String) -> int:

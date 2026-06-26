@@ -8,6 +8,7 @@ const MODEL: String = "qwen-moe"
 const ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"
 const CONTEXT_TOKENS: int = 262144     # 256k — generous; full rules + rich history fit without trimming
 const TEMPERATURE: float = 0.7         # some variety / "personality"; lower = more deterministic
+const MAX_TOKENS: int = 8192           # generation cap — generous so long reasoning + JSON aren't truncated
 const REQUEST_TIMEOUT_SEC: float = 600.0 # per call (10 min); generous for a slow local MoE / cold cache.
                                           # On timeout the heuristic AI takes the turn (fallback). 0 = no limit.
 
