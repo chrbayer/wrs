@@ -4287,6 +4287,10 @@ func _prefetch_llm_round() -> void:
 func _run_llm_prefetch(pid: int, turn: int) -> void:
 	var player = players[pid]
 	var llm := _get_llm_controller(pid, player.llm_persona)
+	# FoW memory for THIS player must be populated before building its state — at round start the
+	# per-turn fog update for the current player hasn't run for the (not-yet-acting) LLM player, so
+	# without this its known_systems would be empty ("no reachable targets" bug).
+	update_system_memory_for_player(pid)
 	# _build_state snapshots synchronously before the HTTP await, so passing live arrays is safe.
 	var result: Dictionary = await llm.execute_turn_async(
 		pid, player.ai_tactic, systems, fleets_in_transit, system_memory,
