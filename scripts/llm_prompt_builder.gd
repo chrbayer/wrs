@@ -17,6 +17,17 @@ const _MAX_DIST: float = 250.0  # UniverseGenerator.MAX_SYSTEM_DISTANCE (in-rang
 const _SEND_RESERVE: int = 2    # fighters kept when reporting "surplus available to send"
 
 
+## Full system message: [shared rules digest + schema] then [per-player persona suffix].
+## Ordering matters for KV-cache reuse — the big rules block is byte-identical across all LLM
+## players/turns (cached); only the short persona tail differs per player (FUT-37 §10.2).
+static func system_prompt(persona_key: String = LlmConfig.DEFAULT_PERSONA) -> String:
+	var base := rules_digest() + "\n\n" + output_schema()
+	var persona := LlmConfig.persona_text(persona_key)
+	if persona.is_empty():
+		return base
+	return base + "\n\n== YOUR PERSONA ==\n" + persona
+
+
 ## ── 1. Constant prefix (rules + role + schema) ─────────────────────────────────
 ## Pure compile-time constants only — identical every call so llama.cpp reuses the KV cache.
 static func rules_digest() -> String:

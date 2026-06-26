@@ -1,0 +1,26 @@
+class_name LlmConfig
+extends RefCounted
+
+## FUT-37 — central, swappable config for the LLM AI player.
+
+# Inference endpoint (llama.cpp, OpenAI-compatible). Swap MODEL to test another model.
+const MODEL: String = "qwen-moe"
+const ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"
+const CONTEXT_TOKENS: int = 262144     # 256k — generous; full rules + rich history fit without trimming
+const TEMPERATURE: float = 0.7         # some variety / "personality"; lower = more deterministic
+const REQUEST_TIMEOUT_SEC: float = 30.0 # per call; on timeout the heuristic AI takes the turn (fallback)
+
+## Personas — a short natural-language temperament appended AFTER the shared rules digest (so the big
+## rules prefix stays KV-cached across all LLM players; only this short suffix differs per player).
+## They flavour the Stage-1 doctrine → characterful, varied play (the point of the LLM player).
+const PERSONAS: Dictionary = {
+	"warlord": "You are a bold WARLORD. You expand fast and attack relentlessly; you despise turtling and accept losses for tempo. When in doubt, press the offensive.",
+	"merchant": "You are a patient MERCHANT. You grow your economy first (upgrade production, expand peacefully) and strike only once you are clearly the stronger power.",
+	"warden": "You are a cautious WARDEN. You fortify your borders with batteries and shields, give up no ground, and counter-punch only when the enemy overextends.",
+	"opportunist": "You are a cunning OPPORTUNIST. You avoid fair fights, pick off the weakest neighbour, shift fronts to wherever the enemy is exposed, and exploit every opening.",
+}
+const DEFAULT_PERSONA: String = "opportunist"
+
+
+static func persona_text(key: String) -> String:
+	return PERSONAS.get(key, PERSONAS.get(DEFAULT_PERSONA, ""))
