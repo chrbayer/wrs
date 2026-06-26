@@ -110,3 +110,52 @@ Der Hauptaufwand liegt **nicht** in der Spiellogik (Vertrag steht), sondern in:
 1. State→Prompt-Serializer mit vorberechneten Optionen,
 2. Output-Validierung + Heuristik-Fallback,
 3. (Phase 1) Diplomatie-Prompting.
+
+---
+
+## 10. Verfeinerte Architektur (gelockt 2026-06-26) — Phase 2 zuerst, Diplomatie zurückgestellt
+
+> Diplomatie (alte Phase 1) **zurückgestellt**. Einstieg direkt bei der **Hybrid-Strategie** (alte Phase 2):
+> LLM entscheidet Doktrin + Schlüsselzüge, die ausgereifte Heuristik führt die Mechanik aus.
+
+### 10.1 Zweistufiger Prompt als *eine wachsende Konversation*
+Trennung Strategie → Aktion (plan-then-act), umgesetzt als **eine** Chat-Konversation, damit Stage 2 den
+KV-Cache von Stage 1 wiederverwendet (verarbeitet nur die angehängten Tokens):
+
+```
+[system]    Regeln-Digest + Output-Schema + Rollen-Framing   ← KONSTANT (cross-turn KV-gecacht)
+[user]      FoW-Weltzustand + Historie + eigene Doktrin(Vorzug) + "Richtung für diesen Zug?"
+[assistant] <Stage 1: Strategie/Doktrin — Posture, Primärziel, Produktions-Stance>
+[user]      <engine-generierte legale Optionen, gefiltert nach Stage 1> + "wähle Orders"
+[assistant] <Stage 2: Order-Auswahl — per GBNF-Grammar hart aufs Order-Schema gezwungen>
+```
+
+### 10.2 Caching-Prinzip: stabil → volatil
+- **Konstanter Präfix zuerst:** Regeln-Digest + Schema müssen *wirklich* statisch sein (reine Mechanik-
+  Konstanten, keine eingestreuten dynamischen Werte) → einmal pro Modell-Lebenszeit verarbeitet.
+- **Volatiles ans Ende:** Weltzustand/Historie/Doktrin ändern sich je Runde → hinter den konstanten Block.
+- llama.cpp `:8001` (OpenAI-kompatibel), `cache_prompt`/Slot-Reuse aktiv halten (konsistenter Präfix).
+
+### 10.3 Engine schlägt vor, LLM wählt
+Stage 2 erfindet **keine** Koordinaten. Die Engine zählt legale Kandidaten-Aktionen mit Metriken auf
+(`distance`, `in_range`, `est_strength`, `my_surplus`); das LLM **priorisiert/wählt** unter validierten
+Optionen. Stage 1 verengt vorab den Optionsraum → Stage-2-Liste bleibt fokussiert/klein.
+
+### 10.4 Arbeitsteilung & Persistenz
+- **LLM entscheidet wenige Schlüsseldinge** (Doktrin, Primärziel, Produktions-Stance); die **Heuristik
+  führt die Mechanik aus** (Routing, Garnison-Mathe, gestaffelter Abflug). Hält die LLM-Aufgabe lösbar.
+- **Stage-1-Doktrin wird persistiert** (LLM-`ai_state`-Äquivalent) und nächste Runde rückgefüttert →
+  Kurs-Konsistenz statt Neuentscheidung-von-Null (löst „state drift").
+- **Kadenz:** Stage 1 ggf. alle N Runden (langsam veränderlich), Stage 2 jede Runde; in Live-Partien beides
+  jede Runde okay.
+
+### 10.5 Robustheit
+Stage-2-Output → GBNF-Grammar → `game_session._validate_order()` → bei Timeout/Parse-Fehler/Ungültig:
+**heuristische `AiController` übernimmt diesen Zug**. Nie illegale Orders anwenden.
+
+### 10.6 Bausteine (Umsetzungsreihenfolge)
+1. **`LlmPromptBuilder`** (State→Prompt): Regeln-Digest (konstant) · FoW-Weltzustand-Digest · engine-
+   generierte legale Aktionsoptionen mit Metriken. *(zuerst — Herzstück, standalone testbar)*
+2. **`LlmAiController`** (Vertrag wie `AiController.execute_turn`): Transport (HTTPRequest async `:8001`)
+   · Konversations-Management (zwei Stufen) · Output-Parse + `_validate_order()` + Heuristik-Fallback.
+3. Einstufige End-to-End-PoC gegen echtes Modell → dann zweistufige Strategie draufsetzen.
