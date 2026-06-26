@@ -98,32 +98,64 @@ func _map_orders(content: String, state: Dictionary):
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
 
-	# Index owned systems by id; collect legal target ids (known, not self).
+	# Index owned systems by id; collect legal ATTACKABLE targets (known, not self, not ally).
 	var owned_by_id: Dictionary = {}
 	for sys in state.get("owned_systems", []):
 		owned_by_id[sys.system_id] = sys
 	var pid: int = state.get("player_id", -1)
-	var known_ids: Dictionary = {}
+	var ally_ids: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
+	var attackable: Dictionary = {}
 	for k in state.get("known_systems", []):
-		if int(k.get("owner_id", -1)) != pid:
-			known_ids[int(k.get("system_id", -1))] = true
+		var o: int = int(k.get("owner_id", -1))
+		if o != pid and not (o in ally_ids):
+			attackable[int(k.get("system_id", -1))] = true
 
 	var fleet_orders: Array = []
 	var seen_sources: Dictionary = {}  # one fleet per source system this turn
-	for key in ["attacks", "expansions"]:
-		for mv in data.get(key, []):
-			if typeof(mv) != TYPE_DICTIONARY:
-				continue
-			var from_id: int = int(mv.get("from", -1))
-			var to_id: int = int(mv.get("to", -1))
-			if not owned_by_id.has(from_id) or seen_sources.has(from_id):
-				continue
-			if not known_ids.has(to_id):
-				continue  # illegal/unknown target → skip
-			var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id, 0.75, 0.0, 4)
-			if not order.is_empty():
-				fleet_orders.append(order)
-				seen_sources[from_id] = true
+
+	# Attacks: may carry bombers and/or be a raid (hit-and-run).
+	for mv in data.get("attacks", []):
+		if typeof(mv) != TYPE_DICTIONARY:
+			continue
+		var from_id: int = int(mv.get("from", -1))
+		var to_id: int = int(mv.get("to", -1))
+		if not owned_by_id.has(from_id) or seen_sources.has(from_id) or not attackable.has(to_id):
+			continue
+		var bf: float = 1.0 if bool(mv.get("bombers", false)) else 0.0
+		var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id, 0.75, bf, 4)
+		if not order.is_empty():
+			if bool(mv.get("raid", false)):
+				order["raid"] = true
+			fleet_orders.append(order)
+			seen_sources[from_id] = true
+
+	# Expansions: fighters only, into reachable neutral/enemy targets.
+	for mv in data.get("expansions", []):
+		if typeof(mv) != TYPE_DICTIONARY:
+			continue
+		var from_id: int = int(mv.get("from", -1))
+		var to_id: int = int(mv.get("to", -1))
+		if not owned_by_id.has(from_id) or seen_sources.has(from_id) or not attackable.has(to_id):
+			continue
+		var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id, 0.75, 0.0, 4)
+		if not order.is_empty():
+			fleet_orders.append(order)
+			seen_sources[from_id] = true
+
+	# Reinforce: move fighters between your OWN systems (lower garrison, no bombers).
+	for mv in data.get("reinforce", []):
+		if typeof(mv) != TYPE_DICTIONARY:
+			continue
+		var from_id: int = int(mv.get("from", -1))
+		var to_id: int = int(mv.get("to", -1))
+		if not owned_by_id.has(from_id) or seen_sources.has(from_id):
+			continue
+		if not owned_by_id.has(to_id) or to_id == from_id:
+			continue
+		var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id, 0.75, 0.0, 2)
+		if not order.is_empty():
+			fleet_orders.append(order)
+			seen_sources[from_id] = true
 
 	var production_changes: Array = []
 	for pc in data.get("production", []):

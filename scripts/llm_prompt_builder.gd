@@ -58,8 +58,13 @@ static func rules_digest() -> String:
 static func output_schema() -> String:
 	return """== OUTPUT (strict JSON) ==
 Stage 1 (direction): {"posture": "expand"|"attack"|"consolidate"|"defend", "primary_target_owner": <player_id or -1>, "production_stance": "fighters"|"bombers"|"upgrade"|"batteries", "reason": "<short>"}
-Stage 2 (orders): {"attacks": [{"from": <sys_id>, "to": <sys_id>}], "expansions": [{"from": <sys_id>, "to": <sys_id>}], "production": [{"system": <sys_id>, "mode": "fighters"|"bombers"|"upgrade"|"battery"}]}
-Use only ids from the provided options. Omit empty arrays."""
+Stage 2 (orders): {
+  "attacks":    [{"from": <your_sys>, "to": <enemy/neutral_sys>, "bombers": <bool, send bombers too>, "raid": <bool, hit-and-run: damage then return, never occupies>}],
+  "expansions": [{"from": <your_sys>, "to": <neutral_sys>}],
+  "reinforce":  [{"from": <your_sys>, "to": <your_sys>}],
+  "production": [{"system": <your_sys>, "mode": "fighters"|"bombers"|"upgrade"|"battery"}]
+}
+Use only ids from the provided options; never target an ALLY. "bombers"/"raid" default false. Omit empty arrays."""
 
 
 ## ── 2. FoW world-state digest (per-turn) ───────────────────────────────────────
@@ -68,28 +73,55 @@ static func world_state(state: Dictionary) -> String:
 	var turn: int = state.get("current_turn", 0)
 	var lines: Array[String] = []
 	lines.append("== STATE turn %d (you are player %d) ==" % [turn, pid])
+	var ally_ids: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
+	var contested: Array = state.get("contested_ids", [])
+	var threatened: Dictionary = state.get("recently_attacked", {})
+
 	var dom: float = state.get("own_dominance", -1.0)
 	if dom >= 0.0:
-		lines.append("Your dominance: %.2f (1.0 = average; rebellion risk grows above ~1.3)." % dom)
+		var risk := ""
+		if dom >= 1.3:
+			risk = "  ⚠ HIGH rebellion risk — your systems may revolt (fighters desert); ease off / consolidate"
+		elif dom >= 1.15:
+			risk = "  (nearing rebellion risk)"
+		lines.append("Your dominance: %.2f (1.0 = average; revolts start above ~1.3).%s" % [dom, risk])
+	if not ally_ids.is_empty():
+		lines.append("Allies — do NOT attack: %s" % ", ".join(ally_ids.map(func(a): return "p%d" % int(a))))
+	if not contested.is_empty():
+		lines.append("Contested systems (high-value; bounty at rotation turn %d): %s" % [
+			int(state.get("next_contested_rotation_turn", 0)),
+			", ".join(contested.map(func(c): return "S%d" % int(c)))])
 
 	var owned: Array = state.get("owned_systems", [])
 	lines.append("YOUR SYSTEMS (%d):" % owned.size())
 	for sys in owned:
-		var mode := _prod_mode_name(sys)
-		var extra := ""
+		var tags := ""
 		if sys.battery_count > 0:
-			extra += " bat%d" % sys.battery_count
+			tags += " bat%d" % sys.battery_count
 		if sys.is_rebel:
-			extra += " REBEL"
-		lines.append("  S%d: F%d B%d prod%d/%s%s" % [sys.system_id, sys.fighter_count, sys.bomber_count, sys.production_rate, mode, extra])
+			tags += " REBEL"
+		if threatened.has(sys.system_id):
+			tags += " THREATENED"
+		elif AiController._is_frontier(sys, state):
+			tags += " frontier"
+		else:
+			tags += " interior"
+		if sys.system_id in contested:
+			tags += " CONTESTED"
+		if sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
+			tags += " maxprod"
+		lines.append("  S%d: F%d B%d prod%d/%s%s" % [sys.system_id, sys.fighter_count, sys.bomber_count, sys.production_rate, _prod_mode_name(sys), tags])
 
 	var known: Array = state.get("known_systems", [])
 	if not known.is_empty():
 		lines.append("KNOWN OTHER SYSTEMS (%d):" % known.size())
 		for k in known:
-			lines.append("  S%d: %s F%s%s" % [
-				int(k.get("system_id", -1)), _owner_label(k.get("owner_id", -1), pid),
-				str(k.get("fighter_count", "?")), _bat_label(k)])
+			var ko: int = int(k.get("owner_id", -1))
+			var label := ("ALLY-p%d" % ko) if ko in ally_ids else _owner_label(ko, pid)
+			var ktag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
+			lines.append("  S%d: %s F%s%s%s" % [
+				int(k.get("system_id", -1)), label,
+				str(k.get("fighter_count", "?")), _bat_label(k), ktag])
 
 	var fleets: Array = state.get("my_fleets", [])
 	if not fleets.is_empty():
@@ -106,8 +138,21 @@ static func action_options(state: Dictionary) -> String:
 	var owned: Array = state.get("owned_systems", [])
 	var known: Array = state.get("known_systems", [])
 	var pid: int = state.get("player_id", -1)
+	var ally_ids: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
+	var contested: Array = state.get("contested_ids", [])
+	var threatened: Dictionary = state.get("recently_attacked", {})
 	var lines: Array[String] = []
 	lines.append("== LEGAL OPTIONS (choose only from these) ==")
+
+	# Reinforce destinations: your own frontier/threatened systems (send surplus from interior).
+	var reinforce: Array[String] = []
+	for sys in owned:
+		if threatened.has(sys.system_id) or AiController._is_frontier(sys, state):
+			reinforce.append("S%d" % sys.system_id)
+	if not reinforce.is_empty():
+		lines.append("Reinforce destinations (your frontier/threatened systems): %s" % ", ".join(reinforce))
+
+	var has_targets := false
 	for sys in owned:
 		var surplus: int = maxi(0, sys.fighter_count - _SEND_RESERVE)
 		if surplus <= 0:
@@ -115,21 +160,22 @@ static func action_options(state: Dictionary) -> String:
 		var opts: Array[String] = []
 		for k in known:
 			var owner: int = int(k.get("owner_id", -1))
-			if owner == pid:
-				continue
-			var kpos: Vector2 = k.get("position", Vector2.ZERO)
-			var dist: float = sys.position.distance_to(kpos)
-			var in_range: bool = dist <= _MAX_DIST
+			if owner == pid or owner in ally_ids:
+				continue  # never attack self or allies
+			var dist: float = sys.position.distance_to(k.get("position", Vector2.ZERO))
 			var est: float = AiController._estimate_strength(k)
 			var can_take: bool = float(surplus) >= est * Combat.DEFENDER_BONUS
-			opts.append("S%d[%s d%d %s estDef%d %s]" % [
+			var ctag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
+			opts.append("S%d[%s d%d %s estDef%d %s%s]" % [
 				int(k.get("system_id", -1)), _owner_label(owner, pid), int(dist),
-				("inRange" if in_range else "far"), int(est),
-				("CAN-TAKE" if can_take else "too-strong")])
+				("inRange" if dist <= _MAX_DIST else "far"), int(est),
+				("CAN-TAKE" if can_take else "too-strong"), ctag])
 		if not opts.is_empty():
-			lines.append("From S%d (surplus F%d): %s" % [sys.system_id, surplus, ", ".join(opts)])
-	if lines.size() == 1:
-		lines.append("(no reachable targets — expand or build)")
+			has_targets = true
+			var bn := " +%dB" % sys.bomber_count if sys.bomber_count > 0 else ""
+			lines.append("From S%d (surplus F%d%s): %s" % [sys.system_id, surplus, bn, ", ".join(opts)])
+	if not has_targets:
+		lines.append("(no reachable enemy/neutral targets — reinforce, set production, or hold)")
 	return "\n".join(lines)
 
 

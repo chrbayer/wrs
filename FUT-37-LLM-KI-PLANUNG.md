@@ -159,3 +159,17 @@ Stage-2-Output → GBNF-Grammar → `game_session._validate_order()` → bei Tim
 2. **`LlmAiController`** (Vertrag wie `AiController.execute_turn`): Transport (HTTPRequest async `:8001`)
    · Konversations-Management (zwei Stufen) · Output-Parse + `_validate_order()` + Heuristik-Fallback.
 3. Einstufige End-to-End-PoC gegen echtes Modell → dann zweistufige Strategie draufsetzen.
+
+### 10.7 Angebotenes Mechanik-Set (v1) — Stand 2026-06-26
+**Aktionen, die der LLM ausgeben darf** (jede mit vorberechneter Info im Prompt):
+- **Flotten:** `attacks` (mit optional `bombers`/`raid`), `expansions` (Fighter), `reinforce` (eigen→eigen).
+  Engine bestimmt Mengen (`_build_fleet_order`); Ziele gegen FoW + Allianzen validiert (nie Verbündete).
+- **Produktion:** fighters / bombers / upgrade / battery pro System.
+
+**Weltzustand-Infos:** Dominanz **+ Rebellions-Risiko-Warnung**, Allianzen (ALLY-Markierung, von Zielen
+ausgeschlossen), Contested-Systeme (+ Rotationsrunde), pro eigenem System Frontier/THREATENED/interior/
+maxprod/REBEL/Batterien, Reinforce-Ziele, Bomber-Verfügbarkeit, Flotten in Transit, Raider-Label.
+
+**Bewusst draußen:** Carrier (human-only, CR-08), Diplomatie-Aktionen (zurückgestellt).
+**Noch nicht angeboten (eigener nächster Schritt — brauchen engine-vorberechnete legale Optionen, geometrielastig):**
+Schilde aktivieren, Stationen bauen/Batterie, Patrouille/Intercept.
