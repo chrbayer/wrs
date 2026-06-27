@@ -180,6 +180,10 @@ func _update_labels() -> void:
 		if battery_count > 0:
 			label.text += " [%d]" % battery_count
 
+		# FUT-38: carriers parked in this garrison
+		if carrier_count > 0:
+			label.text += " C%d" % carrier_count
+
 		label.add_theme_color_override("font_color", Color.WHITE)
 		# Position label above the star based on radius
 		label.position = Vector2(-40, -radius - 30)

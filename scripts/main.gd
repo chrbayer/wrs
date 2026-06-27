@@ -7340,6 +7340,8 @@ func _draw_fleet_arrows() -> void:
 			label_parts.append("%dF" % fleet.fighter_count)
 		if fleet.bomber_count > 0:
 			label_parts.append("%dB" % fleet.bomber_count)
+		if fleet.carrier_count > 0:  # FUT-38: carrier in transit
+			label_parts.append("%dC" % fleet.carrier_count)
 		if label_parts.size() > 0:
 			var label_text = " ".join(label_parts)
 			var label_color = Color(arrow_color.r, arrow_color.g, arrow_color.b, 0.95)

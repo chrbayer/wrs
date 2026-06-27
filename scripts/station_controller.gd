@@ -288,6 +288,8 @@ static func get_station_info_text(main: Node, station: Dictionary) -> String:
 				ship_parts.append("%d F" % station["fighter_count"])
 			if station["bomber_count"] > 0:
 				ship_parts.append("%d B" % station["bomber_count"])
+			if station.get("carrier_count", 0) > 0:  # FUT-38: parked carriers
+				ship_parts.append("%d C" % station["carrier_count"])
 			if ship_parts.size() > 0:
 				text += "  " + " / ".join(ship_parts)
 			if station["battery_count"] > 0:
