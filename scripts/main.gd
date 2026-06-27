@@ -43,6 +43,8 @@ var _mp_deadline_tick: float = 0.0      # countdown timer for turn_label deadlin
 
 ## FUT-32: game logging (SP only; default off; enabled via settings)
 var _game_seed: int = 0
+var _seed_input: LineEdit = null   # optional seed entry on the setup screen
+var _seed_label: Label = null      # in-game seed display (TopBar)
 var _game_logger: GameLogger = GameLogger.new()
 
 # Game state
@@ -432,6 +434,7 @@ func _ready() -> void:
 	_setup_ui_connections()
 	_create_save_load_ui()
 	_create_quit_confirm_ui()
+	_ensure_seed_ui()
 	_load_language_pref()
 	_show_setup_screen()
 	_refresh_ingame_texts()
@@ -689,6 +692,38 @@ func _setup_ui_connections() -> void:
 	ai_delay_timer.one_shot = true
 	ai_delay_timer.wait_time = AI_TURN_DELAY
 	add_child(ai_delay_timer)
+
+
+## Optional seed entry on the setup screen + the in-game seed display (created once, programmatic).
+func _ensure_seed_ui() -> void:
+	if _seed_input == null:
+		var opts := $HUD/SetupScreen/Scroll/VBox/GameOptions
+		if opts:
+			var row := HBoxContainer.new()
+			row.name = "SeedRow"
+			var lbl := Label.new()
+			lbl.text = "Seed:"
+			lbl.custom_minimum_size = Vector2(110, 0)
+			row.add_child(lbl)
+			_seed_input = LineEdit.new()
+			_seed_input.placeholder_text = "(random)"
+			_seed_input.custom_minimum_size = Vector2(160, 0)
+			_seed_input.tooltip_text = "Optional: enter a number to reproduce a specific map/game. Empty = random."
+			row.add_child(_seed_input)
+			opts.add_child(row)
+	if _seed_label == null:
+		var topbar := get_node_or_null("HUD/TopBar")
+		if topbar:
+			_seed_label = Label.new()
+			_seed_label.name = "SeedLabel"
+			topbar.add_child(_seed_label)
+
+
+## SP: use the entered seed if it is a valid integer, otherwise a fresh random one.
+func _resolve_sp_seed() -> int:
+	if _seed_input != null and _seed_input.text.strip_edges().is_valid_int():
+		return int(_seed_input.text.strip_edges())
+	return randi()
 
 
 func _show_setup_screen() -> void:
@@ -1109,14 +1144,18 @@ func _start_game(player_configs: Array = []) -> void:
 		else:
 			players.append(Player.new(i))
 
-	# FUT-32: capture seed before generating so replay is possible.
+	# FUT-32: capture seed before generating so replay is possible (optional seed entry on setup).
 	# In server_mode the caller (game_session / simulation_runner) sets _game_seed itself.
 	if not server_mode:
-		_game_seed = randi()
+		_game_seed = _resolve_sp_seed()
 		seed(_game_seed)
 
 	# Generate universe
 	_generate_universe()
+
+	# Show the seed in-game so a memorable game can be reproduced (both SP and MP).
+	if _seed_label:
+		_seed_label.text = "Seed: %d" % _game_seed
 
 	# FUT-32: initialise logger for SP only (server_mode callers set up their own logger)
 	if not server_mode:

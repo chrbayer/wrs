@@ -22,6 +22,7 @@ var _is_host: bool = false
 var _slots: Array = []   # [{slot, type, tactic, claimed, player_name?}]
 
 # Game settings (FUT-06)
+var _mp_seed_input: LineEdit = null  # FUT: optional host seed for the map/game
 var _mp_galaxy_size: String = "medium"
 var _mp_combat_balance: String = "standard"
 var _mp_fow_enabled: bool = true
@@ -150,6 +151,20 @@ func _ready() -> void:
 	public_server_btn.pressed.connect(_on_use_public_server_pressed)
 	_show_panel(LobbyState.CONNECT)
 	create_btn.pressed.connect(_on_create_pressed)
+	# FUT: optional seed entry in the host's game options (programmatic — no scene edit).
+	var mp_opts := get_node_or_null("Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions")
+	if mp_opts:
+		var row := HBoxContainer.new()
+		var lbl := Label.new()
+		lbl.text = "Seed:"
+		lbl.custom_minimum_size = Vector2(110, 0)
+		row.add_child(lbl)
+		_mp_seed_input = LineEdit.new()
+		_mp_seed_input.placeholder_text = "(random)"
+		_mp_seed_input.custom_minimum_size = Vector2(160, 0)
+		_mp_seed_input.tooltip_text = "Optional: enter a number to reproduce a specific map/game. Empty = random."
+		row.add_child(_mp_seed_input)
+		mp_opts.add_child(row)
 	join_btn.pressed.connect(_on_join_pressed)
 	back_btn.pressed.connect(_on_back_pressed)
 	start_game_btn.pressed.connect(_on_start_game_pressed)
@@ -412,6 +427,7 @@ func _on_create_pressed() -> void:
 		"rebels":           _mp_rebels_enabled,
 		"raiders":          _mp_raiders_enabled,
 		"contested": _mp_contested_enabled,
+		"seed": (int(_mp_seed_input.text.strip_edges()) if _mp_seed_input and _mp_seed_input.text.strip_edges().is_valid_int() else 0),
 		"public":         _mp_public,
 		"slow_mode":              _mp_slow_mode,
 		"slow_turn_hour":         _mp_slow_turn_hour,

@@ -98,6 +98,7 @@ var _victory_condition: String = "conquest"
 var _rebels_enabled: bool = true
 var _raiders_enabled: bool = true
 var _contested_enabled: bool = false
+var _seed: int = 0  # FUT: host-supplied seed for the map/game (0 = random)
 
 ## FUT-32: game logging level for MP server (-1 = off/default; set via --log-level=result|summary|full)
 var _mp_log_level: int = -1
@@ -202,6 +203,7 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 	_rebels_enabled          = settings.get("rebels", true)
 	_raiders_enabled         = settings.get("raiders", true)
 	_contested_enabled = settings.get("contested", false)
+	_seed = int(settings.get("seed", 0))
 	_slow_mode              = settings.get("slow_mode", false)
 	_slow_turn_hour         = int(settings.get("slow_turn_hour", ShipTypes.SLOW_TURN_HOUR_DEFAULT))
 	_slow_ai_takeover_sec   = float(settings.get("slow_ai_takeover_hours", ShipTypes.SLOW_AI_TAKEOVER_HOURS_DEFAULT)) * 3600.0
@@ -1136,6 +1138,9 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	add_child(_game)
 	# Connect game_over signal to handle victory
 	_game.game_over.connect(_on_game_over)
+	# FUT: seed the map/game server-side (host-supplied or random) — server_mode skips the SP seed path.
+	_game._game_seed = _seed if _seed != 0 else randi()
+	seed(_game._game_seed)
 	_game._start_game(player_configs)
 
 	# FUT-32: initialise MP game logger (server-side; disabled in _start_game because server_mode=true)

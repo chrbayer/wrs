@@ -14,6 +14,7 @@ extends RefCounted
 static func serialize(game: Node) -> Dictionary:
 	return {
 		"turn": game.current_turn,
+		"seed": game._game_seed,
 		"current_player": game.current_player,
 		"next_station_id": game.next_station_id,
 		"next_raid_turn": game._next_raid_turn,
@@ -190,6 +191,7 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 
 	return {
 		"turn": game.current_turn,
+		"seed": game._game_seed,
 		"current_player": game.current_player,
 		"next_station_id": game.next_station_id,
 		"next_raid_turn": game._next_raid_turn,
@@ -235,6 +237,9 @@ static func restore_fleet_blip_memory(d: Dictionary, min_turn: int) -> Dictionar
 ## Does NOT rebuild scene-tree nodes — call game._rebuild_visuals() (or equivalent) afterwards.
 static func deserialize(data: Dictionary, game: Node) -> void:
 	game.current_turn = data["turn"]
+	game._game_seed = int(data.get("seed", 0))  # FUT: carry the seed so the client can display it
+	if game._seed_label:
+		game._seed_label.text = "Seed: %d" % game._game_seed
 	game.current_player = data["current_player"]
 	game.next_station_id = data["next_station_id"]
 
