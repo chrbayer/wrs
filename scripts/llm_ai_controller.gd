@@ -9,8 +9,11 @@ extends Node
 ## executes". Any failure (timeout / bad JSON / illegal ids) falls back to the heuristic AiController
 ## for that turn, so a turn is never lost or illegal.
 ##
-## v1 = single-stage end-to-end PoC (one call → orders). The two-stage doctrine→selection flow
-## (FUT-37 §10.1) layers on top once this loop is proven against a live model.
+## Turn flow is two-stage (FUT-37 §10.1), run as ONE growing conversation so the system prefix and
+## per-turn world digest stay KV-cached across both calls:
+##   Stage 1 (doctrine): [system] [user: world+options+stage1]            → free reasoning → doctrine JSON
+##   Stage 2 (orders):   …+[assistant: doctrine] [user: stage2]           → GBNF-constrained orders JSON
+## The chosen doctrine is persisted in ai_state and fed back next turn for continuity.
 
 var persona_key: String = LlmConfig.DEFAULT_PERSONA
 var _http: HTTPRequest
@@ -36,19 +39,38 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 		p_combat_reports, p_current_turn, p_alliances, p_negotiations, p_players_info)
 	state["contested_ids"] = p_contested_ids
 	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
+	state["prev_doctrine"] = p_ai_state.get("llm_doctrine", {})
 
+	# ── Stage 1: direction. World + options are the cacheable per-turn prefix shared with Stage 2.
+	var stage1_user: String = (LlmPromptBuilder.world_state(state) + "\n\n"
+		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.stage1_instruction())
 	var messages := [
 		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key)},
-		{"role": "user", "content": LlmPromptBuilder.world_state(state) + "\n\n"
-			+ LlmPromptBuilder.action_options(state)
-			+ "\n\nDecide this turn. Output ONLY the Stage 2 orders JSON."},
+		{"role": "user", "content": stage1_user},
 	]
-	_log("turn %d player %d [%s]" % [p_current_turn, player_id, persona_key], messages, "")
-	var content: String = await _chat(messages)
-	_log("turn %d player %d RESPONSE" % [p_current_turn, player_id], [],
+	_log("turn %d player %d [%s] STAGE1" % [p_current_turn, player_id, persona_key], messages, "")
+	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
+	_log("turn %d player %d STAGE1 RESPONSE" % [p_current_turn, player_id], [],
+		doctrine_raw if not doctrine_raw.is_empty() else "(empty / request failed)")
+	if doctrine_raw.is_empty():
+		push_warning("LlmAiController: no Stage 1 response — heuristic fallback this turn.")
+		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
+			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
+			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
+
+	# ── Stage 2: orders. Append the doctrine the model just committed to, then ask for orders.
+	messages.append({"role": "assistant", "content": doctrine_raw})
+	messages.append({"role": "user", "content": LlmPromptBuilder.stage2_instruction()})
+	var grammar: String = LlmPromptBuilder.stage2_grammar() if LlmConfig.USE_GRAMMAR_STAGE2 else ""
+	var content: String = await _chat(messages, grammar, LlmConfig.TEMPERATURE_ORDERS)
+	if content.is_empty() and not grammar.is_empty():
+		# Server build may reject `grammar` — retry unconstrained before giving up on the turn.
+		content = await _chat(messages, "", LlmConfig.TEMPERATURE_ORDERS)
+	_log("turn %d player %d STAGE2 RESPONSE" % [p_current_turn, player_id], [],
 		content if not content.is_empty() else "(empty / request failed)")
 	if content.is_empty():
-		push_warning("LlmAiController: no/invalid response — heuristic fallback this turn.")
+		push_warning("LlmAiController: no Stage 2 response — heuristic fallback this turn.")
 		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
 			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
 			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
@@ -59,19 +81,26 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
 			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
 			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+	if not doctrine.is_empty():
+		orders["ai_state"]["llm_doctrine"] = doctrine  # carry for next-turn continuity
 	return orders
 
 
 ## POST the chat request; return the assistant message content, or "" on any failure.
-func _chat(messages: Array) -> String:
-	var body := JSON.stringify({
+## A non-empty `grammar` (GBNF) hard-constrains the output and replaces the json_object response_format.
+func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig.TEMPERATURE) -> String:
+	var payload := {
 		"model": LlmConfig.MODEL,
 		"messages": messages,
-		"temperature": LlmConfig.TEMPERATURE,
+		"temperature": temperature,
 		"max_tokens": LlmConfig.MAX_TOKENS,
-		"response_format": {"type": "json_object"},
 		"cache_prompt": true,
-	})
+	}
+	if grammar.is_empty():
+		payload["response_format"] = {"type": "json_object"}
+	else:
+		payload["grammar"] = grammar
+	var body := JSON.stringify(payload)
 	var err := _http.request(LlmConfig.ENDPOINT, ["Content-Type: application/json"],
 		HTTPClient.METHOD_POST, body)
 	if err != OK:
@@ -243,6 +272,24 @@ func _extract_json(content: String) -> String:
 			if depth == 0:
 				return t.substr(start, i - start + 1)
 	return ""  # unbalanced / truncated
+
+
+## Best-effort parse of the Stage 1 doctrine. Advisory only (continuity + logging), so a malformed
+## doctrine never aborts the turn — Stage 2 still runs with the raw text in the conversation. Returns
+## an empty dict if nothing usable was found.
+func _parse_doctrine(content: String) -> Dictionary:
+	var json_str := _extract_json(content)
+	if json_str.is_empty():
+		return {}
+	var data = JSON.parse_string(json_str)
+	if typeof(data) != TYPE_DICTIONARY:
+		return {}
+	return {
+		"posture": str(data.get("posture", "")),
+		"primary_target_owner": int(data.get("primary_target_owner", -1)),
+		"production_stance": str(data.get("production_stance", "")),
+		"reason": str(data.get("reason", "")),
+	}
 
 
 func _mode_from_string(m: String) -> int:

@@ -79,6 +79,41 @@ Stage 2 (orders): {
 Use only ids from the provided options; never target an ALLY. "bombers"/"raid" default false. Omit empty arrays."""
 
 
+## ── Two-stage turn flow (FUT-37 §10.1) ─────────────────────────────────────────
+## One growing conversation per turn so the system prefix + world digest stay KV-cached across both
+## calls: [system] [user: world+options+stage1] → [assistant: doctrine] [user: stage2] → orders.
+
+## Stage 1 user instruction — appended after world_state()+action_options(). Asks for direction only.
+static func stage1_instruction() -> String:
+	return ("\n\n== STAGE 1 — DIRECTION ==\n"
+		+ "Set your strategy for THIS turn. Weigh your persona, rebellion risk, threatened systems, "
+		+ "contested bounties and the strongest rival. Think briefly, then output ONLY the Stage 1 "
+		+ "doctrine JSON (posture / primary_target_owner / production_stance / reason).")
+
+
+## Stage 2 user instruction — appended after the model's doctrine answer. Asks for concrete orders.
+static func stage2_instruction() -> String:
+	return ("== STAGE 2 — ORDERS ==\n"
+		+ "Now choose concrete orders that execute the doctrine you just set. Pick only from the LEGAL "
+		+ "OPTIONS above; never target an ally. Output ONLY the Stage 2 orders JSON.")
+
+
+## GBNF grammar that forces a well-formed Stage 2 orders object (all four keys, arrays may be empty).
+## Matches output_schema()/_map_orders exactly. Pure JSON only → no <think> / commentary to strip.
+static func stage2_grammar() -> String:
+	return """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws moves ws "," ws "\\"reinforce\\"" ws ":" ws moves ws "," ws "\\"production\\"" ws ":" ws prods ws "}" ws
+attacks ::= "[" ws ( attack ( ws "," ws attack )* ws )? "]"
+attack  ::= "{" ws "\\"from\\"" ws ":" ws int ws "," ws "\\"to\\"" ws ":" ws int ws "," ws "\\"bombers\\"" ws ":" ws bool ws "," ws "\\"raid\\"" ws ":" ws bool ws "}"
+moves   ::= "[" ws ( move ( ws "," ws move )* ws )? "]"
+move    ::= "{" ws "\\"from\\"" ws ":" ws int ws "," ws "\\"to\\"" ws ":" ws int ws "}"
+prods   ::= "[" ws ( prod ( ws "," ws prod )* ws )? "]"
+prod    ::= "{" ws "\\"system\\"" ws ":" ws int ws "," ws "\\"mode\\"" ws ":" ws mode ws "}"
+mode    ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"battery\\""
+bool    ::= "true" | "false"
+int     ::= "-"? ( "0" | [1-9] [0-9]* )
+ws      ::= [ \\t\\n]*"""
+
+
 ## ── 2. FoW world-state digest (per-turn) ───────────────────────────────────────
 static func world_state(state: Dictionary) -> String:
 	var pid: int = state.get("player_id", -1)
@@ -88,6 +123,12 @@ static func world_state(state: Dictionary) -> String:
 	var ally_ids: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
 	var contested: Array = state.get("contested_ids", [])
 	var threatened: Dictionary = state.get("recently_attacked", {})
+
+	var prev: Dictionary = state.get("prev_doctrine", {})
+	if not prev.is_empty():
+		lines.append("Last turn you chose: posture=%s, target=p%s, production=%s (%s)" % [
+			str(prev.get("posture", "?")), str(prev.get("primary_target_owner", -1)),
+			str(prev.get("production_stance", "?")), str(prev.get("reason", ""))])
 
 	var dom: float = state.get("own_dominance", -1.0)
 	if dom >= 0.0:

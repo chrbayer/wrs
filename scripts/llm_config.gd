@@ -7,10 +7,16 @@ extends RefCounted
 const MODEL: String = "qwen-moe"
 const ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"
 const CONTEXT_TOKENS: int = 262144     # 256k — generous; full rules + rich history fit without trimming
-const TEMPERATURE: float = 0.7         # some variety / "personality"; lower = more deterministic
+const TEMPERATURE: float = 0.7         # Stage 1 doctrine: some variety / "personality" (lower = more deterministic)
+const TEMPERATURE_ORDERS: float = 0.3  # Stage 2 selection: low — orders should faithfully execute the doctrine
 const MAX_TOKENS: int = 8192           # generation cap — generous so long reasoning + JSON aren't truncated
 const REQUEST_TIMEOUT_SEC: float = 600.0 # per call (10 min); generous for a slow local MoE / cold cache.
                                           # On timeout the heuristic AI takes the turn (fallback). 0 = no limit.
+
+# Stage 2 GBNF grammar — hard-constrains the orders JSON (no reasoning text, all keys present).
+# Stage 1 (doctrine) is left free so the model can reason. If the server build rejects `grammar`,
+# the controller transparently retries the call unconstrained, so this never silently kills a turn.
+const USE_GRAMMAR_STAGE2: bool = true
 
 # Logging — full prompts + raw responses are appended here for iterating on prompt/parsing.
 const LOG_PROMPTS: bool = true

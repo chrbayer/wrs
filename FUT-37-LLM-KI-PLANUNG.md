@@ -153,12 +153,20 @@ Optionen. Stage 1 verengt vorab den Optionsraum → Stage-2-Liste bleibt fokussi
 Stage-2-Output → GBNF-Grammar → `game_session._validate_order()` → bei Timeout/Parse-Fehler/Ungültig:
 **heuristische `AiController` übernimmt diesen Zug**. Nie illegale Orders anwenden.
 
-### 10.6 Bausteine (Umsetzungsreihenfolge)
+### 10.6 Bausteine (Umsetzungsreihenfolge) — Stand 2026-06-28: **alle umgesetzt (SP)**
 1. **`LlmPromptBuilder`** (State→Prompt): Regeln-Digest (konstant) · FoW-Weltzustand-Digest · engine-
-   generierte legale Aktionsoptionen mit Metriken. *(zuerst — Herzstück, standalone testbar)*
+   generierte legale Aktionsoptionen mit Metriken. *(zuerst — Herzstück, standalone testbar)* ✅
 2. **`LlmAiController`** (Vertrag wie `AiController.execute_turn`): Transport (HTTPRequest async `:8001`)
-   · Konversations-Management (zwei Stufen) · Output-Parse + `_validate_order()` + Heuristik-Fallback.
-3. Einstufige End-to-End-PoC gegen echtes Modell → dann zweistufige Strategie draufsetzen.
+   · Konversations-Management (zwei Stufen) · Output-Parse + `_validate_order()` + Heuristik-Fallback. ✅
+3. Einstufige End-to-End-PoC → **jetzt zweistufig**: ✅
+   - Stage 1 (Doktrin): `world_state`+`action_options`+`stage1_instruction`, frei (json_object, Reasoning
+     erlaubt) → `_parse_doctrine` (lenient, nur Continuity/Log; blockiert den Zug nie).
+   - Stage 2 (Orders): Doktrin-Antwort + `stage2_instruction` angehängt → **GBNF-Grammar**
+     (`stage2_grammar`, `USE_GRAMMAR_STAGE2`) erzwingt reines Order-JSON; Server ohne `grammar`-Support →
+     transparenter Retry ohne Grammar, sonst Heuristik-Fallback.
+   - Doktrin wird in `ai_state["llm_doctrine"]` persistiert und nächste Runde als „Last turn you chose …"
+     rückgefüttert (§10.4 Kurs-Konsistenz).
+   - **Offen für Live-Test:** echter qwen-moe-Lauf (HTTP-Pfad), Kadenz/Latenz, MP (Server-Inferenz).
 
 ### 10.7 Angebotenes Mechanik-Set (v1) — Stand 2026-06-26
 **Aktionen, die der LLM ausgeben darf** (jede mit vorberechneter Info im Prompt):
