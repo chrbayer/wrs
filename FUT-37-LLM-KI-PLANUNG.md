@@ -210,6 +210,13 @@ Rebellen-Systeme erscheinen als NEUTRAL (owner -1), wachsen aber nach (mit Decay
 jetzt `is_rebel` mit (live, wie production_rate); Anzeige + Optionen labeln sie **REBEL** statt NEUTRAL und
 taggen `regrows(rebel,decaying)`, sodass die KI sie nicht mehr wie statische Neutrale zermürbt.
 
+**Rebellions-KOSTEN quantifiziert (2026-06-28):** Die Regel nannte die Kosten nur qualitativ („verlierst das
+System, Rückeroberung kostet Produktion"). Die *entscheidende* Zahl fehlte: Rebellen greifen mit **prodN×3 +
+Deserteuren** und **ohne Verteidiger-Bonus** an → ein hoch-prod-System erzeugt eine große Rebellen-Kraft
+(prodN×3), die eine normale Garnison meist schlägt → man verliert das **ganze** System (Produktion +
+Garnison + Batterien), und die Rückeroberung kostet **−2** Produktion (vs −1) plus Kampf gegen die
+(abklingende) Rebellen-Garnison. Jetzt voll im konstanten Regel-Prefix → **ab Runde 1 bewusst**.
+
 **Rebellion bleibt gravierend — Per-System-Risiko + Trend (2026-06-28):** Trotz Daten verlor die KI bei
 Dominanz ~1.8 weiter große hoch-prod Systeme an Revolten (size_factor bestraft genau die wertvollen; sie
 werden zu starken Rebellen-Neutralen F20+, kaum rückeroberbar). Mathematik zeigt: **bei 1.8 verliert die
