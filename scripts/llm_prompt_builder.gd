@@ -145,11 +145,13 @@ static func world_state(state: Dictionary) -> String:
 	var dom: float = state.get("own_dominance", -1.0)
 	if dom >= 0.0:
 		var risk := ""
-		if dom >= 1.3:
-			risk = "  ⚠ HIGH rebellion risk — your systems may revolt (fighters desert); ease off / consolidate"
-		elif dom >= 1.15:
-			risk = "  (nearing rebellion risk)"
+		if dom >= 1.15 and dom < 1.3:
+			risk = "  (nearing rebellion risk — stop snowballing soon)"
 		lines.append("Your dominance: %.2f (1.0 = average; revolts start above ~1.3).%s" % [dom, risk])
+		if dom >= 1.3:
+			# The eval showed the model expanding through a persistent HIGH warning -> revolts cost it
+			# ~1/3 of its empire. Make this a hard directive, not a flavour note.
+			lines.append("⚠ OVER-DOMINANT (%.2f > 1.3): taking MORE systems now will trigger REVOLTS that lose you more than you gain. THIS TURN do NOT expand or attack for territory — CONSOLIDATE instead: set production to UPGRADE (economy) or BATTERY (defence), reinforce the frontier, and HOLD. Resume conquest only once dominance falls back toward 1.0." % dom)
 	if not ally_ids.is_empty():
 		lines.append("Allies — do NOT attack: %s" % ", ".join(ally_ids.map(func(a): return "p%d" % int(a))))
 	if not contested.is_empty():
@@ -208,6 +210,8 @@ static func action_options(state: Dictionary) -> String:
 	var threatened: Dictionary = state.get("recently_attacked", {})
 	var lines: Array[String] = []
 	lines.append("== LEGAL OPTIONS (choose only from these) ==")
+	if float(state.get("own_dominance", 0.0)) >= 1.3:
+		lines.append("⚠ OVER-DOMINANT: skip the attack/expansion options below this turn — set production to UPGRADE/BATTERY, reinforce, and hold (new conquests now cause revolts).")
 	lines.append("Tip: prefer high-prod targets (prodN = production rate; bigger = more ships every future turn).")
 
 	# Reinforce: pull spare fighters from SAFE interior systems up to the frontier where they fight.
