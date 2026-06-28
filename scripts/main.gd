@@ -2010,6 +2010,7 @@ func _show_player_transition() -> void:
 	if players[current_player].is_ai:
 		# Spectator mode: update display and wait before AI acts
 		if _is_all_ai():
+			end_turn_button.disabled = true  # auto-advancing; manual end-turn would re-enter the loop
 			_update_fog_of_war()
 			transition_screen.visible = false
 			_update_ui()
@@ -4185,6 +4186,11 @@ func _on_send_cancelled() -> void:
 
 
 func _on_end_turn_pressed() -> void:
+	# All-AI / simulation runs advance automatically (auto-loop via _show_player_transition). A manual
+	# end-turn here would start a SECOND concurrent turn loop → re-entrant AI execution and a racing
+	# _llm_prefetch access. Ignore the button in that mode.
+	if _is_all_ai():
+		return
 	# Deselect
 	if selected_system:
 		selected_system.set_selected(false)
@@ -4356,10 +4362,13 @@ func _execute_ai_turn() -> void:
 	if player.ai_tactic == Player.AiTactic.LLM:
 		var pf: Dictionary = _llm_prefetch.get(current_player, {})
 		if pf.get("turn", -1) == current_turn:
-			# Prefetched at round start — wait for it to finish (usually already done).
-			while not _llm_prefetch[current_player].get("done", false):
+			# Prefetched at round start — wait for it to finish (usually already done). Use .get()
+			# throughout: a re-entrant advance could erase the entry mid-await (don't index a missing key).
+			while not _llm_prefetch.get(current_player, {}).get("done", false):
 				await get_tree().process_frame
-			decisions = _llm_prefetch[current_player]["result"]
+				if game_ended or not game_started or not _llm_prefetch.has(current_player):
+					return
+			decisions = _llm_prefetch.get(current_player, {}).get("result", {})
 		else:
 			# Not prefetched (edge case) — run it now.
 			var llm := _get_llm_controller(current_player, player.llm_persona)
