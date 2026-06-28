@@ -712,11 +712,20 @@ func _ensure_seed_ui() -> void:
 			row.add_child(_seed_input)
 			opts.add_child(row)
 	if _seed_label == null:
-		var topbar := get_node_or_null("HUD/TopBar")
-		if topbar:
+		var hud := get_node_or_null("HUD")
+		if hud:
 			_seed_label = Label.new()
 			_seed_label.name = "SeedLabel"
-			topbar.add_child(_seed_label)
+			# Pin to the bottom-right corner of the viewport (grows left/up from there).
+			_seed_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+			_seed_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			_seed_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			_seed_label.offset_right = -8
+			_seed_label.offset_bottom = -6
+			_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_seed_label.mouse_filter = Control.MOUSE_FILTER_IGNORE  # don't block clicks
+			_seed_label.modulate = Color(1, 1, 1, 0.6)  # subtle
+			hud.add_child(_seed_label)
 
 
 ## SP: use the entered seed if it is a valid integer, otherwise a fresh random one.
