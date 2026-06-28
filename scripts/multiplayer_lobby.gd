@@ -979,6 +979,7 @@ func _save_mp_settings() -> void:
 	cfg.set_value("mp", "slow_turn_hour",        _mp_slow_turn_hour)
 	cfg.set_value("mp", "slow_ai_takeover_hours", _mp_slow_ai_takeover_hours)
 	cfg.set_value("mp", "public",                _mp_public)
+	cfg.set_value("mp", "seed", _mp_seed_input.text.strip_edges() if _mp_seed_input else "")
 	cfg.save(_SETTINGS_FILE)
 
 
@@ -1005,6 +1006,8 @@ func _load_mp_settings() -> void:
 	var idx_t := mp_slow_takeover_opt.get_item_index(takeover)
 	if idx_t >= 0:
 		mp_slow_takeover_opt.selected = idx_t
+	if _mp_seed_input:
+		_mp_seed_input.text = str(cfg.get_value("mp", "seed", ""))
 
 
 # ── FUT-25: Game browser ───────────────────────────────────────────────────────

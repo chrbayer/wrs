@@ -5033,6 +5033,7 @@ func _save_sp_settings() -> void:
 	cfg.set_value("sp", "contested_enabled", game_contested_enabled)
 	cfg.set_value("sp", "player_count", last_setup_player_count)
 	cfg.set_value("sp", "player_configs", last_setup_configs)
+	cfg.set_value("sp", "seed", _seed_input.text.strip_edges() if _seed_input else "")
 	cfg.save("user://settings.cfg")
 
 
@@ -5061,6 +5062,9 @@ func _load_language_pref() -> void:
 			var configs = cfg.get_value("sp", "player_configs", [])
 			if configs is Array:
 				last_setup_configs = configs
+		# Seed entry persists like every other setup option (created in _ensure_seed_ui, above this call).
+		if _seed_input:
+			_seed_input.text = str(cfg.get_value("sp", "seed", ""))
 
 
 func _on_language_de_pressed() -> void:
