@@ -98,16 +98,6 @@ static func stage2_instruction() -> String:
 		+ "OPTIONS above; never target an ally. Output ONLY the Stage 2 orders JSON.")
 
 
-## System prompt for the no-reasoning STRUCTURING instance: turn the reasoning model's free-form
-## Stage-2 text into the strict orders object. It only transcribes — it must not invent or judge orders.
-static func structure_system() -> String:
-	return ("You convert a commander's described orders into strict JSON. The user message may contain "
-		+ "reasoning text and/or a JSON object describing this turn's orders. Extract ONLY the orders, "
-		+ "copying every system id, from/to, bombers, raid and production mode EXACTLY as stated — do not "
-		+ "add, drop, judge or invent orders. Output ONLY the JSON object, no commentary.\n\n"
-		+ output_schema())
-
-
 ## GBNF grammar that forces a well-formed Stage 2 orders object (all four keys, arrays may be empty).
 ## Matches output_schema()/_map_orders exactly. Pure JSON only → no <think> / commentary to strip.
 static func stage2_grammar() -> String:

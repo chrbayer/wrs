@@ -69,7 +69,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 
 	# One structured record per turn (latency / doctrine / order stats / fallback) for analysis.
 	var rec := {"turn": p_current_turn, "player": player_id, "persona": persona_key,
-		"grammar_retry": false, "fallback": false}
+		"grammar": false, "fallback": false}
 	var fb := func(reason: String) -> Dictionary:
 		push_warning("LlmAiController: %s — heuristic fallback this turn." % reason)
 		rec["fallback"] = true
@@ -109,29 +109,22 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# Log only the appended turns — system + Stage-1 user prompt are already above in the log.
 	_log("turn %d player %d STAGE2 REQUEST (appended)" % [p_current_turn, player_id],
 		[messages[messages.size() - 2], messages[messages.size() - 1]], "")
-	var grammar: String = LlmPromptBuilder.stage2_grammar() if LlmConfig.USE_GRAMMAR_STAGE2 else ""
+	# Route the orders step: grammar-constrained on the reasoning-free instance if configured, else
+	# unconstrained on the primary (reasoning) instance. Grammar is never tried on the reasoning model.
 	t0 = Time.get_ticks_msec()
-	var content: String = await _chat(messages, grammar, LlmConfig.TEMPERATURE_ORDERS)
-	if content.is_empty() and not grammar.is_empty():
-		# Server build may reject `grammar` — retry unconstrained before giving up on the turn.
-		rec["grammar_retry"] = true
+	var content: String
+	if LlmConfig.GRAMMAR_ENDPOINT.is_empty():
 		content = await _chat(messages, "", LlmConfig.TEMPERATURE_ORDERS)
+	else:
+		rec["grammar"] = true
+		content = await _chat(messages, LlmPromptBuilder.stage2_grammar(), LlmConfig.TEMPERATURE_ORDERS,
+			LlmConfig.GRAMMAR_ENDPOINT, LlmConfig.GRAMMAR_MODEL)
 	rec["stage2_ms"] = Time.get_ticks_msec() - t0
 	rec["stage2_len"] = content.length()
 	_log("turn %d player %d STAGE2 RESPONSE" % [p_current_turn, player_id], [],
 		content if not content.is_empty() else "(empty / request failed)")
 	if content.is_empty():
 		return fb.call("no Stage 2 response — " + last_chat_error)
-
-	# If the reasoning model's output isn't parseable JSON, repair it via the no-reasoning structuring
-	# instance (GBNF-constrained) before giving up. No-op (fast path) when the output already parses.
-	if _extract_json(content).is_empty() and not LlmConfig.STRUCTURE_ENDPOINT.is_empty():
-		var structured := await _structure(content)
-		rec["structured"] = true
-		_log("turn %d player %d STAGE2 STRUCTURED" % [p_current_turn, player_id], [],
-			structured if not structured.is_empty() else "(empty / structuring failed: " + last_chat_error + ")")
-		if not structured.is_empty():
-			content = structured
 
 	var stats := {}
 	var orders = _map_orders(content, state, stats)
@@ -193,17 +186,6 @@ func _chat_fail(reason: String) -> String:
 	push_warning("LlmAiController: chat failed — " + reason)
 	_log("CHAT FAIL", [], reason)
 	return ""
-
-
-## Structuring pass — hand the reasoning model's (unparseable) Stage-2 text to the no-reasoning
-## instance and force it through the GBNF orders grammar. Returns clean JSON, or "" if unavailable.
-func _structure(reasoning_output: String) -> String:
-	var messages := [
-		{"role": "system", "content": LlmPromptBuilder.structure_system()},
-		{"role": "user", "content": reasoning_output},
-	]
-	return await _chat(messages, LlmPromptBuilder.stage2_grammar(), 0.0,
-		LlmConfig.STRUCTURE_ENDPOINT, LlmConfig.STRUCTURE_MODEL)
 
 
 ## Map the model's order JSON onto the engine order contract, validating every id against the

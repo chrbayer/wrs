@@ -154,11 +154,15 @@ Stage-2-Output → `_extract_json` → `_map_orders`/`_validate_order()` → bei
 **heuristische `AiController` übernimmt diesen Zug**. Nie illegale Orders anwenden.
 
 **GBNF + Reasoning-Konflikt (Befund 2026-06-28):** Das Reasoning-Modell erzwingt per Chat-Template einen
-`<think>`-Block → eine JSON-only-GBNF auf *derselben* Instanz scheitert (8/8). Lösung: **optionaler
-Structuring-Pass** auf einer **zweiten, reasoning-freien Instanz** (`STRUCTURE_ENDPOINT`/`STRUCTURE_MODEL`,
-z.B. `/no_think`-Slot auf Port 8002). Nur wenn der Reasoning-Output *nicht* parsebar ist, wird sein
-Rohtext dorthin geschickt und per GBNF in valides Orders-JSON gezwungen (`_structure`). Leer = aus →
-`_extract_json` + Heuristik-Fallback. Kostet die Zweitanfrage nur im Fehlerfall (Fast-Path bleibt 1 Call).
+`<think>`-Block → eine JSON-only-GBNF auf *derselben* Instanz scheitert **systematisch** (8/8). Daher wird
+die Grammatik **nie** auf der Reasoning-Instanz versucht. Stattdessen **routet der Orders-Schritt**:
+- `GRAMMAR_ENDPOINT` gesetzt → Orders auf einer **zweiten, reasoning-freien Instanz** (z.B. `/no_think`-Slot
+  auf :8002) **mit GBNF** → garantiert valides Orders-JSON.
+- `GRAMMAR_ENDPOINT` leer → Orders auf der primären Instanz **ohne** Grammatik (Modell darf reasonen;
+  JSON via `_extract_json` geborgen).
+
+In beiden Fällen: Parse-Fehler/leer/ungültig → **Heuristik-Fallback**. Eval-Log markiert `"grammar": true`,
+wenn der Orders-Schritt über die Grammatik-Instanz lief.
 
 ### 10.6 Bausteine (Umsetzungsreihenfolge) — Stand 2026-06-28: **alle umgesetzt (SP)**
 1. **`LlmPromptBuilder`** (State→Prompt): Regeln-Digest (konstant) · FoW-Weltzustand-Digest · engine-

@@ -65,9 +65,9 @@ def analyse(recs):
     if fallbacks:
         for reason, c in Counter(r.get("fallback_reason", "?") for r in fallbacks).most_common():
             print(f"  - {reason}: {c}")
-    retried = sum(1 for r in recs if r.get("grammar_retry"))
-    if retried:
-        print(f"Grammar retries (server rejected GBNF): {retried}")
+    grammared = sum(1 for r in recs if r.get("grammar"))
+    if grammared:
+        print(f"Orders via GBNF grammar instance: {grammared}/{n}")
     print()
 
     # Latency.
