@@ -26,6 +26,11 @@ static func attack_force(sys) -> int:
 	return int(maxi(0, sys.fighter_count - ATTACK_GARRISON) * ATTACK_FRACTION)
 
 
+## Turns a fighter fleet needs to cross `dist` px (bombers are slower). Arrival = current turn + this.
+static func travel_turns(dist: float) -> int:
+	return maxi(1, int(ceil(dist / ShipTypes.FIGHTER_SPEED)))
+
+
 ## Full system message: [shared rules digest + schema] then [per-player persona suffix].
 ## Ordering matters for KV-cache reuse — the big rules block is byte-identical across all LLM
 ## players/turns (cached); only the short persona tail differs per player (FUT-37 §10.2).
@@ -57,7 +62,7 @@ static func rules_digest() -> String:
 	lines.append("NEUTRAL SYSTEMS (unowned, capturable): production rate 1–5; defending garrison is roughly (rate x2) to (rate x5) fighters — a prod-5 neutral holds ~10–25 defenders, a prod-1 only ~2–5. Bigger (higher-prod) stars are MORE valuable but BETTER defended, and with the %.1fx defender bonus you need clearly more attackers than that. Each option lists the target's 'prodN' and 'estDef' (the engine's defence estimate)." % Combat.DEFENDER_BONUS)
 	lines.append("PRODUCTION & ECONOMY (each owned system picks ONE mode per turn):")
 	lines.append("- Fighters / Bombers: build ships. Bombers cost double (half rate).")
-	lines.append("- UPGRADE: permanently +1 production rate (max %d). Raising rate N->N+1 costs N turns in UPGRADE mode (rate 2->3 = 2 turns, 5->6 = 5, 7->8 = 7); the system builds NO ships meanwhile, then each +1 adds 1 ship/turn forever. So a low-rate system repays an upgrade fast, a high-rate one slowly. One UPGRADE order auto-climbs to at least rate 3, then reverts to fighters. Safe interior systems are the place for it." % s.MAX_PRODUCTION_RATE)
+	lines.append("- UPGRADE: permanently +1 production rate (max %d). Raising rate N->N+1 costs N turns in UPGRADE mode (rate 2->3 = 2 turns, 5->6 = 5, 7->8 = 7); the system builds NO ships meanwhile, then each +1 adds 1 ship/turn forever. So a low-rate system repays an upgrade fast, a high-rate one slowly. One UPGRADE order auto-climbs to at least rate 3, then reverts to fighters. (A system upgrading builds no ships meanwhile, so it is exposed if attacked.)" % s.MAX_PRODUCTION_RATE)
 	lines.append("- BATTERY: build a defensive battery (max %d). The k-th battery takes k turns to build (1st = 1 turn, 2nd = 2, ...); one BATTERY order auto-builds up to 2, then reverts to fighters. Conquering a player's system drops its rate by %d (war damage)." % [s.MAX_BATTERIES, s.CONQUEST_PRODUCTION_LOSS])
 	lines.append("REBELLION (anti-snowball): dominance = your power / the average player's power, where power = systems x%d + (fighters + bombers x1.5) x%.1f + production x%.1f. So each extra SYSTEM raises your dominance the most; fighters add little; BATTERIES and bombers add ~nothing to it." % [int(s.REBELLION_DOMINANCE_WEIGHT_SYSTEMS), s.REBELLION_DOMINANCE_WEIGHT_COMBAT, s.REBELLION_DOMINANCE_WEIGHT_PRODUCTION])
 	lines.append("- Only above dominance %.1f can your systems revolt. Per non-home system the revolt chance ≈ (dominance-%.1f) x%.1f, scaled x(that system's production_rate / your average) and x(1 - its_batteries/%d). So higher-prod systems revolt more easily, batteries cut the chance, and %d batteries (or your home / your last system) = IMMUNE." % [s.REBELLION_DOMINANCE_FACTOR, s.REBELLION_DOMINANCE_FACTOR, s.REBELLION_CHANCE_PER_DOMINANCE, s.MAX_BATTERIES, s.MAX_BATTERIES])
@@ -67,14 +72,14 @@ static func rules_digest() -> String:
 	lines.append("- Shield lines link two of YOUR systems that each have >=%d batteries: they wear down and can blockade enemy fleets crossing between them; closed rings boost production. ENEMY shield lines slow/attrite YOUR attacks across them — avoid crossing them." % s.SHIELD_MIN_BATTERIES)
 	lines.append("STATIONS: built outposts that extend vision/territory and can mount batteries and shield links; destroyed if their host area is taken. (You cannot build shields or stations yet — but account for enemy ones.)")
 	lines.append("RAIDERS: an external pirate faction starts attacking around turn %d, seizing random systems and holding them ~%d turns before leaving. They threaten everyone; keep border garrisons/batteries." % [s.RAIDER_FIRST_ATTACK_TURN, s.RAIDER_HOLD_TURNS])
-	lines.append("CONTESTED SYSTEMS: %d fixed high-value stars. Holding one at each rotation (every %d turns) grants a big bounty (extra fighters/bombers/a battery/temporary double production); taking one from an enemy also gives an immediate smaller bounty. Prioritise capturing and holding them, especially near a rotation turn." % [s.CONTESTED_SYSTEM_COUNT, s.CONTESTED_ROTATION_INTERVAL])
-	lines.append("RAID mode: a raiding fleet fights one round then RETURNS home — it damages production/batteries and bleeds the garrison but never occupies. Good for softening a strong target you cannot yet hold.")
+	lines.append("CONTESTED SYSTEMS: %d fixed high-value stars. Holding one at each rotation (every %d turns) grants a big bounty (extra fighters/bombers/a battery/temporary double production); taking one from an enemy also gives an immediate smaller bounty. The bounty is paid to whoever holds it at the rotation turn." % [s.CONTESTED_SYSTEM_COUNT, s.CONTESTED_ROTATION_INTERVAL])
+	lines.append("RAID mode: a raiding fleet fights one round then RETURNS home — it damages production/batteries and bleeds the garrison but never occupies.")
 	lines.append("FOG OF WAR: you only know scouted systems; unknown garrisons show as \"?\". Do not assume hidden information.")
 	lines.append("")
 	lines.append("== HOW YOU PLAY ==")
 	lines.append("You set high-level strategy; the engine executes the mechanical details (routing, garrisons).")
 	lines.append("You choose only among the LEGAL options the engine offers — never invent system ids, distances or counts.")
-	lines.append("CONCENTRATING FORCE: if no single system can beat a target's defence (all 'too-strong'), attack it from SEVERAL of your systems the SAME turn — list that one target as the 'to' of multiple 'attacks' entries; their fighters combine. 'reinforce' ONLY moves fighters between two of your OWN systems — never use it to reach a neutral/enemy target.")
+	lines.append("COMBINING FORCE: multiple 'attacks' entries listing the SAME target send a fleet from each source; fleets that arrive the SAME turn fight as one combined force, fleets arriving on different turns hit as separate (weaker) waves. 'reinforce' only moves fighters between two of your OWN systems (never reaches a neutral/enemy).")
 	return "\n".join(lines)
 
 
@@ -163,9 +168,21 @@ static func world_state(state: Dictionary) -> String:
 			", ".join(contested.map(func(c): return "S%d" % int(c)))])
 
 	var owned: Array = state.get("owned_systems", [])
+	var known: Array = state.get("known_systems", [])
+	var home_id: int = _home_system_id(state)
+
+	# Geometry: positions are given so the model can reason about layout (edges, fronts, directions,
+	# where space is open) itself. Bounds = the extent of everything you can currently see.
+	var ext := _known_extent(owned, known)
+	if not ext.is_empty():
+		lines.append("MAP (your known area): x %d..%d, y %d..%d. Coordinates are @(x,y); 'frontier' = a non-ally system within %d px; 'interior' = none in range." % [
+			ext["minx"], ext["maxx"], ext["miny"], ext["maxy"], int(_MAX_DIST)])
+
 	lines.append("YOUR SYSTEMS (%d):" % owned.size())
 	for sys in owned:
 		var tags := ""
+		if sys.system_id == home_id:
+			tags += " HOME"
 		if sys.battery_count > 0:
 			tags += " bat%d" % sys.battery_count
 		if sys.is_rebel:
@@ -180,17 +197,17 @@ static func world_state(state: Dictionary) -> String:
 			tags += " CONTESTED"
 		if sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
 			tags += " maxprod"
-		lines.append("  S%d: F%d B%d prod%d/%s%s" % [sys.system_id, sys.fighter_count, sys.bomber_count, sys.production_rate, _prod_mode_name(sys), tags])
+		lines.append("  S%d @(%d,%d): F%d B%d prod%d/%s%s" % [sys.system_id, int(sys.position.x), int(sys.position.y), sys.fighter_count, sys.bomber_count, sys.production_rate, _prod_mode_name(sys), tags])
 
-	var known: Array = state.get("known_systems", [])
 	if not known.is_empty():
 		lines.append("KNOWN OTHER SYSTEMS (%d):" % known.size())
 		for k in known:
 			var ko: int = int(k.get("owner_id", -1))
 			var label := ("ALLY-p%d" % ko) if ko in ally_ids else _owner_label(ko, pid)
 			var ktag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
-			lines.append("  S%d: %s F%s%s%s%s" % [
-				int(k.get("system_id", -1)), label,
+			var kpos: Vector2 = k.get("position", Vector2.ZERO)
+			lines.append("  S%d @(%d,%d): %s F%s%s%s%s" % [
+				int(k.get("system_id", -1)), int(kpos.x), int(kpos.y), label,
 				str(k.get("fighter_count", "?")), _prod_label(k), _bat_label(k), ktag])
 
 	var fleets: Array = state.get("my_fleets", [])
@@ -245,9 +262,9 @@ static func action_options(state: Dictionary) -> String:
 			var est: float = AiController._estimate_strength(k)
 			var can_take: bool = float(force) >= est * Combat.DEFENDER_BONUS
 			var ctag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
-			opts.append("S%d[%s d%d %s prod%d estDef%d %s%s]" % [
+			opts.append("S%d[%s d%d t%d prod%d estDef%d %s%s]" % [
 				int(k.get("system_id", -1)), _owner_label(owner, pid), int(dist),
-				("inRange" if dist <= _MAX_DIST else "far"), int(k.get("production_rate", 0)), int(est),
+				travel_turns(dist), int(k.get("production_rate", 0)), int(est),
 				("CAN-TAKE" if can_take else "too-strong"), ctag])
 		if not opts.is_empty():
 			has_targets = true
@@ -266,22 +283,35 @@ static func action_options(state: Dictionary) -> String:
 		var est: float = AiController._estimate_strength(k)
 		var need: int = int(ceil(est * Combat.DEFENDER_BONUS))
 		var srcs: Array[String] = []
-		var total: int = 0
+		var by_turn: Dictionary = {}  # arrival turn -> pooled force (only same-turn fleets fight together)
+		var total_all: int = 0
 		var single_suffices: bool = false
 		for sys in owned:
 			var sp: int = attack_force(sys)  # actual deployed fighters, same basis as 'need'
-			if sp <= 0 or sys.position.distance_to(k.get("position", Vector2.ZERO)) > _MAX_DIST:
+			var d: float = sys.position.distance_to(k.get("position", Vector2.ZERO))
+			if sp <= 0 or d > _MAX_DIST:
 				continue
-			srcs.append("S%d(F%d)" % [sys.system_id, sp])
-			total += sp
+			var tt: int = travel_turns(d)
+			srcs.append("S%d(F%d,t%d)" % [sys.system_id, sp, tt])
+			by_turn[tt] = int(by_turn.get(tt, 0)) + sp
+			total_all += sp
 			if float(sp) >= est * Combat.DEFENDER_BONUS:
 				single_suffices = true
 		if srcs.size() >= 2 and not single_suffices:  # only interesting when ganging up is the point
-			var verdict := "CAN-TAKE combined" if total >= need else "short (%d<%d)" % [total, need]
-			combine.append("S%d (estDef%d, need ~%d): %s = F%d -> %s" % [
-				int(k.get("system_id", -1)), int(est), need, " + ".join(srcs), total, verdict])
+			var best_wave: int = 0  # strongest force that arrives on a single turn
+			for t in by_turn:
+				best_wave = maxi(best_wave, int(by_turn[t]))
+			var verdict := ""
+			if best_wave >= need:
+				verdict = "CAN-TAKE in one wave (F%d arrive together)" % best_wave
+			elif total_all >= need:
+				verdict = "all combined F%d >= need, but only F%d arrive the same turn (rest land later as separate waves)" % [total_all, best_wave]
+			else:
+				verdict = "even all combined F%d < need %d" % [total_all, need]
+			combine.append("S%d (estDef%d, need ~%d): %s -> %s" % [
+				int(k.get("system_id", -1)), int(est), need, ", ".join(srcs), verdict])
 	if not combine.is_empty():
-		lines.append("Gang up (send ONE attack to the same target from EACH listed system; fighters combine):")
+		lines.append("Gang up (multiple attacks on the same target combine ONLY if they arrive the same turn; tN = arrival turn):")
 		for c in combine:
 			lines.append("  " + c)
 	return "\n".join(lines)
@@ -296,6 +326,31 @@ static func _owner_label(owner_id: int, pid: int) -> String:
 	if owner_id == pid:
 		return "YOU"
 	return "ENEMY-p%d" % owner_id
+
+
+## Home system id for the acting player (immune to revolt) — looked up from players_info, which may
+## hold Player objects or dicts. Returns -1 if unknown.
+static func _home_system_id(state: Dictionary) -> int:
+	var pid: int = state.get("player_id", -1)
+	for p in state.get("players_info", []):
+		var p_id: int = int(p.id) if (typeof(p) == TYPE_OBJECT) else int(p.get("id", -1))
+		if p_id == pid:
+			return int(p.home_system_id) if (typeof(p) == TYPE_OBJECT) else int(p.get("home_system_id", -1))
+	return -1
+
+
+## Bounding box of everything the player can see (own + known systems). Empty dict if nothing.
+static func _known_extent(owned: Array, known: Array) -> Dictionary:
+	var xs: Array[float] = []
+	var ys: Array[float] = []
+	for sys in owned:
+		xs.append(sys.position.x); ys.append(sys.position.y)
+	for k in known:
+		var p: Vector2 = k.get("position", Vector2.ZERO)
+		xs.append(p.x); ys.append(p.y)
+	if xs.is_empty():
+		return {}
+	return {"minx": int(xs.min()), "maxx": int(xs.max()), "miny": int(ys.min()), "maxy": int(ys.max())}
 
 
 static func _prod_label(k: Dictionary) -> String:

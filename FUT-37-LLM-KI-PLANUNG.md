@@ -197,6 +197,14 @@ bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne pri
 System/Runde. Vorher wurden nur Ziele gelistet → Modell schrieb `from==to` (sinnlos, ~71% verworfen) und
 konnte hintere Garnisonen nicht nach vorn ziehen. (Eval-Befund 2026-06-28.)
 
+**Geometrie + Reisezeit + weitere Datenlücken (2026-06-28):** KI hatte nur frontier/interior-Tags +
+Distanzen, aber keine Positionen/Karte. Ergänzt (reine Daten): **Koordinaten `@(x,y)`** je System,
+**Karten-Extent** des bekannten Raums (Ränder/Fronten/Richtungen selbst ableitbar), **HOME-Tag** (revolt-
+immun), **Ankunftsrunden `tN`** je Ziel (= ceil(dist/Fighter-Speed)). Damit behoben: das frühere
+„fighters combine" galt fälschlich auch für versetzt ankommende Flotten — die Gang-up-Sektion wertet jetzt
+nur **gleichzeitige** Ankünfte als eine Welle (`by_turn`-Pooling, Verdikt „F12 lands together / rest as
+separate waves"). Offen/niedrig: 4-Bomber-pro-Batterie und Rivalen-Dominanz noch nicht im Prompt.
+
 **Rebellion datengetrieben (Eval-Befund 2026-06-28):** KI blieb 14 Runden bei Dominanz ~1.8 auf „expand"
 und verlor 11→7 Systeme an Revolten. Erst als harte Direktive („do NOT expand") gelöst, dann auf Wunsch
 **datengetrieben** umgebaut: Regeln nennen jetzt die echte Mechanik (Dominanz = Systeme×4 + Fighter×0.1 +
