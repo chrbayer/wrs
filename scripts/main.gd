@@ -2019,7 +2019,13 @@ func _show_player_transition() -> void:
 	if players[current_player].is_ai:
 		# Spectator mode: update display and wait before AI acts
 		if _is_all_ai():
+			# Spectator/simulation: no player actions — disable the always-visible action buttons too
+			# (panel/send/order entry points are guarded by _is_all_ai() as well).
 			end_turn_button.disabled = true  # auto-advancing; manual end-turn would re-enter the loop
+			orders_button.disabled = true
+			build_station_btn.disabled = true
+			action_panel.visible = false
+			send_panel.visible = false
 			_update_fog_of_war()
 			transition_screen.visible = false
 			_update_ui()
@@ -2380,6 +2386,8 @@ func _show_owned_system_info(system: StarSystem) -> void:
 
 
 func _show_action_panel(system: StarSystem) -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	# Cyan = active mode, white = available, dim+disabled = unavailable.
 	var mode := system.production_mode
 
@@ -3744,6 +3752,8 @@ func _update_carrier_send_labels() -> void:
 
 
 func _start_send_fleet(source: StarSystem, target: StarSystem) -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	send_source_system = source
 	send_target_system = target
 
@@ -5133,6 +5143,8 @@ func _refresh_ui_language() -> void:
 
 ## Standing orders — Order mode toggle
 func _on_orders_pressed() -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	if game_ended or transition_screen.visible:
 		return
 	if order_mode:
@@ -5178,6 +5190,8 @@ func _exit_order_mode() -> void:
 
 ## Open the order config panel for creating or editing an order
 func _open_order_config(source_id: int, target_id: int, edit_idx: int = -1) -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	if source_id == target_id:
 		system_info_label.text = _t("order_different")
 		return
@@ -7255,6 +7269,8 @@ func _on_station_double_clicked(station_idx: int) -> void:
 	StationController.on_station_double_clicked(self, station_idx)
 
 func _show_station_action_panel(station_idx: int) -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	StationController.show_station_action_panel(self, station_idx)
 
 func _on_station_carrier_pressed() -> void:
@@ -7281,6 +7297,8 @@ func _on_station_close_pressed() -> void:
 	StationController.on_station_close_pressed(self)
 
 func _on_build_station_pressed() -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	StationController.on_build_station_pressed(self)
 
 func _count_shield_lines_for_station(station_idx: int) -> int:
@@ -7296,12 +7314,18 @@ func _try_activate_shield_mixed_station_to_station(source_station_idx: int, targ
 	StationController.try_activate_shield_mixed_station_to_station(self, source_station_idx, target_station_idx)
 
 func _start_send_fleet_to_station(source: StarSystem, target_station_idx: int) -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	StationController.start_send_fleet_to_station(self, source, target_station_idx)
 
 func _start_send_fleet_station_to_station(src_idx: int, tgt_idx: int) -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	StationController.start_send_fleet_station_to_station(self, src_idx, tgt_idx)
 
 func _start_send_fleet_from_station(src_idx: int, target: StarSystem) -> void:
+	if _is_all_ai():
+		return  # spectator/simulation: no player actions
 	StationController.start_send_fleet_from_station(self, src_idx, target)
 
 func _get_send_source_pos() -> Vector2:
