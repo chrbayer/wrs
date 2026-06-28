@@ -203,7 +203,9 @@ lieferte real nur 60–80% → schien eroberbar, verlor aber. Fix: Optionen + Ga
 `effective_force = deploy × morale(travel_turns)`; weite Ziele zeigen `arr~F11(mor60%)`. (Die *nahen*
 Klein-Angriffe auf „too-strong"-Neutrale sind dagegen meist **funktionierende Attrition** — Neutrale
 regenerieren nicht, S29 wurde so über mehrere Runden eingenommen; ineffizient unter Defender-Bonus, aber
-kein Totalverlust. Gegen *Gegner*-Systeme (die nachproduzieren) wäre es echte Verschwendung.)
+kein Totalverlust. Gegen *Gegner*-Systeme (die nachproduzieren) wäre es echte Verschwendung.) **Nachtrag:** dafür REGROWTH-Regel
++ Per-Ziel-Tag `regrows+N/turn` an Gegner-Optionen ergänzt (Neutrale ohne Tag) — datengetrieben, damit die KI
+unkoordinierte Klein-Angriffe auf nachwachsende Gegner-Systeme selbst als sinnlos erkennt.
 
 **Rebellion bleibt gravierend — Per-System-Risiko + Trend (2026-06-28):** Trotz Daten verlor die KI bei
 Dominanz ~1.8 weiter große hoch-prod Systeme an Revolten (size_factor bestraft genau die wertvollen; sie

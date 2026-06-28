@@ -70,6 +70,7 @@ static func rules_digest() -> String:
 	lines.append("- Fighter morale decays after %d travel turns (-%d%%/turn, floor %d%%); attack over long distance is weaker. Bombers are immune." % [s.FIGHTER_MORALE_THRESHOLD, int(s.FIGHTER_MORALE_PENALTY * 100), int(s.FIGHTER_MORALE_MIN * 100)])
 	# Neutral strength range mirrors UniverseGenerator (production 1–5; garrison randi_range(rate*2, rate*5)).
 	lines.append("NEUTRAL SYSTEMS (unowned, capturable): production rate 1–5; defending garrison is roughly (rate x2) to (rate x5) fighters — a prod-5 neutral holds ~10–25 defenders, a prod-1 only ~2–5. Bigger (higher-prod) stars are MORE valuable but BETTER defended, and with the %.1fx defender bonus you need clearly more attackers than that. Each option lists the target's 'prodN' and 'estDef' (the engine's defence estimate)." % Combat.DEFENDER_BONUS)
+	lines.append("REGROWTH: NEUTRAL garrisons never regrow, so wearing one down over several small attacks works. But ENEMY and rebel systems PRODUCE ~prodN fighters every turn — an enemy target you don't TAKE outright regrows, so small/uncoordinated attacks on it achieve nothing. To take a regrowing target, arrive with enough force (in one wave, see options) to win immediately.")
 	lines.append("PRODUCTION & ECONOMY (each owned system picks ONE mode per turn):")
 	lines.append("- Fighters / Bombers: build ships. Bombers cost double (half rate).")
 	lines.append("- UPGRADE: permanently +1 production rate (max %d). Raising rate N->N+1 costs N turns in UPGRADE mode (rate 2->3 = 2 turns, 5->6 = 5, 7->8 = 7); the system builds NO ships meanwhile, then each +1 adds 1 ship/turn forever. So a low-rate system repays an upgrade fast, a high-rate one slowly. One UPGRADE order auto-climbs to at least rate 3, then reverts to fighters. (A system upgrading builds no ships meanwhile, so it is exposed if attacked.)" % s.MAX_PRODUCTION_RATE)
@@ -295,11 +296,12 @@ static func action_options(state: Dictionary) -> String:
 			var eff: int = int(force * mor)  # fighters that actually fight after travel-morale loss
 			var can_take: bool = float(eff) >= est * Combat.DEFENDER_BONUS
 			var mortag := "" if mor >= 0.999 else " arr~F%d(mor%d%%)" % [eff, int(mor * 100)]
+			var rgtag := " regrows+%d/turn" % int(k.get("production_rate", 0)) if owner >= 0 else ""
 			var ctag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
-			opts.append("S%d[%s d%d t%d%s prod%d estDef%d %s%s]" % [
+			opts.append("S%d[%s d%d t%d%s prod%d estDef%d %s%s%s]" % [
 				int(k.get("system_id", -1)), _owner_label(owner, pid), int(dist), tt, mortag,
 				int(k.get("production_rate", 0)), int(est),
-				("CAN-TAKE" if can_take else "too-strong"), ctag])
+				("CAN-TAKE" if can_take else "too-strong"), rgtag, ctag])
 		if not opts.is_empty():
 			has_targets = true
 			var bn := " +%dB" % sys.bomber_count if sys.bomber_count > 0 else ""
