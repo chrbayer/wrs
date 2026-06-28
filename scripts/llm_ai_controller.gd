@@ -94,13 +94,17 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	_log("turn %d player %d STAGE1 RESPONSE" % [p_current_turn, player_id], [],
 		doctrine_raw if not doctrine_raw.is_empty() else "(empty / request failed)")
 	if doctrine_raw.is_empty():
-		return fb.call("no Stage 1 response")
+		return fb.call("no Stage 1 response — " + last_chat_error)
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
 	rec["doctrine"] = doctrine
 	rec["doctrine_parsed"] = not doctrine.is_empty()
 
-	# ── Stage 2: orders. Append the doctrine the model just committed to, then ask for orders.
-	messages.append({"role": "assistant", "content": doctrine_raw})
+	# ── Stage 2: orders. Append the doctrine the model committed to (cleaned: just the doctrine JSON,
+	# dropping any <think> reasoning — shorter context, and avoids re-templating a stale think block).
+	var doctrine_msg := _extract_json(doctrine_raw)
+	if doctrine_msg.is_empty():
+		doctrine_msg = doctrine_raw
+	messages.append({"role": "assistant", "content": doctrine_msg})
 	messages.append({"role": "user", "content": LlmPromptBuilder.stage2_instruction()})
 	# Log only the appended turns — system + Stage-1 user prompt are already above in the log.
 	_log("turn %d player %d STAGE2 REQUEST (appended)" % [p_current_turn, player_id],
@@ -117,7 +121,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	_log("turn %d player %d STAGE2 RESPONSE" % [p_current_turn, player_id], [],
 		content if not content.is_empty() else "(empty / request failed)")
 	if content.is_empty():
-		return fb.call("no Stage 2 response")
+		return fb.call("no Stage 2 response — " + last_chat_error)
 
 	var stats := {}
 	var orders = _map_orders(content, state, stats)
@@ -130,9 +134,14 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	return orders
 
 
+## Last _chat failure reason (HTTP status / server error body snippet) — surfaced into the eval log
+## so an opaque "no Stage N response" fallback can actually be diagnosed.
+var last_chat_error: String = ""
+
 ## POST the chat request; return the assistant message content, or "" on any failure.
 ## A non-empty `grammar` (GBNF) hard-constrains the output and replaces the json_object response_format.
 func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig.TEMPERATURE) -> String:
+	last_chat_error = ""
 	var payload := {
 		"model": LlmConfig.MODEL,
 		"messages": messages,
@@ -148,17 +157,30 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 	var err := _http.request(LlmConfig.ENDPOINT, ["Content-Type: application/json"],
 		HTTPClient.METHOD_POST, body)
 	if err != OK:
-		return ""
+		return _chat_fail("request() error %d (endpoint unreachable? %s)" % [err, LlmConfig.ENDPOINT])
 	var res: Array = await _http.request_completed  # [result, code, headers, body]
-	if int(res[1]) != 200:
-		return ""
-	var parsed = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
+	var http_result: int = int(res[0])
+	var status: int = int(res[1])
+	var raw := (res[3] as PackedByteArray).get_string_from_utf8()
+	if status != 200:
+		# Most useful signal when the server rejects `grammar` or the payload: its error body.
+		return _chat_fail("HTTP %d (result %d)%s: %s" % [status, http_result,
+			" [grammar]" if not grammar.is_empty() else "", raw.substr(0, 400)])
+	var parsed = JSON.parse_string(raw)
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("choices"):
-		return ""
+		return _chat_fail("200 but unparseable/no choices: %s" % raw.substr(0, 400))
 	var choices = parsed["choices"]
 	if typeof(choices) != TYPE_ARRAY or choices.is_empty():
-		return ""
+		return _chat_fail("200 but empty choices: %s" % raw.substr(0, 400))
 	return str(choices[0].get("message", {}).get("content", ""))
+
+
+## Record + log a _chat failure reason and return "" (the caller's failure signal).
+func _chat_fail(reason: String) -> String:
+	last_chat_error = reason
+	push_warning("LlmAiController: chat failed — " + reason)
+	_log("CHAT FAIL", [], reason)
+	return ""
 
 
 ## Map the model's order JSON onto the engine order contract, validating every id against the
