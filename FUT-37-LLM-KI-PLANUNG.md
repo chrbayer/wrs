@@ -205,7 +205,10 @@ Klein-Angriffe auf „too-strong"-Neutrale sind dagegen meist **funktionierende 
 regenerieren nicht, S29 wurde so über mehrere Runden eingenommen; ineffizient unter Defender-Bonus, aber
 kein Totalverlust. Gegen *Gegner*-Systeme (die nachproduzieren) wäre es echte Verschwendung.) **Nachtrag:** dafür REGROWTH-Regel
 + Per-Ziel-Tag `regrows+N/turn` an Gegner-Optionen ergänzt (Neutrale ohne Tag) — datengetrieben, damit die KI
-unkoordinierte Klein-Angriffe auf nachwachsende Gegner-Systeme selbst als sinnlos erkennt.
+unkoordinierte Klein-Angriffe auf nachwachsende Gegner-Systeme selbst als sinnlos erkennt. **Nachtrag 2:**
+Rebellen-Systeme erscheinen als NEUTRAL (owner -1), wachsen aber nach (mit Decay) — `_build_state` führt
+jetzt `is_rebel` mit (live, wie production_rate); Anzeige + Optionen labeln sie **REBEL** statt NEUTRAL und
+taggen `regrows(rebel,decaying)`, sodass die KI sie nicht mehr wie statische Neutrale zermürbt.
 
 **Rebellion bleibt gravierend — Per-System-Risiko + Trend (2026-06-28):** Trotz Daten verlor die KI bei
 Dominanz ~1.8 weiter große hoch-prod Systeme an Revolten (size_factor bestraft genau die wertvollen; sie

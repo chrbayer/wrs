@@ -216,6 +216,7 @@ static func _build_state(player_id: int, tactic: int,
 				"has_batteries": mem.get("has_batteries", false),
 				"position": sys.position,
 				"production_rate": sys.production_rate,
+				"is_rebel": sys.is_rebel,
 			})
 
 	var my_fleets: Array = []
