@@ -272,3 +272,16 @@ weiß die KI, mit wie vielen Schiffen/Systemen sie einen Neutralen knacken muss.
 **Bewusst draußen:** Carrier (human-only, CR-08), Diplomatie-Aktionen (zurückgestellt).
 **Noch nicht angeboten (eigener nächster Schritt — brauchen engine-vorberechnete legale Optionen, geometrielastig):**
 Schilde aktivieren, Stationen bauen/Batterie, Patrouille/Intercept.
+
+## 11. Erster 4-LLM-Lauf — Spielqualität (seed 2, 2026-06-29)
+Vier LLM-Spieler, je eine Persona. **Ausgang spielmechanisch stimmig und Personas messbar verschieden:**
+- **Sieger: merchant** (Ökonomie+Maß) wuchs 3→27 Systeme. **warlord** (reine Aggression) starb **zuerst**
+  (~R21), **warden** (reine Defensive) **zweiter** (~R37), **opportunist** Vize (auf 1 System zerquetscht).
+- **Personas rollengespielt (kein Deko-Text):** warden als einziger mit `defend`-Posture (9×) + meisten
+  Batterien (8); merchant als einziger mit echter Ökonomie (12 upgrades) + `consolidate` (16);
+  warlord/opportunist reine Offensive (0 defend/consolidate, ~100% Fighter).
+- **Reproduziert die economy-centric-Balance (FUT-43):** Wirtschaft schlägt reine Aggression *und* reine
+  Defensive → die LLM-Entscheidungen haben echte strategische Konsequenz, nicht zufällig.
+- **Qualität:** Doktrin 100% geparst; Order-Drops Gewinner (merchant 8.4%, opportunist 7.7%) < Verlierer
+  (warlord 11.9%, warden 15.5%). Offen: nur 1 Seed (Statistik fehlt); Rebellions-Patt verhinderte sauberen
+  dom75-Sieg (merchant 27→15-18 durch Revolten); Stage-1-Reasoning überlang (138s, separat adressiert).
