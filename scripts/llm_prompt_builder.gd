@@ -44,6 +44,8 @@ static func rules_digest() -> String:
 	lines.append("- Defenders are %.1fx more effective (defender bonus). To take a system, attacking force must clearly exceed defense x%.1f." % [Combat.DEFENDER_BONUS, Combat.DEFENDER_BONUS])
 	lines.append("- Batteries fire before ship combat (%d dmg/round, half vs bombers; max %d per system); they lose effectiveness against successive attack waves the same turn." % [int(s.BATTERY_DAMAGE_PER_ROUND), s.MAX_BATTERIES])
 	lines.append("- Fighter morale decays after %d travel turns (-%d%%/turn, floor %d%%); attack over long distance is weaker. Bombers are immune." % [s.FIGHTER_MORALE_THRESHOLD, int(s.FIGHTER_MORALE_PENALTY * 100), int(s.FIGHTER_MORALE_MIN * 100)])
+	# Neutral strength range mirrors UniverseGenerator (production 1–5; garrison randi_range(rate*2, rate*5)).
+	lines.append("NEUTRAL SYSTEMS (unowned, capturable): production rate 1–5; defending garrison is roughly (rate x2) to (rate x5) fighters — a prod-5 neutral holds ~10–25 defenders, a prod-1 only ~2–5. Bigger (higher-prod) stars are MORE valuable but BETTER defended, and with the %.1fx defender bonus you need clearly more attackers than that. Each option lists the target's 'prodN' and 'estDef' (the engine's defence estimate)." % Combat.DEFENDER_BONUS)
 	lines.append("PRODUCTION & ECONOMY (each owned system picks ONE mode per turn):")
 	lines.append("- Fighters / Bombers: build ships. Bombers cost double (half rate).")
 	lines.append("- UPGRADE: permanently raise the system's production rate (max %d). Higher rate = more ships every future turn — the economic engine; pays off over time on safe interior systems." % s.MAX_PRODUCTION_RATE)
@@ -63,6 +65,7 @@ static func rules_digest() -> String:
 	lines.append("== HOW YOU PLAY ==")
 	lines.append("You set high-level strategy; the engine executes the mechanical details (routing, garrisons).")
 	lines.append("You choose only among the LEGAL options the engine offers — never invent system ids, distances or counts.")
+	lines.append("CONCENTRATING FORCE: if no single system can beat a target's defence (all 'too-strong'), attack it from SEVERAL of your systems the SAME turn — list that one target as the 'to' of multiple 'attacks' entries; their fighters combine. 'reinforce' ONLY moves fighters between two of your OWN systems — never use it to reach a neutral/enemy target.")
 	return "\n".join(lines)
 
 
@@ -238,6 +241,35 @@ static func action_options(state: Dictionary) -> String:
 			lines.append("From S%d (surplus F%d%s): %s" % [sys.system_id, surplus, bn, ", ".join(opts)])
 	if not has_targets:
 		lines.append("(no reachable enemy/neutral targets — reinforce, set production, or hold)")
+
+	# Combined-force view: for targets no single system can crack, list the in-range systems and whether
+	# their pooled surplus clears the defence threshold — i.e. how many ships/systems a gang-up needs.
+	var combine: Array[String] = []
+	for k in known:
+		var owner: int = int(k.get("owner_id", -1))
+		if owner == pid or owner in ally_ids:
+			continue
+		var est: float = AiController._estimate_strength(k)
+		var need: int = int(ceil(est * Combat.DEFENDER_BONUS))
+		var srcs: Array[String] = []
+		var total: int = 0
+		var single_suffices: bool = false
+		for sys in owned:
+			var sp: int = maxi(0, sys.fighter_count - _SEND_RESERVE)
+			if sp <= 0 or sys.position.distance_to(k.get("position", Vector2.ZERO)) > _MAX_DIST:
+				continue
+			srcs.append("S%d(F%d)" % [sys.system_id, sp])
+			total += sp
+			if float(sp) >= est * Combat.DEFENDER_BONUS:
+				single_suffices = true
+		if srcs.size() >= 2 and not single_suffices:  # only interesting when ganging up is the point
+			var verdict := "CAN-TAKE combined" if total >= need else "still short (%d<%d — wait/grow)" % [total, need]
+			combine.append("S%d (estDef%d, need ~%d): %s = F%d -> %s" % [
+				int(k.get("system_id", -1)), int(est), need, " + ".join(srcs), total, verdict])
+	if not combine.is_empty():
+		lines.append("Gang up (send ONE attack to the same target from EACH listed system; fighters combine):")
+		for c in combine:
+			lines.append("  " + c)
 	return "\n".join(lines)
 
 

@@ -195,6 +195,14 @@ bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne pri
 System/Runde. Vorher wurden nur Ziele gelistet → Modell schrieb `from==to` (sinnlos, ~71% verworfen) und
 konnte hintere Garnisonen nicht nach vorn ziehen. (Eval-Befund 2026-06-28.)
 
+**Neutralen-Stärke + Kräftebündelung (Eval-Befund 2026-06-28):** Regeln-Digest nennt jetzt die
+Neutralen-Skala (Produktion 1–5, Garnison ≈ rate×2…rate×5 → prod-5 hält ~10–25). Da bei knappen Flotten
+*jedes* Einzelsystem `too-strong` ist, missbrauchte das Modell `reinforce` zum „Sammeln" aufs neutrale
+Ziel (100% verworfen). Gegenmittel: (a) Regel **CONCENTRATING FORCE** (mehrere `attacks` aufs selbe Ziel
+bündeln; `reinforce` ist nur eigen→eigen) und (b) **Gang-up-Sektion** in den Optionen — listet pro
+zu-starkem Ziel die in-Reichweite-Systeme, ihre Summe und `CAN-TAKE combined`/`still short (X<Y)`. Damit
+weiß die KI, mit wie vielen Schiffen/Systemen sie einen Neutralen knacken muss.
+
 **Bewusst draußen:** Carrier (human-only, CR-08), Diplomatie-Aktionen (zurückgestellt).
 **Noch nicht angeboten (eigener nächster Schritt — brauchen engine-vorberechnete legale Optionen, geometrielastig):**
 Schilde aktivieren, Stationen bauen/Batterie, Patrouille/Intercept.
