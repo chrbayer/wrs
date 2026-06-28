@@ -197,6 +197,14 @@ bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne pri
 System/Runde. Vorher wurden nur Ziele gelistet → Modell schrieb `from==to` (sinnlos, ~71% verworfen) und
 konnte hintere Garnisonen nicht nach vorn ziehen. (Eval-Befund 2026-06-28.)
 
+**Weite Angriffe: Moral in CAN-TAKE (2026-06-28):** `CAN-TAKE` rechnete mit der vollen Deploy-Kraft, ignorierte
+aber den **Reise-Moral-Verlust** (Fighter ab 2 Reise-Runden schwächer, Boden 50%). Ein weiter Angriff
+lieferte real nur 60–80% → schien eroberbar, verlor aber. Fix: Optionen + Gang-up rechnen mit
+`effective_force = deploy × morale(travel_turns)`; weite Ziele zeigen `arr~F11(mor60%)`. (Die *nahen*
+Klein-Angriffe auf „too-strong"-Neutrale sind dagegen meist **funktionierende Attrition** — Neutrale
+regenerieren nicht, S29 wurde so über mehrere Runden eingenommen; ineffizient unter Defender-Bonus, aber
+kein Totalverlust. Gegen *Gegner*-Systeme (die nachproduzieren) wäre es echte Verschwendung.)
+
 **Rebellion bleibt gravierend — Per-System-Risiko + Trend (2026-06-28):** Trotz Daten verlor die KI bei
 Dominanz ~1.8 weiter große hoch-prod Systeme an Revolten (size_factor bestraft genau die wertvollen; sie
 werden zu starken Rebellen-Neutralen F20+, kaum rückeroberbar). Mathematik zeigt: **bei 1.8 verliert die

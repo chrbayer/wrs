@@ -31,6 +31,16 @@ static func travel_turns(dist: float) -> int:
 	return maxi(1, int(ceil(dist / ShipTypes.FIGHTER_SPEED)))
 
 
+## Fighter attack morale after `tt` travel turns (long trips weaken the attack). Mirrors Fleet.
+static func morale(tt: int) -> float:
+	return maxf(ShipTypes.FIGHTER_MORALE_MIN, 1.0 - maxi(0, tt - ShipTypes.FIGHTER_MORALE_THRESHOLD) * ShipTypes.FIGHTER_MORALE_PENALTY)
+
+
+## Effective fighters a system delivers to a target `dist` away (deploy force x travel morale).
+static func effective_force(sys, dist: float) -> int:
+	return int(attack_force(sys) * morale(travel_turns(dist)))
+
+
 ## Full system message: [shared rules digest + schema] then [per-player persona suffix].
 ## Ordering matters for KV-cache reuse — the big rules block is byte-identical across all LLM
 ## players/turns (cached); only the short persona tail differs per player (FUT-37 §10.2).
@@ -280,11 +290,15 @@ static func action_options(state: Dictionary) -> String:
 				continue  # never attack self or allies
 			var dist: float = sys.position.distance_to(k.get("position", Vector2.ZERO))
 			var est: float = AiController._estimate_strength(k)
-			var can_take: bool = float(force) >= est * Combat.DEFENDER_BONUS
+			var tt: int = travel_turns(dist)
+			var mor: float = morale(tt)
+			var eff: int = int(force * mor)  # fighters that actually fight after travel-morale loss
+			var can_take: bool = float(eff) >= est * Combat.DEFENDER_BONUS
+			var mortag := "" if mor >= 0.999 else " arr~F%d(mor%d%%)" % [eff, int(mor * 100)]
 			var ctag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
-			opts.append("S%d[%s d%d t%d prod%d estDef%d %s%s]" % [
-				int(k.get("system_id", -1)), _owner_label(owner, pid), int(dist),
-				travel_turns(dist), int(k.get("production_rate", 0)), int(est),
+			opts.append("S%d[%s d%d t%d%s prod%d estDef%d %s%s]" % [
+				int(k.get("system_id", -1)), _owner_label(owner, pid), int(dist), tt, mortag,
+				int(k.get("production_rate", 0)), int(est),
 				("CAN-TAKE" if can_take else "too-strong"), ctag])
 		if not opts.is_empty():
 			has_targets = true
@@ -307,11 +321,11 @@ static func action_options(state: Dictionary) -> String:
 		var total_all: int = 0
 		var single_suffices: bool = false
 		for sys in owned:
-			var sp: int = attack_force(sys)  # actual deployed fighters, same basis as 'need'
 			var d: float = sys.position.distance_to(k.get("position", Vector2.ZERO))
-			if sp <= 0 or d > _MAX_DIST:
+			if attack_force(sys) <= 0 or d > _MAX_DIST:
 				continue
 			var tt: int = travel_turns(d)
+			var sp: int = effective_force(sys, d)  # morale-adjusted force that actually arrives
 			srcs.append("S%d(F%d,t%d)" % [sys.system_id, sp, tt])
 			by_turn[tt] = int(by_turn.get(tt, 0)) + sp
 			total_all += sp
