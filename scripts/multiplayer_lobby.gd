@@ -155,11 +155,14 @@ func _ready() -> void:
 	var mp_opts := get_node_or_null("Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions")
 	if mp_opts:
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)  # match the other MPGameOptions rows
 		var lbl := Label.new()
 		lbl.text = "Seed:"
-		lbl.custom_minimum_size = Vector2(110, 0)
+		lbl.add_theme_font_size_override("font_size", 20)
+		lbl.custom_minimum_size = Vector2(150, 0)  # same label column width as the other rows
 		row.add_child(lbl)
 		_mp_seed_input = LineEdit.new()
+		_mp_seed_input.add_theme_font_size_override("font_size", 20)
 		_mp_seed_input.placeholder_text = "(random)"
 		_mp_seed_input.custom_minimum_size = Vector2(160, 0)
 		_mp_seed_input.tooltip_text = "Optional: enter a number to reproduce a specific map/game. Empty = random."

@@ -701,11 +701,14 @@ func _ensure_seed_ui() -> void:
 		if opts:
 			var row := HBoxContainer.new()
 			row.name = "SeedRow"
+			row.add_theme_constant_override("separation", 8)  # match the other GameOptions rows
 			var lbl := Label.new()
 			lbl.text = "Seed:"
-			lbl.custom_minimum_size = Vector2(110, 0)
+			lbl.add_theme_font_size_override("font_size", 20)
+			lbl.custom_minimum_size = Vector2(150, 0)  # same label column width as the other rows
 			row.add_child(lbl)
 			_seed_input = LineEdit.new()
+			_seed_input.add_theme_font_size_override("font_size", 20)
 			_seed_input.placeholder_text = "(random)"
 			_seed_input.custom_minimum_size = Vector2(160, 0)
 			_seed_input.tooltip_text = "Optional: enter a number to reproduce a specific map/game. Empty = random."
