@@ -82,6 +82,27 @@ def analyse(recs):
         print(f"  Per turn (sum):   mean {mean([a + b for a, b in zip(s1, s2)]) if s1 and s2 else 0:.0f}")
         print()
 
+    # Transport / size — to correlate connection drops with prompt growth.
+    pc = [r["prompt_chars"] for r in recs if "prompt_chars" in r]
+    if pc:
+        print(f"Prompt size (chars): mean {mean(pc):.0f}  max {max(pc)}  (grows with the empire)")
+    calls = [c for r in recs for c in (r.get("calls") or [])]
+    if calls:
+        status = Counter(c.get("status") for c in calls)
+        print(f"HTTP calls: {len(calls)}  status counts: " + ", ".join(f"{k}:{v}" for k, v in sorted(status.items(), key=lambda x: str(x[0]))))
+        bad = [c for c in calls if c.get("status") != 200]
+        if bad:
+            req = [c.get("req_bytes", 0) for c in bad]
+            ok_req = [c.get("req_bytes", 0) for c in calls if c.get("status") == 200] or [0]
+            note = " -> bigger requests fail more" if mean(req) > mean(ok_req) * 1.1 else ""
+            print(f"  non-200 calls: {len(bad)} (req bytes: failing mean {mean(req):.0f} vs OK {mean(ok_req):.0f}){note}")
+            for st, c in Counter((c.get("stage"), c.get("status")) for c in bad).most_common():
+                print(f"    {st[0]} status {st[1]}: {c}")
+        rb = [c.get("resp_bytes", 0) for c in calls if c.get("status") == 200]
+        if rb:
+            print(f"  response bytes (200): mean {mean(rb):.0f}  max {max(rb)}")
+    print()
+
     # Doctrine distribution (Stage 1 quality / variety).
     parsed = [r for r in ok if r.get("doctrine_parsed")]
     print(f"Doctrine parsed: {len(parsed)}/{len(ok)} of non-fallback turns ({pct(len(parsed), len(ok))})")

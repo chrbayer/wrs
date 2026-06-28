@@ -21,6 +21,8 @@ var _busy: bool = false  # guards the single HTTPRequest against overlapping cal
 # Grammar-instance reachability, probed once per session and shared across players: 0=unprobed,
 # 1=reachable (route orders there with GBNF), -1=unreachable/failed (orders on the primary instance).
 static var _grammar_probe: int = 0
+var _stage_label: String = ""   # tag for the current _chat call (stage1/stage2), used in telemetry
+var _turn_calls: Array = []     # per-call telemetry for the current turn (ts/bytes/status/ms)
 
 
 func _ready() -> void:
@@ -72,12 +74,14 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	state["prev_dominance"] = float(p_ai_state.get("llm_prev_dominance", -1.0))
 
 	# One structured record per turn (latency / doctrine / order stats / fallback) for analysis.
+	_turn_calls = []
 	var rec := {"turn": p_current_turn, "player": player_id, "persona": persona_key,
 		"grammar": false, "fallback": false}
 	var fb := func(reason: String) -> Dictionary:
 		push_warning("LlmAiController: %s — heuristic fallback this turn." % reason)
 		rec["fallback"] = true
 		rec["fallback_reason"] = reason
+		rec["calls"] = _turn_calls
 		_log_eval(rec)
 		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
 			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
@@ -94,6 +98,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# connection drops; recording it lets us correlate failures with prompt length in the eval log.
 	rec["prompt_chars"] = str(messages[0]["content"]).length() + stage1_user.length()
 	_log("turn %d player %d [%s] STAGE1" % [p_current_turn, player_id, persona_key], messages, "")
+	_stage_label = "stage1"
 	var t0 := Time.get_ticks_msec()
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
 	if doctrine_raw.is_empty():
@@ -124,6 +129,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		[messages[messages.size() - 2], messages[messages.size() - 1]], "")
 	# Route the orders step: grammar-constrained on the reasoning-free instance IF it is reachable, else
 	# unconstrained on the primary (reasoning) instance. Grammar is never tried on the reasoning model.
+	_stage_label = "stage2"
 	t0 = Time.get_ticks_msec()
 	var content: String
 	if await _orders_use_grammar():
@@ -150,6 +156,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	if orders == null:
 		return fb.call("unparseable orders — " + last_chat_error)
 	rec["orders"] = stats  # proposed / accepted / dropped per category (illegal-order signal)
+	rec["calls"] = _turn_calls  # per-call telemetry (ts / req+resp bytes / status / ms)
 	if not doctrine.is_empty():
 		orders["ai_state"]["llm_doctrine"] = doctrine  # carry for next-turn continuity
 	orders["ai_state"]["llm_prev_dominance"] = float(state.get("own_dominance", -1.0))  # for trend next turn
@@ -179,6 +186,12 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 	else:
 		payload["grammar"] = grammar
 	var body := JSON.stringify(payload)
+	# Per-call telemetry: wall-clock timestamp, request bytes, response bytes, status, latency — appended
+	# to the turn's eval record so connection drops can be correlated with size/timing.
+	var call := {"ts": Time.get_datetime_string_from_system(), "stage": _stage_label,
+		"req_bytes": body.to_utf8_buffer().size(), "resp_bytes": 0, "status": -1, "ms": 0}
+	_turn_calls.append(call)
+	var t_start := Time.get_ticks_msec()
 	var err := _http.request(endpoint, ["Content-Type: application/json"],
 		HTTPClient.METHOD_POST, body)
 	if err != OK:
@@ -187,6 +200,9 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 	var http_result: int = int(res[0])
 	var status: int = int(res[1])
 	var raw := (res[3] as PackedByteArray).get_string_from_utf8()
+	call["ms"] = Time.get_ticks_msec() - t_start
+	call["status"] = status
+	call["resp_bytes"] = (res[3] as PackedByteArray).size()
 	if status != 200:
 		# Most useful signal when the server rejects `grammar` or the payload: its error body.
 		return _chat_fail("HTTP %d (result %d)%s: %s" % [status, http_result,
