@@ -16,10 +16,17 @@ const REQUEST_TIMEOUT_SEC: float = 600.0 # per call (10 min); generous for a slo
 # Stage 2 GBNF grammar — hard-constrains the orders JSON (no reasoning text, all keys present).
 # Stage 1 (doctrine) is left free so the model can reason. If the server build rejects `grammar`,
 # the controller transparently retries the call unconstrained, so this never silently kills a turn.
-# DISABLED: the current llama.cpp endpoint rejected `grammar` on every turn (8/8 grammar_retry in the
-# eval log), so it only added a wasted request + doubled Stage-2 latency. The unconstrained Stage 2
-# already returns clean JSON (parsed via _extract_json). Re-enable once the server supports GBNF.
+# DISABLED: the reasoning model's chat template forces a <think> block, which conflicts with a
+# JSON-only GBNF on the SAME instance (8/8 grammar_retry in the eval log). The unconstrained Stage 2
+# returns clean JSON (parsed via _extract_json); GBNF here only wasted a request + doubled latency.
 const USE_GRAMMAR_STAGE2: bool = false
+
+# Optional SECOND inference instance WITHOUT reasoning, used purely to coerce Stage-2 output into valid
+# GBNF-constrained JSON when the reasoning model's own text can't be parsed (its forced <think> block
+# is why GBNF can't run on the primary instance). Empty = disabled → fall back to _extract_json then
+# heuristic. Point it at a no-reasoning endpoint/model, e.g. a /no_think llama.cpp slot on another port.
+const STRUCTURE_ENDPOINT: String = ""  # e.g. "http://127.0.0.1:8002/v1/chat/completions"
+const STRUCTURE_MODEL: String = "qwen-moe"
 
 # Logging — full prompts + raw responses are appended here for iterating on prompt/parsing.
 const LOG_PROMPTS: bool = true

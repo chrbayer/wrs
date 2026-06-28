@@ -123,10 +123,20 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	if content.is_empty():
 		return fb.call("no Stage 2 response — " + last_chat_error)
 
+	# If the reasoning model's output isn't parseable JSON, repair it via the no-reasoning structuring
+	# instance (GBNF-constrained) before giving up. No-op (fast path) when the output already parses.
+	if _extract_json(content).is_empty() and not LlmConfig.STRUCTURE_ENDPOINT.is_empty():
+		var structured := await _structure(content)
+		rec["structured"] = true
+		_log("turn %d player %d STAGE2 STRUCTURED" % [p_current_turn, player_id], [],
+			structured if not structured.is_empty() else "(empty / structuring failed: " + last_chat_error + ")")
+		if not structured.is_empty():
+			content = structured
+
 	var stats := {}
 	var orders = _map_orders(content, state, stats)
 	if orders == null:
-		return fb.call("unparseable orders")
+		return fb.call("unparseable orders — " + last_chat_error)
 	rec["orders"] = stats  # proposed / accepted / dropped per category (illegal-order signal)
 	if not doctrine.is_empty():
 		orders["ai_state"]["llm_doctrine"] = doctrine  # carry for next-turn continuity
@@ -140,10 +150,12 @@ var last_chat_error: String = ""
 
 ## POST the chat request; return the assistant message content, or "" on any failure.
 ## A non-empty `grammar` (GBNF) hard-constrains the output and replaces the json_object response_format.
-func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig.TEMPERATURE) -> String:
+## endpoint/model default to the primary (reasoning) instance; the structuring pass overrides them.
+func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig.TEMPERATURE,
+		endpoint: String = LlmConfig.ENDPOINT, model: String = LlmConfig.MODEL) -> String:
 	last_chat_error = ""
 	var payload := {
-		"model": LlmConfig.MODEL,
+		"model": model,
 		"messages": messages,
 		"temperature": temperature,
 		"max_tokens": LlmConfig.MAX_TOKENS,
@@ -154,10 +166,10 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 	else:
 		payload["grammar"] = grammar
 	var body := JSON.stringify(payload)
-	var err := _http.request(LlmConfig.ENDPOINT, ["Content-Type: application/json"],
+	var err := _http.request(endpoint, ["Content-Type: application/json"],
 		HTTPClient.METHOD_POST, body)
 	if err != OK:
-		return _chat_fail("request() error %d (endpoint unreachable? %s)" % [err, LlmConfig.ENDPOINT])
+		return _chat_fail("request() error %d (endpoint unreachable? %s)" % [err, endpoint])
 	var res: Array = await _http.request_completed  # [result, code, headers, body]
 	var http_result: int = int(res[0])
 	var status: int = int(res[1])
@@ -181,6 +193,17 @@ func _chat_fail(reason: String) -> String:
 	push_warning("LlmAiController: chat failed — " + reason)
 	_log("CHAT FAIL", [], reason)
 	return ""
+
+
+## Structuring pass — hand the reasoning model's (unparseable) Stage-2 text to the no-reasoning
+## instance and force it through the GBNF orders grammar. Returns clean JSON, or "" if unavailable.
+func _structure(reasoning_output: String) -> String:
+	var messages := [
+		{"role": "system", "content": LlmPromptBuilder.structure_system()},
+		{"role": "user", "content": reasoning_output},
+	]
+	return await _chat(messages, LlmPromptBuilder.stage2_grammar(), 0.0,
+		LlmConfig.STRUCTURE_ENDPOINT, LlmConfig.STRUCTURE_MODEL)
 
 
 ## Map the model's order JSON onto the engine order contract, validating every id against the

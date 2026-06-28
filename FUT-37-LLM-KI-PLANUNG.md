@@ -150,8 +150,15 @@ Optionen. Stage 1 verengt vorab den Optionsraum → Stage-2-Liste bleibt fokussi
   jede Runde okay.
 
 ### 10.5 Robustheit
-Stage-2-Output → GBNF-Grammar → `game_session._validate_order()` → bei Timeout/Parse-Fehler/Ungültig:
+Stage-2-Output → `_extract_json` → `_map_orders`/`_validate_order()` → bei Timeout/Parse-Fehler/Ungültig:
 **heuristische `AiController` übernimmt diesen Zug**. Nie illegale Orders anwenden.
+
+**GBNF + Reasoning-Konflikt (Befund 2026-06-28):** Das Reasoning-Modell erzwingt per Chat-Template einen
+`<think>`-Block → eine JSON-only-GBNF auf *derselben* Instanz scheitert (8/8). Lösung: **optionaler
+Structuring-Pass** auf einer **zweiten, reasoning-freien Instanz** (`STRUCTURE_ENDPOINT`/`STRUCTURE_MODEL`,
+z.B. `/no_think`-Slot auf Port 8002). Nur wenn der Reasoning-Output *nicht* parsebar ist, wird sein
+Rohtext dorthin geschickt und per GBNF in valides Orders-JSON gezwungen (`_structure`). Leer = aus →
+`_extract_json` + Heuristik-Fallback. Kostet die Zweitanfrage nur im Fehlerfall (Fast-Path bleibt 1 Call).
 
 ### 10.6 Bausteine (Umsetzungsreihenfolge) — Stand 2026-06-28: **alle umgesetzt (SP)**
 1. **`LlmPromptBuilder`** (State→Prompt): Regeln-Digest (konstant) · FoW-Weltzustand-Digest · engine-
