@@ -95,6 +95,7 @@ static func rules_digest() -> String:
 	lines.append("== HOW YOU PLAY ==")
 	lines.append("You set high-level strategy; the engine executes the mechanical details (routing, garrisons).")
 	lines.append("You choose only among the LEGAL options the engine offers — never invent system ids, distances or counts.")
+	lines.append("BE DECISIVE: every option below is ALREADY scored for you (distance, travel turns, estDef, CAN-TAKE, revolt risk, regrowth). Do NOT recompute or re-derive these numbers — trust them and pick. Keep your reasoning to a few short sentences; a turn is a quick decision, not a deep analysis.")
 	lines.append("COMBINING FORCE: multiple 'attacks' entries listing the SAME target send a fleet from each source; fleets that arrive the SAME turn fight as one combined force, fleets arriving on different turns hit as separate (weaker) waves. 'reinforce' only moves fighters between two of your OWN systems (never reaches a neutral/enemy).")
 	return "\n".join(lines)
 
@@ -120,7 +121,8 @@ Use only ids from the provided options; never target an ALLY. "bombers"/"raid" d
 static func stage1_instruction() -> String:
 	return ("\n\n== STAGE 1 — DIRECTION ==\n"
 		+ "Set your strategy for THIS turn. Weigh your persona, rebellion risk, threatened systems, "
-		+ "contested bounties and the strongest rival. Think briefly, then output ONLY the Stage 1 "
+		+ "contested bounties and the strongest rival. Reason in AT MOST 3-4 short sentences — the metrics "
+		+ "above are already computed, so just decide, don't re-derive them — then output ONLY the Stage 1 "
 		+ "doctrine JSON (posture / primary_target_owner / production_stance / reason).")
 
 
