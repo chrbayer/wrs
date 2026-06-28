@@ -22,6 +22,12 @@ const USE_GRAMMAR_STAGE2: bool = true
 const LOG_PROMPTS: bool = true
 const LOG_PATH: String = "user://llm_log.txt"  # absolute path printed to console on first write
 
+# Structured eval log — ONE JSON object per LLM turn (JSONL), for programmatic analysis: latency,
+# parsed doctrine, accepted/dropped order counts per category, and fallback reason. Pair with a small
+# Python pass (cf. analyze_sim.py) to measure decision quality / illegal-order rate over a game.
+const EVAL_LOG: bool = true
+const EVAL_LOG_PATH: String = "user://llm_eval.jsonl"
+
 ## Personas — a short natural-language temperament appended AFTER the shared rules digest (so the big
 ## rules prefix stays KV-cached across all LLM players; only this short suffix differs per player).
 ## They flavour the Stage-1 doctrine → characterful, varied play (the point of the LLM player).

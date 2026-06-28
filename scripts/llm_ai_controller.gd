@@ -41,6 +41,18 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
 	state["prev_doctrine"] = p_ai_state.get("llm_doctrine", {})
 
+	# One structured record per turn (latency / doctrine / order stats / fallback) for analysis.
+	var rec := {"turn": p_current_turn, "player": player_id, "persona": persona_key,
+		"grammar_retry": false, "fallback": false}
+	var fb := func(reason: String) -> Dictionary:
+		push_warning("LlmAiController: %s — heuristic fallback this turn." % reason)
+		rec["fallback"] = true
+		rec["fallback_reason"] = reason
+		_log_eval(rec)
+		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
+			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
+			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+
 	# ── Stage 1: direction. World + options are the cacheable per-turn prefix shared with Stage 2.
 	var stage1_user: String = (LlmPromptBuilder.world_state(state) + "\n\n"
 		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.stage1_instruction())
@@ -49,40 +61,43 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 		{"role": "user", "content": stage1_user},
 	]
 	_log("turn %d player %d [%s] STAGE1" % [p_current_turn, player_id, persona_key], messages, "")
+	var t0 := Time.get_ticks_msec()
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
+	rec["stage1_ms"] = Time.get_ticks_msec() - t0
+	rec["stage1_len"] = doctrine_raw.length()
 	_log("turn %d player %d STAGE1 RESPONSE" % [p_current_turn, player_id], [],
 		doctrine_raw if not doctrine_raw.is_empty() else "(empty / request failed)")
 	if doctrine_raw.is_empty():
-		push_warning("LlmAiController: no Stage 1 response — heuristic fallback this turn.")
-		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
-			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
-			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+		return fb.call("no Stage 1 response")
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
+	rec["doctrine"] = doctrine
+	rec["doctrine_parsed"] = not doctrine.is_empty()
 
 	# ── Stage 2: orders. Append the doctrine the model just committed to, then ask for orders.
 	messages.append({"role": "assistant", "content": doctrine_raw})
 	messages.append({"role": "user", "content": LlmPromptBuilder.stage2_instruction()})
 	var grammar: String = LlmPromptBuilder.stage2_grammar() if LlmConfig.USE_GRAMMAR_STAGE2 else ""
+	t0 = Time.get_ticks_msec()
 	var content: String = await _chat(messages, grammar, LlmConfig.TEMPERATURE_ORDERS)
 	if content.is_empty() and not grammar.is_empty():
 		# Server build may reject `grammar` — retry unconstrained before giving up on the turn.
+		rec["grammar_retry"] = true
 		content = await _chat(messages, "", LlmConfig.TEMPERATURE_ORDERS)
+	rec["stage2_ms"] = Time.get_ticks_msec() - t0
+	rec["stage2_len"] = content.length()
 	_log("turn %d player %d STAGE2 RESPONSE" % [p_current_turn, player_id], [],
 		content if not content.is_empty() else "(empty / request failed)")
 	if content.is_empty():
-		push_warning("LlmAiController: no Stage 2 response — heuristic fallback this turn.")
-		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
-			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
-			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+		return fb.call("no Stage 2 response")
 
-	var orders = _map_orders(content, state)
+	var stats := {}
+	var orders = _map_orders(content, state, stats)
 	if orders == null:
-		push_warning("LlmAiController: unparseable orders — heuristic fallback this turn.")
-		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
-			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
-			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+		return fb.call("unparseable orders")
+	rec["orders"] = stats  # proposed / accepted / dropped per category (illegal-order signal)
 	if not doctrine.is_empty():
 		orders["ai_state"]["llm_doctrine"] = doctrine  # carry for next-turn continuity
+	_log_eval(rec)
 	return orders
 
 
@@ -119,13 +134,15 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 
 ## Map the model's order JSON onto the engine order contract, validating every id against the
 ## FoW state. The engine (_build_fleet_order) decides amounts. Returns null if the JSON is unusable.
-func _map_orders(content: String, state: Dictionary):
+## `stats` (out) is filled with proposed/accepted counts per category — the illegal-order signal.
+func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 	var json_str := _extract_json(content)
 	if json_str.is_empty():
 		return null
 	var data = JSON.parse_string(json_str)
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
+	var acc := {"attacks": 0, "expansions": 0, "reinforce": 0, "production": 0}
 
 	# Index owned systems by id; collect legal ATTACKABLE targets (known, not self, not ally).
 	var owned_by_id: Dictionary = {}
@@ -157,6 +174,7 @@ func _map_orders(content: String, state: Dictionary):
 				order["raid"] = true
 			fleet_orders.append(order)
 			seen_sources[from_id] = true
+			acc["attacks"] += 1
 
 	# Expansions: fighters only, into reachable neutral/enemy targets.
 	for mv in data.get("expansions", []):
@@ -170,6 +188,7 @@ func _map_orders(content: String, state: Dictionary):
 		if not order.is_empty():
 			fleet_orders.append(order)
 			seen_sources[from_id] = true
+			acc["expansions"] += 1
 
 	# Reinforce: move fighters between your OWN systems (lower garrison, no bombers).
 	for mv in data.get("reinforce", []):
@@ -185,6 +204,7 @@ func _map_orders(content: String, state: Dictionary):
 		if not order.is_empty():
 			fleet_orders.append(order)
 			seen_sources[from_id] = true
+			acc["reinforce"] += 1
 
 	var production_changes: Array = []
 	for pc in data.get("production", []):
@@ -196,6 +216,23 @@ func _map_orders(content: String, state: Dictionary):
 		var mode = _mode_from_string(str(pc.get("mode", "")))
 		if mode >= 0:
 			production_changes.append({"system_id": sid, "mode": mode})
+			acc["production"] += 1
+
+	# Proposed (raw arrays) vs accepted — the gap is the model's illegal/redundant-order rate.
+	var prop := {
+		"attacks": (data.get("attacks", []) as Array).size(),
+		"expansions": (data.get("expansions", []) as Array).size(),
+		"reinforce": (data.get("reinforce", []) as Array).size(),
+		"production": (data.get("production", []) as Array).size(),
+	}
+	stats["proposed"] = prop
+	stats["accepted"] = acc
+	stats["dropped"] = {
+		"attacks": prop["attacks"] - acc["attacks"],
+		"expansions": prop["expansions"] - acc["expansions"],
+		"reinforce": prop["reinforce"] - acc["reinforce"],
+		"production": prop["production"] - acc["production"],
+	}
 
 	# Persist for next-turn FoW delta + carry persona; doctrine persistence comes with stage 1.
 	var ai_state: Dictionary = state.get("new_ai_state", {})
@@ -232,6 +269,18 @@ func _log(header: String, messages: Array, response: String) -> void:
 		_log_path_announced = true
 		print("[LLM] logging prompts/responses to: ", ProjectSettings.globalize_path(LlmConfig.LOG_PATH))
 	print("[LLM] ", header, response.substr(0, 80) if not response.is_empty() else "")
+
+
+## Append one JSON object (the per-turn eval record) as a line to the JSONL eval log.
+func _log_eval(rec: Dictionary) -> void:
+	if not LlmConfig.EVAL_LOG:
+		return
+	rec["ts"] = Time.get_datetime_string_from_system()
+	var f := FileAccess.open(LlmConfig.EVAL_LOG_PATH, FileAccess.READ_WRITE if FileAccess.file_exists(LlmConfig.EVAL_LOG_PATH) else FileAccess.WRITE)
+	if f:
+		f.seek_end()
+		f.store_line(JSON.stringify(rec))
+		f.close()
 
 
 ## Extract the first balanced {...} JSON object from a model response that may also contain
