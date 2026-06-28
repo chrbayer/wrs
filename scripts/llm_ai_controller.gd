@@ -276,7 +276,8 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 		if not owned_by_id.has(from_id) or seen_sources.has(from_id) or not attackable.has(to_id):
 			continue
 		var bf: float = 1.0 if bool(mv.get("bombers", false)) else 0.0
-		var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id, 0.75, bf, 4)
+		var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id,
+			LlmPromptBuilder.ATTACK_FRACTION, bf, LlmPromptBuilder.ATTACK_GARRISON)
 		if not order.is_empty():
 			if bool(mv.get("raid", false)):
 				order["raid"] = true
@@ -292,7 +293,8 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 		var to_id: int = int(mv.get("to", -1))
 		if not owned_by_id.has(from_id) or seen_sources.has(from_id) or not attackable.has(to_id):
 			continue
-		var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id, 0.75, 0.0, 4)
+		var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id,
+			LlmPromptBuilder.ATTACK_FRACTION, 0.0, LlmPromptBuilder.ATTACK_GARRISON)
 		if not order.is_empty():
 			fleet_orders.append(order)
 			seen_sources[from_id] = true

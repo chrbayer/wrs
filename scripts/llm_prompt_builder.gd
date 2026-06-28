@@ -14,7 +14,16 @@ extends RefCounted
 ## Geometry/strength are pre-computed here so the model only SELECTS, never invents numbers (§10.3).
 
 const _MAX_DIST: float = 250.0  # UniverseGenerator.MAX_SYSTEM_DISTANCE (in-range threshold)
-const _SEND_RESERVE: int = 2    # fighters kept when reporting "surplus available to send"
+const _SEND_RESERVE: int = 2    # fighters kept when reporting reinforce surplus
+# Attack force the engine ACTUALLY deploys, matching _build_fleet_order(..., ATTACK_FRACTION, .., ATTACK_GARRISON):
+# it keeps ATTACK_GARRISON back and sends ATTACK_FRACTION of the rest. The options must show THIS (not the
+# raw garrison) or the model attacks "CAN-TAKE" targets with ~40% too few ships (eval-befund 2026-06-28).
+const ATTACK_GARRISON: int = 4
+const ATTACK_FRACTION: float = 0.75
+
+## Fighters a system will actually send on an attack/expansion (mirrors _build_fleet_order's maths).
+static func attack_force(sys) -> int:
+	return int(maxi(0, sys.fighter_count - ATTACK_GARRISON) * ATTACK_FRACTION)
 
 
 ## Full system message: [shared rules digest + schema] then [per-player persona suffix].
@@ -217,10 +226,11 @@ static func action_options(state: Dictionary) -> String:
 		lines.append("  needed at (frontier/threatened): %s" % ", ".join(rein_dest))
 		lines.append("  spare interior fighters to send: %s" % (", ".join(rein_src) if not rein_src.is_empty() else "(none — every system is on the frontier)"))
 
+	lines.append("(F values below are the actual fighters a system DEPLOYS on an attack — already net of the garrison it keeps.)")
 	var has_targets := false
 	for sys in owned:
-		var surplus: int = maxi(0, sys.fighter_count - _SEND_RESERVE)
-		if surplus <= 0:
+		var force: int = attack_force(sys)  # what this system actually sends on an attack
+		if force <= 0:
 			continue
 		var opts: Array[String] = []
 		for k in known:
@@ -229,7 +239,7 @@ static func action_options(state: Dictionary) -> String:
 				continue  # never attack self or allies
 			var dist: float = sys.position.distance_to(k.get("position", Vector2.ZERO))
 			var est: float = AiController._estimate_strength(k)
-			var can_take: bool = float(surplus) >= est * Combat.DEFENDER_BONUS
+			var can_take: bool = float(force) >= est * Combat.DEFENDER_BONUS
 			var ctag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
 			opts.append("S%d[%s d%d %s prod%d estDef%d %s%s]" % [
 				int(k.get("system_id", -1)), _owner_label(owner, pid), int(dist),
@@ -238,7 +248,7 @@ static func action_options(state: Dictionary) -> String:
 		if not opts.is_empty():
 			has_targets = true
 			var bn := " +%dB" % sys.bomber_count if sys.bomber_count > 0 else ""
-			lines.append("From S%d (surplus F%d%s): %s" % [sys.system_id, surplus, bn, ", ".join(opts)])
+			lines.append("From S%d (deploys F%d%s): %s" % [sys.system_id, force, bn, ", ".join(opts)])
 	if not has_targets:
 		lines.append("(no reachable enemy/neutral targets — reinforce, set production, or hold)")
 
@@ -255,7 +265,7 @@ static func action_options(state: Dictionary) -> String:
 		var total: int = 0
 		var single_suffices: bool = false
 		for sys in owned:
-			var sp: int = maxi(0, sys.fighter_count - _SEND_RESERVE)
+			var sp: int = attack_force(sys)  # actual deployed fighters, same basis as 'need'
 			if sp <= 0 or sys.position.distance_to(k.get("position", Vector2.ZERO)) > _MAX_DIST:
 				continue
 			srcs.append("S%d(F%d)" % [sys.system_id, sp])

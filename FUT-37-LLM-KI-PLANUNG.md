@@ -197,6 +197,13 @@ bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne pri
 System/Runde. Vorher wurden nur Ziele gelistet → Modell schrieb `from==to` (sinnlos, ~71% verworfen) und
 konnte hintere Garnisonen nicht nach vorn ziehen. (Eval-Befund 2026-06-28.)
 
+**Ehrliche Angriffskraft (Eval-Befund 2026-06-28):** Optionen zeigten `surplus = Fighter − 2` und
+`CAN-TAKE` darauf — die Engine (`_build_fleet_order`) hält aber `ATTACK_GARRISON=4` zurück und sendet nur
+`ATTACK_FRACTION=0.75` davon. Folge: KI griff „CAN-TAKE"-Ziele mit ~40% zu wenig Schiffen an (72% der
+Angriffe einzeln „too-strong"). Fix: Optionen + Gang-up + `CAN-TAKE` rechnen jetzt mit `attack_force(sys)`
+= genau der real entsandten Menge (`deploys F…`); `_map_orders` nutzt dieselben Konstanten. Damit deckt
+sich Anzeige = Realität.
+
 **Neutralen-Stärke + Kräftebündelung (Eval-Befund 2026-06-28):** Regeln-Digest nennt jetzt die
 Neutralen-Skala (Produktion 1–5, Garnison ≈ rate×2…rate×5 → prod-5 hält ~10–25). Da bei knappen Flotten
 *jedes* Einzelsystem `too-strong` ist, missbrauchte das Modell `reinforce` zum „Sammeln" aufs neutrale
