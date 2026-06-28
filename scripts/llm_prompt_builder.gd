@@ -73,7 +73,7 @@ Stage 1 (direction): {"posture": "expand"|"attack"|"consolidate"|"defend", "prim
 Stage 2 (orders): {
   "attacks":    [{"from": <your_sys>, "to": <enemy/neutral_sys>, "bombers": <bool, send bombers too>, "raid": <bool, hit-and-run: damage then return, never occupies>}],
   "expansions": [{"from": <your_sys>, "to": <neutral_sys>}],
-  "reinforce":  [{"from": <your_sys>, "to": <your_sys>}],
+  "reinforce":  [{"from": <your interior sys>, "to": <a DIFFERENT own frontier sys>}],
   "production": [{"system": <your_sys>, "mode": "fighters"|"bombers"|"upgrade"|"battery"}]
 }
 Use only ids from the provided options; never target an ALLY. "bombers"/"raid" default false. Omit empty arrays."""
@@ -172,9 +172,9 @@ static func world_state(state: Dictionary) -> String:
 			var ko: int = int(k.get("owner_id", -1))
 			var label := ("ALLY-p%d" % ko) if ko in ally_ids else _owner_label(ko, pid)
 			var ktag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
-			lines.append("  S%d: %s F%s%s%s" % [
+			lines.append("  S%d: %s F%s%s%s%s" % [
 				int(k.get("system_id", -1)), label,
-				str(k.get("fighter_count", "?")), _bat_label(k), ktag])
+				str(k.get("fighter_count", "?")), _prod_label(k), _bat_label(k), ktag])
 
 	var fleets: Array = state.get("my_fleets", [])
 	if not fleets.is_empty():
@@ -196,14 +196,23 @@ static func action_options(state: Dictionary) -> String:
 	var threatened: Dictionary = state.get("recently_attacked", {})
 	var lines: Array[String] = []
 	lines.append("== LEGAL OPTIONS (choose only from these) ==")
+	lines.append("Tip: prefer high-prod targets (prodN = production rate; bigger = more ships every future turn).")
 
-	# Reinforce destinations: your own frontier/threatened systems (send surplus from interior).
-	var reinforce: Array[String] = []
+	# Reinforce: pull spare fighters from SAFE interior systems up to the frontier where they fight.
+	# Expose both ends explicitly — without listed sources the model can't mass interior garrisons.
+	var rein_dest: Array[String] = []  # frontier/threatened — where fighters are needed
+	var rein_src: Array[String] = []   # interior systems holding spare fighters
 	for sys in owned:
 		if threatened.has(sys.system_id) or AiController._is_frontier(sys, state):
-			reinforce.append("S%d" % sys.system_id)
-	if not reinforce.is_empty():
-		lines.append("Reinforce destinations (your frontier/threatened systems): %s" % ", ".join(reinforce))
+			rein_dest.append("S%d" % sys.system_id)
+		else:
+			var spare: int = maxi(0, sys.fighter_count - _SEND_RESERVE)
+			if spare > 0:
+				rein_src.append("S%d(F%d)" % [sys.system_id, spare])
+	if not rein_dest.is_empty():
+		lines.append("Reinforce — move spare fighters from a SAFE interior system to a DIFFERENT frontier/threatened one (from != to; one fleet per system/turn). Don't strand fighters in the rear.")
+		lines.append("  needed at (frontier/threatened): %s" % ", ".join(rein_dest))
+		lines.append("  spare interior fighters to send: %s" % (", ".join(rein_src) if not rein_src.is_empty() else "(none — every system is on the frontier)"))
 
 	var has_targets := false
 	for sys in owned:
@@ -219,9 +228,9 @@ static func action_options(state: Dictionary) -> String:
 			var est: float = AiController._estimate_strength(k)
 			var can_take: bool = float(surplus) >= est * Combat.DEFENDER_BONUS
 			var ctag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
-			opts.append("S%d[%s d%d %s estDef%d %s%s]" % [
+			opts.append("S%d[%s d%d %s prod%d estDef%d %s%s]" % [
 				int(k.get("system_id", -1)), _owner_label(owner, pid), int(dist),
-				("inRange" if dist <= _MAX_DIST else "far"), int(est),
+				("inRange" if dist <= _MAX_DIST else "far"), int(k.get("production_rate", 0)), int(est),
 				("CAN-TAKE" if can_take else "too-strong"), ctag])
 		if not opts.is_empty():
 			has_targets = true
@@ -241,6 +250,11 @@ static func _owner_label(owner_id: int, pid: int) -> String:
 	if owner_id == pid:
 		return "YOU"
 	return "ENEMY-p%d" % owner_id
+
+
+static func _prod_label(k: Dictionary) -> String:
+	var p: int = int(k.get("production_rate", -1))
+	return " prod%d" % p if p > 0 else ""
 
 
 static func _bat_label(k: Dictionary) -> String:

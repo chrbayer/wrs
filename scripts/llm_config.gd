@@ -16,7 +16,10 @@ const REQUEST_TIMEOUT_SEC: float = 600.0 # per call (10 min); generous for a slo
 # Stage 2 GBNF grammar — hard-constrains the orders JSON (no reasoning text, all keys present).
 # Stage 1 (doctrine) is left free so the model can reason. If the server build rejects `grammar`,
 # the controller transparently retries the call unconstrained, so this never silently kills a turn.
-const USE_GRAMMAR_STAGE2: bool = true
+# DISABLED: the current llama.cpp endpoint rejected `grammar` on every turn (8/8 grammar_retry in the
+# eval log), so it only added a wasted request + doubled Stage-2 latency. The unconstrained Stage 2
+# already returns clean JSON (parsed via _extract_json). Re-enable once the server supports GBNF.
+const USE_GRAMMAR_STAGE2: bool = false
 
 # Logging — full prompts + raw responses are appended here for iterating on prompt/parsing.
 const LOG_PROMPTS: bool = true

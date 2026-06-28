@@ -176,7 +176,13 @@ Stage-2-Output → GBNF-Grammar → `game_session._validate_order()` → bei Tim
 
 **Weltzustand-Infos:** Dominanz **+ Rebellions-Risiko-Warnung**, Allianzen (ALLY-Markierung, von Zielen
 ausgeschlossen), Contested-Systeme (+ Rotationsrunde), pro eigenem System Frontier/THREATENED/interior/
-maxprod/REBEL/Batterien, Reinforce-Ziele, Bomber-Verfügbarkeit, Flotten in Transit, Raider-Label.
+maxprod/REBEL/Batterien, Bomber-Verfügbarkeit, Flotten in Transit, Raider-Label, **Produktionsrate je
+bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne priorisiert werden).
+
+**Reinforce (Binnenverschiebung):** explizit beide Enden — *Quellen* (sichere Interior-Systeme mit
+Überschuss `SX(FN)`) **und** *Ziele* (Frontier/THREATENED), plus Regel `from != to`, eine Flotte je
+System/Runde. Vorher wurden nur Ziele gelistet → Modell schrieb `from==to` (sinnlos, ~71% verworfen) und
+konnte hintere Garnisonen nicht nach vorn ziehen. (Eval-Befund 2026-06-28.)
 
 **Bewusst draußen:** Carrier (human-only, CR-08), Diplomatie-Aktionen (zurückgestellt).
 **Noch nicht angeboten (eigener nächster Schritt — brauchen engine-vorberechnete legale Optionen, geometrielastig):**
