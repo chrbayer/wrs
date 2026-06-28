@@ -94,8 +94,10 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var t0 := Time.get_ticks_msec()
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
 	if doctrine_raw.is_empty():
-		# The reasoning model occasionally returns 200 with empty content (e.g. only a stripped think
-		# block). Retry once before falling back — much cheaper than losing the LLM turn.
+		# Empty content (stripped think block) OR a transient transport drop (HTTP 0 / connection
+		# error). Brief backoff so a momentarily-busy server can recover, then retry once before falling
+		# back — much cheaper than losing the LLM turn.
+		await get_tree().create_timer(1.5).timeout
 		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE)
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
 	rec["stage1_len"] = doctrine_raw.length()
