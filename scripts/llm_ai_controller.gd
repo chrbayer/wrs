@@ -69,6 +69,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	state["contested_ids"] = p_contested_ids
 	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
 	state["prev_doctrine"] = p_ai_state.get("llm_doctrine", {})
+	state["prev_dominance"] = float(p_ai_state.get("llm_prev_dominance", -1.0))
 
 	# One structured record per turn (latency / doctrine / order stats / fallback) for analysis.
 	var rec := {"turn": p_current_turn, "player": player_id, "persona": persona_key,
@@ -142,6 +143,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	rec["orders"] = stats  # proposed / accepted / dropped per category (illegal-order signal)
 	if not doctrine.is_empty():
 		orders["ai_state"]["llm_doctrine"] = doctrine  # carry for next-turn continuity
+	orders["ai_state"]["llm_prev_dominance"] = float(state.get("own_dominance", -1.0))  # for trend next turn
 	_log_eval(rec)
 	return orders
 

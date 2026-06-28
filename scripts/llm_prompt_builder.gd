@@ -149,10 +149,14 @@ static func world_state(state: Dictionary) -> String:
 
 	var dom: float = state.get("own_dominance", -1.0)
 	if dom >= 0.0:
-		var risk := ""
+		var prev_dom: float = float(state.get("prev_dominance", -1.0))
+		var trend := ""
+		if prev_dom >= 0.0:
+			var delta: float = dom - prev_dom
+			trend = " (was %.2f last turn, %s)" % [prev_dom, ("rising" if delta > 0.02 else ("falling" if delta < -0.02 else "steady"))]
+		lines.append("Your dominance: %.2f%s (1.0 = average; revolts start above ~1.3)." % [dom, trend])
 		if dom >= 1.15 and dom < 1.3:
-			risk = "  (nearing rebellion risk — stop snowballing soon)"
-		lines.append("Your dominance: %.2f (1.0 = average; revolts start above ~1.3).%s" % [dom, risk])
+			lines.append("(Nearing the 1.3 revolt threshold — once past it, big high-prod systems start flipping and at high dominance defence can't keep up.)")
 		if dom >= 1.3:
 			# Give the live numbers (chance/defection at this dominance) and let the model conclude.
 			var excess: float = dom - 1.3
@@ -178,6 +182,13 @@ static func world_state(state: Dictionary) -> String:
 		lines.append("MAP (your known area): x %d..%d, y %d..%d. Coordinates are @(x,y); 'frontier' = a non-ally system within %d px; 'interior' = none in range." % [
 			ext["minx"], ext["maxx"], ext["miny"], ext["maxy"], int(_MAX_DIST)])
 
+	# Average own production rate — needed for each system's individual revolt chance (size_factor).
+	var avg_prod: float = 0.0
+	if not owned.is_empty():
+		for sys in owned:
+			avg_prod += sys.production_rate
+		avg_prod /= float(owned.size())
+
 	lines.append("YOUR SYSTEMS (%d):" % owned.size())
 	for sys in owned:
 		var tags := ""
@@ -197,6 +208,15 @@ static func world_state(state: Dictionary) -> String:
 			tags += " CONTESTED"
 		if sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
 			tags += " maxprod"
+		# Concrete per-system revolt chance THIS turn (so the model fortifies the actual systems at risk,
+		# instead of having to derive it from the aggregate formula — which it didn't).
+		if dom >= 1.3 and sys.system_id != home_id and owned.size() > 1:
+			if sys.battery_count >= ShipTypes.MAX_BATTERIES:
+				tags += " revolt-IMMUNE(maxbat)"
+			elif avg_prod > 0.0:
+				var ch: float = (dom - 1.3) * ShipTypes.REBELLION_CHANCE_PER_DOMINANCE \
+					* (sys.production_rate / avg_prod) * (1.0 - float(sys.battery_count) / float(ShipTypes.MAX_BATTERIES))
+				tags += " revolt~%d%%/turn" % int(round(clampf(ch, 0.0, 0.99) * 100.0))
 		lines.append("  S%d @(%d,%d): F%d B%d prod%d/%s%s" % [sys.system_id, int(sys.position.x), int(sys.position.y), sys.fighter_count, sys.bomber_count, sys.production_rate, _prod_mode_name(sys), tags])
 
 	if not known.is_empty():

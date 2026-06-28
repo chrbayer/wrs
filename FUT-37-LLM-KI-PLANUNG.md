@@ -197,6 +197,17 @@ bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne pri
 System/Runde. Vorher wurden nur Ziele gelistet → Modell schrieb `from==to` (sinnlos, ~71% verworfen) und
 konnte hintere Garnisonen nicht nach vorn ziehen. (Eval-Befund 2026-06-28.)
 
+**Rebellion bleibt gravierend — Per-System-Risiko + Trend (2026-06-28):** Trotz Daten verlor die KI bei
+Dominanz ~1.8 weiter große hoch-prod Systeme an Revolten (size_factor bestraft genau die wertvollen; sie
+werden zu starken Rebellen-Neutralen F20+, kaum rückeroberbar). Mathematik zeigt: **bei 1.8 verliert die
+Verteidigung das Rennen** — ein prod-5-System kippt in ~4 Runden, braucht aber 15 Produktionsrunden für
+Immunität (5 Batterien). Echter Hebel = **früh bremsen (~1.3)**. Daher zusätzlich (datengetrieben): (a)
+**konkretes Revolt-Risiko je eigenem System** im Weltzustand (`revolt~23%/turn` / `revolt-IMMUNE(maxbat)`),
+damit die KI die real gefährdeten großen Systeme sieht statt aggregiert rechnen zu müssen; (b) **Dominanz-
+Trend** (`was 1.45 last turn, rising`, via `llm_prev_dominance` in ai_state) als Frühwarnung um vor 1.8 zu
+reagieren. Offen, ob das Modell daraufhin früh genug bremst — bei sehr hoher Dominanz ist es evtl. schlicht
+zu spät (Anti-Snowball wirkt absichtlich; in balanciertem Mehrspieler erreicht niemand 1.8).
+
 **Geometrie + Reisezeit + weitere Datenlücken (2026-06-28):** KI hatte nur frontier/interior-Tags +
 Distanzen, aber keine Positionen/Karte. Ergänzt (reine Daten): **Koordinaten `@(x,y)`** je System,
 **Karten-Extent** des bekannten Raums (Ränder/Fronten/Richtungen selbst ableitbar), **HOME-Tag** (revolt-
