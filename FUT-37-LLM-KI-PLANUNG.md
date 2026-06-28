@@ -197,6 +197,14 @@ bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne pri
 System/Runde. Vorher wurden nur Ziele gelistet → Modell schrieb `from==to` (sinnlos, ~71% verworfen) und
 konnte hintere Garnisonen nicht nach vorn ziehen. (Eval-Befund 2026-06-28.)
 
+**Ökonomie-/Batterie-Kosten als DATEN, nicht als Vorgabe (Eval-Befund 2026-06-28):** KI baute in 33 Runden
+nie eine Batterie und erreichte nie maxprod (nur 11% Upgrade-Orders). Ursache war kein Intelligenz-, sondern
+ein Datenmangel: die Regeln nannten die **Upgrade-/Batterie-Kosten** nicht. Jetzt im Digest: Rate N→N+1
+kostet **N Runden** (2→3=2, 7→8=7 → früh billig, spät teuer; ein Order klettert auto bis Rate 3); die k-te
+Batterie kostet **k Runden** (auto bis 2). Mit per-System Rate + interior/frontier/THREATENED-Tags (schon
+vorhanden) kann die KI ROI nun selbst herleiten — Prinzip „Daten liefern, KI schließt selbst" statt
+präskriptiver „upgrade hier"-Hinweise.
+
 **Ehrliche Angriffskraft (Eval-Befund 2026-06-28):** Optionen zeigten `surplus = Fighter − 2` und
 `CAN-TAKE` darauf — die Engine (`_build_fleet_order`) hält aber `ATTACK_GARRISON=4` zurück und sendet nur
 `ATTACK_FRACTION=0.75` davon. Folge: KI griff „CAN-TAKE"-Ziele mit ~40% zu wenig Schiffen an (72% der
