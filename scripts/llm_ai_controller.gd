@@ -93,12 +93,16 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	_log("turn %d player %d [%s] STAGE1" % [p_current_turn, player_id, persona_key], messages, "")
 	var t0 := Time.get_ticks_msec()
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
+	if doctrine_raw.is_empty():
+		# The reasoning model occasionally returns 200 with empty content (e.g. only a stripped think
+		# block). Retry once before falling back — much cheaper than losing the LLM turn.
+		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE)
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
 	rec["stage1_len"] = doctrine_raw.length()
 	_log("turn %d player %d STAGE1 RESPONSE" % [p_current_turn, player_id], [],
 		doctrine_raw if not doctrine_raw.is_empty() else "(empty / request failed)")
 	if doctrine_raw.is_empty():
-		return fb.call("no Stage 1 response — " + last_chat_error)
+		return fb.call("no Stage 1 response" + (" — " + last_chat_error if not last_chat_error.is_empty() else " (empty content)"))
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
 	rec["doctrine"] = doctrine
 	rec["doctrine_parsed"] = not doctrine.is_empty()
@@ -188,7 +192,25 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 	var choices = parsed["choices"]
 	if typeof(choices) != TYPE_ARRAY or choices.is_empty():
 		return _chat_fail("200 but empty choices: %s" % raw.substr(0, 400))
-	return str(choices[0].get("message", {}).get("content", ""))
+	var choice0: Dictionary = choices[0]
+	var msg: Dictionary = choice0.get("message", {})
+	var content := str(msg.get("content", ""))
+	# Diagnose empty content: was it cut off mid-reasoning? llama.cpp puts a reasoning model's think
+	# block in `reasoning_content`; if generation hit the token cap THERE, `content` stays empty.
+	if content.strip_edges().is_empty():
+		var fr := str(choice0.get("finish_reason", "?"))
+		var reasoning := str(msg.get("reasoning_content", ""))
+		var usage = parsed.get("usage", {})
+		_chat_fail("empty content — finish_reason=%s, reasoning_content=%d chars, completion_tokens=%s, max=%d%s" % [
+			fr, reasoning.length(), str(usage.get("completion_tokens", "?")), LlmConfig.MAX_TOKENS,
+			" (LIKELY hit token cap during reasoning — raise MAX_TOKENS or shorten thinking)" if fr == "length" else ""])
+		# Salvage only if the model actually FINISHED (content went into reasoning_content) — then the
+		# doctrine/orders JSON sits at the end of the reasoning. If it hit the cap (length), reasoning is
+		# truncated with no final JSON, so don't return that bloat; retry/fallback handles it.
+		if fr != "length" and not reasoning.strip_edges().is_empty():
+			return reasoning
+		return ""
+	return content
 
 
 ## Record + log a _chat failure reason and return "" (the caller's failure signal).
@@ -468,7 +490,11 @@ func _fallback(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		p_alliances: Array, p_negotiations: Array, p_players_info: Array, p_contested_ids: Array,
 		p_next_contested_rotation_turn: int) -> Dictionary:
 	# BALANCED is a sane heuristic stand-in for an LLM player's tactic slot.
-	return AiController.execute_turn(player_id, Player.AiTactic.BALANCED, p_systems, fleets,
+	var result: Dictionary = AiController.execute_turn(player_id, Player.AiTactic.BALANCED, p_systems, fleets,
 		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state,
 		p_combat_reports, p_current_turn, p_alliances, p_negotiations, p_players_info,
 		p_contested_ids, p_next_contested_rotation_turn)
+	# Diplomacy is deferred for LLM players — the heuristic would otherwise propose/accept alliances on
+	# a fallback turn, silently allying the LLM player (FUT-37: LLM does no diplomacy yet).
+	result["diplomacy_actions"] = []
+	return result
