@@ -76,6 +76,9 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 	# ── Stage 2: orders. Append the doctrine the model just committed to, then ask for orders.
 	messages.append({"role": "assistant", "content": doctrine_raw})
 	messages.append({"role": "user", "content": LlmPromptBuilder.stage2_instruction()})
+	# Log only the appended turns — system + Stage-1 user prompt are already above in the log.
+	_log("turn %d player %d STAGE2 REQUEST (appended)" % [p_current_turn, player_id],
+		[messages[messages.size() - 2], messages[messages.size() - 1]], "")
 	var grammar: String = LlmPromptBuilder.stage2_grammar() if LlmConfig.USE_GRAMMAR_STAGE2 else ""
 	t0 = Time.get_ticks_msec()
 	var content: String = await _chat(messages, grammar, LlmConfig.TEMPERATURE_ORDERS)
