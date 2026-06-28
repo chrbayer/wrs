@@ -17,6 +17,7 @@ extends Node
 
 var persona_key: String = LlmConfig.DEFAULT_PERSONA
 var _http: HTTPRequest
+var _busy: bool = false  # guards the single HTTPRequest against overlapping calls on this controller
 
 
 func _ready() -> void:
@@ -26,8 +27,33 @@ func _ready() -> void:
 	add_child(_http)
 
 
-## Async turn resolution — same inputs as AiController.execute_turn, same output dict.
+## Async turn resolution — same inputs/output as AiController.execute_turn. Re-entrancy guard: this
+## controller owns ONE HTTPRequest, so a second concurrent call (e.g. a stray duplicate prefetch while
+## a slow request is still in flight) would crash with "HTTPRequest is processing a request". In that
+## case we resolve the turn with the heuristic instead of stacking a request on the busy node.
 func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: Array,
+		p_system_memory: Dictionary, p_shield_lines: Array = [], p_shield_activations: Array = [],
+		p_stations: Array = [], p_ai_state: Dictionary = {}, p_combat_reports: Array = [],
+		p_current_turn: int = 0, p_alliances: Array = [], p_negotiations: Array = [],
+		p_players_info: Array = [], p_contested_ids: Array = [],
+		p_next_contested_rotation_turn: int = 0) -> Dictionary:
+	if _busy:
+		push_warning("LlmAiController: request already in flight for this player — heuristic fallback this turn.")
+		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
+			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
+			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
+	_busy = true
+	var result: Dictionary = await _resolve_turn(player_id, tactic, p_systems, fleets,
+		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state, p_combat_reports,
+		p_current_turn, p_alliances, p_negotiations, p_players_info, p_contested_ids,
+		p_next_contested_rotation_turn)
+	_busy = false
+	return result
+
+
+## Turn body — assumes the busy guard above holds. Always returns a valid order dict (heuristic
+## fallback on any failure), so a turn is never lost.
+func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		p_system_memory: Dictionary, p_shield_lines: Array = [], p_shield_activations: Array = [],
 		p_stations: Array = [], p_ai_state: Dictionary = {}, p_combat_reports: Array = [],
 		p_current_turn: int = 0, p_alliances: Array = [], p_negotiations: Array = [],

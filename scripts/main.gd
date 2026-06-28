@@ -4369,7 +4369,11 @@ func _execute_ai_turn() -> void:
 				pending_combat_reports.get(current_player, []), current_turn,
 				alliances, alliance_negotiations, players,
 				_contested_system_ids, _next_contested_rotation_turn)
-		_llm_prefetch.erase(current_player)
+		# Keep the entry (turn == current_turn) so a later _show_player_transition() this round does
+		# NOT re-fire a duplicate inference on this player's HTTPRequest. It refreshes next round when
+		# current_turn changes (the guard in _prefetch_llm_round then starts a fresh request).
+		if _llm_prefetch.has(current_player):
+			_llm_prefetch[current_player]["consumed"] = true
 	else:
 		decisions = AiController.execute_turn(
 			current_player,
