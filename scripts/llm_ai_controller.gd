@@ -90,6 +90,9 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key)},
 		{"role": "user", "content": stage1_user},
 	]
+	# Track total prompt size — it grows with the empire and is the prime suspect for late-game
+	# connection drops; recording it lets us correlate failures with prompt length in the eval log.
+	rec["prompt_chars"] = str(messages[0]["content"]).length() + stage1_user.length()
 	_log("turn %d player %d [%s] STAGE1" % [p_current_turn, player_id, persona_key], messages, "")
 	var t0 := Time.get_ticks_msec()
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)

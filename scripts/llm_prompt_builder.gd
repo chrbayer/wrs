@@ -15,6 +15,11 @@ extends RefCounted
 
 const _MAX_DIST: float = 250.0  # UniverseGenerator.MAX_SYSTEM_DISTANCE (in-range threshold)
 const _SEND_RESERVE: int = 2    # fighters kept when reporting reinforce surplus
+# Cap how far an attack option may be (in travel turns). Beyond this morale is heavily decayed and the
+# attack is almost never worth it; without the cap the option list grows O(systems x targets) and bloats
+# the prompt badly late-game (a likely cause of rising connection errors). Targets past it stay visible
+# in the world-state KNOWN list (with coordinates) — they're just not offered as direct attacks.
+const _OPTION_MAX_TURNS: int = 3
 # Attack force the engine ACTUALLY deploys, matching _build_fleet_order(..., ATTACK_FRACTION, .., ATTACK_GARRISON):
 # it keeps ATTACK_GARRISON back and sends ATTACK_FRACTION of the rest. The options must show THIS (not the
 # raw garrison) or the model attacks "CAN-TAKE" targets with ~40% too few ships (eval-befund 2026-06-28).
@@ -290,8 +295,10 @@ static func action_options(state: Dictionary) -> String:
 			if owner == pid or owner in ally_ids:
 				continue  # never attack self or allies
 			var dist: float = sys.position.distance_to(k.get("position", Vector2.ZERO))
-			var est: float = AiController._estimate_strength(k)
 			var tt: int = travel_turns(dist)
+			if tt > _OPTION_MAX_TURNS:
+				continue  # too far to be a sensible attack; keeps the option list (and prompt) bounded
+			var est: float = AiController._estimate_strength(k)
 			var mor: float = morale(tt)
 			var eff: int = int(force * mor)  # fighters that actually fight after travel-morale loss
 			var can_take: bool = float(eff) >= est * Combat.DEFENDER_BONUS
