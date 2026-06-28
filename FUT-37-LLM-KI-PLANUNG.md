@@ -155,11 +155,13 @@ Stage-2-Output → `_extract_json` → `_map_orders`/`_validate_order()` → bei
 
 **GBNF + Reasoning-Konflikt (Befund 2026-06-28):** Das Reasoning-Modell erzwingt per Chat-Template einen
 `<think>`-Block → eine JSON-only-GBNF auf *derselben* Instanz scheitert **systematisch** (8/8). Daher wird
-die Grammatik **nie** auf der Reasoning-Instanz versucht. Stattdessen **routet der Orders-Schritt**:
-- `GRAMMAR_ENDPOINT` gesetzt → Orders auf einer **zweiten, reasoning-freien Instanz** (z.B. `/no_think`-Slot
-  auf :8002) **mit GBNF** → garantiert valides Orders-JSON.
-- `GRAMMAR_ENDPOINT` leer → Orders auf der primären Instanz **ohne** Grammatik (Modell darf reasonen;
-  JSON via `_extract_json` geborgen).
+die Grammatik **nie** auf der Reasoning-Instanz versucht. Stattdessen **routet der Orders-Schritt nach
+Existenz** der zweiten Instanz (TCP-Probe einmal pro Session, `_orders_use_grammar`/`_probe_tcp`):
+- `GRAMMAR_ENDPOINT` **erreichbar** → Orders auf der **zweiten, reasoning-freien Instanz** (z.B.
+  `/no_think`-Slot auf :8002) **mit GBNF** → garantiert valides Orders-JSON.
+- `GRAMMAR_ENDPOINT` leer **oder nicht erreichbar** → Orders auf der primären Instanz **ohne** Grammatik
+  (Modell darf reasonen; JSON via `_extract_json` geborgen). Schlägt der GBNF-Call doch fehl, wird die
+  Instanz für die Session deaktiviert und auf die primäre zurückgefallen.
 
 In beiden Fällen: Parse-Fehler/leer/ungültig → **Heuristik-Fallback**. Eval-Log markiert `"grammar": true`,
 wenn der Orders-Schritt über die Grammatik-Instanz lief.

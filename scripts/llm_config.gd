@@ -15,12 +15,13 @@ const REQUEST_TIMEOUT_SEC: float = 600.0 # per call (10 min); generous for a slo
 
 # Stage 2 (orders) routing. The reasoning model on the primary ENDPOINT can't be GBNF-constrained: its
 # chat template forces a <think> block that conflicts with a JSON-only grammar (failed 8/8 in the eval
-# log) — so grammar is NEVER attempted on the reasoning instance. Instead:
-#   - GRAMMAR_ENDPOINT set → run the orders step on that second, reasoning-free instance (e.g. a
-#     /no_think llama.cpp slot on :8002) UNDER the GBNF grammar → guaranteed valid orders JSON.
-#   - GRAMMAR_ENDPOINT empty → run the orders step on the primary ENDPOINT WITHOUT grammar (the model
-#     may reason; the JSON is recovered via _extract_json).
-const GRAMMAR_ENDPOINT: String = ""  # e.g. "http://127.0.0.1:8002/v1/chat/completions"; empty = disabled
+# log) — so grammar is NEVER attempted on the reasoning instance. Instead, routing is by EXISTENCE of a
+# second, reasoning-free instance (e.g. a /no_think llama.cpp slot on :8002):
+#   - GRAMMAR_ENDPOINT reachable → run the orders step THERE under the GBNF grammar → guaranteed JSON.
+#   - GRAMMAR_ENDPOINT empty or unreachable → run the orders step on the primary ENDPOINT WITHOUT grammar
+#     (the model may reason; the JSON is recovered via _extract_json).
+# The controller probes reachability at runtime and falls back automatically (see _orders_use_grammar).
+const GRAMMAR_ENDPOINT: String = "http://127.0.0.1:8002/v1/chat/completions"  # "" = never use a 2nd instance
 const GRAMMAR_MODEL: String = "qwen-moe"
 
 # Logging — full prompts + raw responses are appended here for iterating on prompt/parsing.

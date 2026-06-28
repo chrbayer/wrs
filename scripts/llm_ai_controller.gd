@@ -18,6 +18,9 @@ extends Node
 var persona_key: String = LlmConfig.DEFAULT_PERSONA
 var _http: HTTPRequest
 var _busy: bool = false  # guards the single HTTPRequest against overlapping calls on this controller
+# Grammar-instance reachability, probed once per session and shared across players: 0=unprobed,
+# 1=reachable (route orders there with GBNF), -1=unreachable/failed (orders on the primary instance).
+static var _grammar_probe: int = 0
 
 
 func _ready() -> void:
@@ -109,16 +112,22 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# Log only the appended turns — system + Stage-1 user prompt are already above in the log.
 	_log("turn %d player %d STAGE2 REQUEST (appended)" % [p_current_turn, player_id],
 		[messages[messages.size() - 2], messages[messages.size() - 1]], "")
-	# Route the orders step: grammar-constrained on the reasoning-free instance if configured, else
+	# Route the orders step: grammar-constrained on the reasoning-free instance IF it is reachable, else
 	# unconstrained on the primary (reasoning) instance. Grammar is never tried on the reasoning model.
 	t0 = Time.get_ticks_msec()
 	var content: String
-	if LlmConfig.GRAMMAR_ENDPOINT.is_empty():
-		content = await _chat(messages, "", LlmConfig.TEMPERATURE_ORDERS)
-	else:
-		rec["grammar"] = true
+	if await _orders_use_grammar():
 		content = await _chat(messages, LlmPromptBuilder.stage2_grammar(), LlmConfig.TEMPERATURE_ORDERS,
 			LlmConfig.GRAMMAR_ENDPOINT, LlmConfig.GRAMMAR_MODEL)
+		if content.is_empty():
+			# Reachable a moment ago but the call failed — disable for the session, retry on primary.
+			_grammar_probe = -1
+			push_warning("LlmAiController: grammar instance call failed (%s) — primary instance for orders." % last_chat_error)
+			content = await _chat(messages, "", LlmConfig.TEMPERATURE_ORDERS)
+		else:
+			rec["grammar"] = true
+	else:
+		content = await _chat(messages, "", LlmConfig.TEMPERATURE_ORDERS)
 	rec["stage2_ms"] = Time.get_ticks_msec() - t0
 	rec["stage2_len"] = content.length()
 	_log("turn %d player %d STAGE2 RESPONSE" % [p_current_turn, player_id], [],
@@ -186,6 +195,49 @@ func _chat_fail(reason: String) -> String:
 	push_warning("LlmAiController: chat failed — " + reason)
 	_log("CHAT FAIL", [], reason)
 	return ""
+
+
+## Should the orders step use the GBNF grammar instance? True only if GRAMMAR_ENDPOINT is set AND the
+## host:port is reachable. Probed once per session (TCP connect) and cached statically across players.
+func _orders_use_grammar() -> bool:
+	if LlmConfig.GRAMMAR_ENDPOINT.is_empty():
+		return false
+	if _grammar_probe == 0:
+		var ok := await _probe_tcp(LlmConfig.GRAMMAR_ENDPOINT)
+		_grammar_probe = 1 if ok else -1
+		if ok:
+			print("[LLM] grammar instance reachable (%s) — orders go there under GBNF." % LlmConfig.GRAMMAR_ENDPOINT)
+		else:
+			push_warning("LlmAiController: grammar instance %s not reachable — orders on the primary instance." % LlmConfig.GRAMMAR_ENDPOINT)
+	return _grammar_probe == 1
+
+
+## Quick TCP reachability probe of a http(s)://host:port/... URL. True if a connection opens within ~1s.
+func _probe_tcp(url: String) -> bool:
+	var hp := url.trim_prefix("https://").trim_prefix("http://")
+	var slash := hp.find("/")
+	if slash != -1:
+		hp = hp.substr(0, slash)
+	var host := hp
+	var port := 80
+	var colon := hp.rfind(":")
+	if colon != -1:
+		host = hp.substr(0, colon)
+		port = hp.substr(colon + 1).to_int()
+	var tcp := StreamPeerTCP.new()
+	if tcp.connect_to_host(host, port) != OK:
+		return false
+	var deadline := Time.get_ticks_msec() + 1000
+	while Time.get_ticks_msec() < deadline:
+		tcp.poll()
+		var st := tcp.get_status()
+		if st == StreamPeerTCP.STATUS_CONNECTED:
+			tcp.disconnect_from_host()
+			return true
+		if st == StreamPeerTCP.STATUS_ERROR:
+			return false
+		await get_tree().process_frame
+	return false
 
 
 ## Map the model's order JSON onto the engine order contract, validating every id against the
