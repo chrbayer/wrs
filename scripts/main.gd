@@ -1153,6 +1153,15 @@ func _start_game(player_configs: Array = []) -> void:
 		else:
 			players.append(Player.new(i))
 
+	# FUT-37: give each LLM player a DISTINCT persona (no per-player UI yet) — round-robin over the
+	# configured personas so a multi-LLM game has varied play. Honours a persona set in the config.
+	var _persona_keys: Array = LlmConfig.PERSONAS.keys()
+	var _llm_idx := 0
+	for p in players:
+		if p.is_ai and p.ai_tactic == Player.AiTactic.LLM and p.llm_persona.is_empty():
+			p.llm_persona = _persona_keys[_llm_idx % _persona_keys.size()]
+			_llm_idx += 1
+
 	# FUT-32: capture seed before generating so replay is possible (optional seed entry on setup).
 	# In server_mode the caller (game_session / simulation_runner) sets _game_seed itself.
 	if not server_mode:
