@@ -197,6 +197,16 @@ bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne pri
 System/Runde. Vorher wurden nur Ziele gelistet → Modell schrieb `from==to` (sinnlos, ~71% verworfen) und
 konnte hintere Garnisonen nicht nach vorn ziehen. (Eval-Befund 2026-06-28.)
 
+**Rebellion datengetrieben (Eval-Befund 2026-06-28):** KI blieb 14 Runden bei Dominanz ~1.8 auf „expand"
+und verlor 11→7 Systeme an Revolten. Erst als harte Direktive („do NOT expand") gelöst, dann auf Wunsch
+**datengetrieben** umgebaut: Regeln nennen jetzt die echte Mechanik (Dominanz = Systeme×4 + Fighter×0.1 +
+Prod×0.5; Revolt-Chance/System = (dom−1.3)×0.3 × prod/avg × (1−Batt/5); 5 Batt/Heimat/letztes = immun;
+Desertion bis (dom−1.3)×0.5 der Fighter, Bomber loyal). Weltzustand zeigt die **Live-Zahlen** (z.B. „1.80
+→ Chance ~15%, Desertion 25%"). Die KI leitet daraus die Konsequenz selbst ab — **mehr verstärken
+(Batterien kosten 0 Dominanz, Bomber loyal, größere Garnison überlebt) statt expandieren** —, ohne dass wir
+„expandiere weniger" vorschreiben. Präskriptive Tipps („prefer high-prod", „don't strand", „wait/grow")
+entfernt; nur noch Daten/Verdikte.
+
 **Ökonomie-/Batterie-Kosten als DATEN, nicht als Vorgabe (Eval-Befund 2026-06-28):** KI baute in 33 Runden
 nie eine Batterie und erreichte nie maxprod (nur 11% Upgrade-Orders). Ursache war kein Intelligenz-, sondern
 ein Datenmangel: die Regeln nannten die **Upgrade-/Batterie-Kosten** nicht. Jetzt im Digest: Rate N→N+1

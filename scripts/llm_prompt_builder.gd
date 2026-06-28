@@ -59,9 +59,9 @@ static func rules_digest() -> String:
 	lines.append("- Fighters / Bombers: build ships. Bombers cost double (half rate).")
 	lines.append("- UPGRADE: permanently +1 production rate (max %d). Raising rate N->N+1 costs N turns in UPGRADE mode (rate 2->3 = 2 turns, 5->6 = 5, 7->8 = 7); the system builds NO ships meanwhile, then each +1 adds 1 ship/turn forever. So a low-rate system repays an upgrade fast, a high-rate one slowly. One UPGRADE order auto-climbs to at least rate 3, then reverts to fighters. Safe interior systems are the place for it." % s.MAX_PRODUCTION_RATE)
 	lines.append("- BATTERY: build a defensive battery (max %d). The k-th battery takes k turns to build (1st = 1 turn, 2nd = 2, ...); one BATTERY order auto-builds up to 2, then reverts to fighters. Conquering a player's system drops its rate by %d (war damage)." % [s.MAX_BATTERIES, s.CONQUEST_PRODUCTION_LOSS])
-	lines.append("REBELLION (anti-snowball): your 'dominance' is your share of systems+production+fighters vs the field average.")
-	lines.append("- If dominance rises above ~%.1f, your systems risk REVOLTING: up to %d%% of a system's garrison FIGHTERS desert and the system becomes a neutral rebel you no longer own (BOMBERS stay loyal). Reconquering a rebel system costs extra production." % [s.REBELLION_DOMINANCE_FACTOR, int(s.REBELLION_DEFECTION_MAX * 100)])
-	lines.append("- Risk RISES when you take a large lead (over-expand, snowball ahead of rivals). It FALLS when the field is balanced. Counter: pace your expansion, don't crush every rival at once, and ease off when the dominance warning appears — prevention beats reconquest.")
+	lines.append("REBELLION (anti-snowball): dominance = your power / the average player's power, where power = systems x%d + (fighters + bombers x1.5) x%.1f + production x%.1f. So each extra SYSTEM raises your dominance the most; fighters add little; BATTERIES and bombers add ~nothing to it." % [int(s.REBELLION_DOMINANCE_WEIGHT_SYSTEMS), s.REBELLION_DOMINANCE_WEIGHT_COMBAT, s.REBELLION_DOMINANCE_WEIGHT_PRODUCTION])
+	lines.append("- Only above dominance %.1f can your systems revolt. Per non-home system the revolt chance ≈ (dominance-%.1f) x%.1f, scaled x(that system's production_rate / your average) and x(1 - its_batteries/%d). So higher-prod systems revolt more easily, batteries cut the chance, and %d batteries (or your home / your last system) = IMMUNE." % [s.REBELLION_DOMINANCE_FACTOR, s.REBELLION_DOMINANCE_FACTOR, s.REBELLION_CHANCE_PER_DOMINANCE, s.MAX_BATTERIES, s.MAX_BATTERIES])
+	lines.append("- If a system revolts: up to (dominance-%.1f) x%.1f of its FIGHTERS (cap %d%%) desert and attack the remaining garrison (BOMBERS never desert); if the garrison loses you lose the system, and reconquering a rebel drops its production. Levers: batteries (cut chance, cost 0 dominance), bombers (loyal garrison), fewer systems (lower dominance), bigger garrison (survive a revolt)." % [s.REBELLION_DOMINANCE_FACTOR, s.REBELLION_DEFECTION_FACTOR, int(s.REBELLION_DEFECTION_MAX * 100)])
 	lines.append("BATTERIES & SHIELDS (defense):")
 	lines.append("- Batteries fire BEFORE ship combat (%d dmg/round, half vs bombers); they saturate against repeated waves the same turn. Bombers can destroy them." % int(s.BATTERY_DAMAGE_PER_ROUND))
 	lines.append("- Shield lines link two of YOUR systems that each have >=%d batteries: they wear down and can blockade enemy fleets crossing between them; closed rings boost production. ENEMY shield lines slow/attrite YOUR attacks across them — avoid crossing them." % s.SHIELD_MIN_BATTERIES)
@@ -149,9 +149,12 @@ static func world_state(state: Dictionary) -> String:
 			risk = "  (nearing rebellion risk — stop snowballing soon)"
 		lines.append("Your dominance: %.2f (1.0 = average; revolts start above ~1.3).%s" % [dom, risk])
 		if dom >= 1.3:
-			# The eval showed the model expanding through a persistent HIGH warning -> revolts cost it
-			# ~1/3 of its empire. Make this a hard directive, not a flavour note.
-			lines.append("⚠ OVER-DOMINANT (%.2f > 1.3): taking MORE systems now will trigger REVOLTS that lose you more than you gain. THIS TURN do NOT expand or attack for territory — CONSOLIDATE instead: set production to UPGRADE (economy) or BATTERY (defence), reinforce the frontier, and HOLD. Resume conquest only once dominance falls back toward 1.0." % dom)
+			# Give the live numbers (chance/defection at this dominance) and let the model conclude.
+			var excess: float = dom - 1.3
+			lines.append("⚠ At dominance %.2f each of your non-home systems may revolt THIS round: base chance ≈ %d%% (x its prod/avg, x(1 - its batteries/%d); %d batteries / home / last system = immune), and up to %d%% of its fighters would desert. Each new system you take raises this for ALL your systems; batteries and bombers don't." % [
+				dom, int(round(excess * ShipTypes.REBELLION_CHANCE_PER_DOMINANCE * 100.0)),
+				ShipTypes.MAX_BATTERIES, ShipTypes.MAX_BATTERIES,
+				int(round(min(excess * ShipTypes.REBELLION_DEFECTION_FACTOR, ShipTypes.REBELLION_DEFECTION_MAX) * 100.0))])
 	if not ally_ids.is_empty():
 		lines.append("Allies — do NOT attack: %s" % ", ".join(ally_ids.map(func(a): return "p%d" % int(a))))
 	if not contested.is_empty():
@@ -210,9 +213,6 @@ static func action_options(state: Dictionary) -> String:
 	var threatened: Dictionary = state.get("recently_attacked", {})
 	var lines: Array[String] = []
 	lines.append("== LEGAL OPTIONS (choose only from these) ==")
-	if float(state.get("own_dominance", 0.0)) >= 1.3:
-		lines.append("⚠ OVER-DOMINANT: skip the attack/expansion options below this turn — set production to UPGRADE/BATTERY, reinforce, and hold (new conquests now cause revolts).")
-	lines.append("Tip: prefer high-prod targets (prodN = production rate; bigger = more ships every future turn).")
 
 	# Reinforce: pull spare fighters from SAFE interior systems up to the frontier where they fight.
 	# Expose both ends explicitly — without listed sources the model can't mass interior garrisons.
@@ -226,7 +226,7 @@ static func action_options(state: Dictionary) -> String:
 			if spare > 0:
 				rein_src.append("S%d(F%d)" % [sys.system_id, spare])
 	if not rein_dest.is_empty():
-		lines.append("Reinforce — move spare fighters from a SAFE interior system to a DIFFERENT frontier/threatened one (from != to; one fleet per system/turn). Don't strand fighters in the rear.")
+		lines.append("Reinforce — moves fighters between two of YOUR systems (from != to; one fleet per system/turn). Sources are safe interior systems with spare fighters; destinations are your frontier/threatened systems.")
 		lines.append("  needed at (frontier/threatened): %s" % ", ".join(rein_dest))
 		lines.append("  spare interior fighters to send: %s" % (", ".join(rein_src) if not rein_src.is_empty() else "(none — every system is on the frontier)"))
 
@@ -277,7 +277,7 @@ static func action_options(state: Dictionary) -> String:
 			if float(sp) >= est * Combat.DEFENDER_BONUS:
 				single_suffices = true
 		if srcs.size() >= 2 and not single_suffices:  # only interesting when ganging up is the point
-			var verdict := "CAN-TAKE combined" if total >= need else "still short (%d<%d — wait/grow)" % [total, need]
+			var verdict := "CAN-TAKE combined" if total >= need else "short (%d<%d)" % [total, need]
 			combine.append("S%d (estDef%d, need ~%d): %s = F%d -> %s" % [
 				int(k.get("system_id", -1)), int(est), need, " + ".join(srcs), total, verdict])
 	if not combine.is_empty():
