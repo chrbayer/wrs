@@ -185,6 +185,9 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		payload["response_format"] = {"type": "json_object"}
 	else:
 		payload["grammar"] = grammar
+	# Optional: disable the <think> block for Stage 1 (qwen3 has no graduated effort; on/off only).
+	if _stage_label == "stage1" and LlmConfig.STAGE1_DISABLE_THINKING:
+		payload["chat_template_kwargs"] = {"enable_thinking": false}
 	var body := JSON.stringify(payload)
 	# Per-call telemetry: wall-clock timestamp, request bytes, response bytes, status, latency — appended
 	# to the turn's eval record so connection drops can be correlated with size/timing.

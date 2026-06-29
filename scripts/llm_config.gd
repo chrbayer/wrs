@@ -9,9 +9,18 @@ const ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"
 const CONTEXT_TOKENS: int = 262144     # 256k — generous; full rules + rich history fit without trimming
 const TEMPERATURE: float = 0.7         # Stage 1 doctrine: some variety / "personality" (lower = more deterministic)
 const TEMPERATURE_ORDERS: float = 0.3  # Stage 2 selection: low — orders should faithfully execute the doctrine
-const MAX_TOKENS: int = 8192           # generation cap — generous so long reasoning + JSON aren't truncated
-const REQUEST_TIMEOUT_SEC: float = 600.0 # per call (10 min); generous for a slow local MoE / cold cache.
-                                          # On timeout the heuristic AI takes the turn (fallback). 0 = no limit.
+const MAX_TOKENS: int = 12288          # generation cap. qwen3's reasoning ignored the prompt brevity hints
+                                       # and routinely maxed 8192 (finish_reason=length -> empty content);
+                                       # 12288 gives the think block room to finish + emit the JSON.
+const REQUEST_TIMEOUT_SEC: float = 900.0 # per call (15 min). Stage-1 reasoning hit 454s, nearing the old
+                                          # 600s cap; raised so the longest think blocks don't trip a
+                                          # client timeout. On timeout the heuristic AI takes the turn.
+
+# Optional: turn the reasoning model's <think> block OFF for Stage 1 (qwen3 has no graduated "less
+# thinking" — only on/off). With it off, the doctrine is a fast snap decision on the (already richly
+# pre-computed) options instead of a 150s deliberation. Empty/false = keep thinking. EXPERIMENTAL —
+# only set true to A/B test speed vs. decision quality; sent as chat_template_kwargs.enable_thinking.
+const STAGE1_DISABLE_THINKING: bool = false
 
 # Stage 2 (orders) routing. The reasoning model on the primary ENDPOINT can't be GBNF-constrained: its
 # chat template forces a <think> block that conflicts with a JSON-only grammar (failed 8/8 in the eval
