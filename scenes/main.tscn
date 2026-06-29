@@ -36,7 +36,7 @@ script = ExtResource("3_blip_overlay")
 offset_left = 20.0
 offset_top = 10.0
 anchor_right = 1.0
-offset_right = -76.0
+offset_right = -20.0
 offset_bottom = 50.0
 theme_override_constants/separation = 30
 
@@ -121,15 +121,8 @@ theme_override_font_sizes/font_size = 24
 text = "?"
 tooltip_text = "Show game instructions (Game Manual)"
 
-[node name="QuitGameButton" type="Button" parent="HUD"]
-layout_mode = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -64.0
-offset_top = 10.0
-offset_right = -20.0
-offset_bottom = 46.0
-grow_horizontal = 0
+[node name="QuitGameButton" type="Button" parent="HUD/TopBar/RightButtons"]
+layout_mode = 2
 theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
 theme_override_colors/font_hover_color = Color(0, 1, 1, 1)
