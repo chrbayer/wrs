@@ -231,6 +231,7 @@
 | RB-17 | Rebel systems shall be identified in the status bar and hover info. Status bar shows: `"<name> - Rebel (+<eff_rate>/turn, -<decay>/turn)"`. Hover additionally shows the reconquest cost: `"(reconquer costs -2 prod)"`. Normal neutral systems show no production rate (they do not produce) | ✅ Done |
 | RB-18 | The top status bar shall display the current player's dominance ratio (player power / avg active player power × 100 %). Default colour when below 100 %; orange when ≥ 100 %; red when ≥ `REBELLION_DOMINANCE_FACTOR` (rebellion risk). Shows "–" when only one active player remains | ✅ Done |
 | RB-19 | Rebel systems are visually distinct from neutral (never-owned) systems: rebel stars render in orange (`REBEL_COLOR = Color(1.0, 0.5, 0.1)`), neutral stars in gray (`NEUTRAL_COLOR`). `REBELLION_PRODUCTION_DECAY = 1` (reduced from 2) to slow production collapse and give players time to recapture | ✅ Done |
+| RB-20 | After a revolt is put down — the garrison repels it, or the rebel system is reconquered — that system is immune to rebellion for `REBELLION_PROTECTION_TURNS` turns (`rebellion_protected_until_turn = current_turn + REBELLION_PROTECTION_TURNS`), so the same star cannot revolt repeatedly. A disciplined dominant player can thus ride out the rebellion wave and win by dominance; a system conquered by a new owner does not inherit the previous owner's protection (reset to -1) | ✅ Done |
 
 ---
 
@@ -1217,6 +1218,7 @@
 | REBELLION_PRODUCTION_DECAY | 1 | Rate reduction per turn for rebel systems (floor: MIN_PRODUCTION_RATE); reduced from 2 (see RB-19) |
 | REBELLION_DEFECTION_FACTOR | 0.5 | Fraction of garrison fighters that defect per dominance-excess point |
 | REBELLION_DEFECTION_MAX | 0.5 (50%) | Maximum fraction of garrison fighters that can defect |
+| REBELLION_PROTECTION_TURNS | 100 | Turns a system is immune to rebellion after a revolt is put down/reconquered (RB-20) |
 | SHIELD_MIN_BATTERIES | 2 | Minimum batteries per system to participate in a shield line |
 | SHIELD_DAMAGE_FACTOR | 0.04 (4%) | Base attrition loss rate per shield-power-point × density |
 | SHIELD_BLOCKADE_THRESHOLD | 3.0 | Fighters blocked when `min(bat_a, bat_b) × density >= 3.0`; bombers at `>= 6.0` (raised from 2.5, FUT-39) |

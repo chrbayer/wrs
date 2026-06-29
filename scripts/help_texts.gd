@@ -226,7 +226,8 @@ Je höher die Dominanz, desto gefährlicher die Rebellion:
 • Rebellensysteme produzieren jede Runde Fighter (anders als normale neutrale Systeme).
 • Die Produktionsrate sinkt um 1 pro Runde (Untergrenze: 1) — handle schnell!
 • Rückeroberung kostet -2 Produktionspunkte (normal -1, plus -1 Kriegsschaden).
-• Batterien schützen vor Rebellion (voll ausgebaute Systeme sind immun).""",
+• Batterien schützen vor Rebellion (voll ausgebaute Systeme sind immun).
+• Niedergeschlagene Rebellion: Schlägst du einen Aufstand nieder (Garnison siegt) oder eroberst du ein Rebellensystem zurück, ist dieses System 100 Runden lang immun — dasselbe System rebelliert nicht wieder und wieder. Wer die Rebellionswelle übersteht, festigt seine Herrschaft.""",
 
 	"Fog of War": """Du siehst nur Systeme und Flotten in Sichtweite deiner eigenen Systeme und Stationen (250 Pixel).
 
@@ -577,7 +578,8 @@ The higher the dominance, the more dangerous the rebellion:
 - Rebel systems produce fighters every turn (unlike normal neutral systems).
 - Their production rate drops by 1 per turn (floor: 1) -- act fast!
 - Reconquering costs -2 production (normal -1, plus -1 war damage).
-- Batteries protect against rebellion (fully upgraded systems are immune).""",
+- Batteries protect against rebellion (fully upgraded systems are immune).
+- Putting a revolt down: if your garrison repels an uprising or you reconquer a rebel system, that system is immune to rebellion for 100 turns -- the same star won't revolt again and again. Ride out the rebellion wave and your rule becomes secure.""",
 
 	"Fog of War": """You can only see systems and fleets within range of your own systems and stations (250 pixels).
 

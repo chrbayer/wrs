@@ -108,6 +108,10 @@ const REBELLION_STRENGTH_FACTOR: int = 3
 const REBELLION_PRODUCTION_DECAY: int = 1      # Rate reduction per turn for rebel systems
 const REBELLION_DEFECTION_FACTOR: float = 0.5  # Fraction of garrison that defects per dominance excess point
 const REBELLION_DEFECTION_MAX: float = 0.5     # Maximum fraction of garrison that can defect (50%)
+# After a revolt is put down (garrison repels it, or the rebel system is reconquered), that system is
+# immune to rebellion for this many turns — so the same star can't revolt again and again, letting a
+# disciplined dominant player eventually win and giving the field time to recover.
+const REBELLION_PROTECTION_TURNS: int = 100
 
 # Shield line constants (FUT-19)
 const SHIELD_MIN_BATTERIES: int = 2

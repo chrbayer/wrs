@@ -5734,6 +5734,7 @@ func _process_turn_end() -> void:
 			if system.battery_count > 0:
 				system.battery_count = system.battery_count / 2  # Integer division rounds down
 			system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
+			system.rebellion_protected_until_turn = -1  # new owner doesn't inherit the old one's immunity
 
 		# Extra penalty for reconquering a rebel system (RB-14)
 		# Rebel systems are neutral so conquest_occurred is false (PR-11),
@@ -5743,6 +5744,8 @@ func _process_turn_end() -> void:
 			system.apply_rebel_reconquest_penalty()
 			conquest_production_loss += ShipTypes.CONQUEST_PRODUCTION_LOSS + 1
 			system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
+			# Putting the revolt down by force shields the system from another rebellion for a while
+			system.rebellion_protected_until_turn = current_turn + ShipTypes.REBELLION_PROTECTION_TURNS
 
 		# Apply production damage from bombers (FUT-12)
 		if result["production_damage"] > 0:
@@ -6363,6 +6366,9 @@ func _process_rebellions() -> void:
 			# Last system is immune (prevent indirect elimination via rebellion)
 			if count <= 1:
 				continue
+			# Recently suppressed/reconquered systems are immune for a while (no repeat revolts)
+			if current_turn < system.rebellion_protected_until_turn:
+				continue
 
 			# Batteries below max reduce rebellion chance proportionally.
 			# Larger systems (higher production_rate) rebel more easily than small ones.
@@ -6393,6 +6399,9 @@ func _process_rebellions() -> void:
 					system.is_rebel = true
 					system.rebel_production_decay = 0
 					system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
+				else:
+					# Garrison repelled the revolt — shield it from another rebellion for a while
+					system.rebellion_protected_until_turn = current_turn + ShipTypes.REBELLION_PROTECTION_TURNS
 
 				system.update_visuals()
 

@@ -29,6 +29,7 @@ var production_mode: ProductionMode = ProductionMode.FIGHTERS
 var bomber_production_progress: float = 0.0  # Batch delivery every 2 turns
 var is_rebel: bool = false          # True after rebels seize this system
 var rebel_production_decay: int = 0  # Cumulative rate reduction while rebel
+var rebellion_protected_until_turn: int = -1  # Immune to rebellion until this turn (after a suppressed/reconquered revolt)
 var upgrade_progress: float = 0.0  # Progress towards next production rate
 var battery_build_progress: float = 0.0  # Progress towards next battery (2 turns per battery)
 var shield_activate_progress: int = 0
@@ -429,6 +430,7 @@ func to_dict() -> Dictionary:
 		"shield_activate_partner_id": shield_activate_partner_id,
 		"is_rebel": is_rebel,
 		"rebel_production_decay": rebel_production_decay,
+		"rebellion_protected_until_turn": rebellion_protected_until_turn,
 		"position_x": position.x,
 		"position_y": position.y,
 	}
@@ -452,6 +454,7 @@ func apply_dict(d: Dictionary) -> void:
 	shield_activate_partner_id = d["shield_activate_partner_id"]
 	is_rebel = d["is_rebel"]
 	rebel_production_decay = d["rebel_production_decay"]
+	rebellion_protected_until_turn = d.get("rebellion_protected_until_turn", -1)  # additive; old saves lack it
 	update_visuals()
 
 
