@@ -610,3 +610,20 @@ Gepaarte parallele Simulation (4 Bedingungen × 160 Spiele, 4P medium, identisch
 Die KI baut **Schilde selten und Stationen praktisch nie** (8 Platzierungen in 160 Spielen). Ursachen identifiziert: (1) Schilde baut nur Fortress (`_find_fortress_shield_partner` wird ausschließlich aus `_execute_fortress` aufgerufen); (2) Stationsbau ist hinter `neutrals.size()==0` blockiert, was durch memory-basierte „bekannte" Neutrale fast nie erfüllt ist. FUT-19/20 liegen in KI-Spielen brach — exakt das in Abschnitt 8.4 genannte Risiko. Generell: die KI ist mikro-getuned, aber makro-inkohärent (Feature-Silos pro Taktik, deaktivierte Subsysteme Patrouille/Intercept). Eigenes KI-Verhaltens-Projekt, kein Konstanten-Tweak. Ebenfalls erwägenswert: **Bomber-Taktik zurückholen** (jetzt da Bomber mit E viabel sind). Parallel: LLM-KI-Konzept in `FUT-37-LLM-KI-PLANUNG.md`.
 
 **FUT-40-Ergebnis (2026-06-25):** Stationen — Gate gelockert (A) + defensive Lückenfüllung (A2): Bau ~4× häufiger (8→30/160), keine Regression. Schilde über Fortress hinaus (B) — **verworfen**: jede Verbreitung (naiv *und* selektiv) homogenisiert das Defensiv-Meta und regressiert die Balance (Fortress 0–3% Siege, Timeouts hoch). Erkenntnis: Schilde sind ein *komparatives Gut* — „nur Fortress baut Schilde" ist **gewolltes Design**, kein Bug. Bomber-Taktik (C) zurückgestellt. Details: `FUT-40-KI-WERKZEUGNUTZUNG-PLANUNG.md`.
+
+## 12. Rebellions-Schutz (RB-20) — sim-validiert 2026-06-29
+Problem: Bei `dom60/75`-Siegbedingung + Rebellionen an konnte ein dominanter Spieler **nie gewinnen** — seine Systeme rebellierten wieder und wieder und kappten den Produktionsanteil unter die Schwelle (Endlos-Patt). RB-20: nach Niederschlagung/Rückeroberung ist ein System `REBELLION_PROTECTION_TURNS` immun.
+
+**Sweep** (120 Spiele je Wert, gleiche Seeds 3000+, dom75, Rebellionen an, Taktiken RUSH/FORTRESS/BALANCED/ECONOMY):
+
+| Schutz | Timeout | ⌀Runden | Rush | Balanced | Economy | Fortress |
+|--------|---------|---------|------|----------|---------|----------|
+| 0 (Baseline) | 66% | 433 | 16 | 4 | 15 | 6 |
+| 50  | 16% | 300 | 50 | 32 | 16 | 3 |
+| **100** (gewählt) | 7% | 238 | 54 | 36 | 20 | 2 |
+| 150 | 6% | 221 | 51 | 35 | 21 | 6 |
+
+**Befunde:**
+1. Schutz löst das Patt massiv: Timeout 66% → 7% (bei 100). Schon 50 hilft stark; 100 vs 150 marginal → **100 gewählt**.
+2. **Die Schutzdauer steuert den Rush-Vorteil NICHT** — Rush gewinnt bei 50/100/150 praktisch gleich (50/54/51). `REBELLION_PROTECTION_TURNS` ist also **kein** Balancing-Hebel gegen Aggression.
+3. **Mess-Artefakt entlarvt:** Der „economy-centric / Aggression schwach"-Befund (FUT-43) war teils Folge des Patts — Rush *war* gut darin, Dominanz zu erreichen, konnte sie aber nicht in Siege umwandeln (66% Timeout verdeckten das). Mit Schutz konvertiert Aggression → Rush ~48% der entschiedenen Spiele. Das ist eine **eigene** Balance-Frage (Dominanz-/Defection-Parameter oder Rush-spezifisch), nicht über die Schutzdauer lösbar.
