@@ -627,3 +627,16 @@ Problem: Bei `dom60/75`-Siegbedingung + Rebellionen an konnte ein dominanter Spi
 1. Schutz löst das Patt massiv: Timeout 66% → 7% (bei 100). Schon 50 hilft stark; 100 vs 150 marginal → **100 gewählt**.
 2. **Die Schutzdauer steuert den Rush-Vorteil NICHT** — Rush gewinnt bei 50/100/150 praktisch gleich (50/54/51). `REBELLION_PROTECTION_TURNS` ist also **kein** Balancing-Hebel gegen Aggression.
 3. **Mess-Artefakt entlarvt:** Der „economy-centric / Aggression schwach"-Befund (FUT-43) war teils Folge des Patts — Rush *war* gut darin, Dominanz zu erreichen, konnte sie aber nicht in Siege umwandeln (66% Timeout verdeckten das). Mit Schutz konvertiert Aggression → Rush ~48% der entschiedenen Spiele. Das ist eine **eigene** Balance-Frage (Dominanz-/Defection-Parameter oder Rush-spezifisch), nicht über die Schutzdauer lösbar.
+
+### 12.1 Erfüllt RB-20 noch den Anti-Snowball-Zweck? (sim-validiert 2026-06-29)
+Sorge: Macht der 100-Runden-Schutz den Anti-Snowball wirkungslos? **Nein** — Rebellion AN (mit Schutz) vs. AUS, 120 Spiele, gleiche Seeds, dom75:
+
+| | Timeout | ⌀Runden | Rush | Balanced | Economy | Fortress |
+|---|---|---|---|---|---|---|
+| Rebellion AUS | 1% | 102 | 44 | **58** | 13 | 4 |
+| Rebellion AN (Schutz=100) | 7% | 238 | **54** | 36 | 20 | 2 |
+
+- **Fängt den Führenden:** ohne Rebellion gewinnt der effiziente Ökonom Balanced ungebremst (58). Mit Rebellion stürzt Balanced auf 36; die Siege wandern zu Rivalen (Rush +10, Economy +7). Der Schneeball-Sieger wird also real eingefangen und Siege umverteilt.
+- **Fenster für andere:** Rebellion verdoppelt die Spieldauer (102→238) — die umkämpfte Phase, in der der Führende unter der Schwelle gehalten wird.
+- **Schutz neutralisiert nichts:** er behebt nur das *endlose* Patt (Timeout 66%→7%), nicht das Einfangen.
+- Nuance: Rebellion verschiebt das Meta von „Ökonomie gewinnt" (aus) zu „Aggression gewinnt" (an) — sie trifft den effizienten Marktführer, der Aggressor nutzt das Chaos. Der economy-centric-Befund (FUT-43) gilt nur OHNE Rebellion.
