@@ -191,7 +191,7 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var help_text_label: Label = $HUD/HelpScreen/VBox/ContentHBox/ContentScroll/HelpTextLabel
 @onready var close_help_button: Button = $HUD/HelpScreen/VBox/CloseHelpButton
 @onready var help_button: Button = $HUD/TopBar/RightButtons/HelpButton
-@onready var quit_game_button: Button = $HUD/TopBar/RightButtons/QuitGameButton
+@onready var quit_game_button: Button = $HUD/QuitGameButton
 @onready var transition_quit_btn: Button = $TransitionLayer/TransitionScreen/QuitGameButton
 
 # Order config panel
