@@ -102,11 +102,13 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var t0 := Time.get_ticks_msec()
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
 	if doctrine_raw.is_empty():
-		# Empty content (stripped think block) OR a transient transport drop (HTTP 0 / connection
-		# error). Brief backoff so a momentarily-busy server can recover, then retry once before falling
-		# back — much cheaper than losing the LLM turn.
+		# Empty content. Two causes: (a) the reasoning ran away to the token cap (finish_reason=length —
+		# the model fills ANY MAX_TOKENS budget, so raising it doesn't help) → retry with thinking OFF so
+		# we get a fast snap doctrine instead of capping again; (b) a transient transport drop → plain
+		# retry after a brief backoff. Either way the retry avoids losing the turn to a heuristic fallback.
+		var no_think := "finish_reason=length" in last_chat_error
 		await get_tree().create_timer(1.5).timeout
-		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE)
+		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE, LlmConfig.ENDPOINT, LlmConfig.MODEL, no_think)
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
 	rec["stage1_len"] = doctrine_raw.length()
 	_log("turn %d player %d STAGE1 RESPONSE" % [p_current_turn, player_id], [],
@@ -172,7 +174,8 @@ var last_chat_error: String = ""
 ## A non-empty `grammar` (GBNF) hard-constrains the output and replaces the json_object response_format.
 ## endpoint/model default to the primary (reasoning) instance; the structuring pass overrides them.
 func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig.TEMPERATURE,
-		endpoint: String = LlmConfig.ENDPOINT, model: String = LlmConfig.MODEL) -> String:
+		endpoint: String = LlmConfig.ENDPOINT, model: String = LlmConfig.MODEL,
+		force_no_think: bool = false) -> String:
 	last_chat_error = ""
 	var payload := {
 		"model": model,
@@ -185,8 +188,9 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		payload["response_format"] = {"type": "json_object"}
 	else:
 		payload["grammar"] = grammar
-	# Optional: disable the <think> block for Stage 1 (qwen3 has no graduated effort; on/off only).
-	if _stage_label == "stage1" and LlmConfig.STAGE1_DISABLE_THINKING:
+	# Disable the <think> block (qwen3 has no graduated effort; on/off only): either globally for Stage 1
+	# via config, or per-call when a runaway-reasoning retry forces it.
+	if force_no_think or (_stage_label == "stage1" and LlmConfig.STAGE1_DISABLE_THINKING):
 		payload["chat_template_kwargs"] = {"enable_thinking": false}
 	var body := JSON.stringify(payload)
 	# Per-call telemetry: wall-clock timestamp, request bytes, response bytes, status, latency — appended
