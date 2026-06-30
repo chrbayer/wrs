@@ -303,3 +303,17 @@ Vier LLM-Personas, Reasoning Stage 1 AN, RB-20-Rebellionsschutz aktiv, dom75. **
 **Verhalten / Spielstärke (konsistent):**
 - **merchant (Ökonomie) führt** (3→24 Systeme); **warlord (Aggression) stirbt ZUERST** (~R40), **warden (Defensive) zweiter** (~R48); opportunist Vize (15→12). Reproduziert das LLM-vs-LLM-Muster aus §11 — Ökonomie schlägt Aggression/Defensive.
 - Anmerkung: Im *Heuristik*-Sim gewann Rush; im *LLM*-Spiel verliert die Persona-Aggression (warlord) — die Persona-getriebene Aggression führt nicht so effizient aus wie die getunte Rush-Heuristik.
+
+## 13. Budget-4000-Lauf — **dom75-Sieg, RB-20 im echten Spiel bestätigt** (2026-06-30, seed 2)
+Vier LLM-Personas, Stage-1-Reasoning mit Server-`--reasoning-budget 4000`, RB-20 aktiv, dom75.
+
+**Ergebnis: Spiel ENDETE bei Runde 71 durch dom75 — merchant gewinnt.**
+- **merchant (Ökonomie) Sieger** (26 Systeme, Dominanz 1.67); opportunist kollabiert (9); **warlord zuerst tot (~R24)**, warden zweiter (~R48). Reproduziert „Ökonomie > Aggression/Defensive".
+- **RB-20 bestätigt:** dasselbe Setup lief *vor* RB-20 102+ Runden ins Patt (kein Sieger); jetzt **sauberer dom75-Sieg bei R71**. Nur **16-17 Rebellen-Systeme** am Ende (unbeschränkter Referenz-Lauf §12: 55) → der Schutz lässt den Führenden konsolidieren statt die Karte zu zersplittern. Genau die Design-Absicht.
+
+**Reasoning-Budget 4000 — Wirkung:**
+- **Stabilität:** keine neuen `finish_reason=length`-Caps (Reasoning gekappt ~5-14k Zeichen statt 41k). Verbleibende Fehler = transiente Connection-Drops (HTTP 0), vom Retry abgefangen (0 Fallbacks) — separates server-seitiges Thema, nicht budget-bedingt.
+- **Tempo:** Frühspiel unverändert (~107s, Budget bindet erst >4000 Tokens); kappt nur den Spätspiel-Runaway-Schwanz. Für generelles Tempo bräuchte es ~2000.
+- **Spielstärke:** Makro erhalten (gleicher Sieger-Typ, dom75-Ende). Mikro-Indizien leicht schwächer (Drops 4.1%→6.8%, warlord attack 21→1) — aber stochastisch/unsauber (Einzelspiel) und ohne Einfluss aufs Ergebnis.
+
+**Fazit:** RB-20 + Budget 4000 = **sauber endendes, kompetentes LLM-vs-LLM-Spiel**. Offen: A/B Budget 4000 vs 2000 (Tempo vs Mikro-Qualität) über mehrere Seeds, falls relevant.
