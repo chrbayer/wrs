@@ -199,7 +199,11 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		"req_bytes": body.to_utf8_buffer().size(), "resp_bytes": 0, "status": -1, "ms": 0}
 	_turn_calls.append(call)
 	var t_start := Time.get_ticks_msec()
-	var err := _http.request(endpoint, ["Content-Type: application/json"],
+	# Connection: close — don't leave HTTP/1.1 keep-alive connections open. Over a long game the idle
+	# keep-alive connections pile up server-side; the newer llama.cpp build hits a connection limit
+	# around turn 30 and then refuses new connects (result 2 / CANT_CONNECT). Closing each connection
+	# after its response prevents the accumulation. (A client restart cleared it — the leak is here.)
+	var err := _http.request(endpoint, ["Content-Type: application/json", "Connection: close"],
 		HTTPClient.METHOD_POST, body)
 	if err != OK:
 		return _chat_fail("request() error %d (endpoint unreachable? %s)" % [err, endpoint])
