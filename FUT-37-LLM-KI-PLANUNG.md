@@ -285,3 +285,21 @@ Vier LLM-Spieler, je eine Persona. **Ausgang spielmechanisch stimmig und Persona
 - **Qualität:** Doktrin 100% geparst; Order-Drops Gewinner (merchant 8.4%, opportunist 7.7%) < Verlierer
   (warlord 11.9%, warden 15.5%). Offen: nur 1 Seed (Statistik fehlt); Rebellions-Patt verhinderte sauberen
   dom75-Sieg (merchant 27→15-18 durch Revolten); Stage-1-Reasoning überlang (138s, separat adressiert).
+
+## 12. Referenz-Lauf: Reasoning-AN + RB-20 (2026-06-30, seed 2, ~Runde 68, im Lauf)
+Vier LLM-Personas, Reasoning Stage 1 AN, RB-20-Rebellionsschutz aktiv, dom75. **Referenz-Snapshot.**
+
+**Stabilität / Fehler (robust):**
+- **0 Fallbacks / 226 Züge** — alle Retries fingen alles ab. Grammatik 226/226 (8002).
+- 33 CHAT-FAIL-Warnungen, aber alle abgefangen: 31× `HTTP 0` (transiente Connection-Drops durch Slot-Sättigung beim langen Reasoning), ~2× `finish_reason=length` (Runaway-Reasoning). **Keine verlorenen Züge.**
+- **Latenz hoch:** Stage-1 ⌀138s, max 467s; resp max 42994 Zeichen (Runaway). Wurzel = unbeschränktes Reasoning → Empfehlung `--reasoning-budget` server-seitig (Build unterstützt es, vgl. 8002).
+- Order-Drops 4.1% — sauber. Doktrin variiert (attack 85 / expand 72 / consolidate 40 / defend 27).
+
+**Rebellions-Wirkung (RB-20 greift):**
+- **590× `revolt-IMMUNE(protected …)`** in eigenen Systemen → Schutz aktiv, Führender hält/baut seine Systeme.
+- ABER **bis zu 55 Rebellen-Systeme** gleichzeitig auf der Karte: der Aufstiegs-Revolt-Welle (vor Greifen des Per-System-Schutzes) fragmentiert die Karte stark → dom75 langsam erreichbar trotz Schutz. (Im Heuristik-Sim resolvte RB-20 zu 7% Timeout; LLM-Spiel zäher, da Führende Rebellen weniger effizient zurückerobern.)
+- Dominanz P1 ~1.5 (stabil), nicht crushing — Anti-Snowball + Fragmentierung deckeln.
+
+**Verhalten / Spielstärke (konsistent):**
+- **merchant (Ökonomie) führt** (3→24 Systeme); **warlord (Aggression) stirbt ZUERST** (~R40), **warden (Defensive) zweiter** (~R48); opportunist Vize (15→12). Reproduziert das LLM-vs-LLM-Muster aus §11 — Ökonomie schlägt Aggression/Defensive.
+- Anmerkung: Im *Heuristik*-Sim gewann Rush; im *LLM*-Spiel verliert die Persona-Aggression (warlord) — die Persona-getriebene Aggression führt nicht so effizient aus wie die getunte Rush-Heuristik.
