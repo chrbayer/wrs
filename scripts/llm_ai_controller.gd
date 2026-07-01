@@ -29,6 +29,12 @@ func _ready() -> void:
 	_http = HTTPRequest.new()
 	_http.timeout = LlmConfig.REQUEST_TIMEOUT_SEC
 	_http.body_size_limit = -1  # no cap on the response body (long reasoning + JSON)
+	# Service the socket on its OWN thread, NOT the main thread. Otherwise, when all living LLM players
+	# fire their Stage-1 request at round start, the main thread is busy building the next player's
+	# (expensive, empire-sized) prompt and cannot pump the in-flight sockets — the server hits its 5s
+	# read timeout and severs every simultaneous connection at once (result 4). Worse late-game (bigger
+	# prompts → longer starvation). Threading each request removes the main-thread dependency entirely.
+	_http.use_threads = true
 	add_child(_http)
 
 
