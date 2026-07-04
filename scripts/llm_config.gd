@@ -16,11 +16,14 @@ const REQUEST_TIMEOUT_SEC: float = 900.0 # per call (15 min). Stage-1 reasoning 
                                           # 600s cap; raised so the longest think blocks don't trip a
                                           # client timeout. On timeout the heuristic AI takes the turn.
 
-# Optional: turn the reasoning model's <think> block OFF for Stage 1 (qwen3 has no graduated "less
-# thinking" — only on/off). With it off, the doctrine is a fast snap decision on the (already richly
-# pre-computed) options instead of a 150s deliberation. Empty/false = keep thinking. EXPERIMENTAL —
-# only set true to A/B test speed vs. decision quality; sent as chat_template_kwargs.enable_thinking.
-const STAGE1_DISABLE_THINKING: bool = false
+# Turn the reasoning model's <think> block OFF for Stage 1 (qwen3 has no graduated "less thinking" —
+# only on/off). With it off, the doctrine is a fast snap decision on the (already richly pre-computed)
+# options instead of a ~100s deliberation. Sent as chat_template_kwargs.enable_thinking=false.
+# DEFAULT true per the A/B/C reasoning-budget study (FUT-37 §14): budget 4000/2000/0 all reached the
+# same persona-driven outcome with the same illegal-order rate; reasoning-off was ~6× faster, had no
+# hollow doctrines, and its visible `reason` text was as good or denser. Reasoning buys no measurable
+# game strength here, so it stays off. Set false only for readable <think> traces in demos.
+const STAGE1_DISABLE_THINKING: bool = true
 
 # Stage 2 (orders) routing. The reasoning model on the primary ENDPOINT can't be GBNF-constrained: its
 # chat template forces a <think> block that conflicts with a JSON-only grammar (failed 8/8 in the eval
