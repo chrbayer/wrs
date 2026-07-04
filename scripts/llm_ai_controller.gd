@@ -107,21 +107,33 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	_stage_label = "stage1"
 	var t0 := Time.get_ticks_msec()
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
-	if doctrine_raw.is_empty():
-		# Empty content. Two causes: (a) the reasoning ran away to the token cap (finish_reason=length —
-		# the model fills ANY MAX_TOKENS budget, so raising it doesn't help) → retry with thinking OFF so
-		# we get a fast snap doctrine instead of capping again; (b) a transient transport drop → plain
-		# retry after a brief backoff. Either way the retry avoids losing the turn to a heuristic fallback.
-		var no_think := "finish_reason=length" in last_chat_error
+	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
+	# Retry ladder when Stage-1 yields no usable doctrine. Two failure shapes land here:
+	#   * empty content — the reasoning ran to the token cap (finish_reason=length) or a transport drop;
+	#   * non-empty but hollow — the <think> block ate the budget and left a malformed / field-less JSON
+	#     (blank `posture`). Stage-2 can still run doctrine-less, but the turn then plays with no strategic
+	#     direction (observed ~3/348 turns at reasoning budget 4000). So a couple of cheap re-attempts:
+	#   1. plain retry on the reasoning instance — the <think> block runs a little differently each pass
+	#      and usually lands the JSON the second time;
+	#   2. if it STILL overflows, fall back to the reasoning-FREE instance (:8002 /no_think) when reachable
+	#      — it cannot run away, so a fast snap doctrine beats a blind turn.
+	if not _doctrine_ok(doctrine):
 		await get_tree().create_timer(1.5).timeout
-		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE, LlmConfig.ENDPOINT, LlmConfig.MODEL, no_think)
+		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE)
+		doctrine = _parse_doctrine(doctrine_raw)
+	if not _doctrine_ok(doctrine) and await _orders_use_grammar():
+		var snap := await _chat(messages, "", LlmConfig.TEMPERATURE, LlmConfig.GRAMMAR_ENDPOINT,
+			LlmConfig.GRAMMAR_MODEL, true)
+		var snap_doc := _parse_doctrine(snap)
+		if _doctrine_ok(snap_doc):
+			doctrine_raw = snap
+			doctrine = snap_doc
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
 	rec["stage1_len"] = doctrine_raw.length()
 	_log("turn %d player %d STAGE1 RESPONSE" % [p_current_turn, player_id], [],
 		doctrine_raw if not doctrine_raw.is_empty() else "(empty / request failed)")
 	if doctrine_raw.is_empty():
 		return fb.call("no Stage 1 response" + (" — " + last_chat_error if not last_chat_error.is_empty() else " (empty content)"))
-	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
 	rec["doctrine"] = doctrine
 	rec["doctrine_parsed"] = not doctrine.is_empty()
 
@@ -511,6 +523,13 @@ func _parse_doctrine(content: String) -> Dictionary:
 		"production_stance": str(data.get("production_stance", "")),
 		"reason": str(data.get("reason", "")),
 	}
+
+
+## A doctrine is usable only if it parsed AND carries a real posture. An empty dict (unparseable) or a
+## hollow JSON with a blank posture means the Stage-1 reasoning overflowed and left no direction — the
+## caller retries rather than run Stage-2 blind.
+func _doctrine_ok(d: Dictionary) -> bool:
+	return not d.is_empty() and not str(d.get("posture", "")).strip_edges().is_empty()
 
 
 func _mode_from_string(m: String) -> int:
