@@ -166,13 +166,17 @@ Existenz** der zweiten Instanz (TCP-Probe einmal pro Session, `_orders_use_gramm
 In beiden Fällen: Parse-Fehler/leer/ungültig → **Heuristik-Fallback**. Eval-Log markiert `"grammar": true`,
 wenn der Orders-Schritt über die Grammatik-Instanz lief.
 
-**Kollaps auf EINE Instanz (2026-07-04):** Seit `DISABLE_THINKING=true` (§14) unterdrückt **jeder** Request
-den `<think>`-Block (`enable_thinking=false`) — auch der GBNF-Orders-Call. Damit entfällt der Grund für die
-zweite Instanz: eine einzige reasoning-fähige Instanz bedient beide Stufen *und* die Grammatik. `ENDPOINT`
-und `GRAMMAR_ENDPOINT` zeigen beide auf **:8001**. Das Routing/`_orders_use_grammar` bleibt unverändert
-(Probe trifft jetzt denselben Port). **Achtung:** Wird Reasoning wieder aktiviert (`DISABLE_THINKING=false`),
-muss `GRAMMAR_ENDPOINT` erneut auf eine separate `/no_think`-Instanz zeigen — Grammatik auf einer
-denkenden Instanz scheitert wie gehabt (8/8).
+**Kollaps auf EINE Instanz (2026-07-04) — Korrektur:** Der Request-Hint `enable_thinking=false` schaltet das
+Denken auf einer reasoning-fähigen Instanz **nicht** ab (verifiziert 2026-07-04). Die Reasoning-Kontrolle ist
+also eine **Server-Launch-Entscheidung**, kein Request-Flag. Ob eine oder zwei Instanzen nötig sind, hängt
+allein davon ab, wie **:8001** gestartet wird:
+- **:8001 reasoning-frei gestartet** (z.B. `/no_think`-Build oder `--reasoning-budget 0`) → identisch zu :8002,
+  bedient beide Stufen *und* die Grammatik → `GRAMMAR_ENDPOINT = :8001`, **eine Instanz** total. Default, passt
+  zur Reasoning-off-Empfehlung (§14).
+- **:8001 mit Reasoning gestartet** → Grammatik dort scheitert (8/8) → separate `/no_think`-Instanz (z.B. :8002)
+  nötig, `GRAMMAR_ENDPOINT` dorthin → **zwei Instanzen**.
+
+Das Routing/`_orders_use_grammar` (TCP-Probe) bleibt in beiden Fällen unverändert.
 
 ### 10.6 Bausteine (Umsetzungsreihenfolge) — Stand 2026-06-28: **alle umgesetzt (SP)**
 1. **`LlmPromptBuilder`** (State→Prompt): Regeln-Digest (konstant) · FoW-Weltzustand-Digest · engine-
@@ -353,5 +357,6 @@ fraß das Budget, leere Doktrin — jetzt durch den Doktrin-Retry-Ladder abgefan
 
 **Fazit:** **Reasoning off (Budget 0) ist der Kosten/Nutzen-Sieger** — ~6× schneller, null hohle
 Doktrinen, gleichwertige/dichtere Begründungen, gleiche Order-Legalität, gleicher Ausgang. Die teuren
-Budgets kosten Minuten pro Zug ohne messbaren Spielgewinn. **Empfehlung: `STAGE1_DISABLE_THINKING = true`
-als Default.** Kleines Budget (2000) nur, wenn lesbare Reasoning-Traces für Demos gewünscht sind.
+Budgets kosten Minuten pro Zug ohne messbaren Spielgewinn. **Empfehlung: die Instanz reasoning-frei
+starten** (server-seitig: `/no_think`-Build oder `--reasoning-budget 0`; der Request-Hint `enable_thinking=
+false`/`DISABLE_THINKING` allein genügt NICHT, s. §10.5). Reasoning nur für lesbare Traces in Demos.

@@ -109,13 +109,13 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
 	# Retry ladder when Stage-1 yields no usable doctrine (empty content, or a non-empty but hollow JSON
-	# with a blank `posture`). Rare now that DISABLE_THINKING is on — but if thinking is re-enabled the
+	# with a blank `posture`). Rare when the instance is reasoning-free — but on a thinking instance the
 	# <think> block can run to the token cap and leave no closing JSON (observed ~3/348 turns at reasoning
 	# budget 4000). Stage-2 can still run doctrine-less, but the turn then plays with no strategic
 	# direction, so a couple of cheap re-attempts:
 	#   1. plain retry — the sampler runs a little differently each pass and usually lands the JSON;
-	#   2. if it STILL fails, force a no-think snap decision on the grammar instance (guaranteed no <think>)
-	#      when reachable — it cannot run away, so a fast snap doctrine beats a blind turn.
+	#   2. if it STILL fails, snap-decide on the grammar instance when reachable (in the recommended
+	#      deployment that instance is reasoning-free, so it cannot run away) — beats a blind turn.
 	if not _doctrine_ok(doctrine):
 		await get_tree().create_timer(1.5).timeout
 		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE)
@@ -205,9 +205,9 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		payload["response_format"] = {"type": "json_object"}
 	else:
 		payload["grammar"] = grammar
-	# Disable the <think> block (qwen3 has no graduated effort; on/off only): either globally via config
-	# (all stages — also what lets the grammar step share the primary instance), or per-call when a
-	# runaway-reasoning retry forces it.
+	# Best-effort request hint to skip the <think> block (qwen3 has on/off only). NOT reliable on a
+	# reasoning-capable instance — the real reasoning-off switch is server-side (see LlmConfig). Sent
+	# either globally via config or per-call when a runaway-reasoning retry asks for it.
 	if force_no_think or LlmConfig.DISABLE_THINKING:
 		payload["chat_template_kwargs"] = {"enable_thinking": false}
 	var body := JSON.stringify(payload)
