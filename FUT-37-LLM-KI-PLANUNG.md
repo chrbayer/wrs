@@ -360,3 +360,32 @@ Doktrinen, gleichwertige/dichtere Begründungen, gleiche Order-Legalität, gleic
 Budgets kosten Minuten pro Zug ohne messbaren Spielgewinn. **Empfehlung: die Instanz reasoning-frei
 starten** (server-seitig: `/no_think`-Build oder `--reasoning-budget 0`; der Request-Hint `enable_thinking=
 false`/`DISABLE_THINKING` allein genügt NICHT, s. §10.5). Reasoning nur für lesbare Traces in Demos.
+
+## 15. Betriebs-Setup — reasoning-freie EINE Instanz auf :8001 (Referenz)
+
+Der empfohlene Default (§14) und der 2026-07-04-Kontrolllauf laufen auf **einem** `llama-server` auf
+Port 8001, reasoning-frei gestartet. Diese Instanz bedient beide Stufen *und* die GBNF-Grammatik
+(`ENDPOINT` = `GRAMMAR_ENDPOINT` = :8001). Referenz-Startkommando (Modellpfad anpassen):
+
+```bash
+LD_PRELOAD=/lib64/libjemalloc.so.2 \
+  llama-server -m <qwen-moe-modell.gguf> \
+  --host 127.0.0.1 --port 8001 \
+  -ngl 99 \
+  --ctx-size 65536 \
+  --parallel 1 \
+  --reasoning-budget 0
+```
+
+Warum jede Flagge:
+- **`LD_PRELOAD=…libjemalloc…`** — verhindert das glibc-Arena-Fragmentierungs-Wachstum (Speicher lief
+  sonst über Runden voll bis Swap/OOM). **Kritisch.**
+- **`--parallel 1`** — serialisiert die Requests server-seitig; ohne das kappte der 5s-Read-Timeout bei
+  gleichzeitigen Rundenstart-Anfragen alle Verbindungen zusammen (Error 4). Zusammen mit dem client-
+  seitigen `use_threads`-Fix (Commit `9fd9bfd`) sind die Verbindungsabbrüche weg.
+- **`--reasoning-budget 0`** — schaltet das Reasoning **server-seitig** ab (der Request-Hint genügt nicht,
+  §10.5). Das ist der eigentliche Reasoning-off-Schalter der §14-Empfehlung.
+- **`--ctx-size 65536`** — 64k; beobachtetes Maximum lag bei ~9.3k Tokens/Request, also reichlich Reserve.
+
+**Zwei Instanzen** braucht es nur, wenn 8001 MIT Reasoning läuft (Demos): dann eine separate
+`/no_think`-Instanz auf :8002 und `GRAMMAR_ENDPOINT` dorthin (§10.5).
