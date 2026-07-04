@@ -723,8 +723,8 @@ func _ensure_seed_ui() -> void:
 			_seed_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 			_seed_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 			_seed_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-			_seed_label.offset_right = -8
-			_seed_label.offset_bottom = -6
+			_seed_label.offset_right = -20  # match the 20px horizontal margin of the other corners
+			_seed_label.offset_bottom = -10  # match the 10px vertical margin of TopBar/BottomBar
 			_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			_seed_label.mouse_filter = Control.MOUSE_FILTER_IGNORE  # don't block clicks
 			_seed_label.modulate = Color(1, 1, 1, 0.6)  # subtle
@@ -1025,7 +1025,13 @@ func _rebuild_player_config(count: int) -> void:
 		tactic_option.add_item(_t("economy"), Player.AiTactic.ECONOMY)
 		tactic_option.add_item(_t("balanced"), Player.AiTactic.BALANCED)
 		tactic_option.add_item(_t("bomber"), Player.AiTactic.BOMBER)
-		tactic_option.add_item("LLM", Player.AiTactic.LLM)  # FUT-37: local-model AI player
+		# FUT-37: local-model AI players. One entry per persona in this single list (the id stays LLM; the
+		# persona key rides along as item metadata). "Auto" leaves the persona empty → round-robin at start.
+		tactic_option.add_item("LLM: Auto", Player.AiTactic.LLM)
+		tactic_option.set_item_metadata(tactic_option.item_count - 1, "")
+		for _pk in LlmConfig.PERSONAS.keys():
+			tactic_option.add_item("LLM: %s" % str(_pk).capitalize(), Player.AiTactic.LLM)
+			tactic_option.set_item_metadata(tactic_option.item_count - 1, _pk)
 		tactic_option.name = "TacticOption_%d" % i
 		tactic_option.custom_minimum_size = Vector2(130, 0)
 		tactic_option.visible = false
@@ -1040,11 +1046,14 @@ func _rebuild_player_config(count: int) -> void:
 				name_input.visible = false
 				type_option.select(1)  # AI
 				tactic_option.visible = true
-				# Find tactic index by id
+				# Find tactic index by id; for LLM also match the persona (all LLM items share the id).
 				for idx in range(tactic_option.item_count):
-					if tactic_option.get_item_id(idx) == cfg["tactic"]:
-						tactic_option.select(idx)
-						break
+					if tactic_option.get_item_id(idx) != cfg["tactic"]:
+						continue
+					if cfg["tactic"] == Player.AiTactic.LLM and str(tactic_option.get_item_metadata(idx)) != cfg.get("persona", ""):
+						continue
+					tactic_option.select(idx)
+					break
 
 		# Connect type change to show/hide tactic
 		type_option.item_selected.connect(_on_player_type_changed.bind(i))
@@ -1086,10 +1095,16 @@ func _on_start_game_pressed() -> void:
 		var name_input = row.get_node("NameInput_%d" % i) as LineEdit
 		var is_ai = type_option.get_selected_id() == 1
 		var tactic = tactic_option.get_selected_id() if is_ai else Player.AiTactic.NONE
+		# FUT-37: for an LLM tactic the chosen persona rides along as the selected item's metadata
+		# ("" = Auto → round-robin at game start).
+		var persona := ""
+		if is_ai and tactic == Player.AiTactic.LLM:
+			var md = tactic_option.get_item_metadata(tactic_option.selected)
+			persona = str(md) if md != null else ""
 		var player_name = ""
 		if name_input and not is_ai:
 			player_name = name_input.text.strip_edges()
-		player_configs.append({"is_ai": is_ai, "tactic": tactic, "name": player_name})
+		player_configs.append({"is_ai": is_ai, "tactic": tactic, "name": player_name, "persona": persona})
 
 	# Remember setup for restart
 	last_setup_player_count = player_count
@@ -1152,7 +1167,9 @@ func _start_game(player_configs: Array = []) -> void:
 	for i in range(player_count):
 		if i < player_configs.size():
 			var cfg = player_configs[i]
-			players.append(Player.new(i, cfg.get("name", ""), cfg["is_ai"], cfg["tactic"]))
+			var np := Player.new(i, cfg.get("name", ""), cfg["is_ai"], cfg["tactic"])
+			np.llm_persona = cfg.get("persona", "")  # explicit pick; "" (Auto) → round-robin below
+			players.append(np)
 		else:
 			players.append(Player.new(i))
 
