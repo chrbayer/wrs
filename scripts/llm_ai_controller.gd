@@ -217,11 +217,12 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		"req_bytes": body.to_utf8_buffer().size(), "resp_bytes": 0, "status": -1, "ms": 0}
 	_turn_calls.append(call)
 	var t_start := Time.get_ticks_msec()
-	# Connection: close — don't leave HTTP/1.1 keep-alive connections open. Over a long game the idle
-	# keep-alive connections pile up server-side; the newer llama.cpp build hits a connection limit
-	# around turn 30 and then refuses new connects (result 2 / CANT_CONNECT). Closing each connection
-	# after its response prevents the accumulation. (A client restart cleared it — the leak is here.)
-	var err := _http.request(endpoint, ["Content-Type: application/json", "Connection: close"],
+	# Keep-alive is fine again. The old `Connection: close` header guarded against server-side idle
+	# connections piling up to llama.cpp's connection limit (~turn 30 → result 2 / CANT_CONNECT), but
+	# that pile-up was a symptom of the memory blow-up (fixed with jemalloc) plus many simultaneous
+	# slots. On `--parallel 1` with one threaded in-flight request at a time there is at most one client
+	# connection, so nothing accumulates — reusing it just skips a per-call TCP handshake.
+	var err := _http.request(endpoint, ["Content-Type: application/json"],
 		HTTPClient.METHOD_POST, body)
 	if err != OK:
 		return _chat_fail("request() error %d (endpoint unreachable? %s)" % [err, endpoint])
