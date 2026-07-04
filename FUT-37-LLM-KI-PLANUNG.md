@@ -317,3 +317,33 @@ Vier LLM-Personas, Stage-1-Reasoning mit Server-`--reasoning-budget 4000`, RB-20
 - **Spielstärke:** Makro erhalten (gleicher Sieger-Typ, dom75-Ende). Mikro-Indizien leicht schwächer (Drops 4.1%→6.8%, warlord attack 21→1) — aber stochastisch/unsauber (Einzelspiel) und ohne Einfluss aufs Ergebnis.
 
 **Fazit:** RB-20 + Budget 4000 = **sauber endendes, kompetentes LLM-vs-LLM-Spiel**. Offen: A/B Budget 4000 vs 2000 (Tempo vs Mikro-Qualität) über mehrere Seeds, falls relevant.
+
+## 14. A/B/C Reasoning-Budget 4000 / 2000 / 0 (2026-07-04, `--parallel 1`, ctx 64k)
+
+Drei vollständige Läufe, je ein Budget, gleiche Persona-Belegung (p0 warlord, p1 merchant, p2 warden,
+p3 opportunist). Alle drei liefen **komplett fehlerfrei durch** (0 non-200, 0 Fallbacks über 1702 Calls
+zusammen) — `--parallel 1` serialisiert die Requests server-seitig, dazu der `use_threads`-Fix. **Ein
+Spiel pro Budget → richtungsweisend, nicht statistisch belastbar**, aber über die drei Läufe konsistent.
+
+**Ausgang ist personagesteuert, nicht budgetgesteuert.** In allen drei Läufen: **warlord stirbt zuerst**
+(T22-29), **merchant überlebt/gewinnt immer**; warden mittig raus (T50-71). Reproduziert erneut
+„Ökonomie > Aggression/Defensive" — das Reasoning-Budget ändert **nichts** am Ausgang. Wer gewinnt,
+entscheidet die Spielstruktur, nicht die Denktiefe.
+
+**Reasoning kauft keine Regelkonformität.** Illegale-Order-Quote flach: 4000 = 4.8 %, 2000 = 5.7 %,
+0 = 4.3 %. Legalität kommt aus der FoW-Validierung der Engine, nicht aus dem Modell.
+
+**Entscheidungsqualität bei Budget 0 sichtbar gleichwertig — teils dichter.** Ohne `<think>`-Block legt
+das Modell sein Denken ins sichtbare `reason`-Feld → Median-Reason **länger** (298 vs. 210/223 Zeichen)
+und inhaltlich stark (z.B. Merchant T38 antizipiert Wellen-Attrition durch Reisezeit-Unterschiede — die
+subtilste der drei Begründungen). Posture-Mix unterscheidet sich (mehr Reasoning → mehr attack/
+consolidate; 0 → mehr defend), aber nicht erkennbar „besser".
+
+**Tempo:** Stage-1-Median 4000 = 107s, 2000 = 103s (Median kaum billiger, nur Worst-Case 317s→222s),
+**0 = 17s (~6×)**. Budget 0: null hohle Doktrinen; 4000/2000 hatten je 2-3 „blinde" Züge (Reasoning
+fraß das Budget, leere Doktrin — jetzt durch den Doktrin-Retry-Ladder abgefangen, Commit `fd8b335`).
+
+**Fazit:** **Reasoning off (Budget 0) ist der Kosten/Nutzen-Sieger** — ~6× schneller, null hohle
+Doktrinen, gleichwertige/dichtere Begründungen, gleiche Order-Legalität, gleicher Ausgang. Die teuren
+Budgets kosten Minuten pro Zug ohne messbaren Spielgewinn. **Empfehlung: `STAGE1_DISABLE_THINKING = true`
+als Default.** Kleines Budget (2000) nur, wenn lesbare Reasoning-Traces für Demos gewünscht sind.
