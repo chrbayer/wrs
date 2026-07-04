@@ -108,15 +108,14 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var t0 := Time.get_ticks_msec()
 	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
-	# Retry ladder when Stage-1 yields no usable doctrine. Two failure shapes land here:
-	#   * empty content — the reasoning ran to the token cap (finish_reason=length) or a transport drop;
-	#   * non-empty but hollow — the <think> block ate the budget and left a malformed / field-less JSON
-	#     (blank `posture`). Stage-2 can still run doctrine-less, but the turn then plays with no strategic
-	#     direction (observed ~3/348 turns at reasoning budget 4000). So a couple of cheap re-attempts:
-	#   1. plain retry on the reasoning instance — the <think> block runs a little differently each pass
-	#      and usually lands the JSON the second time;
-	#   2. if it STILL overflows, fall back to the reasoning-FREE instance (:8002 /no_think) when reachable
-	#      — it cannot run away, so a fast snap doctrine beats a blind turn.
+	# Retry ladder when Stage-1 yields no usable doctrine (empty content, or a non-empty but hollow JSON
+	# with a blank `posture`). Rare now that DISABLE_THINKING is on — but if thinking is re-enabled the
+	# <think> block can run to the token cap and leave no closing JSON (observed ~3/348 turns at reasoning
+	# budget 4000). Stage-2 can still run doctrine-less, but the turn then plays with no strategic
+	# direction, so a couple of cheap re-attempts:
+	#   1. plain retry — the sampler runs a little differently each pass and usually lands the JSON;
+	#   2. if it STILL fails, force a no-think snap decision on the grammar instance (guaranteed no <think>)
+	#      when reachable — it cannot run away, so a fast snap doctrine beats a blind turn.
 	if not _doctrine_ok(doctrine):
 		await get_tree().create_timer(1.5).timeout
 		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE)
@@ -206,9 +205,10 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		payload["response_format"] = {"type": "json_object"}
 	else:
 		payload["grammar"] = grammar
-	# Disable the <think> block (qwen3 has no graduated effort; on/off only): either globally for Stage 1
-	# via config, or per-call when a runaway-reasoning retry forces it.
-	if force_no_think or (_stage_label == "stage1" and LlmConfig.STAGE1_DISABLE_THINKING):
+	# Disable the <think> block (qwen3 has no graduated effort; on/off only): either globally via config
+	# (all stages — also what lets the grammar step share the primary instance), or per-call when a
+	# runaway-reasoning retry forces it.
+	if force_no_think or LlmConfig.DISABLE_THINKING:
 		payload["chat_template_kwargs"] = {"enable_thinking": false}
 	var body := JSON.stringify(payload)
 	# Per-call telemetry: wall-clock timestamp, request bytes, response bytes, status, latency — appended

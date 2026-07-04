@@ -166,6 +166,14 @@ Existenz** der zweiten Instanz (TCP-Probe einmal pro Session, `_orders_use_gramm
 In beiden Fällen: Parse-Fehler/leer/ungültig → **Heuristik-Fallback**. Eval-Log markiert `"grammar": true`,
 wenn der Orders-Schritt über die Grammatik-Instanz lief.
 
+**Kollaps auf EINE Instanz (2026-07-04):** Seit `DISABLE_THINKING=true` (§14) unterdrückt **jeder** Request
+den `<think>`-Block (`enable_thinking=false`) — auch der GBNF-Orders-Call. Damit entfällt der Grund für die
+zweite Instanz: eine einzige reasoning-fähige Instanz bedient beide Stufen *und* die Grammatik. `ENDPOINT`
+und `GRAMMAR_ENDPOINT` zeigen beide auf **:8001**. Das Routing/`_orders_use_grammar` bleibt unverändert
+(Probe trifft jetzt denselben Port). **Achtung:** Wird Reasoning wieder aktiviert (`DISABLE_THINKING=false`),
+muss `GRAMMAR_ENDPOINT` erneut auf eine separate `/no_think`-Instanz zeigen — Grammatik auf einer
+denkenden Instanz scheitert wie gehabt (8/8).
+
 ### 10.6 Bausteine (Umsetzungsreihenfolge) — Stand 2026-06-28: **alle umgesetzt (SP)**
 1. **`LlmPromptBuilder`** (State→Prompt): Regeln-Digest (konstant) · FoW-Weltzustand-Digest · engine-
    generierte legale Aktionsoptionen mit Metriken. *(zuerst — Herzstück, standalone testbar)* ✅

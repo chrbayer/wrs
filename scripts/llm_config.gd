@@ -16,24 +16,28 @@ const REQUEST_TIMEOUT_SEC: float = 900.0 # per call (15 min). Stage-1 reasoning 
                                           # 600s cap; raised so the longest think blocks don't trip a
                                           # client timeout. On timeout the heuristic AI takes the turn.
 
-# Turn the reasoning model's <think> block OFF for Stage 1 (qwen3 has no graduated "less thinking" —
-# only on/off). With it off, the doctrine is a fast snap decision on the (already richly pre-computed)
-# options instead of a ~100s deliberation. Sent as chat_template_kwargs.enable_thinking=false.
+# Turn the reasoning model's <think> block OFF for ALL calls (qwen3 has no graduated "less thinking" —
+# only on/off). With it off, every step is a fast snap decision on the (already richly pre-computed)
+# options instead of a ~100s deliberation. Sent as chat_template_kwargs.enable_thinking=false on every
+# request, so it also lets the GBNF-constrained orders step share ONE instance (see GRAMMAR_ENDPOINT).
 # DEFAULT true per the A/B/C reasoning-budget study (FUT-37 §14): budget 4000/2000/0 all reached the
 # same persona-driven outcome with the same illegal-order rate; reasoning-off was ~6× faster, had no
 # hollow doctrines, and its visible `reason` text was as good or denser. Reasoning buys no measurable
 # game strength here, so it stays off. Set false only for readable <think> traces in demos.
-const STAGE1_DISABLE_THINKING: bool = true
+const DISABLE_THINKING: bool = true
 
-# Stage 2 (orders) routing. The reasoning model on the primary ENDPOINT can't be GBNF-constrained: its
-# chat template forces a <think> block that conflicts with a JSON-only grammar (failed 8/8 in the eval
-# log) — so grammar is NEVER attempted on the reasoning instance. Instead, routing is by EXISTENCE of a
-# second, reasoning-free instance (e.g. a /no_think llama.cpp slot on :8002):
-#   - GRAMMAR_ENDPOINT reachable → run the orders step THERE under the GBNF grammar → guaranteed JSON.
-#   - GRAMMAR_ENDPOINT empty or unreachable → run the orders step on the primary ENDPOINT WITHOUT grammar
-#     (the model may reason; the JSON is recovered via _extract_json).
+# Stage 2 (orders) routing. GBNF grammar and a <think> block conflict (an unconstrained think block vs a
+# JSON-only grammar failed 8/8 in the eval log) — historically that forced the orders step onto a SECOND,
+# reasoning-free instance. With DISABLE_THINKING=true every request now suppresses the think block, so a
+# single reasoning-capable instance serves BOTH stages AND the grammar: point GRAMMAR_ENDPOINT at the
+# same host:port as ENDPOINT. Routing is by reachability of GRAMMAR_ENDPOINT:
+#   - reachable → run the orders step under the GBNF grammar → guaranteed JSON;
+#   - empty or unreachable → run the orders step on the primary ENDPOINT WITHOUT grammar (JSON recovered
+#     via _extract_json).
 # The controller probes reachability at runtime and falls back automatically (see _orders_use_grammar).
-const GRAMMAR_ENDPOINT: String = "http://127.0.0.1:8002/v1/chat/completions"  # "" = never use a 2nd instance
+# NOTE: if you re-enable thinking (DISABLE_THINKING=false), point this at a separate /no_think instance
+# again — grammar on a thinking instance will break.
+const GRAMMAR_ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"  # same instance as ENDPOINT; "" = no grammar
 const GRAMMAR_MODEL: String = "qwen-moe"
 
 # Logging — full prompts + raw responses are appended here for iterating on prompt/parsing.
