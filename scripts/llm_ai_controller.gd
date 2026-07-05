@@ -237,7 +237,7 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		# Most useful signal when the server rejects `grammar` or the payload: its error body.
 		return _chat_fail("HTTP %d (result %d)%s: %s" % [status, http_result,
 			" [grammar]" if not grammar.is_empty() else "", raw.substr(0, 400)])
-	var parsed = JSON.parse_string(raw)
+	var parsed = _json_parse_quiet(raw)
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("choices"):
 		return _chat_fail("200 but unparseable/no choices: %s" % raw.substr(0, 400))
 	var choices = parsed["choices"]
@@ -322,7 +322,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 	var json_str := _extract_json(content)
 	if json_str.is_empty():
 		return null
-	var data = JSON.parse_string(json_str)
+	var data = _json_parse_quiet(json_str)
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
 	var acc := {"attacks": 0, "expansions": 0, "reinforce": 0, "production": 0}
@@ -468,6 +468,18 @@ func _log_eval(rec: Dictionary) -> void:
 		f.close()
 
 
+## Parse JSON WITHOUT Godot's global error spam. JSON.parse_string() reports malformed input via
+## ERR_FAIL_V_MSG ("Parse JSON failed. Error at line N: …"), which floods the console — but LLM output is
+## occasionally slightly malformed and every caller here already handles the null/empty result via a
+## fallback or the doctrine retry ladder. An instance parse returns the error quietly instead. Returns
+## the parsed value, or null on any parse error.
+func _json_parse_quiet(s: String) -> Variant:
+	var j := JSON.new()
+	if j.parse(s) != OK:
+		return null
+	return j.get_data()
+
+
 ## Extract the first balanced {...} JSON object from a model response that may also contain
 ## reasoning text (Qwen <think>…</think>), markdown fences, or trailing commentary. Returns "" if none.
 func _extract_json(content: String) -> String:
@@ -515,7 +527,7 @@ func _parse_doctrine(content: String) -> Dictionary:
 	var json_str := _extract_json(content)
 	if json_str.is_empty():
 		return {}
-	var data = JSON.parse_string(json_str)
+	var data = _json_parse_quiet(json_str)
 	if typeof(data) != TYPE_DICTIONARY:
 		return {}
 	return {
