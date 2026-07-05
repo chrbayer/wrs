@@ -423,3 +423,24 @@ pro Persona) — „mehr Seeds" allein genügt nicht, es braucht „mehr Startpo
    es im LLM-Eval-Log (heuristische Bomber-KI). Kein Code-Pfad macht aus einer LLM-Config einen Bomber, es
    war also eine Setup-Fehlstellung; zusammen mit Bug 1 (ignorierte Persona-Picks) erklärt das den Eindruck
    „ich hatte 4 Personas eingestellt".
+
+## 17. Stage-2-Latenz: Ursache Cache-Thrashing, Fix Serialisierung (2026-07-05, validiert)
+
+**Befund.** Stage 2 brauchte reproduzierbar ~2× Stage 1 (23–28s) bei fast gleicher Output-Größe — nicht
+die Grammatik (schlank), sondern eine Prefetch-Interaktion: `_prefetch_llm_round` feuerte alle LLM-Spieler
+gleichzeitig, aber der Server läuft `--parallel 1`. So liefen **alle Stage-1 vor allen Stage-2** durch den
+einen Slot; jede Stage-2 fand längst den KV-Prefix eines anderen Spielers vor und musste den ganzen Prompt
+**neu prefillen**. Das hebelte `cache_prompt` (Stage-1→Stage-2-Reuse) genau aus.
+
+**Fix (Commit `5748fd4`).** Ein client-seitiges Ein-Slot-Gate (`_llm_infer_acquire/release`) lässt jeden
+Spieler seine Stage-1+Stage-2 **am Stück** fahren, bevor der nächste startet — Stage-2 trifft ihren eigenen,
+warmen Cache. Null Durchsatzkosten auf einem Slot.
+
+**Validierung** (Lauf 2026-07-05, 101 Runden, 602 Calls, 0 Fehler, alle 301 Züge grammar-constrained):
+- Server-Call-Reihenfolge jetzt paarweise `p0·s1 p0·s2 p1·s1 p1·s2 …`.
+- **Ratio Stage-2/Stage-1: 2.0× → 1.33×**, Stage-2-Median **23–28s → 8.7s**, max 41s → 21s.
+- Bei den frühen Spielern ist Stage-2 sogar **schneller** als Stage-1 (Prefill übersprungen; p0: s1 4.1s / s2 2.9s).
+- Rest-Overhead (1.33× statt 1.0×) = reiner GBNF-Decode auf den größeren Spätspiel-Prompts.
+
+Gilt nur bei `--parallel 1`; bei mehreren Slots wäre pro Spieler ein sticky Slot der richtige Weg. Beim
+selben Lauf bestätigt: alle vier Personas frisch (Controller-Reset-Fix), p2 lief als opportunist.
