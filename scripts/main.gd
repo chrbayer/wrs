@@ -296,6 +296,9 @@ var system_memory: Dictionary = {}
 # Remember last setup for restart
 var last_setup_player_count: int = 0
 var last_setup_configs: Array = []  # [{is_ai, tactic}, ...]
+# True once the setup screen is fully built and interactive — gates _persist_setup so the programmatic
+# _select_*/_rebuild during init/load don't save incomplete (or default) rows over the loaded config.
+var _setup_persist_ready: bool = false
 
 # Cached visibility overlay texture
 var visibility_texture: ImageTexture = null
@@ -618,6 +621,9 @@ func _setup_ui_connections() -> void:
 	_select_rebels(game_rebels_enabled)
 	_select_raiders(game_raiders_enabled)
 	_select_contested(game_contested_enabled)
+	# From here the loaded settings are applied; enable immediate persistence of any later setup change
+	# (kept off above so the programmatic _select_*/_rebuild during init don't re-save the just-loaded config).
+	_setup_persist_ready = true
 	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	quit_button.pressed.connect(func(): get_tree().quit())
@@ -712,6 +718,7 @@ func _ensure_seed_ui() -> void:
 			_seed_input.placeholder_text = "(random)"
 			_seed_input.custom_minimum_size = Vector2(160, 0)
 			_seed_input.tooltip_text = "Optional: enter a number to reproduce a specific map/game. Empty = random."
+			_seed_input.text_changed.connect(func(_txt): _persist_setup())
 			row.add_child(_seed_input)
 			opts.add_child(row)
 	if _seed_label == null:
@@ -950,6 +957,7 @@ func _on_player_count_changed(_index: int) -> void:
 		_resize_setup_screen_after_scale.call_deferred()
 	else:
 		call_deferred("_resize_setup_screen")
+	_persist_setup()
 
 
 func _resize_setup_screen() -> void:
@@ -1055,8 +1063,10 @@ func _rebuild_player_config(count: int) -> void:
 					tactic_option.select(idx)
 					break
 
-		# Connect type change to show/hide tactic
+		# Connect type change to show/hide tactic; persist every edit immediately (tactic/persona + name).
 		type_option.item_selected.connect(_on_player_type_changed.bind(i))
+		tactic_option.item_selected.connect(func(_idx): _persist_setup())
+		name_input.text_changed.connect(func(_txt): _persist_setup())
 
 		player_config_container.add_child(row)
 
@@ -1078,44 +1088,22 @@ func _on_player_type_changed(_index: int, player_idx: int) -> void:
 		tactic_option.visible = not is_human
 		if name_input:
 			name_input.visible = is_human
+	_persist_setup()
 
 
 func _on_start_game_pressed() -> void:
-	player_count = player_count_option.get_selected_id()
+	_read_setup_from_ui()  # → last_setup_configs / last_setup_player_count (shared with the persist path)
+	player_count = last_setup_player_count
 	var _size_bases = {"small": 8, "medium": 15, "large": 22}
 	var _size_per_player = {"small": 3, "medium": 5, "large": 7}
 	system_count = _size_bases.get(game_galaxy_size, 15) + player_count * _size_per_player.get(game_galaxy_size, 5)
-
-	# Read player configs from UI
-	var player_configs = []
-	for i in range(player_count):
-		var row = player_config_container.get_child(i)
-		var type_option = row.get_node("TypeOption_%d" % i) as OptionButton
-		var tactic_option = row.get_node("TacticOption_%d" % i) as OptionButton
-		var name_input = row.get_node("NameInput_%d" % i) as LineEdit
-		var is_ai = type_option.get_selected_id() == 1
-		var tactic = tactic_option.get_selected_id() if is_ai else Player.AiTactic.NONE
-		# FUT-37: for an LLM tactic the chosen persona rides along as the selected item's metadata
-		# ("" = Auto → round-robin at game start).
-		var persona := ""
-		if is_ai and tactic == Player.AiTactic.LLM:
-			var md = tactic_option.get_item_metadata(tactic_option.selected)
-			persona = str(md) if md != null else ""
-		var player_name = ""
-		if name_input and not is_ai:
-			player_name = name_input.text.strip_edges()
-		player_configs.append({"is_ai": is_ai, "tactic": tactic, "name": player_name, "persona": persona})
-
-	# Remember setup for restart
-	last_setup_player_count = player_count
-	last_setup_configs = player_configs.duplicate()
 	_save_sp_settings()
 
 	setup_screen.visible = false
 	# Show game UI
 	$HUD/TopBar.visible = true
 	$HUD/BottomBar.visible = true
-	_start_game(player_configs)
+	_start_game(last_setup_configs)
 
 
 func _start_game(player_configs: Array = []) -> void:
@@ -5141,6 +5129,42 @@ func _save_sp_settings() -> void:
 	cfg.save("user://settings.cfg")
 
 
+## Read the current setup-screen player rows into last_setup_configs / last_setup_player_count — the
+## single source of truth shared by both the persist path and starting a game.
+func _read_setup_from_ui() -> void:
+	var count: int = player_count_option.get_selected_id()
+	var cfgs: Array = []
+	for i in range(count):
+		if i >= player_config_container.get_child_count():
+			break
+		var row = player_config_container.get_child(i)
+		var type_option = row.get_node("TypeOption_%d" % i) as OptionButton
+		var tactic_option = row.get_node("TacticOption_%d" % i) as OptionButton
+		var name_input = row.get_node("NameInput_%d" % i) as LineEdit
+		var is_ai = type_option.get_selected_id() == 1
+		var tactic = tactic_option.get_selected_id() if is_ai else Player.AiTactic.NONE
+		# For an LLM tactic the chosen persona rides along as the selected item's metadata ("" = Auto).
+		var persona := ""
+		if is_ai and tactic == Player.AiTactic.LLM:
+			var md = tactic_option.get_item_metadata(tactic_option.selected)
+			persona = str(md) if md != null else ""
+		var player_name = ""
+		if name_input and not is_ai:
+			player_name = name_input.text.strip_edges()
+		cfgs.append({"is_ai": is_ai, "tactic": tactic, "name": player_name, "persona": persona})
+	last_setup_player_count = count
+	last_setup_configs = cfgs
+
+
+## Immediately persist the current setup selection so tweaks are not lost if the player never starts a
+## game. No-op until the setup screen is interactive (see _setup_persist_ready).
+func _persist_setup() -> void:
+	if not _setup_persist_ready:
+		return
+	_read_setup_from_ui()
+	_save_sp_settings()
+
+
 func _load_language_pref() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
@@ -7933,6 +7957,7 @@ func _select_galaxy(size: String) -> void:
 	_opt_btn(galaxy_s_btn, size == "small")
 	_opt_btn(galaxy_m_btn, size == "medium")
 	_opt_btn(galaxy_l_btn, size == "large")
+	_persist_setup()
 
 
 func _select_combat(mode: String) -> void:
@@ -7942,12 +7967,14 @@ func _select_combat(mode: String) -> void:
 	_opt_btn(combat_a_btn, mode == "aggressive")
 	_opt_btn(combat_s_btn, mode == "standard")
 	_opt_btn(combat_d_btn, mode == "defensive")
+	_persist_setup()
 
 
 func _select_fow(enabled: bool) -> void:
 	game_fow_enabled = enabled
 	_opt_btn(fow_on_btn,  enabled)
 	_opt_btn(fow_off_btn, not enabled)
+	_persist_setup()
 
 
 func _select_victory(mode: String) -> void:
@@ -7955,24 +7982,28 @@ func _select_victory(mode: String) -> void:
 	_opt_btn(victory_conq_btn, mode == "conquest")
 	_opt_btn(victory_d75_btn,  mode == "dom75")
 	_opt_btn(victory_d60_btn,  mode == "dom60")
+	_persist_setup()
 
 
 func _select_rebels(enabled: bool) -> void:
 	game_rebels_enabled = enabled
 	_opt_btn(rebels_on_btn,  enabled)
 	_opt_btn(rebels_off_btn, not enabled)
+	_persist_setup()
 
 
 func _select_raiders(enabled: bool) -> void:
 	game_raiders_enabled = enabled
 	_opt_btn(raiders_on_btn,  enabled)
 	_opt_btn(raiders_off_btn, not enabled)
+	_persist_setup()
 
 
 func _select_contested(enabled: bool) -> void:
 	game_contested_enabled = enabled
 	_opt_btn(contested_on_btn,  enabled)
 	_opt_btn(contested_off_btn, not enabled)
+	_persist_setup()
 
 
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────
