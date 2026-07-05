@@ -337,10 +337,12 @@ p3 opportunist). Alle drei liefen **komplett fehlerfrei durch** (0 non-200, 0 Fa
 zusammen) — `--parallel 1` serialisiert die Requests server-seitig, dazu der `use_threads`-Fix. **Ein
 Spiel pro Budget → richtungsweisend, nicht statistisch belastbar**, aber über die drei Läufe konsistent.
 
-**Ausgang ist personagesteuert, nicht budgetgesteuert.** In allen drei Läufen: **warlord stirbt zuerst**
-(T22-29), **merchant überlebt/gewinnt immer**; warden mittig raus (T50-71). Reproduziert erneut
-„Ökonomie > Aggression/Defensive" — das Reasoning-Budget ändert **nichts** am Ausgang. Wer gewinnt,
-entscheidet die Spielstruktur, nicht die Denktiefe.
+**Ausgang budgetunabhängig.** In allen drei Läufen: warlord stirbt zuerst (T22-29), merchant überlebt/
+gewinnt; warden mittig raus (T50-71). Das Reasoning-Budget ändert **nichts** am Ausgang.
+> ⚠ **Korrektur (2026-07-05, s. §16):** Der frühere Schluss „personagesteuert (Ökonomie > Aggression)"
+> war **startpositions-konfundiert**. Alle vier Läufe hatten seed-gleiche, feste Persona→Slot→Start-
+> Zuordnung. Ein seed-2-Lauf mit anderen Startpositionen kippte den Ausgang um (warlord gewann, merchant
+> starb zuerst). Nicht die Persona entscheidet, sondern (mindestens ebenso stark) die Startposition.
 
 **Reasoning kauft keine Regelkonformität.** Illegale-Order-Quote flach: 4000 = 4.8 %, 2000 = 5.7 %,
 0 = 4.3 %. Legalität kommt aus der FoW-Validierung der Engine, nicht aus dem Modell.
@@ -389,3 +391,35 @@ Warum jede Flagge:
 
 **Zwei Instanzen** braucht es nur, wenn 8001 MIT Reasoning läuft (Demos): dann eine separate
 `/no_think`-Instanz auf :8002 und `GRAMMAR_ENDPOINT` dorthin (§10.5).
+
+## 16. Startposition ≥ Persona — und zwei dabei gefundene Bugs (2026-07-05)
+
+**Befund.** Ein seed-2-Lauf (kleine Karte) mit **anderen Startpositionen** kippte das über vier Läufe
+stabile Persona-Muster komplett um: **merchant starb zuerst (T28), warlord überlebte/gewann** — exakt das
+Gegenteil von §11–§14. Die Turn-5-Dominanz (praktisch reine Startposition, bevor Persona-Unterschiede
+greifen — in der Eröffnung expandieren alle nur zu neutralen Nachbarn) sagte die Überlebensreihenfolge
+**perfekt** voraus:
+
+| Persona | Turn-5-Dominanz | Ausgang |
+|---------|-----------------|---------|
+| warlord | 1.65 | gewinnt |
+| warden  | 1.45 | 2. |
+| merchant| 1.12 | stirbt zuerst |
+
+warlord saß den ganzen Lauf über der Revolt-Schwelle (1.5–1.67) und gewann trotzdem — ein starker Start
+überspielt sogar die Rebellions-Steuer. **Fazit:** Startposition (Heimat-Vernetzung) ist mindestens so
+entscheidend wie die Persona. Der frühere „economy > aggression"-Schluss (§11/§14) war konfundiert, weil
+Persona, Slot und Startposition seed-gleich fest gekoppelt waren. **Konsequenz für die Methodik:** Persona-
+Effekte nur mit **kontrollierter Startposition** messen (Personas über Startslots rotieren, mehrere Layouts
+pro Persona) — „mehr Seeds" allein genügt nicht, es braucht „mehr Startpositionen".
+
+**Zwei Bugs beim Nachforschen gefunden (beide gefixt):**
+1. **Controller-Persistenz über Spiele.** `_llm_controllers` (child nodes) wurde beim Spielstart nie
+   zurückgesetzt; `_get_llm_controller` setzte die Persona nur bei Erzeugung. Ohne App-Neustart erbte ein
+   neues Spiel die Controller — und damit die Personas — des vorigen Spiels, sodass frisch gewählte Personas
+   still ignoriert wurden (run 2 übernahm run 1s p0/p1/p3-Personas). Fix: LLM-State-Reset in `_start_game`
+   (Controller `queue_free` + dicts/Gate leeren) plus Persona-Update auf bestehendem Controller.
+2. **p2 war gar kein LLM.** In run 2 stand p2 im Setup auf **Bomber** (`tactic=6`), nicht LLM — deshalb fehlt
+   es im LLM-Eval-Log (heuristische Bomber-KI). Kein Code-Pfad macht aus einer LLM-Config einen Bomber, es
+   war also eine Setup-Fehlstellung; zusammen mit Bug 1 (ignorierte Persona-Picks) erklärt das den Eindruck
+   „ich hatte 4 Personas eingestellt".
