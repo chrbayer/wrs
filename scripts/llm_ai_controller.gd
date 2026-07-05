@@ -23,6 +23,11 @@ var _busy: bool = false  # guards the single HTTPRequest against overlapping cal
 static var _grammar_probe: int = 0
 var _stage_label: String = ""   # tag for the current _chat call (stage1/stage2), used in telemetry
 var _turn_calls: Array = []     # per-call telemetry for the current turn (ts/bytes/status/ms)
+# Set true when the controller is cancelled (quit / new game / abort). An async turn can outlive the game
+# it was computed for: if a request completes just as the game tears down, the coroutine resumes and would
+# touch freed StarSystem nodes / shrunk arrays (state was snapshot with live node refs). After each await
+# the resolver checks this and bails with {} instead of applying a turn against a dead game.
+var _aborted: bool = false
 
 
 func _ready() -> void:
@@ -44,6 +49,7 @@ func _ready() -> void:
 ## is a no-op if idle. Call it before freeing, and _exit_tree covers teardown (quit / queue_free) too —
 ## EXIT_TREE runs before the blocking destructor, so the thread is already stopped when _http is deleted.
 func cancel_inflight() -> void:
+	_aborted = true
 	if is_instance_valid(_http):
 		_http.cancel_request()
 
@@ -62,6 +68,8 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 		p_current_turn: int = 0, p_alliances: Array = [], p_negotiations: Array = [],
 		p_players_info: Array = [], p_contested_ids: Array = [],
 		p_next_contested_rotation_turn: int = 0) -> Dictionary:
+	if _aborted:
+		return {}  # controller cancelled (quit / new game) — don't start a turn against a dead game
 	if _busy:
 		push_warning("LlmAiController: request already in flight for this player — heuristic fallback this turn.")
 		return _fallback(player_id, tactic, p_systems, fleets, p_system_memory, p_shield_lines,
@@ -98,6 +106,8 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var rec := {"turn": p_current_turn, "player": player_id, "persona": persona_key,
 		"grammar": false, "fallback": false}
 	var fb := func(reason: String) -> Dictionary:
+		if _aborted:
+			return {}  # game torn down mid-turn — the heuristic would run on freed/stale arrays
 		push_warning("LlmAiController: %s — heuristic fallback this turn." % reason)
 		rec["fallback"] = true
 		rec["fallback_reason"] = reason
@@ -149,6 +159,8 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		return fb.call("no Stage 1 response" + (" — " + last_chat_error if not last_chat_error.is_empty() else " (empty content)"))
 	rec["doctrine"] = doctrine
 	rec["doctrine_parsed"] = not doctrine.is_empty()
+	if _aborted:
+		return {}  # game torn down during Stage-1 — stop before spending a Stage-2 request on a dead game
 
 	# ── Stage 2: orders. Append the doctrine the model committed to (cleaned: just the doctrine JSON,
 	# dropping any <think> reasoning — shorter context, and avoids re-templating a stale think block).
@@ -183,6 +195,8 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		content if not content.is_empty() else "(empty / request failed)")
 	if content.is_empty():
 		return fb.call("no Stage 2 response — " + last_chat_error)
+	if _aborted:
+		return {}  # game torn down while Stage-2 was in flight — `state` holds now-freed StarSystem nodes
 
 	var stats := {}
 	var orders = _map_orders(content, state, stats)
@@ -344,6 +358,8 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 	# Index owned systems by id; collect legal ATTACKABLE targets (known, not self, not ally).
 	var owned_by_id: Dictionary = {}
 	for sys in state.get("owned_systems", []):
+		if not is_instance_valid(sys):
+			continue  # a StarSystem freed under us (game torn down mid-turn) — skip defensively
 		owned_by_id[sys.system_id] = sys
 	var pid: int = state.get("player_id", -1)
 	var ally_ids: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
