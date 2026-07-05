@@ -1151,6 +1151,17 @@ func _start_game(player_configs: Array = []) -> void:
 	_contested_pvp_happened = {}
 	gift_fleet_mode = false
 
+	# FUT-37: reset per-player LLM state. Controllers are child nodes that persist across games within a
+	# session; without this a new game reuses the previous game's controllers — and their baked-in personas
+	# — so freshly picked personas are silently ignored (this bit run 2 on 2026-07-05: p0/p1/p3 kept the
+	# prior game's personas) and stale HTTPRequest nodes leak.
+	for _c in _llm_controllers.values():
+		if is_instance_valid(_c):
+			_c.queue_free()
+	_llm_controllers.clear()
+	_llm_prefetch.clear()
+	_llm_infer_busy = false
+
 	# Clear stations
 	for station in stations:
 		if station.has("node") and station["node"]:
@@ -4357,12 +4368,37 @@ var _llm_controllers: Dictionary = {}  # player_id -> LlmAiController
 ## FUT-37: prefetched LLM decisions. pid -> {"turn": int, "done": bool, "result": Dictionary}
 var _llm_prefetch: Dictionary = {}
 
+## FUT-37: serialize LLM inference across players onto the single server slot. The server runs
+## --parallel 1, so firing every player's Stage-1 at once yields no throughput and only thrashes the
+## slot's prompt cache: with all Stage-1s queued ahead of any Stage-2, each player's KV prefix is evicted
+## before its own Stage-2 arrives, forcing Stage-2 to re-prefill the whole prompt (measured ~2x Stage-1).
+## This one-at-a-time gate lets each player run Stage-1 then Stage-2 back-to-back on a warm cache. Zero
+## throughput cost on one slot; revisit (per-player sticky slots) only if the server runs multiple slots.
+var _llm_infer_busy: bool = false
+
+## Acquire the single-slot inference gate. Returns false if the game ended while waiting (caller aborts).
+func _llm_infer_acquire() -> bool:
+	while _llm_infer_busy:
+		if game_ended or not game_started:
+			return false
+		await get_tree().process_frame
+	if game_ended or not game_started:
+		return false
+	_llm_infer_busy = true
+	return true
+
+func _llm_infer_release() -> void:
+	_llm_infer_busy = false
+
 func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
+	var want := persona if not persona.is_empty() else LlmConfig.DEFAULT_PERSONA
 	if not _llm_controllers.has(pid):
 		var c := LlmAiController.new()
-		c.persona_key = persona if not persona.is_empty() else LlmConfig.DEFAULT_PERSONA
+		c.persona_key = want
 		add_child(c)
 		_llm_controllers[pid] = c
+	else:
+		_llm_controllers[pid].persona_key = want  # honour a persona change (belt-and-suspenders vs stale reuse)
 	return _llm_controllers[pid]
 
 
@@ -4380,6 +4416,10 @@ func _prefetch_llm_round() -> void:
 func _run_llm_prefetch(pid: int, turn: int) -> void:
 	var player = players[pid]
 	var llm := _get_llm_controller(pid, player.llm_persona)
+	# Serialize onto the single server slot: hold the gate across this player's fog refresh + prompt build
+	# + Stage-1 + Stage-2 so its Stage-2 reuses the just-built Stage-1 KV cache instead of re-prefilling.
+	if not await _llm_infer_acquire():
+		return
 	# FoW memory for THIS player must be populated before building its state — at round start the
 	# per-turn fog update for the current player hasn't run for the (not-yet-acting) LLM player, so
 	# without this its known_systems would be empty ("no reachable targets" bug).
@@ -4390,6 +4430,7 @@ func _run_llm_prefetch(pid: int, turn: int) -> void:
 		shield_lines, shield_activations, stations, player.ai_state,
 		pending_combat_reports.get(pid, []), turn, alliances, alliance_negotiations,
 		players, _contested_system_ids, _next_contested_rotation_turn)
+	_llm_infer_release()
 	if _llm_prefetch.get(pid, {}).get("turn", -1) == turn:  # still relevant
 		_llm_prefetch[pid] = {"turn": turn, "done": true, "result": result}
 
@@ -4418,14 +4459,16 @@ func _execute_ai_turn() -> void:
 					return
 			decisions = _llm_prefetch.get(current_player, {}).get("result", {})
 		else:
-			# Not prefetched (edge case) — run it now.
+			# Not prefetched (edge case) — run it now, through the same single-slot gate.
 			var llm := _get_llm_controller(current_player, player.llm_persona)
-			decisions = await llm.execute_turn_async(
-				current_player, player.ai_tactic, systems, fleets_in_transit, system_memory,
-				shield_lines, shield_activations, stations, player.ai_state,
-				pending_combat_reports.get(current_player, []), current_turn,
-				alliances, alliance_negotiations, players,
-				_contested_system_ids, _next_contested_rotation_turn)
+			if await _llm_infer_acquire():
+				decisions = await llm.execute_turn_async(
+					current_player, player.ai_tactic, systems, fleets_in_transit, system_memory,
+					shield_lines, shield_activations, stations, player.ai_state,
+					pending_combat_reports.get(current_player, []), current_turn,
+					alliances, alliance_negotiations, players,
+					_contested_system_ids, _next_contested_rotation_turn)
+				_llm_infer_release()
 		# Keep the entry (turn == current_turn) so a later _show_player_transition() this round does
 		# NOT re-fire a duplicate inference on this player's HTTPRequest. It refreshes next round when
 		# current_turn changes (the guard in _prefetch_llm_round then starts a fresh request).
