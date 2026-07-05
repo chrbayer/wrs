@@ -52,6 +52,12 @@ func cancel_inflight() -> void:
 	_aborted = true
 	if is_instance_valid(_http):
 		_http.cancel_request()
+		# Wake any coroutine parked on `await _http.request_completed` so it unwinds and frees itself
+		# instead of lingering as a leaked ObjectDB instance at exit — cancel_request() never emits the
+		# signal. Harmless when idle (no awaiter); the _aborted guard makes the resumed coroutine bail
+		# with {} before it touches the (now torn-down) game state.
+		if _busy:
+			_http.request_completed.emit(HTTPRequest.RESULT_NO_RESPONSE, 0, PackedStringArray(), PackedByteArray())
 
 
 func _exit_tree() -> void:
