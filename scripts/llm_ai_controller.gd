@@ -38,6 +38,20 @@ func _ready() -> void:
 	add_child(_http)
 
 
+## Abort any in-flight request. use_threads spawns a worker that blocks on the socket read to the (slow)
+## llama server; if the node is freed mid-request its destructor JOINS that thread and the app hangs on
+## exit (up to REQUEST_TIMEOUT_SEC) with leaked resources. cancel_request() stops the worker promptly and
+## is a no-op if idle. Call it before freeing, and _exit_tree covers teardown (quit / queue_free) too —
+## EXIT_TREE runs before the blocking destructor, so the thread is already stopped when _http is deleted.
+func cancel_inflight() -> void:
+	if is_instance_valid(_http):
+		_http.cancel_request()
+
+
+func _exit_tree() -> void:
+	cancel_inflight()
+
+
 ## Async turn resolution — same inputs/output as AiController.execute_turn. Re-entrancy guard: this
 ## controller owns ONE HTTPRequest, so a second concurrent call (e.g. a stray duplicate prefetch while
 ## a slow request is still in flight) would crash with "HTTPRequest is processing a request". In that

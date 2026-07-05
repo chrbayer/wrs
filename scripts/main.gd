@@ -626,7 +626,7 @@ func _setup_ui_connections() -> void:
 	_setup_persist_ready = true
 	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
-	quit_button.pressed.connect(func(): get_tree().quit())
+	quit_button.pressed.connect(func(): _quit_app())
 	close_report_button.pressed.connect(_on_close_report_pressed)
 
 	# Action panel connections
@@ -1139,16 +1139,7 @@ func _start_game(player_configs: Array = []) -> void:
 	_contested_pvp_happened = {}
 	gift_fleet_mode = false
 
-	# FUT-37: reset per-player LLM state. Controllers are child nodes that persist across games within a
-	# session; without this a new game reuses the previous game's controllers — and their baked-in personas
-	# — so freshly picked personas are silently ignored (this bit run 2 on 2026-07-05: p0/p1/p3 kept the
-	# prior game's personas) and stale HTTPRequest nodes leak.
-	for _c in _llm_controllers.values():
-		if is_instance_valid(_c):
-			_c.queue_free()
-	_llm_controllers.clear()
-	_llm_prefetch.clear()
-	_llm_infer_busy = false
+	_reset_llm_state()
 
 	# Clear stations
 	for station in stations:
@@ -4377,6 +4368,28 @@ func _llm_infer_acquire() -> bool:
 
 func _llm_infer_release() -> void:
 	_llm_infer_busy = false
+
+## Cancel any in-flight LLM request without freeing the controllers (used before quitting, so the app
+## does not hang joining the threaded HTTPRequest workers mid-inference).
+func _cancel_all_llm_inference() -> void:
+	for c in _llm_controllers.values():
+		if is_instance_valid(c):
+			c.cancel_inflight()
+
+
+## Tear down all per-player LLM state (new game / abort). Controllers are child nodes that otherwise
+## persist across games in a session — reusing them silently keeps the prior game's personas (bit run 2
+## on 2026-07-05) and leaks HTTPRequest nodes. Cancel first so freeing does not block on the request
+## thread, then free and clear the prefetch/gate state.
+func _reset_llm_state() -> void:
+	for c in _llm_controllers.values():
+		if is_instance_valid(c):
+			c.cancel_inflight()
+			c.queue_free()
+	_llm_controllers.clear()
+	_llm_prefetch.clear()
+	_llm_infer_busy = false
+
 
 func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 	var want := persona if not persona.is_empty() else LlmConfig.DEFAULT_PERSONA
@@ -9681,7 +9694,7 @@ func _on_save_slot_pressed(idx: int) -> void:
 			if _quit_abort_mode:
 				_abort_game_to_setup()
 			else:
-				get_tree().quit()
+				_quit_app()
 	else:
 		if not load_game(slot_name):
 			push_error("load_game: failed to load slot %s" % slot_name)
@@ -9714,15 +9727,23 @@ func _notification(what: int) -> void:
 		queue_redraw()
 
 
+## Quit the app, cancelling any in-flight LLM inference first so the process does not hang joining the
+## threaded HTTPRequest workers (which block on the slow llama socket) — the cause of the long exit +
+## leaked-resource warnings when closing mid-simulation.
+func _quit_app() -> void:
+	_cancel_all_llm_inference()
+	get_tree().quit()
+
+
 ## Intercept window close — quit the application.
 func _on_quit_requested() -> void:
 	if server_mode:
-		get_tree().quit()
+		_quit_app()
 		return
 	if _quit_confirm_panel and _quit_confirm_panel.visible:
 		return
 	if not game_started or game_ended:
-		get_tree().quit()
+		_quit_app()
 		return
 	_quit_abort_mode = false
 	if _network_backend != null:
@@ -9754,6 +9775,7 @@ func _on_abort_game_pressed() -> void:
 
 
 func _abort_game_to_setup() -> void:
+	_reset_llm_state()  # cancel + free LLM controllers so their request threads don't linger/leak
 	if _network_backend != null:
 		_network_backend.stop()
 		_network_backend = null
@@ -9791,7 +9813,7 @@ func _on_quit_nosave_pressed() -> void:
 		if _network_backend != null:
 			_network_backend.stop()
 			_network_backend = null
-		get_tree().quit()
+		_quit_app()
 
 
 func _on_quit_cancel_pressed() -> void:
