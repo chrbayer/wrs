@@ -50,11 +50,29 @@ static func effective_force(sys, dist: float) -> int:
 ## Ordering matters for KV-cache reuse — the big rules block is byte-identical across all LLM
 ## players/turns (cached); only the short persona tail differs per player (FUT-37 §10.2).
 static func system_prompt(persona_key: String = LlmConfig.DEFAULT_PERSONA) -> String:
-	var base := rules_digest() + "\n\n" + output_schema()
+	# Everything STATIC lives in this system message — the KV-cached prefix shared across all players and
+	# turns: rules + schema + the two-stage protocol + how to read the options. Only the short persona tail
+	# differs per player. Keeping every static legend here (not interleaved in the per-turn STATE/OPTIONS)
+	# pushes the first volatile token as late as possible, so the per-player re-prefill stays minimal.
+	var base := rules_digest() + "\n\n" + output_schema() + "\n\n" + answer_protocol()
 	var persona := LlmConfig.persona_text(persona_key)
 	if persona.is_empty():
 		return base
 	return base + "\n\n== YOUR PERSONA ==\n" + persona
+
+
+## Static protocol + option legends — part of the cached prefix. Previously these lines were emitted
+## inside the per-turn STATE/OPTIONS (and as the Stage instructions), so they re-prefilled every call;
+## hoisting them here lets the volatile section carry pure data.
+static func answer_protocol() -> String:
+	return """== HOW YOU ANSWER (two stages; each answered with ONLY the matching JSON from the schema above) ==
+STAGE 1 (direction): weigh your persona, rebellion risk, threatened systems, contested bounties and the strongest rival. The STATE and OPTIONS in the next message are ALREADY computed — decide, don't re-derive them. Reason in AT MOST 3-4 short sentences, then output ONLY the Stage 1 doctrine JSON.
+STAGE 2 (orders): choose concrete orders that execute the doctrine you just set; pick only from the listed LEGAL OPTIONS; never target an ally. Output ONLY the Stage 2 orders JSON.
+
+== HOW TO READ THE OPTIONS ==
+- Reinforce moves fighters between two of YOUR systems (from != to; one fleet per system/turn): sources are safe interior systems with spare fighters, destinations are your frontier/threatened systems.
+- An option's F value is the fighters that system actually DEPLOYS on an attack — already net of the garrison it keeps.
+- Gang up: multiple 'attacks' on the SAME target combine ONLY if they arrive the same turn (tN = arrival turn); fleets arriving later hit as separate, weaker waves."""
 
 
 ## ── 1. Constant prefix (rules + role + schema) ─────────────────────────────────
@@ -119,18 +137,14 @@ Use only ids from the provided options; never target an ALLY. "bombers"/"raid" d
 
 ## Stage 1 user instruction — appended after world_state()+action_options(). Asks for direction only.
 static func stage1_instruction() -> String:
-	return ("\n\n== STAGE 1 — DIRECTION ==\n"
-		+ "Set your strategy for THIS turn. Weigh your persona, rebellion risk, threatened systems, "
-		+ "contested bounties and the strongest rival. Reason in AT MOST 3-4 short sentences — the metrics "
-		+ "above are already computed, so just decide, don't re-derive them — then output ONLY the Stage 1 "
-		+ "doctrine JSON (posture / primary_target_owner / production_stance / reason).")
+	# Minimal trigger only — the full Stage-1 instructions live in the static answer_protocol() prefix.
+	return "\n\n== STAGE 1 — set your direction now. Output ONLY the doctrine JSON (posture / primary_target_owner / production_stance / reason)."
 
 
 ## Stage 2 user instruction — appended after the model's doctrine answer. Asks for concrete orders.
 static func stage2_instruction() -> String:
-	return ("== STAGE 2 — ORDERS ==\n"
-		+ "Now choose concrete orders that execute the doctrine you just set. Pick only from the LEGAL "
-		+ "OPTIONS above; never target an ally. Output ONLY the Stage 2 orders JSON.")
+	# Minimal trigger only — the full Stage-2 instructions live in the static answer_protocol() prefix.
+	return "== STAGE 2 — output ONLY the orders JSON that executes the doctrine you just set (pick only from the LEGAL OPTIONS above; never target an ally)."
 
 
 ## GBNF grammar that forces a well-formed Stage 2 orders object (all four keys, arrays may be empty).
@@ -269,7 +283,7 @@ static func action_options(state: Dictionary) -> String:
 	var contested: Array = state.get("contested_ids", [])
 	var threatened: Dictionary = state.get("recently_attacked", {})
 	var lines: Array[String] = []
-	lines.append("== LEGAL OPTIONS (choose only from these) ==")
+	lines.append("== LEGAL OPTIONS ==")
 
 	# Reinforce: pull spare fighters from SAFE interior systems up to the frontier where they fight.
 	# Expose both ends explicitly — without listed sources the model can't mass interior garrisons.
@@ -283,11 +297,10 @@ static func action_options(state: Dictionary) -> String:
 			if spare > 0:
 				rein_src.append("S%d(F%d)" % [sys.system_id, spare])
 	if not rein_dest.is_empty():
-		lines.append("Reinforce — moves fighters between two of YOUR systems (from != to; one fleet per system/turn). Sources are safe interior systems with spare fighters; destinations are your frontier/threatened systems.")
+		lines.append("Reinforce:")
 		lines.append("  needed at (frontier/threatened): %s" % ", ".join(rein_dest))
 		lines.append("  spare interior fighters to send: %s" % (", ".join(rein_src) if not rein_src.is_empty() else "(none — every system is on the frontier)"))
 
-	lines.append("(F values below are the actual fighters a system DEPLOYS on an attack — already net of the garrison it keeps.)")
 	var has_targets := false
 	for sys in owned:
 		var force: int = attack_force(sys)  # what this system actually sends on an attack
@@ -363,7 +376,7 @@ static func action_options(state: Dictionary) -> String:
 			combine.append("S%d (estDef%d, need ~%d): %s -> %s" % [
 				int(k.get("system_id", -1)), int(est), need, ", ".join(srcs), verdict])
 	if not combine.is_empty():
-		lines.append("Gang up (multiple attacks on the same target combine ONLY if they arrive the same turn; tN = arrival turn):")
+		lines.append("Gang up (same-turn arrivals combine; tN = arrival turn):")
 		for c in combine:
 			lines.append("  " + c)
 	return "\n".join(lines)
