@@ -444,3 +444,24 @@ warmen Cache. Null Durchsatzkosten auf einem Slot.
 
 Gilt nur bei `--parallel 1`; bei mehreren Slots wäre pro Spieler ein sticky Slot der richtige Weg. Beim
 selben Lauf bestätigt: alle vier Personas frisch (Controller-Reset-Fix), p2 lief als opportunist.
+
+## 18. Prompt-Umbau: statischer Text in den Cache-Prefix (2026-07-06, validiert)
+
+**Idee.** Der geteilte KV-Prefix reichte nur bis `rules_digest()`+`output_schema()`; erst danach kam die
+Persona (erste Spieler-Divergenz). Das **Zwei-Stufen-Protokoll** und die **Options-Legenden** (Reinforce-,
+F-Wert-, Gang-up-Erklärung) standen aber im *volatilen* Per-Runde-Suffix und wurden bei jedem Spielerwechsel
+neu geprefillt, obwohl sie invariant sind.
+
+**Fix (Commit `22d948b`).** Neue statische `answer_protocol()` bündelt Protokoll + Legenden und hängt im
+`system_prompt()` **zwischen `output_schema()` und der Persona** — also noch im gecachten Prefix. Die
+Per-Runde-Sektion trägt jetzt reine Daten plus Mini-Trigger: `stage1_instruction()` 385→131 Zeichen,
+`stage2_instruction()` ~200→144, `action_options()` ohne Reinforce-Erklärung/„F values…"/langen Gang-up-Text
+(Header `== LEGAL OPTIONS ==`). `world_state()` blieb unangetastet (kleine, mit Daten verwobene Einschübe).
+
+**Validierung** (Lauf 2026-07-06, 268 Spieler-Züge, größenkontrolliert gegen Vorlauf, Bucketing nach
+`prompt_chars`):
+- **Stage-1 −355 ms/Call**, **Stage-2 −1809 ms/Call** (~2.2s pro Spieler-Zug, Stage-2 profitiert stärker,
+  da ihr Suffix zusätzlich schrumpft) — in **jedem** Größen-Bucket schneller.
+- Qualität unverändert: **0 Fallbacks, 268/268 Doktrin geparst, 268/268 grammar-constrained**.
+- `prompt_chars` (Gesamt) steigt leicht (~+900), weil der 1096-Zeichen-Block jetzt *im* System-Prompt zählt;
+  die Metrik misst Gesamt, nicht den re-geprefillten volatilen Teil — Latenz ist das aussagekräftige Signal.
