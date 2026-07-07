@@ -26,19 +26,17 @@ const REQUEST_TIMEOUT_SEC: float = 900.0 # per call (15 min). Stage-1 reasoning 
 # game strength here. The flag is left on as a harmless hint; do the actual disabling at server launch.
 const DISABLE_THINKING: bool = true
 
-# Stage 2 (orders) routing. GBNF grammar and a <think> block conflict (an unconstrained think block vs a
-# JSON-only grammar failed 8/8 in the eval log), and the enable_thinking=false request hint does NOT
-# suppress it on a reasoning instance — so the grammar step needs a genuinely reasoning-FREE instance.
-# Whether that is a SECOND process or the SAME one is purely a deployment choice you make at server launch:
-#   - launch :8001 reasoning-FREE → it already serves both stages, so GRAMMAR_ENDPOINT = :8001 (ONE
-#     instance total). This is the default and matches the reasoning-off recommendation.
+# Grammar endpoint. BOTH stages are now GBNF-constrained (guaranteed well-formed JSON) — there is no
+# unconstrained path left, so the grammar instance is MANDATORY, not optional/probed. GBNF and a <think>
+# block conflict (an unconstrained think block vs a JSON-only grammar failed 8/8 in the eval log), and the
+# enable_thinking=false request hint does NOT suppress it on a reasoning instance — so this instance MUST be
+# genuinely reasoning-FREE. Whether that is the SAME process or a SECOND one is a deployment choice:
+#   - launch :8001 reasoning-FREE → it serves both stages, GRAMMAR_ENDPOINT = :8001 (ONE instance). Default.
 #   - launch :8001 WITH reasoning → grammar there breaks; run a separate /no_think instance (e.g. :8002)
 #     and point GRAMMAR_ENDPOINT at it (TWO instances).
-# Routing is by reachability of GRAMMAR_ENDPOINT (probed once via _orders_use_grammar):
-#   - reachable → run the orders step under the GBNF grammar → guaranteed JSON;
-#   - empty or unreachable → run the orders step on the primary ENDPOINT WITHOUT grammar (JSON recovered
-#     via _extract_json).
-const GRAMMAR_ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"  # same instance as ENDPOINT; "" = no grammar
+# Empty → grammar calls fall back to the primary ENDPOINT (_grammar_ep). If the grammar endpoint is down,
+# calls error and the turn cleanly falls back to the heuristic AI — no silent unconstrained degradation.
+const GRAMMAR_ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"  # same instance as ENDPOINT
 const GRAMMAR_MODEL: String = "qwen-moe"
 
 # Number of KV slots the llama-server was launched with (`--parallel N`). When > 1, each LLM player is

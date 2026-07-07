@@ -23,9 +23,6 @@ var slot_stage1: int = -1
 var slot_stage2: int = -1
 var _http: HTTPRequest
 var _busy: bool = false  # guards the single HTTPRequest against overlapping calls on this controller
-# Grammar-instance reachability, probed once per session and shared across players: 0=unprobed,
-# 1=reachable (route orders there with GBNF), -1=unreachable/failed (orders on the primary instance).
-static var _grammar_probe: int = 0
 var _stage_label: String = ""   # tag for the current _chat call (stage1/stage2), used in telemetry
 var _turn_calls: Array = []     # per-call telemetry for the current turn (ts/bytes/status/ms)
 # Set true when the controller is cancelled (quit / new game / abort). An async turn can outlive the game
@@ -141,23 +138,17 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	_log("turn %d player %d [%s] STAGE1" % [p_current_turn, player_id, persona_key], messages, "")
 	_stage_label = "stage1"
 	var t0 := Time.get_ticks_msec()
-	# Route Stage 1 like Stage 2: GBNF-constrained on the reasoning-free grammar instance when reachable
-	# (guaranteed well-formed doctrine JSON — no hollow/malformed doctrine, no <think> to strip), else the
-	# unconstrained json_object path on the primary instance.
-	var g1_grammar := await _orders_use_grammar()
-	var g1_gbnf := LlmPromptBuilder.stage1_grammar() if g1_grammar else ""
-	var g1_ep := LlmConfig.GRAMMAR_ENDPOINT if g1_grammar else LlmConfig.ENDPOINT
-	var g1_model := LlmConfig.GRAMMAR_MODEL if g1_grammar else LlmConfig.MODEL
-	rec["grammar_stage1"] = g1_grammar
-	var doctrine_raw: String = await _chat(messages, g1_gbnf, LlmConfig.TEMPERATURE, g1_ep, g1_model)
+	# GBNF-constrained on the (reasoning-free) grammar instance — the doctrine JSON is guaranteed
+	# well-formed, so no hollow/malformed doctrine and no <think> to strip.
+	rec["grammar_stage1"] = true
+	var doctrine_raw: String = await _chat(messages, LlmPromptBuilder.stage1_grammar(),
+		LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
-	# One cheap retry if the doctrine is unusable. Under grammar this only fires on a transient request
-	# failure (an empty response); without grammar it also covers a hollow/malformed doctrine (a thinking
-	# instance can run its <think> block to the token cap and leave no closing JSON). Stage 2 can run
-	# doctrine-less, but the turn then plays with no strategic direction — so a single re-attempt first.
+	# One cheap retry on a transient empty response before the turn falls back to the heuristic AI.
 	if not _doctrine_ok(doctrine):
 		await get_tree().create_timer(1.5).timeout
-		doctrine_raw = await _chat(messages, g1_gbnf, LlmConfig.TEMPERATURE, g1_ep, g1_model)
+		doctrine_raw = await _chat(messages, LlmPromptBuilder.stage1_grammar(),
+			LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 		doctrine = _parse_doctrine(doctrine_raw)
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
 	rec["stage1_len"] = doctrine_raw.length()
@@ -180,23 +171,12 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# Log only the appended turns — system + Stage-1 user prompt are already above in the log.
 	_log("turn %d player %d STAGE2 REQUEST (appended)" % [p_current_turn, player_id],
 		[messages[messages.size() - 2], messages[messages.size() - 1]], "")
-	# Route the orders step: grammar-constrained on the reasoning-free instance IF it is reachable, else
-	# unconstrained on the primary (reasoning) instance. Grammar is never tried on the reasoning model.
+	# Orders step: GBNF-constrained on the (reasoning-free) grammar instance — guaranteed well-formed JSON.
 	_stage_label = "stage2"
 	t0 = Time.get_ticks_msec()
-	var content: String
-	if await _orders_use_grammar():
-		content = await _chat(messages, LlmPromptBuilder.stage2_grammar(), LlmConfig.TEMPERATURE_ORDERS,
-			LlmConfig.GRAMMAR_ENDPOINT, LlmConfig.GRAMMAR_MODEL)
-		if content.is_empty():
-			# Reachable a moment ago but the call failed — disable for the session, retry on primary.
-			_grammar_probe = -1
-			push_warning("LlmAiController: grammar instance call failed (%s) — primary instance for orders." % last_chat_error)
-			content = await _chat(messages, "", LlmConfig.TEMPERATURE_ORDERS)
-		else:
-			rec["grammar"] = true
-	else:
-		content = await _chat(messages, "", LlmConfig.TEMPERATURE_ORDERS)
+	rec["grammar"] = true
+	var content: String = await _chat(messages, LlmPromptBuilder.stage2_grammar(),
+		LlmConfig.TEMPERATURE_ORDERS, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 	rec["stage2_ms"] = Time.get_ticks_msec() - t0
 	rec["stage2_len"] = content.length()
 	_log("turn %d player %d STAGE2 RESPONSE" % [p_current_turn, player_id], [],
@@ -227,8 +207,7 @@ var last_chat_error: String = ""
 ## A non-empty `grammar` (GBNF) hard-constrains the output and replaces the json_object response_format.
 ## endpoint/model default to the primary (reasoning) instance; the structuring pass overrides them.
 func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig.TEMPERATURE,
-		endpoint: String = LlmConfig.ENDPOINT, model: String = LlmConfig.MODEL,
-		force_no_think: bool = false) -> String:
+		endpoint: String = LlmConfig.ENDPOINT, model: String = LlmConfig.MODEL) -> String:
 	last_chat_error = ""
 	var payload := {
 		"model": model,
@@ -247,9 +226,9 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 	else:
 		payload["grammar"] = grammar
 	# Best-effort request hint to skip the <think> block (qwen3 has on/off only). NOT reliable on a
-	# reasoning-capable instance — the real reasoning-off switch is server-side (see LlmConfig). Sent
-	# either globally via config or per-call when a runaway-reasoning retry asks for it.
-	if force_no_think or LlmConfig.DISABLE_THINKING:
+	# reasoning-capable instance — the real reasoning-off switch is server-side (see LlmConfig); left on
+	# as a harmless hint that reinforces the reasoning-free deployment.
+	if LlmConfig.DISABLE_THINKING:
 		payload["chat_template_kwargs"] = {"enable_thinking": false}
 	var body := JSON.stringify(payload)
 	# Per-call telemetry: wall-clock timestamp, request bytes, response bytes, status, latency — appended
@@ -313,47 +292,10 @@ func _chat_fail(reason: String) -> String:
 	return ""
 
 
-## Should the orders step use the GBNF grammar instance? True only if GRAMMAR_ENDPOINT is set AND the
-## host:port is reachable. Probed once per session (TCP connect) and cached statically across players.
-func _orders_use_grammar() -> bool:
-	if LlmConfig.GRAMMAR_ENDPOINT.is_empty():
-		return false
-	if _grammar_probe == 0:
-		var ok := await _probe_tcp(LlmConfig.GRAMMAR_ENDPOINT)
-		_grammar_probe = 1 if ok else -1
-		if ok:
-			print("[LLM] grammar instance reachable (%s) — orders go there under GBNF." % LlmConfig.GRAMMAR_ENDPOINT)
-		else:
-			push_warning("LlmAiController: grammar instance %s not reachable — orders on the primary instance." % LlmConfig.GRAMMAR_ENDPOINT)
-	return _grammar_probe == 1
-
-
-## Quick TCP reachability probe of a http(s)://host:port/... URL. True if a connection opens within ~1s.
-func _probe_tcp(url: String) -> bool:
-	var hp := url.trim_prefix("https://").trim_prefix("http://")
-	var slash := hp.find("/")
-	if slash != -1:
-		hp = hp.substr(0, slash)
-	var host := hp
-	var port := 80
-	var colon := hp.rfind(":")
-	if colon != -1:
-		host = hp.substr(0, colon)
-		port = hp.substr(colon + 1).to_int()
-	var tcp := StreamPeerTCP.new()
-	if tcp.connect_to_host(host, port) != OK:
-		return false
-	var deadline := Time.get_ticks_msec() + 1000
-	while Time.get_ticks_msec() < deadline:
-		tcp.poll()
-		var st := tcp.get_status()
-		if st == StreamPeerTCP.STATUS_CONNECTED:
-			tcp.disconnect_from_host()
-			return true
-		if st == StreamPeerTCP.STATUS_ERROR:
-			return false
-		await get_tree().process_frame
-	return false
+## Endpoint that serves the GBNF-constrained calls (both stages). GRAMMAR_ENDPOINT if set, else the
+## primary ENDPOINT — in the default single reasoning-free instance the two are the same :8001.
+func _grammar_ep() -> String:
+	return LlmConfig.GRAMMAR_ENDPOINT if not LlmConfig.GRAMMAR_ENDPOINT.is_empty() else LlmConfig.ENDPOINT
 
 
 ## Map the model's order JSON onto the engine order contract, validating every id against the
