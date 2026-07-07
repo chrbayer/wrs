@@ -69,6 +69,14 @@ static func answer_protocol() -> String:
 STAGE 1 (direction): weigh your persona, rebellion risk, threatened systems, contested bounties and the strongest rival. The STATE and OPTIONS in the next message are ALREADY computed — decide, don't re-derive them. Reason in AT MOST 3-4 short sentences, then output ONLY the Stage 1 doctrine JSON.
 STAGE 2 (orders): choose concrete orders that execute the doctrine you just set; pick only from the listed LEGAL OPTIONS; never target an ally. Output ONLY the Stage 2 orders JSON.
 
+== CHOOSING YOUR DOCTRINE (Stage 1) — fit it to your situation and persona, do NOT default to attack ==
+posture:
+- expand: neutrals are the cheapest growth — take them while you are not under threat.
+- attack: commit against ONE rival you can actually beat (usually the strongest, or the one pressing you). Needs a decisive wave, not nibbling.
+- consolidate: when you are already DOMINANT (rebellion looms — each extra SYSTEM raises dominance the most) or overextended — stop taking systems, UPGRADE production and reinforce; attack only sure things.
+- defend: when THREATENED or behind — hold garrisons, build BATTERIES on the frontier, and counter-punch only an enemy who has overextended.
+production_stance: fighters = default offense/garrison; bombers = to crack batteries or raid production; upgrade = on SAFE low-rate systems (they repay fastest); batteries = on threatened or revolt-prone systems.
+
 == HOW TO READ THE OPTIONS ==
 - Reinforce moves fighters between two of YOUR systems (from != to; one fleet per system/turn): sources are safe interior systems with spare fighters, destinations are your frontier/threatened systems.
 - An option's F value is the fighters that system actually DEPLOYS on an attack — already net of the garrison it keeps.
