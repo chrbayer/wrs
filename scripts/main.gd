@@ -4347,27 +4347,37 @@ var _llm_controllers: Dictionary = {}  # player_id -> LlmAiController
 ## FUT-37: prefetched LLM decisions. pid -> {"turn": int, "done": bool, "result": Dictionary}
 var _llm_prefetch: Dictionary = {}
 
-## FUT-37: serialize LLM inference across players onto the single server slot. The server runs
-## --parallel 1, so firing every player's Stage-1 at once yields no throughput and only thrashes the
-## slot's prompt cache: with all Stage-1s queued ahead of any Stage-2, each player's KV prefix is evicted
-## before its own Stage-2 arrives, forcing Stage-2 to re-prefill the whole prompt (measured ~2x Stage-1).
-## This one-at-a-time gate lets each player run Stage-1 then Stage-2 back-to-back on a warm cache. Zero
-## throughput cost on one slot; revisit (per-player sticky slots) only if the server runs multiple slots.
-var _llm_infer_busy: bool = false
+## FUT-37: one inference gate PER server KV slot. Each LLM player is pinned to a fixed slot
+## (player_id % SERVER_SLOTS, see LlmConfig) and holds that slot's gate across its Stage-1 + Stage-2 so
+## both stages reuse the same warm prompt cache instead of re-prefilling. Players on DIFFERENT slots run
+## concurrently (the throughput win of a multi-slot server); only players that collide on the same slot
+## (more players than slots) serialize against each other. With SERVER_SLOTS=1 all players share slot 0 —
+## the old single-slot serialization (§17). Keyed by slot id; absent = free.
+var _llm_slot_busy: Dictionary = {}  # slot_id -> bool
 
-## Acquire the single-slot inference gate. Returns false if the game ended while waiting (caller aborts).
-func _llm_infer_acquire() -> bool:
-	while _llm_infer_busy:
+## Fixed KV slot for a player's stage (stage 0 = Stage-1, 1 = Stage-2). With SLOTS_PER_PLAYER=1 both
+## stages map to the same slot; with 2 they differ. Stable across eliminations (player_id never changes).
+func _player_slot(pid: int, stage: int) -> int:
+	var spp := maxi(1, LlmConfig.SLOTS_PER_PLAYER)
+	return (pid * spp + mini(stage, spp - 1)) % maxi(1, LlmConfig.SERVER_SLOTS)
+
+## Home slot that gates a player's whole-turn inference (its Stage-1 slot). Stable across eliminations.
+func _llm_slot_for(pid: int) -> int:
+	return _player_slot(pid, 0)
+
+## Acquire a slot's inference gate. Returns false if the game ended while waiting (caller aborts).
+func _llm_infer_acquire(slot: int) -> bool:
+	while _llm_slot_busy.get(slot, false):
 		if game_ended or not game_started:
 			return false
 		await get_tree().process_frame
 	if game_ended or not game_started:
 		return false
-	_llm_infer_busy = true
+	_llm_slot_busy[slot] = true
 	return true
 
-func _llm_infer_release() -> void:
-	_llm_infer_busy = false
+func _llm_infer_release(slot: int) -> void:
+	_llm_slot_busy[slot] = false
 
 ## Cancel any in-flight LLM request without freeing the controllers (used before quitting, so the app
 ## does not hang joining the threaded HTTPRequest workers mid-inference).
@@ -4388,7 +4398,7 @@ func _reset_llm_state() -> void:
 			c.queue_free()
 	_llm_controllers.clear()
 	_llm_prefetch.clear()
-	_llm_infer_busy = false
+	_llm_slot_busy.clear()
 
 
 func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
@@ -4396,6 +4406,8 @@ func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 	if not _llm_controllers.has(pid):
 		var c := LlmAiController.new()
 		c.persona_key = want
+		c.slot_stage1 = _player_slot(pid, 0) if LlmConfig.SERVER_SLOTS > 1 else -1
+		c.slot_stage2 = _player_slot(pid, 1) if LlmConfig.SERVER_SLOTS > 1 else -1
 		add_child(c)
 		_llm_controllers[pid] = c
 	else:
@@ -4417,9 +4429,10 @@ func _prefetch_llm_round() -> void:
 func _run_llm_prefetch(pid: int, turn: int) -> void:
 	var player = players[pid]
 	var llm := _get_llm_controller(pid, player.llm_persona)
-	# Serialize onto the single server slot: hold the gate across this player's fog refresh + prompt build
-	# + Stage-1 + Stage-2 so its Stage-2 reuses the just-built Stage-1 KV cache instead of re-prefilling.
-	if not await _llm_infer_acquire():
+	# Hold this player's slot gate across its fog refresh + prompt build + Stage-1 + Stage-2 so Stage-2
+	# reuses the just-built Stage-1 KV cache instead of re-prefilling. Players on other slots run in parallel.
+	var slot := _llm_slot_for(pid)
+	if not await _llm_infer_acquire(slot):
 		return
 	# FoW memory for THIS player must be populated before building its state — at round start the
 	# per-turn fog update for the current player hasn't run for the (not-yet-acting) LLM player, so
@@ -4431,7 +4444,7 @@ func _run_llm_prefetch(pid: int, turn: int) -> void:
 		shield_lines, shield_activations, stations, player.ai_state,
 		pending_combat_reports.get(pid, []), turn, alliances, alliance_negotiations,
 		players, _contested_system_ids, _next_contested_rotation_turn)
-	_llm_infer_release()
+	_llm_infer_release(slot)
 	if _llm_prefetch.get(pid, {}).get("turn", -1) == turn:  # still relevant
 		_llm_prefetch[pid] = {"turn": turn, "done": true, "result": result}
 
@@ -4460,16 +4473,17 @@ func _execute_ai_turn() -> void:
 					return
 			decisions = _llm_prefetch.get(current_player, {}).get("result", {})
 		else:
-			# Not prefetched (edge case) — run it now, through the same single-slot gate.
+			# Not prefetched (edge case) — run it now, through this player's slot gate.
 			var llm := _get_llm_controller(current_player, player.llm_persona)
-			if await _llm_infer_acquire():
+			var slot := _llm_slot_for(current_player)
+			if await _llm_infer_acquire(slot):
 				decisions = await llm.execute_turn_async(
 					current_player, player.ai_tactic, systems, fleets_in_transit, system_memory,
 					shield_lines, shield_activations, stations, player.ai_state,
 					pending_combat_reports.get(current_player, []), current_turn,
 					alliances, alliance_negotiations, players,
 					_contested_system_ids, _next_contested_rotation_turn)
-				_llm_infer_release()
+				_llm_infer_release(slot)
 		# Keep the entry (turn == current_turn) so a later _show_player_transition() this round does
 		# NOT re-fire a duplicate inference on this player's HTTPRequest. It refreshes next round when
 		# current_turn changes (the guard in _prefetch_llm_round then starts a fresh request).

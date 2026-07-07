@@ -16,6 +16,11 @@ extends Node
 ## The chosen doctrine is persisted in ai_state and fed back next turn for continuity.
 
 var persona_key: String = LlmConfig.DEFAULT_PERSONA
+# Fixed server KV slot(s) for this player (id_slot), set by main. Keeps this player's prompt cache warm in
+# its own slot across turns. With SLOTS_PER_PLAYER=1 both are the same slot; with 2 they differ (Stage-1
+# and Stage-2 on separate slots). -1 = let the server pick (single-slot / no pinning).
+var slot_stage1: int = -1
+var slot_stage2: int = -1
 var _http: HTTPRequest
 var _busy: bool = false  # guards the single HTTPRequest against overlapping calls on this controller
 # Grammar-instance reachability, probed once per session and shared across players: 0=unprobed,
@@ -235,6 +240,11 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		"max_tokens": LlmConfig.MAX_TOKENS,
 		"cache_prompt": true,
 	}
+	# Pin to this player's fixed KV slot (per stage) so its prompt cache is reused instead of being evicted
+	# by another player's request (only meaningful on a multi-slot server; -1 lets the server pick).
+	var use_slot := slot_stage2 if _stage_label == "stage2" else slot_stage1
+	if use_slot >= 0:
+		payload["id_slot"] = use_slot
 	if grammar.is_empty():
 		payload["response_format"] = {"type": "json_object"}
 	else:

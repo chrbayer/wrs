@@ -382,12 +382,15 @@ LD_PRELOAD=/lib64/libjemalloc.so.2 \
 Warum jede Flagge:
 - **`LD_PRELOAD=…libjemalloc…`** — verhindert das glibc-Arena-Fragmentierungs-Wachstum (Speicher lief
   sonst über Runden voll bis Swap/OOM). **Kritisch.**
-- **`--parallel 1`** — serialisiert die Requests server-seitig; ohne das kappte der 5s-Read-Timeout bei
-  gleichzeitigen Rundenstart-Anfragen alle Verbindungen zusammen (Error 4). Zusammen mit dem client-
-  seitigen `use_threads`-Fix (Commit `9fd9bfd`) sind die Verbindungsabbrüche weg.
+- **`--parallel 1`** — ein KV-Slot, alle Spieler serialisiert (§17). Der empfohlene Default (`SERVER_SLOTS =
+  1`). Multi-Slot (`--parallel 4/8` + `SERVER_SLOTS`/`SLOTS_PER_PLAYER`) ist im Code weiter wählbar, brachte
+  auf dieser **einen, compute-bound GPU** aber keinen Wall-Clock-Gewinn (§19) — nur langsamere Einzel-
+  antworten. Erst auf Multi-GPU/weniger compute-bound sinnvoll; dann `SERVER_SLOTS` an `--parallel`
+  angleichen und `--ctx-size` ≥ Slots × ~16k.
 - **`--reasoning-budget 0`** — schaltet das Reasoning **server-seitig** ab (der Request-Hint genügt nicht,
   §10.5). Das ist der eigentliche Reasoning-off-Schalter der §14-Empfehlung.
-- **`--ctx-size 65536`** — 64k; beobachtetes Maximum lag bei ~9.3k Tokens/Request, also reichlich Reserve.
+- **`--ctx-size 65536`** — 64k; beobachtetes Maximum ~9.3k Tokens/Request (Prompts bis ~17k Zeichen ≈
+  ~6k Tokens), reichlich Reserve auf einem Slot.
 
 **Zwei Instanzen** braucht es nur, wenn 8001 MIT Reasoning läuft (Demos): dann eine separate
 `/no_think`-Instanz auf :8002 und `GRAMMAR_ENDPOINT` dorthin (§10.5).
@@ -465,3 +468,52 @@ Per-Runde-Sektion trägt jetzt reine Daten plus Mini-Trigger: `stage1_instructio
 - Qualität unverändert: **0 Fallbacks, 268/268 Doktrin geparst, 268/268 grammar-constrained**.
 - `prompt_chars` (Gesamt) steigt leicht (~+900), weil der 1096-Zeichen-Block jetzt *im* System-Prompt zählt;
   die Metrik misst Gesamt, nicht den re-geprefillten volatilen Teil — Latenz ist das aussagekräftige Signal.
+
+## 19. Fester Slot pro Spieler — mehr-Slot-Server statt Serialisierung (2026-07-07)
+
+**Motiv.** §17 serialisierte alle Spieler auf **einen** Slot (`--parallel 1`), weil ein gemeinsamer Slot
+sonst über die Spieler hinweg thrashte. Das lässt aber Durchsatz liegen: Spieler laufen nacheinander statt
+gleichzeitig. Umkehrung: Server wieder mit **`--parallel 4`** (ein Slot pro Spieler) und jeden Spieler auf
+einen **festen** Slot pinnen — dann bleibt jeder Prompt-Cache im eigenen Slot warm *und* die Spieler
+inferieren parallel.
+
+**Umsetzung.**
+- Zwei Konfig-Knöpfe: `LlmConfig.SERVER_SLOTS` (= `--parallel N`) und `SLOTS_PER_PLAYER` (1 oder 2).
+- Slot-Mapping `id_slot(pid, stage) = (pid*SLOTS_PER_PLAYER + stage_offset) % SERVER_SLOTS`. Über
+  **`player_id`**, nicht über den Alive-Rang — Zuordnung stabil bei Eliminierungen (niemand wird
+  umnummeriert; ein toter Spieler stellt einfach keine Requests mehr).
+- `LlmAiController.slot_stage1/slot_stage2` werden beim Anlegen gesetzt; `_chat` wählt per `_stage_label`
+  und sendet `"id_slot"` (llama.cpp pinnt den Request an genau diesen Slot statt per Longest-Prefix).
+- Das §17-Gate ist **pro Home-Slot** (`_llm_slot_busy[slot]`, Stage-1-Slot als Schlüssel): Spieler auf
+  verschiedenen Slots blockieren sich nicht (Parallelität); Kollisionen serialisieren nur die Betroffenen.
+  `SERVER_SLOTS = 1` reproduziert exakt das alte Ein-Slot-Verhalten.
+
+**Zwei Layouts (per `SLOTS_PER_PLAYER`).**
+- **1 (§17-optimal):** Stage 1+2 teilen einen Slot → Stage 2 erbt Stage-1s warmen Prefill (nur die
+  angehängte Doktrin wird geprefillt). Server: `SERVER_SLOTS=4`, `--parallel 4`, `--ctx-size 65536`.
+- **2 (8-Slot, auf Wunsch):** Stage 1 und Stage 2 auf getrennten Slots (`pid*2`, `pid*2+1`). Server:
+  `SERVER_SLOTS=8`, `--parallel 8`, `--ctx-size 131072` (16k/Slot). **Prognose:** langsamer, weil Stage 2
+  nicht mehr Stage-1s Same-Turn-Cache erbt — sein Slot hält die *letzte* Stage-2 (anderer World-State), also
+  Re-Prefill von world+options (zurück ins ~2×-Regime von vor §17). Die Parallelität steigt **nicht** (nach
+  wie vor durch die Zahl aktiver Spieler begrenzt, nicht durch Slots). Als Messschalter gebaut — Daten
+  entscheiden; Default-Empfehlung bleibt Layout 1.
+
+**Ergebnis (A/B 2026-07-07, dieselbe compute-bound Einzel-GPU). Verworfen — Default zurück auf 1 Slot.**
+
+| Layout | Wall-Clock / Spieler-Zug | Einzelantwort (S1+S2 Median) | Cache-Hit |
+|--------|--------------------------|------------------------------|-----------|
+| **1-Slot (§17)** | **15.0 s** | **15.1 s** | 45.4 % |
+| 4-Slot (1/Spieler) | 14.9 s | 35.3 s | **46.3 %** |
+| 8-Slot (S1/S2 getrennt) | **18.0 s** (−20 %) | 41.2 s | **41.2 %** |
+
+- **Kein Wall-Clock-Gewinn durch Parallelität.** Die GPU ist compute-bound: 4 gleichzeitige Decodes laufen
+  mit je ~¼ Durchsatz → gleicher Gesamtdurchsatz. 4-Slot-Rundenzeit = 1-Slot, aber jede Einzelantwort
+  **2.3× langsamer**. `--parallel` tauscht Einzel-Latenz gegen Nebenläufigkeit bei fixem Durchsatz.
+- **8-Slot schlechtestes Cache-Hit (41.2 %).** Prognose bestätigt: Stage 2 auf eigenem Slot erbt Stage-1s
+  Same-Turn-Prefill nicht (sein Slot hält die letzte Stage 2, anderer World-State) → Re-Prefill
+  world+options. Plus Kontext-Fragmentierung → **20 % schlechtere Wall-Clock**.
+- **1-Slot §17 gewinnt auf jeder Achse:** gleich-beste Rundenzeit, **schnellste** Einzelantworten (relevant,
+  wenn ein Mensch dem KI-Zug zusieht), einfachster Aufbau, quasi-bester Cache.
+
+Multi-Slot bleibt als Config-Schalter erhalten (sinnvoll erst auf Multi-GPU / weniger compute-bound Host, wo
+Continuous Batching den Durchsatz real hebt), Default aber `SERVER_SLOTS = 1`, `SLOTS_PER_PLAYER = 1`.

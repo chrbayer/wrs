@@ -41,6 +41,29 @@ const DISABLE_THINKING: bool = true
 const GRAMMAR_ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"  # same instance as ENDPOINT; "" = no grammar
 const GRAMMAR_MODEL: String = "qwen-moe"
 
+# Number of KV slots the llama-server was launched with (`--parallel N`). When > 1, each LLM player is
+# pinned to FIXED slot(s) (`id_slot`, mapped by player_id so it survives other players' elimination) and
+# players infer concurrently; when 1, all players serialize onto slot 0 (the §17 workaround).
+# MUST match the launched --parallel value: pinning to a slot the server did not allocate errors the call
+# (the turn then falls back to the heuristic AI). --ctx-size is split across slots, so keep it
+# ≥ SERVER_SLOTS × ~16k (see §15). With SERVER_SLOTS > 1 also SERVER_SLOTS ≥ players × SLOTS_PER_PLAYER.
+#
+# DEFAULT = 1 (single slot). MEASURED (§19, 2026-07-07): on this single, compute-bound GPU multi-slot
+# gives NO wall-clock win — 4 concurrent decodes each run at ~1/4 speed (same total throughput), so 4-slot
+# matched single-slot on round time but made every response 2.3× slower; 8-slot was 20% WORSE on wall-clock
+# and had the poorest cache. The multi-slot path is kept configurable (useful on a multi-GPU / less
+# compute-bound host where batching does raise throughput), but 1 is the recommended default here.
+const SERVER_SLOTS: int = 1
+
+# Slots occupied per LLM player (only relevant when SERVER_SLOTS > 1):
+#   1 → Stage-1 and Stage-2 share ONE slot. Stage-2 reuses Stage-1's just-built KV cache (world+options
+#       already prefilled), so it only prefills the appended doctrine — the §17 win (fast Stage-2).
+#   2 → Stage-1 and Stage-2 run on SEPARATE slots (`id_slot = player_id*2` and `player_id*2+1`, an 8-slot
+#       layout for 4 players). Stage-2 no longer inherits Stage-1's same-turn warm prefix (its slot holds
+#       last turn's Stage-2, whose world state differs), so it re-prefills world+options → slower and the
+#       worst cache hit (§19 measured 41% vs 46%). Kept as a measurement switch; 1 is latency-optimal.
+const SLOTS_PER_PLAYER: int = 1
+
 # Logging — full prompts + raw responses are appended here for iterating on prompt/parsing.
 const LOG_PROMPTS: bool = true
 const LOG_PATH: String = "user://llm_log.txt"  # absolute path printed to console on first write
