@@ -539,7 +539,50 @@ Wurzel.
   entfällt.
 - Telemetrie: `grammar_stage1` im Eval-Record (analog `grammar` für Stage 2).
 
-**Validierung ausstehend.** Lauf prüfen auf: `grammar_stage1=true`, `doctrine_parsed` 100 %, 0 Fallbacks,
-kein `Parse JSON failed`, Stage-1-Latenz ≈ oder besser (kein Ladder-Overhead), Doktrin-Vielfalt/-Qualität
-unverändert. Voraussetzung wie Stage 2: die Grammatik-Instanz muss reasoning-frei sein (Grammatik + `<think>`
-scheiterten 8/8, §10.5).
+**Validiert (Lauf 2026-07-07, 244 Züge).** `grammar_stage1` 244/244, `doctrine_parsed` 244/244, 0 leere
+Postures, **0 Fallbacks**, **0 non-200** (Grammatik immer akzeptiert), **0 Stage-1-Retries** (Grammatik trifft
+beim ersten Versuch), **0 `Parse JSON failed`**; Stage-1-Latenz-Median 6152 ms (kein Ladder-Overhead).
+Voraussetzung wie Stage 2: die Grammatik-Instanz muss reasoning-frei sein.
+
+## 21. GBNF ist der einzige Pfad — Probe/Fallback entfernt (2026-07-07)
+
+Da beide Stufen jetzt GBNF-gebunden sind und Reasoning aus ist, war die „ist die Grammatik-Instanz
+erreichbar, sonst unconstrained"-Maschinerie vestigial — der unconstrained-Fallback hätte nur die
+malformten JSONs zurückgebracht, die die Grammatik gerade eliminiert. Entfernt: `_orders_use_grammar()`,
+`_probe_tcp()`, der statische `_grammar_probe`, die unconstrained-Fallbacks in beiden Stufen, der tote
+`force_no_think`-Snap-Parameter und die „grammar instance reachable"-Ausgabe. Beide Stufen schicken ihre
+Grammatik immer an `_grammar_ep()` (= `GRAMMAR_ENDPOINT`, sonst `ENDPOINT`). Fällt der Endpunkt aus →
+sauberer Heuristik-Fallback statt stiller Degradation. Verhaltensneutral (Grammatik war im letzten Lauf zu
+100 % der Pfad). Commit `49a986a`.
+
+## 22. Doktrin-Vielfalt — tote Postures via trigger-konditionierter Legende belebt (2026-07-07)
+
+**Befund.** `posture` und `production_stance` sind mechanisch **inert** (kein Code verzweigt darauf; sie
+sind nur Kontext, den Stage 2 „ausführt"). Als bare, undefinierte Enums wählte das Modell sie durch
+Vorwärts-Rationalisierung aus den gesehenen attack/expand-Optionen → über 244 Züge: `defend` **0**,
+`consolidate` **1**, `batteries` **4**. Besonders der **Warden** (defensive Persona) attackierte 72 % und
+baute fast nie Batterien.
+
+**Fix (Commit `ba905ea`).** Kompakter „CHOOSING YOUR DOCTRINE"-Block im gecachten `answer_protocol()`, der
+jede posture/stance definiert **und an ein STATE-Signal bindet**: consolidate↔Dominanz/Rebellionsrisiko,
+defend↔Bedrohung/Rückstand, upgrade↔sichere Low-Rate-Systeme, batteries↔bedrohte Systeme. Da Stage 2 die
+gesetzte Doktrin ausführt, propagiert das gegroundete Label in die Orders (kein hartes Gating).
+
+**Ergebnis (Lauf 2026-07-07, 257 Züge, gleiches Persona→Spieler-Mapping wie Baseline):**
+
+| | Baseline | Neu |
+|---|---|---|
+| defend | 0 | **10** |
+| consolidate | 1 | **25** |
+| attack | 161 | 90 |
+| stance batteries | 4 | **34** |
+
+- **Warden**: 43 % defensive Postures (consolidate 25 + defend 9 / 80), Batterien 33/80 (41 %) — die
+  Persona-Identität, die vorher fehlte. Merchant (ökonomisch), Warlord (aggressiv) bleiben treu.
+- 0 Fallbacks, 257/257 geparst, illegale-Order-Rate 6.0 %→7.1 % (im Rauschband).
+
+**Offene Beobachtungen.** (1) leichter `expand`-Skew (aggregat 82→132), v.a. opportunist — aber *akzeptierte*
+Expansions-Orders SANKEN (38→18), d.h. „expand" ist teils weiches Default-Label ohne echte Neutral-Optionen
+(kosmetisch, da posture inert). (2) `bombers`/`upgrade` bleiben ~tot — Legende belebte sie nicht. Beides
+niedrigprio; falls Vielfalt echt gesteuert werden soll, wäre Level 2 nötig (posture gewichtet die
+Stage-2-Optionen), größer/riskanter.
