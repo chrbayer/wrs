@@ -147,6 +147,19 @@ static func stage2_instruction() -> String:
 	return "== STAGE 2 — output ONLY the orders JSON that executes the doctrine you just set (pick only from the LEGAL OPTIONS above; never target an ally)."
 
 
+## GBNF grammar that forces a well-formed Stage 1 doctrine object. Matches output_schema()/_parse_doctrine
+## exactly: posture + production_stance are constrained to their enums, primary_target_owner is an int,
+## reason is a short free-text string (no literal quote/backslash → can never break the JSON). Pure JSON
+## only → no <think> / malformed doctrine to recover, so no Stage-1 retry ladder or _extract_json needed.
+static func stage1_grammar() -> String:
+	return """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "}" ws
+posture ::= "\\"expand\\"" | "\\"attack\\"" | "\\"consolidate\\"" | "\\"defend\\""
+stance  ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"batteries\\""
+string  ::= "\\"" ( [^"\\\\] )* "\\""
+int     ::= "-"? ( "0" | [1-9] [0-9]* )
+ws      ::= [ \\t\\n]*"""
+
+
 ## GBNF grammar that forces a well-formed Stage 2 orders object (all four keys, arrays may be empty).
 ## Matches output_schema()/_map_orders exactly. Pure JSON only → no <think> / commentary to strip.
 static func stage2_grammar() -> String:

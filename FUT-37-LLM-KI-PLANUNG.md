@@ -517,3 +517,29 @@ inferieren parallel.
 
 Multi-Slot bleibt als Config-Schalter erhalten (sinnvoll erst auf Multi-GPU / weniger compute-bound Host, wo
 Continuous Batching den Durchsatz real hebt), Default aber `SERVER_SLOTS = 1`, `SLOTS_PER_PLAYER = 1`.
+
+## 20. Stage 1 (Doktrin) ebenfalls GBNF-grammatik-gebunden (2026-07-07)
+
+**Motiv.** Da Reasoning ohnehin server-seitig aus ist (§14), gibt es keinen Grund, Stage 1 als freien
+`json_object` laufen zu lassen. Eine Doktrin-Grammatik macht die JSON **garantiert wohlgeformt** — keine
+hohlen/malformten Doktrinen mehr, kein `<think>` zum Strippen, kein `Parse JSON failed`-Rauschen an der
+Wurzel.
+
+**Umsetzung.**
+- `LlmPromptBuilder.stage1_grammar()`: `posture` und `production_stance` auf ihre Enums gezwungen,
+  `primary_target_owner` als int, `reason` als kurzer Freitext-String **ohne** literales `"`/`\` (kann die
+  JSON also nie brechen). Deckungsgleich mit `output_schema()`/`_parse_doctrine`.
+- Stage 1 routet jetzt wie Stage 2: GBNF-gebunden auf der **reasoning-freien** Grammatik-Instanz, wenn
+  erreichbar (`_orders_use_grammar()`, geprobt/gecached); sonst unverändert der `json_object`-Pfad auf der
+  Primär-Instanz. Im Default-Setup (eine reasoning-freie :8001) ist beides dieselbe Instanz → Stage 1 und
+  Stage 2 teilen weiter denselben Slot/Cache.
+- **Retry-Leiter von 3 → 1 Stufe.** Vorher: plain Retry → Grammatik-Snap. Jetzt IST der Primärpfad die
+  Grammatik; es bleibt ein einziger Retry, der unter Grammatik nur bei einem transienten Request-Fehler
+  (leere Antwort) greift, ohne Grammatik zusätzlich bei hohler/malformter Doktrin. `force_no_think`-Snap
+  entfällt.
+- Telemetrie: `grammar_stage1` im Eval-Record (analog `grammar` für Stage 2).
+
+**Validierung ausstehend.** Lauf prüfen auf: `grammar_stage1=true`, `doctrine_parsed` 100 %, 0 Fallbacks,
+kein `Parse JSON failed`, Stage-1-Latenz ≈ oder besser (kein Ladder-Overhead), Doktrin-Vielfalt/-Qualität
+unverändert. Voraussetzung wie Stage 2: die Grammatik-Instanz muss reasoning-frei sein (Grammatik + `<think>`
+scheiterten 8/8, §10.5).

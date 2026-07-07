@@ -141,27 +141,24 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	_log("turn %d player %d [%s] STAGE1" % [p_current_turn, player_id, persona_key], messages, "")
 	_stage_label = "stage1"
 	var t0 := Time.get_ticks_msec()
-	var doctrine_raw: String = await _chat(messages, "", LlmConfig.TEMPERATURE)
+	# Route Stage 1 like Stage 2: GBNF-constrained on the reasoning-free grammar instance when reachable
+	# (guaranteed well-formed doctrine JSON — no hollow/malformed doctrine, no <think> to strip), else the
+	# unconstrained json_object path on the primary instance.
+	var g1_grammar := await _orders_use_grammar()
+	var g1_gbnf := LlmPromptBuilder.stage1_grammar() if g1_grammar else ""
+	var g1_ep := LlmConfig.GRAMMAR_ENDPOINT if g1_grammar else LlmConfig.ENDPOINT
+	var g1_model := LlmConfig.GRAMMAR_MODEL if g1_grammar else LlmConfig.MODEL
+	rec["grammar_stage1"] = g1_grammar
+	var doctrine_raw: String = await _chat(messages, g1_gbnf, LlmConfig.TEMPERATURE, g1_ep, g1_model)
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
-	# Retry ladder when Stage-1 yields no usable doctrine (empty content, or a non-empty but hollow JSON
-	# with a blank `posture`). Rare when the instance is reasoning-free — but on a thinking instance the
-	# <think> block can run to the token cap and leave no closing JSON (observed ~3/348 turns at reasoning
-	# budget 4000). Stage-2 can still run doctrine-less, but the turn then plays with no strategic
-	# direction, so a couple of cheap re-attempts:
-	#   1. plain retry — the sampler runs a little differently each pass and usually lands the JSON;
-	#   2. if it STILL fails, snap-decide on the grammar instance when reachable (in the recommended
-	#      deployment that instance is reasoning-free, so it cannot run away) — beats a blind turn.
+	# One cheap retry if the doctrine is unusable. Under grammar this only fires on a transient request
+	# failure (an empty response); without grammar it also covers a hollow/malformed doctrine (a thinking
+	# instance can run its <think> block to the token cap and leave no closing JSON). Stage 2 can run
+	# doctrine-less, but the turn then plays with no strategic direction — so a single re-attempt first.
 	if not _doctrine_ok(doctrine):
 		await get_tree().create_timer(1.5).timeout
-		doctrine_raw = await _chat(messages, "", LlmConfig.TEMPERATURE)
+		doctrine_raw = await _chat(messages, g1_gbnf, LlmConfig.TEMPERATURE, g1_ep, g1_model)
 		doctrine = _parse_doctrine(doctrine_raw)
-	if not _doctrine_ok(doctrine) and await _orders_use_grammar():
-		var snap := await _chat(messages, "", LlmConfig.TEMPERATURE, LlmConfig.GRAMMAR_ENDPOINT,
-			LlmConfig.GRAMMAR_MODEL, true)
-		var snap_doc := _parse_doctrine(snap)
-		if _doctrine_ok(snap_doc):
-			doctrine_raw = snap
-			doctrine = snap_doc
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
 	rec["stage1_len"] = doctrine_raw.length()
 	_log("turn %d player %d STAGE1 RESPONSE" % [p_current_turn, player_id], [],
