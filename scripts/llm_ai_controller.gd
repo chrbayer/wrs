@@ -36,12 +36,15 @@ func _ready() -> void:
 	_http = HTTPRequest.new()
 	_http.timeout = LlmConfig.REQUEST_TIMEOUT_SEC
 	_http.body_size_limit = -1  # no cap on the response body (long reasoning + JSON)
-	# Service the socket on its OWN thread, NOT the main thread. Otherwise, when all living LLM players
-	# fire their Stage-1 request at round start, the main thread is busy building the next player's
-	# (expensive, empire-sized) prompt and cannot pump the in-flight sockets — the server hits its 5s
-	# read timeout and severs every simultaneous connection at once (result 4). Worse late-game (bigger
-	# prompts → longer starvation). Threading each request removes the main-thread dependency entirely.
-	_http.use_threads = true
+	# Poll the socket on the MAIN loop, not a worker thread. use_threads=true was originally needed to avoid
+	# main-thread starvation when all LLM players fired Stage-1 at once (concurrent sockets → server 5s read
+	# timeout → result 4). But the §17 single-slot serialization made inference strictly one-at-a-time, so
+	# only ONE request is ever in flight and the main thread is idle (awaiting) while it runs — there is
+	# nothing to starve. use_threads=true then merely made the request thread BUSY-POLL the socket at ~100%
+	# CPU during the (slow) LLM generation (thermal). use_threads=false polls in _process on the now
+	# FPS-capped main loop → no busy-spin, response still detected within a frame; it also removes the worker
+	# thread whose join-on-free caused the exit hang (the cancel-on-quit path becomes a harmless no-op).
+	_http.use_threads = false
 	add_child(_http)
 
 
