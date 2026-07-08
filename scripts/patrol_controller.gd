@@ -188,6 +188,10 @@ static func on_patrol_confirm_pressed(main: Node) -> void:
 	main._game_logger.log_fleet_sent(main.current_turn, main.current_player, false,
 		sys.system_id, -1, fighters, bombers, -1, 0, "patrol")
 
+	# MP: notify server (local fleet is optimistic, reconciled by the next server state).
+	if main._network_backend != null:
+		main._network_backend.send_patrol(sys.system_id, main.patrol_waypoint_preview, fighters, bombers, fleet.cyclic)
+
 	main.patrol_panel.visible = false
 	main.patrol_source_system = null
 
@@ -308,6 +312,10 @@ static func on_intercept_confirm_pressed(main: Node) -> void:
 	main.fleets_in_transit.append(fleet)
 	main._game_logger.log_fleet_sent(main.current_turn, main.current_player, false,
 		sys.system_id, -1, fighters, bombers, -1, 0, "intercept")
+
+	# MP: notify server (local fleet is optimistic, reconciled by the next server state).
+	if main._network_backend != null:
+		main._network_backend.send_intercept(sys.system_id, main.intercept_point_preview, fighters, bombers)
 
 	main.intercept_panel.visible = false
 	main.intercept_source_system = null

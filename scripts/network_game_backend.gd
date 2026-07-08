@@ -53,6 +53,14 @@ func send_fleet(source: int, target: int, fighters: int, bombers: int, raid: boo
 	_client.send_fleet(source, target, fighters, bombers, raid, carriers, escort)
 
 
+func send_patrol(source: int, waypoint: Vector2, fighters: int, bombers: int, cyclic: bool) -> void:
+	_client.send_patrol(source, waypoint, fighters, bombers, cyclic)
+
+
+func send_intercept(source: int, point: Vector2, fighters: int, bombers: int) -> void:
+	_client.send_intercept(source, point, fighters, bombers)
+
+
 func activate_shield(system_a: int, system_b: int) -> void:
 	_client.send_activate_shield(system_a, system_b)
 

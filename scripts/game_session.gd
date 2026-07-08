@@ -522,10 +522,11 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 			_handle_start_game(player_id, data)
 		"set_production", "send_fleet", \
 		"build_station", "build_station_battery", "build_station_carrier", \
-		"activate_shield":
+		"activate_shield", "patrol", "intercept":
 			# All per-turn orders are validated + queued here and applied in _apply_orders.
 			# (build_station / build_station_battery / activate_shield previously had apply+validate
-			# handlers but were missing from this match → dropped; now wired for MP station support.)
+			# handlers but were missing from this match → dropped; now wired for MP station support.
+			# patrol / intercept added for MP free-space fleet orders.)
 			_queue_order(player_id, data)
 		"end_turn":
 			_handle_end_turn(player_id)
@@ -1417,6 +1418,10 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 					sys.system_id, mode_int)
 		elif type == "send_fleet":
 			_apply_send_fleet(player_id, order)
+		elif type == "patrol":
+			_apply_patrol(player_id, order)
+		elif type == "intercept":
+			_apply_intercept(player_id, order)
 		elif type == "activate_shield":
 			var sys_a = _find_system(order.get("system_a", -1))
 			var sys_b = _find_system(order.get("system_b", -1))
@@ -1532,6 +1537,56 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
 		source_id, target_id, fighters, bombers, _mp_tgt_owner, _mp_tgt_fighters,
 		"", Fleet.calculate_travel_time(distance, fighters, bombers))
+
+
+## MP patrol order (EF-19): launch a looping patrol from an owned system to a free-space waypoint.
+## Mirrors PatrolController.on_patrol_confirm_pressed / the AI patrol apply. Counts are clamped to the
+## system's garrison at apply time (queue validation is light).
+func _apply_patrol(player_id: int, order: Dictionary) -> void:
+	var source = _find_system(order.get("source", -1))
+	if source == null or source.owner_id != player_id:
+		return
+	var pf: int = min(int(order.get("fighters", 0)), source.fighter_count)
+	var pb: int = min(int(order.get("bombers", 0)), source.bomber_count)
+	if pf + pb <= 0:
+		return
+	var wp := Vector2(float(order.get("waypoint_x", 0.0)), float(order.get("waypoint_y", 0.0)))
+	var dist: float = source.position.distance_to(wp)
+	var fleet := Fleet.new(player_id, pf, source.system_id, -1, _game.current_turn, dist, pb)
+	fleet.is_patrol = true
+	fleet.waypoint = wp
+	fleet.outbound = true
+	fleet.cyclic = bool(order.get("cyclic", true))
+	source.remove_fighters(pf)
+	source.remove_bombers(pb)
+	_game.fleets_in_transit.append(fleet)
+	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
+		source.system_id, -1, pf, pb, -1, 0, "patrol",
+		Fleet.calculate_travel_time(dist, pf, pb))
+
+
+## MP intercept order (EF-20 / EF-20a): one-shot intercept from an owned system to a free-space point,
+## travelling at the boosted intercept speed. Mirrors PatrolController.on_intercept_confirm_pressed.
+func _apply_intercept(player_id: int, order: Dictionary) -> void:
+	var source = _find_system(order.get("source", -1))
+	if source == null or source.owner_id != player_id:
+		return
+	var fi: int = min(int(order.get("fighters", 0)), source.fighter_count)
+	var bi: int = min(int(order.get("bombers", 0)), source.bomber_count)
+	if fi + bi <= 0:
+		return
+	var ipt := Vector2(float(order.get("point_x", 0.0)), float(order.get("point_y", 0.0)))
+	var dist: float = source.position.distance_to(ipt)
+	var fleet := Fleet.new(player_id, fi, source.system_id, -1, _game.current_turn, dist, bi)
+	fleet.is_intercept = true
+	fleet.intercept_point = ipt
+	fleet.arrival_turn = _game.current_turn + Fleet.calculate_intercept_travel_time(dist, fi, bi)
+	source.remove_fighters(fi)
+	source.remove_bombers(bi)
+	_game.fleets_in_transit.append(fleet)
+	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
+		source.system_id, -1, fi, bi, -1, 0, "intercept",
+		Fleet.calculate_intercept_travel_time(dist, fi, bi))
 
 
 func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
@@ -1737,6 +1792,25 @@ func _validate_order(player_id: int, order: Dictionary) -> String:
 		return _validate_activate_shield(player_id, order)
 	elif msg_type in ["build_station", "build_station_battery", "build_station_carrier"]:
 		return ""  # Validated at apply time (placement and ownership checks)
+	elif msg_type == "patrol" or msg_type == "intercept":
+		return _validate_patrol_intercept(player_id, order)
+	return ""
+
+
+## Light validation for patrol/intercept: source is a system the player owns and the fleet is non-empty.
+## Exact counts are clamped to the garrison at apply time.
+func _validate_patrol_intercept(player_id: int, order: Dictionary) -> String:
+	var fighters: int = order.get("fighters", 0)
+	var bombers: int = order.get("bombers", 0)
+	if fighters < 0 or bombers < 0:
+		return "negative ship count"
+	if fighters == 0 and bombers == 0:
+		return "empty fleet"
+	var src = _find_system(order.get("source", -1))
+	if src == null:
+		return "source system not found"
+	if src.owner_id != player_id:
+		return "source not owned by you"
 	return ""
 
 
