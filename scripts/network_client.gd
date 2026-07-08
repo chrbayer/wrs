@@ -145,6 +145,11 @@ func send_intercept(source: int, point: Vector2, fighters: int, bombers: int) ->
 		"fighters": fighters, "bombers": bombers})
 
 
+## FUT-22: push the full standing-orders list for this player (idempotent replace on the server).
+func send_standing_orders(orders: Array) -> void:
+	_send({"type": "set_standing_orders", "orders": orders})
+
+
 func send_activate_shield(system_a: int, system_b: int) -> void:
 	_send({"type": "activate_shield", "system_a": system_a, "system_b": system_b})
 

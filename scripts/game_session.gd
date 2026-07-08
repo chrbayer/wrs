@@ -528,6 +528,9 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 			# handlers but were missing from this match → dropped; now wired for MP station support.
 			# patrol / intercept added for MP free-space fleet orders.)
 			_queue_order(player_id, data)
+		"set_standing_orders":
+			# Persistent per-player config (not a per-turn order) — replaces the server's list.
+			_handle_set_standing_orders(player_id, data)
 		"end_turn":
 			_handle_end_turn(player_id)
 		"retract_turn":
@@ -1183,6 +1186,35 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	if DEBUG_SESSION:
 		print("[Session %s] started with %d players, state sent per-player" % [game_code, player_configs.size()])
 	print("GameSession %s: started with %d players" % [game_code, player_configs.size()])
+
+
+## FUT-22: replace a player's standing orders (Daueraufträge) with the client's full list. Persistent
+## config, executed server-side each turn in `_execute_standing_orders` (which itself skips/prunes orders
+## whose source the player no longer owns). Only editable while still planning (not yet submitted).
+func _handle_set_standing_orders(player_id: int, data: Dictionary) -> void:
+	if state != SessionState.IN_PROGRESS:
+		return
+	var entry = _find_player(player_id)
+	if entry == null or entry["orders_submitted"]:
+		return
+	var raw = data.get("orders", [])
+	if typeof(raw) != TYPE_ARRAY:
+		return
+	var clean: Array = []
+	for o in raw:
+		if typeof(o) != TYPE_DICTIONARY:
+			continue
+		clean.append({
+			"source_id": int(o.get("source_id", -1)),
+			"target_id": int(o.get("target_id", -1)),
+			"fighter_garrison": maxi(0, int(o.get("fighter_garrison", 0))),
+			"bomber_garrison": maxi(0, int(o.get("bomber_garrison", 0))),
+			"split_send": bool(o.get("split_send", true)),
+		})
+		if clean.size() >= 100:
+			break  # sanity cap
+	if _game != null:
+		_game.standing_orders[player_id] = clean
 
 
 func _queue_order(player_id: int, order: Dictionary) -> void:

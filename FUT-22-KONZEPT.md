@@ -422,24 +422,45 @@ menschliche Spieleraktionen haben **keinen** Netzwerk-Pfad und sind für MP-Spie
 |---|---|---|---|---|
 | **Patrouille** | ✅ | ✅ | ✅ (`_apply_patrol`) | ✅ **verdrahtet (2026-07-08)** |
 | **Intercept** | ✅ | ✅ | ✅ (`_apply_intercept`, inkl. EF-20a-Speed) | ✅ **verdrahtet (2026-07-08)** |
-| **Gift Fleet** | ❌ | ❌ | ❌ | alle drei Beine fehlen |
-| **Daueraufträge** | ❌ (kein Create/Edit) | ❌ | ✅ Ausführung (`_execute_standing_orders`) | Create/Edit-Message + Queue + Validate |
+| **Gift Fleet** | ✅ (via `send_fleet`) | ✅ | ✅ (`_apply_send_fleet`) | ✅ **funktioniert bereits** (kein eigener Order-Typ) |
+| **Daueraufträge** | ✅ | ✅ | ✅ (`_execute_standing_orders`) | ✅ **verdrahtet (2026-07-08)** |
+| **Schildlinien mit Station** (Station↔System / Station↔Station) | ❌ | (system-only) | ❌ (nur `_find_system`) | Client-Send der `mixed`-Funktionen + entity-auflösendes validate/apply |
 | **Träger park/launch/reload/re-task** (FUT-38) | ❌ | ❌ | ❌ (neu, SP-only) | alle drei Beine + Freiraum-Punkte/Merge-Semantik |
 
 **Muster (vgl. MP-71/72):** eine MP-Order braucht drei Beine — (1) Client-Send (`network_client.gd` +
 `network_game_backend.gd`), (2) Server-Queue-Match (`handle_message`), (3) Validate/Apply
 (`game_session.gd`).
 
-**Erledigt 2026-07-08 — Patrouille + Intercept:** `send_patrol`/`send_intercept` in `network_client.gd`
-+ `network_game_backend.gd`; `PatrolController` benachrichtigt bei MP den Backend (optimistischer
-lokaler Fleet, per Server-State reconciled); `handle_message` reiht `patrol`/`intercept` ein;
-`_apply_patrol`/`_apply_intercept` + `_validate_patrol_intercept` (Quelle = eigenes System, Counts am
-Apply geklammert). Intercept nutzt server-seitig die EF-20a-Reisezeit.
+**Erledigt 2026-07-08 — Patrouille + Intercept:** `send_patrol`/`send_intercept`; `PatrolController`
+benachrichtigt bei MP den Backend (optimistischer lokaler Fleet, per Server-State reconciled);
+`handle_message` reiht `patrol`/`intercept` ein; `_apply_patrol`/`_apply_intercept` +
+`_validate_patrol_intercept`. Intercept nutzt server-seitig die EF-20a-Reisezeit.
 
-**Verbleibende Reihenfolge, falls weiter angegangen:**
-1. Gift Fleet + Daueraufträge (alle drei Beine).
-2. Träger park/launch/reload/re-task (alle drei Beine; zusätzlich Freiraum-Wegpunkte serialisieren,
+**Korrektur — Gift Fleet ist KEIN eigener Order-Typ:** client-seitig ist „Gift Fleet" nur ein UI-Modus,
+der `_start_send_fleet` auf ein *verbündetes* System auslöst → er läuft über die (bereits MP-verdrahtete)
+`send_fleet`-Kette. Der Server akzeptiert jedes gültige Ziel (keine Verbündeten-Ablehnung in
+`_validate_send_fleet`), die Fracht wird bei Ankunft am verbündeten System übergeben. **Funktioniert im
+MP bereits ohne Zusatzarbeit.**
+
+**Erledigt 2026-07-08 — Daueraufträge:** persistenter Config-Zustand, kein per-Runde-Order.
+`send_standing_orders` sendet die *volle* Liste des Spielers (idempotenter Replace); der Client synct
+nach jeder Änderung (Save/Edit/Delete/Instant, `_sync_standing_orders_mp`). Server-Handler
+`_handle_set_standing_orders` (nur während Planung, `not orders_submitted`) sanitisiert + ersetzt
+`_game.standing_orders[player_id]`; die Ausführung (`_execute_standing_orders`, Schritt 2 der Auflösung)
+prunt selbst Orders mit fremd gewordener Quelle. Im MP führt **nur der Server** aus (kein Doppel-Dispatch,
+da der Client-Hotseat-Pfad `_on_continue_pressed` im MP nicht läuft).
+
+**Verbleibend:**
+1. **Schildlinien mit Station** (Station↔System / Station↔Station). Nur der reine System↔System-Pfad
+   (`main.gd:_try_activate_shield` → `_network_backend.activate_shield`, MP-64) ist verdrahtet. Die
+   gemischten `StationController.try_activate_shield_mixed_*` hängen nur an `shield_activations` (lokal,
+   kein Backend-Aufruf); server-seitig nutzen `_validate_activate_shield` + der `activate_shield`-Apply
+   in `_apply_human_orders` nur `_find_system`, sodass Station-Endpunkte (Entity-IDs ≥ `STATION_ID_OFFSET`)
+   scheitern. Fix: Client sendet `activate_shield(entity_a, entity_b)` mit Entity-IDs; Server löst beide
+   Endpunkte als System *oder* Station auf (Besitz + Batteriezahl) und ruft die passende
+   `_try_activate_shield` / `_try_activate_shield_mixed_*`.
+2. **Träger park/launch/reload/re-task** (alle drei Beine; zusätzlich Freiraum-Wegpunkte serialisieren,
    Reload-Merge + Halten-Semantik server-autoritativ; siehe FUT-38 Scheibe 6).
 
-Bis dahin: MP unterstützt jetzt **Kern-Orders + Patrouille + Intercept**. Noch nicht human-MP-nutzbar:
-Gift-Fleet, Daueraufträge, Träger-Parken. Der Träger ist SP-vollständig (FUT-38 Scheiben 1–5).
+Alle übrigen menschlichen Aktionen (inkl. Stationsbau/Batterie/Träger-Bau, Flotten von/zu Stationen,
+Daueraufträge mit Station-Quelle) sind MP-fähig.

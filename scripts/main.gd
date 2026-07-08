@@ -5782,6 +5782,7 @@ func _on_save_order_pressed() -> void:
 		standing_orders[current_player][order_editing_idx] = order_data
 	else:
 		standing_orders[current_player].append(order_data)
+	_sync_standing_orders_mp()
 
 	order_config_panel.visible = false
 	order_editing_idx = -1
@@ -5797,6 +5798,7 @@ func _on_delete_order_pressed() -> void:
 	if order_editing_idx >= 0 and standing_orders.has(current_player):
 		if order_editing_idx < standing_orders[current_player].size():
 			standing_orders[current_player].remove_at(order_editing_idx)
+			_sync_standing_orders_mp()
 	order_config_panel.visible = false
 	order_editing_idx = -1
 	selected_order_idx = -1
@@ -5817,6 +5819,13 @@ func _on_cancel_order_pressed() -> void:
 	system_info_label.text = _t("order_mode")
 
 
+## FUT-22: push this player's standing orders to the server (MP). The server replaces its copy and
+## executes them each turn (they run server-side only in MP; the client keeps the list for display).
+func _sync_standing_orders_mp() -> void:
+	if _network_backend != null:
+		_network_backend.set_standing_orders(standing_orders.get(current_player, []))
+
+
 ## Create an instant order (double-click shortcut, garrison 0/0, split_send=true)
 func _create_instant_order(source_id: int, target_id: int) -> void:
 	if source_id == target_id:
@@ -5834,6 +5843,7 @@ func _create_instant_order(source_id: int, target_id: int) -> void:
 		"bomber_garrison": 0,
 		"split_send": true,
 	})
+	_sync_standing_orders_mp()
 	_deselect_order_source()
 	# Stay in order mode, reset phase
 	order_mode_phase = 0

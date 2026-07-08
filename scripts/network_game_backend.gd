@@ -61,6 +61,10 @@ func send_intercept(source: int, point: Vector2, fighters: int, bombers: int) ->
 	_client.send_intercept(source, point, fighters, bombers)
 
 
+func set_standing_orders(orders: Array) -> void:
+	_client.send_standing_orders(orders)
+
+
 func activate_shield(system_a: int, system_b: int) -> void:
 	_client.send_activate_shield(system_a, system_b)
 
