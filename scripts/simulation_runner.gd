@@ -50,6 +50,12 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
+	# Cap the headless main-loop FPS. LLM turns await HTTP responses; without a cap the SceneTree spins
+	# frames at max speed while a coroutine is suspended → a full CPU core burned just waiting. 30 FPS
+	# detects the response within ~33 ms (negligible vs seconds-long LLM calls). The synchronous heuristic
+	# game loop never yields to frames, so its throughput is unaffected.
+	Engine.max_fps = 30
+
 	var tactic_names: Array = []
 	for t in _cfg["tactics"]:
 		tactic_names.append(Player.TACTIC_NAMES.get(t, "?"))
