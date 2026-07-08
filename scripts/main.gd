@@ -7902,6 +7902,35 @@ func _try_activate_shield_mixed_station_to_system(source_station_idx: int, targe
 func _try_activate_shield_mixed_station_to_station(source_station_idx: int, target_station_idx: int) -> void:
 	StationController.try_activate_shield_mixed_station_to_station(self, source_station_idx, target_station_idx)
 
+## FUT-22: activate a shield line between two entities given by entity ID (system, or station ≥
+## STATION_ID_OFFSET), dispatching to the matching system/station activation. Used by the MP server
+## apply so station-involved shield lines work over the network (client sends entity IDs; the server
+## resolves + validates via the same shared functions). Ownership is checked against current_player,
+## which the server sets to the acting player around this call.
+func _activate_shield_by_entities(entity_a: int, entity_b: int, is_ai: bool = false) -> void:
+	var a_station := entity_a >= ShipTypes.STATION_ID_OFFSET
+	var b_station := entity_b >= ShipTypes.STATION_ID_OFFSET
+	if not a_station and not b_station:
+		var sa := _find_system_node(entity_a)
+		var sb := _find_system_node(entity_b)
+		if sa != null and sb != null:
+			_try_activate_shield(sa, sb, is_ai)
+	elif a_station and b_station:
+		var ia := _find_station_by_id(entity_a - ShipTypes.STATION_ID_OFFSET)
+		var ib := _find_station_by_id(entity_b - ShipTypes.STATION_ID_OFFSET)
+		if ia >= 0 and ib >= 0:
+			_try_activate_shield_mixed_station_to_station(ia, ib)
+	elif a_station:
+		var ia2 := _find_station_by_id(entity_a - ShipTypes.STATION_ID_OFFSET)
+		var sb2 := _find_system_node(entity_b)
+		if ia2 >= 0 and sb2 != null:
+			_try_activate_shield_mixed_station_to_system(ia2, sb2)
+	else:
+		var sa2 := _find_system_node(entity_a)
+		var ib2 := _find_station_by_id(entity_b - ShipTypes.STATION_ID_OFFSET)
+		if sa2 != null and ib2 >= 0:
+			_try_activate_shield_mixed_system_to_station(sa2, ib2)
+
 func _start_send_fleet_to_station(source: StarSystem, target_station_idx: int) -> void:
 	if _is_all_ai():
 		return  # spectator/simulation: no player actions

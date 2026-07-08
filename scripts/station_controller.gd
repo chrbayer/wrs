@@ -596,7 +596,9 @@ static func try_activate_shield_mixed_system_to_station(main: Node, source: Star
 		main.system_info_label.text = main._t("shield_max_structures") % ShipTypes.MAX_SHIELD_STRUCTURES
 		return
 
-	# Activate
+	# Activate — MP: notify server (entity IDs; optimistic local state reconciled by next server state)
+	if main._network_backend != null:
+		main._network_backend.activate_shield(source.system_id, station_id)
 	source.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
 	source.shield_activate_partner_id = station_id
 	station["shield_activating"] = true
@@ -655,7 +657,9 @@ static func try_activate_shield_mixed_station_to_system(main: Node, source_stati
 		main.system_info_label.text = main._t("shield_max_structures") % ShipTypes.MAX_SHIELD_STRUCTURES
 		return
 
-	# Activate
+	# Activate — MP: notify server (entity IDs; optimistic local state reconciled by next server state)
+	if main._network_backend != null:
+		main._network_backend.activate_shield(station_id, target.system_id)
 	station["shield_activating"] = true
 	station["shield_activate_progress"] = 0
 	target.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
@@ -719,7 +723,9 @@ static func try_activate_shield_mixed_station_to_station(main: Node, source_stat
 		main.system_info_label.text = main._t("shield_max_structures") % ShipTypes.MAX_SHIELD_STRUCTURES
 		return
 
-	# Activate
+	# Activate — MP: notify server (entity IDs; optimistic local state reconciled by next server state)
+	if main._network_backend != null:
+		main._network_backend.activate_shield(src_id, tgt_id)
 	src["shield_activating"] = true
 	src["shield_activate_progress"] = 0
 	tgt["shield_activating"] = true

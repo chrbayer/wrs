@@ -424,7 +424,7 @@ menschliche Spieleraktionen haben **keinen** Netzwerk-Pfad und sind für MP-Spie
 | **Intercept** | ✅ | ✅ | ✅ (`_apply_intercept`, inkl. EF-20a-Speed) | ✅ **verdrahtet (2026-07-08)** |
 | **Gift Fleet** | ✅ (via `send_fleet`) | ✅ | ✅ (`_apply_send_fleet`) | ✅ **funktioniert bereits** (kein eigener Order-Typ) |
 | **Daueraufträge** | ✅ | ✅ | ✅ (`_execute_standing_orders`) | ✅ **verdrahtet (2026-07-08)** |
-| **Schildlinien mit Station** (Station↔System / Station↔Station) | ❌ | (system-only) | ❌ (nur `_find_system`) | Client-Send der `mixed`-Funktionen + entity-auflösendes validate/apply |
+| **Schildlinien mit Station** (Station↔System / Station↔Station) | ✅ | ✅ | ✅ (`_activate_shield_by_entities`) | ✅ **verdrahtet (2026-07-09)** |
 | **Träger park/launch/reload/re-task** (FUT-38) | ❌ | ❌ | ❌ (neu, SP-only) | alle drei Beine + Freiraum-Punkte/Merge-Semantik |
 
 **Muster (vgl. MP-71/72):** eine MP-Order braucht drei Beine — (1) Client-Send (`network_client.gd` +
@@ -450,17 +450,18 @@ nach jeder Änderung (Save/Edit/Delete/Instant, `_sync_standing_orders_mp`). Ser
 prunt selbst Orders mit fremd gewordener Quelle. Im MP führt **nur der Server** aus (kein Doppel-Dispatch,
 da der Client-Hotseat-Pfad `_on_continue_pressed` im MP nicht läuft).
 
-**Verbleibend:**
-1. **Schildlinien mit Station** (Station↔System / Station↔Station). Nur der reine System↔System-Pfad
-   (`main.gd:_try_activate_shield` → `_network_backend.activate_shield`, MP-64) ist verdrahtet. Die
-   gemischten `StationController.try_activate_shield_mixed_*` hängen nur an `shield_activations` (lokal,
-   kein Backend-Aufruf); server-seitig nutzen `_validate_activate_shield` + der `activate_shield`-Apply
-   in `_apply_human_orders` nur `_find_system`, sodass Station-Endpunkte (Entity-IDs ≥ `STATION_ID_OFFSET`)
-   scheitern. Fix: Client sendet `activate_shield(entity_a, entity_b)` mit Entity-IDs; Server löst beide
-   Endpunkte als System *oder* Station auf (Besitz + Batteriezahl) und ruft die passende
-   `_try_activate_shield` / `_try_activate_shield_mixed_*`.
-2. **Träger park/launch/reload/re-task** (alle drei Beine; zusätzlich Freiraum-Wegpunkte serialisieren,
-   Reload-Merge + Halten-Semantik server-autoritativ; siehe FUT-38 Scheibe 6).
+**Erledigt 2026-07-09 — Schildlinien mit Station:** die gemischten `StationController
+.try_activate_shield_mixed_*` senden jetzt `activate_shield(entity_a, entity_b)` mit Entity-IDs an den
+Backend; server-seitig löst `_activate_shield_by_entities` (in `main.gd`) beide Endpunkte als System
+*oder* Station auf und ruft die passende `_try_activate_shield` / `_try_activate_shield_mixed_*`;
+`_validate_activate_shield` ist entity-aware (`_get_entity_owner`). **Latenten Bug mit-behoben:** die
+Schild-Funktionen prüfen Besitz gegen `current_player`, das der Server nie umsetzte (blieb 0) → System↔
+System-Schilde (MP-64) funktionierten faktisch nur für Spieler 0. Der Apply setzt `current_player` jetzt
+für die Dauer der Aktivierung auf den handelnden Spieler (save/restore).
 
-Alle übrigen menschlichen Aktionen (inkl. Stationsbau/Batterie/Träger-Bau, Flotten von/zu Stationen,
-Daueraufträge mit Station-Quelle) sind MP-fähig.
+**Verbleibend:** nur noch **Träger park/launch/reload/re-task** (alle drei Beine; zusätzlich
+Freiraum-Wegpunkte serialisieren, Reload-Merge + Halten-Semantik server-autoritativ; siehe FUT-38
+Scheibe 6).
+
+Alle übrigen menschlichen Aktionen (Kern-Orders, Patrouille, Intercept, Gift-Fleet, Daueraufträge,
+Stationsbau/Batterie/Träger-Bau, Flotten von/zu Stationen, Schildlinien inkl. Stationen) sind MP-fähig.

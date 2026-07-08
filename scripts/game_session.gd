@@ -1455,10 +1455,14 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 		elif type == "intercept":
 			_apply_intercept(player_id, order)
 		elif type == "activate_shield":
-			var sys_a = _find_system(order.get("system_a", -1))
-			var sys_b = _find_system(order.get("system_b", -1))
-			if sys_a and sys_b and sys_a.owner_id == player_id and sys_b.owner_id == player_id:
-				_game._try_activate_shield(sys_a, sys_b, false)
+			# Endpoints may be systems or stations (entity IDs). The shared shield functions check
+			# ownership against current_player, which the server otherwise never sets — so set it to the
+			# acting player for the duration and restore afterwards (this also fixes system↔system
+			# shields for non-zero players, which were previously gated by current_player == 0).
+			var _saved_cp = _game.current_player
+			_game.current_player = player_id
+			_game._activate_shield_by_entities(order.get("system_a", -1), order.get("system_b", -1), false)
+			_game.current_player = _saved_cp
 		elif type == "build_station":
 			var pos = Vector2(float(order.get("x", 0.0)), float(order.get("y", 0.0)))
 			if _game._count_player_stations(player_id) < ShipTypes.MAX_STATIONS_PER_PLAYER:
@@ -1937,14 +1941,14 @@ func _validate_send_fleet(player_id: int, order: Dictionary) -> String:
 
 
 func _validate_activate_shield(player_id: int, order: Dictionary) -> String:
-	var sys_a = _find_system(order.get("system_a", -1))
-	var sys_b = _find_system(order.get("system_b", -1))
-	if sys_a == null or sys_b == null:
-		return "system not found"
-	if sys_a.owner_id != player_id or sys_b.owner_id != player_id:
-		return "systems not owned by you"
-	if sys_a.system_id == sys_b.system_id:
+	# Endpoints may be systems or stations (entity IDs ≥ STATION_ID_OFFSET). Light check here (own +
+	# distinct); batteries / distance / limits are enforced by the shared activation at apply time.
+	var a: int = order.get("system_a", -1)
+	var b: int = order.get("system_b", -1)
+	if a == b:
 		return "source and target are the same"
+	if _game._get_entity_owner(a) != player_id or _game._get_entity_owner(b) != player_id:
+		return "endpoints not owned by you"
 	return ""
 
 
