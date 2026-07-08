@@ -48,6 +48,22 @@ var is_raid: bool = false
 var carrier_count: int = 0
 var escort_fighter_count: int = 0
 
+## Parked carrier (FUT-38): is_parked marks a carrier fleet that flies to a free-space point
+## (waypoint) and HOLDS there indefinitely as a forward staging base, instead of landing/looping.
+## Convention: source_system_id=home, target_system_id=-1, waypoint=park point (world coords).
+## In transit while current_turn < arrival_turn; holding (stationary at waypoint) once arrived.
+## Only carrier fleets park (carrier_count > 0). When attacked its cargo scrambles to defend at a
+## malus (CARRIER_SCRAMBLE_DEFENSE, no defender bonus) — never a full escort in the stationary state.
+## See FUT-38.
+var is_parked: bool = false
+
+## Reload fleet (FUT-38): plain fighters flying from a system to a held carrier to load as cargo.
+## Convention: source_system_id = origin system, target_system_id = -1, waypoint = carrier hold point.
+## On arrival it merges into the held carrier at `waypoint` (capped at capacity); fighters that do not
+## fit, or that arrive after the carrier moved/died, are LOST (as with a station gone on arrival).
+## Fighters only (a carrier loads fighters as cargo, not bombers/orbit escort).
+var is_reload: bool = false
+
 ## Legacy constant for backwards compatibility
 const TRAVEL_SPEED: float = 150.0
 
@@ -87,12 +103,24 @@ static func calculate_travel_time(distance: float, fighters: int, bombers: int, 
 	return max(1, ceili(distance / speed))
 
 
+## EF-20a: intercept fleets travel faster than a normal fleet (hot pursuit).
+static func calculate_intercept_travel_time(distance: float, fighters: int, bombers: int) -> int:
+	var speed = ShipTypes.get_fleet_speed(fighters, bombers, 0) * ShipTypes.INTERCEPT_SPEED_MULT
+	return max(1, ceili(distance / speed))
+
+
 func get_turns_remaining(current_turn: int) -> int:
 	return max(0, arrival_turn - current_turn)
 
 
 func has_arrived(current_turn: int) -> bool:
 	return current_turn >= arrival_turn
+
+
+## FUT-38: a parked carrier that has reached its waypoint and is now holding station (stationary
+## at waypoint). In transit toward the waypoint it is is_parked but not yet holding.
+func is_holding(current_turn: int) -> bool:
+	return is_parked and current_turn >= arrival_turn
 
 
 func get_total_ships() -> int:
@@ -109,6 +137,9 @@ func has_bombers() -> bool:
 func get_fighter_morale() -> float:
 	var travel_time = arrival_turn - departure_turn
 	var base_morale = calculate_fighter_morale(travel_time)
+	# EF-20a: intercept fleets rush in hot — an explicit extra malus on top of the travel penalty.
+	if is_intercept:
+		base_morale = maxf(ShipTypes.FIGHTER_MORALE_MIN, base_morale - ShipTypes.INTERCEPT_MORALE_MALUS)
 	if carrier_count <= 0 or fighter_count <= 0:
 		return base_morale
 	var escort = clampi(escort_fighter_count, 0, fighter_count)
@@ -163,6 +194,14 @@ func to_dict() -> Dictionary:
 	if carrier_count > 0:
 		d["carrier_count"] = carrier_count
 		d["escort_fighter_count"] = escort_fighter_count
+	if is_parked:
+		d["is_parked"] = true
+		d["waypoint_x"] = waypoint.x
+		d["waypoint_y"] = waypoint.y
+	if is_reload:
+		d["is_reload"] = true
+		d["waypoint_x"] = waypoint.x
+		d["waypoint_y"] = waypoint.y
 	return d
 
 
@@ -186,4 +225,10 @@ static func from_dict(d: Dictionary) -> Fleet:
 	if d.get("carrier_count", 0) > 0:
 		f.carrier_count = d["carrier_count"]
 		f.escort_fighter_count = d.get("escort_fighter_count", 0)
+	if d.get("is_parked", false):
+		f.is_parked = true
+		f.waypoint = Vector2(d.get("waypoint_x", 0.0), d.get("waypoint_y", 0.0))
+	if d.get("is_reload", false):
+		f.is_reload = true
+		f.waypoint = Vector2(d.get("waypoint_x", 0.0), d.get("waypoint_y", 0.0))
 	return f

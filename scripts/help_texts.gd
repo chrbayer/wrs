@@ -144,8 +144,22 @@ Zwei-Zonen-Sensor:
 • Klicke Intercept -> wähle den Blip als Ziel -> Flotte fliegt zum extrapolierten Treffpunkt
 • Mit zwei Blips (aktuelle + letzte Runde) ist der Kurs bekannt -> treffsichererer Abfang
 • Die Abfangflotte trifft die feindliche Flotte im freien Raum und kämpft dort (kein Verteidigerbonus)
+• Abfangflotten fliegen schneller als normale Flotten (heiße Verfolgung), kommen dafür aber weniger gefechtsbereit an (zusätzlicher Moral-Malus)
 • Bleibt kein Gegner übrig, kehrt die Abfangflotte zur Quelle zurück
 • Schildlinien auf dem Weg zum Abfangpunkt verursachen Attrition — wird die Flotte dabei zerstört, findet kein Kampf statt""",
+
+	"Träger": """Träger sind große Transport-Kapitalschiffe — ein rein menschliches Werkzeug (die KI nutzt sie nicht).
+
+• Gebaut an Stationen (nicht an Sternen) über "Build Carrier". Jeder Träger trägt Fracht (Bomber + Fighter) bis zu seiner Kapazität.
+• Ein Träger kämpft nie selbst. Seine Fracht reist mit voller Moral (ausgeruht) und schnell — ein Tiefschlag ins Feindgebiet.
+• Geleit-Fighter (Escort) fliegen nebenher und verteidigen den Träger im Abfang, kommen aber mit normalem Moral-Malus an.
+• Konter: nur per Abfangflotte. Verliert das Geleit (oder fehlt es), sind Träger + gesamte Fracht verloren. Träger haben eine große Sensor-Signatur → sie werden früh entdeckt.
+
+Träger parken (Vorwärts-Basis):
+• "Park Carrier" (im Aktionspanel eines Systems mit Träger) → klicke einen Punkt im freien Raum → der Träger fliegt hin und hält dort als geladene Vorwärts-Basis, die du immer wieder neu positionieren kannst.
+• Klicke den geparkten Träger an: umparken, den ganzen Träger zu einem Zielsystem schicken, oder nur seine Fighter als Angriff starten (Träger bleibt und ist nachladbar).
+• Nachladen: wähle ein eigenes System mit Fightern, dann klicke den geparkten Träger an → Fighter fliegen hin und laden als Fracht (bis zur Kapazität). Was nicht passt oder ankommt, wenn der Träger weg ist, geht verloren.
+• Ein geparkter Träger hat kein Geleit. Wird er abgefangen, steigt seine Fracht zur Verteidigung auf — aber mit Malus und ohne Verteidigerbonus (Bomber verteidigen nicht). Hält sie stand, bleibt der Träger (mit weniger Fracht); sonst Totalverlust.""",
 
 	"Schildlinien": """Zwei Systeme (oder Stationen) mit jeweils mind. 2 Batterien können eine Schildlinie aktivieren (2 Runden Bauzeit). Max 2 Linien pro System/Station.
 
@@ -496,8 +510,22 @@ Two-zone sensor:
 - Click Intercept -> select the blip as target -> fleet flies to the projected intercept point
 - With two blips (this turn + last turn) the heading is known -> more accurate interception
 - The intercept fleet engages the enemy fleet in open space (no defender bonus)
+- Intercept fleets travel faster than normal fleets (hot pursuit) but arrive less battle-ready (an extra morale penalty)
 - If the enemy is destroyed, the intercept fleet returns to its source
 - Shield lines along the path to the intercept point deal attrition damage -- if the fleet is destroyed by shields, no combat takes place""",
+
+	"Carriers": """Carriers are large capital transport ships -- a human-only tool (the AI does not use them).
+
+- Built at stations (not stars) via "Build Carrier". Each carrier lifts cargo (bombers + fighters) up to its capacity.
+- A carrier never fights itself. Its cargo travels at full morale (rested) and fast -- a deep strike into enemy territory.
+- Escort fighters fly alongside and defend the carrier when intercepted, but arrive with the normal morale penalty.
+- Counter: intercept only. If the escort loses (or is absent), the carrier and all its cargo are lost. Carriers have a large sensor signature -> they are scouted early.
+
+Parking a carrier (forward base):
+- "Park Carrier" (in the action panel of a system holding a carrier) -> click a point in open space -> the carrier flies there and holds as a loaded forward base you can re-position again and again.
+- Click the parked carrier: re-park it, send the whole carrier to a target system, or launch just its fighters as a strike (the carrier stays and can be reloaded).
+- Reload: select one of your systems that has fighters, then click the parked carrier -> fighters fly over and load as cargo (up to capacity). Fighters that do not fit, or that arrive after the carrier is gone, are lost.
+- A parked carrier holds no escort. When intercepted, its cargo scrambles to defend -- but at a penalty and with no defender bonus (bombers do not defend). If it holds, the carrier stays (with less cargo); otherwise total loss.""",
 
 	"Shield Lines": """Two systems (or stations) with at least 2 batteries each can activate a shield line (2 turns build time). Max 2 lines per system/station.
 

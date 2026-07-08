@@ -300,6 +300,12 @@ theme_override_font_sizes/font_size = 18
 text = "Intercept"
 tooltip_text = "Dispatch an intercept fleet to chase and engage an approaching enemy fleet"
 
+[node name="ParkCarrierBtn" type="Button" parent="HUD/ActionPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Park Carrier"
+tooltip_text = "Send a carrier to hold station at a free-space waypoint as a forward staging base"
+
 [node name="GiftFleetBtn" type="Button" parent="HUD/ActionPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18

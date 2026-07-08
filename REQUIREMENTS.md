@@ -206,6 +206,7 @@
 | CR-09 | `Fleet.carrier_count` / `escort_fighter_count` are serialized as optional keys (additive, backward-compatible; no `SAVE_VERSION` bump). Carrier/escort threaded through the MP `send_fleet` order chain (backend → client → server validate + apply); `build_station_carrier` order added. Station sources/targets are now fully supported server-side (see MP-47), so carriers can be launched from a station over MP. | ✅ Done |
 | CR-11 | **Parked** carriers on a system are destroyed when the system is lost to an enemy — conquest, **rebellion** (rebel win), or a raider seizure — since they are defenceless once the system falls (consistent with CR-06 for carrier fleets). Combat reports surface carrier losses: the standard and rebellion combat reports show `Carriers lost: N` (`cr_carriers_lost`) when carriers are destroyed in the engagement (defender's parked carriers wiped + any attacker's carriers that did not end up holding). Intercept keeps its own `cr_carrier_destroyed` line (CR-05). | ✅ Done |
 | CR-12 | A carrier's large hull adds `CARRIER_SIGNATURE_WEIGHT` to a fleet's **sensor signature** (independent of cargo), so carrier fleets — even empty/returning ones — are scouted from further and show as a larger radar blip, reinforcing the intercept counter (CR-05/CR-08). FoW-consistent: the enemy sees a bigger blip (its `_fleet_size_hint`), not the composition, so a carrier is not explicitly revealed. **Deliberate asymmetry:** unlike a carrier, an empty operative **station** emits no fixed structural signature (it is stealthy until armed — its signature is `garrison × STATION_SIGNATURE_PER_SHIP`). Justified thematically: a carrier is a mobile capital ship (engines/emissions, cannot hide); a station is a concealed passive outpost. Signature model overall: everything emits per its ships/weapons, plus a fixed hull term only for mobile capital ships (carriers); stars are always-visible map substrate. | ✅ Done |
+| CR-13 | A carrier may be **parked at a free-space waypoint** as a forward staging base ("Park Carrier"): it flies there and holds station indefinitely, re-taskable (re-park / send the whole carrier to a system / launch its cargo fighters as a strike). It can be **reloaded** with fighters from a system (loaded as cargo, capped at `carrier_count × CARRIER_CAPACITY`; fighters that do not fit, or that arrive after the carrier moved/died, are **lost** — as with a station gone on arrival). A parked carrier holds **no escort**; when intercepted its cargo fighters **scramble to defend** at `CARRIER_SCRAMBLE_DEFENSE` with **no defender bonus** (bomber cargo does not defend) — a soft, killable free-space position, detected early via its large signature (CR-12). If the defence holds it keeps holding with reduced cargo; otherwise total loss (carrier + all cargo). Launched fighters travel from the forward point (short hop → near-full travel morale). Human-only (CR-08); currently **SP only** (MP order chain pending). | ✅ Done (SP) |
 
 ---
 
@@ -459,6 +460,7 @@
 | EF-19f | A cyclic patrol fleet whose home system has been captured by an enemy shall not continue cycling indefinitely; when it arrives at the (now enemy-owned) home on its inbound leg it shall convert to a normal fleet and proceed to normal arrival handling (combat if contested, garrison merge if friendly) — effectively losing its anchor and fighting or dying rather than keeping the owner's player state alive with zero systems | ✅ Done (FUT-32 fix) |
 | EF-19g | Patrol fleets are subject to shield attrition on every leg. The path home↔waypoint is the same segment in both directions, so damage is identical each crossing. A patrol destroyed by attrition is not requeued | ✅ Done |
 | EF-20 | An intercept fleet dispatched to a free-space coordinate shall resolve combat against any enemy fleet within `INTERCEPT_RADIUS = 25` at the intercept turn; no defender bonus (free space); intercept fleet always destroyed regardless of outcome; destroyed target fleets are removed from transit. Shield attrition is applied along the path (source system → intercept point) before combat; if the intercept fleet is destroyed by shields it does not resolve combat | ✅ Done |
+| EF-20a | Intercept fleets shall travel faster than a normal fleet (`INTERCEPT_SPEED_MULT = 1.25`, "hot pursuit") at the cost of an explicit extra attack-morale penalty (`INTERCEPT_MORALE_MALUS = 0.15`, applied on top of the travel-morale penalty and floored at `FIGHTER_MORALE_MIN`). The displayed intercept ETA and combat report reflect both. Human-only tuning (AI does not dispatch intercepts) | ✅ Done |
 | EF-21 | Players shall be able to dispatch intercept fleets via the map UI; the estimated intercept turn shall be displayed | ✅ Phase 5b done |
 
 ---
@@ -1213,6 +1215,7 @@
 | CARRIER_BUILD_PER_ROUND | 5 FÄ | Material consumed per carrier build round (FUT-38) |
 | CARRIER_CAPACITY | 30 | Cargo (bombers + carried fighters) liftable per carrier; escort is uncapped (FUT-38) |
 | CARRIER_SIGNATURE_WEIGHT | 15.0 | Sensor-signature added per carrier hull (independent of cargo), so carrier fleets are scouted from further (FUT-38, CR-12) |
+| CARRIER_SCRAMBLE_DEFENSE | 0.65 | Defender-power multiplier when a **parked** carrier's cargo fighters scramble to defend (no defender bonus, bombers don't defend); lower = easier to kill (FUT-38, CR-13) |
 | REBELLION_DOMINANCE_FACTOR | 1.3 | Rebellion triggers when player power > avg power × this factor |
 | REBELLION_DOMINANCE_WEIGHT_SYSTEMS | 4.0 | Weight of system count in power score |
 | REBELLION_DOMINANCE_WEIGHT_COMBAT | 0.1 | Weight of combat power (fighter equivalents) in power score |
@@ -1252,6 +1255,9 @@
 | STATION_CLICK_RADIUS | 20 px | Click detection radius for stations |
 | STATION_DIAMOND_SIZE | 12 px | Visual size of station diamond shape |
 | PATROL_DETAIL_RATIO | 0.4 | Inner patrol zone as fraction of sensor radius; systems within this distance get exact recon (fighter/bomber/battery counts) instead of "?" (EF-17a) |
+| INTERCEPT_RADIUS | 25 px | Engagement radius around the intercept point (EF-20) |
+| INTERCEPT_SPEED_MULT | 1.25 | Intercept fleet travel speed vs a normal fighter fleet — hot pursuit (EF-20a) |
+| INTERCEPT_MORALE_MALUS | 0.15 | Extra attack-morale penalty for intercept fleets, on top of travel morale, floored at FIGHTER_MORALE_MIN (EF-20a) |
 
 ### Raiders (FUT-34) — main.gd
 

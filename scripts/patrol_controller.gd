@@ -270,7 +270,7 @@ static func update_intercept_count_label(main: Node) -> void:
 		main.intercept_count_label.text = main._t("patrol_ships_fighters") % f
 	if main.intercept_source_system:
 		var dist: float = main.intercept_source_system.position.distance_to(main.intercept_point_preview)
-		var turns: int = Fleet.calculate_travel_time(dist, f if f > 0 else 1, b)
+		var turns: int = Fleet.calculate_intercept_travel_time(dist, f if f > 0 else 1, b)
 		main.intercept_dist_label.text = main._t("intercept_point_dist") % [turns, main.current_turn + turns]
 	else:
 		main.intercept_dist_label.text = ""
@@ -303,6 +303,8 @@ static func on_intercept_confirm_pressed(main: Node) -> void:
 						   main.current_turn, dist, bombers)
 	fleet.is_intercept    = true
 	fleet.intercept_point = main.intercept_point_preview
+	# EF-20a: intercepts travel faster than a normal fleet — recompute arrival at the boosted speed.
+	fleet.arrival_turn = main.current_turn + Fleet.calculate_intercept_travel_time(dist, fighters, bombers)
 	main.fleets_in_transit.append(fleet)
 	main._game_logger.log_fleet_sent(main.current_turn, main.current_player, false,
 		sys.system_id, -1, fighters, bombers, -1, 0, "intercept")
@@ -475,6 +477,66 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		# Inner detail zone preview
 		var detail_r: float = scan_r * ShipTypes.PATROL_DETAIL_RATIO
 		c.draw_arc(dst, detail_r, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.55), 1.5)
+
+	# Park-carrier placement preview (FUT-38): dashed route + double-ring hold marker.
+	# Source is the origin system (new park) or the carrier's current hold point (re-park).
+	if main.park_mode and (main.park_source_system or main.park_retask_fleet):
+		var src: Vector2 = main.park_source_system.position if main.park_source_system else main.park_retask_fleet.waypoint
+		var dst: Vector2 = main.park_point_preview
+		var pcolor: Color = main.players[main.current_player].color
+		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
+		c.draw_arc(dst, PATROL_WP_RADIUS + 3.0, 0, TAU, 28, Color(pcolor.r, pcolor.g, pcolor.b, 0.7), 2.0)
+		c.draw_arc(dst, PATROL_WP_RADIUS - 2.0, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), 1.5)
+		c.draw_circle(dst, 3.0, Color(pcolor.r, pcolor.g, pcolor.b, 0.9))
+
+	# ── Own parked carriers (FUT-38): dashed route while inbound, carrier hull glyph, hold ring ──
+	for fleet: Fleet in main.fleets_in_transit:
+		if not fleet.is_parked or fleet.owner_id != main.current_player:
+			continue
+		var wp: Vector2 = fleet.waypoint
+		var pcolor: Color = main.players[fleet.owner_id].color
+		if fleet.is_holding(main.current_turn):
+			# Stationary forward base: hold ring + carrier glyph at the waypoint
+			c.draw_arc(wp, PATROL_WP_RADIUS + 4.0, 0, TAU, 28, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), 1.5)
+			_draw_carrier_glyph(c, wp, pcolor)
+		else:
+			# Inbound: dashed route home -> waypoint, faint destination ring, glyph at current position
+			var home_pos: Vector2 = main._get_entity_position(fleet.source_system_id)
+			if home_pos != Vector2.ZERO:
+				_draw_dashed_line_on(c, home_pos, wp, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
+			c.draw_arc(wp, PATROL_WP_RADIUS, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.3), 1.5)
+			var seg: Dictionary = main._get_fleet_segment(fleet)
+			_draw_carrier_glyph(c, seg["end"] if not seg.is_empty() else wp, pcolor)
+
+	# ── Own reload fleets (FUT-38): dashed route to the carrier hold point + position marker ──
+	for fleet: Fleet in main.fleets_in_transit:
+		if not fleet.is_reload or fleet.owner_id != main.current_player:
+			continue
+		var pcolor: Color = main.players[fleet.owner_id].color
+		var home_pos: Vector2 = main._get_entity_position(fleet.source_system_id)
+		if home_pos != Vector2.ZERO:
+			_draw_dashed_line_on(c, home_pos, fleet.waypoint, Color(pcolor.r, pcolor.g, pcolor.b, 0.4), DASH_LEN, GAP_LEN, LINE_W)
+		var rseg: Dictionary = main._get_fleet_segment(fleet)
+		if not rseg.is_empty():
+			c.draw_circle(rseg["end"], 4.0, Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
+			c.draw_arc(rseg["end"], 5.5, 0, TAU, 16, Color(1, 1, 1, 0.5), 1.0)
+
+
+## FUT-38: draw a carrier glyph — a rounded hull (ellipse) with a white deck stripe, in player color.
+## Distinct from the patrol dot, intercept X and station diamond so a parked carrier reads at a glance.
+static func _draw_carrier_glyph(c: Node2D, pos: Vector2, pcolor: Color) -> void:
+	const HULL_W := 9.0
+	const HULL_H := 5.5
+	var hull := PackedVector2Array()
+	for i in range(16):
+		var a := TAU * i / 16.0
+		hull.append(pos + Vector2(cos(a) * HULL_W, sin(a) * HULL_H))
+	c.draw_colored_polygon(hull, Color(pcolor.r, pcolor.g, pcolor.b, 0.9))
+	var outline := hull.duplicate()
+	outline.append(hull[0])
+	c.draw_polyline(outline, Color(1, 1, 1, 0.7), 1.0)
+	# Flight-deck stripe
+	c.draw_line(pos + Vector2(-HULL_W * 0.7, 0), pos + Vector2(HULL_W * 0.7, 0), Color(1, 1, 1, 0.6), 1.0)
 
 
 ## Draw a dashed line on canvas node `c`.

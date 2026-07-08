@@ -96,6 +96,7 @@ var escort_slider: HSlider = null
 @onready var patrol_btn: Button = $HUD/ActionPanel/VBox/PatrolBtn
 @onready var cancel_patrol_btn: Button = $HUD/ActionPanel/VBox/CancelPatrolBtn
 @onready var intercept_btn: Button = $HUD/ActionPanel/VBox/InterceptBtn
+@onready var park_carrier_btn: Button = $HUD/ActionPanel/VBox/ParkCarrierBtn
 @onready var gift_fleet_btn: Button = $HUD/ActionPanel/VBox/GiftFleetBtn
 @onready var action_close_btn: Button = $HUD/ActionPanel/VBox/CloseBtn
 
@@ -231,6 +232,12 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 # Send fleet state
 var send_source_system: StarSystem = null
 var send_target_system: StarSystem = null
+# FUT-38: park-carrier send — reuses the send panel with a free-space hold point instead of a target.
+var send_is_park: bool = false
+var send_park_point: Vector2 = Vector2.ZERO
+# FUT-38: reload send — fighters from a system to a held carrier (loads as cargo on arrival).
+var send_is_reload: bool = false
+var send_reload_carrier: Fleet = null
 var show_fleet_arrow: bool = false
 
 # Chat state (FUT-27)
@@ -367,6 +374,22 @@ var selected_patrol_fleet: Fleet = null  # Patrol fleet selected by single click
 var intercept_mode: bool = false
 var intercept_source_system: StarSystem = null
 var intercept_point_preview: Vector2 = Vector2.ZERO
+
+# Park-carrier placement state (FUT-38)
+var park_mode: bool = false                     # True while player is placing a carrier park point
+var park_source_system: StarSystem = null       # System from which the carrier is parked
+var park_point_preview: Vector2 = Vector2.ZERO  # Mouse position preview
+
+# Parked-carrier interaction (FUT-38 slice 4): select a held carrier and re-task it.
+var selected_parked_carrier: Fleet = null       # Held carrier selected by click (shows the carrier panel)
+var park_retask_fleet: Fleet = null             # non-null while re-parking an existing held carrier
+var carrier_dispatch_mode: int = 0              # 0 none, 1 send whole carrier→system, 2 launch fighters→system
+var carrier_panel: Panel = null                 # Programmatic action panel for a selected parked carrier
+var carrier_info_label: Label = null
+var carrier_repark_btn: Button = null
+var carrier_send_btn: Button = null
+var carrier_launch_btn: Button = null
+var carrier_close_btn: Button = null
 var order_pending_source_id: int = -1
 var selected_order_idx: int = -1       # Selected order arrow on map (-1=none)
 var hovered_order_idx: int = -1        # Hovered order arrow on map (-1=none)
@@ -591,6 +614,7 @@ func _setup_ui_connections() -> void:
 	for n in [carrier_label, carrier_slider, escort_label, escort_slider]:
 		_send_vbox.add_child(n)
 		n.visible = false
+	_create_carrier_panel()
 	continue_button.pressed.connect(_on_continue_pressed)
 	player_count_option.item_selected.connect(_on_player_count_changed)
 	start_game_button.pressed.connect(_on_start_game_pressed)
@@ -638,6 +662,7 @@ func _setup_ui_connections() -> void:
 	patrol_btn.pressed.connect(func(): PatrolController.on_patrol_pressed(self))
 	cancel_patrol_btn.pressed.connect(func(): PatrolController.on_cancel_patrol_pressed(self))
 	intercept_btn.pressed.connect(func(): PatrolController.on_intercept_pressed(self))
+	park_carrier_btn.pressed.connect(_on_park_carrier_pressed)
 	gift_fleet_btn.pressed.connect(_on_gift_fleet_pressed)
 	action_close_btn.pressed.connect(_on_action_close_pressed)
 
@@ -870,6 +895,8 @@ func _refresh_ingame_texts() -> void:
 	cancel_patrol_btn.tooltip_text = _t("tt_order_return")
 	intercept_btn.text = _t("intercept_btn")
 	intercept_btn.tooltip_text = _t("tt_intercept")
+	park_carrier_btn.text = _t("park_carrier_btn")
+	park_carrier_btn.tooltip_text = _t("tt_park_carrier")
 	gift_fleet_btn.text = _t("gift_fleet_btn")
 	gift_fleet_btn.tooltip_text = _t("tt_gift_fleet")
 	action_close_btn.text = _t("close")
@@ -1977,6 +2004,12 @@ func _show_player_transition() -> void:
 	patrol_source_system = null
 	hovered_patrol_fleet = null
 	selected_patrol_fleet = null
+	# FUT-38: reset parked-carrier interaction state at the turn boundary
+	if carrier_panel:
+		carrier_panel.visible = false
+	selected_parked_carrier = null
+	park_retask_fleet = null
+	carrier_dispatch_mode = 0
 	_set_button_highlighted(orders_button, false)
 	_set_button_highlighted(build_station_btn, false)
 	_fleet_blip_memory.clear()
@@ -2188,6 +2221,20 @@ func _on_system_clicked(system: StarSystem) -> void:
 		return
 	if send_panel.visible:
 		return
+
+	# FUT-38: dispatching a selected parked carrier to a target system
+	if carrier_dispatch_mode > 0 and selected_parked_carrier != null:
+		if carrier_dispatch_mode == 1:
+			_dispatch_carrier_to_system(selected_parked_carrier, system)
+		elif carrier_dispatch_mode == 2:
+			_launch_fighters_to_system(selected_parked_carrier, system)
+		carrier_dispatch_mode = 0
+		return
+
+	# A normal system click dismisses a lingering parked-carrier panel
+	if carrier_panel and carrier_panel.visible:
+		carrier_panel.visible = false
+		selected_parked_carrier = null
 
 	# Order mode: source/target selection
 	if order_mode:
@@ -2411,6 +2458,11 @@ func _show_action_panel(system: StarSystem) -> void:
 	var has_ally := not _get_ally_ids(current_player).is_empty()
 	gift_fleet_btn.disabled = not has_ally
 	gift_fleet_btn.modulate = BTN_AVAILABLE if has_ally else BTN_DIM
+
+	# Park Carrier button (FUT-38): only shown when the system holds a carrier
+	park_carrier_btn.visible = system.carrier_count > 0
+	park_carrier_btn.disabled = false
+	park_carrier_btn.modulate = BTN_AVAILABLE
 
 	# Position action panel
 	_position_action_panel()
@@ -2782,6 +2834,35 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
+	# Park mode (FUT-38): click sets the carrier hold point and opens the send panel in park mode
+	if park_mode and event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			park_point_preview = _map_to_world(get_viewport().get_mouse_position())
+			if park_retask_fleet != null:
+				_repark_carrier(park_retask_fleet, park_point_preview)
+			else:
+				_open_park_send(park_point_preview)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			park_mode = false
+			park_source_system = null
+			park_retask_fleet = null
+			queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
+
+	# Park mode: update preview line + status bar distance on mouse move
+	if park_mode and event is InputEventMouseMotion:
+		park_point_preview = _map_to_world(get_viewport().get_mouse_position())
+		var park_src := park_source_system.position if park_source_system \
+				else (park_retask_fleet.waypoint if park_retask_fleet else Vector2.ZERO)
+		if park_src != Vector2.ZERO:
+			var dist := park_src.distance_to(park_point_preview)
+			var turns := Fleet.calculate_travel_time(dist, 1, 0, 1)  # carrier speed
+			system_info_label.text = _t("park_hint") % turns
+		queue_redraw()
+
 	# Intercept mode: update preview line + status bar on mouse move
 	if intercept_mode and event is InputEventMouseMotion:
 		intercept_point_preview = _map_to_world(get_viewport().get_mouse_position())
@@ -2791,7 +2872,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var b := intercept_source_system.bomber_count if f == 0 else 0
 			if f == 0 and b == 0:
 				f = 1
-			var turns := Fleet.calculate_travel_time(dist, f, b)
+			var turns := Fleet.calculate_intercept_travel_time(dist, f, b)
 			system_info_label.text = _t("intercept_hint") % turns
 		queue_redraw()
 
@@ -2896,6 +2977,21 @@ func _unhandled_input(event: InputEvent) -> void:
 					selected_patrol_fleet = null
 					queue_redraw()
 
+	# Parked-carrier click detection (FUT-38): select a held carrier -> show its action panel
+	if not park_mode and carrier_dispatch_mode == 0 and event is InputEventMouseButton \
+			and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if game_started and not game_ended and not transition_screen.visible and not send_panel.visible:
+			var carrier_hit := _get_parked_carrier_at(_map_to_world(get_viewport().get_mouse_position()))
+			if carrier_hit != null:
+				# With a fighter-bearing owned system selected, a click reloads the carrier; else select it.
+				if selected_system != null and selected_system.owner_id == current_player \
+						and selected_system.fighter_count > 0:
+					_open_reload_send(selected_system, carrier_hit)
+				else:
+					_show_carrier_panel(carrier_hit)
+				get_viewport().set_input_as_handled()
+				return
+
 	# Order arrow click/double-click detection
 	# Skip when in target-selection phase (phase 1): the click targets a system, not an arrow.
 	# Source-side detection (phase 0) is fine because each source uniquely identifies one order.
@@ -2966,6 +3062,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			intercept_mode = false
 			intercept_source_system = null
 			queue_redraw()
+		elif park_mode:
+			park_mode = false
+			park_source_system = null
+			park_retask_fleet = null
+			queue_redraw()
+		elif carrier_dispatch_mode > 0:
+			carrier_dispatch_mode = 0
+			if selected_parked_carrier != null:
+				_show_carrier_panel(selected_parked_carrier)
+		elif carrier_panel and carrier_panel.visible:
+			_on_carrier_close_pressed()
 		elif send_panel.visible:
 			_on_send_cancelled()
 		elif station_action_panel.visible:
@@ -3134,7 +3241,7 @@ func _on_touch_drag_delta(delta: Vector2) -> void:
 		intercept_point_preview += delta / _map_zoom
 		var dist := intercept_source_system.position.distance_to(intercept_point_preview)
 		var f := maxi(intercept_source_system.fighter_count, 1)
-		var turns := Fleet.calculate_travel_time(dist, f, 0)
+		var turns := Fleet.calculate_intercept_travel_time(dist, f, 0)
 		system_info_label.text = _t("intercept_hint") % turns
 		queue_redraw()
 		return
@@ -3708,6 +3815,7 @@ func _configure_carrier_send_controls() -> void:
 		if escort_slider:
 			escort_slider.value = 0
 		return
+	carrier_slider.min_value = 0
 	carrier_slider.max_value = carriers
 	carrier_slider.value = 0
 	escort_slider.max_value = fighter_slider.max_value
@@ -3721,6 +3829,292 @@ func _update_carrier_send_labels() -> void:
 		carrier_label.text = _t("carrier_send") % int(carrier_slider.value)
 	if escort_label and escort_slider:
 		escort_label.text = _t("escort_send") % int(escort_slider.value)
+
+
+## FUT-38: "Park Carrier" pressed — enter park placement mode (player clicks a free-space point).
+func _on_park_carrier_pressed() -> void:
+	if _is_all_ai():
+		return
+	if not selected_system or selected_system.owner_id != current_player:
+		return
+	if selected_system.carrier_count <= 0:
+		return
+	park_source_system = selected_system
+	park_mode = true
+	action_panel.visible = false
+	park_point_preview = selected_system.position
+	system_info_label.text = _t("park_hint_start")
+	queue_redraw()
+
+
+## FUT-38: open the send panel in park mode at the locked free-space point. Reuses the whole
+## carrier-send machinery (cargo sliders, capacity check, MP) but the destination is a hold point
+## and the fleet holds there. No escort — a parked carrier is defenceless (cargo scrambles instead).
+func _open_park_send(point: Vector2) -> void:
+	if not park_source_system:
+		return
+	var sys := park_source_system
+	send_source_system = sys
+	send_target_system = null
+	send_source_station_idx = -1
+	send_target_station_idx = -1
+	send_is_park = true
+	send_park_point = point
+
+	# Cargo sliders: everything sent rides as cargo (escort hidden below)
+	fighter_slider.max_value = sys.fighter_count
+	fighter_slider.value = 0
+	bomber_slider.max_value = sys.bomber_count
+	bomber_slider.value = 0
+	bomber_slider.visible = sys.bomber_count > 0
+	var bomber_label = $HUD/SendPanel/VBox/BomberLabel
+	if bomber_label:
+		bomber_label.visible = sys.bomber_count > 0
+
+	_configure_park_send_controls()
+
+	# The Max/All shortcuts are target-oriented — hide them for a park send.
+	send_max_button.visible = false
+	send_all_button.visible = false
+	if raid_check:
+		raid_check.visible = false
+
+	send_panel.visible = true
+	action_panel.visible = false
+	park_mode = false
+	show_fleet_arrow = true
+	var park_screen := point * _map_zoom + _map_offset
+	_position_panel_near_route(send_panel, sys.global_position, park_screen)
+	_update_send_count_label()
+	queue_redraw()
+
+
+## FUT-38: park variant of the carrier send controls — carrier slider forced ≥1, escort hidden
+## (a parked carrier holds no escort; its cargo scrambles to defend at a malus instead).
+func _configure_park_send_controls() -> void:
+	var carriers := _send_source_carrier_count()
+	if carrier_label:
+		carrier_label.visible = true
+	if carrier_slider:
+		carrier_slider.visible = true
+		carrier_slider.min_value = 1
+		carrier_slider.max_value = max(1, carriers)
+		carrier_slider.value = 1
+	if escort_label:
+		escort_label.visible = false
+	if escort_slider:
+		escort_slider.visible = false
+		escort_slider.value = 0
+	_update_carrier_send_labels()
+
+
+## FUT-38 slice 4: build the (programmatic) action panel for a selected parked carrier.
+func _create_carrier_panel() -> void:
+	carrier_panel = Panel.new()
+	carrier_panel.name = "CarrierPanel"
+	carrier_panel.visible = false
+	carrier_panel.custom_minimum_size = Vector2(210, 0)
+	var vb := VBoxContainer.new()
+	vb.name = "VBox"
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 12
+	vb.offset_top = 10
+	vb.offset_right = -12
+	vb.offset_bottom = -10
+	vb.add_theme_constant_override("separation", 6)
+	carrier_panel.add_child(vb)
+	carrier_info_label = Label.new()
+	carrier_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(carrier_info_label)
+	carrier_repark_btn = Button.new()
+	carrier_repark_btn.pressed.connect(_on_carrier_repark_pressed)
+	vb.add_child(carrier_repark_btn)
+	carrier_send_btn = Button.new()
+	carrier_send_btn.pressed.connect(_on_carrier_send_pressed)
+	vb.add_child(carrier_send_btn)
+	carrier_launch_btn = Button.new()
+	carrier_launch_btn.pressed.connect(_on_carrier_launch_pressed)
+	vb.add_child(carrier_launch_btn)
+	carrier_close_btn = Button.new()
+	carrier_close_btn.pressed.connect(_on_carrier_close_pressed)
+	vb.add_child(carrier_close_btn)
+	$HUD.add_child(carrier_panel)
+
+
+## Returns the current player's held (stationary) parked carrier under `world_pos`, or null.
+func _get_parked_carrier_at(world_pos: Vector2) -> Fleet:
+	for fleet in fleets_in_transit:
+		if not fleet.is_parked or fleet.owner_id != current_player:
+			continue
+		if not fleet.is_holding(current_turn):
+			continue  # only a carrier that has arrived and is holding station is selectable
+		if world_pos.distance_to(fleet.waypoint) <= 16.0:
+			return fleet
+	return null
+
+
+## Returns a held carrier (owner_id, stationary) whose hold point is at `point`, or null.
+func _find_held_carrier_at(owner_id: int, point: Vector2) -> Fleet:
+	for fleet in fleets_in_transit:
+		if fleet.is_parked and fleet.owner_id == owner_id and fleet.is_holding(current_turn) \
+				and fleet.waypoint.distance_to(point) <= 16.0:
+			return fleet
+	return null
+
+
+## Show the parked-carrier action panel for `carrier`.
+func _show_carrier_panel(carrier: Fleet) -> void:
+	selected_parked_carrier = carrier
+	var cargo_f := carrier.fighter_count
+	var cargo_b := carrier.bomber_count
+	var cap := carrier.carrier_count * ShipTypes.CARRIER_CAPACITY
+	carrier_info_label.text = _t("carrier_panel_info") % [cargo_f, cargo_b, cargo_f + cargo_b, cap]
+	carrier_repark_btn.text = _t("carrier_repark")
+	carrier_send_btn.text = _t("carrier_send_to")
+	carrier_launch_btn.text = _t("carrier_launch_fighters")
+	carrier_launch_btn.disabled = cargo_f <= 0
+	carrier_launch_btn.modulate = BTN_DIM if cargo_f <= 0 else BTN_AVAILABLE
+	carrier_close_btn.text = _t("close")
+	var screen := carrier.waypoint * _map_zoom + _map_offset
+	_position_panel_near_route(carrier_panel, screen, screen)
+	carrier_panel.visible = true
+	action_panel.visible = false
+	system_info_label.text = ""
+	queue_redraw()
+
+
+func _on_carrier_close_pressed() -> void:
+	carrier_panel.visible = false
+	selected_parked_carrier = null
+	carrier_dispatch_mode = 0
+	queue_redraw()
+
+
+## Re-park: move this held carrier to a new free-space point (reuses park placement mode).
+func _on_carrier_repark_pressed() -> void:
+	if selected_parked_carrier == null:
+		return
+	park_retask_fleet = selected_parked_carrier
+	park_source_system = null
+	park_mode = true
+	park_point_preview = selected_parked_carrier.waypoint
+	carrier_panel.visible = false
+	system_info_label.text = _t("park_hint_start")
+	queue_redraw()
+
+
+## Send the whole carrier (with its cargo) to a target system — pick the system next.
+func _on_carrier_send_pressed() -> void:
+	if selected_parked_carrier == null:
+		return
+	carrier_dispatch_mode = 1
+	carrier_panel.visible = false
+	system_info_label.text = _t("carrier_pick_target")
+	queue_redraw()
+
+
+## Launch only the cargo fighters at a target system (carrier stays) — pick the system next.
+func _on_carrier_launch_pressed() -> void:
+	if selected_parked_carrier == null or selected_parked_carrier.fighter_count <= 0:
+		return
+	carrier_dispatch_mode = 2
+	carrier_panel.visible = false
+	system_info_label.text = _t("carrier_pick_target_launch")
+	queue_redraw()
+
+
+## Re-task a held carrier to a new hold point. The old waypoint becomes the leg source
+## (spawn_position idiom); it stays is_parked and holds again on arrival.
+func _repark_carrier(carrier: Fleet, new_point: Vector2) -> void:
+	carrier.spawn_position = carrier.waypoint
+	carrier.source_system_id = -1
+	carrier.waypoint = new_point
+	carrier.departure_turn = current_turn
+	var dist := carrier.spawn_position.distance_to(new_point)
+	carrier.arrival_turn = current_turn + Fleet.calculate_travel_time(dist, 1, 0, 1)  # carrier speed
+	park_retask_fleet = null
+	selected_parked_carrier = null
+	park_mode = false
+	_update_fog_of_war()
+	queue_redraw()
+
+
+## Un-park the whole carrier and fly it to a target system (normal carrier arrival, full-morale cargo).
+func _dispatch_carrier_to_system(carrier: Fleet, target: StarSystem) -> void:
+	carrier.spawn_position = carrier.waypoint
+	carrier.source_system_id = -1
+	carrier.target_system_id = target.system_id
+	carrier.is_parked = false
+	carrier.departure_turn = current_turn
+	var dist := carrier.waypoint.distance_to(target.position)
+	carrier.arrival_turn = current_turn + carrier.get_travel_time(dist)
+	carrier_dispatch_mode = 0
+	selected_parked_carrier = null
+	_update_fog_of_war()
+	queue_redraw()
+
+
+## Launch the cargo fighters as a plain strike fleet from the hold point; the carrier stays parked.
+## The fighters travel from the forward point (short hop -> near-full travel morale, EF/CR design).
+func _launch_fighters_to_system(carrier: Fleet, target: StarSystem) -> void:
+	var launch_f := carrier.fighter_count
+	if launch_f <= 0:
+		carrier_dispatch_mode = 0
+		return
+	var dist := carrier.waypoint.distance_to(target.position)
+	var strike := Fleet.new(carrier.owner_id, launch_f, -1, target.system_id, current_turn, dist, 0)
+	strike.spawn_position = carrier.waypoint
+	fleets_in_transit.append(strike)
+	carrier.fighter_count -= launch_f
+	carrier_dispatch_mode = 0
+	selected_parked_carrier = null
+	_update_fog_of_war()
+	queue_redraw()
+
+
+## Open the send panel to reload fighters from `sys` into a held `carrier` (fighters only, capped
+## at the carrier's remaining capacity). Reuses the send panel like the park send.
+func _open_reload_send(sys: StarSystem, carrier: Fleet) -> void:
+	if _is_all_ai():
+		return
+	var cap_left: int = carrier.carrier_count * ShipTypes.CARRIER_CAPACITY - (carrier.fighter_count + carrier.bomber_count)
+	if cap_left <= 0 or sys.fighter_count <= 0:
+		system_info_label.text = _t("carrier_reload_full")
+		return
+	send_source_system = sys
+	send_target_system = null
+	send_source_station_idx = -1
+	send_target_station_idx = -1
+	send_is_park = false
+	send_is_reload = true
+	send_reload_carrier = carrier
+	# Fighters only, capped at remaining capacity; hide bomber/carrier/escort/max/all/raid controls
+	fighter_slider.max_value = min(sys.fighter_count, cap_left)
+	fighter_slider.value = 0
+	bomber_slider.value = 0
+	bomber_slider.visible = false
+	var bomber_label = $HUD/SendPanel/VBox/BomberLabel
+	if bomber_label:
+		bomber_label.visible = false
+	if carrier_label:
+		carrier_label.visible = false
+	if carrier_slider:
+		carrier_slider.visible = false
+	if escort_label:
+		escort_label.visible = false
+	if escort_slider:
+		escort_slider.visible = false
+	send_max_button.visible = false
+	send_all_button.visible = false
+	if raid_check:
+		raid_check.visible = false
+	send_panel.visible = true
+	action_panel.visible = false
+	show_fleet_arrow = true
+	var screen := carrier.waypoint * _map_zoom + _map_offset
+	_position_panel_near_route(send_panel, sys.global_position, screen)
+	_update_send_count_label()
+	queue_redraw()
 
 
 func _start_send_fleet(source: StarSystem, target: StarSystem) -> void:
@@ -3746,6 +4140,11 @@ func _start_send_fleet(source: StarSystem, target: StarSystem) -> void:
 	send_panel.visible = true
 	action_panel.visible = false
 	show_fleet_arrow = true
+	# Restore the Max/All shortcuts + raid toggle hidden by a preceding park send
+	send_max_button.visible = true
+	send_all_button.visible = true
+	if raid_check:
+		raid_check.visible = true
 	queue_redraw()
 
 	# Position panel to not obscure stars or arrow
@@ -4069,6 +4468,14 @@ func _on_send_confirmed() -> void:
 	# FUT-38: carrier + escort from the (optional) carrier controls
 	var carriers = int(carrier_slider.value) if (carrier_slider and carrier_slider.visible) else 0
 	var escort = clampi(int(escort_slider.value) if (escort_slider and escort_slider.visible) else 0, 0, fighters)
+	if send_is_park:
+		escort = 0  # a parked carrier holds no escort — its cargo scrambles to defend instead
+		if carriers <= 0:
+			send_panel.visible = false
+			show_fleet_arrow = false
+			send_is_park = false
+			queue_redraw()
+			return
 
 	if fighters <= 0 and bombers <= 0 and carriers <= 0:
 		send_panel.visible = false
@@ -4122,6 +4529,15 @@ func _on_send_confirmed() -> void:
 		escort
 	)
 
+	# FUT-38: park send — the carrier holds at the free-space point instead of landing.
+	if send_is_park:
+		fleet.is_parked = true
+		fleet.waypoint = send_park_point
+	# FUT-38: reload send — fighters fly to a held carrier and load as cargo on arrival.
+	if send_is_reload and send_reload_carrier != null:
+		fleet.is_reload = true
+		fleet.waypoint = send_reload_carrier.waypoint
+
 	# FUT-42: raid mode applies only to enemy/neutral SYSTEM targets (not own/allied, not stations)
 	if raid_check and raid_check.button_pressed and send_target_system != null \
 			and send_target_station_idx < 0:
@@ -4143,11 +4559,15 @@ func _on_send_confirmed() -> void:
 
 	# Multiplayer: notify server. Local state is optimistic and will be
 	# reconciled when the server sends back the post-turn state.
-	if _network_backend != null:
+	# FUT-38 TODO(slice 6): park/reload orders are not yet in the MP order chain — SP only for now.
+	if _network_backend != null and not send_is_park and not send_is_reload:
 		_network_backend.send_fleet(source_id, target_id, fighters, bombers, fleet.is_raid, carriers, escort)
 
 	# Update UI
 	send_panel.visible = false
+	send_is_park = false
+	send_is_reload = false
+	send_reload_carrier = null
 	if raid_check:
 		raid_check.button_pressed = false  # FUT-42: reset raid toggle after each send
 	show_fleet_arrow = false
@@ -4174,6 +4594,10 @@ func _on_send_cancelled() -> void:
 	send_target_system = null
 	send_source_station_idx = -1
 	send_target_station_idx = -1
+	send_is_park = false  # FUT-38
+	send_is_reload = false
+	send_reload_carrier = null
+	park_source_system = null
 
 
 func _on_end_turn_pressed() -> void:
@@ -5502,6 +5926,28 @@ func _process_turn_end() -> void:
 
 	for fleet in fleets_in_transit:
 		if fleet.has_arrived(current_turn + 1):  # +1 because turn increments after this
+			# Parked carriers (FUT-38) hold station at their waypoint instead of landing.
+			# They keep holding every subsequent turn; apply shield attrition only on the turn
+			# the inbound transit leg actually completes (a stationary carrier crosses no line).
+			if fleet.is_parked:
+				if fleet.arrival_turn == current_turn + 1:
+					_apply_shield_attrition(fleet)
+				if fleet.fighter_count <= 0 and fleet.bomber_count <= 0 and fleet.carrier_count <= 0:
+					continue  # destroyed by shield attrition on the way in
+				remaining_fleets.append(fleet)
+				continue
+			# Reload fleet (FUT-38): merge fighters into the held carrier at the waypoint. Any fighters
+			# that do not fit (carrier full) or arrive after the carrier moved/died are LOST — same as
+			# fighters sent to a station that is gone on arrival.
+			if fleet.is_reload:
+				_apply_shield_attrition(fleet)
+				if fleet.fighter_count <= 0:
+					continue  # destroyed by shields on the way in
+				var rc := _find_held_carrier_at(fleet.owner_id, fleet.waypoint)
+				if rc != null:
+					var cap_left: int = rc.carrier_count * ShipTypes.CARRIER_CAPACITY - (rc.fighter_count + rc.bomber_count)
+					rc.fighter_count += clampi(fleet.fighter_count, 0, maxi(0, cap_left))
+				continue  # reload fleet consumed; overflow / no-carrier fighters are lost
 			# Intercept fleets resolve combat in free space then are always destroyed
 			if fleet.is_intercept:
 				_apply_shield_attrition(fleet)
@@ -5657,9 +6103,10 @@ func _process_turn_end() -> void:
 			# acts as dim blip (turn stays at last-detected-turn, survives purge for 1 turn)
 
 	fleets_in_transit = remaining_fleets
-	# Remove any fleets destroyed by intercept combat
+	# Remove any fleets destroyed by intercept combat. Keep carriers even with empty cargo — an empty
+	# parked carrier (all fighters launched) is still a live unit (FUT-38).
 	fleets_in_transit = fleets_in_transit.filter(
-		func(f: Fleet) -> bool: return f.fighter_count > 0 or f.bomber_count > 0)
+		func(f: Fleet) -> bool: return f.fighter_count > 0 or f.bomber_count > 0 or f.carrier_count > 0)
 
 	# 3a. Process fleet arrivals at stations
 	_process_station_fleet_arrivals(arriving_at_stations)
@@ -6131,6 +6578,15 @@ func _get_fleet_pos_at_turn(fleet: Fleet, at_turn: int) -> Vector2:
 	elif fleet.is_intercept:
 		src_pos = _get_entity_world_pos(fleet.source_system_id)
 		tgt_pos = fleet.intercept_point
+	elif fleet.is_reload:
+		src_pos = _get_entity_world_pos(fleet.source_system_id)
+		tgt_pos = fleet.waypoint
+	elif fleet.is_parked:
+		# FUT-38: fly source -> waypoint; the clamp below pins it at the waypoint once holding.
+		src_pos = _get_entity_world_pos(fleet.source_system_id)
+		if src_pos == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+			src_pos = fleet.spawn_position  # re-parked carrier flies from its old hold point
+		tgt_pos = fleet.waypoint
 	else:
 		src_pos = _get_entity_world_pos(fleet.source_system_id)
 		tgt_pos = _get_entity_world_pos(fleet.target_system_id)
@@ -6195,10 +6651,17 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 		# applied here as the defender-power multiplier.
 		var def_bonus := 1.0
 		if target.carrier_count > 0:
-			var escort: int = clampi(target.escort_fighter_count, 0, target.fighter_count)
-			def_fighters_engaged = escort
-			def_bombers_engaged = 0
-			def_bonus = target.get_escort_morale()
+			if target.is_parked:
+				# FUT-38 parked carrier: its cargo fighters scramble to defend at a malus, no defender
+				# bonus, no escort concept. Bomber cargo does not defend (no air superiority).
+				def_fighters_engaged = target.fighter_count
+				def_bombers_engaged = 0
+				def_bonus = ShipTypes.CARRIER_SCRAMBLE_DEFENSE
+			else:
+				var escort: int = clampi(target.escort_fighter_count, 0, target.fighter_count)
+				def_fighters_engaged = escort
+				def_bombers_engaged = 0
+				def_bonus = target.get_escort_morale()
 
 		# Engage — no defender bonus in free space, no batteries
 		var result = Combat.resolve_combat(
@@ -6207,25 +6670,43 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 			0, intercept.get_fighter_morale(), def_bonus)
 
 		if target.carrier_count > 0:
-			var escort: int = clampi(target.escort_fighter_count, 0, target.fighter_count)
-			var carried_f: int = target.fighter_count - escort
-			var surviving_escort: int = result.remaining_fighters
-			if result.winner_id == target.owner_id and surviving_escort > 0:
-				# Escort held — carrier + cargo continue, escort reduced to survivors.
-				target.fighter_count = carried_f + surviving_escort
-				target.escort_fighter_count = surviving_escort
-				# bomber_count and carrier_count unchanged
+			if target.is_parked:
+				# FUT-38 parked carrier: its cargo IS the defence. If it holds (owner wins with
+				# survivors) it keeps holding with reduced cargo; otherwise total loss (carrier + all
+				# cargo — the "Totalverlust" design point, no survivors fly on).
+				var surviving_cargo: int = result.remaining_fighters
+				if result.winner_id == target.owner_id and surviving_cargo > 0:
+					target.fighter_count = surviving_cargo
+					# bombers survive (did not fight); carrier_count + is_parked unchanged -> keeps holding
+				else:
+					carrier_killed = true
+					killed_cargo_f = target.fighter_count
+					killed_cargo_b = target.bomber_count
+					killed_carriers = target.carrier_count
+					target.fighter_count = 0
+					target.bomber_count = 0
+					target.carrier_count = 0
+					target.is_parked = false
 			else:
-				# Escort lost (or absent) — carrier + all cargo destroyed; surviving escort flies
-				# on as a plain fleet (no carrier, no cargo).
-				carrier_killed = true
-				killed_cargo_f = carried_f
-				killed_cargo_b = target.bomber_count
-				killed_carriers = target.carrier_count
-				target.fighter_count = surviving_escort
-				target.bomber_count = 0
-				target.carrier_count = 0
-				target.escort_fighter_count = 0
+				var escort: int = clampi(target.escort_fighter_count, 0, target.fighter_count)
+				var carried_f: int = target.fighter_count - escort
+				var surviving_escort: int = result.remaining_fighters
+				if result.winner_id == target.owner_id and surviving_escort > 0:
+					# Escort held — carrier + cargo continue, escort reduced to survivors.
+					target.fighter_count = carried_f + surviving_escort
+					target.escort_fighter_count = surviving_escort
+					# bomber_count and carrier_count unchanged
+				else:
+					# Escort lost (or absent) — carrier + all cargo destroyed; surviving escort flies
+					# on as a plain fleet (no carrier, no cargo).
+					carrier_killed = true
+					killed_cargo_f = carried_f
+					killed_cargo_b = target.bomber_count
+					killed_carriers = target.carrier_count
+					target.fighter_count = surviving_escort
+					target.bomber_count = 0
+					target.carrier_count = 0
+					target.escort_fighter_count = 0
 		else:
 			target.fighter_count = result.remaining_fighters
 			target.bomber_count  = result.remaining_bombers
@@ -7430,12 +7911,18 @@ func _get_send_source_pos() -> Vector2:
 	return StationController.get_send_source_pos(self)
 
 func _get_send_target_pos() -> Vector2:
+	if send_is_reload and send_reload_carrier != null:
+		return send_reload_carrier.waypoint
+	if send_is_park:
+		return send_park_point
 	return StationController.get_send_target_pos(self)
 
 func _get_send_source_id() -> int:
 	return StationController.get_send_source_id(self)
 
 func _get_send_target_id() -> int:
+	if send_is_park or send_is_reload:
+		return -1
 	return StationController.get_send_target_id(self)
 
 func _position_send_panel_generic() -> void:
@@ -7491,6 +7978,10 @@ func _draw_fleet_arrows() -> void:
 		if fleet.owner_id != current_player:
 			continue
 		var source_pos = _get_entity_position(fleet.source_system_id)
+		if source_pos == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+			# FUT-38: carrier/strike launched from a free-space hold point — spawn_position is world
+			# space; this renderer works in screen space, so project it through the map transform.
+			source_pos = fleet.spawn_position * _map_zoom + _map_offset
 		var target_pos = _get_entity_position(fleet.target_system_id)
 		if source_pos == Vector2.ZERO or target_pos == Vector2.ZERO:
 			continue
@@ -7521,6 +8012,10 @@ func _draw_fleet_arrows() -> void:
 		var head_left = head_base + perpendicular * FLEET_ARROW_HEAD_SIZE * 0.5
 		var head_right = head_base - perpendicular * FLEET_ARROW_HEAD_SIZE * 0.5
 		draw_colored_polygon(PackedVector2Array([arrow_end, head_left, head_right]), arrow_color)
+
+		# FUT-38: mark own carrier fleets in flight with the carrier glyph at their current position
+		if fleet.carrier_count > 0:
+			PatrolController._draw_carrier_glyph(self, current_pos, players[fleet.owner_id].color)
 
 		var label_parts: Array[String] = []
 		if fleet.fighter_count > 0:
@@ -7830,6 +8325,12 @@ func _fleet_key(fleet: Fleet) -> String:
 	if fleet.is_intercept:
 		return "%d_intercept_%d_%d_%d" % [fleet.owner_id,
 				int(fleet.intercept_point.x), int(fleet.intercept_point.y), fleet.departure_turn]
+	if fleet.is_parked:
+		return "%d_park_%d_%d_%d" % [fleet.owner_id,
+				int(fleet.waypoint.x), int(fleet.waypoint.y), fleet.departure_turn]
+	if fleet.is_reload:
+		return "%d_reload_%d_%d_%d" % [fleet.owner_id,
+				int(fleet.waypoint.x), int(fleet.waypoint.y), fleet.departure_turn]
 	return "%d_%d_%d_%d" % [fleet.owner_id, fleet.source_system_id,
 							fleet.target_system_id, fleet.departure_turn]
 
@@ -7863,6 +8364,15 @@ func _fleet_leg(fleet: Fleet) -> Dictionary:
 		return {"src": fleet.waypoint, "tgt": _get_entity_world_pos(fleet.target_system_id)}
 	if fleet.is_intercept:
 		return {"src": _get_entity_world_pos(fleet.source_system_id), "tgt": fleet.intercept_point}
+	if fleet.is_reload:
+		return {"src": _get_entity_world_pos(fleet.source_system_id), "tgt": fleet.waypoint}
+	if fleet.is_parked:
+		# FUT-38: carrier flies source -> waypoint, then holds; the leg is always source->waypoint.
+		# A re-parked carrier flies from its old hold point (spawn_position, source_system_id == -1).
+		var psrc := _get_entity_world_pos(fleet.source_system_id)
+		if psrc == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+			psrc = fleet.spawn_position
+		return {"src": psrc, "tgt": fleet.waypoint}
 	var src_pos := _get_entity_world_pos(fleet.source_system_id)
 	if src_pos == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
 		src_pos = fleet.spawn_position  # raiders have no source system

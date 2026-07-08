@@ -151,6 +151,10 @@ const SENSOR_PER_SHIP_PATROL:    float = 1.2
 # FUT-38: a carrier's large hull adds this to a fleet's sensor signature, independent of its cargo, so
 # carrier fleets (even empty/returning ones) are scouted from further — reinforcing the intercept counter.
 const CARRIER_SIGNATURE_WEIGHT:  float = 15.0
+# FUT-38: when a PARKED carrier is attacked, its cargo fighters scramble to defend at this multiplier
+# (a "soft" free-space position: no defender bonus, and bomber cargo does not defend). Tunable —
+# human-only, playtest not sim. Lower = the carrier is easier to kill.
+const CARRIER_SCRAMBLE_DEFENSE:  float = 0.65
 const SENSOR_MAX_RADIUS:         float = 220.0
 const SENSOR_SIZE_RATIO_STAR:    float = 0.50
 const SENSOR_SIZE_RATIO_STATION: float = 0.65
@@ -158,6 +162,11 @@ const SENSOR_SIZE_RATIO_PATROL:  float = 0.45
 const PATROL_DETAIL_RATIO:       float = 0.4  # Inner zone: patrol provides exact recon within this fraction of sensor radius
 const FLEET_BLIP_RADIUS:         float = 5.0
 const INTERCEPT_RADIUS:          float = 25.0
+# EF-20a: intercept fleets rush in "hot pursuit" — faster than a normal fleet but they arrive less
+# battle-ready. The speed cut travel time; the explicit morale malus is the cost (applied on top of
+# the normal travel-morale, floored at FIGHTER_MORALE_MIN). Tunable — human-only, playtest not sim.
+const INTERCEPT_SPEED_MULT:      float = 1.25  # Travel speed vs a normal fighter fleet
+const INTERCEPT_MORALE_MALUS:    float = 0.15  # Extra attack-morale penalty for intercept fleets
 
 # Entity ID namespacing
 const STATION_ID_OFFSET: int = 1000  # Station entity IDs = station["id"] + STATION_ID_OFFSET

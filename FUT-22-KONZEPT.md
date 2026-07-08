@@ -410,3 +410,32 @@ Separater leichtgewichtiger Dienst für mehrere unabhängige Self-hosted Server.
 | 1 | Lobby-Relay-Dienst (REST-API, separates Repo) | B | Niedrig |
 | 2 | Server-Registrierung bei Lobby (`--lobby-url`, `--lobby-secret`, `--public-host`) | B | Niedrig |
 | 3 | Client-seitige Lobby-Auflösung (Game-Code → Server-URL) | B | Niedrig |
+
+## 15. TODO: MP-Order-Ketten-Lücke — fortgeschrittene Fleet-Aktionen fehlen (Analyse 2026-07-08)
+
+**Nicht umgesetzt — nur Analyse.** Die MP-Order-Kette deckt aktuell nur die „Kern"-Befehle ab.
+`game_session.handle_message` akzeptiert von Clients nur: `set_production`, `send_fleet`,
+`build_station`, `build_station_battery`, `build_station_carrier`, `activate_shield`. Mehrere
+menschliche Spieleraktionen haben **keinen** Netzwerk-Pfad und sind für MP-Spieler damit nicht verfügbar:
+
+| Aktion | Client-Send | Server Queue-Match | Server Apply-Code | Was fehlt |
+|---|---|---|---|---|
+| **Patrouille** | ❌ | ❌ | ✅ (`patrol_orders`, mit KI geteilt) | Client-Send + Queue-Match |
+| **Intercept** | ❌ | ❌ | ✅ (`intercept_orders`) | Client-Send + Queue-Match |
+| **Gift Fleet** | ❌ | ❌ | ❌ | alle drei Beine |
+| **Daueraufträge** | ❌ (kein Create/Edit) | ❌ | ✅ Ausführung (`_execute_standing_orders`) | Create/Edit-Message + Queue + Validate |
+| **Träger park/launch/reload/re-task** (FUT-38) | ❌ | ❌ | ❌ (neu, SP-only) | alle drei Beine + Freiraum-Punkte/Merge-Semantik |
+
+**Muster (vgl. MP-71/72):** eine MP-Order braucht drei Beine — (1) Client-Send (`network_client.gd` +
+`network_game_backend.gd`), (2) Server-Queue-Match (`handle_message`), (3) Validate/Apply
+(`game_session.gd`). Bei Patrouille/Intercept fehlen nur (1)+(2) — am billigsten, da Apply mit der KI
+geteilt existiert. Bei Gift/Daueraufträgen/Träger fehlen alle drei.
+
+**Empfohlene Reihenfolge, falls angegangen:**
+1. Patrouille + Intercept (billig: nur Client-Send + Queue-Match verdrahten).
+2. Gift Fleet + Daueraufträge (alle drei Beine).
+3. Träger park/launch/reload/re-task (alle drei Beine; zusätzlich Freiraum-Wegpunkte serialisieren,
+   Reload-Merge + Halten-Semantik server-autoritativ; siehe FUT-38 Scheibe 6).
+
+Bis dahin: **MP ist praktisch „Kern-Orders only"** — Patrouille, Intercept, Gift-Fleet, Daueraufträge
+und Träger-Parken sind human-MP nicht nutzbar. Der Träger ist SP-vollständig (FUT-38 Scheiben 1–5).

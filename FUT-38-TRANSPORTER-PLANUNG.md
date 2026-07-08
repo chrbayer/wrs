@@ -109,35 +109,55 @@ Sinn? **Antwort: nein**, solange die Rollen getrennt bleiben — es ist Ergänzu
 | Schildlinien / Blockade | ✅ | ❌ |
 | Vision/Territorium dauerhaft | ✅ (Anker) | nur mobiler Sensor, kein Territorialanspruch |
 | Persistenz / Kosten | permanent, Materialbau (CR-01) | wertvolle Einheit „geparkt" (Opportunitätskosten) |
-| Verwundbarkeit | batteriegeschützt | **wehrlos** — jede Flotte, die hinkommt, zerstört ihn |
+| Verwundbarkeit | batteriegeschützt | **weiche Position** — Fracht verteidigt mit Malus, kein Bonus; killbar mit überlegener Kraft |
 
 → Station = defensiv-territorialer Stützpunkt (Feuerkraft, Schilde, Anker). Geparkter Träger = **offensiver
 Vor-Positionierer**: vorgeladene Voll-Moral-Fracht nah am Ziel, bereit zum kurzen Sprung. Thematisch stimmig
 (Triebwerke → kann Position halten; verallgemeinert CR-10 auf den Freiraum).
 
-**Balance-Angelpunkt (das Entscheidende).** Die Stärke ist zugleich das Risiko: ein tief vorpositionierter
-Träger ist ein Deep-Strike-Enabler (kurzer Sprung → kaum Moralverlust, vgl. CR-03/CR-06). Damit fair, **muss
-der Konter greifen** — und tut es bereits konzeptionell:
-1. **Detektierbar** — ✅ Hüllen-Signatur (CR-12); ein geparkter Träger blippt (auch leer).
-2. **Zerstörbar** — kämpft nicht (CR-04) → jede Flotte/Intercept, die seine Position erreicht, vernichtet ihn.
-   Der Free-Space-Intercept (EF-20, Radius um einen Punkt) trifft eine stationäre Träger-„Flotte" bereits.
+**Finalisiertes Design (2026-07-08, nach Design-Diskussion).** Der geparkte Träger ist eine **wehrhafte,
+aber weiche Vorwärts-Fracht-Basis**, nicht ein wehrloser Ein-Weg-Deep-Strike. Kern-Entscheidungen:
 
-Solange beides gilt: derselbe Schere-Stein-Papier-Konter wie beim fliegenden Träger — kein neuer OP-Vektor.
+1. **Laden nur an Basis (Stern/Station)** für die *erste* Ladung — bestehender Sende-Mechanismus. Zusätzlich
+   **Nachladen im Feld**: eigene Fighter können zum geparkten Träger geschickt werden und laden dort als
+   **Fracht** (≤ `CARRIER_CAPACITY`). Fighter frei sammeln nur an Sternen/Stationen; am Träger nur *als Fracht*
+   (gedeckelt), **keine Orbit-Eskorte** (das wäre stationär zu stark).
+2. **Fracht-scramble-Verteidigung (der Balance-Kern).** Bei Angriff steigt die Fracht auf und verteidigt —
+   aber als weiche Freiraum-Position: **kein Verteidiger-Bonus** (vgl. System `DEFENDER_BONUS` 1.5×) **+
+   Scramble-Malus** (`CARRIER_SCRAMBLE_DEFENSE ≈ 0.65×`; **Bomber-Fracht 0×**, keine Luftüberlegenheit). Damit:
+   voller Träger = ernstes, aber killbares Ziel; leerer Träger = leicht killbar. Verteidigung skaliert mit
+   Ladung, gedeckelt durch Kapazität — der Sweet Spot zwischen „wehrlos zu fragil" und „Eskorte zu stark".
+3. **Moral.** Der Träger hält Fracht **frisch** (volle Moral, geparkt wie fahrend, CR-03). Start-Optionen vom
+   geparkten Träger: **(a) nur die Fighter** losschicken (Träger bleibt, nachladbar) — normale Flotte ab dem
+   Park-Punkt, Reisemoral über den *kurzen* Rest-Sprung → nahezu voll; **(b) ganzer Träger → Ziel** — Fracht
+   voll (CR-03/06). Kein expliziter Voll-Moral-Reset nötig.
+4. **Risk/Reward selbst-gekoppelt über Parkdistanz** (keine Min-Distanz-Regel): näher parken = stärkerer Schlag
+   (kürzerer Sprung) **und** exponierter (leicht angreifbar). Reward und Risiko an derselben Achse.
+5. **Konter verlässlich:** große **Signatur** (Fracht + Hülle, CR-12) → früh entdeckt, stationär = vorhersehbar;
+   wehrhaft-aber-killbar; **Totalverlust** bei Verlust (Träger + ganze Fracht). Powerful, aber unter Druck nicht
+   zu halten → selbstlimitierend. Kein neuer OP-Vektor.
 
-**Umsetzungs-Skizze (falls gebaut):**
-- **Datenmodell:** ein Träger-`Fleet` mit `is_parked`/`hold_position` an einem Freiraum-Punkt (analog
-  `waypoint`/`intercept_point`); `arrival_turn` erreicht → verharrt statt zu landen/kämpfen.
-- **UI:** „Hier parken"-Befehl beim Träger-Versand (Zielpunkt im Leerraum statt System/Station) + eigener
-  Deep-Space-Marker; „Fracht starten"-Befehl vom geparkten Träger (wird zur normalen Flotte ab dem Punkt,
-  Moral ab dort nach Reststrecke — genau der Deep-Strike-Hebel).
-- **Angriffs-/Abfang-Pfad:** ein geparkter Träger muss als gültiges Intercept-/Angriffsziel im Freiraum
-  zählen; wehrlos (Defense 0) → sofort zerstört, Fracht mit ihm (CR-05/CR-06-Idiom).
-- **Lebenszyklus:** unbegrenzt haltbar? Oder Treibstoff/Zeitlimit? (v1: unbegrenzt, Konter = Gegner killt ihn.)
-- **Sichtbarkeit:** greift automatisch über CR-12 (Signatur), kein Sonderfall.
+**Umsetzung in Scheiben:**
+1. **Datenmodell + Halten:** `Fleet.is_parked` + Park-Punkt (`waypoint` wiederverwenden); Ankunft am Punkt →
+   verharrt statt zu landen/loopen. Serialisierung.
+2. **Senden-zum-Parken (UI):** „Träger parken"-Modus (analog Patrouillen-Wegpunkt-Platzierung) → Träger fliegt
+   zum Freiraum-Punkt.
+3. **Rendering:** geparkten Träger am Punkt zeichnen (Marker) + FoW-Blip (Signatur greift).
+4. **Re-tasking / Dispatch:** geparkten Träger anklicken → um-parken / ganzer Träger → Ziel / nur Fighter → Ziel;
+   **Nachladen** (Fighter → geparkter Träger, als Fracht, ≤ Kapazität).
+5. **Konter:** geparkter Träger als gültiges Angriffs-/Intercept-Ziel; Combat mit `CARRIER_SCRAMBLE_DEFENSE`,
+   kein Verteidiger-Bonus, Bomber-Fracht 0×.
+6. **MP:** Order-Kette (park / launch-fighters / launch-carrier / reload) durch backend→client→server.
 
-**Balance-Checks vor Freigabe:** (a) geparkter Träger sicher abfangbar/angreifbar (kein „sicherer" Deep-Strike-
-Hort); (b) kein Zusammenspiel, das Voll-Moral-Bomber risikofrei stapelt; (c) verwässert Stationen nur beim
-reinen Staging, nicht bei Verteidigung/Schilden/Territorium.
+**Neue Konstanten (`ship_types.gd`, tunebar — human-only, KI nutzt keine Träger → Playtest statt Sim):**
+`CARRIER_SCRAMBLE_DEFENSE = 0.65`, Bomber-Fracht-Defense `0.0`.
 
-**Status: optional, niedrigprio, human-only (CR-08).** Nur bauen, wenn der Konter „geparkter Träger ist
-angreifbar" wasserdicht ist und der taktische Layer gewollt ist. Bis dahin als Idee hier geparkt.
+**Umsetzungsstand (2026-07-08), human-only (CR-08):**
+- ✅ **Scheibe 1** Datenmodell (`Fleet.is_parked`/`is_holding`) + Halten-Mechanik + Serialisierung.
+- ✅ **Scheibe 2** Senden-zum-Parken (Button „Park Carrier", Freiraum-Platzierung, Send-Panel-Park-Modus, wehrlos/keine Eskorte).
+- ✅ **Scheibe 3** Rendering: distinktes Träger-Rumpf-Glyph + Hold-Ring; Gegner-Blip über Signatur.
+- ✅ **Scheibe 4** Re-tasking (Panel: um-parken / ganzer Träger → Ziel / nur Fighter starten) + **Nachladen** (`Fleet.is_reload`: Fighter → geparkter Träger, Merge bei Ankunft, Kapazitätsdeckel; Überschuss / Träger weg oder voll → Fighter verloren, wie bei Stationen).
+- ✅ **Scheibe 5** Konter: geparkter Träger wehrt sich per Fracht-scramble (`CARRIER_SCRAMBLE_DEFENSE = 0.65`, kein Bonus, Bomber 0×) im Intercept; hält bei Sieg mit reduzierter Fracht, sonst Totalverlust. Leerer Träger wird nicht mehr fälschlich gepurgt (Filter um `carrier_count` ergänzt). REQUIREMENTS CR-13 + Parameters.
+- ⬜ **Scheibe 6** MP-Order-Kette (park / launch / reload) — aktuell SP-only.
+
+**Nebenbei umgesetzt:** EF-20a Intercept-Tuning (schneller + expliziter Moral-Malus) — eigenständig, siehe REQUIREMENTS.
