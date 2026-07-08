@@ -15,6 +15,15 @@
 #     wrs-server \
 #     -- --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem \
 #        --token-expiry=604800 --max-sessions=20
+#
+# LLM AI players (FUT-37) — the reasoning-free llama-server runs on a SEPARATE LAN machine (not this
+# container, not the Docker host). Point the server at it with an env var (127.0.0.1 would be the
+# container itself, so this is required, not optional):
+#   docker run -d -v /opt/wrs/saves:/data -p 7778:7778 \
+#     -e WRS_LLM_ENDPOINT=http://192.168.1.50:8001/v1/chat/completions \
+#     wrs-server -- --tls-cert=... --tls-key=...
+# Optionally `-e WRS_LLM_GRAMMAR_ENDPOINT=http://<other>:8002/...` for a separate grammar instance
+# (else it follows WRS_LLM_ENDPOINT). Ensure the LLM machine's port is reachable from the server host.
 set -euo pipefail
 DIR="$(dirname "$0")"
 PUSH=false
