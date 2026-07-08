@@ -94,3 +94,50 @@ zu werden (thematisch: geentert statt gesprengt). **Für v1 verworfen — Zerst�
 - **Swing/Snowball**: doppelter Ausschlag zugunsten des Kampfsiegers → Kingmaking-Risiko.
 Wiedervorlage erst, wenn (a) die KI Träger nutzt und (b) per Simulation gegen Snowball/Intercept-Overreward
 validiert. Dann ggf. als getunte Option (z. B. nur bei Intercept, oder nur ein Anteil erobert).
+
+## Optionale Idee: Träger im Freiraum parken („Station light") — skizziert 2026-07-08
+
+Idee (User): Träger können — anders als andere Schiffe — **im freien Raum parken** (nicht nur in
+Garnisonen, CR-10), also als leichter Vorwärts-Stützpunkt dienen. Frage war: nimmt das den Stationen ihren
+Sinn? **Antwort: nein**, solange die Rollen getrennt bleiben — es ist Ergänzung, kein Ersatz.
+
+**Warum Stationen ihre Rolle behalten (andere Rolle, nicht dieselbe):**
+
+| | Station | Geparkter Träger |
+|---|---|---|
+| Batterien / Waffen | ✅ (feuert vor Schiffskampf) | ❌ (kämpft nie, CR-04) |
+| Schildlinien / Blockade | ✅ | ❌ |
+| Vision/Territorium dauerhaft | ✅ (Anker) | nur mobiler Sensor, kein Territorialanspruch |
+| Persistenz / Kosten | permanent, Materialbau (CR-01) | wertvolle Einheit „geparkt" (Opportunitätskosten) |
+| Verwundbarkeit | batteriegeschützt | **wehrlos** — jede Flotte, die hinkommt, zerstört ihn |
+
+→ Station = defensiv-territorialer Stützpunkt (Feuerkraft, Schilde, Anker). Geparkter Träger = **offensiver
+Vor-Positionierer**: vorgeladene Voll-Moral-Fracht nah am Ziel, bereit zum kurzen Sprung. Thematisch stimmig
+(Triebwerke → kann Position halten; verallgemeinert CR-10 auf den Freiraum).
+
+**Balance-Angelpunkt (das Entscheidende).** Die Stärke ist zugleich das Risiko: ein tief vorpositionierter
+Träger ist ein Deep-Strike-Enabler (kurzer Sprung → kaum Moralverlust, vgl. CR-03/CR-06). Damit fair, **muss
+der Konter greifen** — und tut es bereits konzeptionell:
+1. **Detektierbar** — ✅ Hüllen-Signatur (CR-12); ein geparkter Träger blippt (auch leer).
+2. **Zerstörbar** — kämpft nicht (CR-04) → jede Flotte/Intercept, die seine Position erreicht, vernichtet ihn.
+   Der Free-Space-Intercept (EF-20, Radius um einen Punkt) trifft eine stationäre Träger-„Flotte" bereits.
+
+Solange beides gilt: derselbe Schere-Stein-Papier-Konter wie beim fliegenden Träger — kein neuer OP-Vektor.
+
+**Umsetzungs-Skizze (falls gebaut):**
+- **Datenmodell:** ein Träger-`Fleet` mit `is_parked`/`hold_position` an einem Freiraum-Punkt (analog
+  `waypoint`/`intercept_point`); `arrival_turn` erreicht → verharrt statt zu landen/kämpfen.
+- **UI:** „Hier parken"-Befehl beim Träger-Versand (Zielpunkt im Leerraum statt System/Station) + eigener
+  Deep-Space-Marker; „Fracht starten"-Befehl vom geparkten Träger (wird zur normalen Flotte ab dem Punkt,
+  Moral ab dort nach Reststrecke — genau der Deep-Strike-Hebel).
+- **Angriffs-/Abfang-Pfad:** ein geparkter Träger muss als gültiges Intercept-/Angriffsziel im Freiraum
+  zählen; wehrlos (Defense 0) → sofort zerstört, Fracht mit ihm (CR-05/CR-06-Idiom).
+- **Lebenszyklus:** unbegrenzt haltbar? Oder Treibstoff/Zeitlimit? (v1: unbegrenzt, Konter = Gegner killt ihn.)
+- **Sichtbarkeit:** greift automatisch über CR-12 (Signatur), kein Sonderfall.
+
+**Balance-Checks vor Freigabe:** (a) geparkter Träger sicher abfangbar/angreifbar (kein „sicherer" Deep-Strike-
+Hort); (b) kein Zusammenspiel, das Voll-Moral-Bomber risikofrei stapelt; (c) verwässert Stationen nur beim
+reinen Staging, nicht bei Verteidigung/Schilden/Territorium.
+
+**Status: optional, niedrigprio, human-only (CR-08).** Nur bauen, wenn der Konter „geparkter Träger ist
+angreifbar" wasserdicht ist und der taktische Layer gewollt ist. Bis dahin als Idee hier geparkt.
