@@ -1733,16 +1733,19 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			continue
 		var is_enemy_front: bool = _is_enemy_frontier(sys, state)
 		if is_enemy_front:
-			# Enemy-adjacent: batteries capped at 4 — 5 creates too many timeouts.
-			if sys.battery_count < 4 and sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
+			# FUT-41: frontier batteries capped at 2 (was 4) — enough to survive, not a production sink.
+			if sys.battery_count < 2 and sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
-			elif sys.battery_count >= 4 and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
+			elif sys.battery_count >= 2 and sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
+				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
+		elif _is_frontier(sys, state):
+			# FUT-41 (defensive economy): a neutral-adjacent frontier system builds fighters to expand.
+			if sys.production_mode != StarSystem.ProductionMode.FIGHTERS:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 		else:
-			# Interior or neutral-adjacent: upgrade production, but get at least 2 batteries first
-			if sys.battery_count < 2 and sys.production_rate >= 2 and sys.production_mode != StarSystem.ProductionMode.BATTERY_BUILD:
-				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
-			elif sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.UPGRADE:
+			# FUT-41 (defensive economy): deep interior — upgrade for economy from the start (like ECONOMY),
+			# no wasted interior batteries. Simultaneous economy + frontier expansion beats pure turtling.
+			if sys.production_rate < ShipTypes.MAX_PRODUCTION_RATE and sys.production_mode != StarSystem.ProductionMode.UPGRADE:
 				production_changes.append({"system_id": sys.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
 			elif sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
 				# G1: assign one hinterland MAX-prod system to bombers
@@ -1768,7 +1771,7 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 	# Defense: 10-12 so Fortress stays survivable. Attack source: 6-10, drops when stalling.
 	var _s_scale: float = state["new_ai_state"].get("stalemate_scale", 1.0)
 	var fort_garrison: int = roundi(lerpf(10.0, 12.0, (_s_scale - 0.5) / 0.5))
-	var fort_attack_garrison: int = roundi(lerpf(6.0, 10.0, (_s_scale - 0.5) / 0.5))
+	var fort_attack_garrison: int = roundi(lerpf(4.0, 7.0, (_s_scale - 0.5) / 0.5))  # FUT-41: commit more to attacks
 
 	# Strike Package: send bomber precision-strike opportunistically; track for follow-up focus.
 	# Fighter attacks are NOT suppressed — bombers operate in parallel.
@@ -1814,7 +1817,7 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 			own_shield_count += 1
 	var fortified: bool = own_shield_count >= 2
 	# D2: under simultaneous attack, raise attack threshold further
-	var attack_threshold: float = 1.8 if fortified else (3.5 if state.get("defensive_mode", false) else 2.0)
+	var attack_threshold: float = 1.5 if fortified else (2.5 if state.get("defensive_mode", false) else 1.6)  # FUT-41: press harder
 
 	# D6: push mode — when we have clear fighter advantage, attack with reduced garrison
 	var my_fighters: int = _total_fighters(state)
@@ -1822,7 +1825,7 @@ static func _execute_fortress(state: Dictionary) -> Dictionary:
 	for e in enemies:
 		known_enemy_strength += _estimate_strength(e)
 	var push_mode: bool = enemies.size() > 0 and known_enemy_strength > 0.0 \
-		and my_fighters > known_enemy_strength * 1.5
+		and my_fighters > known_enemy_strength * 1.25
 	var push_garrison: int = 6 if push_mode else fort_garrison
 	var push_threshold: float = 1.3 if push_mode else attack_threshold
 
