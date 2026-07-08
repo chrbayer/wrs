@@ -73,6 +73,7 @@ Then run:
 | `--players=N` | `4` | Number of AI slots |
 | `--tactics=T1,T2,...` | `RUSH,FORTRESS,BALANCED,ECONOMY` | Tactic per slot (cycled if fewer than players) |
 | `--games=N` | `100` | Number of games to run |
+| `--max-turns=N` | `500` | Turn cap per game (lower for quick LLM smoke tests) |
 | `--map=SIZE` | `medium` | Map size: `small`, `medium`, `large` |
 | `--seed=N` | `0` | Base RNG seed (game i uses seed + i) |
 | `--out=DIR` | `user://sim_results` | Output directory |
@@ -82,7 +83,26 @@ Then run:
 | `--raiders=0\|1` | `1` | Raider attacks on/off |
 | `--contested=0\|1` | `0` | Contested Systems mechanic on/off |
 
-Available tactics: `RUSH`, `FORTRESS`, `ECONOMY`, `BOMBER`, `BALANCED`, `RANDOM`
+Available tactics: `RUSH`, `FORTRESS`, `ECONOMY`, `BOMBER`, `BALANCED`, `RANDOM`, `LLM[:persona]`
+
+### LLM players (FUT-37)
+
+Use `LLM` or `LLM:<persona>` as a tactic per slot. Personas: `warlord`, `merchant`, `warden`,
+`opportunist` (empty → `LlmConfig.DEFAULT_PERSONA`). The persona↔slot mapping is fixed per seed, so the
+start position is stable — control it, not just the seed, for persona comparisons.
+
+Requires a **reasoning-free** `llama-server` on `LlmConfig.ENDPOINT` (:8001) with GBNF grammar — see
+`FUT-37-LLM-KI-PLANUNG.md` §15. LLM turns are async (one HTTP round-trip per stage per player), so games run
+**one at a time and slowly** (~10–20 s per player-turn); use `--games=1` and a small map. Each turn is also
+appended to `user://llm_eval.jsonl` (per-turn doctrine/latency/legality) for separate analysis.
+
+```bash
+godot --headless --path . -- --sim --players=4 \
+  --tactics=LLM:warlord,LLM:merchant,LLM:warden,LLM:opportunist \
+  --games=1 --map=small --seed=42 --max-turns=80 --out=/tmp/llm_sim
+```
+
+Only the source-mode invocation is supported for LLM (the sim binary build breaks on Godot 4.6.3).
 
 ---
 
