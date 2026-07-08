@@ -145,7 +145,9 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
 	# One cheap retry on a transient empty response before the turn falls back to the heuristic AI.
-	if not _doctrine_ok(doctrine):
+	# Skip it when cancelled — a cancel wakes this coroutine with an empty response, and retrying would
+	# re-arm an await (timer / new request) and leave the controller _busy while the game is being freed.
+	if not _doctrine_ok(doctrine) and not _aborted:
 		await get_tree().create_timer(1.5).timeout
 		doctrine_raw = await _chat(messages, LlmPromptBuilder.stage1_grammar(),
 			LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
@@ -209,6 +211,8 @@ var last_chat_error: String = ""
 func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig.TEMPERATURE,
 		endpoint: String = LlmConfig.ENDPOINT, model: String = LlmConfig.MODEL) -> String:
 	last_chat_error = ""
+	if _aborted:
+		return ""  # controller cancelled — don't start a new request that would re-park this coroutine
 	var payload := {
 		"model": model,
 		"messages": messages,

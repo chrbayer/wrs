@@ -1587,6 +1587,13 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		game._contested_system_ids,
 		game._next_contested_rotation_turn
 	)
+	return apply_decisions(game, player_id, decisions, current_turn)
+
+
+## Apply an already-computed AI decisions dict (from the heuristic AiController OR the async LLM
+## controller) to the game. Split out of apply_ai_orders so the LLM path — which fetches its decisions
+## asynchronously over HTTP — reuses the exact same application logic. Returns {new_ai_state, diplomacy_actions}.
+static func apply_decisions(game: Node, player_id: int, decisions: Dictionary, current_turn: int) -> Dictionary:
 	var new_ai_state: Dictionary = decisions.get("ai_state", {})
 
 	# Production changes

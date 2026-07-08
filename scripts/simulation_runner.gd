@@ -8,11 +8,18 @@ extends Node
 ##     --games=100 --map=medium --seed=42 --out=/tmp/results \
 ##     --victory=dom60 --log-level=full
 ##
+## LLM players (FUT-37): use tactic "LLM" or "LLM:<persona>" per slot; needs a reasoning-free llama-server
+## on LlmConfig.ENDPOINT (see FUT-37 §15). LLM turns are async, so games run one at a time and slowly.
+##   godot --headless --path . -- --sim --players=4 \
+##     --tactics=LLM:warlord,LLM:merchant,LLM:warden,LLM:opportunist \
+##     --games=1 --map=small --seed=42 --max-turns=80 --out=/tmp/llm_sim
+##
 ## CLI arguments:
 ##   --players=N          Number of AI slots (default: 4)
 ##   --tactics=T1,T2,...  Tactic per slot, cycled if fewer than players
-##                        Values: RUSH, FORTRESS, BALANCED, ECONOMY, BOMBER, RANDOM
+##                        Values: RUSH, FORTRESS, BALANCED, ECONOMY, BOMBER, RANDOM, LLM[:persona]
 ##   --games=N            Number of games to run (default: 100)
+##   --max-turns=N        Turn cap per game (default: 500; lower for quick LLM smoke tests)
 ##   --map=SIZE           Map size: small, medium, large (default: medium)
 ##   --seed=N             Base RNG seed; game i uses seed+i (default: 0)
 ##   --out=DIR            Output directory (default: user://sim_results)
@@ -71,7 +78,7 @@ func _ready() -> void:
 			_idx_str, total_games,
 			" | ".join(tactic_names), game_seed
 		])
-		var result := _run_one_game(game_seed, games_path)
+		var result: Dictionary = await _run_one_game(game_seed, games_path)
 		_results.append(result)
 
 	_write_summary(out_dir)
@@ -102,6 +109,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	add_child(game)
 
 	# Build player configs (all AI)
+	var personas: Array = _cfg.get("personas", [])
 	var player_configs: Array = []
 	for i in range(n):
 		player_configs.append({"is_ai": true, "tactic": tactics[i], "name": ""})
@@ -110,6 +118,11 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	seed(game_seed)
 	game._game_seed = game_seed
 	game._start_game(player_configs)
+
+	# FUT-37: assign each LLM slot its persona (start-position-stable, since seed fixes the map).
+	for i in range(n):
+		if tactics[i] == Player.AiTactic.LLM and i < personas.size():
+			game.players[i].llm_persona = personas[i]
 
 	# Set up logger (always on for simulator)
 	game._game_logger.enabled = true
@@ -126,7 +139,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	var winner_id := -1
 	var timed_out := false
 	printraw("          ")  # indent for dot progress line
-	while game.current_turn <= MAX_TURNS:
+	while game.current_turn <= _cfg["max_turns"]:
 		# Standing orders first (mirrors _resolve_turn in GameSession)
 		for pid in range(n):
 			if not game._is_player_eliminated(pid):
@@ -137,11 +150,25 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			if game._is_player_eliminated(pid):
 				continue
 			var tactic_int: int = game.players[pid].ai_tactic
-			game.players[pid].ai_state = GameSession.apply_ai_orders(
-				game, pid, tactic_int, game.players[pid].ai_state,
-				game.pending_combat_reports.get(pid, []),
-				game.current_turn
-			).get("new_ai_state", {})
+			if tactic_int == Player.AiTactic.LLM:
+				# FUT-37: async local-model turn. Reuse main.gd's controller management (persona/slot)
+				# and the shared GameSession.apply_decisions(), so LLM and heuristic apply identically.
+				var llm = game._get_llm_controller(pid, game.players[pid].llm_persona)
+				game.update_system_memory_for_player(pid)
+				var decisions: Dictionary = await llm.execute_turn_async(
+					pid, tactic_int, game.systems, game.fleets_in_transit, game.system_memory,
+					game.shield_lines, game.shield_activations, game.stations,
+					game.players[pid].ai_state, game.pending_combat_reports.get(pid, []),
+					game.current_turn, game.alliances, game.alliance_negotiations, game.players,
+					game._contested_system_ids, game._next_contested_rotation_turn)
+				game.players[pid].ai_state = GameSession.apply_decisions(
+					game, pid, decisions, game.current_turn).get("new_ai_state", {})
+			else:
+				game.players[pid].ai_state = GameSession.apply_ai_orders(
+					game, pid, tactic_int, game.players[pid].ai_state,
+					game.pending_combat_reports.get(pid, []),
+					game.current_turn
+				).get("new_ai_state", {})
 
 		# FUT-32: snapshot active players before resolution
 		var active_before: Array[int] = []
@@ -202,7 +229,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			if winner_id >= 0:
 				break
 
-	if game.current_turn > MAX_TURNS:
+	if game.current_turn > _cfg["max_turns"]:
 		timed_out = true
 
 	# Collect result
@@ -236,6 +263,18 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 
 	# Immediate cleanup: queue_free() is deferred and never executes in the
 	# synchronous headless loop, causing "ObjectDB instances leaked" at exit.
+	# FUT-37: LLM controllers own use_threads HTTPRequest nodes. Freeing one synchronously makes its
+	# destructor emit request_completed on the half-freed node (Godot warns + can crash). Cancel, then
+	# queue_free the controllers and let one frame process so Godot tears them down cleanly — before the
+	# synchronous game.free() below, which the heuristic path relies on staying leak-free.
+	if not game._llm_controllers.is_empty():
+		game._cancel_all_llm_inference()
+		for _pid in game._llm_controllers.keys():
+			var _c = game._llm_controllers[_pid]
+			if is_instance_valid(_c):
+				_c.queue_free()
+		game._llm_controllers.clear()
+		await get_tree().process_frame
 	remove_child(game)
 	game.free()
 	return result
@@ -337,17 +376,27 @@ func _parse_args() -> bool:
 	var players_n: int = int(args.get("players", 4))
 	var tactics_raw: String = args.get("tactics", "RUSH,FORTRESS,BALANCED,ECONOMY")
 	var tactic_list: Array = []
+	var persona_list: Array = []  # FUT-37: per-slot LLM persona from "LLM:persona" tokens ("" = LlmConfig default)
 	var name_to_tactic: Dictionary = {}
 	for k in Player.TACTIC_NAMES:
 		name_to_tactic[Player.TACTIC_NAMES[k].to_upper()] = k
 	for tn in tactics_raw.split(","):
-		var t = name_to_tactic.get(tn.strip_edges().to_upper(), Player.AiTactic.BALANCED)
+		var tok := tn.strip_edges()
+		var persona := ""
+		var colon := tok.find(":")
+		if colon != -1:  # e.g. "LLM:warlord" → tactic LLM, persona "warlord"
+			persona = tok.substr(colon + 1).strip_edges()
+			tok = tok.substr(0, colon)
+		var t = name_to_tactic.get(tok.to_upper(), Player.AiTactic.BALANCED)
 		tactic_list.append(t)
+		persona_list.append(persona)
 	# Pad or trim to players_n
 	while tactic_list.size() < players_n:
 		tactic_list.append(Player.AiTactic.BALANCED)
+		persona_list.append("")
 	if tactic_list.size() > players_n:
 		tactic_list = tactic_list.slice(0, players_n)
+		persona_list = persona_list.slice(0, players_n)
 
 	# Simulator default is full; "off" is mapped to full as well (simulator always logs)
 	var log_level: int = GameLogger.parse_cli_log_level(GameLogger.LOG_FULL)
@@ -362,6 +411,7 @@ func _parse_args() -> bool:
 	_cfg = {
 		"games": int(args.get("games", 100)),
 		"tactics": tactic_list,
+		"personas": persona_list,
 		"map": args.get("map", "medium"),
 		"base_seed": int(args.get("seed", 0)),
 		"out": args.get("out", "user://sim_results"),
@@ -371,5 +421,6 @@ func _parse_args() -> bool:
 		"rebels": args.get("rebels", "1") != "0",
 		"raiders": args.get("raiders", "1") != "0",
 		"contested": args.get("contested", "0") != "0",
+		"max_turns": int(args.get("max-turns", MAX_TURNS)),
 	}
 	return true
