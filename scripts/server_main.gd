@@ -67,6 +67,7 @@ func _ready() -> void:
 	# get_cmdline_user_args() = args after  '--' (used by Docker / direct binary calls)
 	# Concatenate both so the server works regardless of whether '--' is used.
 	var args = OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	var _llm_grammar_cli := false  # true if --llm-grammar-endpoint was passed explicitly
 	for i in range(args.size()):
 		if args[i].begins_with("--port="):
 			_port = int(args[i].split("=")[1])
@@ -108,6 +109,24 @@ func _ready() -> void:
 			_lobby_timeout_public_slow_sec = float(args[i].split("=")[1])
 		elif args[i] == "--lobby-timeout-public-slow" and i + 1 < args.size():
 			_lobby_timeout_public_slow_sec = float(args[i + 1])
+		# FUT-37: LLM inference endpoints (the llama-server runs on a separate LAN host). These CLI
+		# flags override the env-var defaults (WRS_LLM_ENDPOINT / WRS_LLM_GRAMMAR_ENDPOINT) that
+		# LlmConfig reads at load. Precedence: CLI > env > built-in default.
+		elif args[i].begins_with("--llm-endpoint="):
+			LlmConfig.ENDPOINT = args[i].substr(args[i].find("=") + 1)
+		elif args[i] == "--llm-endpoint" and i + 1 < args.size():
+			LlmConfig.ENDPOINT = args[i + 1]
+		elif args[i].begins_with("--llm-grammar-endpoint="):
+			LlmConfig.GRAMMAR_ENDPOINT = args[i].substr(args[i].find("=") + 1)
+			_llm_grammar_cli = true
+		elif args[i] == "--llm-grammar-endpoint" and i + 1 < args.size():
+			LlmConfig.GRAMMAR_ENDPOINT = args[i + 1]
+			_llm_grammar_cli = true
+
+	# The grammar endpoint follows the primary endpoint unless explicitly chosen (CLI flag or env var).
+	if not _llm_grammar_cli and OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") == "":
+		LlmConfig.GRAMMAR_ENDPOINT = LlmConfig.ENDPOINT
+	print("Server: LLM endpoint = %s (grammar = %s)" % [LlmConfig.ENDPOINT, LlmConfig.GRAMMAR_ENDPOINT])
 
 	if _tls_cert_path != "" and _tls_key_path != "":
 		var cert = X509Certificate.new()

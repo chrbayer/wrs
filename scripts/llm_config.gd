@@ -5,8 +5,9 @@ extends RefCounted
 
 # Inference endpoint (llama.cpp, OpenAI-compatible). Swap MODEL to test another model.
 const MODEL: String = "qwen-moe"
-# Override with the WRS_LLM_ENDPOINT env var (e.g. an MP server whose llama-server is on another host);
-# defaults to the local instance. static var (not const) so the env var is read at load, not compile time.
+# Override with the server CLI flag `--llm-endpoint=…` (preferred, see server_main.gd) or the
+# WRS_LLM_ENDPOINT env var (e.g. an MP server whose llama-server is on another host); defaults to the
+# local instance. static var (not const) so env is read at load and the CLI flag can reassign at runtime.
 static var ENDPOINT: String = OS.get_environment("WRS_LLM_ENDPOINT") if OS.get_environment("WRS_LLM_ENDPOINT") != "" else "http://127.0.0.1:8001/v1/chat/completions"
 const CONTEXT_TOKENS: int = 262144     # 256k — generous; full rules + rich history fit without trimming
 const TEMPERATURE: float = 0.7         # Stage 1 doctrine: some variety / "personality" (lower = more deterministic)

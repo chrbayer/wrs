@@ -17,15 +17,15 @@
 #        --token-expiry=604800 --max-sessions=20
 #
 # LLM AI players (FUT-37) — the reasoning-free llama-server runs on a SEPARATE LAN machine (not this
-# container, not the Docker host). Point the server at it with an env var (127.0.0.1 would be the
+# container, not the Docker host). Point the server at it with the CLI flag (127.0.0.1 would be the
 # container itself, so this is required, not optional):
-#   docker run -d -v /opt/wrs/saves:/data -p 7778:7778 \
-#     -e WRS_LLM_ENDPOINT=http://192.168.1.50:8001/v1/chat/completions \
-#     wrs-server -- --tls-cert=... --tls-key=...
-# Optionally `-e WRS_LLM_GRAMMAR_ENDPOINT=http://<other>:8002/...` for a separate grammar instance
-# (else it follows WRS_LLM_ENDPOINT). The llama-server on that machine must listen on a reachable
-# interface — start it with `--host 0.0.0.0` (or its LAN IP); the default `--host 127.0.0.1` accepts only
-# local connections and is NOT reachable from the container. Open the port only to the server host.
+#   docker run -d -v /opt/wrs/saves:/data -p 7778:7778 wrs-server \
+#     -- --tls-cert=... --tls-key=... \
+#        --llm-endpoint=http://192.168.1.50:8001/v1/chat/completions
+# Optionally `--llm-grammar-endpoint=http://<other>:8002/...` for a separate grammar instance (else it
+# follows --llm-endpoint). Env vars WRS_LLM_ENDPOINT / WRS_LLM_GRAMMAR_ENDPOINT also work (docker run -e);
+# the CLI flag wins. The llama-server on that machine must listen on a reachable interface — start it with
+# `--host 0.0.0.0` (or its LAN IP); the default `--host 127.0.0.1` is NOT reachable from the container.
 set -euo pipefail
 DIR="$(dirname "$0")"
 PUSH=false

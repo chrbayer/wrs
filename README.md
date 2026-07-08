@@ -109,10 +109,21 @@ docker run -d --name wrs-server \
   -p 7778:7778 \
   chrbayer/wrs-server:latest \
   -- --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem \
-     --token-expiry=604800 --max-sessions=20
+     --token-expiry=604800 --max-sessions=20 \
+     --llm-endpoint=http://192.168.1.50:8001/v1/chat/completions
 ```
 
 Der Server lauscht standardmäßig auf Port **7778**. Im LAN ist keine weitere TLS-Konfiguration nötig.
+
+**LLM-KI-Spieler (FUT-37):** Der Reasoning-freie `llama-server` läuft auf einem **separaten Rechner im LAN**
+(nicht im Container, nicht auf dem Docker-Host). Zeige den Server per Parameter darauf:
+`--llm-endpoint=http://<lan-ip>:8001/v1/chat/completions` (optional `--llm-grammar-endpoint=…` für eine
+getrennte Grammatik-Instanz; sonst folgt sie automatisch dem Haupt-Endpoint). Der `llama-server` dort muss
+auf einer erreichbaren Adresse lauschen — mit `--host 0.0.0.0` (oder seiner LAN-IP) starten; der Default
+`--host 127.0.0.1` ist vom Container aus **nicht** erreichbar. Alternativ statt des Parameters die Env-Variable
+`WRS_LLM_ENDPOINT` (`docker run -e WRS_LLM_ENDPOINT=…`); der Parameter hat Vorrang. Ohne Konfiguration fällt
+der Default auf `127.0.0.1:8001` zurück (= der Container selbst → nicht nutzbar), d. h. LLM-Spieler brauchen
+diese Angabe. Beim Start loggt der Server die aktiven Endpoints (`Server: LLM endpoint = …`).
 
 #### Client verbinden (Spieler)
 
