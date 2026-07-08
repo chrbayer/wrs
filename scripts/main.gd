@@ -4838,6 +4838,8 @@ func _show_combat_report() -> void:
 				report_data["winner_name"],
 				_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
 			]
+		if report_data.get("carriers_lost", 0) > 0:
+			report_text += "\n" + _t("cr_carriers_lost") % report_data["carriers_lost"]
 	else:
 		# Standard combat report format
 		report_text += _t("cr_defender") + "\n"
@@ -4920,6 +4922,8 @@ func _show_combat_report() -> void:
 		if report_data.get("carrier_killed", false):
 			var _cargo := _format_fb(report_data.get("carrier_cargo_f", 0), report_data.get("carrier_cargo_b", 0))
 			report_text += "\n\n" + _t("cr_carrier_destroyed") % _cargo
+		if report_data.get("carriers_lost", 0) > 0:
+			report_text += "\n" + _t("cr_carriers_lost") % report_data["carriers_lost"]
 
 		# SS-38: Survivors lost with destroyed station
 		var surv_f = report_data.get("survivors_lost_fighters", 0)
@@ -5782,12 +5786,16 @@ func _process_turn_end() -> void:
 
 		# FUT-38 Phase 5: resolve carrier survival now that the post-combat owner is final.
 		# Ownership change destroys the previous owner's parked carriers (defenceless once the
-		# system falls); surviving carriers belong to the new owner or its allies.
+		# system falls); surviving carriers belong to the new owner or its allies. Track losses for the report.
+		var _carriers_lost := 0
 		if old_owner != system.owner_id:
+			_carriers_lost += system.carrier_count  # parked defender carriers wiped when the system falls
 			system.carrier_count = 0
 		for _cid in arriving_carriers:
 			if _cid == system.owner_id or _are_allied(_cid, system.owner_id):
 				system.carrier_count += arriving_carriers[_cid]
+			else:
+				_carriers_lost += arriving_carriers[_cid]  # arriving carriers of a non-holder are lost too
 
 		# Apply conquest penalty (FUT-08) — only for player-owned systems (PR-11)
 		var conquest_production_loss: int = 0
@@ -5877,6 +5885,7 @@ func _process_turn_end() -> void:
 				"winner_name": _get_owner_name(stage["stage_winner"], system.is_rebel),
 				"remaining_fighters": stage["remaining_fighters"],
 				"remaining_bombers": stage["remaining_bombers"],
+				"carriers_lost": _carriers_lost if is_last_stage else 0,  # FUT-38: carriers destroyed in this battle
 				"batteries_before": stage["batteries_before"],
 				"batteries_after": system.battery_count if is_last_stage else stage["batteries_after"],
 				"production_damage": result["production_damage"] if is_last_stage else 0,
@@ -6458,8 +6467,11 @@ func _process_rebellions() -> void:
 				system.bomber_count = combat_result.remaining_bombers
 				system.owner_id = combat_result.winner_id
 
+				var reb_carriers_lost := 0  # FUT-38
 				if combat_result.winner_id != player_id:
-					# Rebels won — system becomes neutral and starts producing fighters
+					# Rebels won — system becomes neutral; its parked carriers are lost (defenceless, FUT-38)
+					reb_carriers_lost = system.carrier_count
+					system.carrier_count = 0
 					system.is_rebel = true
 					system.rebel_production_decay = 0
 					system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
@@ -6501,6 +6513,7 @@ func _process_rebellions() -> void:
 					"winner_name": "Rebels" if combat_result.winner_id != player_id else players[player_id].player_name,
 					"remaining_fighters": combat_result.remaining_fighters,
 					"remaining_bombers": combat_result.remaining_bombers,
+					"carriers_lost": reb_carriers_lost,
 					"batteries_before": 0,
 					"batteries_after": 0,
 					"production_damage": 0,
