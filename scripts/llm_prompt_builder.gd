@@ -80,6 +80,7 @@ production_stance: fighters = default offense/garrison; bombers = to crack batte
 == HOW TO READ THE OPTIONS ==
 - Reinforce moves fighters between two of YOUR systems (from != to; one fleet per system/turn): sources are safe interior systems with spare fighters, destinations are your frontier/threatened systems.
 - An option's F value is the fighters that system actually DEPLOYS on an attack — already net of the garrison it keeps.
+- A system tagged 'upgrade-worth' in YOUR SYSTEMS is a safe, low-rate star where an UPGRADE order repays fast — prefer upgrading it over building yet more fighters there.
 - Gang up: multiple 'attacks' on the SAME target combine ONLY if they arrive the same turn (tN = arrival turn); fleets arriving later hit as separate, weaker waves."""
 
 
@@ -251,9 +252,11 @@ static func world_state(state: Dictionary) -> String:
 			tags += " bat%d" % sys.battery_count
 		if sys.is_rebel:
 			tags += " REBEL"
-		if threatened.has(sys.system_id):
+		var is_threatened: bool = threatened.has(sys.system_id)
+		var is_frontier: bool = not is_threatened and AiController._is_frontier(sys, state)
+		if is_threatened:
 			tags += " THREATENED"
-		elif AiController._is_frontier(sys, state):
+		elif is_frontier:
 			tags += " frontier"
 		else:
 			tags += " interior"
@@ -261,6 +264,11 @@ static func world_state(state: Dictionary) -> String:
 			tags += " CONTESTED"
 		if sys.production_rate >= ShipTypes.MAX_PRODUCTION_RATE:
 			tags += " maxprod"
+		# Upgrade nudge: a SAFE (interior, unthreatened, not rebel) LOW-rate system repays an upgrade fast
+		# (rules: cost N turns, then +1 ship/turn forever). The model reliably ignored the abstract economics
+		# and almost never upgraded (0.7%), so flag the concrete fast-payback candidates for it to trust.
+		elif not is_threatened and not is_frontier and not sys.is_rebel and sys.production_rate <= 4:
+			tags += " upgrade-worth"
 		# Concrete per-system revolt chance THIS turn (so the model fortifies the actual systems at risk,
 		# instead of having to derive it from the aggregate formula — which it didn't).
 		if dom >= 1.3 and sys.system_id != home_id and owned.size() > 1:
