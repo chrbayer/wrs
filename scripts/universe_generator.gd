@@ -9,6 +9,10 @@ const MAP_EDGE_MARGIN: float = 100.0  # Minimum distance from viewport edges
 const PLAYER_START_MIN_DISTANCE: float = 400.0
 const MAX_PLACEMENT_ATTEMPTS: int = 100
 
+# FUT-23 start fairness: brute-force the max-min-dispersion start selection when the combination count
+# is at or below this; larger maps fall back to the greedy pick.
+const MAX_START_COMBINATIONS: int = 1000000
+
 ## Star name components for procedural generation
 const STAR_PREFIXES = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta",
 					   "Nova", "Proxima", "Sirius", "Vega", "Rigel", "Altair"]
@@ -19,20 +23,13 @@ const STAR_SUFFIXES = ["Prime", "Major", "Minor", "I", "II", "III", "IV", "V"]
 static func generate_system_positions(count: int, bounds: Rect2,
 									  player_count: int) -> Dictionary:
 	var positions: Array[Vector2] = []
-	var player_start_indices: Array[int] = []
-
-	# Generate positions with minimum distance constraint
 	for i in range(count):
 		var pos = _find_valid_position(positions, bounds)
 		if pos != Vector2.INF:
 			positions.append(pos)
-
-	# Select player starting positions (spread apart)
-	player_start_indices = _select_player_starts(positions, player_count)
-
 	return {
 		"positions": positions,
-		"player_starts": player_start_indices
+		"player_starts": _select_player_starts(positions, player_count)
 	}
 
 
@@ -62,38 +59,96 @@ static func _find_valid_position(existing: Array[Vector2], bounds: Rect2) -> Vec
 	return Vector2.INF  # Failed to find position
 
 
+## Select player starting positions with GLOBAL max-min dispersion (FUT-23 fairness): choose the set of
+## player_count systems that maximises the MINIMUM pairwise distance — a balanced, symmetric spread where
+## no start sits in a more contested/central spot than another. Replaces the greedy-sequential pick, which
+## biased late-picked slots into the surrounded middle (slots 2/3 won far less than 0/1). Brute-forces all
+## combinations when tractable; falls back to greedy for very large maps.
 static func _select_player_starts(positions: Array[Vector2], player_count: int) -> Array[int]:
 	if positions.size() < player_count:
 		push_error("Not enough systems for players!")
 		return []
+	if player_count <= 1:
+		return [0] if player_count == 1 else []
+	var result: Array[int]
+	if _n_choose_k(positions.size(), player_count) <= MAX_START_COMBINATIONS:
+		result = _best_dispersed_set(positions, player_count)
+	else:
+		result = _greedy_starts(positions, player_count)
+	# Randomise which player gets which of the (balanced) positions, so no slot index is systematically
+	# advantaged by any residual quality difference between the chosen positions. Seeded RNG → reproducible.
+	result.shuffle()
+	return result
 
+
+## C(n, k), short-circuited once it exceeds the brute-force cap (exact value then irrelevant).
+static func _n_choose_k(n: int, k: int) -> int:
+	if k < 0 or k > n:
+		return 0
+	k = min(k, n - k)
+	var result: int = 1
+	for i in range(k):
+		result = result * (n - i) / (i + 1)
+		if result > MAX_START_COMBINATIONS:
+			return result
+	return result
+
+
+## The k position-indices maximising the minimum pairwise distance (max-min dispersion).
+static func _best_dispersed_set(positions: Array[Vector2], k: int) -> Array[int]:
+	var n: int = positions.size()
+	var idx: Array[int] = []
+	for i in range(k):
+		idx.append(i)
+	var best_set: Array[int] = idx.duplicate()
+	var best_min: float = -1.0
+	while true:
+		var md: float = INF
+		var pruned: bool = false
+		for a in range(k):
+			for b in range(a + 1, k):
+				var d: float = positions[idx[a]].distance_to(positions[idx[b]])
+				if d < md:
+					md = d
+					if md <= best_min:
+						pruned = true
+						break
+			if pruned:
+				break
+		if not pruned and md > best_min:
+			best_min = md
+			best_set = idx.duplicate()
+		var i: int = k - 1
+		while i >= 0 and idx[i] == n - k + i:
+			i -= 1
+		if i < 0:
+			break
+		idx[i] += 1
+		for j in range(i + 1, k):
+			idx[j] = idx[j - 1] + 1
+	return best_set
+
+
+## Old greedy max-min pick — fallback for maps too large to brute-force.
+static func _greedy_starts(positions: Array[Vector2], player_count: int) -> Array[int]:
 	var selected: Array[int] = []
 	var available = range(positions.size())
-
-	# Pick first player randomly
 	var first_idx = available.pick_random()
 	selected.append(first_idx)
 	available.erase(first_idx)
-
-	# Pick remaining players maximizing distance from others
 	for _p in range(player_count - 1):
 		var best_idx = -1
 		var best_min_dist = 0.0
-
 		for idx in available:
 			var min_dist = INF
 			for sel_idx in selected:
-				var dist = positions[idx].distance_to(positions[sel_idx])
-				min_dist = min(min_dist, dist)
-
+				min_dist = min(min_dist, positions[idx].distance_to(positions[sel_idx]))
 			if min_dist > best_min_dist:
 				best_min_dist = min_dist
 				best_idx = idx
-
 		if best_idx >= 0:
 			selected.append(best_idx)
 			available.erase(best_idx)
-
 	return selected
 
 
