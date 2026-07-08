@@ -606,3 +606,42 @@ Fallbacks, 242/242 geparst, illegale-Rate 6.7 % (im Band). **Design-Bestätigung
 blieb fighters-lastig, während die echten Stage-2-Upgrades stiegen — der **per-System-Tag**, nicht das
 dekorative Label, ist der wirksame Hebel. Nebenbefund: `bombers` fielen auf 0 (waren mit 1.6 % ohnehin fast
 tot, situatives Werkzeug — nicht dem Tag zuzuschreiben). `expand`-Skew bleibt kosmetisch (kein Change).
+
+## 24. Persona vs. Startposition — Latin-Square kontrolliert (2026-07-08)
+
+**Aufbau.** Eine Karte (seed 42, small, dom60), 4 Rotationen: jede Persona (warlord/merchant/warden/
+opportunist) rotiert genau einmal durch jeden Startslot (zyklisches lateinisches Quadrat). So ist die
+Startposition über die 4 Spiele balanciert. Läuft über die Binary (`exports/wrs_sim`, entkoppelt vom Source).
+
+**Metrik.** Binäre Siege (4 Spiele) sind zu verrauscht. Aussagekräftig: **Ø Systemanteil über die Spielzeit**
+(mean über Runden von `systems[slot]/total`), gemittelt über die 4 Rotationen — trennt Persona- und
+Slot-Effekt sauber, weil jede Persona jeden Slot einmal sieht.
+
+**Ergebnis (Territoriums-Anteil):**
+
+| Persona (über alle Slots) | Ø ganzes Spiel | Ø Spätphase | | Slot (über alle Personas) | Ø ganzes Spiel |
+|---|---|---|---|---|---|
+| **warlord** | 34.0 % | 39.6 % | | slot 0 | 37.7 % |
+| warden | 29.7 % | 31.0 % | | slot 2 | 32.5 % |
+| merchant | 20.0 % | 19.3 % | | slot 1 | 23.3 % |
+| **opportunist** | 16.3 % | 10.1 % | | **slot 3** | **6.5 %** |
+
+- **Persona-Rangfolge klar und monoton: warlord > warden > merchant > opportunist** (~2×-Spreizung,
+  konsistent über whole/late/final). Korrigiert das alte konfundierte „warlord stirbt zuerst" — kontrolliert
+  ist warlord die **stärkste** Persona, opportunist die schwächste.
+- **Startposition-Effekt ebenfalls real und mit *größerer* Spreizung** (slot3 ≈ 6.5 %, ~6×): bestätigt
+  §16 „Start ≥ Persona" quantitativ. slot3 ist auf dieser Karte fast tot.
+- **Beides gilt** — aber die Latin-Square-Kontrolle macht die Persona erstmals sauber messbar (binäre Siege
+  hatten es verdeckt: warlord 2 / merchant 1 / warden 1 / opportunist 0).
+
+**Einschränkungen.** (1) *Eine* Karte — Slot-Effekte sind kartenspezifisch, Persona-Effekte (durch alle Slots
+rotiert) vertrauenswürdiger, aber immer noch eine Kartendynamik. Mehr-Seed-Lauf (dom75) folgt. (2) Der
+Analyzer-Überlebensrang war durch Ties (mehrere Überlebende bei dom-Sieg) ein Artefakt — nur Siege/
+Territorium zählen. (3) `systems`-Anteil ist ein Näherungswert für Produktion (per_turn hat keine
+Produktion/Spieler, nur Systemzahl).
+
+**Kartenfairness-Befund.** slot3 ≈ 6.5 % deutet auf strukturell unfaire Starts: der Generator kompensiert nur
+Start-Jäger (`generate_player_start_fighters`, gedeckelt 2×), nicht die Expansions-*Gelegenheit* — eine
+isolierte Position bekommt mehr Jäger, aber keine erreichbaren Neutralen. `_select_player_starts` maximiert
+nur Abstand, nicht gleiche lokale Gelegenheit. Kandidat für einen Fairness-Fix (Reject-Sampling auf Start-
+Gelegenheits-Varianz), der den Mehr-Seed-Versuch zusätzlich präzisiert.
