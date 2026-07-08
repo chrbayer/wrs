@@ -640,3 +640,25 @@ Sorge: Macht der 100-Runden-Schutz den Anti-Snowball wirkungslos? **Nein** — R
 - **Fenster für andere:** Rebellion verdoppelt die Spieldauer (102→238) — die umkämpfte Phase, in der der Führende unter der Schwelle gehalten wird.
 - **Schutz neutralisiert nichts:** er behebt nur das *endlose* Patt (Timeout 66%→7%), nicht das Einfangen.
 - Nuance: Rebellion verschiebt das Meta von „Ökonomie gewinnt" (aus) zu „Aggression gewinnt" (an) — sie trifft den effizienten Marktführer, der Aggressor nutzt das Chaos. Der economy-centric-Befund (FUT-43) gilt nur OHNE Rebellion.
+
+## 13. Faire Startpositionen ändern das Balance-Bild (2026-07-08, S-03b)
+
+Nach dem Startpositions-Fix (Commit `ec03dd7`: globale Max-Min-Dispersion + Shuffle, Slot-Siegraten-Spreizung
+28pp→5pp) neu gemessen — **medium / dom60 / 200 Spiele, RUSH/FORTRESS/BALANCED/ECONOMY:**
+
+| Taktik | Fair (neu) | Unfaire Karten (alt) |
+|--------|-----------:|---------------------:|
+| Rush | **42.5 %** | — |
+| Economy | 25.5 % | — |
+| Balanced | **24.0 %** | ~9 % |
+| Fortress | **4.0 %** | — |
+| Timeout | **4 %** | ~30–37 % |
+
+Zwei große Verschiebungen:
+- **Faire Karten machen Spiele entscheidbar — Timeout 33 %→4 %.** Die alte Timeout-Welle war großteils Patt
+  durch einen Spieler in toter Startposition. Der Fairness-Fix eliminiert nebenbei das größte Balance-Problem.
+- **„Balanced schwach" war großteils ein Karten-Artefakt** (9 %→24 %, = Durchschnitt) — aufgeblähter
+  Timeout-Nenner + Positions-Rauschen, nicht die Taktik.
+
+**Echte Balance-Ziele auf fairen Karten:** Rush zu stark (42.5 %), Fortress tot (4 %) — nicht mehr Balanced.
+Die frühere „Balanced ~9%"-Baseline gilt nur für unfaire Karten (vgl. Reihenfolge-Bias in S-03a).
