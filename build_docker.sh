@@ -23,7 +23,9 @@
 #     -e WRS_LLM_ENDPOINT=http://192.168.1.50:8001/v1/chat/completions \
 #     wrs-server -- --tls-cert=... --tls-key=...
 # Optionally `-e WRS_LLM_GRAMMAR_ENDPOINT=http://<other>:8002/...` for a separate grammar instance
-# (else it follows WRS_LLM_ENDPOINT). Ensure the LLM machine's port is reachable from the server host.
+# (else it follows WRS_LLM_ENDPOINT). The llama-server on that machine must listen on a reachable
+# interface — start it with `--host 0.0.0.0` (or its LAN IP); the default `--host 127.0.0.1` accepts only
+# local connections and is NOT reachable from the container. Open the port only to the server host.
 set -euo pipefail
 DIR="$(dirname "$0")"
 PUSH=false

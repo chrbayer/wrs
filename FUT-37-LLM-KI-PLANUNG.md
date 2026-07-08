@@ -387,6 +387,12 @@ Warum jede Flagge:
   auf dieser **einen, compute-bound GPU** aber keinen Wall-Clock-Gewinn (§19) — nur langsamere Einzel-
   antworten. Erst auf Multi-GPU/weniger compute-bound sinnvoll; dann `SERVER_SLOTS` an `--parallel`
   angleichen und `--ctx-size` ≥ Slots × ~16k.
+- **`--host 127.0.0.1`** — nur für lokalen Single-Machine-Betrieb (SP). Läuft der llama-server auf einem
+  **separaten Rechner** und greift ein MP-Server/Docker-Container von außen zu, muss er auf einem
+  erreichbaren Interface lauschen: **`--host 0.0.0.0`** (oder die LAN-IP). `127.0.0.1` akzeptiert nur lokale
+  Verbindungen → weder Host noch Container erreichen ihn. Sicherheit: `0.0.0.0` exponiert die Inferenz im
+  ganzen LAN — besser an die konkrete LAN-IP binden + Firewall nur für den Server-Host öffnen. Die
+  Client-Adresse setzt der Server über `WRS_LLM_ENDPOINT` (s. Dockerfile / build_docker.sh).
 - **`--reasoning-budget 0`** — schaltet das Reasoning **server-seitig** ab (der Request-Hint genügt nicht,
   §10.5). Das ist der eigentliche Reasoning-off-Schalter der §14-Empfehlung.
 - **`--ctx-size 65536`** — 64k; beobachtetes Maximum ~9.3k Tokens/Request (Prompts bis ~17k Zeichen ≈
