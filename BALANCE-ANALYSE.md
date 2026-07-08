@@ -662,3 +662,29 @@ Zwei große Verschiebungen:
 
 **Echte Balance-Ziele auf fairen Karten:** Rush zu stark (42.5 %), Fortress tot (4 %) — nicht mehr Balanced.
 Die frühere „Balanced ~9%"-Baseline gilt nur für unfaire Karten (vgl. Reihenfolge-Bias in S-03a).
+
+## 14. Fortress wiederbelebt — „defensive Economy" (FUT-41, 2026-07-08)
+
+Auf fairen Karten (§13) war Fortress **tot: 3.9%** (bei gleichstarken Gegnern). Ursache: es turtelte sich in
+ein Territoriums-Defizit — jedes Interior-System baute erst 2 Batterien, Enemy-Front stapelte 4, und es hortete
+Fighter hinter hohen Angriffs-Schwellen. Batterien addieren ~nichts zur Dominanz → reine Produktions-
+Verschwendung, während Rush/Economy vorbeiexpandierten.
+
+Neu als **defensive Economy** (expandiert + überproduziert, bleibt an der Front fortifiziert):
+- tiefes Interior **upgraded von Anfang an** (Economy), keine verschwendeten Interior-Batterien;
+- Neutral-nahe Frontier-Systeme bauen Fighter zum Expandieren;
+- Enemy-Front-Batterien auf 2 gedeckelt (war 4) — überlebensfähig, kein Sink;
+- aggressiver: Angriffs-Garnison 6-10→4-7, Schwelle 1.8/3.5/2.0→1.5/2.5/1.6, Push-Trigger 1.5×→1.25×.
+
+**Sim-validiert (medium/dom60, 160 Spiele, 16 parallele Worker, gleiche Seeds, inkrementell):**
+
+| Stufe | Rush | Balanced | Economy | Fortress | Timeout |
+|-------|-----:|---------:|--------:|---------:|--------:|
+| baseline | 45.5 | 26.0 | 24.7 | **3.9** | 4% |
+| −Batterien | 41.9 | 21.3 | 25.2 | 11.6 | 3% |
+| def-economy | **31.0** | 22.8 | 29.7 | **16.5** | 1% |
+
+Fortress **3.9%→16.5%** (4×), Feld gesund: Rush entdominiert (45.5→31.0), alle vier Taktiken 16.5-31% (war
+3.9-45.5), Timeout ~0%. Der große Einzelhebel war die **Batterie-Reduktion** (6.5→11.6% allein). Fortress ist
+jetzt viabel *und* eigenständig (fortifizierte Front + Ökonomie), kein Economy-Klon. 16.5% ist der schwächste,
+aber konkurrenzfähig — weiter pushen würde die Identität Richtung Economy verwässern.
