@@ -2092,12 +2092,16 @@ func _update_ui() -> void:
 	if my_fleets.size() > 0:
 		var total_fighters = 0
 		var total_bombers = 0
+		var total_carriers = 0
 		for fleet in my_fleets:
 			total_fighters += fleet.fighter_count
 			total_bombers += fleet.bomber_count
+			total_carriers += fleet.carrier_count
 		var fleet_text = _t("fleet_info_prefix") % [my_fleets.size(), total_fighters]
 		if total_bombers > 0:
 			fleet_text += _t("fleet_info_bombers") % total_bombers
+		if total_carriers > 0:  # FUT-38: carriers in transit
+			fleet_text += _t("fleet_info_carriers") % total_carriers
 		fleet_text += ")"
 		fleet_info_label.text = fleet_text
 	else:

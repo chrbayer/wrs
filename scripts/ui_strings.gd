@@ -407,6 +407,7 @@ const DE: Dictionary = {
 	# Fleet info (bottom bar)
 	"fleet_info_prefix": "Flotten: %d (%d Jäger",
 	"fleet_info_bombers": ", %d Bomber",
+	"fleet_info_carriers": ", %d Träger",
 	# Patrol status inline strings
 	"patrol_mode_continuous": "Dauerpatrouille",
 	"patrol_mode_finishing": "Route beenden",
@@ -888,6 +889,7 @@ const EN: Dictionary = {
 	# Fleet info (bottom bar)
 	"fleet_info_prefix": "Fleets: %d (%d fighters",
 	"fleet_info_bombers": ", %d bombers",
+	"fleet_info_carriers": ", %d carriers",
 	# Patrol status inline strings
 	"patrol_mode_continuous": "continuous",
 	"patrol_mode_finishing": "finishing route",
