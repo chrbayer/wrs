@@ -586,3 +586,23 @@ Expansions-Orders SANKEN (38→18), d.h. „expand" ist teils weiches Default-La
 (kosmetisch, da posture inert). (2) `bombers`/`upgrade` bleiben ~tot — Legende belebte sie nicht. Beides
 niedrigprio; falls Vielfalt echt gesteuert werden soll, wäre Level 2 nötig (posture gewichtet die
 Stage-2-Optionen), größer/riskanter.
+
+## 23. `upgrade` belebt via per-System-Tag (2026-07-08)
+
+**Befund.** Nicht nur das Stage-1-Label — die *tatsächliche* Stage-2-Produktion war zu 91 % `fighters`,
+`upgrade` nur **0.7 %** (20/~2600 mode-Orders über ~500 Züge). Echte Ökonomie-Schwäche (Upgrade ist der
+stärkste Frühzug), am krassesten beim **Merchant**, dessen Identität „upgrade production" ist. Die
+`production_stance`-Legende (§22) reichte nicht — weil `production_stance` dekorativ ist und die echte
+Produktion per-System in Stage 2 entschieden wird.
+
+**Fix (Commit `927fcb5`).** Konkreter per-System-Tag **`upgrade-worth`** in YOUR SYSTEMS auf SICHEREN
+(interior, unbedroht, kein Rebell) Low-Rate-Systemen (≤4, < max 8) + eine Legenden-Zeile, damit das Modell
+den Tag als Engine-Signal behandelt („prefer upgrading over building yet more fighters there"). Tag nur auf
+sicheren Systemen → der „Upgrade macht wehrlos"-Vorbehalt greift dort nicht.
+
+**Ergebnis (Lauf 2026-07-08, 242 Züge).** `upgrade` **0.7 % → 15.6 %** (176 Orders); Tag-Platzierung korrekt
+(nur interior prod≤4, **null** auf prod5+/frontier/threatened); `fighters` noch 77 % (Militär intakt); 0
+Fallbacks, 242/242 geparst, illegale-Rate 6.7 % (im Band). **Design-Bestätigung:** das Stage-1-Stance-Label
+blieb fighters-lastig, während die echten Stage-2-Upgrades stiegen — der **per-System-Tag**, nicht das
+dekorative Label, ist der wirksame Hebel. Nebenbefund: `bombers` fielen auf 0 (waren mit 1.6 % ohnehin fast
+tot, situatives Werkzeug — nicht dem Tag zuzuschreiben). `expand`-Skew bleibt kosmetisch (kein Change).
