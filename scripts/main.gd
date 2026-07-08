@@ -1329,20 +1329,9 @@ func _update_fog_of_war() -> void:
 				# Trail: dim blip at previous turn's position
 				var total := fleet.arrival_turn - fleet.departure_turn
 				if total > 1 and current_turn - 1 > fleet.departure_turn:
-					var trail_src: Vector2
-					var trail_tgt: Vector2
-					if fleet.is_patrol:
-						if fleet.outbound:
-							trail_src = _get_entity_world_pos(fleet.source_system_id)
-							trail_tgt = fleet.waypoint
-						else:
-							trail_src = fleet.waypoint
-							trail_tgt = _get_entity_world_pos(fleet.target_system_id)
-					else:
-						trail_src = _get_entity_world_pos(fleet.source_system_id)
-						if trail_src == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
-							trail_src = fleet.spawn_position
-						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
+					var _leg := _fleet_leg(fleet)
+					var trail_src: Vector2 = _leg["src"]
+					var trail_tgt: Vector2 = _leg["tgt"]
 					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
 					_fleet_blip_memory["dim_" + key] = {
 						"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
@@ -1508,20 +1497,9 @@ func _update_fog_of_war() -> void:
 			# Trail: dim blip at previous turn's position (mirrors FoW-Off path)
 			var total_tt := fleet.arrival_turn - fleet.departure_turn
 			if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
-				var trail_src: Vector2
-				var trail_tgt: Vector2
-				if fleet.is_patrol:
-					if fleet.outbound:
-						trail_src = _get_entity_world_pos(fleet.source_system_id)
-						trail_tgt = fleet.waypoint
-					else:
-						trail_src = fleet.waypoint
-						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
-				else:
-					trail_src = _get_entity_world_pos(fleet.source_system_id)
-					if trail_src == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
-						trail_src = fleet.spawn_position
-					trail_tgt = _get_entity_world_pos(fleet.target_system_id)
+				var _leg := _fleet_leg(fleet)
+				var trail_src: Vector2 = _leg["src"]
+				var trail_tgt: Vector2 = _leg["tgt"]
 				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
 				_fleet_blip_memory["dim_" + _fleet_key(fleet)] = {
 					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
@@ -1542,18 +1520,9 @@ func _update_fog_of_war() -> void:
 		}
 		var total_tt := fleet.arrival_turn - fleet.departure_turn
 		if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
-			var trail_src_a: Vector2
-			var trail_tgt_a: Vector2
-			if fleet.is_patrol:
-				if fleet.outbound:
-					trail_src_a = _get_entity_world_pos(fleet.source_system_id)
-					trail_tgt_a = fleet.waypoint
-				else:
-					trail_src_a = fleet.waypoint
-					trail_tgt_a = _get_entity_world_pos(fleet.target_system_id)
-			else:
-				trail_src_a = _get_entity_world_pos(fleet.source_system_id)
-				trail_tgt_a = _get_entity_world_pos(fleet.target_system_id)
+			var _leg := _fleet_leg(fleet)
+			var trail_src_a: Vector2 = _leg["src"]
+			var trail_tgt_a: Vector2 = _leg["tgt"]
 			var p_prev_a := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
 			_fleet_blip_memory["dim_" + key] = {
 				"pos": trail_src_a.lerp(trail_tgt_a, p_prev_a), "turn": current_turn - 1,
@@ -1749,18 +1718,9 @@ func update_blip_memory_for_player(player_id: int) -> void:
 			# Trail: dim blip at previous turn's position (mirrors SP fix)
 			var total_tt := fleet.arrival_turn - fleet.departure_turn
 			if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
-				var trail_src: Vector2
-				var trail_tgt: Vector2
-				if fleet.is_patrol:
-					if fleet.outbound:
-						trail_src = _get_entity_world_pos(fleet.source_system_id)
-						trail_tgt = fleet.waypoint
-					else:
-						trail_src = fleet.waypoint
-						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
-				else:
-					trail_src = _get_entity_world_pos(fleet.source_system_id)
-					trail_tgt = _get_entity_world_pos(fleet.target_system_id)
+				var _leg := _fleet_leg(fleet)
+				var trail_src: Vector2 = _leg["src"]
+				var trail_tgt: Vector2 = _leg["tgt"]
 				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
 				_mp_blip_memory[player_id]["dim_" + _fleet_key(fleet)] = {
 					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
@@ -1782,20 +1742,9 @@ func update_blip_memory_for_player(player_id: int) -> void:
 		}
 		var total_tt_a := fleet.arrival_turn - fleet.departure_turn
 		if total_tt_a > 1 and current_turn - 1 > fleet.departure_turn:
-			var trail_src_b: Vector2
-			var trail_tgt_b: Vector2
-			if fleet.is_patrol:
-				if fleet.outbound:
-					trail_src_b = _get_entity_world_pos(fleet.source_system_id)
-					trail_tgt_b = fleet.waypoint
-				else:
-					trail_src_b = fleet.waypoint
-					trail_tgt_b = _get_entity_world_pos(fleet.target_system_id)
-			else:
-				trail_src_b = _get_entity_world_pos(fleet.source_system_id)
-				if trail_src_b == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
-					trail_src_b = fleet.spawn_position
-				trail_tgt_b = _get_entity_world_pos(fleet.target_system_id)
+			var _leg := _fleet_leg(fleet)
+			var trail_src_b: Vector2 = _leg["src"]
+			var trail_tgt_b: Vector2 = _leg["tgt"]
 			var p_prev_b := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt_a), 0.0, 1.0)
 			_mp_blip_memory[player_id]["dim_" + key] = {
 				"pos": trail_src_b.lerp(trail_tgt_b, p_prev_b), "turn": current_turn - 1,
@@ -7886,31 +7835,30 @@ func _closest_point_on_segment(p: Vector2, a: Vector2, b: Vector2) -> Vector2:
 
 ## Returns {start, end} world positions for fleet's movement segment this turn.
 ## Returns empty dict if source or target position is unknown.
-func _get_fleet_segment(fleet: Fleet) -> Dictionary:
-	var src_pos: Vector2
-	var tgt_pos: Vector2
+## World-space {src, tgt} of a fleet's current travel leg — the ONE place that resolves patrol legs,
+## intercept free-space targets (target_system_id is -1, which would otherwise resolve to the world
+## origin) and the raider spawn fallback, so every fleet renderer (arrow, radar-blip trails) agrees.
+## Callers keep their own ZERO/validity checks.
+func _fleet_leg(fleet: Fleet) -> Dictionary:
 	if fleet.is_patrol:
 		if fleet.outbound:
-			src_pos = _get_entity_world_pos(fleet.source_system_id)
-			tgt_pos = fleet.waypoint
-		else:
-			src_pos = fleet.waypoint
-			tgt_pos = _get_entity_world_pos(fleet.target_system_id)
-		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
-			return {}
-	elif fleet.is_intercept:
-		src_pos = _get_entity_world_pos(fleet.source_system_id)
-		tgt_pos = fleet.intercept_point
-		if src_pos == Vector2.ZERO:
-			return {}
-	else:
-		src_pos = _get_entity_world_pos(fleet.source_system_id)
-		# Raider fleets have no source system — use spawn_position instead
-		if src_pos == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
-			src_pos = fleet.spawn_position
-		tgt_pos = _get_entity_world_pos(fleet.target_system_id)
-		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
-			return {}
+			return {"src": _get_entity_world_pos(fleet.source_system_id), "tgt": fleet.waypoint}
+		return {"src": fleet.waypoint, "tgt": _get_entity_world_pos(fleet.target_system_id)}
+	if fleet.is_intercept:
+		return {"src": _get_entity_world_pos(fleet.source_system_id), "tgt": fleet.intercept_point}
+	var src_pos := _get_entity_world_pos(fleet.source_system_id)
+	if src_pos == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
+		src_pos = fleet.spawn_position  # raiders have no source system
+	return {"src": src_pos, "tgt": _get_entity_world_pos(fleet.target_system_id)}
+
+
+func _get_fleet_segment(fleet: Fleet) -> Dictionary:
+	var leg := _fleet_leg(fleet)
+	var src_pos: Vector2 = leg["src"]
+	var tgt_pos: Vector2 = leg["tgt"]
+	# Intercept targets a free-space point (tgt), so only src must be valid; others need both endpoints.
+	if src_pos == Vector2.ZERO or (not fleet.is_intercept and tgt_pos == Vector2.ZERO):
+		return {}
 	var total := float(fleet.arrival_turn - fleet.departure_turn)
 	var p_end   := clampf(float(current_turn     - fleet.departure_turn) / total, 0.0, 1.0) if total > 0 else 1.0
 	var p_start := clampf(float(current_turn - 1 - fleet.departure_turn) / total, 0.0, 1.0) if total > 0 else 0.0
