@@ -1320,7 +1320,7 @@ func _update_fog_of_war() -> void:
 				continue  # Arriving this turn: let previous-turn entry age to dim naturally
 			var seg = _get_fleet_segment(fleet)
 			if not seg.is_empty():
-				var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+				var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 				var key := _fleet_key(fleet)
 				_fleet_blip_memory[key] = {
 					"pos": seg["end"], "turn": current_turn,
@@ -1477,7 +1477,7 @@ func _update_fog_of_war() -> void:
 		var seg = _get_fleet_segment(fleet)
 		if seg.is_empty():
 			continue
-		var signature := fleet.fighter_count + fleet.bomber_count * 1.5
+		var signature := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 		var best_blip_pos := Vector2.ZERO
 		var best_hint := ""
 		for src in sources:
@@ -1512,7 +1512,7 @@ func _update_fog_of_war() -> void:
 		var seg = _get_fleet_segment(fleet)
 		if seg.is_empty():
 			continue
-		var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+		var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 		var key := _fleet_key(fleet)
 		_fleet_blip_memory[key] = {
 			"pos": seg["end"], "turn": current_turn,
@@ -1542,7 +1542,7 @@ func _update_fog_of_war() -> void:
 			var seg = _get_fleet_segment(fleet)
 			if seg.is_empty():
 				continue
-			var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+			var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 			var best_blip_pos := Vector2.ZERO
 			var best_hint := ""
 			for src in ally_sources:
@@ -1698,7 +1698,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 		var seg = _get_fleet_segment(fleet)
 		if seg.is_empty():
 			continue
-		var signature := fleet.fighter_count + fleet.bomber_count * 1.5
+		var signature := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 		var best_blip_pos := Vector2.ZERO
 		var best_hint := ""
 		for src in sources:
@@ -1734,7 +1734,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 		var seg = _get_fleet_segment(fleet)
 		if seg.is_empty():
 			continue
-		var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+		var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 		var key := _fleet_key(fleet)
 		_mp_blip_memory[player_id][key] = {
 			"pos": seg["end"], "turn": current_turn,
@@ -1765,7 +1765,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 			var seg = _get_fleet_segment(fleet)
 			if seg.is_empty():
 				continue
-			var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+			var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 			var best_blip_pos := Vector2.ZERO
 			var best_hint := ""
 			for src in ally_sources:
@@ -5576,7 +5576,7 @@ func _process_turn_end() -> void:
 		if src_pos == Vector2.ZERO or tgt_pos == Vector2.ZERO:
 			continue
 		var key := _fleet_key(fleet)
-		var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+		var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 		# Position: last in-transit position — where the opponent last saw this fleet.
 		# For 1-step flights (never visible in transit) use the midpoint.
 		var total := fleet.arrival_turn - fleet.departure_turn
@@ -8243,7 +8243,7 @@ func _apply_network_state(state: Dictionary) -> void:
 				continue
 			var seg = _get_fleet_segment(fleet)
 			if not seg.is_empty():
-				var sig := fleet.fighter_count + fleet.bomber_count * 1.5
+				var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
 				var key := _fleet_key(fleet)
 				_fleet_blip_memory[key] = {
 					"pos": seg["end"], "turn": current_turn,

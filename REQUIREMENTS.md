@@ -204,6 +204,7 @@
 | CR-08 | Carriers are a **human-only** tool by design. The AI does not build or send carriers: the carrier is balanced by intercept (CR-05), but AI intercept is deliberately disabled (`ai_controller.gd`: `intercept_orders = []`, "no evidence of effectiveness"), so AI carriers would be an uncountered deep-strike weapon in AI-vs-AI play. Asymmetry is intentional (a human-exclusive tactical option). Revisiting would require, in order: (1) working AI intercept, (2) modest AI carrier decision logic, (3) simulation validation. See `FUT-38-TRANSPORTER-PLANUNG.md` §KI and the FUT-40 AI tool-use track. | ✅ Done (human-only by design) |
 | CR-09 | `Fleet.carrier_count` / `escort_fighter_count` are serialized as optional keys (additive, backward-compatible; no `SAVE_VERSION` bump). Carrier/escort threaded through the MP `send_fleet` order chain (backend → client → server validate + apply); `build_station_carrier` order added. Station sources/targets are now fully supported server-side (see MP-47), so carriers can be launched from a station over MP. | ✅ Done |
 | CR-11 | **Parked** carriers on a system are destroyed when the system is lost to an enemy — conquest, **rebellion** (rebel win), or a raider seizure — since they are defenceless once the system falls (consistent with CR-06 for carrier fleets). Combat reports surface carrier losses: the standard and rebellion combat reports show `Carriers lost: N` (`cr_carriers_lost`) when carriers are destroyed in the engagement (defender's parked carriers wiped + any attacker's carriers that did not end up holding). Intercept keeps its own `cr_carrier_destroyed` line (CR-05). | ✅ Done |
+| CR-12 | A carrier's large hull adds `CARRIER_SIGNATURE_WEIGHT` to a fleet's **sensor signature** (independent of cargo), so carrier fleets — even empty/returning ones — are scouted from further and show as a larger radar blip, reinforcing the intercept counter (CR-05/CR-08). FoW-consistent: the enemy sees a bigger blip (its `_fleet_size_hint`), not the composition, so a carrier is not explicitly revealed. | ✅ Done |
 
 ---
 
@@ -1209,6 +1210,7 @@
 | CARRIER_BUILD_COST | 20 FÄ | Total material to build a carrier at a station (FUT-38) |
 | CARRIER_BUILD_PER_ROUND | 5 FÄ | Material consumed per carrier build round (FUT-38) |
 | CARRIER_CAPACITY | 30 | Cargo (bombers + carried fighters) liftable per carrier; escort is uncapped (FUT-38) |
+| CARRIER_SIGNATURE_WEIGHT | 15.0 | Sensor-signature added per carrier hull (independent of cargo), so carrier fleets are scouted from further (FUT-38, CR-12) |
 | REBELLION_DOMINANCE_FACTOR | 1.3 | Rebellion triggers when player power > avg power × this factor |
 | REBELLION_DOMINANCE_WEIGHT_SYSTEMS | 4.0 | Weight of system count in power score |
 | REBELLION_DOMINANCE_WEIGHT_COMBAT | 0.1 | Weight of combat power (fighter equivalents) in power score |

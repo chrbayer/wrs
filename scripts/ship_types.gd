@@ -148,6 +148,9 @@ const SENSOR_BASE_STATION:       float = 90.0
 const SENSOR_PER_SHIP_STATION:   float = 2.5
 const SENSOR_BASE_PATROL:        float = 40.0
 const SENSOR_PER_SHIP_PATROL:    float = 1.2
+# FUT-38: a carrier's large hull adds this to a fleet's sensor signature, independent of its cargo, so
+# carrier fleets (even empty/returning ones) are scouted from further — reinforcing the intercept counter.
+const CARRIER_SIGNATURE_WEIGHT:  float = 15.0
 const SENSOR_MAX_RADIUS:         float = 220.0
 const SENSOR_SIZE_RATIO_STAR:    float = 0.50
 const SENSOR_SIZE_RATIO_STATION: float = 0.65
