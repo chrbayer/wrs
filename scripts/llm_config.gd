@@ -5,7 +5,9 @@ extends RefCounted
 
 # Inference endpoint (llama.cpp, OpenAI-compatible). Swap MODEL to test another model.
 const MODEL: String = "qwen-moe"
-const ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"
+# Override with the WRS_LLM_ENDPOINT env var (e.g. an MP server whose llama-server is on another host);
+# defaults to the local instance. static var (not const) so the env var is read at load, not compile time.
+static var ENDPOINT: String = OS.get_environment("WRS_LLM_ENDPOINT") if OS.get_environment("WRS_LLM_ENDPOINT") != "" else "http://127.0.0.1:8001/v1/chat/completions"
 const CONTEXT_TOKENS: int = 262144     # 256k — generous; full rules + rich history fit without trimming
 const TEMPERATURE: float = 0.7         # Stage 1 doctrine: some variety / "personality" (lower = more deterministic)
 const TEMPERATURE_ORDERS: float = 0.3  # Stage 2 selection: low — orders should faithfully execute the doctrine
@@ -36,7 +38,9 @@ const DISABLE_THINKING: bool = true
 #     and point GRAMMAR_ENDPOINT at it (TWO instances).
 # Empty → grammar calls fall back to the primary ENDPOINT (_grammar_ep). If the grammar endpoint is down,
 # calls error and the turn cleanly falls back to the heuristic AI — no silent unconstrained degradation.
-const GRAMMAR_ENDPOINT: String = "http://127.0.0.1:8001/v1/chat/completions"  # same instance as ENDPOINT
+# Override with WRS_LLM_GRAMMAR_ENDPOINT; defaults to ENDPOINT (so setting just WRS_LLM_ENDPOINT points both
+# stages at the remote host — override this only for the separate-grammar-instance deployment).
+static var GRAMMAR_ENDPOINT: String = OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") if OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") != "" else ENDPOINT
 const GRAMMAR_MODEL: String = "qwen-moe"
 
 # Number of KV slots the llama-server was launched with (`--parallel N`). When > 1, each LLM player is

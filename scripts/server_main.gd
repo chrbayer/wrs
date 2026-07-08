@@ -57,6 +57,11 @@ var _list_games_cooldowns: Dictionary = {}
 
 
 func _ready() -> void:
+	# Cap the headless main loop. Without it the SceneTree spins _process (the WebSocket pump) at max FPS,
+	# burning a full CPU core idle. 60 also matches TLS_HANDSHAKE_TIMEOUT_FRAMES's "~5 s at 60 fps"
+	# calibration — uncapped FPS silently made that frame-based timeout fire far too early.
+	Engine.max_fps = 60
+
 	# Parse optional CLI arguments.
 	# get_cmdline_args()      = args before '--' (or all args if no '--' present)
 	# get_cmdline_user_args() = args after  '--' (used by Docker / direct binary calls)
