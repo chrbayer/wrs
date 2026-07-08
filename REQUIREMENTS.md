@@ -26,7 +26,8 @@
 | ~~S-02~~ | ~~Each neutral star system shall start with a random number of defending fighters~~  | ~~Done~~ |
 | S-02a | Neutral systems start with random fighters scaled by production rate (rate×2 to rate×5) | ✅ Done |
 | ~~S-03~~ | ~~Player starting systems shall have a guaranteed minimum distance between them~~ | ~~Done~~ |
-| S-03a | Player starting systems shall be placed to maximize distance between them (greedy selection) | ✅ Done |
+| ~~S-03a~~ | ~~Player starting systems shall be placed to maximize distance between them (greedy selection)~~ | ~~Done~~ |
+| S-03b | Player starting systems are chosen by **global max-min dispersion** — the set of systems maximising the minimum pairwise distance (brute-forced when `C(n, player_count) ≤ MAX_START_COMBINATIONS`, greedy fallback otherwise) — then the player→position assignment is **shuffled** (seeded). This gives fair start positions: with identical tactics, per-slot win rate spread dropped from ~28pp (greedy) to ~5pp (statistical noise). Supersedes the greedy S-03a, whose sequential pick biased late-picked slots into the contested middle. | ✅ Done |
 | S-04 | All star systems except player starting systems shall be neutral at game start   | ✅ Done |
 | ~~S-04a~~ | ~~Starting fighters are distributed from a fixed pool (`FIGHTERS_PER_PLAYER` × player count), inversely proportional to neutral neighbor count (compensation: fewer neighbors → more fighters, clamped to `MIN_START_FIGHTERS`–`MAX_START_FIGHTERS`)~~ | ~~Done~~ |
 | S-04b | Starting fighters are distributed from a fixed pool (`FIGHTERS_PER_PLAYER` × player count), inversely proportional to neighbor production score (sum of neighbor production rates, including second-hop neighbors at half weight; weaker neighbors → more fighters, clamped to `MIN_START_FIGHTERS`–`MAX_START_FIGHTERS`) | ✅ Done |
@@ -1177,6 +1178,7 @@
 | FIGHTERS_PER_PLAYER | 30 | Starting fighter pool per player (total = value × player_count) |
 | MIN_START_FIGHTERS | 20 | Minimum starting fighters per player |
 | MAX_START_FIGHTERS | 40 | Maximum starting fighters per player |
+| MAX_START_COMBINATIONS | 1000000 | Brute-force cap for global max-min-dispersion start selection; larger C(n, player_count) falls back to greedy (S-03b) |
 | SECOND_HOP_WEIGHT | 0.5 | Weight for second-hop neighbors in start fighter distribution |
 | FIGHTER_SPEED | 150 px/turn | Fighter movement speed |
 | BOMBER_SPEED | 100 px/turn | Bomber movement speed (2/3 of fighter) |
