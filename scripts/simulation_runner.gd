@@ -57,8 +57,13 @@ func _ready() -> void:
 	Engine.max_fps = 30
 
 	var tactic_names: Array = []
-	for t in _cfg["tactics"]:
-		tactic_names.append(Player.TACTIC_NAMES.get(t, "?"))
+	var _hdr_personas: Array = _cfg.get("personas", [])
+	for i in range(_cfg["tactics"].size()):
+		var t = _cfg["tactics"][i]
+		var nm: String = Player.TACTIC_NAMES.get(t, "?")
+		if t == Player.AiTactic.LLM and i < _hdr_personas.size() and str(_hdr_personas[i]) != "":
+			nm += ":" + str(_hdr_personas[i])
+		tactic_names.append(nm)
 	print("Simulator: %d games, %d players [%s], map=%s, victory=%s, seed=%d, log-level=%s" % [
 		_cfg["games"], _cfg["tactics"].size(),
 		" | ".join(tactic_names),
@@ -259,7 +264,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			elim_list.append({"turn": et, "pid": pid})
 	elim_list.sort_custom(func(a, b): return a["turn"] < b["turn"])
 	for entry in elim_list:
-		elim_parts.append(Player.TACTIC_NAMES.get(game.players[entry["pid"]].ai_tactic, "?"))
+		elim_parts.append(_slot_label(game, entry["pid"]))
 	var elim_suffix: String = " (elim: %s)" % ", ".join(elim_parts) if not elim_parts.is_empty() else ""
 
 	# Result line: dots  T=73  RUSH wins  (or "timeout")
@@ -267,9 +272,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	if timed_out:
 		winner_label = "TIMEOUT" + elim_suffix
 	elif winner_id >= 0 and winner_id < game.players.size():
-		winner_label = "%s wins%s" % [
-			Player.TACTIC_NAMES.get(game.players[winner_id].ai_tactic, "?"), elim_suffix
-		]
+		winner_label = "%s wins%s" % [_slot_label(game, winner_id), elim_suffix]
 	else:
 		winner_label = "draw" + elim_suffix
 	print("  T=%d  %s" % [game.current_turn - 1, winner_label])
@@ -291,6 +294,16 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	remove_child(game)
 	game.free()
 	return result
+
+
+## FUT-37: slot label for result lines — tactic name, plus the persona for LLM slots ("LLM:warlord").
+func _slot_label(game: Node, pid: int) -> String:
+	var label: String = Player.TACTIC_NAMES.get(game.players[pid].ai_tactic, "?")
+	if game.players[pid].ai_tactic == Player.AiTactic.LLM:
+		var persona: String = str(game.players[pid].llm_persona)
+		if not persona.is_empty():
+			label += ":" + persona
+	return label
 
 
 # ── Summary ───────────────────────────────────────────────────────────────────
