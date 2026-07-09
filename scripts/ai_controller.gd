@@ -2926,7 +2926,14 @@ static func _find_station_build_position(state: Dictionary) -> Vector2:
 	var def_pos: Vector2 = _find_defensive_station_position(state)
 	if def_pos != Vector2.ZERO:
 		return def_pos
+	return _find_forward_station_position(state)
 
+
+## Forward (offensive-staging) station position: a spot toward the nearest enemy from the frontier,
+## so fighters can stage closer and strike distant/otherwise-unreachable stars with less morale loss.
+## Split out of _find_station_build_position (behaviour unchanged) so the LLM tool_options can offer the
+## FORWARD and DEFENSIVE candidates as two distinct, role-tagged choices (FUT-37 §27 / #134).
+static func _find_forward_station_position(state: Dictionary) -> Vector2:
 	var all_systems = state["all_systems"]
 	var all_stations = state["all_stations"]
 

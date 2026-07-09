@@ -137,7 +137,8 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 
 	# ── Stage 1: direction. World + options are the cacheable per-turn prefix shared with Stage 2.
 	var stage1_user: String = (LlmPromptBuilder.world_state(state) + "\n\n"
-		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.diplomacy_options(state)
+		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.tool_options(state)
+		+ LlmPromptBuilder.diplomacy_options(state)
 		+ LlmPromptBuilder.chat_digest(p_chat, player_id) + LlmPromptBuilder.stage1_instruction())
 	var messages := [
 		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key)},
@@ -332,7 +333,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 	var data = _json_parse_quiet(json_str)
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
-	var acc := {"attacks": 0, "expansions": 0, "reinforce": 0, "production": 0}
+	var acc := {"attacks": 0, "expansions": 0, "reinforce": 0, "production": 0, "stations": 0}
 
 	# Index owned systems by id; collect legal ATTACKABLE targets (known, not self, not ally).
 	var owned_by_id: Dictionary = {}
@@ -412,12 +413,40 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 			production_changes.append({"system_id": sid, "mode": mode})
 			acc["production"] += 1
 
+	# Stations (FUT-37 §27 / #134 P1): {"build": <idx into the offered STATION OPTIONS>} or
+	# {"battery": <own operative station id>}. build index -> the position stashed by tool_options.
+	var station_actions: Array = []
+	var station_positions: Array = state.get("_station_build_positions", [])
+	# Own operative station ids (for battery validation; apply re-checks room/building).
+	var own_station_ids: Dictionary = {}
+	for st in state.get("own_stations", []):
+		if st.get("operative", false):
+			own_station_ids[int(st.get("id", -1))] = true
+	var built_station := false  # at most one BUILD per turn (material-expensive; mirrors heuristic cadence)
+	var station_batteries_seen: Dictionary = {}
+	for sa in data.get("stations", []):
+		if typeof(sa) != TYPE_DICTIONARY:
+			continue
+		if sa.has("build") and not built_station:
+			var bidx: int = int(sa.get("build", -1))
+			if bidx >= 0 and bidx < station_positions.size():
+				station_actions.append({"type": "build_station", "position": station_positions[bidx]})
+				built_station = true
+				acc["stations"] += 1
+		elif sa.has("battery"):
+			var bsid: int = int(sa.get("battery", -1))
+			if own_station_ids.has(bsid) and not station_batteries_seen.has(bsid):
+				station_actions.append({"type": "build_battery", "station_id": bsid})
+				station_batteries_seen[bsid] = true
+				acc["stations"] += 1
+
 	# Proposed (raw arrays) vs accepted — the gap is the model's illegal/redundant-order rate.
 	var prop := {
 		"attacks": (data.get("attacks", []) as Array).size(),
 		"expansions": (data.get("expansions", []) as Array).size(),
 		"reinforce": (data.get("reinforce", []) as Array).size(),
 		"production": (data.get("production", []) as Array).size(),
+		"stations": (data.get("stations", []) as Array).size(),
 	}
 	stats["proposed"] = prop
 	stats["accepted"] = acc
@@ -426,6 +455,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 		"expansions": prop["expansions"] - acc["expansions"],
 		"reinforce": prop["reinforce"] - acc["reinforce"],
 		"production": prop["production"] - acc["production"],
+		"stations": prop["stations"] - acc["stations"],
 	}
 
 	# Persist for next-turn FoW delta + carry persona; doctrine persistence comes with stage 1.
@@ -436,7 +466,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 	return {
 		"production_changes": production_changes,
 		"fleet_orders": fleet_orders,
-		"station_actions": [],
+		"station_actions": station_actions,
 		"patrol_orders": [],
 		"intercept_orders": [],
 		"ai_state": ai_state,

@@ -75,13 +75,16 @@ posture:
 - attack: commit against ONE rival you can actually beat (usually the strongest, or the one pressing you). Needs a decisive wave, not nibbling.
 - consolidate: when you are already DOMINANT (rebellion looms — each extra SYSTEM raises dominance the most) or overextended — stop taking systems, UPGRADE production and reinforce; attack only sure things.
 - defend: when THREATENED or behind — hold garrisons, build BATTERIES on the frontier, and counter-punch only an enemy who has overextended.
-production_stance: fighters = default offense/garrison; bombers = to crack batteries or raid production; upgrade = on SAFE low-rate systems (they repay fastest); batteries = on threatened or revolt-prone systems.
+production_stance: fighters = default offense/garrison; bombers = build them BEFORE assaulting a fortified target (batteries) or to sabotage production — a fighters-only wave stalls on batteries; upgrade = on SAFE low-rate systems (they repay fastest); batteries = on threatened or revolt-prone systems.
 
 == HOW TO READ THE OPTIONS ==
 - Reinforce moves fighters between two of YOUR systems (from != to; one fleet per system/turn): sources are safe interior systems with spare fighters, destinations are your frontier/threatened systems.
 - An option's F value is the fighters that system actually DEPLOYS on an attack — already net of the garrison it keeps.
 - A system tagged 'upgrade-worth' in YOUR SYSTEMS is a safe, low-rate star where an UPGRADE order repays fast — prefer upgrading it over building yet more fighters there.
 - Gang up: multiple 'attacks' on the SAME target combine ONLY if they arrive the same turn (tN = arrival turn); fleets arriving later hit as separate, weaker waves.
+- CHOOSE YOUR MEANS on an attack (the "bombers"/"raid" flags), don't just send fighters:
+  • bombers=true when the target has BATTERIES or high production — bombers ignore travel-morale, take only HALF battery damage, DESTROY batteries and sabotage production (a fighters-only wave stalls on a battery wall; a few bombers clear it). Bring bombers to crack a fortress, then fighters take it.
+  • raid=true = hit-and-run: fight ONE round, survivors return home, NEVER occupies. Use it against a system you can't hold — snipe its batteries / sabotage its production to SOFTEN it before your real wave, or to bleed a stronger neighbour without overextending. Never raid a neutral you actually want (raid can't capture).
 
 == DIPLOMACY (Stage 1, optional) — the "diplomacy" list acts ONLY on the DIPLOMACY OPTIONS in the next message ==
 - MOST turns leave it EMPTY []. Only act when it clearly serves your doctrine and persona. Use ONLY ids that appear in the options.
@@ -125,7 +128,7 @@ static func rules_digest() -> String:
 	lines.append("BATTERIES & SHIELDS (defense):")
 	lines.append("- Batteries fire BEFORE ship combat (%d dmg/round, half vs bombers); they saturate against repeated waves the same turn. Bombers can destroy them." % int(s.BATTERY_DAMAGE_PER_ROUND))
 	lines.append("- Shield lines link two of YOUR systems that each have >=%d batteries: they wear down and can blockade enemy fleets crossing between them; closed rings boost production. ENEMY shield lines slow/attrite YOUR attacks across them — avoid crossing them." % s.SHIELD_MIN_BATTERIES)
-	lines.append("STATIONS: built outposts that extend vision/territory and can mount batteries and shield links; destroyed if their host area is taken. (You cannot build shields or stations yet — but account for enemy ones.)")
+	lines.append("STATIONS (free-space outposts you CAN build when listed in STATION OPTIONS — costs material, max %d/player, destroyed if captured, invisible to enemies until ships/weapons reveal it): a station garrisons fighters, mounts batteries, SCANS for approaching enemies and links shields. A FORWARD station is an offensive staging base — launch fighters from it to hit distant or otherwise-unreachable stars with less morale loss. A DEFENSIVE station bridges a gap between far-apart systems so both can cover each other. Fit the choice to your posture (attack->forward, defend/consolidate->defensive)." % s.MAX_STATIONS_PER_PLAYER)
 	lines.append("RAIDERS: an external pirate faction starts attacking around turn %d, seizing random systems and holding them ~%d turns before leaving. They threaten everyone; keep border garrisons/batteries." % [s.RAIDER_FIRST_ATTACK_TURN, s.RAIDER_HOLD_TURNS])
 	lines.append("CONTESTED SYSTEMS: %d fixed high-value stars. Holding one at each rotation (every %d turns) grants a big bounty (extra fighters/bombers/a battery/temporary double production); taking one from an enemy also gives an immediate smaller bounty. The bounty is paid to whoever holds it at the rotation turn." % [s.CONTESTED_SYSTEM_COUNT, s.CONTESTED_ROTATION_INTERVAL])
 	lines.append("RAID mode: a raiding fleet fights one round then RETURNS home — it damages production/batteries and bleeds the garrison but never occupies.")
@@ -147,9 +150,10 @@ Stage 2 (orders): {
   "attacks":    [{"from": <your_sys>, "to": <enemy/neutral_sys>, "bombers": <bool, send bombers too>, "raid": <bool, hit-and-run: damage then return, never occupies>}],
   "expansions": [{"from": <your_sys>, "to": <neutral_sys>}],
   "reinforce":  [{"from": <your interior sys>, "to": <a DIFFERENT own frontier sys>}],
-  "production": [{"system": <your_sys>, "mode": "fighters"|"bombers"|"upgrade"|"battery"}]
+  "production": [{"system": <your_sys>, "mode": "fighters"|"bombers"|"upgrade"|"battery"}],
+  "stations":   [{"build": <index from STATION OPTIONS>} , {"battery": <station id from STATION OPTIONS>}]
 }
-Use only ids from the provided options; never target an ALLY. "bombers"/"raid" default false. Omit empty arrays."""
+Use only ids from the provided options; never target an ALLY. "bombers"/"raid" default false. "stations" only when STATION OPTIONS are listed, else []. Omit empty arrays."""
 
 
 ## ── Two-stage turn flow (FUT-37 §10.1) ─────────────────────────────────────────
@@ -293,7 +297,7 @@ ws      ::= [ \\t\\n]*"""
 ## GBNF grammar that forces a well-formed Stage 2 orders object (all four keys, arrays may be empty).
 ## Matches output_schema()/_map_orders exactly. Pure JSON only → no <think> / commentary to strip.
 static func stage2_grammar() -> String:
-	return """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws moves ws "," ws "\\"reinforce\\"" ws ":" ws moves ws "," ws "\\"production\\"" ws ":" ws prods ws "}" ws
+	return """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws moves ws "," ws "\\"reinforce\\"" ws ":" ws moves ws "," ws "\\"production\\"" ws ":" ws prods ws "," ws "\\"stations\\"" ws ":" ws stations ws "}" ws
 attacks ::= "[" ws ( attack ( ws "," ws attack )* ws )? "]"
 attack  ::= "{" ws "\\"from\\"" ws ":" ws int ws "," ws "\\"to\\"" ws ":" ws int ws "," ws "\\"bombers\\"" ws ":" ws bool ws "," ws "\\"raid\\"" ws ":" ws bool ws "}"
 moves   ::= "[" ws ( move ( ws "," ws move )* ws )? "]"
@@ -301,6 +305,8 @@ move    ::= "{" ws "\\"from\\"" ws ":" ws int ws "," ws "\\"to\\"" ws ":" ws int
 prods   ::= "[" ws ( prod ( ws "," ws prod )* ws )? "]"
 prod    ::= "{" ws "\\"system\\"" ws ":" ws int ws "," ws "\\"mode\\"" ws ":" ws mode ws "}"
 mode    ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"battery\\""
+stations   ::= "[" ws ( stationact ( ws "," ws stationact )* ws )? "]"
+stationact ::= "{" ws ( "\\"build\\"" ws ":" ws int | "\\"battery\\"" ws ":" ws int ) ws "}"
 bool    ::= "true" | "false"
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
 ws      ::= [ \\t\\n]*"""
@@ -553,6 +559,48 @@ static func action_options(state: Dictionary) -> String:
 		for c in combine:
 			lines.append("  " + c)
 	return "\n".join(lines)
+
+
+## FUT-37 §27 / #134 — engine-computed legal TOOL options the model may pick in Stage 2 (P1: stations).
+## Station BUILD offers up to two role-tagged, already-validated free-space positions (DEFENSIVE gap-bridge
+## vs FORWARD staging), reusing the heuristic geometry; station BATTERY hardens an existing one.
+## Stashes the chosen positions (index-aligned) in `state` so `_map_orders` can map option index -> position
+## (the SAME state dict is threaded to both the prompt build and the parse).
+static func tool_options(state: Dictionary) -> String:
+	var lines: Array[String] = []
+	var own_stations: Array = state.get("own_stations", [])
+	var owned: Array = state.get("owned_systems", [])
+
+	# Station BUILD (dual-role) — only under the per-player cap and past the 3-system opening (no spam).
+	var build_positions: Array = []
+	if own_stations.size() < ShipTypes.MAX_STATIONS_PER_PLAYER and owned.size() >= 3:
+		var def_pos: Vector2 = AiController._find_defensive_station_position(state)
+		var fwd_pos: Vector2 = AiController._find_forward_station_position(state)
+		if def_pos != Vector2.ZERO:
+			build_positions.append({"pos": def_pos, "role": "DEFENSIVE",
+				"why": "bridges a gap between far-apart systems — adds batteries, scan and shield support"})
+		if fwd_pos != Vector2.ZERO and (def_pos == Vector2.ZERO or fwd_pos.distance_to(def_pos) > 1.0):
+			build_positions.append({"pos": fwd_pos, "role": "FORWARD",
+				"why": "staging base toward the enemy — launch fighters from here to hit distant stars with less morale loss"})
+
+	# Index-aligned positions for the parser (build N -> build_positions[N]).
+	state["_station_build_positions"] = build_positions.map(func(o): return o["pos"])
+
+	for i in range(build_positions.size()):
+		var o = build_positions[i]
+		var p: Vector2 = o["pos"]
+		lines.append("- build %d [%s] @(%d,%d): %s" % [i, o["role"], int(p.x), int(p.y), o["why"]])
+
+	# Station BATTERY — harden an existing operative station that has room and isn't already building one.
+	for st in own_stations:
+		if st.get("operative", false) and not st.get("building_battery", false) \
+				and int(st.get("battery_count", 0)) < ShipTypes.STATION_MAX_BATTERIES:
+			lines.append("- battery on ST%d (has %d/%d)" % [
+				int(st.get("id", -1)), int(st.get("battery_count", 0)), ShipTypes.STATION_MAX_BATTERIES])
+
+	if lines.is_empty():
+		return ""
+	return "\n\n== STATION OPTIONS (\"stations\": build a free-space base by index, or add a battery to one; usually []) ==\n" + "\n".join(lines)
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────

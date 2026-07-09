@@ -765,3 +765,56 @@ Prefetch wie in SP, LLM-Inferenz bei Rundenbeginn starten statt bei Auflösung.)
 
 **Damit greifen Diplomatie + Schiffshandel + Chat des LLM jetzt auch im echten MP.** Weiter ungetestet mit
 laufendem Server (Perm-Lauf belegt den Slot) — Validierung offen.
+
+
+## 27. LLM-Werkzeugnutzung — vollständige Betrachtung + Phasenplan (2026-07-09)
+
+Ziel (ToDo #134/#135): dem LLM **alle** Spielmittel anbieten, nicht nur Angriff/Expansion/Produktion.
+Prinzip unverändert (§10): **Engine berechnet legale Optionen, LLM wählt** — die Geometrie (Reichweite,
+freie Positionen, Schild-Paare) rechnet die Engine vor, das Modell pickt per id. Drei Hooks pro Werkzeug:
+(1) `tool_options(state)` als Options-Sektion im Stage-1-Prompt, (2) `output_schema` **+ `stage2_grammar`
+(GBNF)** erweitern (die Grammatik erzwingt die Ausgabe hart — fehlt der Key dort, kann das Modell ihn NICHT
+emittieren), (3) Parser in `llm_ai_controller` → mappt auf den bestehenden Decisions-Dict. Die **Apply-Seite
+existiert bereits vollständig** (`game_session.apply_decisions`: `station_actions`, `production_changes`
+mit `shield_partner`/`shield_partner_station`; MP inklusive).
+
+### Vollständige Bestandsaufnahme (jede Spieler-Aktion)
+
+| Werkzeug | Order-Typ | LLM heute | Nötig | Balance-Risiko |
+|----------|-----------|-----------|-------|----------------|
+| Angriff (Fighter) | send_fleet | ✅ `attacks` | — | — |
+| Expansion (Neutrale) | send_fleet | ✅ `expansions` | — | — |
+| Reinforce (eigen→eigen) | send_fleet | ✅ `reinforce` | — | — |
+| Produktion Fighter/Upgrade/Batterie | set_production | ✅ `production.mode` | — | — |
+| **Bomber (Produktion + Angriff)** | set_production / send_fleet | ⚠️ da, aber **schwach geführt** | Prompt: konkreter Trigger (≈4 Bomber/Batterie, gegen Produktion, gegen dominante Rivalen) — #135 | niedrig (nur Nudge) |
+| **Raid** | send_fleet (`raid`) | ⚠️ im Schema/Grammar, kaum erklärt | Prompt: wann raiden (Batterie-Snipe, Produktions-Sabotage, ohne Halten) | niedrig |
+| **Station bauen** | build_station | ❌ | Options (freie Position, Heuristik-Geometrie FUT-40 A/A2) + Grammar + Parse | niedrig (Apply validiert, Materialkosten) |
+| **Stations-Batterie** | build_station_battery | ❌ | Options (eigene Station < max Bat) + Grammar + Parse | niedrig |
+| **Schild aktivieren** | activate_shield | ❌ | Options (eigene Entity-Paare, beide ≥2 Bat, in Reichweite, keine Linie) + Grammar + Parse | **hoch** — FUT-40 B: Schilde sind *komparativ*, flächig → mehr Timeouts. Sim beobachten. |
+| **Carrier bauen** | build_station_carrier | ❌ | Options (eigene Station) + Grammar + Parse | **hoch** — Carrier ist human-only (CR-08): ohne KI-Intercept unkonterbarer Tiefschlag. |
+| **Carrier-Ops** (park/load/dispatch/reload/repark) | park_/reload_/carrier_dispatch/repark | ❌ | 4–5 Order-Typen, freie Wegpunkte, Ladelogik — **geometrie- und zustandslastig** | **hoch** — s.o., plus hohe Komplexität |
+| **Patrouille** | patrol | ❌ | Options (Wegpunkt/Route) + Grammar + Parse | mittel — für KI bewusst aus („no evidence of effectiveness") |
+| **Intercept** | intercept | ❌ | Options (feindl. Flugbahn schneiden) + Grammar + Parse | **hoch** — human-only (Memory), Gegenstück zu Carrier |
+| **Daueraufträge** | set_standing_orders | ❌ | eigener Config-Typ (kein per-Zug-Order) | niedrig, aber fraglicher Mehrwert (LLM entscheidet jede Runde neu) |
+| Diplomatie (verhandeln/annehmen/kündigen + Schiffe) | — | ✅ (§25) | — | — |
+| Chat | — | ✅ (§26) | — | — |
+| Gift-Fleet an Verbündete | send_fleet | ⚠️ via Diplomatie-Logik | ggf. explizite Option | niedrig |
+
+### Phasenplan (nach Risiko/Aufwand, jede Phase einzeln sim-validiert)
+
+- **P0 — Prompt-only, kein Grammar-Eingriff (sofort, risikoarm):** Bomber-Trigger (#135) + Raid-Führung
+  in `rules_digest`/`answer_protocol`. Bomber/Raid sind bereits im Schema+GBNF — nur bessere Anleitung.
+- **P1 — Stationen + Stations-Batterien:** Grammar-Root um `"stations"` erweitern
+  (`{"build":<option-idx>}` | `{"battery":<station_id>}`), `tool_options` bietet 1–3 Kandidatenpositionen
+  (Heuristik-`_find_station_build_position`) + eigene Stationen mit Batterie-Platz. Apply fertig.
+- **P2 — Schild-Aktivierung:** Grammar-Root um `"shields"` (`{"a":<eid>,"b":<eid>}`), `tool_options`
+  listet legale Entity-Paare. **Balance-Risiko hoch** — Sim muss zeigen, dass das LLM Schilde *situativ*
+  statt flächig setzt (sonst wie FUT-40 B verworfen). Ggf. hinter Persona-Führung (nur defensive Personas).
+- **P3 — Carrier (bauen + Ops) und Intercept:** nur GEMEINSAM sinnvoll (RPS Carrier→Intercept→Escort).
+  Bricht die human-only-Konvention (CR-08, Memory). Höchster Aufwand + Balance-Risiko. **Zurückgestellt**,
+  bis P1/P2 validiert sind und ein bewusster Design-Entscheid für KI-Carrier/Intercept vorliegt.
+- **P4 — Patrouille / Daueraufträge:** niedriger Mehrwert für einen Spieler, der jede Runde neu entscheidet.
+  Optional, niedrigprio.
+
+**Validierung:** jede Phase ist LLM-verhaltensändernd → braucht einen LLM-Sim (GPU). Solange ein
+Hintergrundlauf den Slot belegt, seriell dahinter einreihen (s. §17). Kein Commit einer Phase ohne Sim.
