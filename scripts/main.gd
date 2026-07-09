@@ -5061,11 +5061,13 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 			system.apply_production_damage(rr["production_damage"])
 		system.update_visuals()
 		# Spawn return fleet for survivors (normal fleet: raided system → original source).
+		# Source may be a system OR a station (entity ID ≥ STATION_ID_OFFSET); resolve its position via
+		# _get_entity_world_pos so raids launched from a station also return home (ZERO = source gone).
 		var surv_f: int = rr["survivor_fighters"]
 		var surv_b: int = rr["survivor_bombers"]
-		if surv_f + surv_b > 0 and rf.source_system_id >= 0 and rf.source_system_id < systems.size():
-			var src_sys = systems[rf.source_system_id]
-			var dist: float = system.position.distance_to(src_sys.position)
+		var src_pos: Vector2 = _get_entity_world_pos(rf.source_system_id) if rf.source_system_id >= 0 else Vector2.ZERO
+		if surv_f + surv_b > 0 and src_pos != Vector2.ZERO:
+			var dist: float = system.position.distance_to(src_pos)
 			# FUT-38: a carrier accompanying a raid returns home with the surviving force.
 			fleets_in_transit.append(Fleet.new(rf.owner_id, surv_f, system.system_id,
 				rf.source_system_id, current_turn, dist, surv_b, rf.carrier_count))
