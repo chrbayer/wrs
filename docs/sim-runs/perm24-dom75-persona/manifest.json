@@ -1,0 +1,290 @@
+[
+  {
+    "perm": 0,
+    "slot_persona": [
+      "warlord",
+      "merchant",
+      "warden",
+      "opportunist"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm00",
+    "eval_start": 1392,
+    "eval_end": 1537
+  },
+  {
+    "perm": 1,
+    "slot_persona": [
+      "warlord",
+      "merchant",
+      "opportunist",
+      "warden"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm01",
+    "eval_start": 1537,
+    "eval_end": 1719
+  },
+  {
+    "perm": 2,
+    "slot_persona": [
+      "warlord",
+      "warden",
+      "merchant",
+      "opportunist"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm02",
+    "eval_start": 1719,
+    "eval_end": 1890
+  },
+  {
+    "perm": 3,
+    "slot_persona": [
+      "warlord",
+      "warden",
+      "opportunist",
+      "merchant"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm03",
+    "eval_start": 1890,
+    "eval_end": 2165
+  },
+  {
+    "perm": 4,
+    "slot_persona": [
+      "warlord",
+      "opportunist",
+      "merchant",
+      "warden"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm04",
+    "eval_start": 2165,
+    "eval_end": 2395
+  },
+  {
+    "perm": 5,
+    "slot_persona": [
+      "warlord",
+      "opportunist",
+      "warden",
+      "merchant"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm05",
+    "eval_start": 2395,
+    "eval_end": 2656
+  },
+  {
+    "perm": 6,
+    "slot_persona": [
+      "merchant",
+      "warlord",
+      "warden",
+      "opportunist"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm06",
+    "eval_start": 2656,
+    "eval_end": 3032
+  },
+  {
+    "perm": 7,
+    "slot_persona": [
+      "merchant",
+      "warlord",
+      "opportunist",
+      "warden"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm07",
+    "eval_start": 3032,
+    "eval_end": 3281
+  },
+  {
+    "perm": 8,
+    "slot_persona": [
+      "merchant",
+      "warden",
+      "warlord",
+      "opportunist"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm08",
+    "eval_start": 3281,
+    "eval_end": 3564
+  },
+  {
+    "perm": 9,
+    "slot_persona": [
+      "merchant",
+      "warden",
+      "opportunist",
+      "warlord"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm09",
+    "eval_start": 3564,
+    "eval_end": 3871
+  },
+  {
+    "perm": 10,
+    "slot_persona": [
+      "merchant",
+      "opportunist",
+      "warlord",
+      "warden"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm10",
+    "eval_start": 3871,
+    "eval_end": 4109
+  },
+  {
+    "perm": 11,
+    "slot_persona": [
+      "merchant",
+      "opportunist",
+      "warden",
+      "warlord"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm11",
+    "eval_start": 4109,
+    "eval_end": 4362
+  },
+  {
+    "perm": 12,
+    "slot_persona": [
+      "warden",
+      "warlord",
+      "merchant",
+      "opportunist"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm12",
+    "eval_start": 4362,
+    "eval_end": 4542
+  },
+  {
+    "perm": 13,
+    "slot_persona": [
+      "warden",
+      "warlord",
+      "opportunist",
+      "merchant"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm13",
+    "eval_start": 4542,
+    "eval_end": 4847
+  },
+  {
+    "perm": 14,
+    "slot_persona": [
+      "warden",
+      "merchant",
+      "warlord",
+      "opportunist"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm14",
+    "eval_start": 4847,
+    "eval_end": 5029
+  },
+  {
+    "perm": 15,
+    "slot_persona": [
+      "warden",
+      "merchant",
+      "opportunist",
+      "warlord"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm15",
+    "eval_start": 5029,
+    "eval_end": 5410
+  },
+  {
+    "perm": 16,
+    "slot_persona": [
+      "warden",
+      "opportunist",
+      "warlord",
+      "merchant"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm16",
+    "eval_start": 5410,
+    "eval_end": 5691
+  },
+  {
+    "perm": 17,
+    "slot_persona": [
+      "warden",
+      "opportunist",
+      "merchant",
+      "warlord"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm17",
+    "eval_start": 5691,
+    "eval_end": 5942
+  },
+  {
+    "perm": 18,
+    "slot_persona": [
+      "opportunist",
+      "warlord",
+      "merchant",
+      "warden"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm18",
+    "eval_start": 5942,
+    "eval_end": 6294
+  },
+  {
+    "perm": 19,
+    "slot_persona": [
+      "opportunist",
+      "warlord",
+      "warden",
+      "merchant"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm19",
+    "eval_start": 6294,
+    "eval_end": 6583
+  },
+  {
+    "perm": 20,
+    "slot_persona": [
+      "opportunist",
+      "merchant",
+      "warlord",
+      "warden"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm20",
+    "eval_start": 6583,
+    "eval_end": 6932
+  },
+  {
+    "perm": 21,
+    "slot_persona": [
+      "opportunist",
+      "merchant",
+      "warden",
+      "warlord"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm21",
+    "eval_start": 6932,
+    "eval_end": 7222
+  },
+  {
+    "perm": 22,
+    "slot_persona": [
+      "opportunist",
+      "warden",
+      "warlord",
+      "merchant"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm22",
+    "eval_start": 7222,
+    "eval_end": 7443
+  },
+  {
+    "perm": 23,
+    "slot_persona": [
+      "opportunist",
+      "warden",
+      "merchant",
+      "warlord"
+    ],
+    "out": "/tmp/claude-1000/-home-chrbayer-wrs/b0ab4339-ff15-4f71-b1be-468585d94a3c/scratchpad/perm24/perm23",
+    "eval_start": 7443,
+    "eval_end": 7820
+  }
+]
