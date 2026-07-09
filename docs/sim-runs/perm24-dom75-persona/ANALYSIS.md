@@ -45,7 +45,13 @@ python3 ../../../tools/analyze_persona_perm.py .
 ```
 
 `manifest.json` holds the slot→persona mapping per permutation; `games.tar.gz` holds the 24 per-game
-records (`per_turn` snapshots, `elimination_turns`, `winner`, `turns`). Raw data is ~6.8 MB uncompressed.
+records (`per_turn` snapshots, `elimination_turns`, `winner`, `turns`, and **`seed`=42 / `map_size`** per
+game). Raw data is ~6.8 MB uncompressed. Full provenance (seed, victory, cap, personas, binary, LLM,
+per-perm CLI) is in **`run_config.json`**.
+
+**Reproducibility caveat:** seed 42 fixes the map + engine RNG, so the *setup* reproduces — but the *games*
+do NOT, because LLM decisions are sampled at temperature (Stage-1 0.7 / Stage-2 0.3). Re-running seed 42
+yields different trajectories. The archived `games.jsonl` is the reproducible artefact for the analysis.
 
 **Next:** a diplomacy-enabled run (post FUT-37 §25/26) may shift this — warlord could demand tribute,
 merchant could ally — so re-running with the current binary is the natural follow-up.

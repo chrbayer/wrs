@@ -1,0 +1,21 @@
+{
+  "run": "perm24-dom75-persona",
+  "date": "2026-07-08/09",
+  "seed": 42,
+  "note_seed": "All 24 permutations use seed 42 (also recorded per-game in games.jsonl as 'seed'). Same map for every permutation; only the persona->slot assignment varies (see manifest.json slot_persona).",
+  "map": "small",
+  "players": 4,
+  "personas": ["warlord", "merchant", "warden", "opportunist"],
+  "permutations": 24,
+  "note_permutations": "All 4! orderings of the personas over the 4 start slots -> each persona 6x per slot.",
+  "victory": "dom75",
+  "max_turns": 120,
+  "rebels": true,
+  "raiders": true,
+  "contested": false,
+  "tactic": "LLM per slot (LLM:<persona>)",
+  "binary": "exports/wrs_sim_perm, built ~2026-07-08, BEFORE the FUT-37 diplomacy work (§25/26) -> no LLM diplomacy/chat/ship-trade; on the FAIR map generator (post _select_player_starts rewrite ec03dd7).",
+  "llm": "reasoning-free llama-server (qwen-moe), Stage1 temp 0.7 / Stage2 temp 0.3 + GBNF grammar, single KV slot.",
+  "reproducibility": "The MAP + engine RNG are fixed by seed=42, so the setup (map geometry + persona/slot assignment) is reproducible. The GAMES are NOT bit-reproducible: LLM decisions are sampled at temperature, so re-running yields different trajectories even with the same seed. The archived games.jsonl is the reproducible artefact for the analysis (deterministic via tools/analyze_persona_perm.py).",
+  "cli_equivalent_per_perm": "wrs_sim_perm --headless -- --sim --players=4 --tactics=LLM:<p0>,LLM:<p1>,LLM:<p2>,LLM:<p3> --games=1 --map=small --seed=42 --max-turns=120 --victory=dom75 --out=<perm_dir>"
+}
