@@ -5023,20 +5023,32 @@ func _execute_ai_turn() -> void:
 			src.system_id, -1, fi, 0, -1, 0, "intercept",
 			Fleet.calculate_travel_time(dist, fi, 0))
 
-	# AL-59–AL-68: Apply diplomacy actions (Phase B/C populates these)
-	for _dip_action in decisions.get("diplomacy_actions", []):
-		var _dip_type: String = _dip_action.get("type", "")
-		if _dip_type == "negotiate":
-			_hotseat_alliance_negotiate(_dip_action["partner_id"], 5, 0, 0, 0, 0)
-		elif _dip_type == "approve":
-			_hotseat_alliance_approve(_dip_action["negotiation_id"])
-		elif _dip_type == "cancel":
-			_hotseat_alliance_cancel(_dip_action["negotiation_id"])
-		elif _dip_type == "terminate":
-			_hotseat_alliance_terminate(_dip_action["alliance_id"])
+	# AL-59–AL-68: Apply diplomacy actions (Phase B/C populates these; FUT-37 also the LLM in Stage 1)
+	_apply_diplomacy_actions(current_player, decisions.get("diplomacy_actions", []))
 
 	# Advance to next player
 	_advance_to_next_player()
+
+
+## FUT-37/AL-59–68: apply a list of diplomacy actions AS player_id. The hotseat alliance methods act
+## as current_player; the SP turn loop already has it set, but the headless LLM sim applies per-player,
+## so set it here (save/restore). Invalid ids are ignored inside the hotseat methods.
+func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
+	if actions.is_empty():
+		return
+	var _saved_cp: int = current_player
+	current_player = player_id
+	for _dip_action in actions:
+		var _dip_type: String = _dip_action.get("type", "")
+		if _dip_type == "negotiate":
+			_hotseat_alliance_negotiate(int(_dip_action.get("partner_id", -1)), 5, 0, 0, 0, 0)
+		elif _dip_type == "approve":
+			_hotseat_alliance_approve(str(_dip_action.get("negotiation_id", "")))
+		elif _dip_type == "cancel":
+			_hotseat_alliance_cancel(str(_dip_action.get("negotiation_id", "")))
+		elif _dip_type == "terminate":
+			_hotseat_alliance_terminate(str(_dip_action.get("alliance_id", "")))
+	current_player = _saved_cp
 
 
 ## FUT-42: resolve each raid fleet against a system — one round, no occupation. Reduces garrison /

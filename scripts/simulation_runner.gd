@@ -169,6 +169,9 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 					game._contested_system_ids, game._next_contested_rotation_turn)
 				game.players[pid].ai_state = GameSession.apply_decisions(
 					game, pid, decisions, game.current_turn).get("new_ai_state", {})
+				# FUT-37 Phase 1: apply the LLM's diplomacy actions (the static apply path returns but
+				# does not apply them). LLM-branch only, so heuristic-only sim baselines stay unchanged.
+				game._apply_diplomacy_actions(pid, decisions.get("diplomacy_actions", []))
 			else:
 				game.players[pid].ai_state = GameSession.apply_ai_orders(
 					game, pid, tactic_int, game.players[pid].ai_state,

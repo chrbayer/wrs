@@ -704,10 +704,17 @@ tun". Latenz moderat (in Stage 1 gefaltet, Nachricht kurz).
 - **Greift real:** SP (`_execute_ai_turn` → main.gd:5027) und MP (`game_session:1758`) wenden die
   diplomacy_actions für LLM-Spieler an.
 
-**Offen (bewusst nicht in diesem Commit):** der **Sim** (`simulation_runner`) verwirft `diplomacy_actions`
-für ALLE KIs (nimmt aus `apply_decisions` nur `new_ai_state`) — Allianzen bilden sich im Sim also nie.
-Für volle Sim-Validierung (approve/terminate-Zyklus, Effekt auf Ausgang) müsste der LLM-Zweig des Sims die
-Aktionen anwenden (idealerweise nur im LLM-Zweig, damit die Heuristik-Baselines unberührt bleiben; +
-UI-Sicherheit der `_hotseat_alliance_*` im Sim-Spiel prüfen). Bis dahin: LLM-*Entscheidungen* sind im
-Eval-Log messbar (Frequenz, Persona-Differenzierung, Legalität der Vorschläge), aber ohne Wirkung im Sim.
-Nächster Schritt für Validierung.
+**Sim-Anwendung nachgezogen (2026-07-09).** Neuer geteilter Helfer `main._apply_diplomacy_actions(player_id,
+actions)` (current_player save/restore, ruft die `_hotseat_alliance_*` — verifiziert UI-frei, also
+sim-sicher). Der SP-Apply (5027) nutzt ihn jetzt auch (DRY). `simulation_runner` ruft ihn **nur im
+LLM-Zweig** nach `apply_decisions` → LLM-Allianzen bilden sich im Sim; **Heuristik-only-Baselines bleiben
+unberührt** (deren Zweig ruft ihn nicht). Damit ist Phase 1 voll sim-validierbar (approve/terminate-Zyklus).
+
+**Noch nicht genutzt (Erweiterung):** Schiffe als Verhandlungsmasse. Die Mechanik kann es bereits —
+`terms` = `pay_a_fighters/bombers` + `pay_b_fighters/bombers` (wechselseitig anbieten UND fordern) +
+Logistik (`pay_*_sources`/`pay_*_target`, `_logistics_complete`-Gate). Aber Heuristik *und* LLM Phase 1
+schlagen nur blanke 0-Schiff-Allianzen vor (`negotiate`-Apply hart `..,0,0,0,0`). LLM-Schiffshandel =
+Phase 1.5/2 (die `negotiate`-Action um my_f/my_b/pt_f/pt_b + Quellsysteme erweitern).
+
+**Validierung offen:** nicht mit dem LLM-Server getestet (Perm-Lauf belegt Single-Slot). Sobald frei:
+kleiner LLM-vs-LLM-Lauf, `llm_eval.jsonl` + Spielausgang auf Bündnis-/Verratsmuster + Persona-Differenzierung.
