@@ -78,7 +78,7 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 		p_stations: Array = [], p_ai_state: Dictionary = {}, p_combat_reports: Array = [],
 		p_current_turn: int = 0, p_alliances: Array = [], p_negotiations: Array = [],
 		p_players_info: Array = [], p_contested_ids: Array = [],
-		p_next_contested_rotation_turn: int = 0) -> Dictionary:
+		p_next_contested_rotation_turn: int = 0, p_chat: Array = []) -> Dictionary:
 	if _aborted:
 		return {}  # controller cancelled (quit / new game) — don't start a turn against a dead game
 	if _busy:
@@ -90,7 +90,7 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 	var result: Dictionary = await _resolve_turn(player_id, tactic, p_systems, fleets,
 		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state, p_combat_reports,
 		p_current_turn, p_alliances, p_negotiations, p_players_info, p_contested_ids,
-		p_next_contested_rotation_turn)
+		p_next_contested_rotation_turn, p_chat)
 	_busy = false
 	return result
 
@@ -102,7 +102,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		p_stations: Array = [], p_ai_state: Dictionary = {}, p_combat_reports: Array = [],
 		p_current_turn: int = 0, p_alliances: Array = [], p_negotiations: Array = [],
 		p_players_info: Array = [], p_contested_ids: Array = [],
-		p_next_contested_rotation_turn: int = 0) -> Dictionary:
+		p_next_contested_rotation_turn: int = 0, p_chat: Array = []) -> Dictionary:
 
 	var state: Dictionary = AiController._build_state(player_id, tactic, p_systems, fleets,
 		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state,
@@ -131,7 +131,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# ── Stage 1: direction. World + options are the cacheable per-turn prefix shared with Stage 2.
 	var stage1_user: String = (LlmPromptBuilder.world_state(state) + "\n\n"
 		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.diplomacy_options(state)
-		+ LlmPromptBuilder.stage1_instruction())
+		+ LlmPromptBuilder.chat_digest(p_chat, player_id) + LlmPromptBuilder.stage1_instruction())
 	var messages := [
 		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key)},
 		{"role": "user", "content": stage1_user},
@@ -167,6 +167,10 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# FUT-37 Phase 1: structured diplomacy from the Stage-1 doctrine (ids validated at apply time).
 	var diplomacy_actions: Array = _parse_diplomacy(doctrine_raw)
 	rec["diplomacy"] = diplomacy_actions
+	# FUT-37 Phase 2: optional natural-language chat message from Stage 1.
+	var chat_msg: Dictionary = _parse_chat_message(doctrine_raw)
+	if not chat_msg.is_empty():
+		rec["chat"] = chat_msg
 	if _aborted:
 		return {}  # game torn down during Stage-1 — stop before spending a Stage-2 request on a dead game
 
@@ -200,6 +204,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	if orders == null:
 		return fb.call("unparseable orders — " + last_chat_error)
 	orders["diplomacy_actions"] = diplomacy_actions  # FUT-37 Phase 1: LLM diplomacy (replaces the [] stub)
+	orders["chat_message"] = chat_msg  # FUT-37 Phase 2: {text, recipient_id} or {} — posted by the caller
 	rec["orders"] = stats  # proposed / accepted / dropped per category (illegal-order signal)
 	rec["calls"] = _turn_calls  # per-call telemetry (ts / req+resp bytes / status / ms)
 	if not doctrine.is_empty():
@@ -566,6 +571,25 @@ func _parse_diplomacy(content: String) -> Array:
 		elif t == "terminate":
 			actions.append({"type": "terminate", "alliance_id": ids})
 	return actions
+
+
+## FUT-37 Phase 2: extract an optional Stage-1 "message" -> {text, recipient_id}, or {} if none/empty.
+func _parse_chat_message(content: String) -> Dictionary:
+	var json_str := _extract_json(content)
+	if json_str.is_empty():
+		return {}
+	var data = _json_parse_quiet(json_str)
+	if typeof(data) != TYPE_DICTIONARY:
+		return {}
+	var m = data.get("message", null)
+	if typeof(m) != TYPE_DICTIONARY:
+		return {}
+	var text := str(m.get("text", "")).strip_edges()
+	if text.is_empty():
+		return {}
+	if text.length() > 240:
+		text = text.substr(0, 240)
+	return {"text": text, "recipient_id": int(m.get("to", -1))}
 
 
 ## A doctrine is usable only if it parsed AND carries a real posture. An empty dict (unparseable) or a

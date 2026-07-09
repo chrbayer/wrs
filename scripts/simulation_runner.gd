@@ -166,12 +166,16 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 					game.shield_lines, game.shield_activations, game.stations,
 					game.players[pid].ai_state, game.pending_combat_reports.get(pid, []),
 					game.current_turn, game.alliances, game.alliance_negotiations, game.players,
-					game._contested_system_ids, game._next_contested_rotation_turn)
+					game._contested_system_ids, game._next_contested_rotation_turn, game._chat_messages)
 				game.players[pid].ai_state = GameSession.apply_decisions(
 					game, pid, decisions, game.current_turn).get("new_ai_state", {})
 				# FUT-37 Phase 1: apply the LLM's diplomacy actions (the static apply path returns but
 				# does not apply them). LLM-branch only, so heuristic-only sim baselines stay unchanged.
 				game._apply_diplomacy_actions(pid, decisions.get("diplomacy_actions", []))
+				# FUT-37 Phase 2: post the LLM's chat message (LLMs read each other's in-sim).
+				var _cm: Dictionary = decisions.get("chat_message", {})
+				if not _cm.is_empty():
+					game._post_llm_chat(pid, str(_cm.get("text", "")), int(_cm.get("recipient_id", -1)))
 			else:
 				game.players[pid].ai_state = GameSession.apply_ai_orders(
 					game, pid, tactic_int, game.players[pid].ai_state,

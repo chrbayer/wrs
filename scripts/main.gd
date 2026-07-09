@@ -4830,7 +4830,7 @@ func _run_llm_prefetch(pid: int, turn: int) -> void:
 		pid, player.ai_tactic, systems, fleets_in_transit, system_memory,
 		shield_lines, shield_activations, stations, player.ai_state,
 		pending_combat_reports.get(pid, []), turn, alliances, alliance_negotiations,
-		players, _contested_system_ids, _next_contested_rotation_turn)
+		players, _contested_system_ids, _next_contested_rotation_turn, _chat_messages)
 	_llm_infer_release(slot)
 	if _llm_prefetch.get(pid, {}).get("turn", -1) == turn:  # still relevant
 		_llm_prefetch[pid] = {"turn": turn, "done": true, "result": result}
@@ -4869,7 +4869,7 @@ func _execute_ai_turn() -> void:
 					shield_lines, shield_activations, stations, player.ai_state,
 					pending_combat_reports.get(current_player, []), current_turn,
 					alliances, alliance_negotiations, players,
-					_contested_system_ids, _next_contested_rotation_turn)
+					_contested_system_ids, _next_contested_rotation_turn, _chat_messages)
 				_llm_infer_release(slot)
 		# Keep the entry (turn == current_turn) so a later _show_player_transition() this round does
 		# NOT re-fire a duplicate inference on this player's HTTPRequest. It refreshes next round when
@@ -5026,6 +5026,11 @@ func _execute_ai_turn() -> void:
 	# AL-59–AL-68: Apply diplomacy actions (Phase B/C populates these; FUT-37 also the LLM in Stage 1)
 	_apply_diplomacy_actions(current_player, decisions.get("diplomacy_actions", []))
 
+	# FUT-37 Phase 2: post the LLM's chat message (if any)
+	var _cm: Dictionary = decisions.get("chat_message", {})
+	if not _cm.is_empty():
+		_post_llm_chat(current_player, str(_cm.get("text", "")), int(_cm.get("recipient_id", -1)))
+
 	# Advance to next player
 	_advance_to_next_player()
 
@@ -5060,6 +5065,27 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 		elif _dip_type == "terminate":
 			_hotseat_alliance_terminate(str(_dip_action.get("alliance_id", "")))
 	current_player = _saved_cp
+
+
+## FUT-37 Phase 2: post a chat message from an AI/LLM player (SP + sim). Stored like a locally-sent
+## message (sealed for hotseat privacy); the human sees it when their turn unseals + they open chat.
+## recipient_id -1 = global (matches the stored-data convention), >=0 = a specific player.
+func _post_llm_chat(player_id: int, text: String, recipient_id: int) -> void:
+	text = text.strip_edges()
+	if text.is_empty() or player_id < 0 or player_id >= players.size():
+		return
+	if text.length() > CHAT_MAX_LENGTH:
+		text = text.substr(0, CHAT_MAX_LENGTH)
+	_chat_messages.append({
+		"sender_id": player_id,
+		"sender_name": players[player_id].player_name,
+		"recipient_id": recipient_id,
+		"text": text,
+		"turn": current_turn,
+		"ts": int(Time.get_unix_time_from_system()),
+		"anonymous": false,
+		"sealed": true,
+	})
 
 
 ## FUT-37: negotiation id between two players (either order), or "" if none.
