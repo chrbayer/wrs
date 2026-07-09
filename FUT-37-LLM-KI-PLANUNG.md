@@ -745,3 +745,23 @@ Der LLM **liest** den letzten sichtbaren Chat und **schreibt** optional EINE kur
   Chat kann keinen illegalen Zug erzeugen.
 - **Validierung offen** (Server belegt): prüfen, ob die Nachrichten natürlich + persona-stimmig sind und ob
   eingehender (Sim-)Chat sinnvoll aufgegriffen wird.
+
+## 26. MP-LLM-Pfad — LLM läuft jetzt server-seitig (2026-07-09)
+Bisher führte der MP-Server (`game_session`) für KI-Slots **nur die Heuristik** aus (`_apply_ai_orders` →
+statische `apply_ai_orders`), `llm_persona` wurde ignoriert — die ganze LLM-Schicht (inkl. Diplomatie/Chat)
+griff nur in SP + Sim. Jetzt verdrahtet:
+- `_resolve_turn` ist eine **Coroutine** (`await _apply_ai_orders`), mit `_resolving`-Guard gegen
+  Re-Entrancy während ein LLM-Zug awaitet.
+- `_apply_ai_orders`: verbindungsverbundener LLM-Slot → `await _apply_llm_orders`; sonst Heuristik.
+- `_apply_llm_orders`: server-seitiger `_game._get_llm_controller(pid, persona)` → `execute_turn_async`
+  (mit `_chat_history`) → `apply_decisions` + `_apply_mp_diplomacy` + `_post_ai_chat`. **Fallback auf
+  BALANCED-Heuristik** bei leerem/abgebrochenem Ergebnis (Zug nie verloren).
+- `_apply_mp_diplomacy` (aus dem alten Inline-Loop extrahiert, von Heuristik + LLM geteilt).
+- `_post_ai_chat`: AI-Sender hat keinen `_players`-Eintrag → eigener Post + Delivery an verbundene Menschen.
+
+**Blocking bewusst akzeptiert** (User): ein LLM-Zug (~15 s Single-Slot) hält die Rundenauflösung an,
+während Menschen warten — ein LLM-Spieler ist eine bewusste Entscheidung. (Optionale spätere Optimierung:
+Prefetch wie in SP, LLM-Inferenz bei Rundenbeginn starten statt bei Auflösung.)
+
+**Damit greifen Diplomatie + Schiffshandel + Chat des LLM jetzt auch im echten MP.** Weiter ungetestet mit
+laufendem Server (Perm-Lauf belegt den Slot) — Validierung offen.

@@ -24,6 +24,7 @@ var _players: Array = []
 
 # player_id -> { "orders": Array } for current turn
 var _pending_orders: Dictionary = {}
+var _resolving: bool = false  # FUT-37: guard against re-entrant resolution while an async LLM turn is in flight
 
 # The instantiated main.gd game node (added as child when game starts)
 var _game: Node = null
@@ -1358,6 +1359,11 @@ func _try_resolve_turn() -> void:
 func _resolve_turn() -> void:
 	if _game == null:
 		return
+	# FUT-37: LLM slots resolve asynchronously (this becomes a coroutine). Guard against a second
+	# resolution starting (e.g. another end_turn arriving) while an LLM turn is awaiting.
+	if _resolving:
+		return
+	_resolving = true
 
 	# 1. Apply human player orders
 	for entry in _players:
@@ -1379,7 +1385,7 @@ func _resolve_turn() -> void:
 		var entry = _find_player(pid)
 		var is_disconnected = entry != null and entry["disconnected"]
 		if _game.players[pid].is_ai or is_disconnected:
-			_apply_ai_orders(pid, is_disconnected)
+			await _apply_ai_orders(pid, is_disconnected)  # await: LLM slots resolve asynchronously
 
 	# 4. Process the turn (production, rebellion, fleet movement, combat)
 	_game._process_turn_end()
@@ -1426,6 +1432,7 @@ func _resolve_turn() -> void:
 			_players.filter(func(e): return not e["disconnected"] and not e["is_ai"]).size()
 		])
 	print("GameSession %s: turn %d resolved" % [game_code, _game.current_turn - 1])
+	_resolving = false
 
 
 func _distribute_turn_results() -> void:
@@ -1783,6 +1790,10 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 	var player: Player = _game.players[player_id]
 	if player.is_eliminated:
 		return
+	# FUT-37: a connected LLM slot resolves its turn via the async LLM controller (server-side).
+	if not is_disconnected and player.ai_tactic == Player.AiTactic.LLM:
+		await _apply_llm_orders(player_id)
+		return
 	# Disconnected human players get BALANCED AI
 	var tactic = Player.AiTactic.BALANCED if is_disconnected else player.ai_tactic
 	# Build flat Array from _alliance_negotiations dict for AI consumption
@@ -1798,8 +1809,13 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 		_negs_arr
 	)
 	player.ai_state = result.get("new_ai_state", {})
-	# AL-59–AL-68: apply diplomacy actions via instance methods
-	for _dip_action in result.get("diplomacy_actions", []):
+	_apply_mp_diplomacy(player_id, result.get("diplomacy_actions", []))
+
+
+## AL-59–68 / FUT-37: apply a diplomacy_actions list via the server-side instance methods (shared by the
+## heuristic and LLM paths). Invalid ids are ignored inside the handlers.
+func _apply_mp_diplomacy(player_id: int, actions: Array) -> void:
+	for _dip_action in actions:
 		var _dip_type: String = _dip_action.get("type", "")
 		if _dip_type == "negotiate":
 			_ai_alliance_negotiate(player_id, int(_dip_action.get("partner_id", -1)),
@@ -1813,6 +1829,70 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
 		elif _dip_type == "terminate":
 			_handle_alliance_terminate(player_id, {"alliance_id": str(_dip_action.get("alliance_id", ""))})
+
+
+## FUT-37: resolve a connected LLM slot server-side — run the async controller, apply orders + diplomacy +
+## chat. Falls back to the heuristic (BALANCED) if the controller aborts/fails, so a turn is never lost.
+func _apply_llm_orders(player_id: int) -> void:
+	var player: Player = _game.players[player_id]
+	var llm = _game._get_llm_controller(player_id, player.llm_persona)
+	_game.update_system_memory_for_player(player_id)
+	var decisions: Dictionary = await llm.execute_turn_async(
+		player_id, player.ai_tactic, _game.systems, _game.fleets_in_transit, _game.system_memory,
+		_game.shield_lines, _game.shield_activations, _game.stations,
+		player.ai_state, _game.pending_combat_reports.get(player_id, []),
+		_game.current_turn, _game.alliances, _game.alliance_negotiations, _game.players,
+		_game._contested_system_ids, _game._next_contested_rotation_turn, _chat_history)
+	if decisions.is_empty():
+		var _negs_arr: Array = []
+		for _nid in _alliance_negotiations:
+			var _neg: Dictionary = _alliance_negotiations[_nid].duplicate()
+			_neg["negotiation_id"] = _nid
+			_negs_arr.append(_neg)
+		var hr: Dictionary = GameSession.apply_ai_orders(_game, player_id, Player.AiTactic.BALANCED,
+			player.ai_state, _game.pending_combat_reports.get(player_id, []), _game.current_turn, _negs_arr)
+		player.ai_state = hr.get("new_ai_state", {})
+		_apply_mp_diplomacy(player_id, hr.get("diplomacy_actions", []))
+		return
+	player.ai_state = GameSession.apply_decisions(_game, player_id, decisions, _game.current_turn).get("new_ai_state", {})
+	_apply_mp_diplomacy(player_id, decisions.get("diplomacy_actions", []))
+	var cm: Dictionary = decisions.get("chat_message", {})
+	if not cm.is_empty():
+		_post_ai_chat(player_id, str(cm.get("text", "")), int(cm.get("recipient_id", -1)))
+
+
+## FUT-37 Phase 2: post a chat message from an AI/LLM slot (which has no _players entry, so it can't use
+## _handle_chat_send). Stores in history + delivers to connected human recipients.
+func _post_ai_chat(player_id: int, text: String, recipient_id: int) -> void:
+	text = text.strip_edges()
+	if text.is_empty() or _game == null or player_id < 0 or player_id >= _game.players.size():
+		return
+	if text.length() > CHAT_MAX_LENGTH:
+		text = text.substr(0, CHAT_MAX_LENGTH)
+	var msg := {
+		"type": "chat_message",
+		"sender_id": player_id,
+		"sender_name": _game.players[player_id].player_name,
+		"recipient_id": recipient_id,
+		"text": text,
+		"turn": _game.current_turn,
+		"ts": int(Time.get_unix_time_from_system()),
+		"anonymous": false,
+	}
+	var seq: int = _chat_msg_seq
+	_chat_msg_seq += 1
+	msg["seq"] = seq
+	if _chat_history.size() >= CHAT_HISTORY_MAX:
+		_chat_history.pop_front()
+	_chat_history.append(msg)
+	if recipient_id == -1:
+		for other in _players:
+			if not other["is_ai"] and not other["disconnected"]:
+				_deliver_chat(other["player_id"], msg, seq)
+	elif recipient_id >= 0:
+		var e = _find_player(recipient_id)
+		if e != null and not e["is_ai"] and not e["disconnected"]:
+			_deliver_chat(recipient_id, msg, seq)
 
 
 ## FUT-32 (Architecture 2B): Static entry point used by simulation_runner.gd.
