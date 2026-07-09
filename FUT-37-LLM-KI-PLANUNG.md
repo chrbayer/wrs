@@ -651,3 +651,63 @@ Start-Jäger (`generate_player_start_fighters`, gedeckelt 2×), nicht die Expans
 isolierte Position bekommt mehr Jäger, aber keine erreichbaren Neutralen. `_select_player_starts` maximiert
 nur Abstand, nicht gleiche lokale Gelegenheit. Kandidat für einen Fairness-Fix (Reject-Sampling auf Start-
 Gelegenheits-Varianz), der den Mehr-Seed-Versuch zusätzlich präzisiert.
+
+## 25. LLM-Diplomatie — Plan (2026-07-09)
+
+**Ausgangslage:** Die `diplomacy_actions`-Pipeline existiert komplett (negotiate/accept/reject/terminate,
+angewandt in `apply_decisions` → `main.gd:5027` / `game_session.gd:1758`); der Prompt kennt Allianz-IDs
+(„never target an ally"). Chat (FUT-27, `CHAT_MAX_LENGTH=300`, global + 1:1) läuft. **Der LLM-Controller
+gibt nur hart `diplomacy_actions=[]` zurück** (`llm_ai_controller.gd:426,561`). Es fehlt nur, dass der LLM
+Diplomatie *produziert* — und optional Chat.
+
+**Zwei Schichten.** A = strukturierte Allianz-Entscheidungen (grammatik-gebunden, 100% legal), B =
+natürlichsprachiger Chat (der eigentliche LLM-Mehrwert: Angebote/Bluffs/Drohungen).
+
+**Andocken an Stage 1** (persona-getrieben, heiß 0.7): Stage 1 gibt zusätzlich `diplomacy` aus (Auswahl aus
+**engine-vorberechneten legalen Optionen** — gültige Partner, offene Verhandlungs-IDs, kündbare Allianzen;
+Cooldowns `ai_state["alliance_cooldowns"]` filtern vor) und optional `message` (Schicht B). Kein dritter Call.
+
+**Persona → Stil:** warlord droht/verrät bei Dominanz; merchant proaktiv+loyal; warden defensiv+treu;
+opportunist Zweckbündnisse+Verrat für Vorteil.
+
+**Risiken:** Prompt-Injection über Chat → Chat als untrusted data delimitieren, nie Doktrin/Legalität
+überschreiben (Aktionen bleiben grammatik-gebunden); Verrats-Balance über Persona+Cooldown; „meist nichts
+tun". Latenz moderat (in Stage 1 gefaltet, Nachricht kurz).
+
+**Phasen:**
+1. **Nur Schicht A** (strukturiert, kein Chat) — reüsiert die Pipeline, **im Sim messbar** (Bündnis-/
+   Verratsrate, Persona-Differenzierung, Effekt auf Ausgang/Timeouts). Niedriges Risiko. ← START.
+2. **Schicht B (Chat)** — human-facing, im echten MP getestet (Persona-Konsistenz der Nachrichten).
+3. **Chat-getrieben** — eingehender Mensch-Chat beeinflusst die Entscheidung.
+
+**Bewertung Phase 1:** LLM-vs-LLM-Sim: Bündnishäufigkeit, Verratsrate, Persona-Trennung; Legalität muss
+100% sein (Grammatik). Human-only-Warnung gilt NICHT hier — Diplomatie ist KI-nutzbar und sim-validierbar.
+
+**Umsetzung Phase 1 (Schicht A):**
+- Legale Diplomatie-Optionen für den LLM-Spieler bauen (analog Stage-2-`action_options`): Partner-Kandidaten
+  (gemeinsame Feinde, kein aktives Bündnis, kein Cooldown), offene eingehende Verhandlungs-IDs, kündbare
+  Allianz-IDs — im `state`/Prompt bereitstellen.
+- Stage-1-Ausgabe + GBNF-Grammatik um ein `diplomacy`-Feld erweitern (Liste von Aktionen, nur aus den
+  gelisteten IDs).
+- Stage-1-Antwort parsen → `diplomacy_actions` (statt `[]`) zurückgeben; Restlegalität serverseitig via der
+  bestehenden `_apply_*`-Diplomatie-Pfade (ungültige Aktionen werden dort schon ignoriert).
+
+### Phase 1 — Umsetzungsstand (2026-07-09)
+**Kern umgesetzt.** Der LLM produziert jetzt strukturierte `diplomacy_actions`:
+- `llm_prompt_builder`: Diplomatie-Legende in `answer_protocol` (persona-getönt), `diplomacy`-Feld im
+  `output_schema` + in `stage1_grammar` (GBNF), neue `diplomacy_options(state)` (legale ids: offene
+  Angebote → approve/cancel, aktive Allianzen → terminate, Kandidaten → negotiate; Cooldowns filtern).
+- `llm_ai_controller`: `diplomacy_options` in den Stage-1-Prompt; `_parse_diplomacy(doctrine_raw)` mappt
+  auf `{type, partner_id|negotiation_id|alliance_id}`; ersetzt den `diplomacy_actions=[]`-Stub; ins
+  Eval-Log (`rec["diplomacy"]`). Legalität wie bei Stage-2: Prompt-Liste + Apply-Zeit-Filter (die
+  `_hotseat_alliance_*` / `_handle_alliance_*` ignorieren ungültige ids).
+- **Greift real:** SP (`_execute_ai_turn` → main.gd:5027) und MP (`game_session:1758`) wenden die
+  diplomacy_actions für LLM-Spieler an.
+
+**Offen (bewusst nicht in diesem Commit):** der **Sim** (`simulation_runner`) verwirft `diplomacy_actions`
+für ALLE KIs (nimmt aus `apply_decisions` nur `new_ai_state`) — Allianzen bilden sich im Sim also nie.
+Für volle Sim-Validierung (approve/terminate-Zyklus, Effekt auf Ausgang) müsste der LLM-Zweig des Sims die
+Aktionen anwenden (idealerweise nur im LLM-Zweig, damit die Heuristik-Baselines unberührt bleiben; +
+UI-Sicherheit der `_hotseat_alliance_*` im Sim-Spiel prüfen). Bis dahin: LLM-*Entscheidungen* sind im
+Eval-Log messbar (Frequenz, Persona-Differenzierung, Legalität der Vorschläge), aber ohne Wirkung im Sim.
+Nächster Schritt für Validierung.

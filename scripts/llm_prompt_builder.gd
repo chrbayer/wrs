@@ -81,7 +81,12 @@ production_stance: fighters = default offense/garrison; bombers = to crack batte
 - Reinforce moves fighters between two of YOUR systems (from != to; one fleet per system/turn): sources are safe interior systems with spare fighters, destinations are your frontier/threatened systems.
 - An option's F value is the fighters that system actually DEPLOYS on an attack — already net of the garrison it keeps.
 - A system tagged 'upgrade-worth' in YOUR SYSTEMS is a safe, low-rate star where an UPGRADE order repays fast — prefer upgrading it over building yet more fighters there.
-- Gang up: multiple 'attacks' on the SAME target combine ONLY if they arrive the same turn (tN = arrival turn); fleets arriving later hit as separate, weaker waves."""
+- Gang up: multiple 'attacks' on the SAME target combine ONLY if they arrive the same turn (tN = arrival turn); fleets arriving later hit as separate, weaker waves.
+
+== DIPLOMACY (Stage 1, optional) — the "diplomacy" list acts ONLY on the DIPLOMACY OPTIONS in the next message ==
+- MOST turns leave it EMPTY []. Only act when it clearly serves your doctrine and persona. Use ONLY ids that appear in the options.
+- Actions: {"type":"negotiate","id":"<player id>"} propose an alliance; {"type":"approve","id":"<offer id>"} accept an offer; {"type":"cancel","id":"<offer id>"} decline it; {"type":"terminate","id":"<alliance id>"} break an alliance (betrayal).
+- Ally against a SHARED, stronger rival; never ally with the player you are about to attack. An alliance means you cannot attack that player while it holds. Fit it to your PERSONA: aggressive personas ally rarely and betray once dominant; cautious or trading personas ally readily and stay loyal."""
 
 
 ## ── 1. Constant prefix (rules + role + schema) ─────────────────────────────────
@@ -130,7 +135,7 @@ static func rules_digest() -> String:
 ## Output schema description — also part of the constant prefix.
 static func output_schema() -> String:
 	return """== OUTPUT (strict JSON) ==
-Stage 1 (direction): {"posture": "expand"|"attack"|"consolidate"|"defend", "primary_target_owner": <player_id or -1>, "production_stance": "fighters"|"bombers"|"upgrade"|"batteries", "reason": "<short>"}
+Stage 1 (direction): {"posture": "expand"|"attack"|"consolidate"|"defend", "primary_target_owner": <player_id or -1>, "production_stance": "fighters"|"bombers"|"upgrade"|"batteries", "reason": "<short>", "diplomacy": [{"type": "negotiate"|"approve"|"cancel"|"terminate", "id": "<id from the DIPLOMACY OPTIONS>"}]}
 Stage 2 (orders): {
   "attacks":    [{"from": <your_sys>, "to": <enemy/neutral_sys>, "bombers": <bool, send bombers too>, "raid": <bool, hit-and-run: damage then return, never occupies>}],
   "expansions": [{"from": <your_sys>, "to": <neutral_sys>}],
@@ -147,7 +152,74 @@ Use only ids from the provided options; never target an ALLY. "bombers"/"raid" d
 ## Stage 1 user instruction — appended after world_state()+action_options(). Asks for direction only.
 static func stage1_instruction() -> String:
 	# Minimal trigger only — the full Stage-1 instructions live in the static answer_protocol() prefix.
-	return "\n\n== STAGE 1 — set your direction now. Output ONLY the doctrine JSON (posture / primary_target_owner / production_stance / reason)."
+	return "\n\n== STAGE 1 — set your direction now. Output ONLY the doctrine JSON (posture / primary_target_owner / production_stance / reason / diplomacy — diplomacy is usually [])."
+
+
+## Per-turn DIPLOMACY OPTIONS digest: the legal ids the "diplomacy" list may reference (open offers to
+## reply to, active alliances to break, candidate partners to propose). Legality is also enforced at apply
+## time — invalid ids are ignored — but listing them keeps the model on legal moves (like the Stage-2 options).
+static func diplomacy_options(state: Dictionary) -> String:
+	var pid: int = state.get("player_id", -1)
+	var turn: int = state.get("current_turn", 0)
+	var negotiations: Array = state.get("negotiations", [])
+	var alliances: Array = state.get("alliances", [])
+	var players_info: Array = state.get("players_info", [])
+	var cooldowns: Dictionary = state.get("new_ai_state", {}).get("alliance_cooldowns", {})
+	var lines: Array[String] = []
+
+	# Open offers awaiting OUR reply (partner proposed or last modified; we have not approved yet).
+	for neg in negotiations:
+		var pa: int = neg.get("player_a", -1)
+		var pb: int = neg.get("player_b", -1)
+		if pa != pid and pb != pid:
+			continue
+		if pid in neg.get("approved_by", []):
+			continue
+		if neg.get("last_modified_by", -1) == pid:
+			continue  # our own pending proposal — awaiting their reply, nothing to do
+		var partner: int = pb if pa == pid else pa
+		lines.append("- OFFER id=\"%s\" from player %d — approve (form the alliance) or cancel (decline)" % [str(neg.get("negotiation_id", "")), partner])
+
+	# Active alliances we could terminate (betray).
+	var ally_ids: Array = AiController._get_ally_ids(pid, alliances)
+	for al in alliances:
+		if al.get("status", "") != "active":
+			continue
+		var apa: int = al.get("player_a", -1)
+		var apb: int = al.get("player_b", -1)
+		if apa != pid and apb != pid:
+			continue
+		var apartner: int = apb if apa == pid else apa
+		lines.append("- ALLY player %d (alliance id=\"%s\") — terminate to break it" % [apartner, str(al.get("id", ""))])
+
+	# Candidate partners for a NEW proposal (only when we have no pending outgoing offer).
+	var has_pending_outgoing := false
+	for neg in negotiations:
+		if (neg.get("player_a", -1) == pid or neg.get("player_b", -1) == pid) and neg.get("last_modified_by", -1) == pid:
+			has_pending_outgoing = true
+			break
+	if not has_pending_outgoing:
+		for i in range(players_info.size()):
+			var p = players_info[i]
+			if i == pid or p.is_eliminated:
+				continue
+			if i in ally_ids:
+				continue
+			if cooldowns.has(i) and int(cooldowns[i]) > turn:
+				continue
+			var in_neg := false
+			for neg in negotiations:
+				if (neg.get("player_a", -1) == pid and neg.get("player_b", -1) == i) \
+						or (neg.get("player_b", -1) == pid and neg.get("player_a", -1) == i):
+					in_neg = true
+					break
+			if in_neg:
+				continue
+			lines.append("- player %d — negotiate to propose a new alliance" % i)
+
+	if lines.is_empty():
+		return "\n\n== DIPLOMACY OPTIONS ==\n(none available this turn — output \"diplomacy\": [])"
+	return "\n\n== DIPLOMACY OPTIONS (use these ids in the \"diplomacy\" list; usually leave it []) ==\n" + "\n".join(lines)
 
 
 ## Stage 2 user instruction — appended after the model's doctrine answer. Asks for concrete orders.
@@ -161,9 +233,12 @@ static func stage2_instruction() -> String:
 ## reason is a short free-text string (no literal quote/backslash → can never break the JSON). Pure JSON
 ## only → no <think> / malformed doctrine to recover, so no Stage-1 retry ladder or _extract_json needed.
 static func stage1_grammar() -> String:
-	return """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "}" ws
+	return """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "}" ws
 posture ::= "\\"expand\\"" | "\\"attack\\"" | "\\"consolidate\\"" | "\\"defend\\""
 stance  ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"batteries\\""
+diplo   ::= "[" ws ( dact ( ws "," ws dact )* ws )? "]"
+dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ws "}"
+dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\""
 string  ::= "\\"" ( [^"\\\\] )* "\\""
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
 ws      ::= [ \\t\\n]*"""

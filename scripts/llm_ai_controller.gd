@@ -130,7 +130,8 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 
 	# ── Stage 1: direction. World + options are the cacheable per-turn prefix shared with Stage 2.
 	var stage1_user: String = (LlmPromptBuilder.world_state(state) + "\n\n"
-		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.stage1_instruction())
+		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.diplomacy_options(state)
+		+ LlmPromptBuilder.stage1_instruction())
 	var messages := [
 		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key)},
 		{"role": "user", "content": stage1_user},
@@ -163,6 +164,9 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		return fb.call("no Stage 1 response" + (" — " + last_chat_error if not last_chat_error.is_empty() else " (empty content)"))
 	rec["doctrine"] = doctrine
 	rec["doctrine_parsed"] = not doctrine.is_empty()
+	# FUT-37 Phase 1: structured diplomacy from the Stage-1 doctrine (ids validated at apply time).
+	var diplomacy_actions: Array = _parse_diplomacy(doctrine_raw)
+	rec["diplomacy"] = diplomacy_actions
 	if _aborted:
 		return {}  # game torn down during Stage-1 — stop before spending a Stage-2 request on a dead game
 
@@ -195,6 +199,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var orders = _map_orders(content, state, stats)
 	if orders == null:
 		return fb.call("unparseable orders — " + last_chat_error)
+	orders["diplomacy_actions"] = diplomacy_actions  # FUT-37 Phase 1: LLM diplomacy (replaces the [] stub)
 	rec["orders"] = stats  # proposed / accepted / dropped per category (illegal-order signal)
 	rec["calls"] = _turn_calls  # per-call telemetry (ts / req+resp bytes / status / ms)
 	if not doctrine.is_empty():
@@ -528,6 +533,37 @@ func _parse_doctrine(content: String) -> Dictionary:
 		"production_stance": str(data.get("production_stance", "")),
 		"reason": str(data.get("reason", "")),
 	}
+
+
+## FUT-37 Phase 1: extract the Stage-1 "diplomacy" list and map it to engine diplomacy_actions
+## ({type, partner_id|negotiation_id|alliance_id}). Invalid/unknown ids are ignored at apply time.
+func _parse_diplomacy(content: String) -> Array:
+	var json_str := _extract_json(content)
+	if json_str.is_empty():
+		return []
+	var data = _json_parse_quiet(json_str)
+	if typeof(data) != TYPE_DICTIONARY:
+		return []
+	var raw = data.get("diplomacy", [])
+	if typeof(raw) != TYPE_ARRAY:
+		return []
+	var actions: Array = []
+	for a in raw:
+		if typeof(a) != TYPE_DICTIONARY:
+			continue
+		var t := str(a.get("type", ""))
+		var ids := str(a.get("id", "")).strip_edges()
+		if ids.is_empty():
+			continue
+		if t == "negotiate" and ids.is_valid_int():
+			actions.append({"type": "negotiate", "partner_id": ids.to_int()})
+		elif t == "approve":
+			actions.append({"type": "approve", "negotiation_id": ids})
+		elif t == "cancel":
+			actions.append({"type": "cancel", "negotiation_id": ids})
+		elif t == "terminate":
+			actions.append({"type": "terminate", "alliance_id": ids})
+	return actions
 
 
 ## A doctrine is usable only if it parsed AND carries a real posture. An empty dict (unparseable) or a
