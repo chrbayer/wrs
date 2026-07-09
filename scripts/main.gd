@@ -5041,14 +5041,78 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 	for _dip_action in actions:
 		var _dip_type: String = _dip_action.get("type", "")
 		if _dip_type == "negotiate":
-			_hotseat_alliance_negotiate(int(_dip_action.get("partner_id", -1)), 5, 0, 0, 0, 0)
+			var partner: int = int(_dip_action.get("partner_id", -1))
+			# FUT-37 Phase 1.5: ship terms (offer = ships we give, demand = ships we ask of the partner).
+			_hotseat_alliance_negotiate(partner, 5,
+				int(_dip_action.get("offer_f", 0)), int(_dip_action.get("offer_b", 0)),
+				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0)))
+			# Auto-fill delivery logistics + approve our own offer so a ship deal can complete.
+			var _nid: String = _find_negotiation_id(player_id, partner)
+			if _nid != "":
+				_auto_alliance_logistics(_nid, player_id)
+				_hotseat_alliance_approve(_nid)
 		elif _dip_type == "approve":
-			_hotseat_alliance_approve(str(_dip_action.get("negotiation_id", "")))
+			var _aid: String = str(_dip_action.get("negotiation_id", ""))
+			_auto_alliance_logistics(_aid, player_id)  # fulfil our side of the payment before approving
+			_hotseat_alliance_approve(_aid)
 		elif _dip_type == "cancel":
 			_hotseat_alliance_cancel(str(_dip_action.get("negotiation_id", "")))
 		elif _dip_type == "terminate":
 			_hotseat_alliance_terminate(str(_dip_action.get("alliance_id", "")))
 	current_player = _saved_cp
+
+
+## FUT-37: negotiation id between two players (either order), or "" if none.
+func _find_negotiation_id(a: int, b: int) -> String:
+	for neg in alliance_negotiations:
+		if (neg["player_a"] == a and neg["player_b"] == b) or (neg["player_a"] == b and neg["player_b"] == a):
+			return str(neg["negotiation_id"])
+	return ""
+
+
+## FUT-37 Phase 1.5: auto-fill delivery logistics for player_id's side of a ship deal (the AI/LLM decides
+## the deal terms; the engine handles the mechanical delivery). Single richest owned system as the source,
+## the outgoing payment clamped to what it can spare; any owned system as the receive target.
+func _auto_alliance_logistics(neg_id: String, player_id: int) -> void:
+	for neg in alliance_negotiations:
+		if str(neg["negotiation_id"]) != neg_id:
+			continue
+		var is_a: bool = neg["player_a"] == player_id
+		var out_fk: String = "pay_a_fighters" if is_a else "pay_b_fighters"
+		var out_bk: String = "pay_a_bombers"  if is_a else "pay_b_bombers"
+		var in_fk: String  = "pay_b_fighters" if is_a else "pay_a_fighters"
+		var in_bk: String  = "pay_b_bombers"  if is_a else "pay_a_bombers"
+		var src_key: String = "pay_a_sources" if is_a else "pay_b_sources"
+		var tgt_key: String = "pay_a_target"  if is_a else "pay_b_target"
+		# Outgoing payment: our richest system, clamp to what it can spare.
+		var out_f: int = int(neg["terms"].get(out_fk, 0))
+		var out_b: int = int(neg["terms"].get(out_bk, 0))
+		if out_f > 0 or out_b > 0:
+			var best: StarSystem = null
+			for sys in systems:
+				if sys.owner_id == player_id and (best == null or sys.fighter_count > best.fighter_count):
+					best = sys
+			if best == null:
+				neg["terms"][out_fk] = 0
+				neg["terms"][out_bk] = 0
+				neg[src_key] = []
+			else:
+				var pf: int = mini(out_f, best.fighter_count)
+				var pb: int = mini(out_b, best.bomber_count)
+				neg["terms"][out_fk] = pf
+				neg["terms"][out_bk] = pb
+				neg[src_key] = [{"system_id": best.system_id, "fighters": pf, "bombers": pb}] if (pf > 0 or pb > 0) else []
+		# Incoming payment: any owned system receives it.
+		var in_f: int = int(neg["terms"].get(in_fk, 0))
+		var in_b: int = int(neg["terms"].get(in_bk, 0))
+		if in_f > 0 or in_b > 0:
+			for sys in systems:
+				if sys.owner_id == player_id:
+					neg[tgt_key] = sys.system_id
+					break
+		# Mirror _hotseat_alliance_set_logistics: changing our terms/logistics resets our approval.
+		neg["approved_by"] = neg["approved_by"].filter(func(_pid): return _pid != player_id)
+		break
 
 
 ## FUT-42: resolve each raid fleet against a system — one round, no occupation. Reduces garrison /

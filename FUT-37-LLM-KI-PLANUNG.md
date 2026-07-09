@@ -710,11 +710,18 @@ sim-sicher). Der SP-Apply (5027) nutzt ihn jetzt auch (DRY). `simulation_runner`
 LLM-Zweig** nach `apply_decisions` → LLM-Allianzen bilden sich im Sim; **Heuristik-only-Baselines bleiben
 unberührt** (deren Zweig ruft ihn nicht). Damit ist Phase 1 voll sim-validierbar (approve/terminate-Zyklus).
 
-**Noch nicht genutzt (Erweiterung):** Schiffe als Verhandlungsmasse. Die Mechanik kann es bereits —
-`terms` = `pay_a_fighters/bombers` + `pay_b_fighters/bombers` (wechselseitig anbieten UND fordern) +
-Logistik (`pay_*_sources`/`pay_*_target`, `_logistics_complete`-Gate). Aber Heuristik *und* LLM Phase 1
-schlagen nur blanke 0-Schiff-Allianzen vor (`negotiate`-Apply hart `..,0,0,0,0`). LLM-Schiffshandel =
-Phase 1.5/2 (die `negotiate`-Action um my_f/my_b/pt_f/pt_b + Quellsysteme erweitern).
+**Phase 1.5 — Schiffe als Verhandlungsmasse (2026-07-09, SP/Sim).** Die `negotiate`-Action trägt jetzt
+optionale `offer_f/offer_b` (Schiffe, die ICH gebe) + `demand_f/demand_b` (Schiffe, die ich fordere) —
+Grammatik `dact` um eine optionale `ship`-Gruppe erweitert; Prompt-Legende + Options-Anzeige (eingehende
+Angebote zeigen „they give you XF/XB, want YF/YB"). Apply (`main._apply_diplomacy_actions`, SP/Sim-Hotseat):
+- **Auto-Logistik** (`_auto_alliance_logistics`): der LLM entscheidet den DEAL, die Engine erledigt die
+  Lieferung — reichstes eigenes System als Quelle, ausgehende Zahlung auf dessen Garnison geklammert
+  (nie unerfüllbar); ein eigenes System als Empfangs-Target.
+- **Auto-Approve des Antragstellers** (er billigt sein eigenes Angebot) → ein Ship-Deal kann in 2 Zügen
+  zustande kommen (propose+self-approve, Partner approved). Bei Formation liefert `_hotseat_deduct_and_send`
+  die Schiffe per Flotte.
+**MP (game_session) bleibt bare** (`_ai_alliance_negotiate` ohne Terme) — die extra `offer_*`-Felder werden
+dort ignoriert (kein Breakage). MP-Schiffshandel = Follow-up. Heuristik unverändert (schlägt 0-Schiff vor).
 
 **Validierung offen:** nicht mit dem LLM-Server getestet (Perm-Lauf belegt Single-Slot). Sobald frei:
 kleiner LLM-vs-LLM-Lauf, `llm_eval.jsonl` + Spielausgang auf Bündnis-/Verratsmuster + Persona-Differenzierung.

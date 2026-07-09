@@ -86,7 +86,8 @@ production_stance: fighters = default offense/garrison; bombers = to crack batte
 == DIPLOMACY (Stage 1, optional) — the "diplomacy" list acts ONLY on the DIPLOMACY OPTIONS in the next message ==
 - MOST turns leave it EMPTY []. Only act when it clearly serves your doctrine and persona. Use ONLY ids that appear in the options.
 - Actions: {"type":"negotiate","id":"<player id>"} propose an alliance; {"type":"approve","id":"<offer id>"} accept an offer; {"type":"cancel","id":"<offer id>"} decline it; {"type":"terminate","id":"<alliance id>"} break an alliance (betrayal).
-- Ally against a SHARED, stronger rival; never ally with the player you are about to attack. An alliance means you cannot attack that player while it holds. Fit it to your PERSONA: aggressive personas ally rarely and betray once dominant; cautious or trading personas ally readily and stay loyal."""
+- SHIPS AS CURRENCY (optional, negotiate only): add "offer_f"/"offer_b" (fighters/bombers you GIVE the partner to sweeten the deal) and "demand_f"/"demand_b" (ships you DEMAND from them as the price). e.g. buy a weaker player's alliance by offering fighters, or demand tribute from someone who needs you. Keep amounts modest and only offer what you can spare (see your affordable count in the options); omit these fields for a plain alliance. approve/cancel/terminate take no ship fields.
+- Ally against a SHARED, stronger rival; never ally with the player you are about to attack. An alliance means you cannot attack that player while it holds. Fit it to your PERSONA: aggressive personas ally rarely, demand tribute, and betray once dominant; cautious or trading personas ally readily, pay fairly, and stay loyal."""
 
 
 ## ── 1. Constant prefix (rules + role + schema) ─────────────────────────────────
@@ -135,7 +136,7 @@ static func rules_digest() -> String:
 ## Output schema description — also part of the constant prefix.
 static func output_schema() -> String:
 	return """== OUTPUT (strict JSON) ==
-Stage 1 (direction): {"posture": "expand"|"attack"|"consolidate"|"defend", "primary_target_owner": <player_id or -1>, "production_stance": "fighters"|"bombers"|"upgrade"|"batteries", "reason": "<short>", "diplomacy": [{"type": "negotiate"|"approve"|"cancel"|"terminate", "id": "<id from the DIPLOMACY OPTIONS>"}]}
+Stage 1 (direction): {"posture": "expand"|"attack"|"consolidate"|"defend", "primary_target_owner": <player_id or -1>, "production_stance": "fighters"|"bombers"|"upgrade"|"batteries", "reason": "<short>", "diplomacy": [{"type": "negotiate"|"approve"|"cancel"|"terminate", "id": "<id from the DIPLOMACY OPTIONS>", "offer_f": <int, negotiate only, optional>, "offer_b": <int>, "demand_f": <int>, "demand_b": <int>}]}
 Stage 2 (orders): {
   "attacks":    [{"from": <your_sys>, "to": <enemy/neutral_sys>, "bombers": <bool, send bombers too>, "raid": <bool, hit-and-run: damage then return, never occupies>}],
   "expansions": [{"from": <your_sys>, "to": <neutral_sys>}],
@@ -178,7 +179,16 @@ static func diplomacy_options(state: Dictionary) -> String:
 		if neg.get("last_modified_by", -1) == pid:
 			continue  # our own pending proposal — awaiting their reply, nothing to do
 		var partner: int = pb if pa == pid else pa
-		lines.append("- OFFER id=\"%s\" from player %d — approve (form the alliance) or cancel (decline)" % [str(neg.get("negotiation_id", "")), partner])
+		var t: Dictionary = neg.get("terms", {})
+		var is_a: bool = pa == pid
+		var they_f: int = int(t.get("pay_b_fighters", 0)) if is_a else int(t.get("pay_a_fighters", 0))
+		var they_b: int = int(t.get("pay_b_bombers", 0)) if is_a else int(t.get("pay_a_bombers", 0))
+		var you_f: int = int(t.get("pay_a_fighters", 0)) if is_a else int(t.get("pay_b_fighters", 0))
+		var you_b: int = int(t.get("pay_a_bombers", 0)) if is_a else int(t.get("pay_b_bombers", 0))
+		var terms_s: String = ""
+		if they_f + they_b + you_f + you_b > 0:
+			terms_s = " [they give you %dF/%dB, want %dF/%dB from you]" % [they_f, they_b, you_f, you_b]
+		lines.append("- OFFER id=\"%s\" from player %d%s — approve (form the alliance) or cancel (decline)" % [str(neg.get("negotiation_id", "")), partner, terms_s])
 
 	# Active alliances we could terminate (betray).
 	var ally_ids: Array = AiController._get_ally_ids(pid, alliances)
@@ -237,7 +247,8 @@ static func stage1_grammar() -> String:
 posture ::= "\\"expand\\"" | "\\"attack\\"" | "\\"consolidate\\"" | "\\"defend\\""
 stance  ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"batteries\\""
 diplo   ::= "[" ws ( dact ( ws "," ws dact )* ws )? "]"
-dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ws "}"
+dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ( ws "," ws ship )? ws "}"
+ship    ::= "\\"offer_f\\"" ws ":" ws int ws "," ws "\\"offer_b\\"" ws ":" ws int ws "," ws "\\"demand_f\\"" ws ":" ws int ws "," ws "\\"demand_b\\"" ws ":" ws int
 dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\""
 string  ::= "\\"" ( [^"\\\\] )* "\\""
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
