@@ -406,7 +406,7 @@ func log_alliance_event(turn: int, event: String,
 
 ## Assemble the complete game dictionary.  Call from _show_game_over.
 ## game: the main.gd Node (used to collect final state).
-func finish_game(winner_id: int, turns: int, game: Node) -> Dictionary:
+func finish_game(winner_id: int, turns: int, game: Node, ally_id: int = -1) -> Dictionary:
 	if not enabled:
 		return {}
 	var n: int = game.player_count
@@ -435,6 +435,8 @@ func finish_game(winner_id: int, turns: int, game: Node) -> Dictionary:
 	var d: Dictionary = _header.duplicate(true)
 	d["winner"] = winner_id
 	d["winner_tactic"] = winner_tactic
+	d["co_winner"] = ally_id          # FUT-44: allied (shared) victory partner, or -1
+	d["winner_shared"] = ally_id >= 0
 	d["turns"] = turns
 	d["elimination_turns"] = elim_turns
 	d["final_systems"] = final_systems
@@ -462,8 +464,8 @@ static func write_game(path: String, game_dict: Dictionary) -> void:
 
 
 ## Convenience: finish_game + write_game in one call.
-func finish_and_write(winner_id: int, turns: int, game: Node, path: String) -> Dictionary:
-	var d := finish_game(winner_id, turns, game)
+func finish_and_write(winner_id: int, turns: int, game: Node, path: String, ally_id: int = -1) -> Dictionary:
+	var d := finish_game(winner_id, turns, game, ally_id)
 	if not d.is_empty():
 		write_game(path, d)
 	return d

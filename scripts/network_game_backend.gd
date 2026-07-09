@@ -130,8 +130,8 @@ func _on_waiting_for_players(ready: Array, missing: Array, slow_mode: bool, dead
 	waiting_for_players.emit(ready, missing, slow_mode, deadline_unix)
 
 
-func _on_game_over(winner_id: int) -> void:
-	game_over.emit(winner_id)
+func _on_game_over(winner_id: int, ally_id: int = -1) -> void:
+	game_over.emit(winner_id, ally_id)  # FUT-44
 
 
 func send_chat(text: String, recipient_id: int = -1, anonymous: bool = false) -> void:

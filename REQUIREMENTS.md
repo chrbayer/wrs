@@ -373,6 +373,8 @@
 | V-02b | A player is eliminated when they control no systems and have no fleets in transit. Stations do not prevent elimination (they cannot produce ships without a home system) | ✅ Done |
 | V-03 | The game shall display a victory screen when a player wins                   | ✅ Done |
 | V-04 | Human players shall see all pending combat reports before the victory screen is shown | ✅ Done |
+| V-05 | **Allied Victory (FUT-44):** when the `allied_victory` game option is enabled, a **solo win is always checked first** (it ranks structurally higher). Only if no single player has won, an **active alliance** may win jointly: (a) in conquest mode, when the last two surviving players are allied; (b) in dominance mode, when the alliance's **combined** production rate reaches the dominance threshold. The victory screen names both partners (`allied_wins`). When the option is off (default) only a single player can ever win. | ✅ FUT-44 |
+| V-06 | The "solo win is worth more than a shared win" ranking is not a scoring system — it is realised structurally (solo checked first) and communicated to the LLM AI as a valuation principle in the prompt (a solo win is the best outcome; a shared win beats a stalemate; a permanent stand-off is the worst result). | ✅ FUT-44 |
 
 ## Game Settings (FUT-06)
 
@@ -396,6 +398,7 @@
 | GS-16 | The setup screen shall offer a **Contested Systems** toggle: Off (default) / On. When off, `_init_contested_systems()` is not called at game start and `_process_contested()` is skipped each turn — no gold-ring objectives, no bounties, no rotation. | ✅ Done |
 | GS-17 | GS-14–GS-16 are exposed as CLI flags in `simulation_runner.gd`: `--rebels=0\|1` (default 1), `--raiders=0\|1` (default 1), `--contested=0\|1` (default 0). The active values are recorded in the `config` block of `summary.json`. | ✅ Done |
 | GS-18 | GS-14–GS-16 are passed via the `settings` dict in multiplayer (`multiplayer_lobby.gd` → `GameSession.add_player()`). Defaults match SP defaults. MP lobby does not yet expose a UI toggle for these — host values are used. | ✅ Done |
+| GS-19 | The setup screen (SP) and the MP lobby shall offer an **Allied Victory** toggle: Off (default) / On (see V-05). Persisted to `user://settings.cfg [sp]`/`[mp] allied_victory`, sent in the MP `settings` dict, read by `GameSession` into `game.game_allied_victory`, and exposed in `simulation_runner.gd` as `--allied-victory=0\|1` (default 0, recorded in `summary.json` config). | ✅ FUT-44 |
 
 ---
 
@@ -929,6 +932,7 @@
 
 > Concept / planning document: `FUT-29-PLANUNG.md`
 > Implementation phases: 1 = Negotiation, formation, payment, termination, diplomacy UI (done); 2 = Non-aggression enforcement; 3 = Shared vision; 4 = Alliance cooperation (no interception, blip visibility, shield passthrough, shared garrisons/stations); 5 = Fleet gifts between allies + AI logic.
+> An active alliance can win the game together when the **Allied Victory** option is enabled — see V-05/V-06 and GS-19 (FUT-44).
 
 ### General Rules
 

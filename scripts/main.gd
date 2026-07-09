@@ -3,7 +3,7 @@ extends Node2D
 ## Main game controller
 
 signal turn_ended
-signal game_over(winner_id: int)
+signal game_over(winner_id: int, ally_id: int)  # FUT-44: ally_id = shared-victory partner or -1
 
 # Game configuration
 var player_count: int = 2
@@ -20,6 +20,13 @@ var game_victory_condition: String = "conquest"
 var game_rebels_enabled: bool = true
 var game_raiders_enabled: bool = true
 var game_contested_enabled: bool = false
+# FUT-44: allied victory — when true, an alliance whose COMBINED production reaches the dom threshold
+# (or the last two survivors under conquest, if allied) win TOGETHER. A solo win is still checked first
+# and ranks higher. Default false = classic solo-only victory.
+var game_allied_victory: bool = false
+# FUT-44: set by _show_game_over to the shared-victory partner (or -1). Read server-side by
+# GameSession._on_game_over for MP logging, since the game_over signal only carries winner_id.
+var game_over_ally_id: int = -1
 var game_started: bool = false
 var game_ended: bool = false
 var ai_paused: bool = false
@@ -167,6 +174,8 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var raiders_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidersRow/RaidersOffBtn
 @onready var contested_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow/ConquestOnBtn
 @onready var contested_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow/ConquestOffBtn
+@onready var allied_victory_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOnBtn
+@onready var allied_victory_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOffBtn
 @onready var multiplayer_button: Button = $HUD/SetupScreen/Scroll/VBox/MultiplayerButton
 @onready var load_game_button: Button = $HUD/SetupScreen/Scroll/VBox/LoadGameButton
 @onready var version_label: Label = $HUD/SetupScreen/Scroll/VBox/VersionLabel
@@ -638,6 +647,8 @@ func _setup_ui_connections() -> void:
 	raiders_off_btn.pressed.connect(func(): _select_raiders(false))
 	contested_on_btn.pressed.connect(func():  _select_contested(true))
 	contested_off_btn.pressed.connect(func(): _select_contested(false))
+	allied_victory_on_btn.pressed.connect(func():  _select_allied_victory(true))
+	allied_victory_off_btn.pressed.connect(func(): _select_allied_victory(false))
 	_select_galaxy(game_galaxy_size)
 	_select_combat(_sp_combat_mode)
 	_select_fow(game_fow_enabled)
@@ -645,6 +656,7 @@ func _setup_ui_connections() -> void:
 	_select_rebels(game_rebels_enabled)
 	_select_raiders(game_raiders_enabled)
 	_select_contested(game_contested_enabled)
+	_select_allied_victory(game_allied_victory)
 	# From here the loaded settings are applied; enable immediate persistence of any later setup change
 	# (kept off above so the programmatic _select_*/_rebuild during init don't re-save the just-loaded config).
 	_setup_persist_ready = true
@@ -855,6 +867,10 @@ func _refresh_setup_texts() -> void:
 	contested_on_btn.tooltip_text = _t("tt_contested_on")
 	contested_off_btn.text = _t("off")
 	contested_off_btn.tooltip_text = _t("tt_contested_off")
+	allied_victory_on_btn.text = _t("on")
+	allied_victory_on_btn.tooltip_text = _t("tt_allied_victory_on")
+	allied_victory_off_btn.text = _t("off")
+	allied_victory_off_btn.tooltip_text = _t("tt_allied_victory_off")
 	start_game_button.text = _t("start_game")
 	start_game_button.tooltip_text = _t("tt_start_game")
 	multiplayer_button.text = _t("multiplayer_btn")
@@ -5645,6 +5661,7 @@ func _save_sp_settings() -> void:
 	cfg.set_value("sp", "rebels_enabled", game_rebels_enabled)
 	cfg.set_value("sp", "raiders_enabled", game_raiders_enabled)
 	cfg.set_value("sp", "contested_enabled", game_contested_enabled)
+	cfg.set_value("sp", "allied_victory", game_allied_victory)
 	cfg.set_value("sp", "player_count", last_setup_player_count)
 	cfg.set_value("sp", "player_configs", last_setup_configs)
 	cfg.set_value("sp", "seed", _seed_input.text.strip_edges() if _seed_input else "")
@@ -5706,6 +5723,7 @@ func _load_language_pref() -> void:
 		game_rebels_enabled           = cfg.get_value("sp", "rebels_enabled", true)
 		game_raiders_enabled          = cfg.get_value("sp", "raiders_enabled", true)
 		game_contested_enabled = cfg.get_value("sp", "contested_enabled", false)
+		game_allied_victory = cfg.get_value("sp", "allied_victory", false)
 		var pcount: int = cfg.get_value("sp", "player_count", 0)
 		if pcount > 0:
 			last_setup_player_count = pcount
@@ -7494,6 +7512,11 @@ func _check_victory() -> bool:
 		if players_with_systems.size() == 1:
 			_show_game_over(players_with_systems[0])
 			return true
+		# FUT-44: allied victory — the last two survivors, if allied, win together.
+		if game_allied_victory and players_with_systems.size() == 2 \
+				and _are_allied(players_with_systems[0], players_with_systems[1]):
+			_show_game_over(players_with_systems[0], players_with_systems[1])
+			return true
 		return false
 
 	# Dominance victory: basis = ALL map systems (incl. neutral + rebel)
@@ -7513,20 +7536,34 @@ func _check_victory() -> bool:
 		if prod_per_player[pid] / total_prod >= threshold:
 			_show_game_over(pid)
 			return true
+	# FUT-44: allied victory — no solo winner, but an active alliance's COMBINED production reaches the
+	# threshold. Solo is checked first (above), so a solo win always ranks higher than a shared one.
+	if game_allied_victory:
+		for al in alliances:
+			if al.get("status", "") != "active":
+				continue
+			var a: int = int(al.get("player_a", -1))
+			var b: int = int(al.get("player_b", -1))
+			if a < 0 or b < 0:
+				continue
+			if (prod_per_player.get(a, 0.0) + prod_per_player.get(b, 0.0)) / total_prod >= threshold:
+				_show_game_over(a, b)
+				return true
 	return false
 
 
-func _show_game_over(winner_id: int) -> void:
+func _show_game_over(winner_id: int, ally_id: int = -1) -> void:
 	game_ended = true
+	game_over_ally_id = ally_id  # FUT-44: expose to server-side MP logging (signal carries only winner_id)
 	# FUT-32: write game log (SP only; noop if logger disabled)
 	if not server_mode and _game_logger.enabled:
 		var _ts := Time.get_datetime_string_from_system(false, false).replace(" ", "T").replace(":", "-")
 		var _log_dir := "user://logs"
 		DirAccess.make_dir_recursive_absolute(_log_dir)
 		var _log_path := "%s/game_%s_%d.jsonl" % [_log_dir, _ts, _game_seed & 0xFFFFFF]
-		_game_logger.finish_and_write(winner_id, current_turn - 1, self, _log_path)
+		_game_logger.finish_and_write(winner_id, current_turn - 1, self, _log_path, ally_id)
 	if server_mode:
-		game_over.emit(winner_id)
+		game_over.emit(winner_id, ally_id)
 		return
 	# Show map from winner's perspective
 	current_player = winner_id
@@ -7536,7 +7573,11 @@ func _show_game_over(winner_id: int) -> void:
 	transition_screen.visible = false
 	game_over_blocker.visible = true
 	game_over_screen.visible = true
-	winner_label.text = _t("wins") % players[winner_id].player_name
+	if ally_id >= 0 and ally_id < players.size():
+		# FUT-44: shared (allied) victory — both partners named.
+		winner_label.text = _t("allied_wins") % [players[winner_id].player_name, players[ally_id].player_name]
+	else:
+		winner_label.text = _t("wins") % players[winner_id].player_name
 	winner_label.add_theme_color_override("font_color", players[winner_id].color)
 
 
@@ -8661,6 +8702,13 @@ func _select_contested(enabled: bool) -> void:
 	_persist_setup()
 
 
+func _select_allied_victory(enabled: bool) -> void:
+	game_allied_victory = enabled
+	_opt_btn(allied_victory_on_btn,  enabled)
+	_opt_btn(allied_victory_off_btn, not enabled)
+	_persist_setup()
+
+
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────
 
 func _on_multiplayer_pressed() -> void:
@@ -9106,7 +9154,7 @@ func _update_slow_mode_deadline_label() -> void:
 
 
 ## Called when the server signals the game is over.
-func _on_network_game_over(winner_id: int) -> void:
+func _on_network_game_over(winner_id: int, ally_id: int = -1) -> void:
 	game_ended = true
 	_reconnect_countdowns.clear()
 	_waiting_missing_ids.clear()
@@ -9120,7 +9168,7 @@ func _on_network_game_over(winner_id: int) -> void:
 	_mp_slow_mode = false
 	_mp_orders_submitted = false
 	_mp_deadline_unix = 0.0
-	_show_game_over(winner_id)
+	_show_game_over(winner_id, ally_id)
 
 
 ## Called when the server tells this client it has been eliminated (game still ongoing).

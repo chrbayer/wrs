@@ -11,7 +11,7 @@ extends RefCounted
 
 signal state_updated()
 signal combat_reports_ready(reports: Array)
-signal game_over(winner_id: int)
+signal game_over(winner_id: int, ally_id: int)  # FUT-44: ally_id = shared-victory partner or -1
 signal waiting_for_players(ready: Array, missing: Array, slow_mode: bool, deadline_unix: float)
 signal player_disconnected(player_id: int, reconnect_timeout: float)
 signal player_reconnected(player_id: int)

@@ -274,6 +274,26 @@ toggle_mode = true
 text = "Off"
 tooltip_text = "Contested Systems disabled: no contested objectives"
 
+[node name="AlliedVictoryRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="AlliedVictoryLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/AlliedVictoryRow"]
+theme_override_font_sizes/font_size = 20
+text = "Allied Victory:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="AlliedVictoryOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/AlliedVictoryRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+tooltip_text = "Allied Victory enabled: an alliance whose combined production reaches the dominance threshold wins together (a shared win)"
+
+[node name="AlliedVictoryOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/AlliedVictoryRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+tooltip_text = "Allied Victory disabled: only a single player can win"
+
 [node name="SlowModeRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
 

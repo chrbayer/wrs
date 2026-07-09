@@ -32,6 +32,7 @@ const DE: Dictionary = {
 	"please_wait": "Bitte warten...",
 	"player_turn": "Spieler %d ist dran\n\n%s\n\nAuf Weiter klicken wenn bereit",
 	"wins": "%s gewinnt!",
+	"allied_wins": "%s und %s siegen gemeinsam (Bündnis-Sieg)!",
 	"game_over": "Spiel beendet",
 
 	# Buttons
@@ -327,6 +328,8 @@ const DE: Dictionary = {
 	"tt_raiders_off": "Raider deaktiviert: keine Raider-Angriffe",
 	"tt_contested_on": "Contested Systems aktiv: zwei zentrale Systeme werden als umstrittene Ziele markiert (Gold-Ring) mit Boni für Halter",
 	"tt_contested_off": "Contested Systems deaktiviert: keine umstrittenen Ziele",
+	"tt_allied_victory_on": "Bündnis-Sieg aktiv: eine Allianz, deren KOMBINIERTE Produktion die Schwelle erreicht (oder die letzten zwei Überlebenden, wenn verbündet), siegt gemeinsam. Ein Alleinsieg wird zuerst geprüft.",
+	"tt_allied_victory_off": "Bündnis-Sieg deaktiviert: nur ein einzelner Spieler kann gewinnen (klassisch)",
 	"tt_conquest": "Sieg durch Kontrolle aller Sternsysteme",
 	"tt_dom75": "Sieg durch Kontrolle von 75% aller Sternsysteme",
 	"tt_dom60": "Sieg durch Kontrolle von 60% aller Sternsysteme",
@@ -526,6 +529,7 @@ const EN: Dictionary = {
 	"please_wait": "Please wait...",
 	"player_turn": "Player %d's Turn\n\n%s\n\nClick Continue when ready",
 	"wins": "%s Wins!",
+	"allied_wins": "%s and %s win together (Allied Victory)!",
 	"game_over": "Game Over",
 
 	# Buttons
@@ -821,6 +825,8 @@ const EN: Dictionary = {
 	"tt_raiders_off": "Raiders disabled: no raider attacks",
 	"tt_contested_on": "Contested Systems enabled: two central systems are marked as objectives (gold ring) with bounties for the holder",
 	"tt_contested_off": "Contested Systems disabled: no contested objectives",
+	"tt_allied_victory_on": "Allied victory enabled: an alliance whose COMBINED production reaches the threshold (or the last two survivors, if allied) win together. A solo win is checked first.",
+	"tt_allied_victory_off": "Allied victory disabled: only a single player can win (classic)",
 	"tt_conquest": "Win by controlling all star systems",
 	"tt_dom75": "Win by controlling 75% of all star systems",
 	"tt_dom60": "Win by controlling 60% of all star systems",

@@ -800,6 +800,30 @@ toggle_mode = true
 text = "Off"
 tooltip_text = "Contested Systems disabled: no contested objectives"
 
+[node name="AlliedVictoryRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AlliedVictoryLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Allied Victory:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="AlliedVictoryOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+tooltip_text = "Allied victory enabled: an alliance whose combined production reaches the threshold (or the last two survivors, if allied) win together"
+
+[node name="AlliedVictoryOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+tooltip_text = "Allied victory disabled: only a single player can win (classic)"
+
 [node name="StartGameButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32

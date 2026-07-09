@@ -21,7 +21,7 @@ signal game_started()
 signal game_state_updated(state: Dictionary)
 signal combat_reports_received(reports: Array)
 signal waiting_for_players(ready: Array, missing: Array, slow_mode: bool, deadline_unix: float)
-signal game_over(winner_id: int)
+signal game_over(winner_id: int, ally_id: int)  # FUT-44: ally_id = shared-victory partner or -1
 signal server_error(message: String)
 signal player_disconnected(player_id: int, reconnect_timeout: float)
 signal player_reconnected(player_id: int)
@@ -304,7 +304,7 @@ func _dispatch(data: Dictionary) -> void:
 		"game_over":
 			if DEBUG_NET:
 				print("[Net] game_over winner_id=%d" % data.get("winner_id", -1))
-			game_over.emit(data.get("winner_id", -1))
+			game_over.emit(int(data.get("winner_id", -1)), int(data.get("co_winner", -1)))
 		"game_list":
 			game_list_received.emit(data.get("games", []))
 		"lobby_closed":

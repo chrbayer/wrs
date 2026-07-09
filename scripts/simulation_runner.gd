@@ -31,6 +31,7 @@ extends Node
 ##   --rebels=0|1         Rebellion mechanic on/off (default: 1)
 ##   --raiders=0|1        Raider attacks on/off (default: 1)
 ##   --contested=0|1      Contested Systems mechanic on/off (default: 0)
+##   --allied-victory=0|1 Allied (shared) victory on/off (default: 0) — FUT-44
 ##
 ## Output:
 ##   <out>/games.jsonl   — one JSONL line per completed game
@@ -116,6 +117,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	game.game_rebels_enabled           = _cfg.get("rebels", true)
 	game.game_raiders_enabled          = _cfg.get("raiders", true)
 	game.game_contested_enabled = _cfg.get("contested", false)
+	game.game_allied_victory = _cfg.get("allied_victory", false)  # FUT-44
 	game.server_mode = true
 	add_child(game)
 
@@ -148,6 +150,8 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 
 	# Synchronous turn loop
 	var winner_id := -1
+	var ally_id := -1  # FUT-44: shared-victory partner (or -1)
+	var allied_victory: bool = _cfg.get("allied_victory", false)
 	var timed_out := false
 	printraw("          ")  # indent for dot progress line
 	while game.current_turn <= _cfg["max_turns"]:
@@ -228,6 +232,11 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			if alive.size() == 1:
 				winner_id = alive[0]
 				break
+			# FUT-44: allied victory — last two survivors, if allied, win together (solo checked first).
+			if allied_victory and alive.size() == 2 and game._are_allied(alive[0], alive[1]):
+				winner_id = alive[0]
+				ally_id = alive[1]
+				break
 			if alive.is_empty():
 				break
 		else:
@@ -236,14 +245,29 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			for sys in game.systems:
 				total_prod += sys.production_rate
 			if total_prod > 0.0:
+				var prod_by_pid := {}
 				for pid in range(n):
 					var pid_prod := 0.0
 					for sys in game.systems:
 						if sys.owner_id == pid:
 							pid_prod += sys.production_rate
+					prod_by_pid[pid] = pid_prod
 					if pid_prod / total_prod >= threshold:
 						winner_id = pid
 						break
+				# FUT-44: no solo winner, but an active alliance's COMBINED production reaches the threshold.
+				if winner_id < 0 and allied_victory:
+					for al in game.alliances:
+						if al.get("status", "") != "active":
+							continue
+						var a: int = int(al.get("player_a", -1))
+						var b: int = int(al.get("player_b", -1))
+						if a < 0 or b < 0:
+							continue
+						if (prod_by_pid.get(a, 0.0) + prod_by_pid.get(b, 0.0)) / total_prod >= threshold:
+							winner_id = a
+							ally_id = b
+							break
 			if winner_id >= 0:
 				break
 
@@ -251,7 +275,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 		timed_out = true
 
 	# Collect result
-	var result: Dictionary = game._game_logger.finish_game(winner_id, game.current_turn - 1, game)
+	var result: Dictionary = game._game_logger.finish_game(winner_id, game.current_turn - 1, game, ally_id)
 	result["timed_out"] = timed_out
 	GameLogger.write_game(games_path, result)
 
@@ -272,7 +296,11 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	if timed_out:
 		winner_label = "TIMEOUT" + elim_suffix
 	elif winner_id >= 0 and winner_id < game.players.size():
-		winner_label = "%s wins%s" % [_slot_label(game, winner_id), elim_suffix]
+		if ally_id >= 0 and ally_id < game.players.size():
+			# FUT-44: shared (allied) victory — name both partners.
+			winner_label = "%s + %s win together%s" % [_slot_label(game, winner_id), _slot_label(game, ally_id), elim_suffix]
+		else:
+			winner_label = "%s wins%s" % [_slot_label(game, winner_id), elim_suffix]
 	else:
 		winner_label = "draw" + elim_suffix
 	print("  T=%d  %s" % [game.current_turn - 1, winner_label])
@@ -368,6 +396,7 @@ func _write_summary(out_dir: String) -> void:
 			"rebels": _cfg["rebels"],
 			"raiders": _cfg["raiders"],
 			"contested": _cfg["contested"],
+			"allied_victory": _cfg["allied_victory"],
 		},
 		"total_games": total,
 		"games_timed_out": timed_out_count,
@@ -447,6 +476,7 @@ func _parse_args() -> bool:
 		"rebels": args.get("rebels", "1") != "0",
 		"raiders": args.get("raiders", "1") != "0",
 		"contested": args.get("contested", "0") != "0",
+		"allied_victory": args.get("allied-victory", "0") != "0",
 		"max_turns": int(args.get("max-turns", MAX_TURNS)),
 	}
 	return true

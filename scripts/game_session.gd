@@ -99,6 +99,7 @@ var _victory_condition: String = "conquest"
 var _rebels_enabled: bool = true
 var _raiders_enabled: bool = true
 var _contested_enabled: bool = false
+var _allied_victory: bool = false  # FUT-44
 var _seed: int = 0  # FUT: host-supplied seed for the map/game (0 = random)
 
 ## FUT-32: game logging level for MP server (-1 = off/default; set via --log-level=result|summary|full)
@@ -204,6 +205,7 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 	_rebels_enabled          = settings.get("rebels", true)
 	_raiders_enabled         = settings.get("raiders", true)
 	_contested_enabled = settings.get("contested", false)
+	_allied_victory = settings.get("allied_victory", false)  # FUT-44
 	_seed = int(settings.get("seed", 0))
 	_slow_mode              = settings.get("slow_mode", false)
 	_slow_turn_hour         = int(settings.get("slow_turn_hour", ShipTypes.SLOW_TURN_HOUR_DEFAULT))
@@ -1184,6 +1186,7 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	_game.game_rebels_enabled           = _rebels_enabled
 	_game.game_raiders_enabled          = _raiders_enabled
 	_game.game_contested_enabled = _contested_enabled
+	_game.game_allied_victory = _allied_victory  # FUT-44
 	_game.server_mode = true
 	add_child(_game)
 	# Connect game_over signal to handle victory
@@ -1462,12 +1465,14 @@ func _distribute_turn_results() -> void:
 	_broadcast_turn_status()
 
 
-func _on_game_over(winner_id: int) -> void:
+func _on_game_over(winner_id: int, ally_id: int = -1) -> void:
 	state = SessionState.FINISHED
 	var winner_name = ""
 	if winner_id >= 0 and winner_id < _game.players.size():
 		winner_name = _game.players[winner_id].player_name
-	_broadcast({"type": "game_over", "winner_id": winner_id, "winner_name": winner_name})
+	# FUT-44: include the shared-victory partner (or -1) so clients can announce a shared win.
+	var co_winner: int = _game.game_over_ally_id
+	_broadcast({"type": "game_over", "winner_id": winner_id, "winner_name": winner_name, "co_winner": co_winner})
 	print("GameSession %s: game over — winner %d (%s)" % [game_code, winner_id, winner_name])
 	# FUT-32: write MP game log
 	if _game._game_logger.enabled:
@@ -1475,7 +1480,7 @@ func _on_game_over(winner_id: int) -> void:
 		var _log_dir := "user://logs"
 		DirAccess.make_dir_recursive_absolute(_log_dir)
 		var _log_path := "%s/mp_%s_%s_%d.jsonl" % [_log_dir, game_code, _ts, _game._game_seed & 0xFFFFFF]
-		_game._game_logger.finish_and_write(winner_id, _game.current_turn - 1, _game, _log_path)
+		_game._game_logger.finish_and_write(winner_id, _game.current_turn - 1, _game, _log_path, _game.game_over_ally_id)  # FUT-44
 		print("GameSession %s: game log written to %s" % [game_code, _log_path])
 	# Game is finished — delete the save file so clients know resume is no longer possible
 	_delete_mp_save()
@@ -2550,6 +2555,7 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_game.game_rebels_enabled           = _rebels_enabled
 	_game.game_raiders_enabled          = _raiders_enabled
 	_game.game_contested_enabled = _contested_enabled
+	_game.game_allied_victory = _allied_victory  # FUT-44
 	_game.server_mode = true
 	add_child(_game)
 	_game.game_over.connect(_on_game_over)

@@ -352,6 +352,12 @@ Freiwillige Flottengeschenke:
 • "Gift Fleet"-Button (Systemaktions-Panel) aktiviert Geschenk-Modus
 • Verbündetes Zielsystem anklicken → normales Sende-Panel öffnet sich
 
+Bündnis-Sieg (optional):
+• Standardmäßig kann nur ein einzelner Spieler gewinnen. Die Spieloption "Allied Victory" erlaubt einen gemeinsamen Sieg.
+• Ein Alleinsieg wird immer zuerst geprüft — er zählt mehr als ein geteilter Sieg.
+• Ist die Option aktiv, siegt eine aktive Allianz gemeinsam, wenn (Eroberung) die letzten zwei Überlebenden verbündet sind oder (Dominanz) ihre KOMBINIERTE Produktion die Schwelle erreicht.
+• Für einen schwachen Partner lohnt ein Bündnis dadurch auch langfristig — ohne die Option hilft es ihm nie bis zum Sieg.
+
 Allianz kündigen:
 • "Terminate Alliance" im Panel starten; Allianz wechselt in Status "Terminating"
 • Nach Ablauf der vereinbarten Kündigungsfrist wird die Allianz aufgelöst
@@ -717,6 +723,12 @@ Alliance effects:
 Voluntary fleet gifts:
 - "Gift Fleet" button (system action panel) activates gift mode
 - Click an allied target system to open the normal send panel
+
+Allied Victory (optional):
+- By default only a single player can win. The "Allied Victory" game option allows a shared win.
+- A solo win is always checked first -- it is worth more than a shared win.
+- With the option on, an active alliance wins together when (conquest) the last two survivors are allied, or (dominance) their COMBINED production reaches the threshold.
+- This makes an alliance worthwhile for a weak partner in the long run -- without the option it never helps them all the way to victory.
 
 Terminating an alliance:
 - Click "Terminate Alliance"; status changes to "Terminating"
