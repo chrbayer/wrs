@@ -807,9 +807,19 @@ mit `shield_partner`/`shield_partner_station`; MP inklusive).
 - **P1 — Stationen + Stations-Batterien:** Grammar-Root um `"stations"` erweitern
   (`{"build":<option-idx>}` | `{"battery":<station_id>}`), `tool_options` bietet 1–3 Kandidatenpositionen
   (Heuristik-`_find_station_build_position`) + eigene Stationen mit Batterie-Platz. Apply fertig.
-- **P2 — Schild-Aktivierung:** Grammar-Root um `"shields"` (`{"a":<eid>,"b":<eid>}`), `tool_options`
-  listet legale Entity-Paare. **Balance-Risiko hoch** — Sim muss zeigen, dass das LLM Schilde *situativ*
-  statt flächig setzt (sonst wie FUT-40 B verworfen). Ggf. hinter Persona-Führung (nur defensive Personas).
+- **P2 — Schild-Aktivierung — UMGESETZT (Code, unvalidiert):** Grammar-Root um `"shields"`
+  (`{"activate":<idx>}`), `_shield_options()` listet bis zu 4 legale Paare (System↔System und
+  System↔Station; Quelle immer ein System, weil der Apply-Pfad ein `production_change` mit
+  `shield_partner`/`shield_partner_station` ist), gefiltert nach den `_try_activate_shield`-Regeln
+  (beide ≥2 Batterien, in Reichweite, unter Linien-Limit, keine bestehende Linie, Quelle nicht schon
+  aktivierend). Parser mappt idx→`production_change` und verdrängt eine normale Produktion an derselben
+  Quelle. Prompt-Nudge gegen flächiges Setzen (Balance-Risiko FUT-40 B). **Nebenbei latenten Bug behoben:**
+  `apply_decisions` rief `_try_activate_shield` ohne `current_player`-Pin — Sim (nie gesetzt) und
+  MP-Server (bleibt 0) ließen so Schilde jedes Nicht-0-Spielers still fehlschlagen (traf auch die
+  Heuristik-FORTRESS-Schilde). Jetzt `current_player=player_id` um die Produktionsschleife gepinnt.
+  **⚠ Diese Korrektur ändert Heuristik-Sim-Ergebnisse (FORTRESS-Schilde greifen nun für alle Slots) →
+  eigener Heuristik-Sim-Check (CPU) fällig.** Balance-Risiko hoch — LLM-Sim muss situative statt flächige
+  Nutzung zeigen (sonst wie FUT-40 B verworfen).
 - **P3 — Carrier (bauen + Ops) und Intercept:** nur GEMEINSAM sinnvoll (RPS Carrier→Intercept→Escort).
   Bricht die human-only-Konvention (CR-08, Memory). Höchster Aufwand + Balance-Risiko. **Zurückgestellt**,
   bis P1/P2 validiert sind und ein bewusster Design-Entscheid für KI-Carrier/Intercept vorliegt.

@@ -1929,7 +1929,14 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 static func apply_decisions(game: Node, player_id: int, decisions: Dictionary, current_turn: int) -> Dictionary:
 	var new_ai_state: Dictionary = decisions.get("ai_state", {})
 
-	# Production changes
+	# Production changes.
+	# FUT-37 §27 P2: shield activation goes through game._try_activate_shield, which gates on
+	# game.current_player (== the source owner). The sim never sets current_player and the MP server keeps
+	# it 0, so without this guard shields silently fail for every non-zero player (latent bug that also hit
+	# heuristic FORTRESS shields). Mirror the activate_shield-order fix: pin current_player to player_id
+	# for the whole loop, then restore.
+	var _saved_cp: int = game.current_player
+	game.current_player = player_id
 	for change in decisions["production_changes"]:
 		var sys = game.systems[change["system_id"]]
 		if sys.owner_id != player_id:
@@ -1958,6 +1965,7 @@ static func apply_decisions(game: Node, player_id: int, decisions: Dictionary, c
 			sys.set_production_mode(change["mode"])
 			game._game_logger.log_production_change(current_turn, player_id, true,
 				sys.system_id, change["mode"])
+	game.current_player = _saved_cp
 
 	# Station actions
 	for action in decisions.get("station_actions", []):

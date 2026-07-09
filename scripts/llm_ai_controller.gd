@@ -333,7 +333,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 	var data = _json_parse_quiet(json_str)
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
-	var acc := {"attacks": 0, "expansions": 0, "reinforce": 0, "production": 0, "stations": 0}
+	var acc := {"attacks": 0, "expansions": 0, "reinforce": 0, "production": 0, "stations": 0, "shields": 0}
 
 	# Index owned systems by id; collect legal ATTACKABLE targets (known, not self, not ally).
 	var owned_by_id: Dictionary = {}
@@ -440,6 +440,35 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 				station_batteries_seen[bsid] = true
 				acc["stations"] += 1
 
+	# Shields (FUT-37 §27 / #134 P2): {"activate": <idx into SHIELD OPTIONS>} -> a production change on the
+	# SOURCE system that enters SHIELD_ACTIVATE toward the partner (system or station). This overrides any
+	# normal production on that source (one production mode per system per turn), so drop the collision.
+	var shield_opts: Array = state.get("_shield_options", [])
+	var shield_source_ids: Dictionary = {}
+	var shields_seen: Dictionary = {}
+	for sh in data.get("shields", []):
+		if typeof(sh) != TYPE_DICTIONARY:
+			continue
+		var sidx: int = int(sh.get("activate", -1))
+		if sidx < 0 or sidx >= shield_opts.size():
+			continue
+		var opt = shield_opts[sidx]
+		var src: int = int(opt["source_sys"])
+		if shields_seen.has(sidx) or shield_source_ids.has(src):
+			continue  # one activation per source per turn
+		shields_seen[sidx] = true
+		shield_source_ids[src] = true
+		if bool(opt["is_station"]):
+			production_changes.append({"system_id": src, "shield_partner_station": int(opt["station_id"])})
+		else:
+			production_changes.append({"system_id": src, "shield_partner": int(opt["partner"])})
+		acc["shields"] += 1
+	# A shield source must not also carry a normal production mode this turn — drop the collision.
+	if not shield_source_ids.is_empty():
+		production_changes = production_changes.filter(func(pc):
+			return pc.has("shield_partner") or pc.has("shield_partner_station") \
+				or not shield_source_ids.has(int(pc.get("system_id", -1))))
+
 	# Proposed (raw arrays) vs accepted — the gap is the model's illegal/redundant-order rate.
 	var prop := {
 		"attacks": (data.get("attacks", []) as Array).size(),
@@ -447,6 +476,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 		"reinforce": (data.get("reinforce", []) as Array).size(),
 		"production": (data.get("production", []) as Array).size(),
 		"stations": (data.get("stations", []) as Array).size(),
+		"shields": (data.get("shields", []) as Array).size(),
 	}
 	stats["proposed"] = prop
 	stats["accepted"] = acc
@@ -456,6 +486,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 		"reinforce": prop["reinforce"] - acc["reinforce"],
 		"production": prop["production"] - acc["production"],
 		"stations": prop["stations"] - acc["stations"],
+		"shields": prop["shields"] - acc["shields"],
 	}
 
 	# Persist for next-turn FoW delta + carry persona; doctrine persistence comes with stage 1.

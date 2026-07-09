@@ -127,7 +127,7 @@ static func rules_digest() -> String:
 	lines.append("- If a system revolts the rebels field (prodN x%d) + the deserters (up to (dominance-%.1f) x%.1f of its fighters, cap %d%%; BOMBERS never desert) and assault the remaining garrison with NO defender bonus. So a high-prod system spawns a LARGE rebel force (prodN x%d alone) that usually beats a normal garrison -> you lose the ENTIRE system: its production, garrison AND batteries. COST: you then face a hostile rebel star, and reconquering it costs -%d production rate (vs -%d for a normal capture) on top of beating its (decaying) garrison. Levers: batteries (cut the chance, cost 0 dominance, immune at %d), bombers (loyal garrison), fewer systems (lower dominance), a much bigger fighter garrison (survive the assault). Once a revolt is PUT DOWN — your garrison repels it, or you reconquer the rebel star — that system is IMMUNE to rebellion for %d turns, so the same star won't revolt again and again: ride out the rebellion wave and your hold becomes permanent." % [s.REBELLION_STRENGTH_FACTOR, s.REBELLION_DOMINANCE_FACTOR, s.REBELLION_DEFECTION_FACTOR, int(s.REBELLION_DEFECTION_MAX * 100), s.REBELLION_STRENGTH_FACTOR, s.CONQUEST_PRODUCTION_LOSS + 1, s.CONQUEST_PRODUCTION_LOSS, s.MAX_BATTERIES, s.REBELLION_PROTECTION_TURNS])
 	lines.append("BATTERIES & SHIELDS (defense):")
 	lines.append("- Batteries fire BEFORE ship combat (%d dmg/round, half vs bombers); they saturate against repeated waves the same turn. Bombers can destroy them." % int(s.BATTERY_DAMAGE_PER_ROUND))
-	lines.append("- Shield lines link two of YOUR systems that each have >=%d batteries: they wear down and can blockade enemy fleets crossing between them; closed rings boost production. ENEMY shield lines slow/attrite YOUR attacks across them — avoid crossing them." % s.SHIELD_MIN_BATTERIES)
+	lines.append("- Shield lines link two of YOUR entities (systems/stations) that each have >=%d batteries: they wear down and can blockade enemy fleets crossing between them; closed rings boost production. ENEMY shield lines slow/attrite YOUR attacks across them — avoid crossing them. You CAN activate one when listed in SHIELD OPTIONS — but do so SITUATIONALLY: to wall an actual invasion route or close a ring, NOT everywhere. Shields are a comparative good; blanketing the map just stalls into a stalemate." % s.SHIELD_MIN_BATTERIES)
 	lines.append("STATIONS (free-space outposts you CAN build when listed in STATION OPTIONS — costs material, max %d/player, destroyed if captured, invisible to enemies until ships/weapons reveal it): a station garrisons fighters, mounts batteries, SCANS for approaching enemies and links shields. A FORWARD station is an offensive staging base — launch fighters from it to hit distant or otherwise-unreachable stars with less morale loss. A DEFENSIVE station bridges a gap between far-apart systems so both can cover each other. Fit the choice to your posture (attack->forward, defend/consolidate->defensive)." % s.MAX_STATIONS_PER_PLAYER)
 	lines.append("RAIDERS: an external pirate faction starts attacking around turn %d, seizing random systems and holding them ~%d turns before leaving. They threaten everyone; keep border garrisons/batteries." % [s.RAIDER_FIRST_ATTACK_TURN, s.RAIDER_HOLD_TURNS])
 	lines.append("CONTESTED SYSTEMS: %d fixed high-value stars. Holding one at each rotation (every %d turns) grants a big bounty (extra fighters/bombers/a battery/temporary double production); taking one from an enemy also gives an immediate smaller bounty. The bounty is paid to whoever holds it at the rotation turn." % [s.CONTESTED_SYSTEM_COUNT, s.CONTESTED_ROTATION_INTERVAL])
@@ -151,9 +151,10 @@ Stage 2 (orders): {
   "expansions": [{"from": <your_sys>, "to": <neutral_sys>}],
   "reinforce":  [{"from": <your interior sys>, "to": <a DIFFERENT own frontier sys>}],
   "production": [{"system": <your_sys>, "mode": "fighters"|"bombers"|"upgrade"|"battery"}],
-  "stations":   [{"build": <index from STATION OPTIONS>} , {"battery": <station id from STATION OPTIONS>}]
+  "stations":   [{"build": <index from STATION OPTIONS>} , {"battery": <station id from STATION OPTIONS>}],
+  "shields":    [{"activate": <index from SHIELD OPTIONS>}]
 }
-Use only ids from the provided options; never target an ALLY. "bombers"/"raid" default false. "stations" only when STATION OPTIONS are listed, else []. Omit empty arrays."""
+Use only ids from the provided options; never target an ALLY. "bombers"/"raid" default false. "stations"/"shields" only when their OPTIONS are listed, else []. Omit empty arrays."""
 
 
 ## ── Two-stage turn flow (FUT-37 §10.1) ─────────────────────────────────────────
@@ -297,7 +298,7 @@ ws      ::= [ \\t\\n]*"""
 ## GBNF grammar that forces a well-formed Stage 2 orders object (all four keys, arrays may be empty).
 ## Matches output_schema()/_map_orders exactly. Pure JSON only → no <think> / commentary to strip.
 static func stage2_grammar() -> String:
-	return """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws moves ws "," ws "\\"reinforce\\"" ws ":" ws moves ws "," ws "\\"production\\"" ws ":" ws prods ws "," ws "\\"stations\\"" ws ":" ws stations ws "}" ws
+	return """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws moves ws "," ws "\\"reinforce\\"" ws ":" ws moves ws "," ws "\\"production\\"" ws ":" ws prods ws "," ws "\\"stations\\"" ws ":" ws stations ws "," ws "\\"shields\\"" ws ":" ws shields ws "}" ws
 attacks ::= "[" ws ( attack ( ws "," ws attack )* ws )? "]"
 attack  ::= "{" ws "\\"from\\"" ws ":" ws int ws "," ws "\\"to\\"" ws ":" ws int ws "," ws "\\"bombers\\"" ws ":" ws bool ws "," ws "\\"raid\\"" ws ":" ws bool ws "}"
 moves   ::= "[" ws ( move ( ws "," ws move )* ws )? "]"
@@ -307,6 +308,8 @@ prod    ::= "{" ws "\\"system\\"" ws ":" ws int ws "," ws "\\"mode\\"" ws ":" ws
 mode    ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"battery\\""
 stations   ::= "[" ws ( stationact ( ws "," ws stationact )* ws )? "]"
 stationact ::= "{" ws ( "\\"build\\"" ws ":" ws int | "\\"battery\\"" ws ":" ws int ) ws "}"
+shields    ::= "[" ws ( shieldact ( ws "," ws shieldact )* ws )? "]"
+shieldact  ::= "{" ws "\\"activate\\"" ws ":" ws int ws "}"
 bool    ::= "true" | "false"
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
 ws      ::= [ \\t\\n]*"""
@@ -598,9 +601,91 @@ static func tool_options(state: Dictionary) -> String:
 			lines.append("- battery on ST%d (has %d/%d)" % [
 				int(st.get("id", -1)), int(st.get("battery_count", 0)), ShipTypes.STATION_MAX_BATTERIES])
 
-	if lines.is_empty():
-		return ""
-	return "\n\n== STATION OPTIONS (\"stations\": build a free-space base by index, or add a battery to one; usually []) ==\n" + "\n".join(lines)
+	var out := ""
+	if not lines.is_empty():
+		out += "\n\n== STATION OPTIONS (\"stations\": build a free-space base by index, or add a battery to one; usually []) ==\n" + "\n".join(lines)
+
+	# SHIELD OPTIONS (P2) — legal activations the model may pick via "shields":[{"activate":<idx>}].
+	var shield_opts: Array = _shield_options(state)
+	state["_shield_options"] = shield_opts
+	if not shield_opts.is_empty():
+		var slines: Array[String] = []
+		for i in range(shield_opts.size()):
+			slines.append("- activate %d: %s" % [i, str(shield_opts[i]["label"])])
+		out += "\n\n== SHIELD OPTIONS (\"shields\": link two battery-rich entities into a defensive line; SITUATIONAL — usually []) ==\n" + "\n".join(slines)
+
+	return out
+
+
+## FUT-37 §27 / #134 P2 — legal shield-activation pairs. The activation apply-path runs a production
+## change on a SYSTEM source (shield_partner / shield_partner_station), so every offered pair has a system
+## as source (system↔system or system↔station). Mirrors _try_activate_shield's rules (both endpoints own,
+## >=SHIELD_MIN_BATTERIES, within MAX_SYSTEM_DISTANCE, under MAX_SHIELD_LINES_PER_SYSTEM, no existing line,
+## source not already activating). Returns up to 4, nearest first. Each entry: {source_sys, partner (entity
+## id), is_station, station_id, label}.
+static func _shield_options(state: Dictionary) -> Array:
+	var pid: int = state.get("player_id", -1)
+	var minb: int = ShipTypes.SHIELD_MIN_BATTERIES
+	var maxd: float = _MAX_DIST
+	# Per-entity existing shield-line/activation count + the set of already-linked unordered pairs.
+	var line_count: Dictionary = {}
+	var linked: Dictionary = {}
+	var _tally := func(arr: Array):
+		for ln in arr:
+			if int(ln.get("owner_id", -1)) != pid:
+				continue
+			var ea: int = int(ln.get("system_a", -1))
+			var eb: int = int(ln.get("system_b", -1))
+			line_count[ea] = int(line_count.get(ea, 0)) + 1
+			line_count[eb] = int(line_count.get(eb, 0)) + 1
+			linked["%d-%d" % [mini(ea, eb), maxi(ea, eb)]] = true
+	_tally.call(state.get("shield_lines", []))
+	_tally.call(state.get("shield_activations", []))
+	var maxlines: int = ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM
+
+	# Eligible SYSTEM endpoints (can be source or partner) and STATION endpoints (partner only).
+	var sys_eps: Array = []
+	for sys in state.get("owned_systems", []):
+		if sys.battery_count >= minb and sys.production_mode != StarSystem.ProductionMode.SHIELD_ACTIVATE \
+				and int(line_count.get(sys.system_id, 0)) < maxlines:
+			sys_eps.append(sys)
+	var stn_eps: Array = []
+	for st in state.get("own_stations", []):
+		if st.get("operative", false) and int(st.get("battery_count", 0)) >= minb:
+			var eid: int = int(st.get("id", -1)) + ShipTypes.STATION_ID_OFFSET
+			if int(line_count.get(eid, 0)) < maxlines:
+				stn_eps.append({"eid": eid, "sid": int(st.get("id", -1)), "pos": st.get("position", Vector2.ZERO)})
+
+	var opts: Array = []
+	# system ↔ system
+	for i in range(sys_eps.size()):
+		for j in range(i + 1, sys_eps.size()):
+			var a = sys_eps[i]
+			var b = sys_eps[j]
+			var d: float = a.position.distance_to(b.position)
+			if d > maxd:
+				continue
+			if linked.has("%d-%d" % [mini(a.system_id, b.system_id), maxi(a.system_id, b.system_id)]):
+				continue
+			var src = a if a.system_id < b.system_id else b
+			var tgt = b if a.system_id < b.system_id else a
+			opts.append({"source_sys": src.system_id, "partner": tgt.system_id, "is_station": false,
+				"station_id": -1, "d": d,
+				"label": "S%d – S%d (both >=%d batteries, %dpx apart)" % [src.system_id, tgt.system_id, minb, int(d)]})
+	# system ↔ station (system is the source)
+	for a in sys_eps:
+		for se in stn_eps:
+			var d2: float = a.position.distance_to(se["pos"])
+			if d2 > maxd:
+				continue
+			if linked.has("%d-%d" % [mini(a.system_id, se["eid"]), maxi(a.system_id, se["eid"])]):
+				continue
+			opts.append({"source_sys": a.system_id, "partner": se["eid"], "is_station": true,
+				"station_id": se["sid"], "d": d2,
+				"label": "S%d – ST%d (both >=%d batteries, %dpx apart)" % [a.system_id, se["sid"], minb, int(d2)]})
+
+	opts.sort_custom(func(x, y): return float(x["d"]) < float(y["d"]))
+	return opts.slice(0, 4)
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
