@@ -801,7 +801,8 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
 ## AL-60: AI-initiated alliance negotiation — like _handle_alliance_negotiate but
 ## skips the "target must not be AI" guard so AI-to-human and AI-to-AI both work.
 ## Payment is always 0; notice is always ALLIANCE_AI_NOTICE_ROUNDS (5).
-func _ai_alliance_negotiate(player_id: int, target_id: int) -> void:
+func _ai_alliance_negotiate(player_id: int, target_id: int,
+		my_f: int = 0, my_b: int = 0, pt_f: int = 0, pt_b: int = 0) -> void:
 	if _game == null:
 		return
 	if target_id < 0 or target_id >= _game.players.size() or target_id == player_id:
@@ -816,10 +817,11 @@ func _ai_alliance_negotiate(player_id: int, target_id: int) -> void:
 			return
 		if al["player_a"] == target_id or al["player_b"] == target_id:
 			return
+	# FUT-37 Phase 1.5: player_id is player_a (initiator) → pay_a = what I give, pay_b = what I demand.
 	var terms := {
 		"notice_rounds": 5,
-		"pay_a_fighters": 0, "pay_a_bombers": 0,
-		"pay_b_fighters": 0, "pay_b_bombers": 0,
+		"pay_a_fighters": maxi(0, my_f), "pay_a_bombers": maxi(0, my_b),
+		"pay_b_fighters": maxi(0, pt_f), "pay_b_bombers": maxi(0, pt_b),
 	}
 	# Reuse existing negotiation between these two if it exists
 	var neg_id: String = ""
@@ -848,6 +850,8 @@ func _ai_alliance_negotiate(player_id: int, target_id: int) -> void:
 		neg["terms"] = terms
 		neg["approved_by"] = [player_id]
 		neg["last_modified_by"] = player_id
+	# FUT-37 Phase 1.5: auto-fill our delivery logistics so a ship deal can form (proposer already approved).
+	_auto_alliance_logistics(neg_id, player_id)
 	_game._game_logger.log_alliance_event(_game.current_turn,
 		"negotiation_started" if _ai_neg_is_new else "negotiation_updated",
 		player_id, target_id, neg_id)
@@ -860,6 +864,46 @@ func _ai_alliance_negotiate(player_id: int, target_id: int) -> void:
 	else:
 		# AI-to-AI: check if both sides have now approved (target AI auto-approves later)
 		_push_state_to([])
+
+
+## FUT-37 Phase 1.5: auto-fill player_id's side of a ship deal (server mirror of main._auto_alliance_logistics).
+## The AI/LLM decides the terms; the engine picks delivery: richest owned system as source (outgoing payment
+## clamped to its garrison so it never fails at _deduct_payment), any owned system as the receive target.
+func _auto_alliance_logistics(neg_id: String, player_id: int) -> void:
+	if not _alliance_negotiations.has(neg_id):
+		return
+	var neg = _alliance_negotiations[neg_id]
+	var is_a: bool = neg["player_a"] == player_id
+	var out_fk: String = "pay_a_fighters" if is_a else "pay_b_fighters"
+	var out_bk: String = "pay_a_bombers"  if is_a else "pay_b_bombers"
+	var in_fk: String  = "pay_b_fighters" if is_a else "pay_a_fighters"
+	var in_bk: String  = "pay_b_bombers"  if is_a else "pay_a_bombers"
+	var src_key: String = "pay_a_sources" if is_a else "pay_b_sources"
+	var tgt_key: String = "pay_a_target"  if is_a else "pay_b_target"
+	var out_f: int = int(neg["terms"].get(out_fk, 0))
+	var out_b: int = int(neg["terms"].get(out_bk, 0))
+	if out_f > 0 or out_b > 0:
+		var best = null
+		for sys in _game.systems:
+			if sys.owner_id == player_id and (best == null or sys.fighter_count > best.fighter_count):
+				best = sys
+		if best == null:
+			neg["terms"][out_fk] = 0
+			neg["terms"][out_bk] = 0
+			neg[src_key] = []
+		else:
+			var pf: int = mini(out_f, best.fighter_count)
+			var pb: int = mini(out_b, best.bomber_count)
+			neg["terms"][out_fk] = pf
+			neg["terms"][out_bk] = pb
+			neg[src_key] = [{"system_id": best.system_id, "fighters": pf, "bombers": pb}] if (pf > 0 or pb > 0) else []
+	var in_f: int = int(neg["terms"].get(in_fk, 0))
+	var in_b: int = int(neg["terms"].get(in_bk, 0))
+	if in_f > 0 or in_b > 0:
+		for sys in _game.systems:
+			if sys.owner_id == player_id:
+				neg[tgt_key] = sys.system_id
+				break
 
 
 func _try_form_alliance(neg_id: String) -> void:
@@ -1758,9 +1802,13 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 	for _dip_action in result.get("diplomacy_actions", []):
 		var _dip_type: String = _dip_action.get("type", "")
 		if _dip_type == "negotiate":
-			_ai_alliance_negotiate(player_id, int(_dip_action.get("partner_id", -1)))
+			_ai_alliance_negotiate(player_id, int(_dip_action.get("partner_id", -1)),
+				int(_dip_action.get("offer_f", 0)), int(_dip_action.get("offer_b", 0)),
+				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0)))
 		elif _dip_type == "approve":
-			_handle_alliance_approve(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
+			var _aid: String = str(_dip_action.get("negotiation_id", ""))
+			_auto_alliance_logistics(_aid, player_id)  # fulfil our side of the payment before approving
+			_handle_alliance_approve(player_id, {"negotiation_id": _aid})
 		elif _dip_type == "cancel":
 			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
 		elif _dip_type == "terminate":

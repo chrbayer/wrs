@@ -720,8 +720,11 @@ Angebote zeigen „they give you XF/XB, want YF/YB"). Apply (`main._apply_diplom
 - **Auto-Approve des Antragstellers** (er billigt sein eigenes Angebot) → ein Ship-Deal kann in 2 Zügen
   zustande kommen (propose+self-approve, Partner approved). Bei Formation liefert `_hotseat_deduct_and_send`
   die Schiffe per Flotte.
-**MP (game_session) bleibt bare** (`_ai_alliance_negotiate` ohne Terme) — die extra `offer_*`-Felder werden
-dort ignoriert (kein Breakage). MP-Schiffshandel = Follow-up. Heuristik unverändert (schlägt 0-Schiff vor).
+**MP nachgezogen (2026-07-09):** `_ai_alliance_negotiate(player_id, target_id, my_f, my_b, pt_f, pt_b)` (Default
+0 → Heuristik-Aufruf unverändert bare); server-seitiges `game_session._auto_alliance_logistics` (Spiegel von
+main); der MP-Apply reicht die `offer_*`/`demand_*`-Felder durch (negotiate) bzw. füllt vor `approve` die
+Logistik des Approvers. Der Proposer ist server-seitig ohnehin auto-approved; Lieferung via `_deduct_payment`
++ `_send_alliance_payment_fleet` bei Formation. **Schiffshandel jetzt SP + Sim + MP.** Heuristik unverändert.
 
 **Validierung offen:** nicht mit dem LLM-Server getestet (Perm-Lauf belegt Single-Slot). Sobald frei:
 kleiner LLM-vs-LLM-Lauf, `llm_eval.jsonl` + Spielausgang auf Bündnis-/Verratsmuster + Persona-Differenzierung.
