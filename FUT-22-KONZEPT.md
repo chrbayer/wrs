@@ -425,7 +425,7 @@ menschliche Spieleraktionen haben **keinen** Netzwerk-Pfad und sind für MP-Spie
 | **Gift Fleet** | ✅ (via `send_fleet`) | ✅ | ✅ (`_apply_send_fleet`) | ✅ **funktioniert bereits** (kein eigener Order-Typ) |
 | **Daueraufträge** | ✅ | ✅ | ✅ (`_execute_standing_orders`) | ✅ **verdrahtet (2026-07-08)** |
 | **Schildlinien mit Station** (Station↔System / Station↔Station) | ✅ | ✅ | ✅ (`_activate_shield_by_entities`) | ✅ **verdrahtet (2026-07-09)** |
-| **Träger park/launch/reload/re-task** (FUT-38) | ❌ | ❌ | ❌ (neu, SP-only) | alle drei Beine + Freiraum-Punkte/Merge-Semantik |
+| **Träger park/launch/reload/re-task** (FUT-38) | ✅ | ✅ | ✅ (`_apply_park_carrier` etc.) | ✅ **verdrahtet (2026-07-09)** |
 
 **Muster (vgl. MP-71/72):** eine MP-Order braucht drei Beine — (1) Client-Send (`network_client.gd` +
 `network_game_backend.gd`), (2) Server-Queue-Match (`handle_message`), (3) Validate/Apply
@@ -459,9 +459,15 @@ Schild-Funktionen prüfen Besitz gegen `current_player`, das der Server nie umse
 System-Schilde (MP-64) funktionierten faktisch nur für Spieler 0. Der Apply setzt `current_player` jetzt
 für die Dauer der Aktivierung auf den handelnden Spieler (save/restore).
 
-**Verbleibend:** nur noch **Träger park/launch/reload/re-task** (alle drei Beine; zusätzlich
-Freiraum-Wegpunkte serialisieren, Reload-Merge + Halten-Semantik server-autoritativ; siehe FUT-38
-Scheibe 6).
+**Erledigt 2026-07-09 — Träger (FUT-38 Scheibe 6):** vier Order-Typen. `park_carrier` / `reload_carrier`
+(von einem System/Station, wie `send_fleet` mit `is_parked`/`is_reload`); `carrier_dispatch` (mode 0 =
+ganzer Träger → Ziel, mode 1 = nur Fighter starten) und `carrier_repark` operieren auf einem
+**bestehenden** geparkten Träger, der server-seitig über seinen **Wegpunkt** identifiziert wird
+(`_find_held_carrier_at(player_id, point)`). Apply reüsiert die geteilten `main.gd`-Funktionen
+(`_dispatch_carrier_to_system` / `_launch_fighters_to_system` / `_repark_carrier` — server-sicher, da
+`_update_fog_of_war` einen `server_mode`-Zweig hat). Client benachrichtigt bei jeder Aktion (optimistisch,
+per Server-State reconciled). Freiraum-Wegpunkte werden bereits serialisiert (`Fleet.to_dict`, additiv).
 
-Alle übrigen menschlichen Aktionen (Kern-Orders, Patrouille, Intercept, Gift-Fleet, Daueraufträge,
-Stationsbau/Batterie/Träger-Bau, Flotten von/zu Stationen, Schildlinien inkl. Stationen) sind MP-fähig.
+**MP ist damit vollständig:** alle menschlichen Aktionen sind MP-fähig — Kern-Orders, Patrouille,
+Intercept, Gift-Fleet, Daueraufträge, Stationsbau/Batterie/Träger-Bau, Flotten von/zu Stationen,
+Schildlinien inkl. Stationen, sowie alle Träger-Funktionen (Parken/Nachladen/Dispatch/Re-park).

@@ -522,7 +522,8 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 			_handle_start_game(player_id, data)
 		"set_production", "send_fleet", \
 		"build_station", "build_station_battery", "build_station_carrier", \
-		"activate_shield", "patrol", "intercept":
+		"activate_shield", "patrol", "intercept", \
+		"park_carrier", "reload_carrier", "carrier_dispatch", "carrier_repark":
 			# All per-turn orders are validated + queued here and applied in _apply_orders.
 			# (build_station / build_station_battery / activate_shield previously had apply+validate
 			# handlers but were missing from this match → dropped; now wired for MP station support.
@@ -1454,6 +1455,14 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 			_apply_patrol(player_id, order)
 		elif type == "intercept":
 			_apply_intercept(player_id, order)
+		elif type == "park_carrier":
+			_apply_park_carrier(player_id, order)
+		elif type == "reload_carrier":
+			_apply_reload_carrier(player_id, order)
+		elif type == "carrier_dispatch":
+			_apply_carrier_dispatch(player_id, order)
+		elif type == "carrier_repark":
+			_apply_carrier_repark(player_id, order)
 		elif type == "activate_shield":
 			# Endpoints may be systems or stations (entity IDs). The shared shield functions check
 			# ownership against current_player, which the server otherwise never sets — so set it to the
@@ -1623,6 +1632,105 @@ func _apply_intercept(player_id: int, order: Dictionary) -> void:
 	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
 		source.system_id, -1, fi, bi, -1, 0, "intercept",
 		Fleet.calculate_intercept_travel_time(dist, fi, bi))
+
+
+## FUT-38 MP: park a carrier from a system/station at a free-space hold point (mirrors the SP park
+## branch of _on_send_confirmed). Cargo = fighters + bombers (no escort), must fit carrier capacity.
+func _apply_park_carrier(player_id: int, order: Dictionary) -> void:
+	var source_id: int = order.get("source", -1)
+	var fighters: int = maxi(0, int(order.get("fighters", 0)))
+	var bombers: int = maxi(0, int(order.get("bombers", 0)))
+	var carriers: int = maxi(0, int(order.get("carriers", 0)))
+	if carriers <= 0:
+		return
+	var src_sys: StarSystem = null
+	var src_station: Dictionary = {}
+	var src_owner := -1
+	var avail_f := 0
+	var avail_b := 0
+	var avail_c := 0
+	if _game._is_station_id(source_id):
+		var idx: int = _game._find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
+		if idx < 0:
+			return
+		src_station = _game.stations[idx]
+		if not src_station.get("operative", false):
+			return
+		src_owner = src_station["owner_id"]
+		avail_f = src_station["fighter_count"]
+		avail_b = src_station["bomber_count"]
+		avail_c = src_station.get("carrier_count", 0)
+	else:
+		src_sys = _find_system(source_id)
+		if src_sys == null:
+			return
+		src_owner = src_sys.owner_id
+		avail_f = src_sys.fighter_count
+		avail_b = src_sys.bomber_count
+		avail_c = src_sys.carrier_count
+	if src_owner != player_id:
+		return
+	if fighters > avail_f or bombers > avail_b or carriers > avail_c:
+		return
+	if bombers + fighters > carriers * ShipTypes.CARRIER_CAPACITY:
+		return
+	var point := Vector2(float(order.get("wx", 0.0)), float(order.get("wy", 0.0)))
+	var dist: float = _game._get_entity_world_pos(source_id).distance_to(point)
+	var fleet = Fleet.new(player_id, fighters, source_id, -1, _game.current_turn, dist, bombers, carriers, 0)
+	fleet.is_parked = true
+	fleet.waypoint = point
+	if src_sys != null:
+		src_sys.remove_fighters(fighters)
+		src_sys.remove_bombers(bombers)
+		src_sys.carrier_count = max(0, src_sys.carrier_count - carriers)
+	else:
+		src_station["fighter_count"] = max(0, avail_f - fighters)
+		src_station["bomber_count"] = max(0, avail_b - bombers)
+		src_station["carrier_count"] = max(0, avail_c - carriers)
+	_game.fleets_in_transit.append(fleet)
+
+
+## FUT-38 MP: reload fighters from a system into a held carrier (loads as cargo on arrival).
+func _apply_reload_carrier(player_id: int, order: Dictionary) -> void:
+	var src = _find_system(order.get("source", -1))
+	if src == null or src.owner_id != player_id:
+		return
+	var fighters: int = mini(maxi(0, int(order.get("fighters", 0))), src.fighter_count)
+	if fighters <= 0:
+		return
+	var point := Vector2(float(order.get("wx", 0.0)), float(order.get("wy", 0.0)))
+	var dist: float = src.position.distance_to(point)
+	var fleet = Fleet.new(player_id, fighters, src.system_id, -1, _game.current_turn, dist, 0)
+	fleet.is_reload = true
+	fleet.waypoint = point
+	src.remove_fighters(fighters)
+	_game.fleets_in_transit.append(fleet)
+
+
+## FUT-38 MP: re-task a held carrier (found by its hold-point waypoint). mode 0 = send whole carrier
+## to the target system; mode 1 = launch its cargo fighters as a strike (carrier stays).
+func _apply_carrier_dispatch(player_id: int, order: Dictionary) -> void:
+	var point := Vector2(float(order.get("wx", 0.0)), float(order.get("wy", 0.0)))
+	var carrier = _game._find_held_carrier_at(player_id, point)
+	if carrier == null:
+		return
+	var target = _find_system(order.get("target", -1))
+	if target == null:
+		return
+	if int(order.get("mode", 0)) == 1:
+		_game._launch_fighters_to_system(carrier, target)
+	else:
+		_game._dispatch_carrier_to_system(carrier, target)
+
+
+## FUT-38 MP: move a held carrier to a new hold point.
+func _apply_carrier_repark(player_id: int, order: Dictionary) -> void:
+	var point := Vector2(float(order.get("wx", 0.0)), float(order.get("wy", 0.0)))
+	var carrier = _game._find_held_carrier_at(player_id, point)
+	if carrier == null:
+		return
+	var new_point := Vector2(float(order.get("nwx", 0.0)), float(order.get("nwy", 0.0)))
+	_game._repark_carrier(carrier, new_point)
 
 
 func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
@@ -1830,6 +1938,8 @@ func _validate_order(player_id: int, order: Dictionary) -> String:
 		return ""  # Validated at apply time (placement and ownership checks)
 	elif msg_type == "patrol" or msg_type == "intercept":
 		return _validate_patrol_intercept(player_id, order)
+	elif msg_type in ["park_carrier", "reload_carrier", "carrier_dispatch", "carrier_repark"]:
+		return ""  # FUT-38: validated at apply time (source ownership / held-carrier resolution)
 	return ""
 
 

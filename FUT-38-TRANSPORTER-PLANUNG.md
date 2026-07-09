@@ -158,6 +158,8 @@ aber weiche Vorwärts-Fracht-Basis**, nicht ein wehrloser Ein-Weg-Deep-Strike. K
 - ✅ **Scheibe 3** Rendering: distinktes Träger-Rumpf-Glyph + Hold-Ring; Gegner-Blip über Signatur.
 - ✅ **Scheibe 4** Re-tasking (Panel: um-parken / ganzer Träger → Ziel / nur Fighter starten) + **Nachladen** (`Fleet.is_reload`: Fighter → geparkter Träger, Merge bei Ankunft, Kapazitätsdeckel; Überschuss / Träger weg oder voll → Fighter verloren, wie bei Stationen).
 - ✅ **Scheibe 5** Konter: geparkter Träger wehrt sich per Fracht-scramble (`CARRIER_SCRAMBLE_DEFENSE = 0.65`, kein Bonus, Bomber 0×) im Intercept; hält bei Sieg mit reduzierter Fracht, sonst Totalverlust. Leerer Träger wird nicht mehr fälschlich gepurgt (Filter um `carrier_count` ergänzt). REQUIREMENTS CR-13 + Parameters.
-- ⬜ **Scheibe 6** MP-Order-Kette (park / launch / reload) — aktuell SP-only.
+- ✅ **Scheibe 6** MP-Order-Kette: `park_carrier` / `reload_carrier` / `carrier_dispatch` (mode 0 ganzer
+  Träger, mode 1 nur Fighter) / `carrier_repark`; geparkter Träger server-seitig über den Wegpunkt
+  identifiziert (`_find_held_carrier_at`); Apply reüsiert die geteilten main.gd-Funktionen. (MP-76)
 
 **Nebenbei umgesetzt:** EF-20a Intercept-Tuning (schneller + expliziter Moral-Malus) — eigenständig, siehe REQUIREMENTS.

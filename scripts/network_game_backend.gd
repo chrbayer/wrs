@@ -65,6 +65,19 @@ func set_standing_orders(orders: Array) -> void:
 	_client.send_standing_orders(orders)
 
 
+func park_carrier(source: int, point: Vector2, fighters: int, bombers: int, carriers: int) -> void:
+	_client.send_park_carrier(source, point, fighters, bombers, carriers)
+
+func reload_carrier(source: int, point: Vector2, fighters: int) -> void:
+	_client.send_reload_carrier(source, point, fighters)
+
+func carrier_dispatch(point: Vector2, target: int, mode: int) -> void:
+	_client.send_carrier_dispatch(point, target, mode)
+
+func carrier_repark(point: Vector2, new_point: Vector2) -> void:
+	_client.send_carrier_repark(point, new_point)
+
+
 func activate_shield(system_a: int, system_b: int) -> void:
 	_client.send_activate_shield(system_a, system_b)
 

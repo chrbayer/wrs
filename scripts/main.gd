@@ -4026,6 +4026,8 @@ func _on_carrier_launch_pressed() -> void:
 ## Re-task a held carrier to a new hold point. The old waypoint becomes the leg source
 ## (spawn_position idiom); it stays is_parked and holds again on arrival.
 func _repark_carrier(carrier: Fleet, new_point: Vector2) -> void:
+	if _network_backend != null:  # MP: identify the held carrier by its current (old) waypoint
+		_network_backend.carrier_repark(carrier.waypoint, new_point)
 	carrier.spawn_position = carrier.waypoint
 	carrier.source_system_id = -1
 	carrier.waypoint = new_point
@@ -4041,6 +4043,8 @@ func _repark_carrier(carrier: Fleet, new_point: Vector2) -> void:
 
 ## Un-park the whole carrier and fly it to a target system (normal carrier arrival, full-morale cargo).
 func _dispatch_carrier_to_system(carrier: Fleet, target: StarSystem) -> void:
+	if _network_backend != null:  # MP: identify the held carrier by its waypoint (before it changes)
+		_network_backend.carrier_dispatch(carrier.waypoint, target.system_id, 0)
 	carrier.spawn_position = carrier.waypoint
 	carrier.source_system_id = -1
 	carrier.target_system_id = target.system_id
@@ -4061,6 +4065,8 @@ func _launch_fighters_to_system(carrier: Fleet, target: StarSystem) -> void:
 	if launch_f <= 0:
 		carrier_dispatch_mode = 0
 		return
+	if _network_backend != null:  # MP: identify the held carrier by its waypoint
+		_network_backend.carrier_dispatch(carrier.waypoint, target.system_id, 1)
 	var dist := carrier.waypoint.distance_to(target.position)
 	var strike := Fleet.new(carrier.owner_id, launch_f, -1, target.system_id, current_turn, dist, 0)
 	strike.spawn_position = carrier.waypoint
@@ -4559,9 +4565,13 @@ func _on_send_confirmed() -> void:
 
 	# Multiplayer: notify server. Local state is optimistic and will be
 	# reconciled when the server sends back the post-turn state.
-	# FUT-38 TODO(slice 6): park/reload orders are not yet in the MP order chain — SP only for now.
-	if _network_backend != null and not send_is_park and not send_is_reload:
-		_network_backend.send_fleet(source_id, target_id, fighters, bombers, fleet.is_raid, carriers, escort)
+	if _network_backend != null:
+		if send_is_park:
+			_network_backend.park_carrier(source_id, send_park_point, fighters, bombers, carriers)
+		elif send_is_reload and send_reload_carrier != null:
+			_network_backend.reload_carrier(source_id, send_reload_carrier.waypoint, fighters)
+		else:
+			_network_backend.send_fleet(source_id, target_id, fighters, bombers, fleet.is_raid, carriers, escort)
 
 	# Update UI
 	send_panel.visible = false

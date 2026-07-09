@@ -150,6 +150,22 @@ func send_standing_orders(orders: Array) -> void:
 	_send({"type": "set_standing_orders", "orders": orders})
 
 
+# FUT-38 carrier orders (MP). Parked carriers are addressed by their hold-point waypoint (wx, wy).
+func send_park_carrier(source: int, point: Vector2, fighters: int, bombers: int, carriers: int) -> void:
+	_send({"type": "park_carrier", "source": source, "wx": point.x, "wy": point.y,
+		"fighters": fighters, "bombers": bombers, "carriers": carriers})
+
+func send_reload_carrier(source: int, point: Vector2, fighters: int) -> void:
+	_send({"type": "reload_carrier", "source": source, "wx": point.x, "wy": point.y, "fighters": fighters})
+
+func send_carrier_dispatch(point: Vector2, target: int, mode: int) -> void:
+	# mode 0 = send whole carrier to target system; mode 1 = launch cargo fighters only
+	_send({"type": "carrier_dispatch", "wx": point.x, "wy": point.y, "target": target, "mode": mode})
+
+func send_carrier_repark(point: Vector2, new_point: Vector2) -> void:
+	_send({"type": "carrier_repark", "wx": point.x, "wy": point.y, "nwx": new_point.x, "nwy": new_point.y})
+
+
 func send_activate_shield(system_a: int, system_b: int) -> void:
 	_send({"type": "activate_shield", "system_a": system_a, "system_b": system_b})
 
