@@ -84,13 +84,17 @@ static func execute_turn(player_id: int, tactic: int,
 						 p_negotiations: Array = [],
 						 p_players_info: Array = [],
 						 p_contested_ids: Array = [],
-						 p_next_contested_rotation_turn: int = 0) -> Dictionary:
+						 p_next_contested_rotation_turn: int = 0,
+						 p_victory_condition: String = "conquest",
+						 p_allied_victory: bool = false) -> Dictionary:
 	var state = _build_state(player_id, tactic, p_systems, fleets, p_system_memory,
 							 p_shield_lines, p_shield_activations, p_stations,
 							 p_ai_state, p_combat_reports, p_current_turn,
 							 p_alliances, p_negotiations, p_players_info)
 	state["contested_ids"] = p_contested_ids
 	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
+	state["victory_condition"] = p_victory_condition  # TODO-92: so the AI can betray to win when needed
+	state["allied_victory"] = p_allied_victory
 
 	# Staggered attack: carry forward still-pending scheduled attacks; collect due ones
 	var incoming_scheduled: Array = p_ai_state.get("scheduled_attacks", [])
@@ -3130,7 +3134,12 @@ static func _compute_known_strength(state: Dictionary, player_id: int) -> float:
 
 ## AL-62: Should the AI terminate its active alliance with partner_id?
 ## Terminates if: partner dominates (strength > own * 1.5) OR partner
-## is also allied with a known enemy of the AI (conflict of interest).
+## is also allied with a known enemy of the AI (conflict of interest) OR
+## TODO-92: betray-to-win — an ally is ultimately a rival, and while the alliance holds you cannot
+## attack them. When a SHARED win is NOT enabled, staying allied to the last rival is a permanent
+## stalemate (nobody can win). So break the alliance to go for the solo win when either (a) only you
+## and this ally remain uneliminated, or (b) you are the clear stronger party (own >= partner * 1.5)
+## and few rivals remain — you no longer need the pact and must beat them to win.
 static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> bool:
 	var pid: int = state["player_id"]
 	var own_str: float = _compute_known_strength(state, pid)
@@ -3142,6 +3151,30 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	for eid in _get_known_enemies_filtered(state):
 		if eid in partner_allies:
 			return true
+	# TODO-92: betray to win — PERSONA-dependent, not blanket behaviour (only when a shared/allied victory
+	# is NOT on; otherwise keep the pact and win together). Each diplomatic tactic has its own loyalty:
+	# FORTRESS is loyal (breaks only the terminal 1v1 deadlock — win-or-never, never opportunistic),
+	# ECONOMY betrays only when clearly dominant, BALANCED is the most willing (lower dominance bar).
+	if not bool(state.get("allied_victory", false)):
+		var alive: int = 0
+		for p in state.get("players_info", []):
+			var elim: bool = bool(p.is_eliminated) if (typeof(p) == TYPE_OBJECT) else bool(p.get("is_eliminated", false))
+			if not elim:
+				alive += 1
+		var tactic: int = state.get("tactic", Player.AiTactic.BALANCED)
+		# (a) terminal deadlock: only you and this ally remain — you can NEVER win while allied. Every
+		# diplomatic persona breaks it (a permanent draw is no persona's goal), so a game always resolves.
+		if alive <= 2:
+			return true
+		# (b) opportunistic betrayal while others still stand — gated by persona:
+		#   BALANCED: readily, once moderately ahead (>=1.3x) with <=3 left.
+		#   ECONOMY:  pragmatic, only when clearly dominant (>=1.6x) with <=3 left.
+		#   FORTRESS: loyal — never betrays opportunistically (only case (a) above).
+		if alive <= 3 and partner_str > 0.0:
+			if tactic == Player.AiTactic.BALANCED and own_str >= partner_str * 1.3:
+				return true
+			if tactic == Player.AiTactic.ECONOMY and own_str >= partner_str * 1.6:
+				return true
 	return false
 
 

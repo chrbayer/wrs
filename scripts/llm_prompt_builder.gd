@@ -88,7 +88,7 @@ production_stance: fighters = default offense/garrison; bombers = to crack batte
 - Actions: {"type":"negotiate","id":"<player id>"} propose an alliance; {"type":"approve","id":"<offer id>"} accept an offer; {"type":"cancel","id":"<offer id>"} decline it; {"type":"terminate","id":"<alliance id>"} break an alliance (betrayal).
 - SHIPS AS CURRENCY (optional, negotiate only): add "offer_f"/"offer_b" (fighters/bombers you GIVE the partner to sweeten the deal) and "demand_f"/"demand_b" (ships you DEMAND from them as the price). USE this to make a deal land — a bare alliance is easy to ignore, but offering fighters to a weaker player (or demanding tribute from one who needs you) gives a concrete reason to say yes; prefer a ship-sweetened or ship-conditioned proposal over a bare one when you can afford it. Keep amounts modest and only offer what you can spare. approve/cancel/terminate take no ship fields.
 - Ally against a SHARED, stronger rival; never ally with the player you are about to attack. An alliance means you cannot attack that player while it holds. Fit it to your PERSONA: aggressive personas ally rarely, demand tribute, and betray once dominant; cautious or trading personas ally readily, pay fairly, and stay loyal.
-- WINNING: a SOLO win (you alone reach the threshold) is the BEST outcome. If you cannot win alone, a SHARED win (you and an ally reach it together, where the game allows it) beats a stalemate or a loss — so ally with a strong partner rather than deadlock. But solo outranks shared: BETRAY (terminate) for the solo win when the chance is clearly there. A permanent even stand-off with no winner is the worst result — force a decision.
+- WINNING: a SOLO win is the BEST outcome; a SHARED win (you and an ally reach it together, where the game allows it) beats a stalemate or a loss; a permanent even stand-off with no winner is the worst. But whether you BETRAY (terminate) a pact to convert a shared position into a solo win is driven by your PERSONA, not a blanket rule: an aggressive/ruthless persona breaks the alliance readily once the solo chance is clearly there; a loyal/trading persona honours the pact and will accept a shared win — betraying only if left with no other path to any win at all (e.g. only you and this ally remain). Let your persona, not just the math, decide.
 
 == CHAT (Stage 1, optional) — you may send ONE short message to another player ==
 - Silence is the DEFAULT — omit "message" entirely on routine turns. Send one only at a real inflection point (first contact with a rival, an alliance offer/acceptance, a threat, a betrayal): a FEW times per game, not most turns. Do NOT narrate ordinary expansion. When you do speak: {"text":"<= 200 chars, in-character>","to":<player id, or -1 for all>}.
@@ -102,7 +102,7 @@ static func rules_digest() -> String:
 	var s := ShipTypes
 	var lines: Array[String] = []
 	lines.append("You are an AI commander in the turn-based 2D space-strategy game Weltraumschlacht.")
-	lines.append("You command one empire. Goal: win by controlling >= 60% of all production (dom60).")
+	lines.append("You command one empire. Your exact WIN CONDITION for THIS game is stated in the OBJECTIVE line of the STATE below — read it; do not assume.")
 	lines.append("")
 	lines.append("== RULES (fixed) ==")
 	lines.append("UNITS:")
@@ -312,6 +312,24 @@ static func world_state(state: Dictionary) -> String:
 	var turn: int = state.get("current_turn", 0)
 	var lines: Array[String] = []
 	lines.append("== STATE turn %d (you are player %d) ==" % [turn, pid])
+	# TODO-93: state the REAL win condition for this game (was hardcoded to dom60 in the rules) and whether
+	# a shared (allied) win is even possible, so the model aims for the right thing and treats alliances right.
+	var vc: String = str(state.get("victory_condition", "conquest"))
+	var allied_on: bool = bool(state.get("allied_victory", false))
+	var obj := ""
+	if vc == "conquest":
+		obj = "OBJECTIVE: win by CONQUEST — be the last empire standing (every rival eliminated: no systems and no fleets in transit)."
+	else:
+		var pct := 75 if vc == "dom75" else 60
+		obj = "OBJECTIVE: win by DOMINANCE — control >= %d%% of ALL map production (yours / total, neutrals+rebels included)." % pct
+	if allied_on:
+		if vc == "conquest":
+			obj += " SHARED win ENABLED: if the last two survivors are allied they win TOGETHER — but a SOLO win ranks higher, so betray for it when the chance is clear."
+		else:
+			obj += " SHARED win ENABLED: an active alliance whose COMBINED production reaches the threshold wins TOGETHER — but a SOLO win ranks higher, so betray for it when the chance is clear."
+	else:
+		obj += " Only a SOLO win counts — a shared/allied win is NOT possible here; an ally is ultimately a rival you must outlast or beat."
+	lines.append(obj)
 	var ally_ids: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
 	var contested: Array = state.get("contested_ids", [])
 	var threatened: Dictionary = state.get("recently_attacked", {})
@@ -363,6 +381,11 @@ static func world_state(state: Dictionary) -> String:
 		for sys in owned:
 			avg_prod += sys.production_rate
 		avg_prod /= float(owned.size())
+
+	# TODO-94: relative standings/proximity of the other players (for attack + alliance decisions).
+	var others := _other_players_summary(pid, owned, known, state.get("players_info", []), ally_ids)
+	if not others.is_empty():
+		lines.append(others)
 
 	lines.append("YOUR SYSTEMS (%d):" % owned.size())
 	for sys in owned:
@@ -541,6 +564,53 @@ static func _owner_label(owner_id: int, pid: int) -> String:
 	if owner_id == pid:
 		return "YOU"
 	return "ENEMY-p%d" % owner_id
+
+
+## TODO-94: a compact per-rival STANDINGS/PROXIMITY summary so alliance and attack decisions can weigh
+## "the lage zueinander" — who is strong, who borders you, who is your ally — without the model having to
+## reconstruct it from the raw system list under fog of war. Everything here is derived ONLY from what this
+## player can currently see (own + known systems), so it never leaks hidden state.
+static func _other_players_summary(pid: int, owned: Array, known: Array, players_info: Array, ally_ids: Array) -> String:
+	if players_info.is_empty():
+		return ""
+	var lines: Array[String] = []
+	for p in players_info:
+		var oid: int = int(p.id) if (typeof(p) == TYPE_OBJECT) else int(p.get("id", -1))
+		if oid == pid or oid < 0:
+			continue
+		var elim: bool = bool(p.is_eliminated) if (typeof(p) == TYPE_OBJECT) else bool(p.get("is_eliminated", false))
+		if elim:
+			continue
+		# What we can see of this player.
+		var seen_sys: int = 0
+		var seen_f: int = 0
+		var any_unknown_f: bool = false
+		var nearest: float = INF
+		for k in known:
+			if int(k.get("owner_id", -1)) != oid:
+				continue
+			seen_sys += 1
+			var fc = k.get("fighter_count", "?")
+			if typeof(fc) == TYPE_STRING:
+				any_unknown_f = true
+			else:
+				seen_f += int(fc)
+			var kp: Vector2 = k.get("position", Vector2.ZERO)
+			for sys in owned:
+				nearest = minf(nearest, kp.distance_to(sys.position))
+		var is_ally: bool = oid in ally_ids
+		var tag := " ALLY" if is_ally else ""
+		if seen_sys == 0:
+			lines.append("- p%d%s: not currently visible (fog)" % [oid, tag])
+			continue
+		var prox := ""
+		if nearest < INF:
+			prox = " borders you (nearest ~%dpx)" % int(nearest) if nearest <= _MAX_DIST else " nearest ~%dpx away" % int(nearest)
+		var fstr := "~F%d%s" % [seen_f, "+?" if any_unknown_f else ""]
+		lines.append("- p%d%s: %d visible system(s), %s;%s" % [oid, tag, seen_sys, fstr, prox])
+	if lines.is_empty():
+		return ""
+	return "OTHER PLAYERS (only what you can see — strength is a LOWER bound under fog; ally against a strong rival who borders you, not a distant weak one):\n" + "\n".join(lines)
 
 
 ## Home system id for the acting player (immune to revolt) — looked up from players_info, which may

@@ -21,6 +21,11 @@ var persona_key: String = LlmConfig.DEFAULT_PERSONA
 # and Stage-2 on separate slots). -1 = let the server pick (single-slot / no pinning).
 var slot_stage1: int = -1
 var slot_stage2: int = -1
+# FUT-44 / TODO-93: the game's actual victory condition ("conquest"|"dom75"|"dom60") and whether a shared
+# (allied) win is enabled. Set by main._get_llm_controller at creation so the prompt tells the model the
+# real objective (was hardcoded to dom60) and whether allying to a joint win is even possible.
+var victory_condition: String = "conquest"
+var allied_victory: bool = false
 var _http: HTTPRequest
 var _busy: bool = false  # guards the single HTTPRequest against overlapping calls on this controller
 var _stage_label: String = ""   # tag for the current _chat call (stage1/stage2), used in telemetry
@@ -109,6 +114,8 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		p_combat_reports, p_current_turn, p_alliances, p_negotiations, p_players_info)
 	state["contested_ids"] = p_contested_ids
 	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
+	state["victory_condition"] = victory_condition  # TODO-93
+	state["allied_victory"] = allied_victory
 	state["prev_doctrine"] = p_ai_state.get("llm_doctrine", {})
 	state["prev_dominance"] = float(p_ai_state.get("llm_prev_dominance", -1.0))
 
@@ -617,7 +624,7 @@ func _fallback(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var result: Dictionary = AiController.execute_turn(player_id, Player.AiTactic.BALANCED, p_systems, fleets,
 		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state,
 		p_combat_reports, p_current_turn, p_alliances, p_negotiations, p_players_info,
-		p_contested_ids, p_next_contested_rotation_turn)
+		p_contested_ids, p_next_contested_rotation_turn, victory_condition, allied_victory)
 	# Diplomacy is deferred for LLM players — the heuristic would otherwise propose/accept alliances on
 	# a fallback turn, silently allying the LLM player (FUT-37: LLM does no diplomacy yet).
 	result["diplomacy_actions"] = []

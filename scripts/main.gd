@@ -4811,10 +4811,14 @@ func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 		c.persona_key = want
 		c.slot_stage1 = _player_slot(pid, 0) if LlmConfig.SERVER_SLOTS > 1 else -1
 		c.slot_stage2 = _player_slot(pid, 1) if LlmConfig.SERVER_SLOTS > 1 else -1
+		c.victory_condition = game_victory_condition  # TODO-93: tell the LLM the real objective
+		c.allied_victory = game_allied_victory
 		add_child(c)
 		_llm_controllers[pid] = c
 	else:
 		_llm_controllers[pid].persona_key = want  # honour a persona change (belt-and-suspenders vs stale reuse)
+		_llm_controllers[pid].victory_condition = game_victory_condition
+		_llm_controllers[pid].allied_victory = game_allied_victory
 	return _llm_controllers[pid]
 
 
@@ -4909,7 +4913,8 @@ func _execute_ai_turn() -> void:
 			alliance_negotiations,
 			players,
 			_contested_system_ids,
-			_next_contested_rotation_turn
+			_next_contested_rotation_turn,
+			game_victory_condition, game_allied_victory  # TODO-92
 		)
 	player.ai_state = decisions.get("ai_state", {})
 

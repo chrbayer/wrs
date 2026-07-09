@@ -368,6 +368,7 @@ KI-Diplomatie:
 • RUSH verhandelt nie und lehnt alle Angebote ab
 • KI-Bündnisangebote haben immer Zahlung 0 auf beiden Seiten; Kündigungsfrist fest 5 Runden
 • KI kündigt Bündnisse wenn der Partner zu dominant wird (>1,5× eigene Stärke) oder sich mit einem bekannten Feind verbündet
+• Verrat zum Sieg (nur ohne Bündnis-Sieg-Option, persona-abhängig): Im 1-gegen-1-Endspiel kündigt jede Taktik (sonst nie ein Sieger); opportunistisch kündigt BALANCED ab ~1,3×, ECONOMY erst ab ~1,6× Überlegenheit, FORTRESS bleibt loyal
 • Nach Kündigung: 10 Runden Abkühlphase vor erneuter Verhandlung mit demselben Partner
 • Verbündete KI schickt automatisch Flottengeschenke wenn der Garrison des Verbündeten unter 8 Fighter fällt""",
 
@@ -740,6 +741,7 @@ AI diplomacy:
 - RUSH never negotiates and rejects all offers
 - AI alliance offers always have payment 0 on both sides; notice period fixed at 5 turns
 - The AI terminates alliances if the partner becomes too dominant (>1.5× own strength) or allies with a known enemy
+- Betray-to-win (only without the Allied Victory option, persona-dependent): in a 1-vs-1 endgame every tactic breaks the pact (else no winner); opportunistically BALANCED betrays from ~1.3×, ECONOMY only from ~1.6× superiority, FORTRESS stays loyal
 - After termination: 10-turn cooldown before the same AI re-negotiates with the same partner
 - Allied AI automatically sends gift fleets when an ally's garrison drops below 8 fighters""",
 
