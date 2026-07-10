@@ -828,8 +828,25 @@ mit `shield_partner`/`shield_partner_station`; MP inklusive).
 - **P3 — Carrier (bauen + Ops) und Intercept:** nur GEMEINSAM sinnvoll (RPS Carrier→Intercept→Escort).
   Bricht die human-only-Konvention (CR-08, Memory). Höchster Aufwand + Balance-Risiko. **Zurückgestellt**,
   bis P1/P2 validiert sind und ein bewusster Design-Entscheid für KI-Carrier/Intercept vorliegt.
-- **P4 — Patrouille / Daueraufträge:** niedriger Mehrwert für einen Spieler, der jede Runde neu entscheidet.
-  Optional, niedrigprio.
+- **P4 — Patrouille / Daueraufträge — VERWORFEN für die KI (Bewertung 2026-07-10).** Beide Werkzeuge
+  beziehen ihren Wert aus **persistenter räumlicher Absicht** (ein Mensch kodiert einen stehenden Plan,
+  weil er die Karte versteht — Chokepoints, Nachschublinien, Angriffskorridore). Das KI-Modell ist aber
+  **reaktive Pro-Runde-Auswahl aus engine-vorbewerteten Optionen** — Koordinaten, aber **kein persistentes
+  Kartenmodell**. Genau die Layout-Kenntnis, die P4 voraussetzt, fehlt.
+  - **Daueraufträge:** strikt dominiert von der Pro-Runde-Logistik (die KI plant Reinforce/Angriff jede
+    Runde neu aus dem aktuellen Zustand → adaptiver als ein *statischer* Auftrag, der veraltet). Kein
+    Micromanagement-Nutzen (der einzige menschliche Grund). Nur State + Veraltungsrisiko, null Mehrwert.
+    Code bestätigt: die KI *setzt* nie Daueraufträge; `_execute_standing_orders` ist nur ein Executor für
+    menschliche Config.
+  - **Patrouille:** (a) redundant — FoW kommt jede Runde via `system_memory`; (b) kein Follow-through —
+    der Payoff paart sich mit Intercept, das für die KI deaktiviert ist; (c) gute Routen brauchen
+    Bedrohungs-/Layout-Wissen, das fehlt → die Engine müsste die Route vorrechnen, die „Wahl" der KI wäre
+    dekorativ. Ausnahme: **Scouting**-Patrouillen (FoW aufdecken) sind sinnvoll und laufen bereits
+    (`_add_scouting_orders`), engine-getrieben.
+  - **Prinzip:** Was für die KI passt = Engine rechnet konkrete, bewertete Optionen vor, KI wählt
+    (Angriff/Expansion/Stationen). Werkzeuge, deren Wert ein selbst-verfasster mehrrundiger Raumplan ist,
+    passen nicht — die Entscheidung landete faktisch in der Engine, die KI nickt nur ab. Beide bleiben
+    **Mensch-Werkzeuge**. Falls je räumliche KI-Autonomie lohnt: über besseres **Scouting**, nicht P4.
 
 **Validierung:** jede Phase ist LLM-verhaltensändernd → braucht einen LLM-Sim (GPU). Solange ein
 Hintergrundlauf den Slot belegt, seriell dahinter einreihen (s. §17). Kein Commit einer Phase ohne Sim.
