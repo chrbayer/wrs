@@ -850,3 +850,51 @@ mit `shield_partner`/`shield_partner_station`; MP inklusive).
 
 **Validierung:** jede Phase ist LLM-verhaltensändernd → braucht einen LLM-Sim (GPU). Solange ein
 Hintergrundlauf den Slot belegt, seriell dahinter einreihen (s. §17). Kein Commit einer Phase ohne Sim.
+
+### 27.1 Geometrie-Offloading, ehrliche P1-Benotung & Carrier-KI (Bewertung 2026-07-10)
+
+**Das wahre Kriterium ist NICHT „fehlende Geometrie", sondern Wert + Commitment-Typ.** „Kein Layout-Modell"
+trifft auch Stationen — dort per **Engine-Offloading** gelöst (die Finder rechnen die Position vor, die KI
+wählt nur ob/Rolle). Die Engine könnte das genauso für Patrouille oder Carrier. Geometrie ist also nicht der
+Unterschied. Der echte Unterschied ist zweifach: (1) **Eigenwert/Legibilität** des Werkzeugs, (2) **diskret-
+sofort vs. dauerhaft-kontingent**. Station = diskrete, sofort eingelöste Platzierung mit klarem
+Mehrfachnutzen → passt (knapp). Patrouille = redundant/kontingent/ohne Intercept-Follow-through → nicht.
+Dauerauftrag = strikt dominiert → nicht. (Korrigiert damit das P4-Rationale oben: Geometrie war notwendig,
+aber nicht hinreichend.)
+
+**Ehrliche P1-Benotung — schwächste von P0–P2.** Der KI-Beitrag ist flach (ob/wann/Rolle, kein räumliches
+Urteil); die Ergebnisqualität ist durch die **grobe Heuristik gedeckelt** (v. a. der Forward-Finder; der
+Defensiv-Finder = Schildlücke schließen, ist gut motiviert). Im Kern dasselbe „Engine entscheidet, KI nickt
+ab", nur milder (diskret; ob/Rolle echt doktringetrieben). Downside begrenzt, weil die Engine nur *plausible*
+Spots anbietet. **Sim-Prüfauftrag P1:** (a) baut das LLM Stationen zu sinnvollen Zeitpunkten (kein
+Materialverschleiß)? (b) wird der Wert real oder bleibt er heuristik-gedeckelt? Falls enttäuschend → Angebot
+enger takten (Richtung Heuristik-Gate: Spätphase/Überschuss) oder Forward-Option streichen und nur die
+Defensiv-Station behalten.
+
+**Carrier-KI (P3) — vollständige Durchdenkung.**
+- **Passung:** der Carrier ist das räumlichste, mehrrundigste, downside-reichste Werkzeug — mobiler,
+  beladener, *killbarer* Asset; Park-Wegpunkt + Lade-Timing + Launch-Ziel/-Timing + Reload = mehrrundige
+  Choreographie. Auf der Wert/Commitment-Achse WEITER auf der P4-Seite als Stationen. Engine-Offloading
+  müsste die Engine den Carrier praktisch *spielen* → KI-Beitrag noch flacher, Downside hoch (falscher Park
+  → Carrier + Fracht tot; eine Station ist dagegen ortsfeste Infrastruktur).
+- **Prerequisite-Kaskade:** Carrier braucht Stationen (P1 ✓). Evtl. **dritte Platzierung** = „Carrier-Hub"
+  (vorgeschobene Bau-/Staging-Station, positioniert um mehrere Feind-Cluster zu erreichen) — aber nur
+  sinnvoll, WENN der Carrier-Track verfolgt wird, sonst Platzierungstyp ohne Konsument.
+- **Balance-Kopplung (CR-08):** KI-Carrier ohne KI-Intercept = unkonterbarer Tiefschlag (RPS
+  Carrier→Intercept→Escort). Carrier lässt sich der KI also NICHT isoliert geben — der Konter (Intercept)
+  muss mit. Intercept ist selbst geometrielastig UND wurde als wirkungslos verworfen. In **Mischspielen**
+  (LLM + Heuristik) hätten Heuristik-Gegner kein Intercept → LLM-Tiefschlag unkonterbar; ein Fix bräuchte
+  eine engine-weite KI-Intercept-Wiederbelebung, nicht bloß „ein LLM-Werkzeug".
+- **Wo das Potenzial real ist:** NUR in **LLM-vs-LLM** (die Persona-Studie-Umgebung), wo beide Seiten
+  Carrier+Intercept haben und die RPS in sich geschlossen ist. In Normal-/Mischspielen = Balance-Mine.
+- **Tragfähigere reduzierte Variante:** Carrier NICHT als Park-/Akkumulier-Choreographie, sondern als EINE
+  diskrete Option **„Carrier-Tiefschlag Ziel X"** (bauen + laden + Einweg-Strike auf ein fernes/unerreichbares
+  Feindsystem in einer entscheidenden Welle). Das kollabiert die mehrrundige Geometrie auf eine attack-artige,
+  legible Entscheidung → passt viel besser zum KI-Modell (verzichtet auf die raffinierte Parkspiel-Tiefe,
+  gewinnt Tragfähigkeit). Braucht trotzdem den Intercept-Konter für Balance.
+- **Verdict:** Carrier-KI ist ein **gekoppeltes Paket** (Carrier + Intercept + evtl. 3. Platzierung +
+  Engine-Geometrie für Park/Launch/Abfang), kein Einzelwerkzeug → NICHT in die allgemeine Roadmap. Falls
+  exploriert: als **separater LLM-vs-LLM-Track** (RPS self-contained), in der **reduzierten Tiefschlag-
+  Variante**, und ERST nachdem der **P1-Stations-Sim** zeigt, dass schon das *flachste* Geometrie-Werkzeug
+  real zahlt. Zeigt P1 sich heuristik-gedeckelt/wertarm, ist das starke Evidenz, dass der noch geometrischere
+  Carrier enttäuscht — dann nicht verfolgen. (D. h. P1-Sim ist das Gate für die ganze Geometrie-Werkzeug-Idee.)
