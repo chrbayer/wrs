@@ -817,9 +817,14 @@ mit `shield_partner`/`shield_partner_station`; MP inklusive).
   `apply_decisions` rief `_try_activate_shield` ohne `current_player`-Pin — Sim (nie gesetzt) und
   MP-Server (bleibt 0) ließen so Schilde jedes Nicht-0-Spielers still fehlschlagen (traf auch die
   Heuristik-FORTRESS-Schilde). Jetzt `current_player=player_id` um die Produktionsschleife gepinnt.
-  **⚠ Diese Korrektur ändert Heuristik-Sim-Ergebnisse (FORTRESS-Schilde greifen nun für alle Slots) →
-  eigener Heuristik-Sim-Check (CPU) fällig.** Balance-Risiko hoch — LLM-Sim muss situative statt flächige
-  Nutzung zeigen (sonst wie FUT-40 B verworfen).
+  **Heuristik-Sim-Check erledigt (2026-07-10):** A/B 48 vs 48 gepaarte Seeds (2×FORTRESS+BAL+ECON,
+  small/120, conquest), Baseline 835708d vs b6f5dd7 → **keine Regression** (Timeout 95 %→93 %, gepaarte
+  Δ final_systems alle < 1 System = Rauschgrenze; Slot 0 mit in beiden Armen funktionierenden Schilden
+  zeigt schon −0,44). Reiner **Korrektheits**-Gewinn (Schilde greifen jetzt für alle Slots in Sim/MP wie
+  in SP), Balance-Fußabdruck vernachlässigbar (KI baut selten Schildpaare). Methodik: parallele
+  Source-Sims brauchen je eigenes `XDG_DATA_HOME` (sonst user://-Cache-Deadlock); Baseline/New getrennt
+  in der Zeit via `git checkout` + je 8× parallel, statt Worktree neben Main (das hängt). — Offen bleibt
+  der **LLM-Sim** für die eigentliche P2-Balance (situativ statt flächig, sonst wie FUT-40 B verworfen).
 - **P3 — Carrier (bauen + Ops) und Intercept:** nur GEMEINSAM sinnvoll (RPS Carrier→Intercept→Escort).
   Bricht die human-only-Konvention (CR-08, Memory). Höchster Aufwand + Balance-Risiko. **Zurückgestellt**,
   bis P1/P2 validiert sind und ein bewusster Design-Entscheid für KI-Carrier/Intercept vorliegt.
