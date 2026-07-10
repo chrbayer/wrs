@@ -1,0 +1,290 @@
+[
+  {
+    "perm": 0,
+    "slot_persona": [
+      "warlord",
+      "merchant",
+      "warden",
+      "opportunist"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm00",
+    "eval_start": 162,
+    "eval_end": 382
+  },
+  {
+    "perm": 1,
+    "slot_persona": [
+      "warlord",
+      "merchant",
+      "opportunist",
+      "warden"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm01",
+    "eval_start": 382,
+    "eval_end": 681
+  },
+  {
+    "perm": 2,
+    "slot_persona": [
+      "warlord",
+      "warden",
+      "merchant",
+      "opportunist"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm02",
+    "eval_start": 681,
+    "eval_end": 985
+  },
+  {
+    "perm": 3,
+    "slot_persona": [
+      "warlord",
+      "warden",
+      "opportunist",
+      "merchant"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm03",
+    "eval_start": 985,
+    "eval_end": 1194
+  },
+  {
+    "perm": 4,
+    "slot_persona": [
+      "warlord",
+      "opportunist",
+      "merchant",
+      "warden"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm04",
+    "eval_start": 1194,
+    "eval_end": 1354
+  },
+  {
+    "perm": 5,
+    "slot_persona": [
+      "warlord",
+      "opportunist",
+      "warden",
+      "merchant"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm05",
+    "eval_start": 1354,
+    "eval_end": 1564
+  },
+  {
+    "perm": 6,
+    "slot_persona": [
+      "merchant",
+      "warlord",
+      "warden",
+      "opportunist"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm06",
+    "eval_start": 1564,
+    "eval_end": 1903
+  },
+  {
+    "perm": 7,
+    "slot_persona": [
+      "merchant",
+      "warlord",
+      "opportunist",
+      "warden"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm07",
+    "eval_start": 1903,
+    "eval_end": 2350
+  },
+  {
+    "perm": 8,
+    "slot_persona": [
+      "merchant",
+      "warden",
+      "warlord",
+      "opportunist"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm08",
+    "eval_start": 2350,
+    "eval_end": 2580
+  },
+  {
+    "perm": 9,
+    "slot_persona": [
+      "merchant",
+      "warden",
+      "opportunist",
+      "warlord"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm09",
+    "eval_start": 2580,
+    "eval_end": 2755
+  },
+  {
+    "perm": 10,
+    "slot_persona": [
+      "merchant",
+      "opportunist",
+      "warlord",
+      "warden"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm10",
+    "eval_start": 2755,
+    "eval_end": 2955
+  },
+  {
+    "perm": 11,
+    "slot_persona": [
+      "merchant",
+      "opportunist",
+      "warden",
+      "warlord"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm11",
+    "eval_start": 2955,
+    "eval_end": 3202
+  },
+  {
+    "perm": 12,
+    "slot_persona": [
+      "warden",
+      "warlord",
+      "merchant",
+      "opportunist"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm12",
+    "eval_start": 3202,
+    "eval_end": 3359
+  },
+  {
+    "perm": 13,
+    "slot_persona": [
+      "warden",
+      "warlord",
+      "opportunist",
+      "merchant"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm13",
+    "eval_start": 3359,
+    "eval_end": 3638
+  },
+  {
+    "perm": 14,
+    "slot_persona": [
+      "warden",
+      "merchant",
+      "warlord",
+      "opportunist"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm14",
+    "eval_start": 3638,
+    "eval_end": 3861
+  },
+  {
+    "perm": 15,
+    "slot_persona": [
+      "warden",
+      "merchant",
+      "opportunist",
+      "warlord"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm15",
+    "eval_start": 3861,
+    "eval_end": 4128
+  },
+  {
+    "perm": 16,
+    "slot_persona": [
+      "warden",
+      "opportunist",
+      "warlord",
+      "merchant"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm16",
+    "eval_start": 4128,
+    "eval_end": 4273
+  },
+  {
+    "perm": 17,
+    "slot_persona": [
+      "warden",
+      "opportunist",
+      "merchant",
+      "warlord"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm17",
+    "eval_start": 4273,
+    "eval_end": 4462
+  },
+  {
+    "perm": 18,
+    "slot_persona": [
+      "opportunist",
+      "warlord",
+      "merchant",
+      "warden"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm18",
+    "eval_start": 4462,
+    "eval_end": 4682
+  },
+  {
+    "perm": 19,
+    "slot_persona": [
+      "opportunist",
+      "warlord",
+      "warden",
+      "merchant"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm19",
+    "eval_start": 4682,
+    "eval_end": 5008
+  },
+  {
+    "perm": 20,
+    "slot_persona": [
+      "opportunist",
+      "merchant",
+      "warlord",
+      "warden"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm20",
+    "eval_start": 5008,
+    "eval_end": 5203
+  },
+  {
+    "perm": 21,
+    "slot_persona": [
+      "opportunist",
+      "merchant",
+      "warden",
+      "warlord"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm21",
+    "eval_start": 5203,
+    "eval_end": 5486
+  },
+  {
+    "perm": 22,
+    "slot_persona": [
+      "opportunist",
+      "warden",
+      "warlord",
+      "merchant"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm22",
+    "eval_start": 5486,
+    "eval_end": 5646
+  },
+  {
+    "perm": 23,
+    "slot_persona": [
+      "opportunist",
+      "warden",
+      "merchant",
+      "warlord"
+    ],
+    "out": "/home/chrbayer/wrs/sim-scratch/persona-seed7/perm23",
+    "eval_start": 5646,
+    "eval_end": 5795
+  }
+]
