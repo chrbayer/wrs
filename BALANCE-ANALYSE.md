@@ -688,3 +688,49 @@ Fortress **3.9%→16.5%** (4×), Feld gesund: Rush entdominiert (45.5→31.0), a
 3.9-45.5), Timeout ~0%. Der große Einzelhebel war die **Batterie-Reduktion** (6.5→11.6% allein). Fortress ist
 jetzt viabel *und* eigenständig (fortifizierte Front + Ökonomie), kein Economy-Klon. 16.5% ist der schwächste,
 aber konkurrenzfähig — weiter pushen würde die Identität Richtung Economy verwässern.
+
+## 15. Startpositions-Schieflage — abschließende Bewertung (2026-07-10, abgehakt)
+
+Frage: Muss die Kartengenerierung *weiter* fair gemacht werden, oder ist die Rest-Schieflage akzeptabel?
+Auslöser war der Seed-7-LLM-Perm-Lauf (eine Position gewann 50 %, unabhängig von der Persona — `docs/sim-runs/
+perm24-dom75-persona-seed7/`).
+
+**Diagnose (all-BALANCED, 25 Karten je small/medium/large, jeder Slot = BALANCED → jeder Slot-Unterschied =
+reine Kartengeometrie):** Beste-Schlechteste-Spread **43–58 % der Karte auf ALLEN Größen** (kein Small-Map-
+Artefakt); in **92–100 %** der Spiele wird ein gleichstarker Spieler eliminiert.
+
+**Das überzeichnet aber die Unfairness — es ist großteils ein Symmetrie-Artefakt:**
+- In symmetrischer 4×-gleiche-Taktik-FFA wird *immer* jemand zusammengeschossen; das misst **FFA-Natur, nicht
+  Position**. §13 zeigt das Gegenteil für **gemischte** Taktiken: nach dem `ec03dd7`-Fairness-Fix Slot-Siegraten-
+  Spread nur **5pp**, Timeout **4 %** → reale Spiele sind entscheidbar und fair genug. Der Dead-Start-Patt war
+  schon 2026-07-08 gelöst.
+- Position→Slot ist **geshuffelt** (`_select_player_starts`) → **fair in Erwartung**, kein Spieler/Slot
+  systematisch benachteiligt. Der Seed-7-„Slot 2 = 50 %"-Effekt ist nur, weil bei *gleichem* Seed dieselbe
+  starke Position immer auf Slot 2 fällt; über verschiedene Spiele randomisiert der Shuffle das weg.
+
+**Zwei Fix-Hebel getestet, beide erfolglos:**
+- **Reject-Sampling auf erreichbare Neutrale** (k-Hop): kein Effekt (feuert kaum → Karten sind auf der Metrik
+  schon ausgewogen). Die Schieflage liegt *nicht* an der Expansions-Gelegenheit.
+- **max-Summe-der-Abstände als Tiebreak** (statt nur max-min): ändert ~½ der Karten, aber die neuen sind
+  **gleich schief** — kein Balance-Gewinn. (Für 4 Spieler gilt max-Summe ≈ max-min → beide drücken in die
+  Ecken; Unterschied erst ab 5+ Spielern relevant.)
+- ⇒ Die Rest-Schieflage ist **weder Abstand noch Neutralen-Erreichbarkeit**; der wahre Treiber (vermutlich
+  **Zentralität / Anzahl der Fronten**) ist ungemessen und bräuchte eine teure *positions-fixierte* Diagnose
+  (viele Spiele je identischer Karte, per-Position-Winrate) mit unsicherem Nutzen.
+
+**Verdict: AKZEPTABEL** — nicht weiter fixen. (1) `ec03dd7` löste die reale (gemischte) Schieflage bereits
+(5pp/4 %). (2) Fair in Erwartung (Shuffle). (3) Die in symmetrischen Läufen sichtbare Per-Karte-Swinginess ist
+teils FFA-Natur, teils Charakter (wie unterschiedliche RTS-Maps). (4) Zwei plausible Fixes bringen nichts.
+
+**Das Design-Ventil für den schwachen Spawn ist DIPLOMATIE.** Wer zufällig eine schwache Position zieht, hat
+ein **In-Game-Gegenmittel** gegen die Auslöschung: ein Bündnis (Nichtangriff, geteilte Sicht/Radar, Geschenk-
+Flotten — und mit FUT-44 sogar ein *gemeinsamer* Sieg). Das macht die Restschieflage nicht nur akzeptabel,
+sondern gibt der Diplomatie einen klaren Zweck: **Comeback-/Überlebensmechanik für benachteiligte Spieler**
+(genau das zeigt der laufende LLM-Test — schwächere Spieler verhandeln früh Bündnisse). Die Restschieflage ist
+damit *bewusster Teil des Spiels*, kein Bug.
+
+**Methodik-Notiz (Diagnose-Harness steht jetzt):** `build_sim.sh` → `exports/wrs_sim` (Binary; **foreground-
+only** — `&`/Pipe lassen es nach dem Banner sterben) für Einzelläufe; **massiv-parallele Source-godot-Läufe**
+mit isoliertem `XDG_DATA_HOME` je Instanz + **INLINE-Args** (unquoted `$C` in zsh wird NICHT zerlegt → 0 Spiele).
+⚠ Metrik-Warnung: Win-Rate/dead% aus symmetrischen All-gleiche-Taktik-Läufen misst **FFA-Natur, nicht Karten-
+Fairness** — für Positions-Fairness gemischte Taktiken (§13) oder positions-fixierte Messung nutzen.
