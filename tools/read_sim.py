@@ -11,10 +11,16 @@ Usage:
   --reasons         also print each acting player's one-line doctrine reason
   --game N          only render game N (1-based)
 """
-import json, sys
+import json, sys, re
 
 def load(p):
     return [json.loads(l) for l in open(p) if l.strip()]
+
+# Mirror the in-game chat dedup (main.gd _chat_norm/_chat_is_duplicate): ids/numbers -> #, so repetition
+# and id-swapped parroting collapse. Lets the transcript show what is actually DELIVERED, not just proposed.
+def _norm(t):
+    s = re.sub(r'[a-z]?[0-9]+', '#', t.lower())
+    return re.sub(r'[^a-z#]+', ' ', s).strip()
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -71,6 +77,8 @@ def main():
         out = games_data[gi-1] if gi-1 < len(games_data) else None
         print(f"\n{'═'*70}\n  GAME {gi}" + (f"  (seed {out.get('seed')})" if out else "") + f"\n{'═'*70}")
         last_target = {}
+        delivered = []   # (turn, sender, recipient, norm) — for the dedup mirror
+        n_prop = n_deliv = 0
         for r in g:
             t = int(r.get("turn", 0)); pid = int(r.get("player", -1))
             doc = r.get("doctrine", {}) or {}
@@ -85,9 +93,20 @@ def main():
                 print(f"  T{t:<3} {who(pid):<16} ⚑ {dip_str(a)}")
             ch = r.get("chat")
             if ch and ch.get("text"):
+                n_prop += 1
                 to = int(ch.get("recipient_id", -1))
+                nrm = _norm(ch["text"])
+                dup = len(nrm) >= 4 and any(
+                    d[3] == nrm and t - d[0] <= 15 and ((d[1] == pid and d[2] == to) or d[2] == pid)
+                    for d in delivered)
                 dst = "ALL (broadcast)" if to < 0 else who(to)
-                print(f"  T{t:<3} 💬 {who(pid):<14} → {dst}: \"{ch['text']}\"")
+                if dup:
+                    print(f"  T{t:<3} ⨯ [DROPPED dup] {who(pid)} → {dst}: \"{ch['text']}\"")
+                else:
+                    n_deliv += 1
+                    delivered.append((t, pid, to, nrm))
+                    print(f"  T{t:<3} 💬 {who(pid):<14} → {dst}: \"{ch['text']}\"")
+        print(f"  … chat: {n_deliv} delivered / {n_prop} proposed (dedup dropped {n_prop-n_deliv})")
         if out:
             elim = out.get("elimination_turns") or []
             e = ", ".join(f"{who(i)} T{elim[i]}" for i in range(len(elim)) if elim[i] >= 0)

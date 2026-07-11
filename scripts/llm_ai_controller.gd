@@ -173,7 +173,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	rec["doctrine"] = doctrine
 	rec["doctrine_parsed"] = not doctrine.is_empty()
 	# FUT-37 Phase 1: structured diplomacy from the Stage-1 doctrine (ids validated at apply time).
-	var diplomacy_actions: Array = _parse_diplomacy(doctrine_raw)
+	var diplomacy_actions: Array = _parse_diplomacy(doctrine_raw, state)
 	rec["diplomacy"] = diplomacy_actions
 	# FUT-37 Phase 2: optional natural-language chat message from Stage 1.
 	var chat_msg: Dictionary = _parse_chat_message(doctrine_raw)
@@ -610,7 +610,7 @@ func _parse_doctrine(content: String) -> Dictionary:
 
 ## FUT-37 Phase 1: extract the Stage-1 "diplomacy" list and map it to engine diplomacy_actions
 ## ({type, partner_id|negotiation_id|alliance_id}). Invalid/unknown ids are ignored at apply time.
-func _parse_diplomacy(content: String) -> Array:
+func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 	var json_str := _extract_json(content)
 	if json_str.is_empty():
 		return []
@@ -620,6 +620,21 @@ func _parse_diplomacy(content: String) -> Array:
 	var raw = data.get("diplomacy", [])
 	if typeof(raw) != TYPE_ARRAY:
 		return []
+	# Valid ids for THIS player, to drop spurious approve/cancel/terminate. The model repeatedly re-approves
+	# an already-formed alliance id (al_N, lifted from the terminate option) or a hallucinated id every turn;
+	# apply ignores them, but they clutter the record and waste the diplomacy slot. Only filter when we have
+	# state (LLM path); empty state = no filtering (backward-compatible).
+	var pid: int = int(state.get("player_id", -1))
+	var has_state: bool = pid >= 0
+	var valid_offers: Dictionary = {}
+	for neg in state.get("negotiations", []):
+		if int(neg.get("player_a", -1)) == pid or int(neg.get("player_b", -1)) == pid:
+			valid_offers[str(neg.get("negotiation_id", ""))] = true
+	var valid_alliances: Dictionary = {}
+	for al in state.get("alliances", []):
+		if str(al.get("status", "")) != "dissolved" and (int(al.get("player_a", -1)) == pid or int(al.get("player_b", -1)) == pid):
+			valid_alliances[str(al.get("id", ""))] = true
+
 	var actions: Array = []
 	for a in raw:
 		if typeof(a) != TYPE_DICTIONARY:
@@ -632,11 +647,11 @@ func _parse_diplomacy(content: String) -> Array:
 			actions.append({"type": "negotiate", "partner_id": ids.to_int(),
 				"offer_f": maxi(0, int(a.get("offer_f", 0))), "offer_b": maxi(0, int(a.get("offer_b", 0))),
 				"demand_f": maxi(0, int(a.get("demand_f", 0))), "demand_b": maxi(0, int(a.get("demand_b", 0)))})
-		elif t == "approve":
+		elif t == "approve" and (not has_state or valid_offers.has(ids)):
 			actions.append({"type": "approve", "negotiation_id": ids})
-		elif t == "cancel":
+		elif t == "cancel" and (not has_state or valid_offers.has(ids)):
 			actions.append({"type": "cancel", "negotiation_id": ids})
-		elif t == "terminate":
+		elif t == "terminate" and (not has_state or valid_alliances.has(ids)):
 			actions.append({"type": "terminate", "alliance_id": ids})
 	return actions
 
@@ -648,6 +663,10 @@ func _parse_chat_message(content: String) -> Dictionary:
 		return {}
 	var data = _json_parse_quiet(json_str)
 	if typeof(data) != TYPE_DICTIONARY:
+		return {}
+	# Structural gate (FUT-37): a message is delivered ONLY when the model set "speak": true. The grammar
+	# already omits "message" unless speak is true; this is the belt-and-suspenders check for any non-grammar path.
+	if not bool(data.get("speak", false)):
 		return {}
 	var m = data.get("message", null)
 	if typeof(m) != TYPE_DICTIONARY:

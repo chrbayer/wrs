@@ -5091,12 +5091,45 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 ## FUT-37 Phase 2: post a chat message from an AI/LLM player (SP + sim). Stored like a locally-sent
 ## message (sealed for hotseat privacy); the human sees it when their turn unseals + they open chat.
 ## recipient_id -1 = global (matches the stored-data convention), >=0 = a specific player.
+## FUT-37 chat dedup: normalise a message so repetition and id-swapped parroting collapse to the same
+## string — lowercase, replace every id/number token (p0, S12, 5, 17…) with "#", strip punctuation.
+func _chat_norm(t: String) -> String:
+	var s := t.to_lower()
+	var re := RegEx.new(); re.compile("[a-z]?[0-9]+")   # ids + numbers -> #
+	s = re.sub(s, "#", true)
+	var re2 := RegEx.new(); re2.compile("[^a-z#]+")      # collapse punctuation/space
+	s = re2.sub(s, " ", true)
+	return s.strip_edges()
+
+## True if this candidate is a near-duplicate of a recent message — either the SAME sender repeating
+## itself to the SAME recipient, or the sender PARROTING a message it recently received. Content-blind
+## only in that it never judges quality; it just refuses to deliver the same line twice. (§FUT-37 tuning.)
+func _chat_is_duplicate(sender_id: int, recipient_id: int, text: String) -> bool:
+	var norm := _chat_norm(text)
+	if norm.length() < 4:
+		return false
+	var cutoff := current_turn - 15
+	for i in range(_chat_messages.size() - 1, -1, -1):
+		var m: Dictionary = _chat_messages[i]
+		if int(m.get("turn", 0)) < cutoff:
+			break
+		if _chat_norm(str(m.get("text", ""))) != norm:
+			continue
+		# repetition (same sender→recipient) OR parrot (sender echoes a line addressed to it)
+		if (int(m.get("sender_id", -1)) == sender_id and int(m.get("recipient_id", -2)) == recipient_id) \
+				or int(m.get("recipient_id", -2)) == sender_id:
+			return true
+	return false
+
+
 func _post_llm_chat(player_id: int, text: String, recipient_id: int) -> void:
 	text = text.strip_edges()
 	if text.is_empty() or player_id < 0 or player_id >= players.size():
 		return
 	if text.length() > CHAT_MAX_LENGTH:
 		text = text.substr(0, CHAT_MAX_LENGTH)
+	if _chat_is_duplicate(player_id, recipient_id, text):
+		return  # drop repetition / parroting rather than deliver the same line twice
 	_chat_messages.append({
 		"sender_id": player_id,
 		"sender_name": players[player_id].player_name,

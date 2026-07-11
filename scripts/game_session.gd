@@ -1874,6 +1874,8 @@ func _post_ai_chat(player_id: int, text: String, recipient_id: int) -> void:
 		return
 	if text.length() > CHAT_MAX_LENGTH:
 		text = text.substr(0, CHAT_MAX_LENGTH)
+	if _game._chat_is_duplicate(player_id, recipient_id, text):
+		return  # FUT-37 dedup: drop repetition / parroting (shared with SP via _game)
 	var msg := {
 		"type": "chat_message",
 		"sender_id": player_id,
