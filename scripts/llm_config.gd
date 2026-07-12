@@ -44,6 +44,23 @@ const DISABLE_THINKING: bool = true
 static var GRAMMAR_ENDPOINT: String = OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") if OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") != "" else ENDPOINT
 const GRAMMAR_MODEL: String = "qwen-moe"
 
+# ── Chat-text offload (FUT-37, planned llama-3.3) ──────────────────────────────────────────────────
+# The small qwen model runs the whole game (doctrine, orders, the speak-gate, recipient and message
+# INTENT) but writes flat, repetitive chat prose. When CHAT_ENDPOINT is set, the ACTUAL chat TEXT is
+# authored by a SEPARATE, grammar-FREE call to a larger prose model (e.g. llama-3.3-70B on :8003) from
+# qwen's intent + persona + relationship + the recent thread; qwen still gates WHETHER and TO WHOM.
+# EMPTY (default) = feature OFF → qwen writes the text itself (the small-model fallback, committed 3106a22),
+# so every sim/deploy without a llama instance is unaffected. Opt in with WRS_LLM_CHAT_ENDPOINT, e.g.
+#   WRS_LLM_CHAT_ENDPOINT=http://127.0.0.1:8003/v1/chat/completions
+# A failed/timed-out authoring call is non-fatal: the turn keeps qwen's own text (graceful degrade).
+static var CHAT_ENDPOINT: String = OS.get_environment("WRS_LLM_CHAT_ENDPOINT")
+const CHAT_MODEL: String = "llama"        # llama.cpp ignores this; the loaded model answers
+const CHAT_TEMPERATURE: float = 0.85      # prose wants more variety than the low-temp order stages
+const CHAT_MAX_TOKENS: int = 200          # one or two sentences — bounds the extra latency
+
+static func chat_authoring_enabled() -> bool:
+	return not CHAT_ENDPOINT.strip_edges().is_empty()
+
 # Number of KV slots the llama-server was launched with (`--parallel N`). When > 1, each LLM player is
 # pinned to FIXED slot(s) (`id_slot`, mapped by player_id so it survives other players' elimination) and
 # players infer concurrently; when 1, all players serialize onto slot 0 (the §17 workaround).

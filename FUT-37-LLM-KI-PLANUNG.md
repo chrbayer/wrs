@@ -898,3 +898,53 @@ Defensiv-Station behalten.
   Variante**, und ERST nachdem der **P1-Stations-Sim** zeigt, dass schon das *flachste* Geometrie-Werkzeug
   real zahlt. Zeigt P1 sich heuristik-gedeckelt/wertarm, ist das starke Evidenz, dass der noch geometrischere
   Carrier enttäuscht — dann nicht verfolgen. (D. h. P1-Sim ist das Gate für die ganze Geometrie-Werkzeug-Idee.)
+
+## 28. Chat-Text-Auslagerung (llama-3.3) + Bündnis-Eröffnungs-Gate (2026-07-12, validiert)
+
+### 28.1 Zwei-Modell-Split für den Chat
+Das kleine qwen-MoE (:8001) fährt weiterhin das **ganze** Spiel — Doktrin, Orders, und für den Chat die
+Entscheidungen **OB** geredet wird (speak-Gate), **AN WEN** (recipient) und **WAS** (der `intent`, sein
+eigener Entwurf). Nur der **Prosa-Text** wird ausgelagert: bei `speak=true` und gesetztem
+`WRS_LLM_CHAT_ENDPOINT` schreibt ein größeres Modell (llama-3.3-70B, :8003) die tatsächliche Zeile aus dem
+intent. Leerer Endpoint = Feature AUS → qwen schreibt den Text selbst (der committete Small-Model-Fallback,
+3106a22); jeder Sim/Deploy ohne llama bleibt unberührt. Ein fehlgeschlagener/getimeouteter Authoring-Call
+ist nicht-fatal: der Zug behält qwens eigenen Text.
+
+**Warum die ENTSCHEIDUNG bei qwen bleibt (nicht Latenz, sondern Kohärenz):** „soll etwas gesagt werden" ist
+untrennbar vom Zug — qwen sitzt auf dem vollen Zustand, der Doktrin und den Diplomatie-Optionen und
+produziert speak/whom/intent als Felder *einer* kohärenten Doktrin-JSON, gebunden an die Orders derselben
+Runde („Worte binden Taten"). Die Entscheidung zu llama zu verlagern hieße entweder, llama den ganzen
+strategischen Zug mitdenken zu lassen (Aufteilung aufgegeben) oder den Chat von den Taten zu entkoppeln.
+Zudem: das speak-Boolean liefert qwen gratis mit; gäbe llama es, wäre das ein llama-Call **jede** Runde
+(~40/Spiel) statt nur bei speak=true (~6-13/Spiel).
+
+**Rückkopplung läuft auf llamas Text, nicht auf dem intent:** gespeichert im Chatlog wird `chat_message.text`
+= llamas Zeile (`main.gd` 5053/5137, `game_session.gd` 1866/1884); der intent bleibt nur im Eval-Log. Damit
+sieht qwen nächste Runde via `chat_digest` genau das, was llama „verhandelt" hat — für Empfänger UND Sprecher.
+qwen handelt in Runde N zwar nach seinem intent, während alle ab N+1 llamas Text als Zusage behandeln; die
+Lücke ist null, solange llama dem intent treu bleibt — deshalb die Bindungsklausel unten.
+
+### 28.2 Kontext-Stufe „Geerdet" (gewählt 2026-07-12)
+`LlmPromptBuilder.chat_authoring_messages` gibt llama: Persona-Stimme + Beziehung (Ally/Rival, privat/
+broadcast) + den Gesprächsverlauf (letzte 8) + qwens intent — **plus** den `world_state(state)`-Digest
+(dieselben Standings/Systeme/Bedrohungen/Dominanz wie qwens Stage-1) und qwens **Doktrin** dieser Runde
+(posture/target/reason). Keine statischen Regeln (Prosa braucht sie nicht). **Bindungsklausel:** llama darf
+den intent mit *wahren* Fakten aus THE SITUATION schärfen, aber „promise NOTHING your plan does not
+support" — der intent bleibt der Vertrag zu den Taten. Kosten: der volle Digest verdoppelt die
+Authoring-Latenz (Lean-Smoke ~10-13s → geerdet Median ~21s), bei ~seltenem Chat akzeptabel.
+
+**Validierung (seed 42, 4 LLM, 40 Runden, kombinierter Build):** 13 authored Nachrichten, 0 Fallbacks / 0
+CHAT-FAIL / 0 HTTP-Fehler. Zeilen nennen *echte* Systeme (S4/S10/S12), koordinieren mehrrundig (p3+p1 gegen
+p0s S4) und binden an die Doktrin: `terminate al_0` (T25) fällt mit der Verrats-Nachricht an p2 zusammen; ab
+T28 dreht der Merchant auf `attack/t=p3` und droht p3. Der Warlord (p0) wird durch die koordinierte
+Diplomatie ausgeschaltet (T27) — emergentes Zusammenspiel.
+
+### 28.3 Bündnis-Eröffnungs-Gate (intel-basiert, symmetrisch)
+Ein Bündnis in Runde 1 ist blind (kein Scouting-Intel, keine erkannte geteilte Bedrohung) und für aggressive
+Personas out-of-character — beobachtet: Warlord *warb* Runde 1 um ein Bündnis, Merchant nahm sofort an.
+`LlmPromptBuilder.alliance_proposals_allowed(state)`: ein NEUES Bündnis (negotiate/approve) ist erst erlaubt
+ab `turn >= ShipTypes.ALLIANCE_OPENING_MIN_TURN` (=3) UND wenn der Spieler ≥1 gegnerisches System gescoutet
+hat. `terminate` (Verrat) ist nie gegatet. Durchgesetzt doppelt: `diplomacy_options` listet unter dem Gate
+weder Neu-Vorschläge noch offene Angebote (symmetrisch), und `_parse_diplomacy` verwirft negotiate/approve —
+nötig, weil `negotiate` eine frei getippte Spieler-ID trägt, die nie durch die Optionsliste läuft. Validiert:
+Runde 1-2 diplomatie-leer; erstes Bündnis T5/T6 (opportunist wirbt, warden nimmt an — beide in-persona).

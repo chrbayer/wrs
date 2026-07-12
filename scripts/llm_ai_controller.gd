@@ -177,6 +177,18 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	rec["diplomacy"] = diplomacy_actions
 	# FUT-37 Phase 2: optional natural-language chat message from Stage 1.
 	var chat_msg: Dictionary = _parse_chat_message(doctrine_raw)
+	# Chat-text offload (FUT-37): qwen decided WHETHER, TO WHOM and the message INTENT; when a larger prose
+	# model is configured, have IT author the actual line from that intent + context. Kept out of the KV-cached
+	# order conversation (separate endpoint) and non-fatal — on failure the turn keeps qwen's own text.
+	if not chat_msg.is_empty() and LlmConfig.chat_authoring_enabled() and not _aborted:
+		var t_chat := Time.get_ticks_msec()
+		var authored: String = await _author_chat_text(player_id, int(chat_msg.get("recipient_id", -1)),
+			str(chat_msg.get("text", "")), state, p_chat, doctrine)
+		rec["chat_ms"] = Time.get_ticks_msec() - t_chat
+		if not authored.is_empty():
+			chat_msg["intent"] = str(chat_msg["text"])  # keep qwen's seed for the eval log
+			chat_msg["text"] = authored
+			chat_msg["authored"] = true
 	if not chat_msg.is_empty():
 		rec["chat"] = chat_msg
 	if _aborted:
@@ -230,7 +242,8 @@ var last_chat_error: String = ""
 ## A non-empty `grammar` (GBNF) hard-constrains the output and replaces the json_object response_format.
 ## endpoint/model default to the primary (reasoning) instance; the structuring pass overrides them.
 func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig.TEMPERATURE,
-		endpoint: String = LlmConfig.ENDPOINT, model: String = LlmConfig.MODEL) -> String:
+		endpoint: String = LlmConfig.ENDPOINT, model: String = LlmConfig.MODEL,
+		force_json: bool = true, p_max_tokens: int = -1, send_think_hint: bool = true) -> String:
 	last_chat_error = ""
 	if _aborted:
 		return ""  # controller cancelled — don't start a new request that would re-park this coroutine
@@ -238,22 +251,25 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		"model": model,
 		"messages": messages,
 		"temperature": temperature,
-		"max_tokens": LlmConfig.MAX_TOKENS,
+		"max_tokens": LlmConfig.MAX_TOKENS if p_max_tokens < 0 else p_max_tokens,
 		"cache_prompt": true,
 	}
 	# Pin to this player's fixed KV slot (per stage) so its prompt cache is reused instead of being evicted
-	# by another player's request (only meaningful on a multi-slot server; -1 lets the server pick).
+	# by another player's request (only meaningful on a multi-slot server; -1 lets the server pick). NEVER
+	# pin the chat-authoring call: it targets a DIFFERENT server (CHAT_ENDPOINT) whose slots don't match.
 	var use_slot := slot_stage2 if _stage_label == "stage2" else slot_stage1
-	if use_slot >= 0:
+	if use_slot >= 0 and _stage_label != "chat":
 		payload["id_slot"] = use_slot
-	if grammar.is_empty():
-		payload["response_format"] = {"type": "json_object"}
-	else:
+	if not grammar.is_empty():
 		payload["grammar"] = grammar
+	elif force_json:
+		payload["response_format"] = {"type": "json_object"}
+	# else: free-form text (the chat-authoring pass) — no grammar, no JSON response_format.
 	# Best-effort request hint to skip the <think> block (qwen3 has on/off only). NOT reliable on a
 	# reasoning-capable instance — the real reasoning-off switch is server-side (see LlmConfig); left on
-	# as a harmless hint that reinforces the reasoning-free deployment.
-	if LlmConfig.DISABLE_THINKING:
+	# as a harmless hint that reinforces the reasoning-free deployment. Skipped for the chat-authoring call
+	# (a non-qwen template that need not understand the kwarg).
+	if LlmConfig.DISABLE_THINKING and send_think_hint:
 		payload["chat_template_kwargs"] = {"enable_thinking": false}
 	var body := JSON.stringify(payload)
 	# Per-call telemetry: wall-clock timestamp, request bytes, response bytes, status, latency — appended
@@ -626,6 +642,10 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 	# state (LLM path); empty state = no filtering (backward-compatible).
 	var pid: int = int(state.get("player_id", -1))
 	var has_state: bool = pid >= 0
+	# FUT-37 opening gate: no forming a NEW alliance before the player has real intel (past the opening turns
+	# AND a rival scouted). Enforced here too because negotiate takes a free-typed player id that never went
+	# through the options list, so the prompt gate alone can't stop it. terminate/cancel stay allowed.
+	var allow_new: bool = (not has_state) or LlmPromptBuilder.alliance_proposals_allowed(state)
 	var valid_offers: Dictionary = {}
 	for neg in state.get("negotiations", []):
 		if int(neg.get("player_a", -1)) == pid or int(neg.get("player_b", -1)) == pid:
@@ -643,11 +663,11 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 		var ids := str(a.get("id", "")).strip_edges()
 		if ids.is_empty():
 			continue
-		if t == "negotiate" and ids.is_valid_int():
+		if t == "negotiate" and ids.is_valid_int() and allow_new:
 			actions.append({"type": "negotiate", "partner_id": ids.to_int(),
 				"offer_f": maxi(0, int(a.get("offer_f", 0))), "offer_b": maxi(0, int(a.get("offer_b", 0))),
 				"demand_f": maxi(0, int(a.get("demand_f", 0))), "demand_b": maxi(0, int(a.get("demand_b", 0)))})
-		elif t == "approve" and (not has_state or valid_offers.has(ids)):
+		elif t == "approve" and allow_new and (not has_state or valid_offers.has(ids)):
 			actions.append({"type": "approve", "negotiation_id": ids})
 		elif t == "cancel" and (not has_state or valid_offers.has(ids)):
 			actions.append({"type": "cancel", "negotiation_id": ids})
@@ -677,6 +697,45 @@ func _parse_chat_message(content: String) -> Dictionary:
 	if text.length() > 240:
 		text = text.substr(0, 240)
 	return {"text": text, "recipient_id": int(m.get("to", -1))}
+
+
+## Chat-text offload (FUT-37): author the final chat line on the larger prose model (CHAT_ENDPOINT) from
+## qwen's message INTENT plus persona / relationship / recent thread. Returns the cleaned line, or "" on any
+## failure (caller then keeps qwen's own text). One grammar-free, size-capped call; no KV pinning.
+func _author_chat_text(speaker_id: int, recipient_id: int, intent_text: String,
+		state: Dictionary, chat: Array, doctrine: Dictionary = {}) -> String:
+	if intent_text.strip_edges().is_empty():
+		return ""
+	var messages := LlmPromptBuilder.chat_authoring_messages(persona_key, speaker_id, recipient_id,
+		intent_text, state, chat, doctrine)
+	_stage_label = "chat"
+	var raw: String = await _chat(messages, "", LlmConfig.CHAT_TEMPERATURE, LlmConfig.CHAT_ENDPOINT,
+		LlmConfig.CHAT_MODEL, false, LlmConfig.CHAT_MAX_TOKENS, false)
+	if raw.strip_edges().is_empty():
+		return ""
+	return _clean_authored(raw)
+
+
+## Tidy a prose model's chat line: strip any <think> block, wrapping quotes, a leading "You:"/"pN:" speaker
+## tag it may prepend, and newlines; cap to the 240-char delivery limit (matches _parse_chat_message).
+func _clean_authored(raw: String) -> String:
+	var t := raw
+	var ts := t.find("<think>")
+	if ts != -1:
+		var te := t.find("</think>", ts)
+		t = (t.substr(0, ts) + t.substr(te + 8)) if te != -1 else t.substr(0, ts)
+	t = t.strip_edges()
+	# Drop a leading speaker tag the model sometimes adds ("You: …", "p3: …", "Warlord: …").
+	var colon := t.find(":")
+	if colon > 0 and colon <= 12 and not t.substr(0, colon).contains(" "):
+		t = t.substr(colon + 1).strip_edges()
+	# Unwrap surrounding quotes.
+	if t.length() >= 2 and (t[0] == "\"" or t[0] == "'") and t[t.length() - 1] == t[0]:
+		t = t.substr(1, t.length() - 2).strip_edges()
+	t = t.replace("\n", " ").replace("  ", " ").strip_edges()
+	if t.length() > 240:
+		t = t.substr(0, 240)
+	return t
 
 
 ## A doctrine is usable only if it parsed AND carries a real posture. An empty dict (unparseable) or a

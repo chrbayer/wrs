@@ -37,6 +37,10 @@ const MAX_PRODUCTION_RATE: int = 8
 
 # Alliance constants (FUT-29)
 const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation expires
+# FUT-37: opening gate on NEW alliances (LLM players). A round-1 alliance is blind — no scouting intel and
+# no identified shared threat. Proposing/approving a NEW alliance is allowed only from this turn on AND once
+# the player has scouted at least one rival system (see LlmPromptBuilder.alliance_proposals_allowed).
+const ALLIANCE_OPENING_MIN_TURN: int = 3
 
 # Fighter morale (long travel penalty)
 const FIGHTER_MORALE_THRESHOLD: int = 2  # Travel turns without penalty

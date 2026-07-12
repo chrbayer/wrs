@@ -100,12 +100,18 @@ def main():
                     d[3] == nrm and t - d[0] <= 15 and ((d[1] == pid and d[2] == to) or d[2] == pid)
                     for d in delivered)
                 dst = "ALL (broadcast)" if to < 0 else who(to)
+                # Chat-text offload (FUT-37): when llama authored the line, qwen's original draft is kept as
+                # "intent" — show it so you can judge the prose model's rewrite against the intent.
+                intent = ch.get("intent", "")
+                auth = " [llama]" if ch.get("authored") else ""
                 if dup:
                     print(f"  T{t:<3} ⨯ [DROPPED dup] {who(pid)} → {dst}: \"{ch['text']}\"")
                 else:
                     n_deliv += 1
                     delivered.append((t, pid, to, nrm))
-                    print(f"  T{t:<3} 💬 {who(pid):<14} → {dst}: \"{ch['text']}\"")
+                    print(f"  T{t:<3} 💬 {who(pid):<14} → {dst}{auth}: \"{ch['text']}\"")
+                    if intent and _norm(intent) != nrm:
+                        print(f"       ↳ intent: \"{intent}\"")
         print(f"  … chat: {n_deliv} delivered / {n_prop} proposed (dedup dropped {n_prop-n_deliv})")
         if out:
             elim = out.get("elimination_turns") or []

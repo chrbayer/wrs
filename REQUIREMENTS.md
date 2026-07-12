@@ -1343,6 +1343,15 @@
 | LOBBY_TIMEOUT_PUBLIC_SEC | 1800 s (30 min) | Default timeout for public real-time lobbies; overridable via `--lobby-timeout-public=<s>` |
 | LOBBY_TIMEOUT_PUBLIC_SLOW_SEC | 604800 s (7 days) | Default timeout for public slow-mode lobbies; overridable via `--lobby-timeout-public-slow=<s>` |
 
+### LLM AI player (FUT-37) — ship_types.gd / llm_config.gd
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| ALLIANCE_OPENING_MIN_TURN | 3 | Opening gate on forming a NEW alliance (LLM players): negotiate/approve are allowed only from this turn on AND once the player has scouted ≥1 rival system — a round-1 alliance is blind. `terminate` (betrayal) is never gated. Enforced in `LlmPromptBuilder.alliance_proposals_allowed`, `diplomacy_options` and `_parse_diplomacy` |
+| WRS_LLM_CHAT_ENDPOINT | (env, default empty) | When set, the chat TEXT is authored by a separate prose model (e.g. llama-3.3 on :8003) from qwen's intent; empty = qwen writes it itself (small-model fallback). See `LlmConfig.CHAT_ENDPOINT` |
+| CHAT_TEMPERATURE | 0.85 | Sampling temperature for the chat-authoring call (prose wants more variety than the low-temp order stages) |
+| CHAT_MAX_TOKENS | 200 | Generation cap for one authored chat line (one or two sentences; bounds the extra latency) |
+
 ---
 
 ## Notes
