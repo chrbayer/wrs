@@ -120,8 +120,12 @@ LLM-`rules_digest`. Rein mechanischer, gut testbarer Rename.
 
 ## 10. Phasenplan (inkrementell, je Phase committbar + testbar)
 
-- **P0 — Fundament:** `Ruleset`-Struktur + Presets + Migration; die bestehenden 4 Toggles (FoW/Rebellion/
-  Marauders/Contested) + Allied-Victory dorthin konsolidieren. Kein Verhaltensänderung (Default FULL).
+- **P0 — Fundament:** ✅ ERLEDIGT (96bf1b9). `scripts/ruleset.gd` (`class_name Ruleset`): Felder je Modul,
+  `to_dict`/`from_dict` mit Migration (fehlend→true), `normalize()` (Abhängigkeitsgraph §3), Presets
+  full/ai_friendly/classic. `main.game_ruleset` wird von `_finalize_ruleset()` an allen Start-/Load-Pfaden
+  (`_start_game` = SP+MP-Server+Sim, `_start_game_from_state` = Load) aus den bestehenden `game_*_enabled`
+  gebaut+normalisiert. Verhaltensneutral (FULL-Default, 1:1). Die Legacy-Bools bleiben vorerst der
+  Lese-Pfad; Read-Site-Migration + kanonische Ruleset-Serialisierung erfolgen inkrementell in P2/P3.
 - **P1 — Rename** `RAIDER_*` → `MARAUDER_*` (isoliert, mechanisch).
 - **P2 — Bedingter LLM-Prompt:** `rules_digest`/`options` gegen das Ruleset (der KI-Ehrlichkeits-Gewinn).
   Verifikation: LLM-Sim mit reduziertem Ruleset → Prompt enthält nur aktive Module, 0 illegale Orders.
