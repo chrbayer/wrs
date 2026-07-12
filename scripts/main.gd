@@ -1221,6 +1221,17 @@ func _start_game(player_configs: Array = []) -> void:
 		if p.is_ai and p.ai_tactic == Player.AiTactic.LLM and p.llm_persona.is_empty():
 			p.llm_persona = _persona_keys[_llm_idx % _persona_keys.size()]
 			_llm_idx += 1
+	# FUT-37: name LLM players by their persona ("Warlord", "Merchant", …) now that personas are assigned,
+	# so humans see a character instead of "AI 3 (LLM)". Disambiguate duplicate personas with a numeral.
+	# Propagates to MP clients via to_dict/from_dict and to chat via the stored sender_name.
+	var _persona_name_seen := {}
+	for p in players:
+		if p.ai_tactic == Player.AiTactic.LLM and not p.llm_persona.is_empty():
+			p.apply_persona_name()
+			var c := int(_persona_name_seen.get(p.player_name, 0)) + 1
+			_persona_name_seen[p.player_name] = c
+			if c > 1:
+				p.player_name = "%s %d" % [p.player_name, c]
 
 	# FUT-32: capture seed before generating so replay is possible (optional seed entry on setup).
 	# In server_mode the caller (game_session / simulation_runner) sets _game_seed itself.

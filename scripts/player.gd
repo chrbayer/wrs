@@ -68,6 +68,15 @@ func _init(player_id: int, name: String = "", p_is_ai: bool = false, p_ai_tactic
 		color = NEUTRAL_COLOR
 
 
+## FUT-37: give an LLM AI a persona-flavored display NAME (e.g. "Warlord", "Opportunist") so humans face a
+## character, not "AI 3 (LLM)". _init runs BEFORE llm_persona is assigned (main/game_session set it after
+## construction), so the caller re-applies this once the persona is known. No-op for non-LLM / persona-less
+## players. Callers disambiguate duplicate personas (see main._init_game).
+func apply_persona_name() -> void:
+	if ai_tactic == AiTactic.LLM and not llm_persona.strip_edges().is_empty():
+		player_name = llm_persona.capitalize()
+
+
 static func get_neutral_color() -> Color:
 	return NEUTRAL_COLOR
 

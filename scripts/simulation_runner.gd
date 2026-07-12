@@ -132,10 +132,13 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	game._game_seed = game_seed
 	game._start_game(player_configs)
 
-	# FUT-37: assign each LLM slot its persona (start-position-stable, since seed fixes the map).
+	# FUT-37: assign each LLM slot its persona (start-position-stable, since seed fixes the map), then
+	# refresh its persona display name so the logs match the explicit persona (init named it from the
+	# round-robin persona before this override).
 	for i in range(n):
 		if tactics[i] == Player.AiTactic.LLM and i < personas.size():
 			game.players[i].llm_persona = personas[i]
+			game.players[i].apply_persona_name()
 
 	# Set up logger (always on for simulator)
 	game._game_logger.enabled = true

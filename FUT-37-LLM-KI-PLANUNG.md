@@ -987,4 +987,10 @@ KI). Übersetzt wird NUR an den Menschen-Grenzen:
   kanonische IDs; andere Menschen sehen die Nachricht per Anzeige-Übersetzung wieder als Namen.
 Ein Mensch und eine KI unterhalten sich damit über DIESELBE Nachricht — jede Seite in ihrer Repräsentation.
 Regex-Logik verifiziert (Wortgrenzen: „pass1" unangetastet; Multi-Wort „Vega Prime"→S14; case-insensitiv).
-Offen: LLM-Spielernamen sind noch generisch („AI 3 (LLM)"), keine Persona-Namen; Android-SP unbetroffen.
+
+**Persona-Namen (2026-07-12):** LLM-Spieler heißen jetzt nach ihrer Persona („Warlord", „Merchant", „Warden",
+„Opportunist") statt „AI 3 (LLM)". `Player.apply_persona_name()` (= `llm_persona.capitalize()`), aufgerufen in
+`main._init_game` nach der Persona-Round-Robin (deckt SP + MP-Server) und in `simulation_runner` nach dem
+Persona-Override; Duplikat-Personas werden nummeriert („Warlord 2"). Propagiert zu MP-Clients via
+`Player.to_dict`/`from_dict` und in den Chat via gespeichertem `sender_name`. So greift der SN/pN→Name-
+Ersatz aus §28.6 auch für Spielernamen. Android-SP unbetroffen.
