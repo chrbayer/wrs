@@ -994,3 +994,25 @@ Regex-Logik verifiziert (Wortgrenzen: „pass1" unangetastet; Multi-Wort „Vega
 Persona-Override; Duplikat-Personas werden nummeriert („Warlord 2"). Propagiert zu MP-Clients via
 `Player.to_dict`/`from_dict` und in den Chat via gespeichertem `sender_name`. So greift der SN/pN→Name-
 Ersatz aus §28.6 auch für Spielernamen. Android-SP unbetroffen.
+
+## 29. Werkzeug-Nutzung (P1/P2) — LLM-Verifikation: funktional, aber verhaltensinert (2026-07-13)
+
+LLM-Sim-Verifikation der committeten Stationen/Schilde (3 Spiele, 443 Entscheidungen; small×2 + medium×1;
+Contested/Raider/Rebellion/Allied-Victory an, dom60):
+- **Stabilität:** 0 Fallbacks / 0 CHAT-FAIL / 0 HTTP-Fehler. Alle Ausgänge sauber (Timeout, Solo-, Shared-Win
+  — Letzteres verifiziert FUT-44 im LLM-Sim).
+- **Stationen:** ~135× (small) bzw. 18× (medium) angeboten → **je nur 1 gebaut**. Verdrahtung stimmt (die 1
+  beweist Angebot→GBNF→Parse→station_actions→Apply), aber das Modell **bewertet Stationen nicht** —
+  map-größenunabhängig.
+- **Schilde:** **nie angeboten** (0 echte `activate`-Optionen in beiden Läufen). Grund: Schilde brauchen 2
+  Entitäten mit je ≥2 Batterien, aber `battery`-Produktion wurde nur 11× gewählt → nie ein qualifiziertes
+  Paar. **P2-Schilde sind in LLM-Spielen strukturell unerreichbar.**
+- illegal-order ~10% = expansions (63% verworfen) + reinforce (28%) + attacks (13%); **kein** Werkzeug-Anteil.
+
+**Verdict:** P1/P2 sind **funktional, aber verhaltensinert** — sie ändern das LLM-Spiel praktisch nicht. Exakt
+das `upgrade`-Muster (§23: real 0.7% → per-System-Tag-Nudge → 15.6%). **Empfohlener Folge-Task (Verhaltens-
+änderung, eigene Validierung):** (a) Stations-Salienz-Nudge — Station-Option nur/​betont anbieten, wenn der
+Weltzustand sie wertvoll macht (überbrückbare Lücke zu unerreichbarem Ziel / bedrohte Front), analog dem
+upgrade-worth-Tag; (b) Schild-Erreichbarkeit — entweder einen „baue erst 2 Batterien HIER"-Hinweis auf
+schild-relevanten Frontsystemen, oder die Schild-Voraussetzung für die KI senken. Die „zahlt es sich aus?"-
+Balancefrage ist derzeit **moot**, weil die Werkzeuge nicht genutzt werden.
