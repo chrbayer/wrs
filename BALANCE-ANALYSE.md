@@ -734,3 +734,32 @@ only** — `&`/Pipe lassen es nach dem Banner sterben) für Einzelläufe; **mass
 mit isoliertem `XDG_DATA_HOME` je Instanz + **INLINE-Args** (unquoted `$C` in zsh wird NICHT zerlegt → 0 Spiele).
 ⚠ Metrik-Warnung: Win-Rate/dead% aus symmetrischen All-gleiche-Taktik-Läufen misst **FFA-Natur, nicht Karten-
 Fairness** — für Positions-Fairness gemischte Taktiken (§13) oder positions-fixierte Messung nutzen.
+
+## 16. Mechanik-Re-Verifikation (2026-07-12, slot-rotiert, 640 Spiele, 0 Fehler)
+
+Vollständige Nachprüfung des aktuellen committeten Stands: **8 parallele Source-Worker, medium/dom60,
+Taktiken über alle Startslots zyklisch rotiert** (jede Taktik gleich oft in jedem Slot → slot-unkonfundiert),
+je 160 Spiele pro Konfiguration. Zweck: laufen die integrierten Mechaniken fehlerfrei, und hält die Balance?
+
+| Konfig (slot-rotiert) | Rush | Balanced | Economy | Fortress | Spread | Timeout |
+|-----------------------|-----:|---------:|--------:|---------:|-------:|--------:|
+| FUT-41-Baseline (§14) | 31.0 | 22.8 | 29.7 | 16.5 | 14.5pp | ~1% |
+| jetzt, raiders **aus** | 25.6 | 23.8 | 28.1 | 20.6 | 7.5pp | 1.9% |
+| jetzt, raiders **an**  | 23.1 | 26.2 | 24.4 | 24.4 | **3.1pp** | 1.9% |
+| jetzt, contested **an** | (Economy 35.6 dominant) | | | | | **0.6%** |
+
+**Drei sauber isolierte Befunde:**
+1. **Committete Balance-Arbeit seit FUT-41 wirkt** (schon bei raiders=aus sichtbar): **Aggression runter**
+   (Rush 31→26), **Defensive hoch** (Fortress 16.5→20.6). Passt zur FUT-43-Economy-Zentrik („pure aggression
+   dead", defence-dominant) — in der Sim bestätigt. Fortress ist nicht länger der klare Nachzügler.
+2. **Raider komprimieren das Feld** weiter (Spread 7.5pp→**3.1pp**): sie greifen Führende an → Anti-Snowball;
+   den Timeout berühren sie kaum (~2%).
+3. **Contested** ist ein starker Stalemate-Brecher: Timeout ~2%→**0.6%**, verschiebt das Feld Richtung Economy
+   (Doppelprod-Bounty belohnt den Produktions-Maximierer).
+
+**Verdict:** Alle Mechaniken (Rebellion/Raider/Contested/Kampf) laufen über 640 Spiele **fehlerfrei**; das
+Spiel löst **entschieden auf** (~2% Timeout, mit Contested ~0.6%); die Taktik-Balance ist **die gesündeste
+bisher gemessene** (3.1–7.5pp Spread, keine tote Taktik). Die alte „Balanced ~9% / Timeout 30–37%"-Baseline
+ist damit endgültig überholt. **Nebenbefund:** Heuristik-KI baut nie Stationen/Schilde und raidet nie
+(0 in allen Läufen) — diese bleiben Mensch/LLM-exklusiv; ihre LLM-Balance-Wirkung steht als separate
+Verifikation aus (LLM-Sim).
