@@ -24,6 +24,10 @@ var game_contested_enabled: bool = false
 # (or the last two survivors under conquest, if allied) win TOGETHER. A solo win is still checked first
 # and ranks higher. Default false = classic solo-only victory.
 var game_allied_victory: bool = false
+# FUT-45 P0: canonical module-toggle config for the running game. Built at game start/load from the settings
+# above (see _finalize_ruleset); the legacy game_*_enabled bools stay the engine read-path for now, later
+# phases migrate reads to this and gate the not-yet-toggled modules. Default = FULL (no behaviour change).
+var game_ruleset: Ruleset = Ruleset.new()
 # FUT-44: set by _show_game_over to the shared-victory partner (or -1). Read server-side by
 # GameSession._on_game_over for MP logging, since the game_over signal only carries winner_id.
 var game_over_ally_id: int = -1
@@ -1156,7 +1160,23 @@ func _on_start_game_pressed() -> void:
 	_start_game(last_setup_configs)
 
 
+## FUT-45 P0: (re)build game_ruleset from the current settings so a canonical, dependency-normalised module
+## config exists whenever a game runs. The legacy game_*_enabled bools remain the read-path for now; this
+## maps them 1:1 (the not-yet-toggled modules stay at their default = on), then writes back any field the
+## dependency graph changed. Behaviour-neutral in P0 (all mapped modules stay on, diplomacy is always on).
+func _finalize_ruleset() -> void:
+	game_ruleset.fow = game_fow_enabled
+	game_ruleset.rebellion = game_rebels_enabled
+	game_ruleset.raiders = game_raiders_enabled
+	game_ruleset.contested = game_contested_enabled
+	game_ruleset.allied_victory = game_allied_victory
+	game_ruleset.normalize()
+	# Write back the fields the dependency graph may have adjusted (no-op in P0: diplomacy is always on).
+	game_allied_victory = game_ruleset.allied_victory
+
+
 func _start_game(player_configs: Array = []) -> void:
+	_finalize_ruleset()  # FUT-45 P0: canonical module config for this game
 	# Clear previous game
 	for system in systems:
 		system.queue_free()
@@ -10427,6 +10447,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 	end_turn_button.disabled = false
 	end_turn_button.text = _t("end_turn")
 	transition_screen.visible = false
+
+	_finalize_ruleset()  # FUT-45 P0: rebuild the canonical module config after restoring a saved game
 
 	# Resume at the saved player's turn
 	_show_player_transition()
