@@ -1,0 +1,142 @@
+# FUT-45 — Modulares Ruleset (konfigurierbare Zusatzmechaniken)
+
+**Status:** Planung (2026-07-13). Größerer Cross-Cutting-Umbau, phasenweise umzusetzen.
+
+## 1. Motivation
+
+Viele Mechaniken sind aktuell *immer an* und teils **human-only** und/oder von **unbewiesenem
+strategischem Nutzen** (Carrier, Intercept, Patrouillen; und die LLM-Verifikation 2026-07-13 / FUT-37 §29
+zeigte: Stationen/Schilde sind für die KI „verhaltensinert"). Ziel: pro Spiel **auswählbar**, welche
+Zusatzmodule über dem Basis-Spiel aktiv sind — analog den bestehenden Haken Rebellion/Raider/Contested.
+
+**Zwei gekoppelte Gewinne:**
+1. Spieler schneidern die Komplexität zu.
+2. **Die KI wird ehrlich:** Der LLM-Prompt und die Heuristik berücksichtigen die Toggles *derzeit nicht*
+   (`rules_digest` beschreibt alles unbedingt; verifiziert 2026-07-13). Ein Ruleset, das den KI-Prompt
+   bedingt, entfernt inaktive/​unbeherrschte Module aus der Betrachtung → sauberere KI-Entscheidungen. Ein
+   **KI-freundliches Default-Preset** ist damit die pragmatische Antwort auf „Nutzen nicht erwiesen".
+
+## 2. Basis vs. Module
+
+**Basis (nie abschaltbar — sonst kein Spiel):** Sternsysteme & Produktion, Fighter/Bomber, Kampf,
+Bewegung, **Batterien** (Basis-Verteidigung), **Produktions-Upgrades**, Eroberungs-/Dominanz-Sieg,
+**Daueraufträge** (reine Komfort-/Automatikebene, kein KI-Einfluss — bleibt immer an).
+
+**Optionale Module (Toggle):**
+
+| Modul | Status im Code | KI nutzt es? | Default (Voll / KI-freundl.) |
+|-------|----------------|--------------|------------------------------|
+| Fog of War | ✅ Toggle | — (Info-Filter) | an / an |
+| Rebellion | ✅ Toggle | Heuristik+LLM (Anti-Snowball) | an / an |
+| Marauders (ex-Raider-Fraktion) | ✅ Toggle | passiv (Bedrohung) | an / an |
+| Contested-Systeme | ✅ Toggle | Heuristik+LLM (Zielwahl) | an / an |
+| **Diplomatie** (Bündnisse/Chat/Verhandlung) | ✅ FUT-29 + LLM | LLM ✅, Heuristik nur playtest | an / **an** |
+| ↳ Allied-Victory (Unter-Toggle) | ✅ FUT-44 | LLM ✅ | an / an |
+| **Stationen** | ✅ FUT-20 | LLM inert (§29), Heuristik ~nie | an / **aus** |
+| **Schilde** | ✅ FUT-19 | LLM unerreichbar (§29) | an / **aus** |
+| **Raid-Modus** (Hit-and-Run-Flotte) | ✅ FUT-42 | LLM ✅ (Führung im Prompt) | an / an |
+| **Patrouillen** | ✅ | human-only (P4 verworfen §27) | an / **aus** |
+| **Intercept** | ✅ EF-20 | human-only, wirkungslos verworfen | an / **aus** |
+| **Carrier** | ✅ FUT-38 (fleet.gd) | human-only | an / **aus** |
+
+„KI-freundlich" schaltet die für die KI inerten/​unbeherrschten Module ab (Stationen/Schilde erst wieder an,
+wenn der Salienz-Nudge aus FUT-37 §29 greift).
+
+## 3. Abhängigkeitsgraph (Config-Validierung nötig)
+
+Die Toggles sind **nicht unabhängig**. Regeln (Ausgrauen / Auto-Aktivieren / Warnen):
+
+- **Allied-Victory ⇒ braucht Diplomatie** (ohne Diplomatie keine Bündnisse → kein geteilter Sieg).
+- **Schilde ⇒ brauchen Batterien** (Basis, immer da) + optional **Stationen** als zusätzliche Endpunkte.
+- **Carrier ⇒ brauchen Stationen** (Bau/Staging) **und sollten Intercept mit-aktivieren**: Carrier ohne
+  Intercept = unkonterbarer Tiefschlag (RPS Carrier→Intercept→Escort, s. Memory carrier_intercept). Daher:
+  Carrier-an ⇒ Intercept erzwingen (oder harte Warnung).
+- **Raid-Modus / Rebellion / Marauders / Contested / FoW** unabhängig.
+
+Empfehlung: ungültige Kombinationen im UI **verhindern** (Checkbox ausgrauen mit Tooltip), statt sie später
+zu reparieren.
+
+## 4. Config-Schema
+
+Zentrales **`Ruleset`** (löst die verstreuten `game_*_enabled`-Bools ab — *eine* Wahrheit). Als Dictionary
+oder kleine RefCounted-Klasse mit `to_dict`/`from_dict` (Save/MP). Felder = ein Bool je Modul aus §2.
+
+- **Presets:** `FULL` (alles an, heutiges Verhalten), `AI_FRIENDLY` (§2-Spalte), `CLASSIC` (nur Basis +
+  Diplomatie + Rebellion), `CUSTOM` (freie Haken).
+- **Default für neue Spiele:** `FULL` beibehalten (keine Verhaltensänderung bestehender Spiele); die Presets
+  sind Vorlagen, die die Haken setzen.
+- **Migration:** fehlt das Ruleset in einem alten Save/Setup → alle Module an (= heutiges Verhalten).
+
+## 5. Der Kern: bedingter KI-„Regelwerk"
+
+Heute **unbedingt** (verifiziert 2026-07-13): `LlmPromptBuilder.rules_digest()` ist eine Konstante, die ALLE
+Mechaniken beschreibt; Heuristik ist engine-gegated, aber uninformiert.
+
+**LLM-Prompt (`llm_prompt_builder.gd`):**
+- `rules_digest()` → **Basis-Block (immer)** + **per-Modul-Blöcke, nur bei aktivem Modul angehängt**. Bleibt
+  *innerhalb eines Spiels* byte-identisch (Ruleset ist bei Spielstart fix) → KV-Cache-Prefix intakt; nur
+  *zwischen* Spielen mit anderem Ruleset variiert er (unkritisch). `system_prompt` bekommt das Ruleset.
+- `action_options()` / `tool_options()` / `diplomacy_options()` → Sektionen nur bei aktivem Modul
+  (keine STATION/SHIELD OPTIONS wenn aus, keine DIPLOMACY OPTIONS wenn Diplomatie aus, kein Raid-Flag-
+  Hinweis wenn Raid aus).
+- **GBNF-Grammatik:** zwei Optionen — (a) **Prompt-Gating reicht für Korrektheit** (Apply verwirft ohnehin
+  ungültige Orders, Modell bietet ohne Prompt-Sektion nichts an); (b) **sauberer:** Grammatik-Keys
+  konditional entfernen (`raid`-Bool, `stations`/`shields`-Keys, `diplomacy`-Liste). Start mit (a),
+  (b) als Härtung.
+
+**Heuristik (`ai_controller.gd`):** an den Stellen gaten, wo sie ein optionales Modul *aktiv* nutzt
+(Diplomatie-Vorschläge, etwaige Stations-/Schild-Nutzung). Engine-getriebene Module (Rebellion/Marauders/
+Contested) bleiben rein engine-gegated.
+
+## 6. Engine-Gating je Modul
+
+Ein Eintrittspunkt je Modul prüft das Ruleset-Flag:
+- **Stationen:** Bau-Order/Verfügbarkeit (`station_placement_mode`, Build-Panel, `tool_options`).
+- **Schilde:** Aktivierungs-Order + Shield-Line-Bildung.
+- **Diplomatie:** Verhandlungs-/Chat-/Bündnis-Pfad (UI-Panel + `_apply_diplomacy_actions`).
+- **Raid-Modus:** `raid`-Flag in Flotten-Order (UI raid_check + Apply + LLM).
+- **Patrouillen / Intercept / Carrier:** Order-Typen + UI-Panels.
+- **Marauders/Contested/Rebellion/FoW:** bereits gegated (Flag-Umbenennung Marauders, s. §8).
+
+## 7. UI
+
+- **SP-Setup** (`main.gd` Setup-Panel): Modul-Checkboxen (Preset-Dropdown + Custom), Abhängigkeits-Validierung
+  (§3) live (ausgrauen + Tooltip).
+- **MP-Lobby** (`multiplayer_lobby.gd` / `game_session`): Host konfiguriert Ruleset, Sync an Clients; im
+  `create_game`-Settings-Dict mitgeführt.
+
+## 8. Namens-Cleanup Raid/Raiders
+
+Kollision: **`RAIDER_*`** (Piraten-Fraktion, FUT-34) vs. **„Raid mode"** (FUT-42 Hit-and-Run-Flottenmodus).
+Entscheidung: **„Raid" (Flottenmodus) behalten** (fachlich korrekt, tief im Order-Flag/GBNF/Prompt), die
+**Fraktion umbenennen `RAIDER_*` → `MARAUDER_*` / „Marauders"** (Alternative: „Pirates"). Betrifft:
+`ship_types.gd`-Konstanten, `RAIDER_OWNER_ID`, UI-Farbe/Labels, `help_texts.gd`, `REQUIREMENTS.md`,
+LLM-`rules_digest`. Rein mechanischer, gut testbarer Rename.
+
+## 9. Save/Load + MP-Protokoll
+
+- `game_state_serializer` / `save_migrator`: Ruleset serialisieren; alte Saves → alle Module an (Migration).
+- MP: Ruleset Teil der Lobby-/Game-Settings (`server_main`/`game_session` create/join), an Clients gesynct.
+
+## 10. Phasenplan (inkrementell, je Phase committbar + testbar)
+
+- **P0 — Fundament:** `Ruleset`-Struktur + Presets + Migration; die bestehenden 4 Toggles (FoW/Rebellion/
+  Marauders/Contested) + Allied-Victory dorthin konsolidieren. Kein Verhaltensänderung (Default FULL).
+- **P1 — Rename** `RAIDER_*` → `MARAUDER_*` (isoliert, mechanisch).
+- **P2 — Bedingter LLM-Prompt:** `rules_digest`/`options` gegen das Ruleset (der KI-Ehrlichkeits-Gewinn).
+  Verifikation: LLM-Sim mit reduziertem Ruleset → Prompt enthält nur aktive Module, 0 illegale Orders.
+- **P3 — Neue Engine-Toggles:** Diplomatie / Stationen / Schilde / Raid-Modus gaten (UI + Order + Apply +
+  Heuristik). Je Toggle ein Aus-Test (Mechanik verschwindet vollständig aus UI+KI+Engine).
+- **P4 — Human-only-Module:** Patrouillen / Intercept / Carrier gaten (inkl. Carrier→Intercept-Kopplung).
+- **P5 — UI-Feinschliff:** Preset-Dropdown, Abhängigkeits-Ausgrauen, MP-Lobby-Sync.
+- **P6 — Requirements/Balance/Help** nachziehen; `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele
+  evaluieren (LLM-Sim: bessere Entscheidungen bei reduziertem Ruleset?).
+
+## 11. Offene Fragen / Risiken
+
+- **Grammatik-Konditionalität (P2, Option b):** lohnt der Aufwand, oder reicht Prompt-Gating? (Erst messen.)
+- **KV-Cache:** Prefix variiert pro Ruleset — bei häufigem Ruleset-Wechsel mehr Prefill; in der Praxis fix
+  pro Spiel, also unkritisch.
+- **Balance je Ruleset:** jede Kombination hat eigene Balance — nicht alle validierbar. Fokus auf `FULL`
+  (heute) + `AI_FRIENDLY` (KI-Sims). Andere Custom-Kombis „auf eigene Gefahr".
+- **Default:** `FULL` als Default hält bestehendes Verhalten; `AI_FRIENDLY` nur als Vorlage anbieten.
