@@ -5160,6 +5160,63 @@ func _chat_is_duplicate(sender_id: int, recipient_id: int, text: String) -> bool
 	return false
 
 
+## FUT-37 chat name/id translation. CANONICAL storage is ID form (pN / SN): the LLM reasons in ids and the
+## dedup normalizes them, so nothing on the AI/storage side changes. Humans only ever SEE names (id→name at
+## display) and TYPE names (name→id at send), so a human and an AI converse over the same message. Unknown
+## ids/names are left verbatim (e.g. a system the viewer hasn't scouted keeps "S30").
+## id→name: replace pN → player name, SN → star name (whole-token, case-insensitive). For human DISPLAY.
+func _chat_ids_to_names(text: String) -> String:
+	var re := RegEx.new()
+	if re.compile("\\b([SsPp])([0-9]+)\\b") != OK:
+		return text
+	var out := ""
+	var last := 0
+	for m in re.search_all(text):
+		out += text.substr(last, m.get_start() - last)
+		var kind := m.get_string(1).to_lower()
+		var id := int(m.get_string(2))
+		var repl := m.get_string(0)  # default: leave as-is if id is unknown
+		if kind == "s":
+			var sys := _find_system_node(id)
+			if sys != null and not str(sys.system_name).is_empty():
+				repl = str(sys.system_name)
+		elif id >= 0 and id < players.size() and not str(players[id].player_name).is_empty():
+			repl = str(players[id].player_name)
+		out += repl
+		last = m.get_end()
+	out += text.substr(last)
+	return out
+
+## name→id: replace known star / player NAMES with SN / pN (whole-word, case-insensitive, longest name first
+## so multi-word names win). For text a human SENDS, so the AI (and storage) get canonical ids.
+func _chat_names_to_ids(text: String) -> String:
+	var pairs: Array = []  # [name, replacement], longest first
+	for sys in systems_container.get_children():
+		if sys is StarSystem and not str(sys.system_name).strip_edges().is_empty():
+			pairs.append([str(sys.system_name), "S%d" % sys.system_id])
+	for i in range(players.size()):
+		var pn := str(players[i].player_name).strip_edges()
+		if not pn.is_empty():
+			pairs.append([pn, "p%d" % i])
+	pairs.sort_custom(func(a, b): return a[0].length() > b[0].length())
+	var out := text
+	for pair in pairs:
+		out = _replace_word_ci(out, pair[0], pair[1])
+	return out
+
+## Case-insensitive whole-word replace of `needle` with `repl` in `haystack` (regex-escaped needle).
+func _replace_word_ci(haystack: String, needle: String, repl: String) -> String:
+	if needle.strip_edges().is_empty():
+		return haystack  # never build "\b\b" — it matches every position
+	var esc := ""
+	for ch in needle:
+		esc += ("\\" + ch) if ch in "\\^$.|?*+()[]{}" else ch
+	var re := RegEx.new()
+	if re.compile("(?i)\\b" + esc + "\\b") != OK:
+		return haystack
+	return re.sub(haystack, repl, true)
+
+
 func _post_llm_chat(player_id: int, text: String, recipient_id: int) -> void:
 	text = text.strip_edges()
 	if text.is_empty() or player_id < 0 or player_id >= players.size():
@@ -10783,7 +10840,7 @@ func _refresh_chat_display() -> void:
 			name_str = _t("chat_you")
 		else:
 			name_str = msg["sender_name"]
-		lbl.text = "%s: %s" % [name_str, msg["text"]]
+		lbl.text = "%s: %s" % [name_str, _chat_ids_to_names(str(msg["text"]))]  # FUT-37: SN/pN → star/player names
 		lbl.add_theme_font_size_override("font_size", 17)
 		if is_to_me and not msg.get("read", true):
 			lbl.add_theme_color_override("font_color", BTN_ACTIVE)  # Cyan = unread
@@ -10830,6 +10887,8 @@ func _send_chat_message() -> void:
 	if text.is_empty() or chat_recipient_buttons.get_child_count() == 0:
 		return
 	var recipient_id: int = _chat_selected_recipient
+	# FUT-37: the human types NAMES; store/transmit canonical ids so AI players (and the dedup) get pN/SN.
+	text = _chat_names_to_ids(text)
 	# In MP mode all chat goes through the server; translate UI GLOBAL_ID (-2) → data -1
 	if _network_backend != null:
 		var net_recipient: int = -1 if recipient_id == -2 else recipient_id

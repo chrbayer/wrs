@@ -973,3 +973,18 @@ Author). Beide Formen (`--flag=wert` und `--flag wert`). Präzedenz CLI > env > 
 **main.gd** (SP: `godot scenes/main.tscn -- --llm-endpoint=… --llm-chat-endpoint=…`, dann „LLM: ‹Persona›"
 im Setup wählen), **server_main.gd** (MP; die frühere Inline-Parserei durch den Helfer ersetzt) und
 **simulation_runner.gd** (Sim). Android/Touch-SP: CLI unpraktisch → dort env/Default (späteres UI-Feld offen).
+
+### 28.6 Chat: Namen statt IDs an der Menschen-Grenze (2026-07-12)
+Der LLM schreibt und liest weiter in IDs (`pN`/`SN`) — das bleibt die KANONISCHE Speicherform (die KI denkt
+in IDs, der Dedup normalisiert sie, der Prompt/chat_digest ist unberührt → null Risiko für die validierte
+KI). Übersetzt wird NUR an den Menschen-Grenzen:
+- **Anzeige (→ Mensch):** `_chat_ids_to_names` ersetzt `pN`→Spielername, `SN`→Sternname (Wort-Token,
+  case-insensitiv) beim Rendern im Chat-Panel (`_refresh_chat_display`). Unbekannte IDs (nicht gescoutetes
+  System) bleiben als `SN` stehen — kein FoW-Leak.
+- **Senden (Mensch →):** `_chat_names_to_ids` ersetzt bekannte Stern-/Spielernamen → `SN`/`pN` in
+  `_send_chat_message` (SP-Append UND MP-`send_chat`), longest-match zuerst (Multi-Wort-Namen), bevor die
+  Nachricht gespeichert/übertragen wird. So bekommt die konsumierende KI (privat oder im Gruppenchat)
+  kanonische IDs; andere Menschen sehen die Nachricht per Anzeige-Übersetzung wieder als Namen.
+Ein Mensch und eine KI unterhalten sich damit über DIESELBE Nachricht — jede Seite in ihrer Repräsentation.
+Regex-Logik verifiziert (Wortgrenzen: „pass1" unangetastet; Multi-Wort „Vega Prime"→S14; case-insensitiv).
+Offen: LLM-Spielernamen sind noch generisch („AI 3 (LLM)"), keine Persona-Namen; Android-SP unbetroffen.

@@ -925,6 +925,7 @@
 |--------|--------------------------------------------------------------------------------------------------------------------------------------|--------|
 | CH-32  | On touch devices (Phase 1–4) the chat panel shall display received messages in read-only mode; the input row and Send button shall be hidden until the virtual keyboard problem is resolved | ❌ Planned |
 | CH-33  | When mobile text input is enabled (Phase 5), tapping the message input field shall raise the virtual keyboard without covering the message list | ❌ Planned |
+| CH-34  | Chat messages are stored/transmitted in canonical id form (`pN`/`SN`); the UI shall translate ids → names for display (`pN` → player name, `SN` → star name) and names → ids when a human sends, so a human (typing names) and an LLM AI (reasoning in ids) converse over the same message. Unknown ids (unscouted system) render verbatim — no FoW leak. See `main.gd _chat_ids_to_names` / `_chat_names_to_ids`, FUT-37 §28.6 | ✅ Done |
 
 ---
 
