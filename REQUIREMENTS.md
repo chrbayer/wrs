@@ -1348,9 +1348,11 @@
 | Parameter | Value | Description |
 |-----------|-------|-------------|
 | ALLIANCE_OPENING_MIN_TURN | 3 | Opening gate on forming a NEW alliance (LLM players): negotiate/approve are allowed only from this turn on AND once the player has scouted ≥1 rival system — a round-1 alliance is blind. `terminate` (betrayal) is never gated. Enforced in `LlmPromptBuilder.alliance_proposals_allowed`, `diplomacy_options` and `_parse_diplomacy` |
-| WRS_LLM_CHAT_ENDPOINT | (env, default empty) | When set, the chat TEXT is authored by a separate prose model (e.g. llama-3.3 on :8003) from qwen's intent; empty = qwen writes it itself (small-model fallback). See `LlmConfig.CHAT_ENDPOINT` |
+| CHAT_AUTHORING | true | When true, a dedicated grammar-free call authors the chat TEXT whenever qwen sets speak=true — on `--llm-chat-endpoint` (:8003 llama) if set, ELSE on the primary endpoint (:8001 qwen itself, ~2.9s). Beats qwen's inline Stage-1 text (higher temp, no GBNF). false = use the inline text (zero extra call) |
 | CHAT_TEMPERATURE | 0.85 | Sampling temperature for the chat-authoring call (prose wants more variety than the low-temp order stages) |
 | CHAT_MAX_TOKENS | 200 | Generation cap for one authored chat line (one or two sentences; bounds the extra latency) |
+| CHAT_DUP_MIN_RUN | 6 | Chat dedup near-duplicate threshold: a message is dropped if it shares a ≥ this-many consecutive-word phrase (also ≥ half the shorter line) with a recent same-pair/parrot line. Catches "same demand, reworded opener" repetition exact-match misses (`main.gd _chat_is_duplicate`/`_chat_common_run`) |
+| `--llm-endpoint` / `--llm-grammar-endpoint` / `--llm-chat-endpoint` | (CLI flags) | Point LLM AI players at the inference server(s) in SP / MP / sim, both `--flag=value` and `--flag value`. Precedence CLI > env > default; grammar follows the primary unless set. Parsed centrally by `LlmConfig.apply_cli_overrides` |
 
 ---
 

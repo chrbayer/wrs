@@ -22,6 +22,24 @@ def _norm(t):
     s = re.sub(r'[a-z]?[0-9]+', '#', t.lower())
     return re.sub(r'[^a-z#]+', ' ', s).strip()
 
+# Word-level longest common substring — mirrors main.gd _chat_common_run (near-duplicate detection).
+def _common_run(a, b):
+    wa, wb = a.split(), b.split()
+    if not wa or not wb:
+        return 0
+    best = 0
+    prev = [0] * len(wb)
+    for i in range(len(wa)):
+        cur = [0] * len(wb)
+        for j in range(len(wb)):
+            if wa[i] == wb[j]:
+                cur[j] = (prev[j-1] if j > 0 else 0) + 1
+                best = max(best, cur[j])
+        prev = cur
+    return best
+
+CHAT_DUP_MIN_RUN = 6
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     opts = [a for a in sys.argv[1:] if a.startswith("--")]
@@ -96,14 +114,22 @@ def main():
                 n_prop += 1
                 to = int(ch.get("recipient_id", -1))
                 nrm = _norm(ch["text"])
-                dup = len(nrm) >= 4 and any(
-                    d[3] == nrm and t - d[0] <= 15 and ((d[1] == pid and d[2] == to) or d[2] == pid)
-                    for d in delivered)
+                wc = len(nrm.split())
+                def _is_dup(d):
+                    if t - d[0] > 15 or not ((d[1] == pid and d[2] == to) or d[2] == pid):
+                        return False  # not within window / not same-pair or parrot
+                    if d[3] == nrm:
+                        return True   # exact normalized match
+                    if wc >= CHAT_DUP_MIN_RUN:  # near-duplicate: long shared phrase
+                        run = _common_run(nrm, d[3])
+                        return run >= CHAT_DUP_MIN_RUN and run * 2 >= min(wc, len(d[3].split()))
+                    return False
+                dup = len(nrm) >= 4 and any(_is_dup(d) for d in delivered)
                 dst = "ALL (broadcast)" if to < 0 else who(to)
                 # Chat-text offload (FUT-37): when llama authored the line, qwen's original draft is kept as
                 # "intent" — show it so you can judge the prose model's rewrite against the intent.
                 intent = ch.get("intent", "")
-                auth = " [llama]" if ch.get("authored") else ""
+                auth = (" [llama]" if ch.get("authored_big") else " [qwen-authored]") if ch.get("authored") else ""
                 if dup:
                     print(f"  T{t:<3} ⨯ [DROPPED dup] {who(pid)} → {dst}: \"{ch['text']}\"")
                 else:

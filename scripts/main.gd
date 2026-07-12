@@ -254,6 +254,8 @@ var _chat_messages: Array[Dictionary] = []
 var _chat_has_unread: bool = false
 var _chat_selected_recipient: int = -2  # -2 = Global, >=0 = player_id
 const CHAT_MAX_LENGTH: int = 300
+# FUT-37 chat dedup: minimum shared consecutive-word run for a near-duplicate drop (see _chat_is_duplicate).
+const CHAT_DUP_MIN_RUN: int = 6
 
 # Alliance / Diplomacy state (FUT-29)
 var alliances: Array = []             # Array of alliance dicts (shared game state)
@@ -450,6 +452,11 @@ func _ready() -> void:
 		if "--server" in OS.get_cmdline_user_args():
 			get_tree().change_scene_to_file.call_deferred("res://scenes/server.tscn")
 			return
+	# FUT-37: single-player may point LLM AI players at the inference server(s) via the SAME CLI flags the
+	# MP server uses — --llm-endpoint / --llm-grammar-endpoint / --llm-chat-endpoint (CLI > env > default),
+	# e.g. `wrs_linux -- --llm-endpoint=http://HOST:8001/v1/chat/completions --llm-chat-endpoint=http://HOST:8003/v1/chat/completions`.
+	LlmConfig.apply_cli_overrides(OS.get_cmdline_args() + OS.get_cmdline_user_args())
+
 	version_label.text = "v" + ShipTypes.GAME_VERSION
 	get_tree().set_auto_accept_quit(false)
 	_touch_mode = DisplayServer.is_touchscreen_available()
@@ -5101,24 +5108,55 @@ func _chat_norm(t: String) -> String:
 	s = re2.sub(s, " ", true)
 	return s.strip_edges()
 
+## Longest run of CONSECUTIVE shared words between two normalized strings (word-level longest common
+## substring). Catches near-duplicates that repeat a long identical PHRASE (e.g. an identical tribute-demand
+## tail) while varying only the opening clause — which exact-match normalization misses and word-set overlap
+## (Jaccard) scores too low on (differing openers drag it down).
+func _chat_common_run(a: String, b: String) -> int:
+	var wa := a.split(" ", false)
+	var wb := b.split(" ", false)
+	if wa.is_empty() or wb.is_empty():
+		return 0
+	var best := 0
+	var prev := PackedInt32Array(); prev.resize(wb.size()); prev.fill(0)
+	for i in range(wa.size()):
+		var cur := PackedInt32Array(); cur.resize(wb.size()); cur.fill(0)
+		for j in range(wb.size()):
+			if wa[i] == wb[j]:
+				cur[j] = (prev[j - 1] if j > 0 else 0) + 1
+				best = maxi(best, cur[j])
+		prev = cur
+	return best
+
 ## True if this candidate is a near-duplicate of a recent message — either the SAME sender repeating
-## itself to the SAME recipient, or the sender PARROTING a message it recently received. Content-blind
-## only in that it never judges quality; it just refuses to deliver the same line twice. (§FUT-37 tuning.)
+## itself to the SAME recipient, or the sender PARROTING a message it recently received. Two tests, both
+## restricted to same-pair / parrot pairings: (1) exact normalized match (id/number-blind); (2) a shared
+## identical PHRASE of ≥ CHAT_DUP_MIN_RUN words that is also ≥ half the shorter line (the "same demand,
+## reworded opener" case the small authoring model produces). Content-blind: never judges quality, only
+## refuses to deliver the same line twice. (§FUT-37 tuning.)
 func _chat_is_duplicate(sender_id: int, recipient_id: int, text: String) -> bool:
 	var norm := _chat_norm(text)
 	if norm.length() < 4:
 		return false
+	var wcount := norm.split(" ", false).size()
 	var cutoff := current_turn - 15
 	for i in range(_chat_messages.size() - 1, -1, -1):
 		var m: Dictionary = _chat_messages[i]
 		if int(m.get("turn", 0)) < cutoff:
 			break
-		if _chat_norm(str(m.get("text", ""))) != norm:
-			continue
 		# repetition (same sender→recipient) OR parrot (sender echoes a line addressed to it)
-		if (int(m.get("sender_id", -1)) == sender_id and int(m.get("recipient_id", -2)) == recipient_id) \
-				or int(m.get("recipient_id", -2)) == sender_id:
+		var same_pair: bool = int(m.get("sender_id", -1)) == sender_id and int(m.get("recipient_id", -2)) == recipient_id
+		var parrot: bool = int(m.get("recipient_id", -2)) == sender_id
+		if not (same_pair or parrot):
+			continue
+		var mnorm := _chat_norm(str(m.get("text", "")))
+		if mnorm == norm:
 			return true
+		# Near-duplicate: a long identical phrase shared with this recent line.
+		if wcount >= CHAT_DUP_MIN_RUN:
+			var run := _chat_common_run(norm, mnorm)
+			if run >= CHAT_DUP_MIN_RUN and run * 2 >= mini(wcount, mnorm.split(" ", false).size()):
+				return true
 	return false
 
 

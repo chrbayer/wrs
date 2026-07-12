@@ -180,7 +180,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# Chat-text offload (FUT-37): qwen decided WHETHER, TO WHOM and the message INTENT; when a larger prose
 	# model is configured, have IT author the actual line from that intent + context. Kept out of the KV-cached
 	# order conversation (separate endpoint) and non-fatal — on failure the turn keeps qwen's own text.
-	if not chat_msg.is_empty() and LlmConfig.chat_authoring_enabled() and not _aborted:
+	if not chat_msg.is_empty() and LlmConfig.CHAT_AUTHORING and not _aborted:
 		var t_chat := Time.get_ticks_msec()
 		var authored: String = await _author_chat_text(player_id, int(chat_msg.get("recipient_id", -1)),
 			str(chat_msg.get("text", "")), state, p_chat, doctrine)
@@ -189,6 +189,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 			chat_msg["intent"] = str(chat_msg["text"])  # keep qwen's seed for the eval log
 			chat_msg["text"] = authored
 			chat_msg["authored"] = true
+			chat_msg["authored_big"] = LlmConfig.chat_authoring_enabled()  # true=:8003 llama, false=:8001 qwen
 	if not chat_msg.is_empty():
 		rec["chat"] = chat_msg
 	if _aborted:
@@ -709,8 +710,15 @@ func _author_chat_text(speaker_id: int, recipient_id: int, intent_text: String,
 	var messages := LlmPromptBuilder.chat_authoring_messages(persona_key, speaker_id, recipient_id,
 		intent_text, state, chat, doctrine)
 	_stage_label = "chat"
-	var raw: String = await _chat(messages, "", LlmConfig.CHAT_TEMPERATURE, LlmConfig.CHAT_ENDPOINT,
-		LlmConfig.CHAT_MODEL, false, LlmConfig.CHAT_MAX_TOKENS, false)
+	# Big prose model if configured (:8003); else fall back to the PRIMARY instance (:8001, the small model)
+	# for a DEDICATED grammar-free authoring call instead of qwen's inline Stage-1 text — a separate call at
+	# CHAT_TEMPERATURE (0.85, > the 0.7 doctrine temp) with no GBNF straitjacket on the prose. Send the
+	# think-off hint only when hitting the primary (reasoning-free qwen); the llama template need not know it.
+	var big: bool = LlmConfig.chat_authoring_enabled()
+	var ep: String = LlmConfig.CHAT_ENDPOINT if big else LlmConfig.ENDPOINT
+	var mdl: String = LlmConfig.CHAT_MODEL if big else LlmConfig.MODEL
+	var raw: String = await _chat(messages, "", LlmConfig.CHAT_TEMPERATURE, ep, mdl,
+		false, LlmConfig.CHAT_MAX_TOKENS, not big)
 	if raw.strip_edges().is_empty():
 		return ""
 	return _clean_authored(raw)

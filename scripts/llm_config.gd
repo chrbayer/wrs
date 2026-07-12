@@ -58,8 +58,50 @@ const CHAT_MODEL: String = "llama"        # llama.cpp ignores this; the loaded m
 const CHAT_TEMPERATURE: float = 0.85      # prose wants more variety than the low-temp order stages
 const CHAT_MAX_TOKENS: int = 200          # one or two sentences — bounds the extra latency
 
+# Master switch for the DEDICATED chat-authoring call. true (default): whenever qwen sets speak=true, the
+# chat TEXT is written by a separate grammar-FREE call at CHAT_TEMPERATURE (0.85) — on CHAT_ENDPOINT (:8003,
+# big model) if configured, ELSE on the primary ENDPOINT (:8001, the small model itself). A dedicated call
+# beats qwen's inline Stage-1 text even on the small model: the higher temp + no GBNF straitjacket lift the
+# prose markedly, at ~1.8s (measured). false: no separate call — use qwen's inline Stage-1 message.text (the
+# original small-model fallback), zero extra latency. Set false for a fast/repro sim that doesn't want chat prose.
+const CHAT_AUTHORING: bool = true
+
+# true only when the BIG prose model (:8003) is configured. Selects the authoring endpoint/model inside
+# _author_chat_text; the dedicated call itself is governed by CHAT_AUTHORING above.
 static func chat_authoring_enabled() -> bool:
 	return not CHAT_ENDPOINT.strip_edges().is_empty()
+
+
+## Apply LLM endpoint overrides from command-line args — shared by SP (main), MP (server_main) and the sim
+## runner so all three configure the model the SAME way, via PARAMETERS not only env vars. Precedence:
+## CLI flag > env var > built-in default. Recognizes (both "--flag=value" and "--flag value" forms):
+##   --llm-endpoint          primary inference endpoint (both order stages)     e.g. http://HOST:8001/v1/chat/completions
+##   --llm-grammar-endpoint  GBNF grammar endpoint (defaults to follow --llm-endpoint)
+##   --llm-chat-endpoint     prose model that authors chat text (:8003); empty leaves the qwen self-author fallback
+## Call ONCE at startup before any LlmAiController runs. `args` = OS.get_cmdline_args() + get_cmdline_user_args().
+static func apply_cli_overrides(args: PackedStringArray) -> void:
+	var grammar_cli := false
+	var i := 0
+	while i < args.size():
+		var a := args[i]
+		var inline := a.find("=") >= 0
+		var val := a.substr(a.find("=") + 1) if inline else (str(args[i + 1]) if i + 1 < args.size() else "")
+		var have_val := inline or i + 1 < args.size()
+		var consumed_next := false
+		# order matters: check the longer-prefixed flags are distinct ("--llm-grammar-"/"--llm-chat-" do not
+		# begin with "--llm-endpoint"), so a plain begins_with is unambiguous.
+		if a.begins_with("--llm-endpoint") and have_val:
+			ENDPOINT = val; consumed_next = not inline
+		elif a.begins_with("--llm-grammar-endpoint") and have_val:
+			GRAMMAR_ENDPOINT = val; grammar_cli = true; consumed_next = not inline
+		elif a.begins_with("--llm-chat-endpoint") and have_val:
+			CHAT_ENDPOINT = val; consumed_next = not inline
+		if consumed_next:
+			i += 1
+		i += 1
+	# Grammar endpoint follows the (possibly overridden) primary unless explicitly set via CLI or env.
+	if not grammar_cli and OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") == "":
+		GRAMMAR_ENDPOINT = ENDPOINT
 
 # Number of KV slots the llama-server was launched with (`--parallel N`). When > 1, each LLM player is
 # pinned to FIXED slot(s) (`id_slot`, mapped by player_id so it survives other players' elimination) and

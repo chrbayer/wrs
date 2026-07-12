@@ -948,3 +948,28 @@ hat. `terminate` (Verrat) ist nie gegatet. Durchgesetzt doppelt: `diplomacy_opti
 weder Neu-Vorschläge noch offene Angebote (symmetrisch), und `_parse_diplomacy` verwirft negotiate/approve —
 nötig, weil `negotiate` eine frei getippte Spieler-ID trägt, die nie durch die Optionsliste läuft. Validiert:
 Runde 1-2 diplomatie-leer; erstes Bündnis T5/T6 (opportunist wirbt, warden nimmt an — beide in-persona).
+
+### 28.4 Fallback ohne :8003 = dedizierter :8001-Call (nicht inline) + verschärfter Dedup (2026-07-12)
+Auch OHNE das große Modell lohnt ein SEPARATER Chat-Call: das kleine qwen schreibt bei `speak=true` den Text
+in einem eigenen grammatik-FREIEN Call auf der Primär-Instanz (:8001) bei `CHAT_TEMPERATURE=0.85` statt als
+inline-Feld der Stage-1-Doktrin-JSON (temp 0.7, GBNF). Die höhere Temperatur + der Wegfall der Grammatik-
+Fessel heben die Prosa deutlich (flacher inline-Text war der ursprüngliche llama-Grund) — bei **~2.9s** (vs.
+~21s llama). Gesteuert von `LlmConfig.CHAT_AUTHORING` (default true; false = inline, für schnelle/repro-Sims).
+Endpoint-Wahl in `_author_chat_text`: :8003 wenn konfiguriert, sonst :8001. Telemetrie `authored_big`
+(read_sim zeigt `[llama]` vs `[qwen-authored]`).
+
+**Grenze des kleinen Modells (Befund seed 42):** ~33% Verbatim-Echo des intents und NAHDUPLIKATE — dreimal
+in Folge derselbe Tribut-Satz an denselben Empfänger mit variierter Eröffnung (den der exakte
+normalisierte Match nicht fing). Fix: `_chat_is_duplicate` um eine wortweise Longest-Common-Substring-Prüfung
+erweitert (`_chat_common_run`): verwerfe auch, wenn ein ≥`CHAT_DUP_MIN_RUN`(=6)-Wort identischer Teilsatz
+geteilt wird, der ≥½ der kürzeren Zeile ausmacht — beschränkt auf same-pair/parrot. Jaccard versagte hier
+(die drei Zeilen teilen nur ~45–52% der Wörter, aber einen 12-Wort-Schwanz). Retrospektiv bestätigt
+(T27/T28 → dropped); Re-Validierung 0 Fehler, unrepetitiv. read_sim.py spiegelt die Logik.
+
+### 28.5 LLM-Endpunkte per PARAMETER (SP + MP + Sim, nicht nur env) (2026-07-12)
+`LlmConfig.apply_cli_overrides(args)` — EIN gemeinsamer Parser für `--llm-endpoint`, `--llm-grammar-endpoint`
+(folgt der Primär-Instanz, wenn ungesetzt) und `--llm-chat-endpoint` (:8003 llama-Autor; leer = qwen-Selbst-
+Author). Beide Formen (`--flag=wert` und `--flag wert`). Präzedenz CLI > env > Default. Aufgerufen aus
+**main.gd** (SP: `godot scenes/main.tscn -- --llm-endpoint=… --llm-chat-endpoint=…`, dann „LLM: ‹Persona›"
+im Setup wählen), **server_main.gd** (MP; die frühere Inline-Parserei durch den Helfer ersetzt) und
+**simulation_runner.gd** (Sim). Android/Touch-SP: CLI unpraktisch → dort env/Default (späteres UI-Feld offen).

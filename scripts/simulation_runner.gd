@@ -419,6 +419,9 @@ func _parse_args() -> bool:
 	var raw := OS.get_cmdline_user_args()
 	if not "--sim" in raw:
 		return false  # Not invoked as simulator
+	# FUT-37: LLM endpoints via the SAME flags SP/MP use (CLI > env > default), so a sim can point at a
+	# remote server or enable the llama chat author without env vars: --llm-endpoint / --llm-chat-endpoint.
+	LlmConfig.apply_cli_overrides(raw)
 
 	var args: Dictionary = {}
 	for arg in raw:
