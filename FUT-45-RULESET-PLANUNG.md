@@ -146,8 +146,15 @@ LLM-`rules_digest`. Rein mechanischer, gut testbarer Rename.
   einen deaktivierten Order gar nicht erzeugen. Controller + `_map_orders` gaten zusätzlich (Belt-and-
   Suspenders). Sim-Hook `--<modul>=0`. Verifiziert: reduziertes-Ruleset-LLM-Spiel, 0 Fallbacks/HTTP/
   Grammatik-Fehler/73 Züge, 0 deaktivierte Module in Prompt/Output/Apply. `null`-Ruleset = FULL (unverändert).
-- **P3 — Neue Engine-Toggles:** Diplomatie / Stationen / Schilde / Raid-Modus gaten (UI + Order + Apply +
-  Heuristik). Je Toggle ein Aus-Test (Mechanik verschwindet vollständig aus UI+KI+Engine).
+- **P3 — Neue Engine-Toggles:** Diplomatie / Stationen / Schilde / Raid-Modus.
+  - ✅ **P3-SP ERLEDIGT (f87e172):** `game_{diplomacy,stations,shields,raid}_enabled`-Bools → `game_ruleset`
+    (`_finalize_ruleset`), persistiert; 4 On/Off-Zeilen im SP-Setup (main.tscn) verdrahtet + lokalisiert;
+    Diplomatie→Allied-Victory-Abhängigkeit im UI. Human-UI-Gating: Chat-/Build-Station-Button versteckt
+    (`_apply_ruleset_ui`), Shield-Activate/Station-Shield/Station-Build-Handler + Raid-Checkbox/-Send gegated.
+    AI-Apply: `_apply_diplomacy_actions` (SP) + `_apply_mp_diplomacy` (MP) droppen bei Diplomatie aus.
+  - ⏭️ **P3b OFFEN:** MP-Lobby-Checkboxen für die 4 Module (multiplayer_lobby.tscn/.gd + Settings-Sync);
+    Stationen/Schilde/Raid AI-Apply-Belt-and-Suspenders (P2 verhindert LLM-Emission bereits); Heuristik-
+    interne Gates (nutzt die Module ohnehin kaum).
 - **P4 — Human-only-Module:** Patrouillen / Intercept / Carrier gaten (inkl. Carrier→Intercept-Kopplung).
 - **P5 — UI-Feinschliff:** Preset-Dropdown, Abhängigkeits-Ausgrauen, MP-Lobby-Sync.
 - **P6 — Requirements/Balance/Help** nachziehen; `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele
