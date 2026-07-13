@@ -138,8 +138,14 @@ LLM-`rules_digest`. Rein mechanischer, gut testbarer Rename.
   (`--marauders`). **Migrations-Fallbacks** an allen Lese-Stellen: alte Keys/Flags werden weiter gelesen
   (`get(neu, get(alt, default))`) — alte Saves/Configs/MP-Snapshots + `--raiders` laufen unverändert.
   Verifiziert: Sim mit `--raiders=1` → Node-Pfade lösen auf, 13 Raid-Events/0 Fehler.
-- **P2 — Bedingter LLM-Prompt:** `rules_digest`/`options` gegen das Ruleset (der KI-Ehrlichkeits-Gewinn).
-  Verifikation: LLM-Sim mit reduziertem Ruleset → Prompt enthält nur aktive Module, 0 illegale Orders.
+- **P2 — Bedingter LLM-Prompt:** ✅ ERLEDIGT (0532800). `game_ruleset` → Prompt-Builder
+  (`LlmAiController.ruleset`, `state["ruleset"]`). `rules_digest`/`answer_protocol`/`output_schema`/
+  `diplomacy_options`/`tool_options` beschreiben/bieten nur aktive Module (reduziertes Ruleset −64 %
+  Prompt). **Auch die GBNF-Grammatik** ist bedingt (`stage1/2_grammar` entfernen diplomacy/speak bzw.
+  stations/shields/raid per exaktem `.replace()`) → Schema und Grammatik stimmen überein, das Modell kann
+  einen deaktivierten Order gar nicht erzeugen. Controller + `_map_orders` gaten zusätzlich (Belt-and-
+  Suspenders). Sim-Hook `--<modul>=0`. Verifiziert: reduziertes-Ruleset-LLM-Spiel, 0 Fallbacks/HTTP/
+  Grammatik-Fehler/73 Züge, 0 deaktivierte Module in Prompt/Output/Apply. `null`-Ruleset = FULL (unverändert).
 - **P3 — Neue Engine-Toggles:** Diplomatie / Stationen / Schilde / Raid-Modus gaten (UI + Order + Apply +
   Heuristik). Je Toggle ein Aus-Test (Mechanik verschwindet vollständig aus UI+KI+Engine).
 - **P4 — Human-only-Module:** Patrouillen / Intercept / Carrier gaten (inkl. Carrier→Intercept-Kopplung).
