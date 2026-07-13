@@ -38,10 +38,10 @@ func normalize() -> void:
 	if not diplomacy:
 		allied_victory = false          # no alliances → no shared win
 	if not stations:
-		carriers = false                # carriers need a station to build/stage
-	if carriers:
-		intercept = true                # carrier without its counter is uncounterable (RPS balance)
-	# shields depend only on batteries, which are a base mechanic (always on) → no gate needed
+		carriers = false                # carriers are BUILT at a station (mechanical, FUT-38)
+	# Intercept is NOT forced by carriers: the ruleset is a SHARED, symmetric setting, so "carriers on,
+	# intercept off" is a deliberate meta choice (everyone gets carriers), not an unfair advantage —
+	# intercept, the carrier COUNTER, stays optional. Shields depend only on batteries (base) → no gate.
 
 
 func to_dict() -> Dictionary:

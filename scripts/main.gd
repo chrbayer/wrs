@@ -1257,8 +1257,7 @@ func _finalize_ruleset() -> void:
 	game_ruleset.intercept = game_intercept_enabled
 	game_ruleset.carriers = game_carriers_enabled
 	game_ruleset.normalize()
-	# Reflect carrier→intercept / carrier→stations dependency back onto the toggles.
-	game_intercept_enabled = game_ruleset.intercept
+	# Reflect the carrier→stations dependency back onto the toggle (carriers off if stations off).
 	game_carriers_enabled = game_ruleset.carriers
 	# Reflect any dependency-normalisation back onto the toggles (e.g. allied_victory forced off if diplomacy off).
 	game_allied_victory = game_ruleset.allied_victory
@@ -9008,6 +9007,8 @@ func _select_stations(enabled: bool) -> void:
 	game_stations_enabled = enabled
 	_opt_btn(stations_on_btn,  enabled)
 	_opt_btn(stations_off_btn, not enabled)
+	if not enabled and game_carriers_enabled:
+		_select_carriers(false)  # carriers are built at a station
 	_persist_setup()
 
 
@@ -9036,19 +9037,17 @@ func _select_intercept(enabled: bool) -> void:
 	game_intercept_enabled = enabled
 	_opt_btn(intercept_on_btn,  enabled)
 	_opt_btn(intercept_off_btn, not enabled)
-	if not enabled and game_carriers_enabled:
-		_select_carriers(false)  # carriers uncounterable without intercept
 	_persist_setup()
 
 
-# Carriers need Intercept as their counter (RPS balance) — turning carriers ON forces intercept ON, and
-# turning intercept OFF forces carriers OFF (mirrors Ruleset.normalize).
+# Carriers are BUILT at a station (FUT-38) — turning carriers ON forces stations ON; turning stations OFF
+# forces carriers OFF (in _select_stations). Intercept is independent (the counter stays optional).
 func _select_carriers(enabled: bool) -> void:
 	game_carriers_enabled = enabled
 	_opt_btn(carriers_on_btn,  enabled)
 	_opt_btn(carriers_off_btn, not enabled)
-	if enabled and not game_intercept_enabled:
-		_select_intercept(true)
+	if enabled and not game_stations_enabled:
+		_select_stations(true)
 	_persist_setup()
 
 
