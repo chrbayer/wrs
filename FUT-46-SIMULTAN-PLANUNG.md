@@ -1,0 +1,84 @@
+# FUT-46 — Simultane Rundenauflösung (SP / MP / Sim einheitlich)
+
+**Status:** Planung (2026-07-13). Kern-Auflösungsmodell-Umbau. Vor dem FUT-45-MP-Toggle-Batch.
+
+## 1. Ziel / Modell
+
+Ein einheitliches **simultanes** Rundenmodell für alle Modi:
+1. **Runden-Anfang** = gemeinsamer Zustand (Snapshot).
+2. **Alle entscheiden gegen diesen Zustand** — Menschen submitten, KIs rechnen (parallel/prefetch, in MP „von
+   Anfang an"). Dabei wird **nichts sichtbar angewandt**.
+3. **Wenn alle Entscheidungen da sind** → **alle Orders anwenden**, dann `_process_turn_end` (Kampf/Bewegung).
+4. **Ergebnis erst danach sichtbar.**
+
+## 2. Warum mechanisch unkritisch (aber KI-relevant)
+
+**Flotten starten ohnehin in derselben Runde** (fleets-in-transit; Kampf/Bewegung passieren in
+`_process_turn_end`, unabhängig von der Order-Reihenfolge). Der Umbau ändert also **nicht** Kampf/Mechanik —
+nur die **Informationslage bei der KI-Entscheidung**: sequenziell-reaktiv (KI sieht die schon angewandten
+Züge dieser Runde) → simultan (KI entscheidet auf Runden-Anfang). Kern-Prinzip: **erst ALLE Entscheidungen
+sammeln (Zustand unverändert), dann ALLE anwenden** — kein expliziter Snapshot nötig, nur die Trennung
+Gather↔Apply.
+
+## 3. Ist-Zustand pro Modus
+
+| Modus | Menschen | KI-Entscheidung | Ergebnis-Sichtbarkeit |
+|-------|----------|-----------------|-----------------------|
+| **MP** (`game_session._resolve_turn`) | collect (start-of-round) ✅ | **bei Auflösung, NACH Menschen-Orders** → reaktiv ❌; kein Prefetch | erst nach Auflösung ✅ |
+| **Sim** (`simulation_runner`) | — | **sequenziell** (`for pid: entscheiden+anwenden`) → reaktiv ❌ | — |
+| **SP-Single** (`main.gd`) | 1 Mensch, sofort sichtbar | LLM prefetched (start-of-round) ✅; Heuristik zur Zug-Zeit reaktiv ❌ | eigene Orders sofort sichtbar |
+| **SP-Hotseat (mehrere Menschen)** | sequenziell (Mensch 2 sieht Mensch 1) ❌ | — | sofort ❌ |
+
+## 4. Umbau pro Modus
+
+### 4.1 Sim (zuerst — am gekapseltsten, ermöglicht direkt die Re-Validierung)
+Zwei-Phasen-Loop: **Phase 1** alle Entscheidungen sammeln (Zustand bleibt Runden-Anfang, da nichts angewandt
+wird), **Phase 2** alle anwenden, dann `_process_turn_end`.
+- LLM: `execute_turn_async` liefert schon nur die Decisions (Gather); `apply_decisions`/`_apply_diplomacy`/
+  `_post_llm_chat` = Apply.
+- Heuristik: `GameSession.apply_ai_orders` **rechnet UND wendet an** → aufsplitten in
+  „compute_ai_decisions" (nur `AiController.execute_turn`) + „apply". Gemeinsamer Helfer.
+
+### 4.2 MP (`game_session`)
+- **KI-Prefetch bei Rundenbeginn** (server-seitig, parallel): sobald die Runde offen ist, KI-Decisions auf
+  Runden-Anfang berechnen (nicht erst bei der Auflösung). `_show_player_transition`-return-in-server_mode
+  aufheben bzw. eigener Server-Prefetch.
+- `_resolve_turn`: statt KI bei Schritt 3 zu rechnen → die **prefetchten** Decisions anwenden. Reihenfolge:
+  erst alle Decisions (Mensch+KI, alle auf Runden-Anfang), dann alle anwenden, dann Process. Menschen-Orders
+  dürfen die KI-Entscheidung nicht mehr beeinflussen.
+
+### 4.3 SP
+- **Single-Player** ist entscheidungs-simultan schon fast da (LLM prefetched; Heuristik über den gemeinsamen
+  Gather-Helfer auf Runden-Anfang ziehen). Die *eigene* Sofort-Sicht der Orders ist unkritisch (nur 1 Mensch).
+- **Hotseat (mehrere Menschen):** echte Simultanität bräuchte Order-Collection zwischen den Menschen (keine
+  Sofort-Anwendung, Ergebnis erst am Rundenende) — größere UX-Änderung. **Separat entscheiden** (evtl. später
+  / optional), nicht Teil der ersten Ausbaustufe.
+
+## 5. Gemeinsamer Helfer
+
+Ein „compute_ai_decision(game, pid, …) → decisions" (ohne Apply) + „apply_ai_decision(game, pid, decisions)"
+in `game_session` (static), von SP/MP/Sim geteilt — analog zum bestehenden `apply_decisions`. Damit ist die
+Gather↔Apply-Trennung an EINER Stelle.
+
+## 6. Konsequenz: Balance-Re-Validierung
+
+Die KI-Informationslage ändert sich (reaktiv → start-of-round) → **Sim-Baselines verschieben sich**. Alle
+gemessenen Zahlen (BALANCE §16 Heuristik-Balance, FUT-37 §29 LLM-Werkzeuge) wurden unter *sequenzieller*
+Auflösung gemessen. Nach dem Umbau: **Heuristik-Balance-Sim re-messen** (16-Kern-parallel, wie §16) und die
+Baseline aktualisieren; LLM-Verhalten stichprobenartig gegenprüfen.
+
+## 7. Phasenplan
+
+- **S1 — Gemeinsamer Gather/Apply-Helfer** in `game_session` (compute vs. apply getrennt), Heuristik-Apply
+  aufsplitten. Verhaltensneutral testen (gleiche Ergebnisse bei sequenzieller Anwendung).
+- **S2 — Sim auf Zwei-Phasen** (gather-all → apply-all). Danach **Balance-Re-Validierung** (Heuristik §16).
+- **S3 — MP** KI-Prefetch bei Rundenbeginn + `_resolve_turn` auf prefetchte Decisions.
+- **S4 — SP** Heuristik über den Gather-Helfer (Single-Player simultan); Hotseat-Multi-Mensch separat bewerten.
+- **S5 — Docs** (BALANCE-Baseline, REQUIREMENTS) nachziehen. DANN erst FUT-45-MP-Toggle-Batch.
+
+## 8. Offene Fragen / Risiken
+
+- **Heuristik-Apply-Split:** `apply_ai_orders` sauber in compute+apply trennen, ohne den bestehenden
+  (SP/MP/Sim geteilten) Pfad zu brechen. Verhaltensneutraler Zwischen-Commit (sequenziell = identisch).
+- **Balance-Shift-Größe** unbekannt bis zur Re-Messung — evtl. Nachtuning nötig (eigene Aufgabe).
+- **SP-Hotseat-Multi-Mensch** echte Simultanität = größere UX-Änderung; bewusst zurückgestellt.

@@ -76,6 +76,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 | `FUT-40-KI-WERKZEUGNUTZUNG-PLANUNG.md` | KI nutzt Werkzeuge: Stationen (A/A2), Schilde (B verworfen), Bomber-Taktik (C) |
 | `FUT-42-RAID-PLANUNG.md` | Flottenmodus Raid (eine Runde, dann Rückkehr; erobert nie) |
 | `FUT-45-RULESET-PLANUNG.md` | Modulares Ruleset: Zusatzmechaniken pro Spiel an/aus, bedingt auch KI-Regeln; Fraktion „Raider"→„Marauders" umbenannt |
+| `FUT-46-SIMULTAN-PLANUNG.md` | Simultane Rundenauflösung (alle entscheiden auf Runden-Anfang, Ergebnis nach Runde); SP/MP/Sim einheitlich |
 | `Spezifikation.md` | Original-Spezifikation (historisch) |
 | `ToDo.md` | Aufgabenliste (nicht committen) |
 
