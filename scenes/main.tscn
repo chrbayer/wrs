@@ -864,6 +864,72 @@ theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
 
+[node name="PatrolsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PatrolsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Patrols:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="PatrolsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="PatrolsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="InterceptRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InterceptLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Intercept:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="InterceptOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="InterceptOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="CarriersRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CarriersLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Carriers:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="CarriersOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="CarriersOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
 [node name="ConquestRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_constants/separation = 8

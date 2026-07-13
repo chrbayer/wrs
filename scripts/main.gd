@@ -27,6 +27,11 @@ var game_diplomacy_enabled: bool = true
 var game_stations_enabled: bool = true
 var game_shields_enabled: bool = true
 var game_raid_enabled: bool = true
+# FUT-45 P4: human-only modules (patrols/intercept/carrier). Carrier ⇒ Intercept (RPS balance) enforced by
+# Ruleset.normalize and mirrored in _select_carriers.
+var game_patrols_enabled: bool = true
+var game_intercept_enabled: bool = true
+var game_carriers_enabled: bool = true
 # FUT-44: allied victory — when true, an alliance whose COMBINED production reaches the dom threshold
 # (or the last two survivors under conquest, if allied) win TOGETHER. A solo win is still checked first
 # and ranks higher. Default false = classic solo-only victory.
@@ -194,6 +199,12 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var shields_off_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow/ShieldsOffBtn
 @onready var raid_on_btn:       Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow/RaidOnBtn
 @onready var raid_off_btn:      Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow/RaidOffBtn
+@onready var patrols_on_btn:    Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow/PatrolsOnBtn
+@onready var patrols_off_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow/PatrolsOffBtn
+@onready var intercept_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow/InterceptOnBtn
+@onready var intercept_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow/InterceptOffBtn
+@onready var carriers_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow/CarriersOnBtn
+@onready var carriers_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow/CarriersOffBtn
 @onready var allied_victory_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOnBtn
 @onready var allied_victory_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOffBtn
 @onready var multiplayer_button: Button = $HUD/SetupScreen/Scroll/VBox/MultiplayerButton
@@ -684,6 +695,12 @@ func _setup_ui_connections() -> void:
 	shields_off_btn.pressed.connect(func(): _select_shields(false))
 	raid_on_btn.pressed.connect(func():  _select_raid(true))
 	raid_off_btn.pressed.connect(func(): _select_raid(false))
+	patrols_on_btn.pressed.connect(func():  _select_patrols(true))
+	patrols_off_btn.pressed.connect(func(): _select_patrols(false))
+	intercept_on_btn.pressed.connect(func():  _select_intercept(true))
+	intercept_off_btn.pressed.connect(func(): _select_intercept(false))
+	carriers_on_btn.pressed.connect(func():  _select_carriers(true))
+	carriers_off_btn.pressed.connect(func(): _select_carriers(false))
 	_select_galaxy(game_galaxy_size)
 	_select_combat(_sp_combat_mode)
 	_select_fow(game_fow_enabled)
@@ -696,6 +713,9 @@ func _setup_ui_connections() -> void:
 	_select_stations(game_stations_enabled)
 	_select_shields(game_shields_enabled)
 	_select_raid(game_raid_enabled)
+	_select_patrols(game_patrols_enabled)
+	_select_intercept(game_intercept_enabled)
+	_select_carriers(game_carriers_enabled)
 	# From here the loaded settings are applied; enable immediate persistence of any later setup change
 	# (kept off above so the programmatic _select_*/_rebuild during init don't re-save the just-loaded config).
 	_setup_persist_ready = true
@@ -710,10 +730,10 @@ func _setup_ui_connections() -> void:
 	upgrade_btn.pressed.connect(_on_upgrade_pressed)
 	build_battery_btn.pressed.connect(_on_build_battery_pressed)
 	activate_shield_btn.pressed.connect(_on_activate_shield_pressed)
-	patrol_btn.pressed.connect(func(): PatrolController.on_patrol_pressed(self))
+	patrol_btn.pressed.connect(func(): if game_ruleset.patrols: PatrolController.on_patrol_pressed(self))  # FUT-45 P4
 	cancel_patrol_btn.pressed.connect(func(): PatrolController.on_cancel_patrol_pressed(self))
-	intercept_btn.pressed.connect(func(): PatrolController.on_intercept_pressed(self))
-	park_carrier_btn.pressed.connect(_on_park_carrier_pressed)
+	intercept_btn.pressed.connect(func(): if game_ruleset.intercept: PatrolController.on_intercept_pressed(self))  # FUT-45 P4
+	park_carrier_btn.pressed.connect(func(): if game_ruleset.carriers: _on_park_carrier_pressed())  # FUT-45 P4
 	gift_fleet_btn.pressed.connect(_on_gift_fleet_pressed)
 	action_close_btn.pressed.connect(_on_action_close_pressed)
 
@@ -735,7 +755,7 @@ func _setup_ui_connections() -> void:
 	# FUT-38: programmatic "Build Carrier" button in the station action panel
 	station_carrier_btn = Button.new()
 	station_carrier_btn.name = "BuildCarrierBtn"
-	station_carrier_btn.pressed.connect(_on_station_carrier_pressed)
+	station_carrier_btn.pressed.connect(func(): if game_ruleset.carriers: _on_station_carrier_pressed())  # FUT-45 P4
 	station_battery_btn.get_parent().add_child(station_carrier_btn)
 	station_battery_btn.get_parent().move_child(station_carrier_btn, station_battery_btn.get_index() + 1)
 	station_shield_btn.pressed.connect(func(): if game_ruleset.shields: StationController.on_station_shield_pressed(self))  # FUT-45 P3
@@ -923,6 +943,15 @@ func _refresh_setup_texts() -> void:
 	opts.get_node("RaidRow/RaidLbl").text = _t("raid_mode_label")
 	raid_on_btn.text = _t("on");  raid_on_btn.tooltip_text = _t("tt_raid_on")
 	raid_off_btn.text = _t("off"); raid_off_btn.tooltip_text = _t("tt_raid_off")
+	opts.get_node("PatrolsRow/PatrolsLbl").text = _t("patrols_label")
+	patrols_on_btn.text = _t("on");  patrols_on_btn.tooltip_text = _t("tt_patrols_on")
+	patrols_off_btn.text = _t("off"); patrols_off_btn.tooltip_text = _t("tt_patrols_off")
+	opts.get_node("InterceptRow/InterceptLbl").text = _t("intercept_label")
+	intercept_on_btn.text = _t("on");  intercept_on_btn.tooltip_text = _t("tt_intercept_on")
+	intercept_off_btn.text = _t("off"); intercept_off_btn.tooltip_text = _t("tt_intercept_off")
+	opts.get_node("CarriersRow/CarriersLbl").text = _t("carriers_label")
+	carriers_on_btn.text = _t("on");  carriers_on_btn.tooltip_text = _t("tt_carriers_on")
+	carriers_off_btn.text = _t("off"); carriers_off_btn.tooltip_text = _t("tt_carriers_off")
 	start_game_button.text = _t("start_game")
 	start_game_button.tooltip_text = _t("tt_start_game")
 	multiplayer_button.text = _t("multiplayer_btn")
@@ -1215,7 +1244,13 @@ func _finalize_ruleset() -> void:
 	game_ruleset.stations = game_stations_enabled
 	game_ruleset.shields = game_shields_enabled
 	game_ruleset.raid_mode = game_raid_enabled
+	game_ruleset.patrols = game_patrols_enabled       # FUT-45 P4
+	game_ruleset.intercept = game_intercept_enabled
+	game_ruleset.carriers = game_carriers_enabled
 	game_ruleset.normalize()
+	# Reflect carrier→intercept / carrier→stations dependency back onto the toggles.
+	game_intercept_enabled = game_ruleset.intercept
+	game_carriers_enabled = game_ruleset.carriers
 	# Reflect any dependency-normalisation back onto the toggles (e.g. allied_victory forced off if diplomacy off).
 	game_allied_victory = game_ruleset.allied_victory
 	_apply_ruleset_ui()
@@ -2546,7 +2581,8 @@ func _show_action_panel(system: StarSystem) -> void:
 	build_battery_btn.text = _t("build_battery") % [system.battery_count, ShipTypes.MAX_BATTERIES]
 	activate_shield_btn.text = _t("activate_shield") % [shield_line_count, ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM]
 
-	# Patrol button: disabled when FoW is off (no sensor purpose without FoW)
+	# Patrol button: FUT-45 P4 hide when module off; else disabled when FoW is off (no sensor purpose)
+	patrol_btn.visible = game_ruleset.patrols
 	if not game_fow_enabled:
 		patrol_btn.disabled = true
 		patrol_btn.modulate = BTN_DIM
@@ -2555,7 +2591,8 @@ func _show_action_panel(system: StarSystem) -> void:
 		patrol_btn.modulate = BTN_AVAILABLE
 	cancel_patrol_btn.visible = false
 
-	# Intercept button: FoW required; system must have ships
+	# Intercept button: FUT-45 P4 hide when module off; else FoW required + system must have ships
+	intercept_btn.visible = game_ruleset.intercept
 	var has_ships := (system.fighter_count > 0 or system.bomber_count > 0)
 	if not game_fow_enabled or not has_ships:
 		intercept_btn.disabled = true
@@ -2564,13 +2601,14 @@ func _show_action_panel(system: StarSystem) -> void:
 		intercept_btn.disabled = false
 		intercept_btn.modulate = BTN_AVAILABLE
 
-	# Gift Fleet button (Phase 5): only available when an active alliance exists
+	# Gift Fleet button (Phase 5): a DIPLOMACY action — FUT-45 P3 hide when diplomacy off; else needs an ally
+	gift_fleet_btn.visible = game_ruleset.diplomacy
 	var has_ally := not _get_ally_ids(current_player).is_empty()
 	gift_fleet_btn.disabled = not has_ally
 	gift_fleet_btn.modulate = BTN_AVAILABLE if has_ally else BTN_DIM
 
-	# Park Carrier button (FUT-38): only shown when the system holds a carrier
-	park_carrier_btn.visible = system.carrier_count > 0
+	# Park Carrier button (FUT-38): FUT-45 P4 gate on carriers module; shown when the system holds a carrier
+	park_carrier_btn.visible = game_ruleset.carriers and system.carrier_count > 0
 	park_carrier_btn.disabled = false
 	park_carrier_btn.modulate = BTN_AVAILABLE
 
@@ -5889,6 +5927,9 @@ func _save_sp_settings() -> void:
 	cfg.set_value("sp", "stations_enabled", game_stations_enabled)
 	cfg.set_value("sp", "shields_enabled", game_shields_enabled)
 	cfg.set_value("sp", "raid_enabled", game_raid_enabled)
+	cfg.set_value("sp", "patrols_enabled", game_patrols_enabled)  # FUT-45 P4
+	cfg.set_value("sp", "intercept_enabled", game_intercept_enabled)
+	cfg.set_value("sp", "carriers_enabled", game_carriers_enabled)
 	cfg.set_value("sp", "player_count", last_setup_player_count)
 	cfg.set_value("sp", "player_configs", last_setup_configs)
 	cfg.set_value("sp", "seed", _seed_input.text.strip_edges() if _seed_input else "")
@@ -5955,6 +5996,9 @@ func _load_language_pref() -> void:
 		game_stations_enabled = cfg.get_value("sp", "stations_enabled", true)
 		game_shields_enabled = cfg.get_value("sp", "shields_enabled", true)
 		game_raid_enabled = cfg.get_value("sp", "raid_enabled", true)
+		game_patrols_enabled = cfg.get_value("sp", "patrols_enabled", true)  # FUT-45 P4
+		game_intercept_enabled = cfg.get_value("sp", "intercept_enabled", true)
+		game_carriers_enabled = cfg.get_value("sp", "carriers_enabled", true)
 		var pcount: int = cfg.get_value("sp", "player_count", 0)
 		if pcount > 0:
 			last_setup_player_count = pcount
@@ -8969,6 +9013,33 @@ func _select_raid(enabled: bool) -> void:
 	game_raid_enabled = enabled
 	_opt_btn(raid_on_btn,  enabled)
 	_opt_btn(raid_off_btn, not enabled)
+	_persist_setup()
+
+
+func _select_patrols(enabled: bool) -> void:
+	game_patrols_enabled = enabled
+	_opt_btn(patrols_on_btn,  enabled)
+	_opt_btn(patrols_off_btn, not enabled)
+	_persist_setup()
+
+
+func _select_intercept(enabled: bool) -> void:
+	game_intercept_enabled = enabled
+	_opt_btn(intercept_on_btn,  enabled)
+	_opt_btn(intercept_off_btn, not enabled)
+	if not enabled and game_carriers_enabled:
+		_select_carriers(false)  # carriers uncounterable without intercept
+	_persist_setup()
+
+
+# Carriers need Intercept as their counter (RPS balance) — turning carriers ON forces intercept ON, and
+# turning intercept OFF forces carriers OFF (mirrors Ruleset.normalize).
+func _select_carriers(enabled: bool) -> void:
+	game_carriers_enabled = enabled
+	_opt_btn(carriers_on_btn,  enabled)
+	_opt_btn(carriers_off_btn, not enabled)
+	if enabled and not game_intercept_enabled:
+		_select_intercept(true)
 	_persist_setup()
 
 
