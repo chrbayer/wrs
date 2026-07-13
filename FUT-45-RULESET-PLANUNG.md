@@ -156,7 +156,7 @@ LLM-`rules_digest`. Rein mechanischer, gut testbarer Rename.
     Stationen/Schilde/Raid AI-Apply-Belt-and-Suspenders (P2 verhindert LLM-Emission bereits); Heuristik-
     interne Gates (nutzt die Module ohnehin kaum).
 - **P4 — Human-only-Module:** Patrouillen / Intercept / Carrier gaten (inkl. Carrier→Intercept-Kopplung).
-- **P5 — UI-Feinschliff:** Preset-Dropdown, Abhängigkeits-Ausgrauen, MP-Lobby-Sync.
+- **P5 — UI-Feinschliff:** ✅ P5-SP (Preset-Dropdown Full/AI-friendly/Classic im SP-Setup; Abhängigkeiten schon in _select_* erzwungen → kein Ausgrauen nötig). ⏭️ MP-Lobby-Sync = P5b.
 - **P6 — Requirements/Balance/Help** nachziehen; `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele
   evaluieren (LLM-Sim: bessere Entscheidungen bei reduziertem Ruleset?).
 
