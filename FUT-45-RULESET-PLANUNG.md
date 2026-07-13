@@ -7,7 +7,7 @@
 Viele Mechaniken sind aktuell *immer an* und teils **human-only** und/oder von **unbewiesenem
 strategischem Nutzen** (Carrier, Intercept, Patrouillen; und die LLM-Verifikation 2026-07-13 / FUT-37 §29
 zeigte: Stationen/Schilde sind für die KI „verhaltensinert"). Ziel: pro Spiel **auswählbar**, welche
-Zusatzmodule über dem Basis-Spiel aktiv sind — analog den bestehenden Haken Rebellion/Raider/Contested.
+Zusatzmodule über dem Basis-Spiel aktiv sind — analog den bestehenden Haken Rebellion/Marauders/Contested.
 
 **Zwei gekoppelte Gewinne:**
 1. Spieler schneidern die Komplexität zu.

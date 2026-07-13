@@ -33,7 +33,7 @@ geschwächte Garnison. Raids werden **pro Flotte einzeln** abgewickelt (jede keh
 kein owner-übergreifendes Mergen.
 
 ## Balance (selbst-balancierend)
-- Asymmetrie pro Pass: Raider fressen volle Batterie-Salve + 1 Verteidiger-Runde (1.5×), geben nur 1 Runde
+- Asymmetrie pro Pass: die Raid-Flotte frisst volle Batterie-Salve + 1 Verteidiger-Runde (1.5×), geben nur 1 Runde
   zurück → gegen befestigte Ziele blutet der Raid. **Batterien = Raid-Konter.**
 - Soft-/Wirtschaftsziele leiden (thematisch korrekt).
 - Raid-Spam gedämpft durch Reisezeit hin+zurück + Attrition pro Pass; Verteidiger-Antwort = Batterien/Garnison.

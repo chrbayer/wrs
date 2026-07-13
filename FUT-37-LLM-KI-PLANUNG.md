@@ -88,7 +88,7 @@ schwächer als die Heuristik. Nur als Experiment/Showcase.
 ## 7. Prompt-Bausteine (Skizze)
 
 1. **Regeln (Digest):** kondensierte Mechanik aus `REQUIREMENTS.md` — Kampf (Defender-Bonus 1.5,
-   Batterien, Wellen, Moral), Fighter/Bomber-Rollen, Schildlinien, Stationen, Rebellion, Raiders,
+   Batterien, Wellen, Moral), Fighter/Bomber-Rollen, Schildlinien, Stationen, Rebellion, Marauders,
    Contested Systems. Einmalig, gecacht.
 2. **Zustand (FoW-gefiltert):** eigene Systeme (id, pos, fighters, bombers, batteries, prod_rate/mode),
    bekannte Fremd-/Neutralsysteme (mit `"?"`), eigene Flotten in Transit, Schildlinien, Stationen,
@@ -201,7 +201,7 @@ Das Routing/`_orders_use_grammar` (TCP-Probe) bleibt in beiden Fällen unveränd
 
 **Weltzustand-Infos:** Dominanz **+ Rebellions-Risiko-Warnung**, Allianzen (ALLY-Markierung, von Zielen
 ausgeschlossen), Contested-Systeme (+ Rotationsrunde), pro eigenem System Frontier/THREATENED/interior/
-maxprod/REBEL/Batterien, Bomber-Verfügbarkeit, Flotten in Transit, Raider-Label, **Produktionsrate je
+maxprod/REBEL/Batterien, Bomber-Verfügbarkeit, Flotten in Transit, Marauder-Label, **Produktionsrate je
 bekanntem System/Ziel** (`prodN` — ökonomischer Wert, damit große Sterne priorisiert werden).
 
 **Reinforce (Binnenverschiebung):** explizit beide Enden — *Quellen* (sichere Interior-Systeme mit
@@ -998,7 +998,7 @@ Ersatz aus §28.6 auch für Spielernamen. Android-SP unbetroffen.
 ## 29. Werkzeug-Nutzung (P1/P2) — LLM-Verifikation: funktional, aber verhaltensinert (2026-07-13)
 
 LLM-Sim-Verifikation der committeten Stationen/Schilde (3 Spiele, 443 Entscheidungen; small×2 + medium×1;
-Contested/Raider/Rebellion/Allied-Victory an, dom60):
+Contested/Marauder/Rebellion/Allied-Victory an, dom60):
 - **Stabilität:** 0 Fallbacks / 0 CHAT-FAIL / 0 HTTP-Fehler. Alle Ausgänge sauber (Timeout, Solo-, Shared-Win
   — Letzteres verifiziert FUT-44 im LLM-Sim).
 - **Stationen:** ~135× (small) bzw. 18× (medium) angeboten → **je nur 1 gebaut**. Verdrahtung stimmt (die 1
