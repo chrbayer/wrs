@@ -41,8 +41,8 @@ Siegbedingung: Conquest / 75% Dom. / 60% Dom.
 Rebellionen: An (Standard) / Aus
 • Aus: kein Aufstandsrisiko, keine Rebellen-Systeme — Spiele enden deutlich schneller, aggressive Taktiken dominieren (nicht empfohlen)
 
-Raider: An (Standard) / Aus
-• Aus: keine Raider-Angriffe ab Runde 50
+Marauder: An (Standard) / Aus
+• Aus: keine Marauder-Angriffe ab Runde 50
 
 Contested Systems: Aus (Standard) / An
 • An: zwei zentrale Systeme werden als umstrittene Ziele markiert (Gold-Ring) mit Boni für Halter""",
@@ -209,7 +209,7 @@ Rotation:
 
 Das eigene Halten alleine belohnt nicht — der Bonus feuert nur wenn das System vorher im Kampf gewechselt hat. Neutrale Übernahmen zählen nicht.""",
 
-	"Raider": """Ab Runde 50 greifen unabhängige Raider-Flotten (lila) das Universum an. Sie sind keine Spielerfraktion — Diplomatie oder Bündnisse sind nicht möglich.
+	"Marauder": """Ab Runde 50 greifen unabhängige Marauder-Flotten (lila) das Universum an. Sie sind keine Spielerfraktion — Diplomatie oder Bündnisse sind nicht möglich.
 
 Stärke und Häufigkeit:
 • Stärke: 2,5 % aller Fighter im Universum (Garrison + Transit aller Spieler), mindestens 10 Fighter
@@ -217,18 +217,18 @@ Stärke und Häufigkeit:
 • Das Intervall verkürzt sich im Spielverlauf (Minimum: 6 Runden)
 
 Ablauf eines Angriffs:
-• Zufälliges Sternsystem wird ausgewählt (jedes System außer anderen Raider-Systemen kann Ziel sein)
-• Raider-Flotte spawnt 200 Einheiten außerhalb der Karte und fliegt auf das Zielsystem zu
-• Ankündigungsmeldung: alle nicht eliminierten Spieler erhalten sofort "Raiders incoming!" mit Zielname und Stärke — unabhängig von Sensorreichweite
-• FoW: Die Raider-Flotte auf der Karte ist nur sichtbar, wenn das Zielsystem in deiner Sensorreichweite liegt
+• Zufälliges Sternsystem wird ausgewählt (jedes System außer anderen Marauder-Systemen kann Ziel sein)
+• Marauder-Flotte spawnt 200 Einheiten außerhalb der Karte und fliegt auf das Zielsystem zu
+• Ankündigungsmeldung: alle nicht eliminierten Spieler erhalten sofort "Marauders incoming!" mit Zielname und Stärke — unabhängig von Sensorreichweite
+• FoW: Die Marauder-Flotte auf der Karte ist nur sichtbar, wenn das Zielsystem in deiner Sensorreichweite liegt
 
 Kampf und Occupation:
-• Raider kämpfen wie ein normaler Angreifer (kein Verteidigerbonus für Raider)
+• Marauder kämpfen wie ein normaler Angreifer (kein Verteidigerbonus für Marauder)
 • Defender-Bonus (1,5×) gilt für den Systemverteidiger normal
 • Flotten über 40 Schiffe kämpfen in Wellen
-• Wenn Raider gewinnen: System wird 5 Runden gehalten (lila), dann aufgegeben und neutral
-• Raider produzieren nichts in gehaltenen Systemen
-• Wenn Raider verlieren oder abandonen: System fällt an den vorherigen Besitzer zurück (neutral wenn niemand sonst)
+• Wenn Marauder gewinnen: System wird 5 Runden gehalten (lila), dann aufgegeben und neutral
+• Marauder produzieren nichts in gehaltenen Systemen
+• Wenn Marauder verlieren oder abandonen: System fällt an den vorherigen Besitzer zurück (neutral wenn niemand sonst)
 
 Kampfbericht: Spieler im Sensorbereich des Zielsystems erhalten den vollständigen Kampfbericht. Alle anderen erhalten nur die Ankündigungsmeldung.""",
 
@@ -414,8 +414,8 @@ Victory: Conquest / 75% Dom. / 60% Dom.
 Rebellions: On (default) / Off
 • Off: no uprising risk, no rebel systems — games end much faster and aggressive tactics dominate (not recommended)
 
-Raiders: On (default) / Off
-• Off: no raider attacks from turn 50
+Marauders: On (default) / Off
+• Off: no marauder attacks from turn 50
 
 Contested Systems: Off (default) / On
 • On: two central systems are marked as objectives (gold ring) with bounties for the holder""",
@@ -582,7 +582,7 @@ Rotation:
 
 Holding a system passively does not reward — the rotation bounty only fires if the system has been contested in PvP first. Taking a neutral system does not count.""",
 
-	"Raiders": """From turn 50 onward, independent raider fleets (purple) strike across the universe. They are not a player faction -- diplomacy and alliances are impossible.
+	"Marauders": """From turn 50 onward, independent marauder fleets (purple) strike across the universe. They are not a player faction -- diplomacy and alliances are impossible.
 
 Strength and frequency:
 - Strength: 2.5% of all fighters in the universe (garrison + in-transit from all players), minimum 10 fighters
@@ -590,18 +590,18 @@ Strength and frequency:
 - The interval shortens as the game progresses (minimum: 6 turns)
 
 How a raid works:
-- A random star system is chosen as the target (any system except other raider-held systems)
-- The raider fleet spawns 200 units off the map edge and flies toward the target
-- Announcement: all non-eliminated players immediately receive a "Raiders incoming!" message with the target name and fighter count -- regardless of sensor range
-- FoW: the raider fleet is only visible on the map if the target system is within your sensor range
+- A random star system is chosen as the target (any system except other marauder-held systems)
+- The marauder fleet spawns 200 units off the map edge and flies toward the target
+- Announcement: all non-eliminated players immediately receive a "Marauders incoming!" message with the target name and fighter count -- regardless of sensor range
+- FoW: the marauder fleet is only visible on the map if the target system is within your sensor range
 
 Combat and occupation:
-- Raiders fight as a standard attacker (no defender bonus for the raiders themselves)
+- Marauders fight as a standard attacker (no defender bonus for the marauders themselves)
 - The defender's bonus (1.5×) applies normally for the system owner
 - Fleets over 40 ships fight in waves
-- If the raiders win: the system is held for 5 turns (shown in purple), then abandoned and reverted to neutral
-- Raiders produce nothing in held systems
-- If the raiders lose or abandon: the system reverts to neutral
+- If the marauders win: the system is held for 5 turns (shown in purple), then abandoned and reverted to neutral
+- Marauders produce nothing in held systems
+- If the marauders lose or abandon: the system reverts to neutral
 
 Combat report: players whose sensor range covers the target system receive the full combat report. All other players receive only the initial announcement.""",
 

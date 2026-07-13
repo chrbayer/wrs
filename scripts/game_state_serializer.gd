@@ -139,7 +139,7 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		known_ids[sid] = true
 
 	# Fleets: own fleets always visible; enemy/raider fleets only if source or target system is visible.
-	# Raiders have source_system_id = -1 so they appear when the target system is in scan range.
+	# Marauders have source_system_id = -1 so they appear when the target system is in scan range.
 	var fleets_out: Array = []
 	for f in game.fleets_in_transit:
 		if f.owner_id == player_id:

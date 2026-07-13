@@ -135,7 +135,7 @@ static func rules_digest() -> String:
 	lines.append("- Batteries fire BEFORE ship combat (%d dmg/round, half vs bombers); they saturate against repeated waves the same turn. Bombers can destroy them." % int(s.BATTERY_DAMAGE_PER_ROUND))
 	lines.append("- Shield lines link two of YOUR entities (systems/stations) that each have >=%d batteries: they wear down and can blockade enemy fleets crossing between them; closed rings boost production. ENEMY shield lines slow/attrite YOUR attacks across them — avoid crossing them. You CAN activate one when listed in SHIELD OPTIONS — but do so SITUATIONALLY: to wall an actual invasion route or close a ring, NOT everywhere. Shields are a comparative good; blanketing the map just stalls into a stalemate." % s.SHIELD_MIN_BATTERIES)
 	lines.append("STATIONS (free-space outposts you CAN build when listed in STATION OPTIONS — costs material, max %d/player, destroyed if captured, invisible to enemies until ships/weapons reveal it): a station garrisons fighters, mounts batteries, SCANS for approaching enemies and links shields. A FORWARD station is an offensive staging base — launch fighters from it to hit distant or otherwise-unreachable stars with less morale loss. A DEFENSIVE station bridges a gap between far-apart systems so both can cover each other. Fit the choice to your posture (attack->forward, defend/consolidate->defensive)." % s.MAX_STATIONS_PER_PLAYER)
-	lines.append("RAIDERS: an external pirate faction starts attacking around turn %d, seizing random systems and holding them ~%d turns before leaving. They threaten everyone; keep border garrisons/batteries." % [s.RAIDER_FIRST_ATTACK_TURN, s.RAIDER_HOLD_TURNS])
+	lines.append("MARAUDERS: an external pirate faction starts attacking around turn %d, seizing random systems and holding them ~%d turns before leaving. They threaten everyone; keep border garrisons/batteries." % [s.MARAUDER_FIRST_ATTACK_TURN, s.MARAUDER_HOLD_TURNS])
 	lines.append("CONTESTED SYSTEMS: %d fixed high-value stars. Holding one at each rotation (every %d turns) grants a big bounty (extra fighters/bombers/a battery/temporary double production); taking one from an enemy also gives an immediate smaller bounty. The bounty is paid to whoever holds it at the rotation turn." % [s.CONTESTED_SYSTEM_COUNT, s.CONTESTED_ROTATION_INTERVAL])
 	lines.append("RAID mode: a raiding fleet fights one round then RETURNS home — it damages production/batteries and bleeds the garrison but never occupies.")
 	lines.append("FOG OF WAR: you only know scouted systems; unknown garrisons show as \"?\". Do not assume hidden information.")
@@ -779,8 +779,8 @@ static func _shield_options(state: Dictionary) -> Array:
 static func _owner_label(owner_id: int, pid: int) -> String:
 	if owner_id == -1:
 		return "NEUTRAL"
-	if owner_id == ShipTypes.RAIDER_OWNER_ID:
-		return "RAIDER"
+	if owner_id == ShipTypes.MARAUDER_OWNER_ID:
+		return "MARAUDER"
 	if owner_id == pid:
 		return "YOU"
 	return "ENEMY-p%d" % owner_id

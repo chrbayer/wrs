@@ -30,9 +30,9 @@ var cyclic:    bool = true
 var is_intercept:    bool = false
 var intercept_point: Vector2 = Vector2.ZERO
 
-## Raider fleet field (FUT-34)
+## Marauder fleet field (FUT-34)
 ## spawn_position: world-space origin for fleets that have no source system
-## (owner_id == ShipTypes.RAIDER_OWNER_ID, source_system_id == -1).
+## (owner_id == ShipTypes.MARAUDER_OWNER_ID, source_system_id == -1).
 ## Used for blip/segment calculations that need a source position.
 var spawn_position: Vector2 = Vector2.ZERO
 

@@ -1184,7 +1184,7 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	_game.game_fow_enabled              = _fow_enabled
 	_game.game_victory_condition        = _victory_condition
 	_game.game_rebels_enabled           = _rebels_enabled
-	_game.game_raiders_enabled          = _raiders_enabled
+	_game.game_marauders_enabled          = _raiders_enabled
 	_game.game_contested_enabled = _contested_enabled
 	_game.game_allied_victory = _allied_victory  # FUT-44
 	_game.server_mode = true
@@ -2564,7 +2564,7 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_game.game_fow_enabled              = _fow_enabled
 	_game.game_victory_condition        = _victory_condition
 	_game.game_rebels_enabled           = _rebels_enabled
-	_game.game_raiders_enabled          = _raiders_enabled
+	_game.game_marauders_enabled          = _raiders_enabled
 	_game.game_contested_enabled = _contested_enabled
 	_game.game_allied_victory = _allied_victory  # FUT-44
 	_game.server_mode = true

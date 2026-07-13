@@ -841,10 +841,10 @@ static func _is_frontier(system: StarSystem, state: Dictionary) -> bool:
 
 
 ## True only if an enemy (not neutral) system is within range — used for battery building.
-## Raiders (RAIDER_OWNER_ID = -2) count as enemies even though their owner_id < 0.
+## Marauders (MARAUDER_OWNER_ID = -2) count as enemies even though their owner_id < 0.
 static func _is_enemy_frontier(system: StarSystem, state: Dictionary) -> bool:
 	for other in state["all_systems"]:
-		if (other.owner_id <= 0 and other.owner_id != ShipTypes.RAIDER_OWNER_ID) \
+		if (other.owner_id <= 0 and other.owner_id != ShipTypes.MARAUDER_OWNER_ID) \
 				or other.owner_id == state["player_id"]:
 			continue
 		if system.position.distance_to(other.position) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:

@@ -115,7 +115,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	game.system_count = _sz_bases.get(map, 15) + n * _sz_per.get(map, 5)
 	game.game_galaxy_size = map
 	game.game_rebels_enabled           = _cfg.get("rebels", true)
-	game.game_raiders_enabled          = _cfg.get("raiders", true)
+	game.game_marauders_enabled          = _cfg.get("raiders", true)
 	game.game_contested_enabled = _cfg.get("contested", false)
 	game.game_allied_victory = _cfg.get("allied_victory", false)  # FUT-44
 	game.server_mode = true

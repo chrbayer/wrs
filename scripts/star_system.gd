@@ -104,8 +104,8 @@ func _create_sprite_visual() -> void:
 
 func _get_owner_color() -> Color:
 	var color: Color
-	if owner_id == ShipTypes.RAIDER_OWNER_ID:
-		color = Player.RAIDER_COLOR
+	if owner_id == ShipTypes.MARAUDER_OWNER_ID:
+		color = Player.MARAUDER_COLOR
 	elif owner_id < 0:
 		color = Player.get_rebel_color() if is_rebel else Player.get_neutral_color()
 	else:

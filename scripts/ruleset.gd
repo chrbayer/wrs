@@ -8,7 +8,7 @@ extends RefCounted
 ## later phases read the fields and the UI lets players flip them.
 ##
 ## Phase status of the fields (see FUT-45 §2):
-##   - fow / rebellion / raiders / contested / allied_victory : already engine-gated today (P0 wires the
+##   - fow / rebellion / marauders / contested / allied_victory : already engine-gated today (P0 wires the
 ##     value in; reads stay on the legacy game_*_enabled bools for now).
 ##   - diplomacy / stations / shields / raid_mode / patrols / intercept / carriers : fields present now so
 ##     presets are meaningful, but the engine/AI reads are wired in P2–P4. Leaving them true keeps FULL.
@@ -16,7 +16,7 @@ extends RefCounted
 # --- module toggles ---
 var fow: bool = true             # fog of war (information filter)
 var rebellion: bool = true       # dominant-player revolts (anti-snowball)
-var raiders: bool = true         # marauder faction (RAIDER_* — renamed to MARAUDER_* in P1)
+var marauders: bool = true       # marauder faction (MARAUDER_*, FUT-34; legacy bool game_marauders_enabled)
 var contested: bool = true       # contested high-value systems + bounties
 var diplomacy: bool = true       # alliances / chat / negotiation
 var allied_victory: bool = true  # shared win — SUB-TOGGLE of diplomacy
@@ -28,7 +28,7 @@ var intercept: bool = true       # fleet interception (EF-20)
 var carriers: bool = true        # carrier / transporter (FUT-38)
 
 ## Field order = the canonical key list for (de)serialisation and iteration.
-const KEYS: Array[String] = ["fow", "rebellion", "raiders", "contested", "diplomacy", "allied_victory",
+const KEYS: Array[String] = ["fow", "rebellion", "marauders", "contested", "diplomacy", "allied_victory",
 	"stations", "shields", "raid_mode", "patrols", "intercept", "carriers"]
 
 

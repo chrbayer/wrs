@@ -18,7 +18,7 @@ var _sp_combat_mode: String = "standard"  # mirrors game_defender_bonus as a str
 var game_fow_enabled: bool = true
 var game_victory_condition: String = "conquest"
 var game_rebels_enabled: bool = true
-var game_raiders_enabled: bool = true
+var game_marauders_enabled: bool = true
 var game_contested_enabled: bool = false
 # FUT-44: allied victory — when true, an alliance whose COMBINED production reaches the dom threshold
 # (or the last two survivors under conquest, if allied) win TOGETHER. A solo win is still checked first
@@ -267,8 +267,8 @@ var alliance_negotiations: Array = [] # Array of negotiation dicts (hotseat or s
 var _next_neg_seq: int = 0            # Hotseat only: negotiation ID counter
 var _next_alliance_seq: int = 0       # Hotseat only: alliance ID counter
 
-# Raider state (FUT-34)
-var _next_raid_turn: int = ShipTypes.RAIDER_FIRST_ATTACK_TURN
+# Marauder state (FUT-34)
+var _next_raid_turn: int = ShipTypes.MARAUDER_FIRST_ATTACK_TURN
 var _raider_held_systems: Dictionary = {}  # system_id (str key) -> turns_held (int)
 
 # Contested systems (FUT-35)
@@ -665,7 +665,7 @@ func _setup_ui_connections() -> void:
 	_select_fow(game_fow_enabled)
 	_select_victory(game_victory_condition)
 	_select_rebels(game_rebels_enabled)
-	_select_raiders(game_raiders_enabled)
+	_select_raiders(game_marauders_enabled)
 	_select_contested(game_contested_enabled)
 	_select_allied_victory(game_allied_victory)
 	# From here the loaded settings are applied; enable immediate persistence of any later setup change
@@ -1167,7 +1167,7 @@ func _on_start_game_pressed() -> void:
 func _finalize_ruleset() -> void:
 	game_ruleset.fow = game_fow_enabled
 	game_ruleset.rebellion = game_rebels_enabled
-	game_ruleset.raiders = game_raiders_enabled
+	game_ruleset.marauders = game_marauders_enabled
 	game_ruleset.contested = game_contested_enabled
 	game_ruleset.allied_victory = game_allied_victory
 	game_ruleset.normalize()
@@ -1199,7 +1199,7 @@ func _start_game(player_configs: Array = []) -> void:
 	alliance_negotiations.clear()
 	_next_neg_seq = 0
 	_next_alliance_seq = 0
-	_next_raid_turn = ShipTypes.RAIDER_FIRST_ATTACK_TURN
+	_next_raid_turn = ShipTypes.MARAUDER_FIRST_ATTACK_TURN
 	_raider_held_systems = {}
 	_contested_system_ids.clear()
 	_next_contested_rotation_turn = 0
@@ -2410,8 +2410,8 @@ func _show_system_info(system: StarSystem) -> void:
 		_show_owned_system_info(system)
 	else:
 		var select_info: String
-		if system.owner_id == ShipTypes.RAIDER_OWNER_ID:
-			select_info = _t("sys_owned") % [system.system_name, "Raiders", system.production_rate]
+		if system.owner_id == ShipTypes.MARAUDER_OWNER_ID:
+			select_info = _t("sys_owned") % [system.system_name, "Marauders", system.production_rate]
 		elif system.owner_id < 0:
 			if system.is_rebel:
 				var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
@@ -3788,15 +3788,15 @@ func _on_system_hover_started(system: StarSystem) -> void:
 		var owner_name = "Unknown"
 		if memory.has("owner_id"):
 			var mem_oid: int = int(memory["owner_id"])
-			if mem_oid == ShipTypes.RAIDER_OWNER_ID:
-				owner_name = "Raiders"
+			if mem_oid == ShipTypes.MARAUDER_OWNER_ID:
+				owner_name = "Marauders"
 			elif mem_oid < 0:
 				owner_name = "Neutral"
 			else:
 				owner_name = players[mem_oid].player_name
 		info_text = "%s - %s (last seen)" % [system.system_name, owner_name]
-	elif system.owner_id == ShipTypes.RAIDER_OWNER_ID:
-		info_text = _t("sys_owned") % [system.system_name, "Raiders", system.production_rate]
+	elif system.owner_id == ShipTypes.MARAUDER_OWNER_ID:
+		info_text = _t("sys_owned") % [system.system_name, "Marauders", system.production_rate]
 	elif system.owner_id < 0:
 		if system.is_rebel:
 			var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
@@ -5494,7 +5494,7 @@ func _show_combat_report() -> void:
 
 	elif report_data.get("is_raid_news", false):
 		# FUT-34: lightweight global raid notification — no combat detail
-		report_text = "Raiders incoming!\n\n"
+		report_text = "Marauders incoming!\n\n"
 		report_text += "%d fighters heading for %s (%s)" % [
 			report_data["fighters"],
 			report_data["system_name"],
@@ -5823,7 +5823,7 @@ func _save_sp_settings() -> void:
 	cfg.set_value("sp", "fow_enabled", game_fow_enabled)
 	cfg.set_value("sp", "victory", game_victory_condition)
 	cfg.set_value("sp", "rebels_enabled", game_rebels_enabled)
-	cfg.set_value("sp", "raiders_enabled", game_raiders_enabled)
+	cfg.set_value("sp", "raiders_enabled", game_marauders_enabled)
 	cfg.set_value("sp", "contested_enabled", game_contested_enabled)
 	cfg.set_value("sp", "allied_victory", game_allied_victory)
 	cfg.set_value("sp", "player_count", last_setup_player_count)
@@ -5885,7 +5885,7 @@ func _load_language_pref() -> void:
 		game_fow_enabled       = cfg.get_value("sp", "fow_enabled", true)
 		game_victory_condition = cfg.get_value("sp", "victory", "conquest")
 		game_rebels_enabled           = cfg.get_value("sp", "rebels_enabled", true)
-		game_raiders_enabled          = cfg.get_value("sp", "raiders_enabled", true)
+		game_marauders_enabled          = cfg.get_value("sp", "raiders_enabled", true)
 		game_contested_enabled = cfg.get_value("sp", "contested_enabled", false)
 		game_allied_victory = cfg.get_value("sp", "allied_victory", false)
 		var pcount: int = cfg.get_value("sp", "player_count", 0)
@@ -6215,7 +6215,7 @@ func _process_turn_end() -> void:
 		_process_rebellions()
 
 	# 2b. Raiders (FUT-34): spawn raids and handle held system abandonment
-	if game_raiders_enabled:
+	if game_marauders_enabled:
 		_process_raiders()
 
 	# 2c. Contested systems (FUT-35): rotation, double-prod tick, rotation bounty
@@ -6747,7 +6747,7 @@ func _process_turn_end() -> void:
 			# FUT-34: for raider attacks, also include any other player whose scan range
 			# covers the target system (they can observe the battle via FoW).
 			var _report_recipients: Array[int] = cumulative_involved.duplicate()
-			if _stage_atk_id == ShipTypes.RAIDER_OWNER_ID:
+			if _stage_atk_id == ShipTypes.MARAUDER_OWNER_ID:
 				for _p in players:
 					if _p.id in _report_recipients or _is_player_eliminated(_p.id):
 						continue
@@ -7324,7 +7324,7 @@ func _process_raiders() -> void:
 	# Systems no longer owned by raiders (reconquered) are removed from tracking.
 	var currently_held: Array[int] = []
 	for sys in systems:
-		if sys.owner_id == ShipTypes.RAIDER_OWNER_ID:
+		if sys.owner_id == ShipTypes.MARAUDER_OWNER_ID:
 			currently_held.append(sys.system_id)
 
 	for sid_key in _raider_held_systems.keys().duplicate():
@@ -7333,7 +7333,7 @@ func _process_raiders() -> void:
 			_raider_held_systems.erase(sid_key)  # reconquered
 			continue
 		_raider_held_systems[sid_key] = int(_raider_held_systems[sid_key]) + 1
-		if int(_raider_held_systems[sid_key]) >= ShipTypes.RAIDER_HOLD_TURNS:
+		if int(_raider_held_systems[sid_key]) >= ShipTypes.MARAUDER_HOLD_TURNS:
 			# Raiders abandon the system — revert to neutral
 			var sys = _find_system_node(sid)
 			if sys:
@@ -7347,7 +7347,7 @@ func _process_raiders() -> void:
 
 	# Register any newly captured raider systems
 	for sys in systems:
-		if sys.owner_id == ShipTypes.RAIDER_OWNER_ID:
+		if sys.owner_id == ShipTypes.MARAUDER_OWNER_ID:
 			var key := str(sys.system_id)
 			if not _raider_held_systems.has(key):
 				_raider_held_systems[key] = 0
@@ -7372,30 +7372,30 @@ func _process_raiders() -> void:
 	for sys in systems:
 		universe_fighters += sys.fighter_count + sys.bomber_count
 	for fleet in fleets_in_transit:
-		if fleet.owner_id == ShipTypes.RAIDER_OWNER_ID:
+		if fleet.owner_id == ShipTypes.MARAUDER_OWNER_ID:
 			continue
 		universe_fighters += fleet.fighter_count + fleet.bomber_count
-	var raider_fighters: int = max(ShipTypes.RAIDER_MIN_FIGHTERS,
-		int(float(universe_fighters) * ShipTypes.RAIDER_UNIVERSE_FRACTION))
+	var raider_fighters: int = max(ShipTypes.MARAUDER_MIN_FIGHTERS,
+		int(float(universe_fighters) * ShipTypes.MARAUDER_UNIVERSE_FRACTION))
 
-	# Spawn position: random direction from target, RAIDER_SPAWN_DISTANCE away
+	# Spawn position: random direction from target, MARAUDER_SPAWN_DISTANCE away
 	var angle: float = randf() * TAU
 	var spawn_pos: Vector2 = target.position \
-		+ Vector2(cos(angle), sin(angle)) * ShipTypes.RAIDER_SPAWN_DISTANCE
+		+ Vector2(cos(angle), sin(angle)) * ShipTypes.MARAUDER_SPAWN_DISTANCE
 
 	# Create the raider fleet (source_system_id = -1: no home system)
 	var dist: float = spawn_pos.distance_to(target.position)
-	var raid_fleet := Fleet.new(ShipTypes.RAIDER_OWNER_ID, raider_fighters,
+	var raid_fleet := Fleet.new(ShipTypes.MARAUDER_OWNER_ID, raider_fighters,
 		-1, target.system_id, current_turn, dist)
 	raid_fleet.spawn_position = spawn_pos
 	fleets_in_transit.append(raid_fleet)
 
 	# Schedule next raid: interval shrinks with turns, ±35% random jitter
-	var turns_since_start: int = max(0, current_turn - ShipTypes.RAIDER_FIRST_ATTACK_TURN)
-	var base_interval: int = max(ShipTypes.RAIDER_INTERVAL_MIN,
-		ShipTypes.RAIDER_INTERVAL_BASE - int(float(turns_since_start) * ShipTypes.RAIDER_INTERVAL_SCALE))
-	var jitter: int = int(float(base_interval) * ShipTypes.RAIDER_INTERVAL_VARIANCE * randf_range(-1.0, 1.0))
-	_next_raid_turn = current_turn + max(ShipTypes.RAIDER_INTERVAL_MIN, base_interval + jitter)
+	var turns_since_start: int = max(0, current_turn - ShipTypes.MARAUDER_FIRST_ATTACK_TURN)
+	var base_interval: int = max(ShipTypes.MARAUDER_INTERVAL_MIN,
+		ShipTypes.MARAUDER_INTERVAL_BASE - int(float(turns_since_start) * ShipTypes.MARAUDER_INTERVAL_SCALE))
+	var jitter: int = int(float(base_interval) * ShipTypes.MARAUDER_INTERVAL_VARIANCE * randf_range(-1.0, 1.0))
+	_next_raid_turn = current_turn + max(ShipTypes.MARAUDER_INTERVAL_MIN, base_interval + jitter)
 
 	_game_logger.log_raid_spawned(current_turn, target.system_id, target.owner_id,
 		raider_fighters, universe_fighters, spawn_pos)
@@ -7440,7 +7440,7 @@ func _count_universe_fighters() -> int:
 	for sys in systems:
 		total += sys.fighter_count + sys.bomber_count
 	for fleet in fleets_in_transit:
-		if fleet.owner_id == ShipTypes.RAIDER_OWNER_ID:
+		if fleet.owner_id == ShipTypes.MARAUDER_OWNER_ID:
 			continue
 		total += fleet.fighter_count + fleet.bomber_count
 	return total
@@ -7636,8 +7636,8 @@ func _pick_contested_replacement(exclude_ids: Array[int]) -> int:
 
 
 func _get_owner_name(owner_id: int, is_rebel: bool = false) -> String:
-	if owner_id == ShipTypes.RAIDER_OWNER_ID:
-		return "Raiders"
+	if owner_id == ShipTypes.MARAUDER_OWNER_ID:
+		return "Marauders"
 	if owner_id < 0:
 		return "Rebels" if is_rebel else "Neutral"
 	return players[owner_id].player_name
@@ -8409,7 +8409,7 @@ func _draw_fleet_blips_on(c: Node2D) -> void:
 			var owner_id: int = entry.get("owner_id", -1)
 			if owner_id == current_player:
 				continue
-			var base_color: Color = Player.get_player_color(owner_id) if owner_id >= 0 or owner_id == ShipTypes.RAIDER_OWNER_ID else Color(1, 1, 1)
+			var base_color: Color = Player.get_player_color(owner_id) if owner_id >= 0 or owner_id == ShipTypes.MARAUDER_OWNER_ID else Color(1, 1, 1)
 			if pass_turn == current_turn:
 				c.draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS,
 							Color(base_color.r, base_color.g, base_color.b, pulse))
@@ -8853,7 +8853,7 @@ func _select_rebels(enabled: bool) -> void:
 
 
 func _select_raiders(enabled: bool) -> void:
-	game_raiders_enabled = enabled
+	game_marauders_enabled = enabled
 	_opt_btn(raiders_on_btn,  enabled)
 	_opt_btn(raiders_off_btn, not enabled)
 	_persist_setup()
@@ -10419,7 +10419,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	current_player = int(state["current_player"])
 	current_turn = int(state["turn"])
 	next_station_id = int(state.get("next_station_id", 0))
-	_next_raid_turn = int(state.get("next_raid_turn", ShipTypes.RAIDER_FIRST_ATTACK_TURN))
+	_next_raid_turn = int(state.get("next_raid_turn", ShipTypes.MARAUDER_FIRST_ATTACK_TURN))
 	_raider_held_systems = state.get("raider_held_systems", {})
 	_contested_system_ids.clear()
 	for v in state.get("contested_system_ids", []):
