@@ -10,6 +10,12 @@ var player_count: int = 2
 var system_count: int = 20
 var current_turn: int = 1
 var current_player: int = 0
+# FUT-45: SP hotseat turn order for a round — HUMAN players first, then AI players. So a human never waits
+# on a slow (LLM) AI ahead of them in slot order; the AI turns are prefetched in parallel during the humans'
+# turns and apply quickly once the humans are done. All-AI (sim) → order == slot order (no change). MP/sim
+# drive their own loops and don't use this.
+var _round_order: Array[int] = []
+var _round_pos: int = 0
 
 # Game settings (FUT-06)
 var game_galaxy_size: String = "medium"
@@ -1388,7 +1394,9 @@ func _start_game(player_configs: Array = []) -> void:
 
 	# Start game
 	current_turn = 1
-	current_player = 0
+	_round_order = _compute_round_order()  # FUT-45: humans first, then AI
+	_round_pos = 0
+	current_player = _round_order[0]
 	game_started = true
 	game_ended = false
 
@@ -4807,10 +4815,32 @@ func _on_end_turn_pressed() -> void:
 	_advance_to_next_player()
 
 
-func _advance_to_next_player() -> void:
-	current_player += 1
+## FUT-45: this round's player order — all HUMAN slots first (in slot order), then all AI slots. All-AI
+## games reduce to plain slot order, so sims/all-AI rounds are unchanged.
+func _compute_round_order() -> Array[int]:
+	var order: Array[int] = []
+	# MP / server / sim drive their own resolution — keep plain slot order there. Humans-first is SP-only.
+	if server_mode or _network_backend != null:
+		for i in range(player_count):
+			order.append(i)
+		return order
+	var humans: Array[int] = []
+	var ais: Array[int] = []
+	for i in range(player_count):
+		if players[i].is_ai:
+			ais.append(i)
+		else:
+			humans.append(i)
+	return humans + ais
 
-	if current_player >= player_count:
+
+func _advance_to_next_player() -> void:
+	if _round_order.is_empty():
+		_round_order = _compute_round_order()
+		_round_pos = _round_order.find(current_player)
+	_round_pos += 1
+
+	if _round_pos >= _round_order.size():
 		# All players have taken their turn, process end of round
 		# FUT-32: snapshot active players before resolution to detect eliminations
 		var _active_before: Array[int] = []
@@ -4824,7 +4854,9 @@ func _advance_to_next_player() -> void:
 				_game_logger.log_eliminated(current_turn, _pid, -1)
 		# FUT-32: per-turn snapshot (uses current_turn before increment)
 		_game_logger.end_turn(current_turn, self)
-		current_player = 0
+		_round_order = _compute_round_order()  # FUT-45: recompute (humans first) for the new round
+		_round_pos = 0
+		current_player = _round_order[0]
 		current_turn += 1
 		# FUT-29: process alliance expirations and terminations (hotseat only)
 		if not server_mode and _network_backend == null:
@@ -4833,6 +4865,8 @@ func _advance_to_next_player() -> void:
 		# Auto-save after each full round (single-player only)
 		if not server_mode and _network_backend == null:
 			save_game("autosave")
+	else:
+		current_player = _round_order[_round_pos]  # FUT-45: next player in the humans-first order
 
 	# Check for game over (only early-check for all-AI games; humans see reports first)
 	if _is_all_ai():
@@ -10623,6 +10657,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 		systems.append(node)
 
 	current_player = int(state["current_player"])
+	_round_order = _compute_round_order()  # FUT-45: resume the humans-first order at the saved player
+	_round_pos = max(0, _round_order.find(current_player))
 	current_turn = int(state["turn"])
 	next_station_id = int(state.get("next_station_id", 0))
 	_next_raid_turn = int(state.get("next_raid_turn", ShipTypes.MARAUDER_FIRST_ATTACK_TURN))
