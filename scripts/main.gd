@@ -179,35 +179,35 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var combat_a_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow/CombatABtn
 @onready var combat_s_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow/CombatSBtn
 @onready var combat_d_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CombatRow/CombatDBtn
-@onready var fow_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow/FowOnBtn
-@onready var fow_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow/FowOffBtn
+@onready var fow_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/FowRow/FowOnBtn
+@onready var fow_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/FowRow/FowOffBtn
 @onready var victory_conq_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryConqBtn
 @onready var victory_d75_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryD75Btn
 @onready var victory_d60_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/VictoryRow/VictoryD60Btn
-@onready var rebels_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow/RebelsOnBtn
-@onready var rebels_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow/RebelsOffBtn
-@onready var marauders_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/MaraudersRow/MaraudersOnBtn
-@onready var marauders_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/MaraudersRow/MaraudersOffBtn
-@onready var contested_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow/ConquestOnBtn
-@onready var contested_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow/ConquestOffBtn
+@onready var rebels_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/RebelsRow/RebelsOnBtn
+@onready var rebels_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/RebelsRow/RebelsOffBtn
+@onready var marauders_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/MaraudersRow/MaraudersOnBtn
+@onready var marauders_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/MaraudersRow/MaraudersOffBtn
+@onready var contested_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/ConquestRow/ConquestOnBtn
+@onready var contested_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/ConquestRow/ConquestOffBtn
 # FUT-45 P3: optional-module toggles
-@onready var diplomacy_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow/DiplomacyOnBtn
-@onready var diplomacy_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow/DiplomacyOffBtn
-@onready var stations_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow/StationsOnBtn
-@onready var stations_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow/StationsOffBtn
-@onready var shields_on_btn:    Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow/ShieldsOnBtn
-@onready var shields_off_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow/ShieldsOffBtn
-@onready var raid_on_btn:       Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow/RaidOnBtn
-@onready var raid_off_btn:      Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow/RaidOffBtn
-@onready var patrols_on_btn:    Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow/PatrolsOnBtn
-@onready var patrols_off_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow/PatrolsOffBtn
-@onready var intercept_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow/InterceptOnBtn
-@onready var intercept_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow/InterceptOffBtn
-@onready var carriers_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow/CarriersOnBtn
-@onready var carriers_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow/CarriersOffBtn
+@onready var diplomacy_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/DiplomacyRow/DiplomacyOnBtn
+@onready var diplomacy_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/DiplomacyRow/DiplomacyOffBtn
+@onready var stations_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/StationsRow/StationsOnBtn
+@onready var stations_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/StationsRow/StationsOffBtn
+@onready var shields_on_btn:    Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/ShieldsRow/ShieldsOnBtn
+@onready var shields_off_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/ShieldsRow/ShieldsOffBtn
+@onready var raid_on_btn:       Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/RaidRow/RaidOnBtn
+@onready var raid_off_btn:      Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/RaidRow/RaidOffBtn
+@onready var patrols_on_btn:    Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/PatrolsRow/PatrolsOnBtn
+@onready var patrols_off_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/PatrolsRow/PatrolsOffBtn
+@onready var intercept_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/InterceptRow/InterceptOnBtn
+@onready var intercept_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/InterceptRow/InterceptOffBtn
+@onready var carriers_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/CarriersRow/CarriersOnBtn
+@onready var carriers_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/CarriersRow/CarriersOffBtn
 @onready var preset_option:     OptionButton = $HUD/SetupScreen/Scroll/VBox/GameOptions/PresetRow/PresetOption
-@onready var allied_victory_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOnBtn
-@onready var allied_victory_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOffBtn
+@onready var allied_victory_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/AlliedVictoryRow/AlliedVictoryOnBtn
+@onready var allied_victory_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/AlliedVictoryRow/AlliedVictoryOffBtn
 @onready var multiplayer_button: Button = $HUD/SetupScreen/Scroll/VBox/MultiplayerButton
 @onready var load_game_button: Button = $HUD/SetupScreen/Scroll/VBox/LoadGameButton
 @onready var version_label: Label = $HUD/SetupScreen/Scroll/VBox/VersionLabel
@@ -907,7 +907,7 @@ func _refresh_setup_texts() -> void:
 	combat_s_btn.tooltip_text = _t("tt_standard")
 	combat_d_btn.text = _t("defensive")
 	combat_d_btn.tooltip_text = _t("tt_defensive")
-	opts.get_node("FowRow/FowLbl").text = _t("fow_label")
+	opts.get_node("WorldGrid/FowRow/FowLbl").text = _t("fow_label")
 	fow_on_btn.text = _t("fow_on")
 	fow_on_btn.tooltip_text = _t("tt_fow_on")
 	fow_off_btn.text = _t("fow_off")
@@ -919,17 +919,17 @@ func _refresh_setup_texts() -> void:
 	victory_d75_btn.tooltip_text = _t("tt_dom75")
 	victory_d60_btn.text = _t("dom60")
 	victory_d60_btn.tooltip_text = _t("tt_dom60")
-	opts.get_node("RebelsRow/RebelsLbl").text = _t("rebels_label")
+	opts.get_node("WorldGrid/RebelsRow/RebelsLbl").text = _t("rebels_label")
 	rebels_on_btn.text = _t("on")
 	rebels_on_btn.tooltip_text = _t("tt_rebels_on")
 	rebels_off_btn.text = _t("off")
 	rebels_off_btn.tooltip_text = _t("tt_rebels_off")
-	opts.get_node("MaraudersRow/MaraudersLbl").text = _t("marauders_label")
+	opts.get_node("WorldGrid/MaraudersRow/MaraudersLbl").text = _t("marauders_label")
 	marauders_on_btn.text = _t("on")
 	marauders_on_btn.tooltip_text = _t("tt_marauders_on")
 	marauders_off_btn.text = _t("off")
 	marauders_off_btn.tooltip_text = _t("tt_marauders_off")
-	opts.get_node("ConquestRow/ConquestLbl").text = _t("contested_label")
+	opts.get_node("WorldGrid/ConquestRow/ConquestLbl").text = _t("contested_label")
 	contested_on_btn.text = _t("on")
 	contested_on_btn.tooltip_text = _t("tt_contested_on")
 	contested_off_btn.text = _t("off")
@@ -939,26 +939,30 @@ func _refresh_setup_texts() -> void:
 	allied_victory_off_btn.text = _t("off")
 	allied_victory_off_btn.tooltip_text = _t("tt_allied_victory_off")
 	opts.get_node("PresetRow/PresetLbl").text = _t("preset_label")  # FUT-45 P5
+	opts.get_node("MatchHeading").text = _t("sect_match")  # FUT-45 P5b section headings
+	opts.get_node("WorldHeading").text = _t("sect_world")
+	opts.get_node("DiploHeading").text = _t("sect_diplomacy")
+	opts.get_node("TacticalHeading").text = _t("sect_tactical")
 	# FUT-45 P3 optional-module toggles
-	opts.get_node("DiplomacyRow/DiplomacyLbl").text = _t("diplomacy_label")
+	opts.get_node("DiploGrid/DiplomacyRow/DiplomacyLbl").text = _t("diplomacy_label")
 	diplomacy_on_btn.text = _t("on");  diplomacy_on_btn.tooltip_text = _t("tt_diplomacy_on")
 	diplomacy_off_btn.text = _t("off"); diplomacy_off_btn.tooltip_text = _t("tt_diplomacy_off")
-	opts.get_node("StationsRow/StationsLbl").text = _t("stations_label")
+	opts.get_node("TacticalGrid/StationsRow/StationsLbl").text = _t("stations_label")
 	stations_on_btn.text = _t("on");  stations_on_btn.tooltip_text = _t("tt_stations_on")
 	stations_off_btn.text = _t("off"); stations_off_btn.tooltip_text = _t("tt_stations_off")
-	opts.get_node("ShieldsRow/ShieldsLbl").text = _t("shields_label")
+	opts.get_node("TacticalGrid/ShieldsRow/ShieldsLbl").text = _t("shields_label")
 	shields_on_btn.text = _t("on");  shields_on_btn.tooltip_text = _t("tt_shields_on")
 	shields_off_btn.text = _t("off"); shields_off_btn.tooltip_text = _t("tt_shields_off")
-	opts.get_node("RaidRow/RaidLbl").text = _t("raid_mode_label")
+	opts.get_node("TacticalGrid/RaidRow/RaidLbl").text = _t("raid_mode_label")
 	raid_on_btn.text = _t("on");  raid_on_btn.tooltip_text = _t("tt_raid_on")
 	raid_off_btn.text = _t("off"); raid_off_btn.tooltip_text = _t("tt_raid_off")
-	opts.get_node("PatrolsRow/PatrolsLbl").text = _t("patrols_label")
+	opts.get_node("TacticalGrid/PatrolsRow/PatrolsLbl").text = _t("patrols_label")
 	patrols_on_btn.text = _t("on");  patrols_on_btn.tooltip_text = _t("tt_patrols_on")
 	patrols_off_btn.text = _t("off"); patrols_off_btn.tooltip_text = _t("tt_patrols_off")
-	opts.get_node("InterceptRow/InterceptLbl").text = _t("intercept_label")
+	opts.get_node("TacticalGrid/InterceptRow/InterceptLbl").text = _t("intercept_label")
 	intercept_on_btn.text = _t("on");  intercept_on_btn.tooltip_text = _t("tt_intercept_on")
 	intercept_off_btn.text = _t("off"); intercept_off_btn.tooltip_text = _t("tt_intercept_off")
-	opts.get_node("CarriersRow/CarriersLbl").text = _t("carriers_label")
+	opts.get_node("TacticalGrid/CarriersRow/CarriersLbl").text = _t("carriers_label")
 	carriers_on_btn.text = _t("on");  carriers_on_btn.tooltip_text = _t("tt_carriers_on")
 	carriers_off_btn.text = _t("off"); carriers_off_btn.tooltip_text = _t("tt_carriers_off")
 	start_game_button.text = _t("start_game")

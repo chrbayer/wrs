@@ -625,6 +625,12 @@ custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 
+[node name="MatchHeading" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "-- Match --"
+horizontal_alignment = 1
+
 [node name="GalaxyRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_constants/separation = 8
@@ -687,30 +693,6 @@ toggle_mode = true
 text = "Defensive"
 tooltip_text = "Defensive combat: lower hit chance, defenders have a bigger advantage"
 
-[node name="FowRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="FowLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Fog of War:"
-custom_minimum_size = Vector2(150, 0)
-
-[node name="FowOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "On"
-tooltip_text = "Fog of War enabled: you only see systems within range of your own systems and stations"
-
-[node name="FowOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/FowRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "Off"
-tooltip_text = "Fog of War disabled: all systems and fleets are always visible"
-
 [node name="VictoryRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_constants/separation = 8
@@ -742,255 +724,315 @@ toggle_mode = true
 text = "60% Dom."
 tooltip_text = "Win by controlling 60% of all star systems"
 
-[node name="RebelsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+[node name="WorldHeading" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "-- World --"
+horizontal_alignment = 1
+
+[node name="WorldGrid" type="GridContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 4
+
+[node name="FowRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="RebelsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow"]
+[node name="FowLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/FowRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Fog of War:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="FowOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/FowRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+tooltip_text = "Fog of War enabled: you only see systems within range of your own systems and stations"
+
+[node name="FowOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/FowRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+tooltip_text = "Fog of War disabled: all systems and fleets are always visible"
+
+[node name="RebelsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RebelsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/RebelsRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Rebellions:"
 custom_minimum_size = Vector2(150, 0)
 
-[node name="RebelsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow"]
+[node name="RebelsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/RebelsRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "On"
 tooltip_text = "Rebellions enabled: dominant players risk uprisings in their own systems"
 
-[node name="RebelsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RebelsRow"]
+[node name="RebelsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/RebelsRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
 tooltip_text = "Rebellions disabled: no uprisings"
 
-[node name="MaraudersRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+[node name="MaraudersRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="MaraudersLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/MaraudersRow"]
+[node name="MaraudersLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/MaraudersRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Marauders:"
 custom_minimum_size = Vector2(150, 0)
 
-[node name="MaraudersOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/MaraudersRow"]
+[node name="MaraudersOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/MaraudersRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "On"
 tooltip_text = "Marauders enabled: from turn 50 onward, independent marauder fleets attack"
 
-[node name="MaraudersOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/MaraudersRow"]
+[node name="MaraudersOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/MaraudersRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
 tooltip_text = "Marauders disabled: no marauder attacks"
 
-[node name="DiplomacyRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+[node name="ConquestRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="DiplomacyLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Diplomacy:"
-custom_minimum_size = Vector2(150, 0)
-
-[node name="DiplomacyOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "On"
-
-[node name="DiplomacyOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "Off"
-
-[node name="StationsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="StationsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Stations:"
-custom_minimum_size = Vector2(150, 0)
-
-[node name="StationsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "On"
-
-[node name="StationsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "Off"
-
-[node name="ShieldsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="ShieldsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Shields:"
-custom_minimum_size = Vector2(150, 0)
-
-[node name="ShieldsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "On"
-
-[node name="ShieldsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "Off"
-
-[node name="RaidRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="RaidLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Raid mode:"
-custom_minimum_size = Vector2(150, 0)
-
-[node name="RaidOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "On"
-
-[node name="RaidOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "Off"
-
-[node name="PatrolsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="PatrolsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Patrols:"
-custom_minimum_size = Vector2(150, 0)
-
-[node name="PatrolsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "On"
-
-[node name="PatrolsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/PatrolsRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "Off"
-
-[node name="InterceptRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="InterceptLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Intercept:"
-custom_minimum_size = Vector2(150, 0)
-
-[node name="InterceptOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "On"
-
-[node name="InterceptOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "Off"
-
-[node name="CarriersRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="CarriersLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Carriers:"
-custom_minimum_size = Vector2(150, 0)
-
-[node name="CarriersOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "On"
-
-[node name="CarriersOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-toggle_mode = true
-text = "Off"
-
-[node name="ConquestRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="ConquestLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow"]
+[node name="ConquestLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/ConquestRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Contested Sys.:"
 custom_minimum_size = Vector2(150, 0)
 
-[node name="ConquestOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow"]
+[node name="ConquestOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/ConquestRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "On"
 tooltip_text = "Contested Systems enabled: two central systems are marked as objectives (gold ring) with bounties for the holder"
 
-[node name="ConquestOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow"]
+[node name="ConquestOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/WorldGrid/ConquestRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
 tooltip_text = "Contested Systems disabled: no contested objectives"
 
-[node name="AlliedVictoryRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+[node name="DiploHeading" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "-- Diplomacy --"
+horizontal_alignment = 1
+
+[node name="DiploGrid" type="GridContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 4
+
+[node name="DiplomacyRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="AlliedVictoryLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow"]
+[node name="DiplomacyLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/DiplomacyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Diplomacy:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="DiplomacyOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/DiplomacyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="DiplomacyOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/DiplomacyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="AlliedVictoryRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AlliedVictoryLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/AlliedVictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Allied Victory:"
 custom_minimum_size = Vector2(150, 0)
 
-[node name="AlliedVictoryOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow"]
+[node name="AlliedVictoryOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/AlliedVictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "On"
 tooltip_text = "Allied victory enabled: an alliance whose combined production reaches the threshold (or the last two survivors, if allied) win together"
 
-[node name="AlliedVictoryOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow"]
+[node name="AlliedVictoryOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiploGrid/AlliedVictoryRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 toggle_mode = true
 text = "Off"
 tooltip_text = "Allied victory disabled: only a single player can win (classic)"
+
+[node name="TacticalHeading" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "-- Tactical modules --"
+horizontal_alignment = 1
+
+[node name="TacticalGrid" type="GridContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 4
+
+[node name="StationsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StationsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/StationsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Stations:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="StationsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/StationsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="StationsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/StationsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="ShieldsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ShieldsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/ShieldsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Shields:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="ShieldsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/ShieldsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="ShieldsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/ShieldsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="RaidRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RaidLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/RaidRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Raid mode:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="RaidOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/RaidRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="RaidOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/RaidRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="PatrolsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PatrolsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/PatrolsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Patrols:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="PatrolsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/PatrolsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="PatrolsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/PatrolsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="InterceptRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InterceptLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/InterceptRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Intercept:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="InterceptOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/InterceptRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="InterceptOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/InterceptRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="CarriersRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CarriersLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/CarriersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Carriers:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="CarriersOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/CarriersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="CarriersOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/TacticalGrid/CarriersRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
 
 [node name="StartGameButton" type="Button" parent="HUD/SetupScreen/Scroll/VBox"]
 layout_mode = 2
