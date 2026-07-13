@@ -26,6 +26,10 @@ var slot_stage2: int = -1
 # real objective (was hardcoded to dom60) and whether allying to a joint win is even possible.
 var victory_condition: String = "conquest"
 var allied_victory: bool = false
+# FUT-45 P2: the game's module ruleset, set by main._get_llm_controller. The prompt describes/offers ONLY
+# active modules (disabled ones are removed from rules_digest/options/schema, so the model never reasons
+# about mechanics it cannot use). null → treated as FULL (everything on = pre-P2 behaviour).
+var ruleset: Ruleset = null
 var _http: HTTPRequest
 var _busy: bool = false  # guards the single HTTPRequest against overlapping calls on this controller
 var _stage_label: String = ""   # tag for the current _chat call (stage1/stage2), used in telemetry
@@ -115,6 +119,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	state["contested_ids"] = p_contested_ids
 	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
 	state["victory_condition"] = victory_condition  # TODO-93
+	state["ruleset"] = ruleset if ruleset != null else Ruleset.new()  # FUT-45 P2: null → FULL
 	state["allied_victory"] = allied_victory
 	state["prev_doctrine"] = p_ai_state.get("llm_doctrine", {})
 	state["prev_dominance"] = float(p_ai_state.get("llm_prev_dominance", -1.0))
@@ -135,13 +140,16 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 			p_shield_activations, p_stations, p_ai_state, p_combat_reports, p_current_turn,
 			p_alliances, p_negotiations, p_players_info, p_contested_ids, p_next_contested_rotation_turn)
 
+	# FUT-45 P2: the ruleset gates diplomacy/chat (and station/shield options inside tool_options).
+	var rs: Ruleset = state["ruleset"]
 	# ── Stage 1: direction. World + options are the cacheable per-turn prefix shared with Stage 2.
 	var stage1_user: String = (LlmPromptBuilder.world_state(state) + "\n\n"
 		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.tool_options(state)
 		+ LlmPromptBuilder.diplomacy_options(state)
-		+ LlmPromptBuilder.chat_digest(p_chat, player_id) + LlmPromptBuilder.stage1_instruction())
+		+ (LlmPromptBuilder.chat_digest(p_chat, player_id) if rs.diplomacy else "")
+		+ LlmPromptBuilder.stage1_instruction())
 	var messages := [
-		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key)},
+		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key, state["ruleset"])},
 		{"role": "user", "content": stage1_user},
 	]
 	# Track total prompt size — it grows with the empire and is the prime suspect for late-game
@@ -153,7 +161,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# GBNF-constrained on the (reasoning-free) grammar instance — the doctrine JSON is guaranteed
 	# well-formed, so no hollow/malformed doctrine and no <think> to strip.
 	rec["grammar_stage1"] = true
-	var doctrine_raw: String = await _chat(messages, LlmPromptBuilder.stage1_grammar(),
+	var doctrine_raw: String = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs),
 		LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
 	# One cheap retry on a transient empty response before the turn falls back to the heuristic AI.
@@ -161,7 +169,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# re-arm an await (timer / new request) and leave the controller _busy while the game is being freed.
 	if not _doctrine_ok(doctrine) and not _aborted:
 		await get_tree().create_timer(1.5).timeout
-		doctrine_raw = await _chat(messages, LlmPromptBuilder.stage1_grammar(),
+		doctrine_raw = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs),
 			LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 		doctrine = _parse_doctrine(doctrine_raw)
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
@@ -172,11 +180,11 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		return fb.call("no Stage 1 response" + (" — " + last_chat_error if not last_chat_error.is_empty() else " (empty content)"))
 	rec["doctrine"] = doctrine
 	rec["doctrine_parsed"] = not doctrine.is_empty()
-	# FUT-37 Phase 1: structured diplomacy from the Stage-1 doctrine (ids validated at apply time).
-	var diplomacy_actions: Array = _parse_diplomacy(doctrine_raw, state)
+	# FUT-37 Phase 1 / FUT-45 P2: structured diplomacy — only when the diplomacy module is on.
+	var diplomacy_actions: Array = _parse_diplomacy(doctrine_raw, state) if rs.diplomacy else []
 	rec["diplomacy"] = diplomacy_actions
-	# FUT-37 Phase 2: optional natural-language chat message from Stage 1.
-	var chat_msg: Dictionary = _parse_chat_message(doctrine_raw)
+	# FUT-37 Phase 2: optional natural-language chat message from Stage 1 (part of the diplomacy module).
+	var chat_msg: Dictionary = _parse_chat_message(doctrine_raw) if rs.diplomacy else {}
 	# Chat-text offload (FUT-37): qwen decided WHETHER, TO WHOM and the message INTENT; when a larger prose
 	# model is configured, have IT author the actual line from that intent + context. Kept out of the KV-cached
 	# order conversation (separate endpoint) and non-fatal — on failure the turn keeps qwen's own text.
@@ -209,7 +217,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	_stage_label = "stage2"
 	t0 = Time.get_ticks_msec()
 	rec["grammar"] = true
-	var content: String = await _chat(messages, LlmPromptBuilder.stage2_grammar(),
+	var content: String = await _chat(messages, LlmPromptBuilder.stage2_grammar(rs),
 		LlmConfig.TEMPERATURE_ORDERS, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 	rec["stage2_ms"] = Time.get_ticks_msec() - t0
 	rec["stage2_len"] = content.length()
@@ -351,6 +359,9 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
 	var acc := {"attacks": 0, "expansions": 0, "reinforce": 0, "production": 0, "stations": 0, "shields": 0}
+	var rs: Ruleset = state.get("ruleset", null)  # FUT-45 P2: drop orders for disabled modules
+	if rs == null:
+		rs = Ruleset.new()
 
 	# Index owned systems by id; collect legal ATTACKABLE targets (known, not self, not ally).
 	var owned_by_id: Dictionary = {}
@@ -381,7 +392,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 		var order: Dictionary = AiController._build_fleet_order(owned_by_id[from_id], to_id,
 			LlmPromptBuilder.ATTACK_FRACTION, bf, LlmPromptBuilder.ATTACK_GARRISON)
 		if not order.is_empty():
-			if bool(mv.get("raid", false)):
+			if rs.raid_mode and bool(mv.get("raid", false)):  # FUT-45 P2: no raids when the module is off
 				order["raid"] = true
 			fleet_orders.append(order)
 			seen_sources[from_id] = true
@@ -441,7 +452,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 			own_station_ids[int(st.get("id", -1))] = true
 	var built_station := false  # at most one BUILD per turn (material-expensive; mirrors heuristic cadence)
 	var station_batteries_seen: Dictionary = {}
-	for sa in data.get("stations", []):
+	for sa in (data.get("stations", []) if rs.stations else []):  # FUT-45 P2: stations module gate
 		if typeof(sa) != TYPE_DICTIONARY:
 			continue
 		if sa.has("build") and not built_station:
@@ -463,7 +474,7 @@ func _map_orders(content: String, state: Dictionary, stats: Dictionary = {}):
 	var shield_opts: Array = state.get("_shield_options", [])
 	var shield_source_ids: Dictionary = {}
 	var shields_seen: Dictionary = {}
-	for sh in data.get("shields", []):
+	for sh in (data.get("shields", []) if rs.shields else []):  # FUT-45 P2: shields module gate
 		if typeof(sh) != TYPE_DICTIONARY:
 			continue
 		var sidx: int = int(sh.get("activate", -1))

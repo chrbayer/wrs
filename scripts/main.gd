@@ -4851,6 +4851,7 @@ func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 		c.slot_stage2 = _player_slot(pid, 1) if LlmConfig.SERVER_SLOTS > 1 else -1
 		c.victory_condition = game_victory_condition  # TODO-93: tell the LLM the real objective
 		c.allied_victory = game_allied_victory
+		c.ruleset = game_ruleset  # FUT-45 P2: prompt describes only active modules
 		add_child(c)
 		_llm_controllers[pid] = c
 	else:

@@ -132,6 +132,15 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	game._game_seed = game_seed
 	game._start_game(player_configs)
 
+	# FUT-45 P2/P6: ruleset module overrides (e.g. --diplomacy=0 --stations=0). _start_game already built
+	# game_ruleset from the engine toggles; these override individual modules not yet exposed as toggles so
+	# reduced rulesets can be simulated. Applied post-start, then normalised for the dependency graph.
+	var _ov: Dictionary = _cfg.get("ruleset_overrides", {})
+	if not _ov.is_empty():
+		for _k in _ov:
+			game.game_ruleset.set(_k, _ov[_k])
+		game.game_ruleset.normalize()
+
 	# FUT-37: assign each LLM slot its persona (start-position-stable, since seed fixes the map), then
 	# refresh its persona display name so the logs match the explicit persona (init named it from the
 	# round-robin persona before this override).
@@ -485,4 +494,11 @@ func _parse_args() -> bool:
 		"allied_victory": args.get("allied-victory", "0") != "0",
 		"max_turns": int(args.get("max-turns", MAX_TURNS)),
 	}
+	# FUT-45 P2/P6: per-module ruleset overrides via flags named exactly like the Ruleset fields
+	# (e.g. --diplomacy=0 --stations=0 --shields=0 --raid_mode=0). Applied after _start_game in _run_one_game.
+	var ov := {}
+	for k in Ruleset.KEYS:
+		if args.has(k):
+			ov[k] = str(args[k]) != "0"
+	_cfg["ruleset_overrides"] = ov
 	return true
