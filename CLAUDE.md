@@ -75,7 +75,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 | `FUT-38-TRANSPORTER-PLANUNG.md` | Stub: Transporter-Einheit (Moral-Anker + Bomber-Träger) |
 | `FUT-40-KI-WERKZEUGNUTZUNG-PLANUNG.md` | KI nutzt Werkzeuge: Stationen (A/A2), Schilde (B verworfen), Bomber-Taktik (C) |
 | `FUT-42-RAID-PLANUNG.md` | Flottenmodus Raid (eine Runde, dann Rückkehr; erobert nie) |
-| `FUT-45-RULESET-PLANUNG.md` | Modulares Ruleset: Zusatzmechaniken pro Spiel an/aus, bedingt auch KI-Regeln; Raider→Marauders |
+| `FUT-45-RULESET-PLANUNG.md` | Modulares Ruleset: Zusatzmechaniken pro Spiel an/aus, bedingt auch KI-Regeln; Fraktion „Raider"→„Marauders" umbenannt |
 | `Spezifikation.md` | Original-Spezifikation (historisch) |
 | `ToDo.md` | Aufgabenliste (nicht committen) |
 

@@ -131,6 +131,13 @@ LLM-`rules_digest`. Rein mechanischer, gut testbarer Rename.
   user-/AI-facing Texte (ui_strings-Werte, Help-Kapitel, „Marauders incoming!", Owner-Labels, LLM
   `rules_digest`). BEHALTEN (Compat): Save-Keys `raiders_enabled`/`raider_held_systems`, Sim-Flag
   `--raiders`, MP-Key `raiders`, Szenen-Node-Pfade. Verifiziert: parse-clean + 14 Raid-Events/0 Fehler.
+  **P1b — volle Konsistenz (auf Wunsch):** ALLES umbenannt, auch die zuvor behaltenen Interna —
+  Variablen (`_marauder_held_systems`, `mp_marauders_on_btn`, …), Funktionen (`_process_marauders`,
+  `_select_marauders`), Szenen-Node-Namen (`MaraudersRow/MaraudersOnBtn/…` in beiden `.tscn`), Save-Keys
+  (`marauder_held_systems`, `marauders_enabled`), MP-/Sim-Config-Keys (`marauders`), und das Sim-Flag
+  (`--marauders`). **Migrations-Fallbacks** an allen Lese-Stellen: alte Keys/Flags werden weiter gelesen
+  (`get(neu, get(alt, default))`) — alte Saves/Configs/MP-Snapshots + `--raiders` laufen unverändert.
+  Verifiziert: Sim mit `--raiders=1` → Node-Pfade lösen auf, 13 Raid-Events/0 Fehler.
 - **P2 — Bedingter LLM-Prompt:** `rules_digest`/`options` gegen das Ruleset (der KI-Ehrlichkeits-Gewinn).
   Verifikation: LLM-Sim mit reduziertem Ruleset → Prompt enthält nur aktive Module, 0 illegale Orders.
 - **P3 — Neue Engine-Toggles:** Diplomatie / Stationen / Schilde / Raid-Modus gaten (UI + Order + Apply +

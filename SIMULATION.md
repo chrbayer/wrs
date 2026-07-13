@@ -80,7 +80,7 @@ Then run:
 | `--log-level=LEVEL` | `full` | `off`, `result`, `summary`, or `full` (simulator ignores `off`, treats it as `full`) |
 | `--victory=COND` | `dom60` | Victory condition: `dom60` (≥60% of total production), `dom75` (≥75%), `conquest` (last player standing) |
 | `--rebels=0\|1` | `1` | Rebellion mechanic on/off |
-| `--raiders=0\|1` | `1` | Raider attacks on/off |
+| `--marauders=0\|1` | `1` | Marauder attacks on/off |
 | `--contested=0\|1` | `0` | Contested Systems mechanic on/off |
 
 Available tactics: `RUSH`, `FORTRESS`, `ECONOMY`, `BOMBER`, `BALANCED`, `RANDOM`, `LLM[:persona]`

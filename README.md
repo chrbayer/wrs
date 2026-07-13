@@ -48,7 +48,7 @@ Verfügbare Spieloptionen:
 | Fog of War | On | Kriegsnebel an/aus |
 | Victory | Conquest | Siegbedingung: Conquest / 75% Dom. / 60% Dom. |
 | Rebellions | On | Rebellionsmechanik an/aus |
-| Raiders | On | Raider-Angriffe ab Runde 50 an/aus |
+| Marauders | On | Marauder-Angriffe ab Runde 50 an/aus |
 | Contested Systems | Off | FUT-35 Contested-Systems-Feature an/aus |
 
 ### Android (APK)

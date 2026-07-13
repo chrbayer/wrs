@@ -97,7 +97,7 @@ var _combat_balance: String = "standard"
 var _fow_enabled: bool = true
 var _victory_condition: String = "conquest"
 var _rebels_enabled: bool = true
-var _raiders_enabled: bool = true
+var _marauders_enabled: bool = true
 var _contested_enabled: bool = false
 var _allied_victory: bool = false  # FUT-44
 var _seed: int = 0  # FUT: host-supplied seed for the map/game (0 = random)
@@ -203,7 +203,7 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 	_fow_enabled      = settings.get("fow", true)
 	_victory_condition = settings.get("victory", "conquest")
 	_rebels_enabled          = settings.get("rebels", true)
-	_raiders_enabled         = settings.get("raiders", true)
+	_marauders_enabled         = settings.get("marauders", settings.get("raiders", true))
 	_contested_enabled = settings.get("contested", false)
 	_allied_victory = settings.get("allied_victory", false)  # FUT-44
 	_seed = int(settings.get("seed", 0))
@@ -1184,7 +1184,7 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	_game.game_fow_enabled              = _fow_enabled
 	_game.game_victory_condition        = _victory_condition
 	_game.game_rebels_enabled           = _rebels_enabled
-	_game.game_marauders_enabled          = _raiders_enabled
+	_game.game_marauders_enabled          = _marauders_enabled
 	_game.game_contested_enabled = _contested_enabled
 	_game.game_allied_victory = _allied_victory  # FUT-44
 	_game.server_mode = true
@@ -2564,7 +2564,7 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_game.game_fow_enabled              = _fow_enabled
 	_game.game_victory_condition        = _victory_condition
 	_game.game_rebels_enabled           = _rebels_enabled
-	_game.game_marauders_enabled          = _raiders_enabled
+	_game.game_marauders_enabled          = _marauders_enabled
 	_game.game_contested_enabled = _contested_enabled
 	_game.game_allied_victory = _allied_victory  # FUT-44
 	_game.server_mode = true

@@ -25,7 +25,7 @@ const PLAYER_COLORS = [
 
 const NEUTRAL_COLOR = Color(0.5, 0.5, 0.5)  # Gray for neutral systems
 const REBEL_COLOR = Color(1.0, 0.5, 0.1)   # Orange for rebel systems
-const MARAUDER_COLOR = Color(0.8, 0.2, 0.8)  # Purple for raiders (FUT-34)
+const MARAUDER_COLOR = Color(0.8, 0.2, 0.8)  # Purple for marauders (FUT-34)
 
 
 const TACTIC_NAMES = {

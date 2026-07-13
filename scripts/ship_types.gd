@@ -66,7 +66,7 @@ const CARRIER_CAPACITY: int = 30         # Cargo (bombers + carried fighters) li
                                          # fleet cargo must fit carrier_count × this. Escort uncapped.
 
 # Marauder faction (FUT-34)
-const MARAUDER_OWNER_ID: int = -2              # Distinguishes raiders from neutral (-1)
+const MARAUDER_OWNER_ID: int = -2              # Distinguishes marauders from neutral (-1)
 const MARAUDER_FIRST_ATTACK_TURN: int = 50     # Earliest possible raid
 const MARAUDER_INTERVAL_BASE: int = 20         # Turns between raids (base, before variance)
 const MARAUDER_INTERVAL_MIN: int = 6           # Hard minimum interval
@@ -74,7 +74,7 @@ const MARAUDER_INTERVAL_SCALE: float = 0.04    # Interval shrinks by this per tu
 const MARAUDER_INTERVAL_VARIANCE: float = 0.35 # ±35% random jitter on interval
 const MARAUDER_MIN_FIGHTERS: int = 10          # Minimum fighter count per raid
 const MARAUDER_UNIVERSE_FRACTION: float = 0.025 # Raid size = 2.5% of total universe fighters
-const MARAUDER_HOLD_TURNS: int = 5             # Turns raiders hold a system before abandoning
+const MARAUDER_HOLD_TURNS: int = 5             # Turns marauders hold a system before abandoning
 const MARAUDER_SPAWN_DISTANCE: float = 200.0   # Spawn offset from target system (world units)
 
 # AI coordinated-attack tuning

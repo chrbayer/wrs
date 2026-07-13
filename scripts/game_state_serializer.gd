@@ -18,7 +18,7 @@ static func serialize(game: Node) -> Dictionary:
 		"current_player": game.current_player,
 		"next_station_id": game.next_station_id,
 		"next_raid_turn": game._next_raid_turn,
-		"raider_held_systems": game._raider_held_systems.duplicate(true),
+		"marauder_held_systems": game._marauder_held_systems.duplicate(true),
 		"contested_system_ids": game._contested_system_ids.duplicate(),
 		"next_contested_rotation_turn": game._next_contested_rotation_turn,
 		"contested_pending_remove": game._contested_pending_remove,
@@ -138,7 +138,7 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 	for sid in player_memory:
 		known_ids[sid] = true
 
-	# Fleets: own fleets always visible; enemy/raider fleets only if source or target system is visible.
+	# Fleets: own fleets always visible; enemy/marauder fleets only if source or target system is visible.
 	# Marauders have source_system_id = -1 so they appear when the target system is in scan range.
 	var fleets_out: Array = []
 	for f in game.fleets_in_transit:
@@ -195,7 +195,7 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		"current_player": game.current_player,
 		"next_station_id": game.next_station_id,
 		"next_raid_turn": game._next_raid_turn,
-		"raider_held_systems": game._raider_held_systems.duplicate(true),
+		"marauder_held_systems": game._marauder_held_systems.duplicate(true),
 		"contested_system_ids": game._contested_system_ids.duplicate(),
 		"next_contested_rotation_turn": game._next_contested_rotation_turn,
 		"contested_pending_remove": game._contested_pending_remove,

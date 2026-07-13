@@ -28,7 +28,7 @@ var _mp_combat_balance: String = "standard"
 var _mp_fow_enabled: bool = true
 var _mp_victory_condition: String = "conquest"
 var _mp_rebels_enabled: bool = true
-var _mp_raiders_enabled: bool = true
+var _mp_marauders_enabled: bool = true
 var _mp_contested_enabled: bool = false
 var _mp_allied_victory: bool = false  # FUT-44
 # FUT-28: slow mode — daily wall-clock deadline
@@ -87,8 +87,8 @@ var _lobby_chat_lines: Array[String] = []
 @onready var mp_fow_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOffBtn
 @onready var mp_rebels_on_btn:    Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RebelsRow/RebelsOnBtn
 @onready var mp_rebels_off_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RebelsRow/RebelsOffBtn
-@onready var mp_raiders_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidersRow/RaidersOnBtn
-@onready var mp_raiders_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidersRow/RaidersOffBtn
+@onready var mp_marauders_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/MaraudersRow/MaraudersOnBtn
+@onready var mp_marauders_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/MaraudersRow/MaraudersOffBtn
 @onready var mp_contested_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ContestedRow/ContestedOnBtn
 @onready var mp_contested_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ContestedRow/ContestedOffBtn
 @onready var mp_allied_victory_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/AlliedVictoryRow/AlliedVictoryOnBtn
@@ -187,8 +187,8 @@ func _ready() -> void:
 	mp_fow_off_btn.pressed.connect(func(): _mp_select_fow(false))
 	mp_rebels_on_btn.pressed.connect(func():    _mp_select_rebels(true))
 	mp_rebels_off_btn.pressed.connect(func():   _mp_select_rebels(false))
-	mp_raiders_on_btn.pressed.connect(func():   _mp_select_raiders(true))
-	mp_raiders_off_btn.pressed.connect(func():  _mp_select_raiders(false))
+	mp_marauders_on_btn.pressed.connect(func():   _mp_select_marauders(true))
+	mp_marauders_off_btn.pressed.connect(func():  _mp_select_marauders(false))
 	mp_contested_on_btn.pressed.connect(func():  _mp_select_contested(true))
 	mp_contested_off_btn.pressed.connect(func(): _mp_select_contested(false))
 	mp_allied_victory_on_btn.pressed.connect(func():  _mp_select_allied_victory(true))
@@ -215,7 +215,7 @@ func _ready() -> void:
 	_mp_select_combat("standard")
 	_mp_select_fow(true)
 	_mp_select_rebels(true)
-	_mp_select_raiders(true)
+	_mp_select_marauders(true)
 	_mp_select_contested(false)
 	_mp_select_allied_victory(false)
 	_mp_select_victory("conquest")
@@ -277,11 +277,11 @@ func _refresh_texts() -> void:
 	mp_rebels_on_btn.tooltip_text = _t("tt_rebels_on")
 	mp_rebels_off_btn.text = _t("off")
 	mp_rebels_off_btn.tooltip_text = _t("tt_rebels_off")
-	get_node(opts + "/RaidersRow/RaidersLbl").text = _t("raiders_label")
-	mp_raiders_on_btn.text = _t("on")
-	mp_raiders_on_btn.tooltip_text = _t("tt_raiders_on")
-	mp_raiders_off_btn.text = _t("off")
-	mp_raiders_off_btn.tooltip_text = _t("tt_raiders_off")
+	get_node(opts + "/MaraudersRow/MaraudersLbl").text = _t("marauders_label")
+	mp_marauders_on_btn.text = _t("on")
+	mp_marauders_on_btn.tooltip_text = _t("tt_marauders_on")
+	mp_marauders_off_btn.text = _t("off")
+	mp_marauders_off_btn.tooltip_text = _t("tt_marauders_off")
 	get_node(opts + "/ContestedRow/ContestedLbl").text = _t("contested_label")
 	mp_contested_on_btn.text = _t("on")
 	mp_contested_on_btn.tooltip_text = _t("tt_contested_on")
@@ -438,7 +438,7 @@ func _on_create_pressed() -> void:
 		"fow":              _mp_fow_enabled,
 		"victory":          _mp_victory_condition,
 		"rebels":           _mp_rebels_enabled,
-		"raiders":          _mp_raiders_enabled,
+		"marauders":          _mp_marauders_enabled,
 		"contested": _mp_contested_enabled,
 		"allied_victory": _mp_allied_victory,
 		"seed": (int(_mp_seed_input.text.strip_edges()) if _mp_seed_input and _mp_seed_input.text.strip_edges().is_valid_int() else 0),
@@ -943,10 +943,10 @@ func _mp_select_rebels(enabled: bool) -> void:
 	_opt_btn(mp_rebels_off_btn, not enabled)
 
 
-func _mp_select_raiders(enabled: bool) -> void:
-	_mp_raiders_enabled = enabled
-	_opt_btn(mp_raiders_on_btn,  enabled)
-	_opt_btn(mp_raiders_off_btn, not enabled)
+func _mp_select_marauders(enabled: bool) -> void:
+	_mp_marauders_enabled = enabled
+	_opt_btn(mp_marauders_on_btn,  enabled)
+	_opt_btn(mp_marauders_off_btn, not enabled)
 
 
 func _mp_select_contested(enabled: bool) -> void:
@@ -992,7 +992,7 @@ func _save_mp_settings() -> void:
 	cfg.set_value("mp", "combat_balance",        _mp_combat_balance)
 	cfg.set_value("mp", "fow_enabled",           _mp_fow_enabled)
 	cfg.set_value("mp", "rebels_enabled",        _mp_rebels_enabled)
-	cfg.set_value("mp", "raiders_enabled",       _mp_raiders_enabled)
+	cfg.set_value("mp", "marauders_enabled",       _mp_marauders_enabled)
 	cfg.set_value("mp", "contested_enabled",     _mp_contested_enabled)
 	cfg.set_value("mp", "allied_victory",        _mp_allied_victory)
 	cfg.set_value("mp", "victory",               _mp_victory_condition)
@@ -1012,7 +1012,7 @@ func _load_mp_settings() -> void:
 	_mp_select_combat(cfg.get_value("mp", "combat_balance", _mp_combat_balance))
 	_mp_select_fow(cfg.get_value("mp", "fow_enabled", _mp_fow_enabled))
 	_mp_select_rebels(cfg.get_value("mp", "rebels_enabled", _mp_rebels_enabled))
-	_mp_select_raiders(cfg.get_value("mp", "raiders_enabled", _mp_raiders_enabled))
+	_mp_select_marauders(cfg.get_value("mp", "marauders_enabled", cfg.get_value("mp", "raiders_enabled", _mp_marauders_enabled)))
 	_mp_select_contested(cfg.get_value("mp", "contested_enabled", _mp_contested_enabled))
 	_mp_select_allied_victory(cfg.get_value("mp", "allied_victory", _mp_allied_victory))
 	_mp_select_victory(cfg.get_value("mp", "victory", _mp_victory_condition))

@@ -29,7 +29,7 @@ extends Node
 ##                          conquest — last player standing wins
 ##   --log-level=LEVEL    off|result|summary|full (simulator treats off as full)
 ##   --rebels=0|1         Rebellion mechanic on/off (default: 1)
-##   --raiders=0|1        Raider attacks on/off (default: 1)
+##   --marauders=0|1        Marauder attacks on/off (default: 1)
 ##   --contested=0|1      Contested Systems mechanic on/off (default: 0)
 ##   --allied-victory=0|1 Allied (shared) victory on/off (default: 0) — FUT-44
 ##
@@ -115,7 +115,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	game.system_count = _sz_bases.get(map, 15) + n * _sz_per.get(map, 5)
 	game.game_galaxy_size = map
 	game.game_rebels_enabled           = _cfg.get("rebels", true)
-	game.game_marauders_enabled          = _cfg.get("raiders", true)
+	game.game_marauders_enabled          = _cfg.get("marauders", true)
 	game.game_contested_enabled = _cfg.get("contested", false)
 	game.game_allied_victory = _cfg.get("allied_victory", false)  # FUT-44
 	game.server_mode = true
@@ -397,7 +397,7 @@ func _write_summary(out_dir: String) -> void:
 			"base_seed": _cfg["base_seed"],
 			"log_level": _cfg["log_level_name"],
 			"rebels": _cfg["rebels"],
-			"raiders": _cfg["raiders"],
+			"marauders": _cfg["marauders"],
 			"contested": _cfg["contested"],
 			"allied_victory": _cfg["allied_victory"],
 		},
@@ -480,7 +480,7 @@ func _parse_args() -> bool:
 		"log_level_name": log_level_name,
 		"victory": victory_raw,
 		"rebels": args.get("rebels", "1") != "0",
-		"raiders": args.get("raiders", "1") != "0",
+		"marauders": args.get("marauders", args.get("raiders", "1")) != "0",
 		"contested": args.get("contested", "0") != "0",
 		"allied_victory": args.get("allied-victory", "0") != "0",
 		"max_turns": int(args.get("max-turns", MAX_TURNS)),
