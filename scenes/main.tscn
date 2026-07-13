@@ -776,6 +776,94 @@ toggle_mode = true
 text = "Off"
 tooltip_text = "Marauders disabled: no marauder attacks"
 
+[node name="DiplomacyRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DiplomacyLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Diplomacy:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="DiplomacyOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="DiplomacyOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="StationsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StationsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Stations:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="StationsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="StationsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="ShieldsRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ShieldsLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Shields:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="ShieldsOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="ShieldsOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="RaidRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RaidLbl" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Raid mode:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="RaidOnBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="RaidOffBtn" type="Button" parent="HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
 [node name="ConquestRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_constants/separation = 8

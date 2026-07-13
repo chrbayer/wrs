@@ -1820,6 +1820,8 @@ func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
 ## AL-59–68 / FUT-37: apply a diplomacy_actions list via the server-side instance methods (shared by the
 ## heuristic and LLM paths). Invalid ids are ignored inside the handlers.
 func _apply_mp_diplomacy(player_id: int, actions: Array) -> void:
+	if not _game.game_ruleset.diplomacy:
+		return  # FUT-45 P3: diplomacy module gate (MP server-side)
 	for _dip_action in actions:
 		var _dip_type: String = _dip_action.get("type", "")
 		if _dip_type == "negotiate":

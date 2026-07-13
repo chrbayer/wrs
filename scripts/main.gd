@@ -20,6 +20,13 @@ var game_victory_condition: String = "conquest"
 var game_rebels_enabled: bool = true
 var game_marauders_enabled: bool = true
 var game_contested_enabled: bool = false
+# FUT-45 P3: optional-module toggles (default on = FULL). Fed into game_ruleset by _finalize_ruleset and
+# read (as game_ruleset.<module>) at the UI / order / apply gating points so a disabled module vanishes
+# from the human UI, the AI prompt (P2), the heuristic and the engine alike.
+var game_diplomacy_enabled: bool = true
+var game_stations_enabled: bool = true
+var game_shields_enabled: bool = true
+var game_raid_enabled: bool = true
 # FUT-44: allied victory — when true, an alliance whose COMBINED production reaches the dom threshold
 # (or the last two survivors under conquest, if allied) win TOGETHER. A solo win is still checked first
 # and ranks higher. Default false = classic solo-only victory.
@@ -178,6 +185,15 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var marauders_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/MaraudersRow/MaraudersOffBtn
 @onready var contested_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow/ConquestOnBtn
 @onready var contested_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ConquestRow/ConquestOffBtn
+# FUT-45 P3: optional-module toggles
+@onready var diplomacy_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow/DiplomacyOnBtn
+@onready var diplomacy_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/DiplomacyRow/DiplomacyOffBtn
+@onready var stations_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow/StationsOnBtn
+@onready var stations_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/StationsRow/StationsOffBtn
+@onready var shields_on_btn:    Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow/ShieldsOnBtn
+@onready var shields_off_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/ShieldsRow/ShieldsOffBtn
+@onready var raid_on_btn:       Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow/RaidOnBtn
+@onready var raid_off_btn:      Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/RaidRow/RaidOffBtn
 @onready var allied_victory_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOnBtn
 @onready var allied_victory_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOffBtn
 @onready var multiplayer_button: Button = $HUD/SetupScreen/Scroll/VBox/MultiplayerButton
@@ -660,6 +676,14 @@ func _setup_ui_connections() -> void:
 	contested_off_btn.pressed.connect(func(): _select_contested(false))
 	allied_victory_on_btn.pressed.connect(func():  _select_allied_victory(true))
 	allied_victory_off_btn.pressed.connect(func(): _select_allied_victory(false))
+	diplomacy_on_btn.pressed.connect(func():  _select_diplomacy(true))
+	diplomacy_off_btn.pressed.connect(func(): _select_diplomacy(false))
+	stations_on_btn.pressed.connect(func():  _select_stations(true))
+	stations_off_btn.pressed.connect(func(): _select_stations(false))
+	shields_on_btn.pressed.connect(func():  _select_shields(true))
+	shields_off_btn.pressed.connect(func(): _select_shields(false))
+	raid_on_btn.pressed.connect(func():  _select_raid(true))
+	raid_off_btn.pressed.connect(func(): _select_raid(false))
 	_select_galaxy(game_galaxy_size)
 	_select_combat(_sp_combat_mode)
 	_select_fow(game_fow_enabled)
@@ -668,6 +692,10 @@ func _setup_ui_connections() -> void:
 	_select_marauders(game_marauders_enabled)
 	_select_contested(game_contested_enabled)
 	_select_allied_victory(game_allied_victory)
+	_select_diplomacy(game_diplomacy_enabled)
+	_select_stations(game_stations_enabled)
+	_select_shields(game_shields_enabled)
+	_select_raid(game_raid_enabled)
 	# From here the loaded settings are applied; enable immediate persistence of any later setup change
 	# (kept off above so the programmatic _select_*/_rebuild during init don't re-save the just-loaded config).
 	_setup_persist_ready = true
@@ -702,7 +730,7 @@ func _setup_ui_connections() -> void:
 	intercept_cancel_btn.pressed.connect(func(): PatrolController.on_intercept_cancel_pressed(self))
 
 	# Station UI connections
-	build_station_btn.pressed.connect(func(): StationController.on_build_station_pressed(self))
+	build_station_btn.pressed.connect(func(): if game_ruleset.stations: StationController.on_build_station_pressed(self))  # FUT-45 P3
 	station_battery_btn.pressed.connect(_on_station_battery_pressed)
 	# FUT-38: programmatic "Build Carrier" button in the station action panel
 	station_carrier_btn = Button.new()
@@ -710,7 +738,7 @@ func _setup_ui_connections() -> void:
 	station_carrier_btn.pressed.connect(_on_station_carrier_pressed)
 	station_battery_btn.get_parent().add_child(station_carrier_btn)
 	station_battery_btn.get_parent().move_child(station_carrier_btn, station_battery_btn.get_index() + 1)
-	station_shield_btn.pressed.connect(func(): StationController.on_station_shield_pressed(self))
+	station_shield_btn.pressed.connect(func(): if game_ruleset.shields: StationController.on_station_shield_pressed(self))  # FUT-45 P3
 	station_close_btn.pressed.connect(func(): StationController.on_station_close_pressed(self))
 
 	# Help screen connections
@@ -882,6 +910,19 @@ func _refresh_setup_texts() -> void:
 	allied_victory_on_btn.tooltip_text = _t("tt_allied_victory_on")
 	allied_victory_off_btn.text = _t("off")
 	allied_victory_off_btn.tooltip_text = _t("tt_allied_victory_off")
+	# FUT-45 P3 optional-module toggles
+	opts.get_node("DiplomacyRow/DiplomacyLbl").text = _t("diplomacy_label")
+	diplomacy_on_btn.text = _t("on");  diplomacy_on_btn.tooltip_text = _t("tt_diplomacy_on")
+	diplomacy_off_btn.text = _t("off"); diplomacy_off_btn.tooltip_text = _t("tt_diplomacy_off")
+	opts.get_node("StationsRow/StationsLbl").text = _t("stations_label")
+	stations_on_btn.text = _t("on");  stations_on_btn.tooltip_text = _t("tt_stations_on")
+	stations_off_btn.text = _t("off"); stations_off_btn.tooltip_text = _t("tt_stations_off")
+	opts.get_node("ShieldsRow/ShieldsLbl").text = _t("shields_label")
+	shields_on_btn.text = _t("on");  shields_on_btn.tooltip_text = _t("tt_shields_on")
+	shields_off_btn.text = _t("off"); shields_off_btn.tooltip_text = _t("tt_shields_off")
+	opts.get_node("RaidRow/RaidLbl").text = _t("raid_mode_label")
+	raid_on_btn.text = _t("on");  raid_on_btn.tooltip_text = _t("tt_raid_on")
+	raid_off_btn.text = _t("off"); raid_off_btn.tooltip_text = _t("tt_raid_off")
 	start_game_button.text = _t("start_game")
 	start_game_button.tooltip_text = _t("tt_start_game")
 	multiplayer_button.text = _t("multiplayer_btn")
@@ -1170,9 +1211,24 @@ func _finalize_ruleset() -> void:
 	game_ruleset.marauders = game_marauders_enabled
 	game_ruleset.contested = game_contested_enabled
 	game_ruleset.allied_victory = game_allied_victory
+	game_ruleset.diplomacy = game_diplomacy_enabled   # FUT-45 P3
+	game_ruleset.stations = game_stations_enabled
+	game_ruleset.shields = game_shields_enabled
+	game_ruleset.raid_mode = game_raid_enabled
 	game_ruleset.normalize()
-	# Write back the fields the dependency graph may have adjusted (no-op in P0: diplomacy is always on).
+	# Reflect any dependency-normalisation back onto the toggles (e.g. allied_victory forced off if diplomacy off).
 	game_allied_victory = game_ruleset.allied_victory
+	_apply_ruleset_ui()
+
+
+## FUT-45 P3: hide the static TopBar entry points for disabled modules so a human cannot use a mechanic
+## that is off (context-shown UI — shield activate, raid checkbox, station panel — is gated at its own
+## handlers). The AI side is gated via the ruleset prompt/apply (P2).
+func _apply_ruleset_ui() -> void:
+	if chat_button:
+		chat_button.visible = game_ruleset.diplomacy
+	if build_station_btn:
+		build_station_btn.visible = game_ruleset.stations
 
 
 func _start_game(player_configs: Array = []) -> void:
@@ -2594,6 +2650,8 @@ func _on_build_battery_pressed() -> void:
 
 
 func _on_activate_shield_pressed() -> void:
+	if not game_ruleset.shields:
+		return  # FUT-45 P3: shields module off
 	if selected_system and selected_system.owner_id == current_player:
 		shield_select_source = selected_system
 		action_panel.visible = false
@@ -4204,7 +4262,7 @@ func _start_send_fleet(source: StarSystem, target: StarSystem) -> void:
 	send_max_button.visible = true
 	send_all_button.visible = true
 	if raid_check:
-		raid_check.visible = true
+		raid_check.visible = game_ruleset.raid_mode  # FUT-45 P3: raid module gate
 	queue_redraw()
 
 	# Position panel to not obscure stars or arrow
@@ -4599,7 +4657,7 @@ func _on_send_confirmed() -> void:
 		fleet.waypoint = send_reload_carrier.waypoint
 
 	# FUT-42: raid mode applies only to enemy/neutral SYSTEM targets (not own/allied, not stations)
-	if raid_check and raid_check.button_pressed and send_target_system != null \
+	if raid_check and raid_check.button_pressed and game_ruleset.raid_mode and send_target_system != null \
 			and send_target_station_idx < 0:
 		var _tgt_owner: int = send_target_system.owner_id
 		if _tgt_owner != current_player and not _are_allied(current_player, _tgt_owner):
@@ -5099,7 +5157,7 @@ func _execute_ai_turn() -> void:
 ## as current_player; the SP turn loop already has it set, but the headless LLM sim applies per-player,
 ## so set it here (save/restore). Invalid ids are ignored inside the hotseat methods.
 func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
-	if actions.is_empty():
+	if actions.is_empty() or not game_ruleset.diplomacy:  # FUT-45 P3: diplomacy module gate
 		return
 	var _saved_cp: int = current_player
 	current_player = player_id
@@ -5827,6 +5885,10 @@ func _save_sp_settings() -> void:
 	cfg.set_value("sp", "marauders_enabled", game_marauders_enabled)
 	cfg.set_value("sp", "contested_enabled", game_contested_enabled)
 	cfg.set_value("sp", "allied_victory", game_allied_victory)
+	cfg.set_value("sp", "diplomacy_enabled", game_diplomacy_enabled)  # FUT-45 P3
+	cfg.set_value("sp", "stations_enabled", game_stations_enabled)
+	cfg.set_value("sp", "shields_enabled", game_shields_enabled)
+	cfg.set_value("sp", "raid_enabled", game_raid_enabled)
 	cfg.set_value("sp", "player_count", last_setup_player_count)
 	cfg.set_value("sp", "player_configs", last_setup_configs)
 	cfg.set_value("sp", "seed", _seed_input.text.strip_edges() if _seed_input else "")
@@ -5889,6 +5951,10 @@ func _load_language_pref() -> void:
 		game_marauders_enabled          = cfg.get_value("sp", "marauders_enabled", cfg.get_value("sp", "raiders_enabled", true))
 		game_contested_enabled = cfg.get_value("sp", "contested_enabled", false)
 		game_allied_victory = cfg.get_value("sp", "allied_victory", false)
+		game_diplomacy_enabled = cfg.get_value("sp", "diplomacy_enabled", true)  # FUT-45 P3 (default on = FULL)
+		game_stations_enabled = cfg.get_value("sp", "stations_enabled", true)
+		game_shields_enabled = cfg.get_value("sp", "shields_enabled", true)
+		game_raid_enabled = cfg.get_value("sp", "raid_enabled", true)
 		var pcount: int = cfg.get_value("sp", "player_count", 0)
 		if pcount > 0:
 			last_setup_player_count = pcount
@@ -8874,6 +8940,38 @@ func _select_allied_victory(enabled: bool) -> void:
 	_persist_setup()
 
 
+# FUT-45 P3: optional-module toggles. _select_diplomacy enforces the dependency (allied-victory needs
+# diplomacy) directly in the UI so the two stay consistent (mirrors Ruleset.normalize).
+func _select_diplomacy(enabled: bool) -> void:
+	game_diplomacy_enabled = enabled
+	_opt_btn(diplomacy_on_btn,  enabled)
+	_opt_btn(diplomacy_off_btn, not enabled)
+	if not enabled and game_allied_victory:
+		_select_allied_victory(false)  # no alliances → no shared win
+	_persist_setup()
+
+
+func _select_stations(enabled: bool) -> void:
+	game_stations_enabled = enabled
+	_opt_btn(stations_on_btn,  enabled)
+	_opt_btn(stations_off_btn, not enabled)
+	_persist_setup()
+
+
+func _select_shields(enabled: bool) -> void:
+	game_shields_enabled = enabled
+	_opt_btn(shields_on_btn,  enabled)
+	_opt_btn(shields_off_btn, not enabled)
+	_persist_setup()
+
+
+func _select_raid(enabled: bool) -> void:
+	game_raid_enabled = enabled
+	_opt_btn(raid_on_btn,  enabled)
+	_opt_btn(raid_off_btn, not enabled)
+	_persist_setup()
+
+
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────
 
 func _on_multiplayer_pressed() -> void:
@@ -10734,6 +10832,8 @@ func _create_quit_confirm_ui() -> void:
 # ── Chat (FUT-27 Phase 1 — Hotseat 1:1) ────────────────────────────────────
 
 func _toggle_chat_panel() -> void:
+	if not game_ruleset.diplomacy:
+		return  # FUT-45 P3: diplomacy/chat module off
 	chat_panel.visible = not chat_panel.visible
 	if _diplomacy_panel_open:
 		_reposition_diplomacy_panel()
