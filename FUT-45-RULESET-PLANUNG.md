@@ -126,7 +126,11 @@ LLM-`rules_digest`. Rein mechanischer, gut testbarer Rename.
   (`_start_game` = SP+MP-Server+Sim, `_start_game_from_state` = Load) aus den bestehenden `game_*_enabled`
   gebaut+normalisiert. Verhaltensneutral (FULL-Default, 1:1). Die Legacy-Bools bleiben vorerst der
   Lese-Pfad; Read-Site-Migration + kanonische Ruleset-Serialisierung erfolgen inkrementell in P2/P3.
-- **P1 — Rename** `RAIDER_*` → `MARAUDER_*` (isoliert, mechanisch).
+- **P1 — Rename** `RAIDER_*` → `MARAUDER_*`: ✅ ERLEDIGT (91d9040). Fraktion → „Marauders" (genehmigt);
+  „Raid" bleibt der Flottenmodus. Konstanten + `game_marauders_enabled` + Ruleset-Feld `marauders` + alle
+  user-/AI-facing Texte (ui_strings-Werte, Help-Kapitel, „Marauders incoming!", Owner-Labels, LLM
+  `rules_digest`). BEHALTEN (Compat): Save-Keys `raiders_enabled`/`raider_held_systems`, Sim-Flag
+  `--raiders`, MP-Key `raiders`, Szenen-Node-Pfade. Verifiziert: parse-clean + 14 Raid-Events/0 Fehler.
 - **P2 — Bedingter LLM-Prompt:** `rules_digest`/`options` gegen das Ruleset (der KI-Ehrlichkeits-Gewinn).
   Verifikation: LLM-Sim mit reduziertem Ruleset → Prompt enthält nur aktive Module, 0 illegale Orders.
 - **P3 — Neue Engine-Toggles:** Diplomatie / Stationen / Schilde / Raid-Modus gaten (UI + Order + Apply +
