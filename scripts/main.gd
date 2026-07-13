@@ -205,6 +205,7 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var intercept_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/InterceptRow/InterceptOffBtn
 @onready var carriers_on_btn:   Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow/CarriersOnBtn
 @onready var carriers_off_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/CarriersRow/CarriersOffBtn
+@onready var preset_option:     OptionButton = $HUD/SetupScreen/Scroll/VBox/GameOptions/PresetRow/PresetOption
 @onready var allied_victory_on_btn:  Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOnBtn
 @onready var allied_victory_off_btn: Button = $HUD/SetupScreen/Scroll/VBox/GameOptions/AlliedVictoryRow/AlliedVictoryOffBtn
 @onready var multiplayer_button: Button = $HUD/SetupScreen/Scroll/VBox/MultiplayerButton
@@ -701,6 +702,13 @@ func _setup_ui_connections() -> void:
 	intercept_off_btn.pressed.connect(func(): _select_intercept(false))
 	carriers_on_btn.pressed.connect(func():  _select_carriers(true))
 	carriers_off_btn.pressed.connect(func(): _select_carriers(false))
+	# FUT-45 P5: module preset dropdown — quick-applies a Ruleset preset to all module toggles.
+	preset_option.clear()
+	preset_option.add_item(_t("preset_full")); preset_option.set_item_metadata(0, "full")
+	preset_option.add_item(_t("preset_ai_friendly")); preset_option.set_item_metadata(1, "ai_friendly")
+	preset_option.add_item(_t("preset_classic")); preset_option.set_item_metadata(2, "classic")
+	preset_option.selected = -1  # no preset chosen = current custom toggles
+	preset_option.item_selected.connect(func(idx: int): _apply_preset(str(preset_option.get_item_metadata(idx))))
 	_select_galaxy(game_galaxy_size)
 	_select_combat(_sp_combat_mode)
 	_select_fow(game_fow_enabled)
@@ -930,6 +938,7 @@ func _refresh_setup_texts() -> void:
 	allied_victory_on_btn.tooltip_text = _t("tt_allied_victory_on")
 	allied_victory_off_btn.text = _t("off")
 	allied_victory_off_btn.tooltip_text = _t("tt_allied_victory_off")
+	opts.get_node("PresetRow/PresetLbl").text = _t("preset_label")  # FUT-45 P5
 	# FUT-45 P3 optional-module toggles
 	opts.get_node("DiplomacyRow/DiplomacyLbl").text = _t("diplomacy_label")
 	diplomacy_on_btn.text = _t("on");  diplomacy_on_btn.tooltip_text = _t("tt_diplomacy_on")
@@ -9041,6 +9050,30 @@ func _select_carriers(enabled: bool) -> void:
 	if enabled and not game_intercept_enabled:
 		_select_intercept(true)
 	_persist_setup()
+
+
+## FUT-45 P5: apply a module preset to every toggle (via the _select_* setters so the buttons + persistence
+## update). Prerequisites first (diplomacy before allied-victory; stations + intercept before carriers) so
+## the dependency callbacks land consistently.
+func _apply_preset(preset: String) -> void:
+	var r: Ruleset
+	match preset:
+		"full": r = Ruleset.preset_full()
+		"ai_friendly": r = Ruleset.preset_ai_friendly()
+		"classic": r = Ruleset.preset_classic()
+		_: return
+	_select_fow(r.fow)
+	_select_rebels(r.rebellion)
+	_select_marauders(r.marauders)
+	_select_contested(r.contested)
+	_select_diplomacy(r.diplomacy)
+	_select_allied_victory(r.allied_victory)
+	_select_stations(r.stations)
+	_select_intercept(r.intercept)
+	_select_carriers(r.carriers)
+	_select_shields(r.shields)
+	_select_raid(r.raid_mode)
+	_select_patrols(r.patrols)
 
 
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────
