@@ -70,11 +70,26 @@ Baseline aktualisieren; LLM-Verhalten stichprobenartig gegenprüfen.
 ## 7. Phasenplan
 
 - **S1 — Gemeinsamer Gather/Apply-Helfer** in `game_session` (compute vs. apply getrennt), Heuristik-Apply
-  aufsplitten. Verhaltensneutral testen (gleiche Ergebnisse bei sequenzieller Anwendung).
-- **S2 — Sim auf Zwei-Phasen** (gather-all → apply-all). Danach **Balance-Re-Validierung** (Heuristik §16).
-- **S3 — MP** KI-Prefetch bei Rundenbeginn + `_resolve_turn` auf prefetchte Decisions.
-- **S4 — SP** Heuristik über den Gather-Helfer (Single-Player simultan); Hotseat-Multi-Mensch separat bewerten.
-- **S5 — Docs** (BALANCE-Baseline, REQUIREMENTS) nachziehen. DANN erst FUT-45-MP-Toggle-Batch.
+  aufsplitten. Verhaltensneutral testen (gleiche Ergebnisse bei sequenzieller Anwendung). ✅ **Done** —
+  `GameSession.compute_ai_decisions` (Gather) + `apply_decisions` (Apply); `apply_ai_orders` = Wrapper.
+  Verhaltensneutral verifiziert (identische Gewinner bei gleichem Seed).
+- **S2 — Sim auf Zwei-Phasen** (gather-all → apply-all). Danach **Balance-Re-Validierung**. ✅ **Done** —
+  `simulation_runner` Phase-1-Gather/Phase-2-Apply. **Balance (640 Spiele, gepaarte Seeds, seq→sim):**
+  Balanced 26,4→26,1, Rush 29,2→30,2, Economy 24,5→24,2, Fortress 19,1→**17,7**; Timeout 0,8→1,9 %,
+  Ø-Runden ~148. Minimale Verschiebung (max 1,4 pp), simultan leicht pro Aggression — **kein Nachtuning**.
+- **S3 — MP** ✅ **Done** — `_resolve_turn` neu geordnet: **GATHER alle KI (auf echten Runden-Anfang, vor
+  allem) → Standing → Human-Orders → APPLY alle KI → Process**. `_apply_ai_orders`/`_apply_llm_orders` ersetzt
+  durch `_gather_ai_orders` (compute, LLM-async + Heuristik-Fallback) + `_apply_gathered_ai_orders` (apply +
+  Diplomatie + Chat). **Zwei Reihenfolge-Änderungen ggü. alt (Human→Standing→KI-reaktiv):** (1) KI vom Ende
+  (reaktiv) an den Anfang (Gather auf Runden-Anfang); (2) Standing jetzt VOR Human-Explicit (war danach) —
+  das macht MP **konsistent mit SP** (dort läuft Standing am Zug-Anfang, bevor der Mensch explizit sendet).
+  **MP-Smoke-Test (Server+Clients) noch offen** — hier nicht ausführbar.
+- **S4 — SP** ✅ **Done** — `_prefetch_llm_round` berechnet jetzt AUCH die Heuristik bei Rundenbeginn (via
+  `compute_ai_decisions`, synchron) und legt sie im `_llm_prefetch`-Dict ab; `_execute_ai_turn` konsumiert die
+  prefetchte Entscheidung. Damit entscheiden alle SP-KIs (LLM + Heuristik) auf den Runden-Anfang, bevor die
+  Menschen-Orders angewandt sind. SP-Playtest empfohlen. **Hotseat-Multi-Mensch:** echte Simultanität der
+  Menschen weiterhin zurückgestellt (größere UX-Änderung).
+- **S5 — Docs** ✅ BALANCE-Note + dieser Plan. REQUIREMENTS-Note optional. DANN FUT-45-MP-Toggle-Batch.
 
 ## 8. Offene Fragen / Risiken
 

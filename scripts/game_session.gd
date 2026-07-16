@@ -1368,29 +1368,38 @@ func _resolve_turn() -> void:
 		return
 	_resolving = true
 
-	# 1. Apply human player orders
-	for entry in _players:
-		if not entry["is_ai"]:
-			var pid = entry["player_id"]
-			var orders = _pending_orders.get(pid, {}).get("orders", [])
-			_apply_human_orders(pid, orders)
-
-	# 2. Standing orders — run automatically for all players each turn
-	for entry in _players:
-		_game._execute_standing_orders(entry["player_id"])
-
-	# 3. Compute and apply AI orders (AI players + disconnected human players).
-	# _players only contains connected/disconnected humans — AI slots have no entry there.
-	# Use _game.players to iterate all player IDs and check is_ai from the game state.
+	# FUT-46 S3: SIMULTANEOUS resolution — every AI decides on the START-OF-ROUND state (nothing applied yet,
+	# so no AI sees this round's standing transfers or human orders). Order: GATHER all AI -> standing ->
+	# apply human -> APPLY all AI -> process. Gathering FIRST (before standing) makes the AI's view identical
+	# to what humans saw when they submitted, and matches SP (its AI prefetch runs before the turn's standing
+	# orders) and the sim (AI slots set no standing orders, so gather-before/after is the same there).
+	# 1. Gather every AI / disconnected-human decision on the start-of-round state (nothing applied yet).
+	# _players only holds connected/disconnected humans — AI slots have no entry, so iterate _game.players.
+	var _gathered: Dictionary = {}  # pid -> decisions
 	for pid in range(_game.players.size()):
 		if _game.players[pid].is_eliminated:
 			continue
 		var entry = _find_player(pid)
 		var is_disconnected = entry != null and entry["disconnected"]
 		if _game.players[pid].is_ai or is_disconnected:
-			await _apply_ai_orders(pid, is_disconnected)  # await: LLM slots resolve asynchronously
+			_gathered[pid] = await _gather_ai_orders(pid, is_disconnected)  # await: LLM resolves async
 
-	# 4. Process the turn (production, rebellion, fleet movement, combat)
+	# 2. Standing orders — automatic start-of-round transfers (humans only; AI slots set none). They run
+	# before the human's explicit orders, mirroring SP (standing runs at the human's turn start).
+	for entry in _players:
+		_game._execute_standing_orders(entry["player_id"])
+
+	# 3. Apply human player orders.
+	for entry in _players:
+		if not entry["is_ai"]:
+			var pid = entry["player_id"]
+			_apply_human_orders(pid, _pending_orders.get(pid, {}).get("orders", []))
+
+	# 4. Apply the gathered AI decisions (order is mechanically neutral — combat/movement run in process).
+	for _apid in _gathered:
+		_apply_gathered_ai_orders(_apid, _gathered[_apid])
+
+	# 5. Process the turn (production, rebellion, fleet movement, combat)
 	_game._process_turn_end()
 	_game.current_turn += 1
 	# FUT-29: process alliance expirations and terminations
@@ -1789,32 +1798,49 @@ func _apply_carrier_repark(player_id: int, order: Dictionary) -> void:
 	_game._repark_carrier(carrier, new_point)
 
 
-func _apply_ai_orders(player_id: int, is_disconnected: bool) -> void:
-	if player_id >= _game.players.size():
-		return
+## FUT-46 S3 — GATHER (compute, no apply) one AI / disconnected-human slot's decision on the CURRENT
+## (start-of-round) state. A connected LLM slot runs the async controller and falls back to the BALANCED
+## heuristic on an empty result (so a turn is never lost); everything else uses the shared heuristic gather.
+## Pair with _apply_gathered_ai_orders.
+func _gather_ai_orders(player_id: int, is_disconnected: bool) -> Dictionary:
+	if player_id >= _game.players.size() or _game.players[player_id].is_eliminated:
+		return {}
 	var player: Player = _game.players[player_id]
-	if player.is_eliminated:
-		return
-	# FUT-37: a connected LLM slot resolves its turn via the async LLM controller (server-side).
 	if not is_disconnected and player.ai_tactic == Player.AiTactic.LLM:
-		await _apply_llm_orders(player_id)
-		return
-	# Disconnected human players get BALANCED AI
-	var tactic = Player.AiTactic.BALANCED if is_disconnected else player.ai_tactic
-	# Build flat Array from _alliance_negotiations dict for AI consumption
+		_game.update_system_memory_for_player(player_id)
+		var d: Dictionary = await _game._get_llm_controller(player_id, player.llm_persona).execute_turn_async(
+			player_id, player.ai_tactic, _game.systems, _game.fleets_in_transit, _game.system_memory,
+			_game.shield_lines, _game.shield_activations, _game.stations,
+			player.ai_state, _game.pending_combat_reports.get(player_id, []),
+			_game.current_turn, _game.alliances, _game.alliance_negotiations, _game.players,
+			_game._contested_system_ids, _game._next_contested_rotation_turn, _chat_history)
+		if not d.is_empty():
+			return d  # LLM turn (orders + optional diplomacy + chat)
+		# empty => controller aborted/failed: fall through to the heuristic
+	# Build a flat negotiations array for the heuristic; disconnected humans + LLM fallback play BALANCED.
 	var _negs_arr: Array = []
 	for _nid in _alliance_negotiations:
 		var _neg: Dictionary = _alliance_negotiations[_nid].duplicate()
 		_neg["negotiation_id"] = _nid
 		_negs_arr.append(_neg)
-	var result: Dictionary = GameSession.apply_ai_orders(
-		_game, player_id, tactic, player.ai_state,
-		_game.pending_combat_reports.get(player_id, []),
-		_game.current_turn,
-		_negs_arr
-	)
-	player.ai_state = result.get("new_ai_state", {})
-	_apply_mp_diplomacy(player_id, result.get("diplomacy_actions", []))
+	var tactic: int = player.ai_tactic
+	if is_disconnected or player.ai_tactic == Player.AiTactic.LLM:
+		tactic = Player.AiTactic.BALANCED
+	return GameSession.compute_ai_decisions(_game, player_id, tactic, player.ai_state,
+		_game.pending_combat_reports.get(player_id, []), _game.current_turn, _negs_arr)
+
+
+## FUT-46 S3 — APPLY a gathered decision (orders + diplomacy + optional chat). One path for LLM and
+## heuristic (a heuristic decision simply carries no chat_message).
+func _apply_gathered_ai_orders(player_id: int, decisions: Dictionary) -> void:
+	if player_id >= _game.players.size() or _game.players[player_id].is_eliminated or decisions.is_empty():
+		return
+	_game.players[player_id].ai_state = GameSession.apply_decisions(
+		_game, player_id, decisions, _game.current_turn).get("new_ai_state", {})
+	_apply_mp_diplomacy(player_id, decisions.get("diplomacy_actions", []))
+	var cm: Dictionary = decisions.get("chat_message", {})
+	if not cm.is_empty():
+		_post_ai_chat(player_id, str(cm.get("text", "")), int(cm.get("recipient_id", -1)))
 
 
 ## AL-59–68 / FUT-37: apply a diplomacy_actions list via the server-side instance methods (shared by the
@@ -1836,36 +1862,6 @@ func _apply_mp_diplomacy(player_id: int, actions: Array) -> void:
 			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
 		elif _dip_type == "terminate":
 			_handle_alliance_terminate(player_id, {"alliance_id": str(_dip_action.get("alliance_id", ""))})
-
-
-## FUT-37: resolve a connected LLM slot server-side — run the async controller, apply orders + diplomacy +
-## chat. Falls back to the heuristic (BALANCED) if the controller aborts/fails, so a turn is never lost.
-func _apply_llm_orders(player_id: int) -> void:
-	var player: Player = _game.players[player_id]
-	var llm = _game._get_llm_controller(player_id, player.llm_persona)
-	_game.update_system_memory_for_player(player_id)
-	var decisions: Dictionary = await llm.execute_turn_async(
-		player_id, player.ai_tactic, _game.systems, _game.fleets_in_transit, _game.system_memory,
-		_game.shield_lines, _game.shield_activations, _game.stations,
-		player.ai_state, _game.pending_combat_reports.get(player_id, []),
-		_game.current_turn, _game.alliances, _game.alliance_negotiations, _game.players,
-		_game._contested_system_ids, _game._next_contested_rotation_turn, _chat_history)
-	if decisions.is_empty():
-		var _negs_arr: Array = []
-		for _nid in _alliance_negotiations:
-			var _neg: Dictionary = _alliance_negotiations[_nid].duplicate()
-			_neg["negotiation_id"] = _nid
-			_negs_arr.append(_neg)
-		var hr: Dictionary = GameSession.apply_ai_orders(_game, player_id, Player.AiTactic.BALANCED,
-			player.ai_state, _game.pending_combat_reports.get(player_id, []), _game.current_turn, _negs_arr)
-		player.ai_state = hr.get("new_ai_state", {})
-		_apply_mp_diplomacy(player_id, hr.get("diplomacy_actions", []))
-		return
-	player.ai_state = GameSession.apply_decisions(_game, player_id, decisions, _game.current_turn).get("new_ai_state", {})
-	_apply_mp_diplomacy(player_id, decisions.get("diplomacy_actions", []))
-	var cm: Dictionary = decisions.get("chat_message", {})
-	if not cm.is_empty():
-		_post_ai_chat(player_id, str(cm.get("text", "")), int(cm.get("recipient_id", -1)))
 
 
 ## FUT-37 Phase 2: post a chat message from an AI/LLM slot (which has no _players entry, so it can't use
@@ -1912,8 +1908,23 @@ func _post_ai_chat(player_id: int, text: String, recipient_id: int) -> void:
 static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		ai_state: Dictionary, reports: Array, current_turn: int,
 		p_negotiations: Array = []) -> Dictionary:
+	# = GATHER + APPLY back-to-back (the sequential, reactive path). Kept as one call for callers that
+	# don't need the simultaneous split.
+	var decisions: Dictionary = compute_ai_decisions(game, player_id, tactic, ai_state, reports,
+		current_turn, p_negotiations)
+	return apply_decisions(game, player_id, decisions, current_turn)
+
+
+## FUT-46 S1 — the GATHER half of apply_ai_orders: compute (but do NOT apply) one heuristic AI player's
+## decisions against the CURRENT game state. Pairs with apply_decisions (the APPLY half). Splitting the two
+## lets a SIMULTANEOUS round gather every player's decisions on the start-of-round state before any are
+## applied (FUT-46), instead of the reactive "compute+apply per player" loop. Behaviour-identical when
+## called immediately before apply_decisions on an unchanged state.
+static func compute_ai_decisions(game: Node, player_id: int, tactic: int,
+		ai_state: Dictionary, reports: Array, current_turn: int,
+		p_negotiations: Array = []) -> Dictionary:
 	game.update_system_memory_for_player(player_id)
-	var decisions = AiController.execute_turn(
+	return AiController.execute_turn(
 		player_id, tactic,
 		game.systems, game.fleets_in_transit,
 		game.system_memory, game.shield_lines,
@@ -1924,7 +1935,6 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		game._next_contested_rotation_turn,
 		game.game_victory_condition, game.game_allied_victory  # TODO-92
 	)
-	return apply_decisions(game, player_id, decisions, current_turn)
 
 
 ## Apply an already-computed AI decisions dict (from the heuristic AiController OR the async LLM

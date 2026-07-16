@@ -172,37 +172,44 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			if not game._is_player_eliminated(pid):
 				game._execute_standing_orders(pid)
 
-		# AI orders for all non-eliminated players
+		# FUT-46 S2: SIMULTANEOUS resolution — PHASE 1 gather every player's decisions against the
+		# start-of-round state (nothing applied yet, so no player sees another's this-turn orders), PHASE 2
+		# apply them all. Replaces the old reactive "compute+apply per player" loop.
+		var gathered: Dictionary = {}  # pid -> decisions
 		for pid in range(n):
 			if game._is_player_eliminated(pid):
 				continue
 			var tactic_int: int = game.players[pid].ai_tactic
 			if tactic_int == Player.AiTactic.LLM:
-				# FUT-37: async local-model turn. Reuse main.gd's controller management (persona/slot)
-				# and the shared GameSession.apply_decisions(), so LLM and heuristic apply identically.
+				# FUT-37: async local-model turn. update_system_memory reflects the start-of-round state.
 				var llm = game._get_llm_controller(pid, game.players[pid].llm_persona)
 				game.update_system_memory_for_player(pid)
-				var decisions: Dictionary = await llm.execute_turn_async(
+				gathered[pid] = await llm.execute_turn_async(
 					pid, tactic_int, game.systems, game.fleets_in_transit, game.system_memory,
 					game.shield_lines, game.shield_activations, game.stations,
 					game.players[pid].ai_state, game.pending_combat_reports.get(pid, []),
 					game.current_turn, game.alliances, game.alliance_negotiations, game.players,
 					game._contested_system_ids, game._next_contested_rotation_turn, game._chat_messages)
-				game.players[pid].ai_state = GameSession.apply_decisions(
-					game, pid, decisions, game.current_turn).get("new_ai_state", {})
-				# FUT-37 Phase 1: apply the LLM's diplomacy actions (the static apply path returns but
-				# does not apply them). LLM-branch only, so heuristic-only sim baselines stay unchanged.
+			else:
+				gathered[pid] = GameSession.compute_ai_decisions(
+					game, pid, tactic_int, game.players[pid].ai_state,
+					game.pending_combat_reports.get(pid, []), game.current_turn)
+		# PHASE 2 — apply every gathered decision (order is mechanically neutral: fleets launch this turn
+		# regardless, combat/movement happen in _process_turn_end).
+		for pid in range(n):
+			if not gathered.has(pid):
+				continue
+			var decisions: Dictionary = gathered[pid]
+			game.players[pid].ai_state = GameSession.apply_decisions(
+				game, pid, decisions, game.current_turn).get("new_ai_state", {})
+			if game.players[pid].ai_tactic == Player.AiTactic.LLM:
+				# FUT-37 Phase 1: apply the LLM's diplomacy actions (apply_decisions returns but does not
+				# apply them). LLM-branch only, so heuristic-only sim baselines stay diplomacy-free.
 				game._apply_diplomacy_actions(pid, decisions.get("diplomacy_actions", []))
 				# FUT-37 Phase 2: post the LLM's chat message (LLMs read each other's in-sim).
 				var _cm: Dictionary = decisions.get("chat_message", {})
 				if not _cm.is_empty():
 					game._post_llm_chat(pid, str(_cm.get("text", "")), int(_cm.get("recipient_id", -1)))
-			else:
-				game.players[pid].ai_state = GameSession.apply_ai_orders(
-					game, pid, tactic_int, game.players[pid].ai_state,
-					game.pending_combat_reports.get(pid, []),
-					game.current_turn
-				).get("new_ai_state", {})
 
 		# FUT-32: snapshot active players before resolution
 		var active_before: Array[int] = []

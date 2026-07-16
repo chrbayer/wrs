@@ -5075,15 +5075,25 @@ func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 	return _llm_controllers[pid]
 
 
-## Start (once per round) the LLM inference for every live LLM player, so it overlaps other turns.
+## Start (once per round, at the round's first transition) every AI player's decision on the START-OF-ROUND
+## state, so they resolve SIMULTANEOUSLY (FUT-46 S4) — none sees another player's this-round orders. LLM
+## players infer asynchronously (overlaps the human turn); heuristic players compute synchronously here and
+## are marked done immediately. `_llm_prefetch` holds both. Applied later in _execute_ai_turn.
 func _prefetch_llm_round() -> void:
 	for p in players:
-		if not p.is_ai or p.ai_tactic != Player.AiTactic.LLM or _is_player_eliminated(p.id):
+		if not p.is_ai or _is_player_eliminated(p.id):
 			continue
 		if _llm_prefetch.get(p.id, {}).get("turn", -1) == current_turn:
 			continue  # already prefetched for this turn
-		_llm_prefetch[p.id] = {"turn": current_turn, "done": false, "result": {}}
-		_run_llm_prefetch(p.id, current_turn)  # fire-and-forget coroutine
+		if p.ai_tactic == Player.AiTactic.LLM:
+			_llm_prefetch[p.id] = {"turn": current_turn, "done": false, "result": {}}
+			_run_llm_prefetch(p.id, current_turn)  # fire-and-forget coroutine
+		else:
+			# FUT-46 S4: heuristic decides on the start-of-round state too (computed now, before the human's
+			# orders apply). Synchronous + fast; the shared gather helper keeps SP/MP/sim identical.
+			_llm_prefetch[p.id] = {"turn": current_turn, "done": true,
+				"result": GameSession.compute_ai_decisions(self, p.id, p.ai_tactic, p.ai_state,
+					pending_combat_reports.get(p.id, []), current_turn, alliance_negotiations)}
 
 
 func _run_llm_prefetch(pid: int, turn: int) -> void:
@@ -5156,25 +5166,16 @@ func _execute_ai_turn() -> void:
 		if _llm_prefetch.has(current_player):
 			_llm_prefetch[current_player]["consumed"] = true
 	else:
-		decisions = AiController.execute_turn(
-			current_player,
-			player.ai_tactic,
-			systems,
-			fleets_in_transit,
-			system_memory,
-			shield_lines,
-			shield_activations,
-			stations,
-			player.ai_state,
-			pending_combat_reports.get(current_player, []),
-			current_turn,
-			alliances,
-			alliance_negotiations,
-			players,
-			_contested_system_ids,
-			_next_contested_rotation_turn,
-			game_victory_condition, game_allied_victory  # TODO-92
-		)
+		# FUT-46 S4: heuristic decision was gathered on the start-of-round state by _prefetch_llm_round.
+		var hpf: Dictionary = _llm_prefetch.get(current_player, {})
+		if hpf.get("turn", -1) == current_turn:
+			decisions = hpf.get("result", {})
+			_llm_prefetch[current_player]["consumed"] = true
+		else:
+			# Fallback (not prefetched — e.g. a player that became AI mid-round): compute now.
+			decisions = GameSession.compute_ai_decisions(self, current_player, player.ai_tactic,
+				player.ai_state, pending_combat_reports.get(current_player, []), current_turn,
+				alliance_negotiations)
 	player.ai_state = decisions.get("ai_state", {})
 
 	# Apply production changes
