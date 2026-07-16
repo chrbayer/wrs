@@ -953,11 +953,12 @@ static func resolve_station_combat(main: Node, station: Dictionary, arriving_fle
 		result["remaining_bombers"] += arriving_fleets[station_owner]["bombers"]
 		arriving_fleets.erase(station_owner)
 
-	# Split waves
+	# Build waves HIGHEST-morale-first from each attacker's per-fleet segments (freshest ships lead)
 	var waves: Array = []
 	for attacker_id in arriving_fleets:
 		var force = arriving_fleets[attacker_id]
-		var owner_waves = Combat.split_into_waves(attacker_id, force["fighters"], force["bombers"], force["fighter_morale"])
+		var owner_waves = Combat.build_attack_waves(attacker_id, force["fighters"], force["bombers"],
+			force.get("morale_segments", []), force["fighter_morale"])
 		waves.append_array(owner_waves)
 
 	# Track total pre-battery attacker forces
@@ -1368,12 +1369,14 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 						var _old_m: float = merged_for_combat[_rep_id]["fighter_morale"]
 						merged_for_combat[_rep_id]["fighter_morale"] = (_old_m * _n + _wt * merged[_atk_id]["fighter_morale"]) / max(_n + _wt, 1.0)
 						merged_for_combat[_rep_id]["_morale_n"] = _n + _wt
+						merged_for_combat[_rep_id]["morale_segments"].append_array(merged[_atk_id].get("morale_segments", []))
 						attacker_contributions[_rep_id][_atk_id] = {
 							"fighters": merged[_atk_id]["fighters"], "bombers": merged[_atk_id]["bombers"] }
 						_placed = true
 						break
 				if not _placed:
 					merged_for_combat[_atk_id] = merged[_atk_id].duplicate()
+					merged_for_combat[_atk_id]["morale_segments"] = merged[_atk_id].get("morale_segments", []).duplicate()
 					merged_for_combat[_atk_id]["_morale_n"] = float(merged[_atk_id]["fighters"])
 					attacker_contributions[_atk_id] = { _atk_id: {
 						"fighters": merged[_atk_id]["fighters"], "bombers": merged[_atk_id]["bombers"] } }

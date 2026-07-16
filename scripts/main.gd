@@ -262,7 +262,7 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var chat_title_label: Label = $HUD/ChatPanel/VBox/TitleRow/TitleLabel
 @onready var close_chat_button: Button = $HUD/ChatPanel/VBox/TitleRow/CloseChatButton
 @onready var chat_recipient_label: Label = $HUD/ChatPanel/VBox/RecipientRow/RecipientLabel
-@onready var chat_recipient_buttons: HBoxContainer = $HUD/ChatPanel/VBox/RecipientRow/RecipientButtons
+@onready var chat_recipient_buttons: HFlowContainer = $HUD/ChatPanel/VBox/RecipientRow/RecipientButtons
 @onready var chat_message_scroll: ScrollContainer = $HUD/ChatPanel/VBox/MessageScroll
 @onready var chat_message_list: VBoxContainer = $HUD/ChatPanel/VBox/MessageScroll/MessageList
 @onready var chat_anon_row: HBoxContainer = $HUD/ChatPanel/VBox/AnonRow
@@ -340,6 +340,10 @@ var pending_combat_reports: Dictionary = {}
 var current_report_index: int = 0
 var combat_report_system: StarSystem = null
 var combat_report_position: Vector2 = Vector2.ZERO
+# Combat-report suspense (SP/hotseat): pre-combat star snapshots (system_id → {owner, fighters, bombers,
+# is_rebel}) so a battle's outcome stays hidden on the map until the player pages to its report.
+var _report_pre_snapshots: Dictionary = {}
+var _report_suspense_active: bool = false
 # Intercept markers that persist until their associated combat report is dismissed
 var _pending_intercept_markers: Array = []  # [{pos, owner_id}]
 
@@ -491,9 +495,14 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/server.tscn")
 			return
 	# FUT-37: single-player may point LLM AI players at the inference server(s) via the SAME CLI flags the
-	# MP server uses — --llm-endpoint / --llm-grammar-endpoint / --llm-chat-endpoint (CLI > env > default),
-	# e.g. `wrs_linux -- --llm-endpoint=http://HOST:8001/v1/chat/completions --llm-chat-endpoint=http://HOST:8003/v1/chat/completions`.
+	# MP server uses — --llm-endpoint / --llm-chat-endpoint (CLI > env > default). Local defaults are the
+	# 2-slot layout :8001 (decisions) + :8002 (chat), so a purely local run needs NO flags, e.g. a remote
+	# host is `wrs_linux -- --llm-endpoint=http://HOST:8001/v1/chat/completions`.
 	LlmConfig.apply_cli_overrides(OS.get_cmdline_args() + OS.get_cmdline_user_args())
+	# Auto-detect the localhost endpoints (fire-and-forget; done long before the first AI turn). Only the
+	# real SP window probes — a sim/harness instantiates main as a child and must not spawn probes.
+	if get_parent() == get_tree().root:
+		LlmConfig.autodetect_endpoints(self)
 
 	version_label.text = "v" + ShipTypes.GAME_VERSION
 	get_tree().set_auto_accept_quit(false)
@@ -516,6 +525,7 @@ func _ready() -> void:
 	_create_quit_confirm_ui()
 	_ensure_seed_ui()
 	_load_language_pref()
+	_apply_loaded_setup_to_ui()  # apply the just-loaded config to the toggles (MUST be after the load)
 	_show_setup_screen()
 	_refresh_ingame_texts()
 	# Remove ScrollContainer's default gray background so it doesn't show through
@@ -713,26 +723,11 @@ func _setup_ui_connections() -> void:
 	preset_option.add_item(_t("preset_full")); preset_option.set_item_metadata(0, "full")
 	preset_option.add_item(_t("preset_ai_friendly")); preset_option.set_item_metadata(1, "ai_friendly")
 	preset_option.add_item(_t("preset_classic")); preset_option.set_item_metadata(2, "classic")
-	preset_option.selected = -1  # no preset chosen = current custom toggles
+	preset_option.add_item(_t("preset_custom")); preset_option.set_item_metadata(3, "custom")
 	preset_option.item_selected.connect(func(idx: int): _apply_preset(str(preset_option.get_item_metadata(idx))))
-	_select_galaxy(game_galaxy_size)
-	_select_combat(_sp_combat_mode)
-	_select_fow(game_fow_enabled)
-	_select_victory(game_victory_condition)
-	_select_rebels(game_rebels_enabled)
-	_select_marauders(game_marauders_enabled)
-	_select_contested(game_contested_enabled)
-	_select_allied_victory(game_allied_victory)
-	_select_diplomacy(game_diplomacy_enabled)
-	_select_stations(game_stations_enabled)
-	_select_shields(game_shields_enabled)
-	_select_raid(game_raid_enabled)
-	_select_patrols(game_patrols_enabled)
-	_select_intercept(game_intercept_enabled)
-	_select_carriers(game_carriers_enabled)
-	# From here the loaded settings are applied; enable immediate persistence of any later setup change
-	# (kept off above so the programmatic _select_*/_rebuild during init don't re-save the just-loaded config).
-	_setup_persist_ready = true
+	# NOTE: the setup toggles are applied from the LOADED config in _apply_loaded_setup_to_ui(), which _ready
+	# calls AFTER _load_language_pref(). Doing it here would apply pre-load DEFAULTS — the "restart shows
+	# Custom / all tactical modules on despite saving classic" bug (the config is fine; the UI ignored it).
 	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	quit_button.pressed.connect(func(): _quit_app())
@@ -819,18 +814,24 @@ func _ensure_seed_ui() -> void:
 			row.name = "SeedRow"
 			row.add_theme_constant_override("separation", 8)  # match the other GameOptions rows
 			var lbl := Label.new()
-			lbl.text = "Seed:"
+			lbl.name = "SeedLbl"  # so _refresh_setup_texts can localize it (created before language load)
+			lbl.text = _t("seed_label")
 			lbl.add_theme_font_size_override("font_size", 20)
 			lbl.custom_minimum_size = Vector2(150, 0)  # same label column width as the other rows
 			row.add_child(lbl)
 			_seed_input = LineEdit.new()
 			_seed_input.add_theme_font_size_override("font_size", 20)
-			_seed_input.placeholder_text = "(random)"
+			_seed_input.placeholder_text = _t("seed_placeholder")
 			_seed_input.custom_minimum_size = Vector2(160, 0)
-			_seed_input.tooltip_text = "Optional: enter a number to reproduce a specific map/game. Empty = random."
+			_seed_input.tooltip_text = _t("tt_seed")
 			_seed_input.text_changed.connect(func(_txt): _persist_setup())
 			row.add_child(_seed_input)
 			opts.add_child(row)
+			# Seed defines the specific map, so place it right under the Galaxy (size) row in the Match
+			# section instead of dangling at the very bottom of the options list.
+			var galaxy_row := opts.get_node_or_null("GalaxyRow")
+			if galaxy_row:
+				opts.move_child(row, galaxy_row.get_index() + 1)
 	if _seed_label == null:
 		var hud := get_node_or_null("HUD")
 		if hud:
@@ -858,6 +859,8 @@ func _resolve_sp_seed() -> int:
 func _show_setup_screen() -> void:
 	save_button.visible = true
 	setup_screen.visible = true
+	if _seed_label:
+		_seed_label.visible = false  # in-game seed display stays hidden on the setup screen
 	transition_screen.visible = false
 	game_over_blocker.visible = false
 	game_over_screen.visible = false
@@ -940,11 +943,21 @@ func _refresh_setup_texts() -> void:
 	contested_on_btn.tooltip_text = _t("tt_contested_on")
 	contested_off_btn.text = _t("off")
 	contested_off_btn.tooltip_text = _t("tt_contested_off")
+	opts.get_node("DiploGrid/AlliedVictoryRow/AlliedVictoryLbl").text = _t("allied_victory_label")
 	allied_victory_on_btn.text = _t("on")
 	allied_victory_on_btn.tooltip_text = _t("tt_allied_victory_on")
 	allied_victory_off_btn.text = _t("off")
 	allied_victory_off_btn.tooltip_text = _t("tt_allied_victory_off")
 	opts.get_node("PresetRow/PresetLbl").text = _t("preset_label")  # FUT-45 P5
+	# Preset dropdown items were populated in _setup_ui_connections BEFORE the language loaded — relabel now.
+	_refresh_preset_labels()
+	# Seed row (created programmatically in _ensure_seed_ui, also before the language loaded).
+	var _seed_row := opts.get_node_or_null("SeedRow")
+	if _seed_row:
+		_seed_row.get_node("SeedLbl").text = _t("seed_label")
+	if _seed_input:
+		_seed_input.placeholder_text = _t("seed_placeholder")
+		_seed_input.tooltip_text = _t("tt_seed")
 	opts.get_node("MatchHeading").text = _t("sect_match")  # FUT-45 P5b section headings
 	opts.get_node("WorldHeading").text = _t("sect_world")
 	opts.get_node("DiploHeading").text = _t("sect_diplomacy")
@@ -1278,10 +1291,34 @@ func _finalize_ruleset() -> void:
 ## that is off (context-shown UI — shield activate, raid checkbox, station panel — is gated at its own
 ## handlers). The AI side is gated via the ruleset prompt/apply (P2).
 func _apply_ruleset_ui() -> void:
-	if chat_button:
-		chat_button.visible = game_ruleset.diplomacy
+	# Chat visibility is owned by _update_hud (always on in a live game, independent of diplomacy).
 	if build_station_btn:
 		build_station_btn.visible = game_ruleset.stations
+
+
+## Push the loaded SP config (game_*_enabled, galaxy, combat, victory) onto the setup-screen toggles. MUST
+## run AFTER _load_language_pref() — otherwise the toggles show pre-load defaults ("restart forgets classic /
+## shows Custom with all modules on"). Enables persistence + syncs the preset dropdown only at the end, so
+## these programmatic _select_* calls don't re-save the just-loaded config.
+func _apply_loaded_setup_to_ui() -> void:
+	_setup_persist_ready = false
+	_select_galaxy(game_galaxy_size)
+	_select_combat(_sp_combat_mode)
+	_select_fow(game_fow_enabled)
+	_select_victory(game_victory_condition)
+	_select_rebels(game_rebels_enabled)
+	_select_marauders(game_marauders_enabled)
+	_select_contested(game_contested_enabled)
+	_select_allied_victory(game_allied_victory)
+	_select_diplomacy(game_diplomacy_enabled)
+	_select_stations(game_stations_enabled)
+	_select_shields(game_shields_enabled)
+	_select_raid(game_raid_enabled)
+	_select_patrols(game_patrols_enabled)
+	_select_intercept(game_intercept_enabled)
+	_select_carriers(game_carriers_enabled)
+	_setup_persist_ready = true
+	_sync_preset_selector()  # reflect the just-loaded toggle combination in the preset dropdown
 
 
 func _start_game(player_configs: Array = []) -> void:
@@ -1294,6 +1331,8 @@ func _start_game(player_configs: Array = []) -> void:
 	players.clear()
 	system_memory.clear()
 	pending_combat_reports.clear()
+	_report_pre_snapshots.clear()
+	_report_suspense_active = false
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
@@ -1373,7 +1412,7 @@ func _start_game(player_configs: Array = []) -> void:
 
 	# Show the seed in-game so a memorable game can be reproduced (both SP and MP).
 	if _seed_label:
-		_seed_label.text = "Seed: %d" % _game_seed
+		_seed_label.text = _t("seed_display") % _game_seed
 
 	# FUT-32: initialise logger for SP only (server_mode callers set up their own logger)
 	if not server_mode:
@@ -2181,7 +2220,8 @@ func _show_player_transition() -> void:
 
 	var _single_human: bool = _count_human_players() == 1
 
-	# AI players: execute turn automatically (no transition screen)
+	# AI players: resolve the turn automatically. The decisions were prefetched at round start and run in
+	# parallel with the human turn(s); we only wait here if they haven't finished yet.
 	if players[current_player].is_ai:
 		# Spectator mode: update display and wait before AI acts
 		if _is_all_ai():
@@ -2203,18 +2243,32 @@ func _show_player_transition() -> void:
 				await get_tree().create_timer(0.1).timeout
 			if game_ended or not game_started:
 				return
-		elif _single_human:
-			# Show non-blocking "Please wait..." while AI acts
-			transition_screen.visible = true
-			continue_button.visible = false
-			transition_label.text = _t("please_wait")
-			await get_tree().process_frame
-			if game_ended or not game_started:
-				return
+		else:
+			# Any game WITH a human (single-player OR hotseat): keep the transition overlay UP across the
+			# whole AI/resolution phase so the previous player's map never flashes through. Name the AI
+			# ("X is deciding") ONLY while genuinely waiting on an LLM that hasn't finished; a decision that
+			# is already prefetched or heuristic applies instantly under the neutral "resolving" label — so
+			# we never claim an AI "is deciding" after it already finished (hotseat-with-AI is no special case).
+			var _pf: Dictionary = _llm_prefetch.get(current_player, {})
+			var _waiting: bool = players[current_player].ai_tactic == Player.AiTactic.LLM \
+				and int(_pf.get("turn", -1)) == current_turn and not bool(_pf.get("done", false))
+			# HOTSEAT (multi-human): the overlay must cover the map on every AI turn to keep the next human
+			# from glimpsing the current world — so keep it up and label it ("X is deciding" while waiting,
+			# else the neutral "resolving"). SINGLE-player: there is no one to hide the map from, so only show
+			# the overlay when we genuinely WAIT on an LLM; an instant heuristic/prefetched turn shows nothing
+			# (no "resolving" flicker). Hide any leftover overlay in that instant case.
+			if _single_human and not _waiting:
+				transition_screen.visible = false
+			else:
+				transition_screen.visible = true
+				continue_button.visible = false
+				transition_label.text = (_t("ai_turn") % players[current_player].player_name) if _waiting else _t("resolving")
+				await get_tree().process_frame
+				if game_ended or not game_started:
+					return
 		await _execute_ai_turn()  # FUT-37: awaits the async LLM path; heuristic returns immediately
-		if _single_human:
-			transition_screen.visible = false
-			continue_button.visible = true
+		# Deliberately DO NOT hide the overlay here — the next human's _on_continue_pressed hides it only
+		# after that human's fog is refreshed, so the map is already correct when it is revealed (no flash).
 		return
 
 	# Human player
@@ -2232,16 +2286,21 @@ func _show_player_transition() -> void:
 
 
 func _on_continue_pressed() -> void:
-	transition_screen.visible = false
+	# Refresh THIS player's fog + state while the transition overlay is STILL up (covering the map), then
+	# hide it to reveal the already-correct map. Doing the fog update before the reveal is what prevents the
+	# previous player's world from flashing through (the overlay also hid the several-second "please wait"
+	# linger, since it stays up over the whole AI/resolution phase, not just this call).
 	_unseal_messages_for(current_player)
 	_update_fog_of_war()
 	_execute_standing_orders(current_player)
 	_update_ui()
+	transition_screen.visible = false  # reveal the now-correct map
 	queue_redraw()  # Redraw visibility range circles
 
 	# Show combat reports if this player was involved in battles
 	current_report_index = 0
 	if pending_combat_reports.has(current_player) and pending_combat_reports[current_player].size() > 0:
+		_apply_report_suspense()  # hide each battle's outcome until its report is reached
 		_show_combat_report()
 	else:
 		# No reports — check victory now
@@ -2307,16 +2366,23 @@ func _update_ui() -> void:
 
 	system_info_label.text = ""
 
-	# Chat / Diplomacy buttons — only in hotseat with multiple human players, or in MP
-	var multi_human := game_started and not server_mode and _count_human_players() > 1
-	var show_diplo := game_started and not server_mode and _count_human_players() > 1
-	chat_button.visible = multi_human
-	if not multi_human:
+	# Chat button — always available in a live game (talk to any player, human or AI incl. the LLM AI);
+	# FUT-45: independent of the diplomacy module, and shown in SP too. Diplomacy (D) button — only when
+	# the diplomacy module is enabled for this game.
+	var in_live_game := game_started and not server_mode
+	chat_button.visible = in_live_game
+	if not in_live_game:
 		chat_panel.visible = false
+	var show_diplo := in_live_game and game_ruleset != null and game_ruleset.diplomacy
 	diplomacy_button.visible = show_diplo
 	if not show_diplo:
 		diplomacy_panel.visible = false
 	diplomacy_button.modulate = BTN_ACTIVE if (_diplomacy_notify and not _diplomacy_panel_open) else BTN_AVAILABLE
+
+	# Hide the bottom-right seed display while the chat or diplomacy panel is open — both sit on the right
+	# edge and would otherwise overlap it.
+	if _seed_label:
+		_seed_label.visible = game_started and not chat_panel.visible and not diplomacy_panel.visible
 
 
 func _get_player_total_ships(player_id: int) -> int:
@@ -2522,7 +2588,7 @@ func _show_system_info(system: StarSystem) -> void:
 	else:
 		var select_info: String
 		if system.owner_id == ShipTypes.MARAUDER_OWNER_ID:
-			select_info = _t("sys_owned") % [system.system_name, "Marauders", system.production_rate]
+			select_info = _t("sys_owned") % [system.system_name, _t("marauders"), system.production_rate]
 		elif system.owner_id < 0:
 			if system.is_rebel:
 				var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
@@ -3905,14 +3971,14 @@ func _on_system_hover_started(system: StarSystem) -> void:
 		if memory.has("owner_id"):
 			var mem_oid: int = int(memory["owner_id"])
 			if mem_oid == ShipTypes.MARAUDER_OWNER_ID:
-				owner_name = "Marauders"
+				owner_name = _t("marauders")
 			elif mem_oid < 0:
 				owner_name = "Neutral"
 			else:
 				owner_name = players[mem_oid].player_name
 		info_text = "%s - %s (last seen)" % [system.system_name, owner_name]
 	elif system.owner_id == ShipTypes.MARAUDER_OWNER_ID:
-		info_text = _t("sys_owned") % [system.system_name, "Marauders", system.production_rate]
+		info_text = _t("sys_owned") % [system.system_name, _t("marauders"), system.production_rate]
 	elif system.owner_id < 0:
 		if system.is_rebel:
 			var eff_rate: int = max(ShipTypes.MIN_PRODUCTION_RATE, system.production_rate - system.rebel_production_decay)
@@ -4571,6 +4637,11 @@ func _on_send_all_confirmed() -> void:
 	var remaining_f: int = available_f
 	var remaining_b: int = available_b
 
+	# All waves belong to ONE dispatch and must arrive together — pin them to the WHOLE force's travel
+	# time (slowest ship). Otherwise a ratio-split tail wave that ends up pure-fighter (fighter speed)
+	# outruns the bomber-carrying main wave and the assault lands piecemeal ("2 attack, then 40").
+	var shared_arrival: int = current_turn + Fleet.calculate_travel_time(distance, available_f, available_b)
+
 	# Split into MAX_FLEET_SIZE waves, preserving fighter/bomber ratio
 	while remaining_f + remaining_b > 0:
 		var remaining_total: int = remaining_f + remaining_b
@@ -4594,6 +4665,7 @@ func _on_send_all_confirmed() -> void:
 			_get_send_source_id(), _get_send_target_id(),
 			current_turn, distance, wave_b
 		)
+		fleet.arrival_turn = shared_arrival  # keep every wave of this dispatch together
 		fleets_in_transit.append(fleet)
 		remaining_f -= wave_f
 		remaining_b -= wave_b
@@ -5015,6 +5087,12 @@ func _prefetch_llm_round() -> void:
 
 
 func _run_llm_prefetch(pid: int, turn: int) -> void:
+	# Yield one frame first so the caller (_prefetch_llm_round, fired at a turn transition) returns
+	# immediately and the UI repaints BEFORE the synchronous, potentially heavy prompt build below runs —
+	# otherwise the state-build blocks the very frame the human's turn is trying to draw (stale-screen freeze).
+	await get_tree().process_frame
+	if not game_started or game_ended or _llm_prefetch.get(pid, {}).get("turn", -1) != turn:
+		return  # game ended or a newer round superseded this prefetch during the yield
 	var player = players[pid]
 	var llm := _get_llm_controller(pid, player.llm_persona)
 	# Hold this player's slot gate across its fog refresh + prompt build + Stage-1 + Stage-2 so Stage-2
@@ -5538,6 +5616,9 @@ func _show_combat_report() -> void:
 
 	var report_data = player_reports[current_report_index]
 
+	# Report-suspense: reveal THIS report's star to its real (final) state now the player has reached it.
+	_reveal_report_star(int(report_data.get("system_id", -1)))
+
 	# Set title to system name with decorative lines
 	combat_report_title.text = "=== %s ===" % report_data["system_name"]
 
@@ -5563,7 +5644,9 @@ func _show_combat_report() -> void:
 		var _rsys := _find_system_node(report_data.get("system_id", -1))
 		if _rsys:
 			combat_report_system = _rsys
-			combat_report_position = _rsys.position
+			# Panel lives on the HUD (screen space) → anchor on the star's screen position (global_position),
+			# not its world .position; otherwise map pan/zoom drops the panel onto the star (FUT-23).
+			combat_report_position = _rsys.global_position
 		else:
 			combat_report_position = Vector2.ZERO
 		_position_combat_report_panel()
@@ -5624,7 +5707,7 @@ func _show_combat_report() -> void:
 		var _bounty_sys := _find_system_node(report_data.get("system_id", -1))
 		if _bounty_sys:
 			combat_report_system = _bounty_sys
-			combat_report_position = _bounty_sys.position
+			combat_report_position = _bounty_sys.global_position  # screen space for the HUD panel (FUT-23)
 		else:
 			if combat_report_system:
 				combat_report_system.set_selected(false)
@@ -5637,8 +5720,8 @@ func _show_combat_report() -> void:
 
 	elif report_data.get("is_raid_news", false):
 		# FUT-34: lightweight global raid notification — no combat detail
-		report_text = "Marauders incoming!\n\n"
-		report_text += "%d fighters heading for %s (%s)" % [
+		report_text = _t("raid_news_title") + "\n\n"
+		report_text += _t("raid_news_body") % [
 			report_data["fighters"],
 			report_data["system_name"],
 			report_data["target_owner_name"],
@@ -5902,6 +5985,8 @@ func _on_close_report_pressed() -> void:
 	end_turn_button.disabled = false
 	current_report_index = 0
 
+	_clear_report_suspense()  # all reports read → reveal the true final state everywhere
+
 	# In multiplayer the server determines victory and sends game_over.
 	# Also check if the local player was eliminated (had combat reports but no winner yet).
 	if _network_backend != null:
@@ -5910,6 +5995,55 @@ func _on_close_report_pressed() -> void:
 			_show_eliminated()
 		return
 	_check_victory()
+
+
+## Combat-report suspense — hide the outcome of every system the current player has a report about by
+## rendering its pre-combat snapshot, until the player pages to that system's report. Works in SP, hotseat
+## AND MP (the client captures the pre-update star state, see _on_network_state_updated). No-op on the
+## headless server and when there are no snapshots (e.g. only raid/station reports).
+func _apply_report_suspense() -> void:
+	_report_suspense_active = false
+	if server_mode:
+		return
+	if not pending_combat_reports.has(current_player):
+		return
+	for rpt in pending_combat_reports[current_player]:
+		var sid: int = int(rpt.get("system_id", -1))
+		if sid < 0 or not _report_pre_snapshots.has(sid):
+			continue
+		var node := _find_system_node(sid)
+		if node == null:
+			continue
+		var snap: Dictionary = _report_pre_snapshots[sid]
+		node.apply_display_snapshot(snap["owner"], snap["fighters"], snap["bombers"], snap["is_rebel"])
+		_report_suspense_active = true
+
+
+## Reveal one report's star to its real (final) state as the player reaches it; others stay hidden.
+func _reveal_report_star(sid: int) -> void:
+	if not _report_suspense_active or sid < 0:
+		return
+	var node := _find_system_node(sid)
+	if node:
+		node.clear_display_snapshot()
+
+
+## Drop every remaining report-suspense override (reports finished / interrupted / new round).
+func _clear_report_suspense() -> void:
+	if not _report_suspense_active:
+		return
+	for s in systems:
+		s.clear_display_snapshot()
+	_report_suspense_active = false
+
+
+## Snapshot every star's CURRENT real state as this round's pre-combat baseline (MP client path: called
+## before the post-combat server state is applied; SP captures pre-combat values inline in the combat loop).
+func _capture_star_snapshots_for_suspense() -> void:
+	_report_pre_snapshots.clear()
+	for s in systems:
+		_report_pre_snapshots[s.system_id] = {
+			"owner": s.owner_id, "fighters": s.fighter_count, "bombers": s.bomber_count, "is_rebel": s.is_rebel}
 
 
 func _on_help_pressed() -> void:
@@ -6014,6 +6148,7 @@ func _read_setup_from_ui() -> void:
 func _persist_setup() -> void:
 	if not _setup_persist_ready:
 		return
+	_sync_preset_selector()  # keep the preset dropdown honest after any toggle change
 	_read_setup_from_ui()
 	_save_sp_settings()
 
@@ -6343,6 +6478,9 @@ func _process_turn_end() -> void:
 	pending_combat_reports.clear()
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
+	# Drop any leftover report-suspense overrides and start fresh pre-combat snapshots for this round.
+	_clear_report_suspense()
+	_report_pre_snapshots.clear()
 
 	# 0. Process shield activations
 	_process_shield_activations()
@@ -6653,12 +6791,15 @@ func _process_turn_end() -> void:
 					var _old_m: float = merged_for_combat[_rep_id]["fighter_morale"]
 					merged_for_combat[_rep_id]["fighter_morale"] = (_old_m * _n + _wt * merged[_atk_id]["fighter_morale"]) / max(_n + _wt, 1.0)
 					merged_for_combat[_rep_id]["_morale_n"] = _n + _wt
+					# Combined group keeps every member's per-fleet segments → morale-ordered waves across allies
+					merged_for_combat[_rep_id]["morale_segments"].append_array(merged[_atk_id].get("morale_segments", []))
 					attacker_contributions[_rep_id][_atk_id] = {
 						"fighters": merged[_atk_id]["fighters"], "bombers": merged[_atk_id]["bombers"] }
 					_placed = true
 					break
 			if not _placed:
 				merged_for_combat[_atk_id] = merged[_atk_id].duplicate()
+				merged_for_combat[_atk_id]["morale_segments"] = merged[_atk_id].get("morale_segments", []).duplicate()  # own copy (we append allies onto it)
 				merged_for_combat[_atk_id]["_morale_n"] = float(merged[_atk_id]["fighters"])
 				attacker_contributions[_atk_id] = { _atk_id: {
 					"fighters": merged[_atk_id]["fighters"], "bombers": merged[_atk_id]["bombers"] } }
@@ -6676,6 +6817,12 @@ func _process_turn_end() -> void:
 
 		# Track rebel state before modifying (used for extra reconquest penalty)
 		var was_rebel: bool = system.is_rebel
+
+		# Combat-report suspense (SP/hotseat): snapshot the star's pre-combat look so the map does not spoil
+		# this battle's outcome before the player reaches its report.
+		if _network_backend == null and not server_mode:
+			_report_pre_snapshots[system.system_id] = {
+				"owner": old_owner, "fighters": old_fighters, "bombers": old_bombers, "is_rebel": was_rebel}
 
 		# Apply results to system
 		system.owner_id = result["winner"]
@@ -6779,7 +6926,7 @@ func _process_turn_end() -> void:
 				"attacker_id": stage["attacker_id"],
 				"defender_id": stage["defender_id"],
 				"winner_id": stage["stage_winner"],
-				"defender_name": _get_owner_name(stage["defender_id"], system.is_rebel),
+				"defender_name": _get_owner_name(stage["defender_id"], was_rebel),
 				"defender_fighters": def_fighters,
 				"defender_bombers": def_bombers,
 				"defender_fighter_losses": stage["defender_fighter_losses"],
@@ -6792,7 +6939,7 @@ func _process_turn_end() -> void:
 				"attacker_fighter_morale": stage["attacker_fighter_morale"],
 				"battery_fighter_kills": stage["battery_fighter_kills"],
 				"battery_bomber_kills": stage["battery_bomber_kills"],
-				"winner_name": _get_owner_name(stage["stage_winner"], system.is_rebel),
+				"winner_name": _get_owner_name(stage["stage_winner"], was_rebel),
 				"remaining_fighters": stage["remaining_fighters"],
 				"remaining_bombers": stage["remaining_bombers"],
 				"carriers_lost": _carriers_lost if is_last_stage else 0,  # FUT-38: carriers destroyed in this battle
@@ -6883,7 +7030,7 @@ func _process_turn_end() -> void:
 				report_data["combined_defenders"] = _combined_def
 				var _def_name_parts: Array[String] = []
 				for _pid in _def_pids:
-					_def_name_parts.append(_get_owner_name(_pid, system.is_rebel))
+					_def_name_parts.append(_get_owner_name(_pid, was_rebel))
 				report_data["defender_name"] = " + ".join(_def_name_parts)
 
 			# FUT-32: log this combat stage
@@ -7794,7 +7941,7 @@ func _pick_contested_replacement(exclude_ids: Array[int]) -> int:
 
 func _get_owner_name(owner_id: int, is_rebel: bool = false) -> String:
 	if owner_id == ShipTypes.MARAUDER_OWNER_ID:
-		return "Marauders"
+		return _t("marauders")
 	if owner_id < 0:
 		return "Rebels" if is_rebel else "Neutral"
 	return players[owner_id].player_name
@@ -8679,6 +8826,10 @@ func _execute_standing_orders(player_id: int) -> void:
 func _create_order_fleet_waves(player_id: int, send_f: int, send_b: int, source_id: int, target_id: int, distance: float) -> void:
 	var remaining_f: int = send_f
 	var remaining_b: int = send_b
+	# Pin every wave of this dispatch to the whole force's travel time so a pure-fighter tail wave does
+	# not outrun the bomber-carrying main wave (piecemeal "2 then 40" assault). For a split_send order
+	# each call is already single-composition, so this is a no-op there.
+	var shared_arrival: int = current_turn + Fleet.calculate_travel_time(distance, send_f, send_b)
 	while remaining_f + remaining_b > 0:
 		var remaining_total: int = remaining_f + remaining_b
 		var wave_size: int = mini(remaining_total, ShipTypes.MAX_FLEET_SIZE)
@@ -8694,10 +8845,12 @@ func _create_order_fleet_waves(player_id: int, send_f: int, send_b: int, source_
 			wave_b = mini(wave_size - wave_f, remaining_b)
 			if wave_f + wave_b < wave_size:
 				wave_f = mini(wave_f + (wave_size - wave_f - wave_b), remaining_f)
-		fleets_in_transit.append(Fleet.new(
+		var _wave := Fleet.new(
 			player_id, wave_f, source_id, target_id,
 			current_turn, distance, wave_b
-		))
+		)
+		_wave.arrival_turn = shared_arrival  # keep every wave of this dispatch together
+		fleets_in_transit.append(_wave)
 		remaining_f -= wave_f
 		remaining_b -= wave_b
 
@@ -9098,7 +9251,7 @@ func _apply_preset(preset: String) -> void:
 		"full": r = Ruleset.preset_full()
 		"ai_friendly": r = Ruleset.preset_ai_friendly()
 		"classic": r = Ruleset.preset_classic()
-		_: return
+		_: return  # "custom" is a display-only state — selecting it keeps the current toggles unchanged
 	_select_fow(r.fow)
 	_select_rebels(r.rebellion)
 	_select_marauders(r.marauders)
@@ -9111,6 +9264,59 @@ func _apply_preset(preset: String) -> void:
 	_select_shields(r.shields)
 	_select_raid(r.raid_mode)
 	_select_patrols(r.patrols)
+	_sync_preset_selector()
+
+
+## Build a Ruleset that mirrors the current setup-screen toggles (no side effects on the toggles themselves).
+func _current_ruleset_from_toggles() -> Ruleset:
+	var r := Ruleset.new()
+	r.fow = game_fow_enabled
+	r.rebellion = game_rebels_enabled
+	r.marauders = game_marauders_enabled
+	r.contested = game_contested_enabled
+	r.allied_victory = game_allied_victory
+	r.diplomacy = game_diplomacy_enabled
+	r.stations = game_stations_enabled
+	r.shields = game_shields_enabled
+	r.raid_mode = game_raid_enabled
+	r.patrols = game_patrols_enabled
+	r.intercept = game_intercept_enabled
+	r.carriers = game_carriers_enabled
+	r.normalize()
+	return r
+
+
+## FUT-45 P5: keep the preset dropdown in sync with the actual toggles — show the matching preset if the
+## current combination equals one, otherwise "Custom". Called after every toggle change and on load, so the
+## selector never lies about the active configuration. Setting .selected does not emit item_selected → no loop.
+func _sync_preset_selector() -> void:
+	if preset_option == null:
+		return
+	var cur: Dictionary = _current_ruleset_from_toggles().to_dict()
+	var match_meta := "custom"
+	if cur == Ruleset.preset_full().to_dict():
+		match_meta = "full"
+	elif cur == Ruleset.preset_ai_friendly().to_dict():
+		match_meta = "ai_friendly"
+	elif cur == Ruleset.preset_classic().to_dict():
+		match_meta = "classic"
+	for i in range(preset_option.item_count):
+		if str(preset_option.get_item_metadata(i)) == match_meta:
+			preset_option.selected = i
+			return
+
+
+## Relocalize the preset dropdown item labels by metadata (the items are populated once, before the
+## language is loaded). set_item_text keeps selection + metadata intact.
+func _refresh_preset_labels() -> void:
+	if preset_option == null:
+		return
+	var label_for := {"full": "preset_full", "ai_friendly": "preset_ai_friendly",
+		"classic": "preset_classic", "custom": "preset_custom"}
+	for i in range(preset_option.item_count):
+		var meta := str(preset_option.get_item_metadata(i))
+		if label_for.has(meta):
+			preset_option.set_item_text(i, _t(label_for[meta]))
 
 
 # ── FUT-22: Multiplayer integration ───────────────────────────────────────────
@@ -9177,6 +9383,8 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	players.clear()
 	system_memory.clear()
 	pending_combat_reports.clear()
+	_report_pre_snapshots.clear()
+	_report_suspense_active = false
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
@@ -9487,6 +9695,13 @@ func _on_network_state_updated() -> void:
 	transition_screen.visible = false
 	_waiting_missing_ids.clear()
 
+	# Combat-report suspense (C-24, MP): the star state the client currently shows IS this round's
+	# pre-combat state (last thing it knew). Snapshot it BEFORE applying the post-combat server state, so
+	# _on_network_combat_reports can hide each battle's outcome until its report is read. Drop any stale
+	# override first so the capture reads real values.
+	_clear_report_suspense()
+	_capture_star_snapshots_for_suspense()
+
 	_apply_network_state(state)
 
 
@@ -9503,6 +9718,7 @@ func _on_network_combat_reports(reports: Array) -> void:
 			var iowner: int = int(rpt.get("intercept_owner_id", -1))
 			_pending_intercept_markers.append({"pos": ipos, "owner_id": iowner})
 	current_report_index = 0
+	_apply_report_suspense()  # hide each battle's outcome until its report is reached (C-24)
 	_show_combat_report()
 
 
@@ -10614,6 +10830,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 	players.clear()
 	system_memory.clear()
 	pending_combat_reports.clear()
+	_report_pre_snapshots.clear()
+	_report_suspense_active = false
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
@@ -11031,14 +11249,21 @@ func _populate_chat_recipients() -> void:
 	for child in chat_recipient_buttons.get_children():
 		child.queue_free()
 	var first_id: int = -99
-	if _network_backend != null:
+	var local_pid: int = _network_backend.get_local_player_id() if _network_backend != null else current_player
+	# Global/group chat (rid -2, broadcast): always in MP; in SP whenever there is more than one opponent to
+	# address as a group (with a single opponent the "global" button would just duplicate that recipient).
+	var _other_count: int = 0
+	for i in range(players.size()):
+		if i != local_pid:
+			_other_count += 1
+	if _network_backend != null or _other_count > 1:
 		var btn := _make_recipient_btn(_t("chat_global"), -2)
 		chat_recipient_buttons.add_child(btn)
-		if first_id == -99:
-			first_id = -2
-	var local_pid: int = _network_backend.get_local_player_id() if _network_backend != null else current_player
+		first_id = -2
+	# AI players ARE valid recipients (the LLM AI reads & answers chat, FUT-37; a heuristic AI simply
+	# won't reply). This makes the chat panel usable in single-player, not just in multi-human/MP games.
 	for i in range(players.size()):
-		if i == local_pid or players[i].is_ai:
+		if i == local_pid:
 			continue
 		var label := players[i].player_name
 		var _chat_elim: bool = players[i].is_eliminated
@@ -11174,15 +11399,18 @@ func _send_chat_message() -> void:
 		chat_input.text = ""
 		chat_char_count_label.text = "0/%d" % CHAT_MAX_LENGTH
 		return
+	# Store the UI GLOBAL id (-2) as the canonical global recipient (-1), matching the display filter and MP.
+	var store_recipient: int = -1 if recipient_id == -2 else recipient_id
+	var is_global: bool = store_recipient == -1
 	_chat_messages.append({
 		"sender_id": current_player,
 		"sender_name": players[current_player].player_name,
-		"recipient_id": recipient_id,
+		"recipient_id": store_recipient,
 		"text": text,
 		"turn": current_turn,
 		"ts": int(Time.get_unix_time_from_system()),
-		"anonymous": false,
-		"sealed": true,
+		"anonymous": is_global and chat_anon_check.button_pressed,
+		"sealed": not is_global,  # global messages are visible to everyone immediately; 1:1 stays sealed
 	})
 	chat_input.text = ""
 	chat_char_count_label.text = "0/%d" % CHAT_MAX_LENGTH

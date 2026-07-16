@@ -186,18 +186,27 @@ static func resolve_combat(att_fighters: int, att_bombers: int, attacker_id: int
 
 
 ## Merge multiple fleets arriving at the same time
-## Returns Dictionary: owner_id -> {"fighters": int, "bombers": int, "fighter_morale": float}
+## Returns Dictionary: owner_id -> {"fighters": int, "bombers": int, "fighter_morale": float,
+##   "morale_segments": [{"fighters": int, "bombers": int, "morale": float}, …]}
+## `fighter_morale` is the fighter-weighted GLOBAL average (kept for reports / callers that want one value).
+## `morale_segments` preserves each individual arriving fleet's own morale, so build_attack_waves can order
+## the ships HIGHEST-morale-first into the combat waves instead of flattening everything to the average.
 static func merge_fleets_by_owner(fleets: Array) -> Dictionary:
 	var merged: Dictionary = {}
 
 	for fleet in fleets:
 		var owner = fleet.owner_id
 		if not merged.has(owner):
-			merged[owner] = {"fighters": 0, "bombers": 0, "fighter_morale_weighted": 0.0}
+			merged[owner] = {"fighters": 0, "bombers": 0, "fighter_morale_weighted": 0.0, "morale_segments": []}
 		merged[owner]["fighters"] += fleet.fighter_count
 		# Weighted morale: fighter_count × morale per fleet
 		merged[owner]["fighter_morale_weighted"] += fleet.fighter_count * fleet.get_fighter_morale()
 		merged[owner]["bombers"] += fleet.bomber_count
+		# Per-fleet morale segment (ships keep their own fleet's morale for morale-ordered wave building)
+		if fleet.fighter_count > 0 or fleet.bomber_count > 0:
+			merged[owner]["morale_segments"].append({
+				"fighters": fleet.fighter_count, "bombers": fleet.bomber_count,
+				"morale": fleet.get_fighter_morale()})
 
 	# Calculate weighted average morale per owner
 	for owner in merged:
@@ -246,6 +255,55 @@ static func split_into_waves(owner_id: int, fighters: int, bombers: int, fighter
 		remaining_b -= wave_b
 
 	return waves
+
+
+## C-20a — Build MAX_FLEET_SIZE waves from an owner's per-fleet morale SEGMENTS, HIGHEST morale first — so the
+## leading (first-fighting, largest) waves are the freshest ships and each wave carries the fighter-weighted
+## morale of the ships actually IN it, not one global average. Within each morale segment, BOMBERS lead and
+## fighters top the wave up to MAX_FLEET_SIZE: bombers deliver the production/battery strike early and the
+## fighters in the same wave shield them from battery fire (C-21), so trailing waves are pure fighters.
+## Falls back to the flat ratio split when no segments are supplied (raids / callers without per-fleet morale).
+static func build_attack_waves(owner_id: int, fighters: int, bombers: int, segments: Array, fallback_morale: float) -> Array:
+	if segments == null or segments.is_empty():
+		return split_into_waves(owner_id, fighters, bombers, fallback_morale)
+
+	var segs: Array = segments.duplicate()          # sort a COPY — do not disturb the caller's list
+	segs.sort_custom(func(a, b): return a["morale"] > b["morale"])
+	var max_size: int = ShipTypes.MAX_FLEET_SIZE
+
+	var waves: Array = []
+	var cur_f: int = 0
+	var cur_b: int = 0
+	var cur_mw: float = 0.0          # fighter-morale-weighted sum for the wave being filled
+	var cur_size: int = 0
+
+	for seg in segs:
+		var sf: int = int(seg["fighters"])
+		var sb: int = int(seg["bombers"])
+		var m: float = float(seg["morale"])
+		# Bombers first (they carry the strike; fighters in the same wave shield them), then fighters top up.
+		while sb > 0:
+			if cur_size >= max_size:
+				waves.append(_finalize_wave(owner_id, cur_f, cur_b, cur_mw))
+				cur_f = 0; cur_b = 0; cur_mw = 0.0; cur_size = 0
+			var tb: int = mini(sb, max_size - cur_size)
+			cur_b += tb; cur_size += tb; sb -= tb
+		while sf > 0:
+			if cur_size >= max_size:
+				waves.append(_finalize_wave(owner_id, cur_f, cur_b, cur_mw))
+				cur_f = 0; cur_b = 0; cur_mw = 0.0; cur_size = 0
+			var tf: int = mini(sf, max_size - cur_size)
+			cur_f += tf; cur_mw += tf * m; cur_size += tf; sf -= tf
+
+	if cur_size > 0:
+		waves.append(_finalize_wave(owner_id, cur_f, cur_b, cur_mw))
+	return waves
+
+
+## Finalize a wave dict: fighter_morale = fighter-weighted average of the ships in it (1.0 if no fighters).
+static func _finalize_wave(owner_id: int, f: int, b: int, morale_weighted: float) -> Dictionary:
+	var morale: float = morale_weighted / f if f > 0 else 1.0
+	return {"id": owner_id, "fighters": f, "bombers": b, "fighter_morale": morale}
 
 
 ## Test if two 2D line segments (p1-p2) and (p3-p4) intersect.
@@ -348,11 +406,13 @@ static func resolve_system_combat(system: StarSystem, arriving_fleets: Dictionar
 		result["remaining_bombers"] += arriving_fleets[system_owner]["bombers"]
 		arriving_fleets.erase(system_owner)
 
-	# Split each attacker's force into waves of MAX_FLEET_SIZE
+	# Build each attacker's waves HIGHEST-morale-first from its per-fleet morale segments (freshest ships
+	# lead). Falls back to the flat ratio split when a caller supplied no segments.
 	var waves: Array = []
 	for attacker_id in arriving_fleets:
 		var force = arriving_fleets[attacker_id]
-		var owner_waves = split_into_waves(attacker_id, force["fighters"], force["bombers"], force["fighter_morale"])
+		var owner_waves = build_attack_waves(attacker_id, force["fighters"], force["bombers"],
+			force.get("morale_segments", []), force["fighter_morale"])
 		waves.append_array(owner_waves)
 
 	# Store pre-battery snapshot in each wave

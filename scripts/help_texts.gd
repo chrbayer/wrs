@@ -41,10 +41,10 @@ Siegbedingung: Conquest / 75% Dom. / 60% Dom.
 Rebellionen: An (Standard) / Aus
 • Aus: kein Aufstandsrisiko, keine Rebellen-Systeme — Spiele enden deutlich schneller, aggressive Taktiken dominieren (nicht empfohlen)
 
-Marauder: An (Standard) / Aus
-• Aus: keine Marauder-Angriffe ab Runde 50
+Plünderer: An (Standard) / Aus
+• Aus: keine Plünderer-Angriffe ab Runde 50
 
-Contested Systems: Aus (Standard) / An
+Umkämpfte Systeme: Aus (Standard) / An
 • An: zwei zentrale Systeme werden als umstrittene Ziele markiert (Gold-Ring) mit Boni für Halter""",
 
 	"Hotseat": """Wenn mehrere Slots auf "Human" gestellt sind und kein Netzwerkspiel läuft, spielen alle Spieler nacheinander am selben Gerät.
@@ -141,7 +141,7 @@ Zwei-Zonen-Sensor:
 
 	"Abfangflotten": """Wenn ein Blip eine feindliche Flotte anzeigt, kannst du eine Abfangflotte entsenden.
 
-• Klicke Intercept -> wähle den Blip als Ziel -> Flotte fliegt zum extrapolierten Treffpunkt
+• Klicke Abfangen -> wähle den Blip als Ziel -> Flotte fliegt zum extrapolierten Treffpunkt
 • Mit zwei Blips (aktuelle + letzte Runde) ist der Kurs bekannt -> treffsichererer Abfang
 • Die Abfangflotte trifft die feindliche Flotte im freien Raum und kämpft dort (kein Verteidigerbonus)
 • Abfangflotten fliegen schneller als normale Flotten (heiße Verfolgung), kommen dafür aber weniger gefechtsbereit an (zusätzlicher Moral-Malus)
@@ -150,13 +150,13 @@ Zwei-Zonen-Sensor:
 
 	"Träger": """Träger sind große Transport-Kapitalschiffe — ein rein menschliches Werkzeug (die KI nutzt sie nicht).
 
-• Gebaut an Stationen (nicht an Sternen) über "Build Carrier". Jeder Träger trägt Fracht (Bomber + Fighter) bis zu seiner Kapazität.
+• Gebaut an Stationen (nicht an Sternen) über "Träger bauen". Jeder Träger trägt Fracht (Bomber + Fighter) bis zu seiner Kapazität.
 • Ein Träger kämpft nie selbst. Seine Fracht reist mit voller Moral (ausgeruht) und schnell — ein Tiefschlag ins Feindgebiet.
 • Geleit-Fighter (Escort) fliegen nebenher und verteidigen den Träger im Abfang, kommen aber mit normalem Moral-Malus an.
 • Konter: nur per Abfangflotte. Verliert das Geleit (oder fehlt es), sind Träger + gesamte Fracht verloren. Träger haben eine große Sensor-Signatur → sie werden früh entdeckt.
 
 Träger parken (Vorwärts-Basis):
-• "Park Carrier" (im Aktionspanel eines Systems mit Träger) → klicke einen Punkt im freien Raum → der Träger fliegt hin und hält dort als geladene Vorwärts-Basis, die du immer wieder neu positionieren kannst.
+• "Träger parken" (im Aktionspanel eines Systems mit Träger) → klicke einen Punkt im freien Raum → der Träger fliegt hin und hält dort als geladene Vorwärts-Basis, die du immer wieder neu positionieren kannst.
 • Klicke den geparkten Träger an: umparken, den ganzen Träger zu einem Zielsystem schicken, oder nur seine Fighter als Angriff starten (Träger bleibt und ist nachladbar).
 • Nachladen: wähle ein eigenes System mit Fightern, dann klicke den geparkten Träger an → Fighter fliegen hin und laden als Fracht (bis zur Kapazität). Was nicht passt oder ankommt, wenn der Träger weg ist, geht verloren.
 • Ein geparkter Träger hat kein Geleit. Wird er abgefangen, steigt seine Fracht zur Verteidigung auf — aber mit Malus und ohne Verteidigerbonus (Bomber verteidigen nicht). Hält sie stand, bleibt der Träger (mit weniger Fracht); sonst Totalverlust.""",
@@ -209,7 +209,7 @@ Rotation:
 
 Das eigene Halten alleine belohnt nicht — der Bonus feuert nur wenn das System vorher im Kampf gewechselt hat. Neutrale Übernahmen zählen nicht.""",
 
-	"Marauder": """Ab Runde 50 greifen unabhängige Marauder-Flotten (lila) das Universum an. Sie sind keine Spielerfraktion — Diplomatie oder Bündnisse sind nicht möglich.
+	"Plünderer": """Ab Runde 50 greifen unabhängige Plünderer-Flotten (lila) das Universum an. Sie sind keine Spielerfraktion — Diplomatie oder Bündnisse sind nicht möglich.
 
 Stärke und Häufigkeit:
 • Stärke: 2,5 % aller Fighter im Universum (Garrison + Transit aller Spieler), mindestens 10 Fighter
@@ -217,18 +217,18 @@ Stärke und Häufigkeit:
 • Das Intervall verkürzt sich im Spielverlauf (Minimum: 6 Runden)
 
 Ablauf eines Angriffs:
-• Zufälliges Sternsystem wird ausgewählt (jedes System außer anderen Marauder-Systemen kann Ziel sein)
-• Marauder-Flotte spawnt 200 Einheiten außerhalb der Karte und fliegt auf das Zielsystem zu
-• Ankündigungsmeldung: alle nicht eliminierten Spieler erhalten sofort "Marauders incoming!" mit Zielname und Stärke — unabhängig von Sensorreichweite
-• FoW: Die Marauder-Flotte auf der Karte ist nur sichtbar, wenn das Zielsystem in deiner Sensorreichweite liegt
+• Zufälliges Sternsystem wird ausgewählt (jedes System außer anderen Plünderer-Systemen kann Ziel sein)
+• Plünderer-Flotte spawnt 200 Einheiten außerhalb der Karte und fliegt auf das Zielsystem zu
+• Ankündigungsmeldung: alle nicht eliminierten Spieler erhalten sofort "Plünderers incoming!" mit Zielname und Stärke — unabhängig von Sensorreichweite
+• FoW: Die Plünderer-Flotte auf der Karte ist nur sichtbar, wenn das Zielsystem in deiner Sensorreichweite liegt
 
 Kampf und Occupation:
-• Marauder kämpfen wie ein normaler Angreifer (kein Verteidigerbonus für Marauder)
+• Plünderer kämpfen wie ein normaler Angreifer (kein Verteidigerbonus für Plünderer)
 • Defender-Bonus (1,5×) gilt für den Systemverteidiger normal
 • Flotten über 40 Schiffe kämpfen in Wellen
-• Wenn Marauder gewinnen: System wird 5 Runden gehalten (lila), dann aufgegeben und neutral
-• Marauder produzieren nichts in gehaltenen Systemen
-• Wenn Marauder verlieren oder abandonen: System fällt an den vorherigen Besitzer zurück (neutral wenn niemand sonst)
+• Wenn Plünderer gewinnen: System wird 5 Runden gehalten (lila), dann aufgegeben und neutral
+• Plünderer produzieren nichts in gehaltenen Systemen
+• Wenn Plünderer verlieren oder abandonen: System fällt an den vorherigen Besitzer zurück (neutral wenn niemand sonst)
 
 Kampfbericht: Spieler im Sensorbereich des Zielsystems erhalten den vollständigen Kampfbericht. Alle anderen erhalten nur die Ankündigungsmeldung.""",
 

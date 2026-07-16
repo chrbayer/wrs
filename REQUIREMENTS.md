@@ -168,9 +168,11 @@
 | C-18 | Attacker losses in combat reports shall be the total ship count (battery kills + combat losses combined) | ✅ Done |
 | C-19 | Combat reports shall omit zero fighter/bomber counts (no "0 F" or "0 B") | ✅ Done |
 | C-20 | Merged fleets exceeding `MAX_FLEET_SIZE` shall be split into waves. Each wave faces batteries independently and fights as a separate combat stage. Waves from the same owner reinforce if a prior wave already holds the system. | ✅ Done |
+| C-20a | Waves shall be built from each attacker's per-fleet morale rather than one global average: the arriving fleets' individual morales are preserved (`merge_fleets_by_owner` → `morale_segments`) and packed HIGHEST-morale-first (`Combat.build_attack_waves`), so the leading (largest, first-fighting) waves are the freshest ships. Within each morale segment BOMBERS lead and fighters top the wave up to `MAX_FLEET_SIZE` — the bombers deliver the production/battery strike in the earliest wave they can fill, shielded by the fighters in that same wave (C-21), and trailing waves are pure fighters. Each wave's reported `fighter_morale` is the fighter-weighted average of the ships actually in it. Callers without per-fleet segments (raids) fall back to the flat ratio split. | ✅ Done |
 | C-21 | During the battery pre-combat phase, surviving bombers in each attacking wave shall destroy batteries via precision strike: `floor(surviving_bombers / BOMBER_BATTERY_KILL_THRESHOLD)` batteries are removed per wave. Destroyed batteries are deducted immediately — subsequent waves in the same pre-combat phase see the reduced battery count. Battery destruction persists on the system regardless of the overall combat outcome (even if the attacker loses). Fighter escort sent with bombers is damaged first by battery fire (`BATTERY_VS_FIGHTER = 1.0`), shielding surviving bombers. | ✅ Done |
 | C-22 | Combat reports shall show a "BOMBER STRIKE" section listing the number of batteries destroyed when `battery_losses > 0`. The `batteries_after` field in each combat stage shall reflect actual battery count after precision strike. | ✅ Done |
 | C-23 | Battery saturation: during the battery pre-combat phase, battery damage decays against each successive attack wave in the same turn. Wave _i_ (0-indexed, largest summed-attack-value first) faces effectiveness `max(BATTERY_WAVE_MIN, (1 − BATTERY_WAVE_DECAY)^i)`, applied as a multiplier to `BATTERY_DAMAGE_PER_ROUND`. The effect resets every turn (scoped to a single `resolve_system_combat`). Single-fleet combat (one wave) and the direct `resolve_combat` path are unaffected (effectiveness defaults to 1.0). Rewards massed multi-wave assaults as a turtle-breaker without requiring bombers. | ✅ Done |
+| C-24 | Combat-report suspense (SP, hotseat AND MP): while the player pages through their combat reports, each involved star shall keep rendering its PRE-combat snapshot (owner + garrison, `StarSystem.apply_display_snapshot`, display-only) and reveal its real post-combat state only when the player reaches that system's report, so the map does not spoil which battles were won before they are read. Pre-combat state is snapshotted inline in the combat loop (SP/hotseat) or from the client's current star state just before the post-combat server snapshot is applied (MP, `_on_network_state_updated`). All overrides are cleared when the last report is closed (and on new round / new game). Only the headless server is exempt (no display). | ✅ Done |
 
 ---
 
@@ -359,6 +361,7 @@
 | ~~P-02~~ | ~~There shall be no computer-controlled players~~                 | ~~Done~~ |
 | P-03 | The game shall be turn-based with each player taking turns sequentially | ✅ Done |
 | P-04 | A transition screen shall show whose turn it is                       | ✅ Done |
+| P-04a | SP turn order is humans-first (`_compute_round_order`), and every AI player's decisions are prefetched at round start (`_prefetch_llm_round`) so LLM inference runs IN PARALLEL with the human turn(s). During an AI turn the transition screen shall name the acting AI ("«name» (AI) is deciding…") — consistently in single-player AND hotseat-with-AI (not a bare "please wait", and not a blank map). The wait/transition screen must be forced to actually repaint before the following synchronous work (LLM prefetch state-build, fog refresh) blocks the main thread, so stale "please wait" pixels never linger after the AIs have finished (`_on_continue_pressed` two-frame yield; `_run_llm_prefetch` yields a frame before its heavy build). | ✅ Done |
 | P-05 | Each player shall have a unique color                                 | ✅ Done |
 
 ---
@@ -1210,7 +1213,7 @@
 | BATTERY_VS_BOMBER | 0.5× | Battery effectiveness against bombers |
 | BATTERY_DAMAGE_PER_ROUND | 3.0 | Damage dealt per battery per combat round |
 | BOMBER_BATTERY_KILL_THRESHOLD | 4 | Surviving bombers needed to destroy 1 battery during precision strike (C-21) |
-| BATTERY_WAVE_DECAY | 0.2 (20%) | Battery effectiveness lost per successive attack wave in the same turn (compounding, FUT-39, C-23) |
+| BATTERY_WAVE_DECAY | 0.12 (12%) | Battery effectiveness lost per successive attack wave in the same turn (compounding, FUT-39, C-23). Lowered 0.2→0.12 alongside C-20a (bombers-first waves) to restore Fortress and tighten the tactic spread (BALANCE §Wellen-Splitting A/B) |
 | BATTERY_WAVE_MIN | 0.4 (40%) | Minimum battery effectiveness floor under wave saturation (C-23) |
 | ~~BATTERY_BUILD_TURNS~~ | ~~2~~ | ~~Turns required to build one battery~~ (now scales with level) |
 | ~~BATTERY_DECAY_PER_TURN~~ | ~~1~~ | ~~Removed: batteries no longer decay~~ |
@@ -1349,11 +1352,12 @@
 | Parameter | Value | Description |
 |-----------|-------|-------------|
 | ALLIANCE_OPENING_MIN_TURN | 3 | Opening gate on forming a NEW alliance (LLM players): negotiate/approve are allowed only from this turn on AND once the player has scouted ≥1 rival system — a round-1 alliance is blind. `terminate` (betrayal) is never gated. Enforced in `LlmPromptBuilder.alliance_proposals_allowed`, `diplomacy_options` and `_parse_diplomacy` |
-| CHAT_AUTHORING | true | When true, a dedicated grammar-free call authors the chat TEXT whenever qwen sets speak=true — on `--llm-chat-endpoint` (:8003 llama) if set, ELSE on the primary endpoint (:8001 qwen itself, ~2.9s). Beats qwen's inline Stage-1 text (higher temp, no GBNF). false = use the inline text (zero extra call) |
+| CHAT_AUTHORING | true | When true, a dedicated grammar-free call authors the chat TEXT whenever qwen sets speak=true — on `--llm-chat-endpoint` (default localhost :8002 prose model) if set/reachable, ELSE on the primary endpoint (:8001 qwen itself, ~2.9s). Beats qwen's inline Stage-1 text (higher temp, no GBNF). false = use the inline text (zero extra call) |
+| CHAT_ENDPOINT | `http://127.0.0.1:8002/v1/chat/completions` | Default prose-model endpoint that authors chat text (the 2-slot local layout: :8001 decisions + :8002 chat). `autodetect_endpoints` CLEARS it at startup if the localhost server is not answering → qwen self-authors on :8001. Override with `--llm-chat-endpoint` / `WRS_LLM_CHAT_ENDPOINT`; set empty to force self-author |
 | CHAT_TEMPERATURE | 0.85 | Sampling temperature for the chat-authoring call (prose wants more variety than the low-temp order stages) |
 | CHAT_MAX_TOKENS | 200 | Generation cap for one authored chat line (one or two sentences; bounds the extra latency) |
 | CHAT_DUP_MIN_RUN | 6 | Chat dedup near-duplicate threshold: a message is dropped if it shares a ≥ this-many consecutive-word phrase (also ≥ half the shorter line) with a recent same-pair/parrot line. Catches "same demand, reworded opener" repetition exact-match misses (`main.gd _chat_is_duplicate`/`_chat_common_run`) |
-| `--llm-endpoint` / `--llm-grammar-endpoint` / `--llm-chat-endpoint` | (CLI flags) | Point LLM AI players at the inference server(s) in SP / MP / sim, both `--flag=value` and `--flag value`. Precedence CLI > env > default; grammar follows the primary unless set. Parsed centrally by `LlmConfig.apply_cli_overrides` |
+| `--llm-endpoint` / `--llm-chat-endpoint` | (CLI flags) | Point LLM AI players at the inference server(s) in SP / MP / sim, both `--flag=value` and `--flag value`. Precedence CLI > env > default. `--llm-endpoint` = primary (BOTH GBNF-constrained order stages — no separate grammar endpoint any more); `--llm-chat-endpoint` = prose chat author (default :8002). Parsed centrally by `LlmConfig.apply_cli_overrides`; localhost defaults auto-detected by `LlmConfig.autodetect_endpoints` |
 
 ---
 

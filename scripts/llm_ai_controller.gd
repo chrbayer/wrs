@@ -342,10 +342,10 @@ func _chat_fail(reason: String) -> String:
 	return ""
 
 
-## Endpoint that serves the GBNF-constrained calls (both stages). GRAMMAR_ENDPOINT if set, else the
-## primary ENDPOINT — in the default single reasoning-free instance the two are the same :8001.
+## Endpoint that serves the GBNF-constrained calls (both order stages) — the single reasoning-free primary
+## instance (:8001). Kept as a named helper so the call sites read intent-first.
 func _grammar_ep() -> String:
-	return LlmConfig.GRAMMAR_ENDPOINT if not LlmConfig.GRAMMAR_ENDPOINT.is_empty() else LlmConfig.ENDPOINT
+	return LlmConfig.ENDPOINT
 
 
 ## Map the model's order JSON onto the engine order contract, validating every id against the

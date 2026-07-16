@@ -1356,18 +1356,19 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "To:"
 
-[node name="RecipientButtons" type="HBoxContainer" parent="HUD/ChatPanel/VBox/RecipientRow"]
+[node name="RecipientButtons" type="HFlowContainer" parent="HUD/ChatPanel/VBox/RecipientRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
 
 [node name="MessageScroll" type="ScrollContainer" parent="HUD/ChatPanel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="MessageList" type="VBoxContainer" parent="HUD/ChatPanel/VBox/MessageScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 6
 
 [node name="AnonRow" type="HBoxContainer" parent="HUD/ChatPanel/VBox"]

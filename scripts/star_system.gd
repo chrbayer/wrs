@@ -28,6 +28,15 @@ enum ProductionMode {
 var production_mode: ProductionMode = ProductionMode.FIGHTERS
 var bomber_production_progress: float = 0.0  # Batch delivery every 2 turns
 var is_rebel: bool = false          # True after rebels seize this system
+
+# Combat-report suspense (C-24, display-only): while set, the star RENDERS these values instead of its real
+# owner/garrison, so a system's outcome stays hidden until the player reaches its report. Does not touch
+# game state — only _get_owner_color / _update_labels read it. Cleared via clear_display_snapshot().
+var _disp_override: bool = false
+var _disp_owner: int = -1
+var _disp_fighters: int = 0
+var _disp_bombers: int = 0
+var _disp_rebel: bool = false
 var rebel_production_decay: int = 0  # Cumulative rate reduction while rebel
 var rebellion_protected_until_turn: int = -1  # Immune to rebellion until this turn (after a suppressed/reconquered revolt)
 var upgrade_progress: float = 0.0  # Progress towards next production rate
@@ -103,13 +112,16 @@ func _create_sprite_visual() -> void:
 
 
 func _get_owner_color() -> Color:
+	# Display-override (combat-report suspense) renders the snapshot owner instead of the real one.
+	var o_id: int = _disp_owner if _disp_override else owner_id
+	var o_rebel: bool = _disp_rebel if _disp_override else is_rebel
 	var color: Color
-	if owner_id == ShipTypes.MARAUDER_OWNER_ID:
+	if o_id == ShipTypes.MARAUDER_OWNER_ID:
 		color = Player.MARAUDER_COLOR
-	elif owner_id < 0:
-		color = Player.get_rebel_color() if is_rebel else Player.get_neutral_color()
+	elif o_id < 0:
+		color = Player.get_rebel_color() if o_rebel else Player.get_neutral_color()
 	else:
-		color = Player.get_player_color(owner_id)
+		color = Player.get_player_color(o_id)
 	# Desaturate and darken for remembered (fog of war) systems
 	if is_remembered:
 		color = color.darkened(0.5)
@@ -171,11 +183,13 @@ func _update_circle_visuals() -> void:
 func _update_labels() -> void:
 	var radius = _get_radius()
 	if label:
-		# Show fighters/bombers count
-		if bomber_count > 0:
-			label.text = "%d/%d" % [fighter_count, bomber_count]
+		# Show fighters/bombers count (snapshot values while a display-override is active)
+		var l_f: int = _disp_fighters if _disp_override else fighter_count
+		var l_b: int = _disp_bombers if _disp_override else bomber_count
+		if l_b > 0:
+			label.text = "%d/%d" % [l_f, l_b]
 		else:
-			label.text = str(fighter_count)
+			label.text = str(l_f)
 
 		# Add battery indicator if batteries exist
 		if battery_count > 0:
@@ -193,6 +207,25 @@ func _update_labels() -> void:
 		name_label.add_theme_color_override("font_color", Color.WHITE)
 		# Position name label below the star based on radius
 		name_label.position = Vector2(-60, radius + 5)
+
+
+## Combat-report suspense: render this pre/stage snapshot (owner + garrison) instead of the real state,
+## so the star does not reveal its outcome until the player reaches its report. Display-only.
+func apply_display_snapshot(o_owner: int, o_fighters: int, o_bombers: int, o_rebel: bool) -> void:
+	_disp_override = true
+	_disp_owner = o_owner
+	_disp_fighters = o_fighters
+	_disp_bombers = o_bombers
+	_disp_rebel = o_rebel
+	update_visuals()
+
+
+## Drop the display-override and re-render the real owner/garrison.
+func clear_display_snapshot() -> void:
+	if not _disp_override:
+		return
+	_disp_override = false
+	update_visuals()
 
 
 ## Hide the entire star system (fog of war - not in visibility range)

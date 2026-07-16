@@ -87,6 +87,31 @@ MAX_FLEET_SIZE = 40 bewirkt, dass grosse Armeen in 40er-Wellen aufgeteilt werden
 
 Batterien skalieren linear -- sie werden nie ineffizienter. Das Wellen-Splitting verhindert Deathball-Strategien nicht komplett, erhoht aber die Batterie-Wirksamkeit drastisch im Vergleich zu einem System ohne Wellenbegrenzung.
 
+**Moral-geordnete Wellen + Bomber-Spitze (C-20a, 2026-07-16):** Die Wellen werden nicht mehr aus einem globalen Moral-Durchschnitt gebildet, sondern aus den **einzelnen Ankunftsflotten-Moralen** (`merge_fleets_by_owner` → `morale_segments`), **höchste Moral zuerst** gepackt (`build_attack_waves`). Die führende (größte, zuerst kämpfende) Welle besteht damit aus den **frischesten** Schiffen. Innerhalb jedes Moral-Segments **führen die Bomber**, Fighter füllen die Welle auf 40 auf — die Bomber tragen ihren Produktions-/Batterie-Schlag früh und werden von den Fightern derselben Welle abgeschirmt (C-21); spätere Wellen sind reine Fighter. Jede Welle meldet ihre eigene fighter-gewichtete Moral. **Balance-Effekt (zweifach):** (1) massierte Angriffe aus mehreren, unterschiedlich weit gereisten Flotten schlagen mit frischer Spitze härter an statt über alle Wellen gemittelt; (2) Bomber konzentrieren sich in der Führungswelle → früherer Batterie-Abbau, mehr durchkommende Bomber.
+
+**A/B-Sim-Verdikt (2026-07-16, gepaarte Seeds, je 640 Spiele, RUSH/FORTRESS/BALANCED/ECONOMY, medium, dom60, contested+marauders an; Messung per temporärem Legacy-Schalter, nach Verabschiedung entfernt):**
+
+| Taktik | Alt (flach) | Neu (C-20a) | Δ |
+|--------|-------------|-------------|-----|
+| Balanced | 25,3 % | **30,3 %** | +5,0 |
+| Rush | 28,1 % | 28,4 % | +0,3 |
+| Economy | 25,8 % | 23,3 % | −2,5 |
+| Fortress | 18,3 % | **15,5 %** | −2,8 |
+
+Timeout unverändert (16/640 = 2,5 % in beiden), Ø-Rundenlänge unverändert (151,9 → 151,4). SE ≈ 1,7 pp (gepaart schärfer), also sind +5,0 (Balanced) und −2,8 (Fortress) echt. **Deutung:** Die Bomber-Spitze bricht Batterie-Verteidigung früher → **Fortress (Turtle) verliert**, **Balanced (kombinierte Waffen) gewinnt**; reine Aggression (Rush) unverändert. Der Taktik-Spread weitet sich leicht (9,8 → 14,8 pp), Fortress wird klar schwächste Taktik.
+
+**Kompensation `BATTERY_WAVE_DECAY 0,2→0,12` (gleiche gepaarte Seeds, 640 Spiele):** Spätere Wellen treffen wieder auf mehr Batteriefeuer, was die Bomber-Penetration teilweise ausgleicht.
+
+| Taktik | Alt (flach, 0,2) | C-20a (0,2) | **C-20a + 0,12** |
+|--------|-----|-----|-----|
+| Balanced | 25,3 % | 30,3 % | 26,4 % |
+| Rush | 28,1 % | 28,4 % | 29,2 % |
+| Economy | 25,8 % | 23,3 % | 24,5 % |
+| Fortress | 18,3 % | 15,5 % | **19,1 %** |
+| Timeout | 2,5 % | 2,5 % | **0,8 %** |
+
+**Ergebnis: bestes aller Läufe.** Fortress zurück auf 19,1 % (sogar über Alt), Balanced auf gesunde 26,4 %, Spread nur **10,1 pp** (≈ Alt 9,8, viel enger als C-20a 14,8) — und Timeout **halbiert+ auf 0,8 %** (Batterien entscheiden Nachzügler-Wellen klarer). **Verabschiedet: C-20a behalten + `BATTERY_WAVE_DECAY = 0,12`** — das realistische Wellen-Modell mit gesündester Taktik-Parität. (Kein Stations-/Schild-/Raid-Signal in diesen Heuristik-Läufen — gemessen wird reine Batterie-Penetration; Fortress *nutzt* Schilde bereits in 97 % der Spiele + ~19 Batterien, ist also nicht schild-unterversorgt, sondern strukturell durch die Dominanz-Siegbedingung gedeckelt.)
+
 ### 1.5 Rebellions-Mechanik
 
 **Trigger:** Power Score eines Spielers > Durchschnitt × 1.3 (gewichtete Summe: Systemanzahl × 4.0, Kampfkraft × 0.1, Produktion × 0.5).

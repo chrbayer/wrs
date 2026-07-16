@@ -108,15 +108,16 @@ func _ready() -> void:
 			_lobby_timeout_public_slow_sec = float(args[i].split("=")[1])
 		elif args[i] == "--lobby-timeout-public-slow" and i + 1 < args.size():
 			_lobby_timeout_public_slow_sec = float(args[i + 1])
-		# FUT-37 LLM endpoints (--llm-endpoint / --llm-grammar-endpoint / --llm-chat-endpoint) are parsed
-		# centrally below via LlmConfig.apply_cli_overrides — the SAME parser SP and the sim use.
+		# FUT-37 LLM endpoints (--llm-endpoint / --llm-chat-endpoint) are parsed centrally below via
+		# LlmConfig.apply_cli_overrides — the SAME parser SP and the sim use.
 
 	# FUT-37: LLM inference endpoints (the llama-server(s) run on a separate LAN host). CLI flags override
-	# the env-var defaults LlmConfig reads at load. Precedence: CLI > env > built-in default. Grammar
-	# follows the primary unless set explicitly; --llm-chat-endpoint enables the llama chat-text author.
+	# the env-var defaults LlmConfig reads at load. Precedence: CLI > env > built-in default. Both order
+	# stages use the primary; --llm-chat-endpoint sets the prose chat-text author (default :8002).
 	LlmConfig.apply_cli_overrides(args)
-	print("Server: LLM endpoint = %s (grammar = %s, chat = %s)" % [
-		LlmConfig.ENDPOINT, LlmConfig.GRAMMAR_ENDPOINT,
+	await LlmConfig.autodetect_endpoints(self)  # probe localhost :8001/:8002; clear a dead chat endpoint
+	print("Server: LLM endpoint = %s (chat = %s)" % [
+		LlmConfig.ENDPOINT,
 		LlmConfig.CHAT_ENDPOINT if LlmConfig.CHAT_ENDPOINT != "" else "(qwen self-author)"])
 
 	if _tls_cert_path != "" and _tls_key_path != "":

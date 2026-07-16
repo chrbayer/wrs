@@ -28,7 +28,10 @@ const BOMBER_BATTERY_KILL_THRESHOLD: int = 4   # Bombers needed to destroy 1 bat
 # Battery saturation (FUT balance test B): batteries lose effectiveness against each
 # successive attack wave in the same turn (compounding), floored at BATTERY_WAVE_MIN.
 # Rewards massed multi-wave assaults as a turtle-breaker without requiring bombers.
-const BATTERY_WAVE_DECAY: float = 0.2   # Effectiveness multiplier loss per wave after the first
+# 0.12 (was 0.2) — chosen by the C-20a battery-resilience A/B (BALANCE §Wellen-Splitting, 2026-07-16):
+# with C-20a's bombers-first waves, 0.12 restores Fortress 15.5→19.1% and tightens the tactic spread to
+# ~10pp while dropping timeouts 2.5→0.8%.
+const BATTERY_WAVE_DECAY: float = 0.12   # Effectiveness multiplier loss per wave after the first
 const BATTERY_WAVE_MIN: float = 0.4     # Minimum battery effectiveness floor
 
 # Production rate limits

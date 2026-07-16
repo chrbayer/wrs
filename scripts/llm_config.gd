@@ -29,45 +29,45 @@ const REQUEST_TIMEOUT_SEC: float = 900.0 # per call (15 min). Stage-1 reasoning 
 # game strength here. The flag is left on as a harmless hint; do the actual disabling at server launch.
 const DISABLE_THINKING: bool = true
 
-# Grammar endpoint. BOTH stages are now GBNF-constrained (guaranteed well-formed JSON) — there is no
-# unconstrained path left, so the grammar instance is MANDATORY, not optional/probed. GBNF and a <think>
-# block conflict (an unconstrained think block vs a JSON-only grammar failed 8/8 in the eval log), and the
-# enable_thinking=false request hint does NOT suppress it on a reasoning instance — so this instance MUST be
-# genuinely reasoning-FREE. Whether that is the SAME process or a SECOND one is a deployment choice:
-#   - launch :8001 reasoning-FREE → it serves both stages, GRAMMAR_ENDPOINT = :8001 (ONE instance). Default.
-#   - launch :8001 WITH reasoning → grammar there breaks; run a separate /no_think instance (e.g. :8002)
-#     and point GRAMMAR_ENDPOINT at it (TWO instances).
-# Empty → grammar calls fall back to the primary ENDPOINT (_grammar_ep). If the grammar endpoint is down,
-# calls error and the turn cleanly falls back to the heuristic AI — no silent unconstrained degradation.
-# Override with WRS_LLM_GRAMMAR_ENDPOINT; defaults to ENDPOINT (so setting just WRS_LLM_ENDPOINT points both
-# stages at the remote host — override this only for the separate-grammar-instance deployment).
-static var GRAMMAR_ENDPOINT: String = OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") if OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") != "" else ENDPOINT
+# Grammar model label for the GBNF-constrained calls (llama.cpp ignores it; the loaded model answers).
+# BOTH order stages are GBNF-constrained and run on the SAME primary ENDPOINT — there is no separate
+# grammar endpoint any more (a reasoning-free :8001 serves both stages; that is the only supported
+# deployment, per FUT-37 §14 reasoning-off). GBNF and a <think> block conflict, so :8001 MUST be launched
+# genuinely reasoning-FREE (a /no_think build or --reasoning-budget 0).
 const GRAMMAR_MODEL: String = "qwen-moe"
+
+# Set false by autodetect_endpoints() when a LOCALHOST primary is not answering at startup. Purely
+# informational: LlmAiController already falls back to the BALANCED heuristic per turn on any call failure
+# (a dead port fails fast with connection-refused), so nothing else needs to read this — it drives the
+# startup warning only.
+static var PRIMARY_ALIVE: bool = true
 
 # ── Chat-text offload (FUT-37, planned llama-3.3) ──────────────────────────────────────────────────
 # The small qwen model runs the whole game (doctrine, orders, the speak-gate, recipient and message
 # INTENT) but writes flat, repetitive chat prose. When CHAT_ENDPOINT is set, the ACTUAL chat TEXT is
-# authored by a SEPARATE, grammar-FREE call to a larger prose model (e.g. llama-3.3-70B on :8003) from
-# qwen's intent + persona + relationship + the recent thread; qwen still gates WHETHER and TO WHOM.
-# EMPTY (default) = feature OFF → qwen writes the text itself (the small-model fallback, committed 3106a22),
-# so every sim/deploy without a llama instance is unaffected. Opt in with WRS_LLM_CHAT_ENDPOINT, e.g.
-#   WRS_LLM_CHAT_ENDPOINT=http://127.0.0.1:8003/v1/chat/completions
-# A failed/timed-out authoring call is non-fatal: the turn keeps qwen's own text (graceful degrade).
-static var CHAT_ENDPOINT: String = OS.get_environment("WRS_LLM_CHAT_ENDPOINT")
+# authored by a SEPARATE, grammar-FREE call to a larger prose model (e.g. llama-3.3-70B) from qwen's
+# intent + persona + relationship + the recent thread; qwen still gates WHETHER and TO WHOM.
+# DEFAULT = the localhost prose slot :8002 (standard 2-slot local layout: :8001 decisions + :8002 chat).
+# autodetect_endpoints() CLEARS this at startup if localhost :8002 is not answering → qwen then self-authors
+# on the primary :8001 (the small-model fallback, committed 3106a22), so a run WITHOUT a prose server
+# degrades cleanly. Override with WRS_LLM_CHAT_ENDPOINT or --llm-chat-endpoint; set it EMPTY to force the
+# qwen self-author path. A failed/timed-out authoring call is non-fatal: the turn keeps qwen's own text.
+static var CHAT_ENDPOINT: String = OS.get_environment("WRS_LLM_CHAT_ENDPOINT") if OS.get_environment("WRS_LLM_CHAT_ENDPOINT") != "" else "http://127.0.0.1:8002/v1/chat/completions"
 const CHAT_MODEL: String = "llama"        # llama.cpp ignores this; the loaded model answers
 const CHAT_TEMPERATURE: float = 0.85      # prose wants more variety than the low-temp order stages
 const CHAT_MAX_TOKENS: int = 200          # one or two sentences — bounds the extra latency
 
 # Master switch for the DEDICATED chat-authoring call. true (default): whenever qwen sets speak=true, the
-# chat TEXT is written by a separate grammar-FREE call at CHAT_TEMPERATURE (0.85) — on CHAT_ENDPOINT (:8003,
-# big model) if configured, ELSE on the primary ENDPOINT (:8001, the small model itself). A dedicated call
+# chat TEXT is written by a separate grammar-FREE call at CHAT_TEMPERATURE (0.85) — on CHAT_ENDPOINT (:8002
+# prose model) if configured, ELSE on the primary ENDPOINT (:8001, the small model itself). A dedicated call
 # beats qwen's inline Stage-1 text even on the small model: the higher temp + no GBNF straitjacket lift the
 # prose markedly, at ~1.8s (measured). false: no separate call — use qwen's inline Stage-1 message.text (the
 # original small-model fallback), zero extra latency. Set false for a fast/repro sim that doesn't want chat prose.
 const CHAT_AUTHORING: bool = true
 
-# true only when the BIG prose model (:8003) is configured. Selects the authoring endpoint/model inside
-# _author_chat_text; the dedicated call itself is governed by CHAT_AUTHORING above.
+# true only when a SEPARATE prose endpoint (:8002) is configured AND reachable (autodetect clears it if the
+# localhost server is down). Selects the authoring endpoint/model inside _author_chat_text; the dedicated
+# call itself is governed by CHAT_AUTHORING above.
 static func chat_authoring_enabled() -> bool:
 	return not CHAT_ENDPOINT.strip_edges().is_empty()
 
@@ -75,12 +75,10 @@ static func chat_authoring_enabled() -> bool:
 ## Apply LLM endpoint overrides from command-line args — shared by SP (main), MP (server_main) and the sim
 ## runner so all three configure the model the SAME way, via PARAMETERS not only env vars. Precedence:
 ## CLI flag > env var > built-in default. Recognizes (both "--flag=value" and "--flag value" forms):
-##   --llm-endpoint          primary inference endpoint (both order stages)     e.g. http://HOST:8001/v1/chat/completions
-##   --llm-grammar-endpoint  GBNF grammar endpoint (defaults to follow --llm-endpoint)
-##   --llm-chat-endpoint     prose model that authors chat text (:8003); empty leaves the qwen self-author fallback
+##   --llm-endpoint       primary inference endpoint, both GBNF-constrained order stages  e.g. http://HOST:8001/v1/chat/completions
+##   --llm-chat-endpoint  prose model that authors chat text (default :8002); set EMPTY for qwen self-author
 ## Call ONCE at startup before any LlmAiController runs. `args` = OS.get_cmdline_args() + get_cmdline_user_args().
 static func apply_cli_overrides(args: PackedStringArray) -> void:
-	var grammar_cli := false
 	var i := 0
 	while i < args.size():
 		var a := args[i]
@@ -88,20 +86,61 @@ static func apply_cli_overrides(args: PackedStringArray) -> void:
 		var val := a.substr(a.find("=") + 1) if inline else (str(args[i + 1]) if i + 1 < args.size() else "")
 		var have_val := inline or i + 1 < args.size()
 		var consumed_next := false
-		# order matters: check the longer-prefixed flags are distinct ("--llm-grammar-"/"--llm-chat-" do not
-		# begin with "--llm-endpoint"), so a plain begins_with is unambiguous.
-		if a.begins_with("--llm-endpoint") and have_val:
-			ENDPOINT = val; consumed_next = not inline
-		elif a.begins_with("--llm-grammar-endpoint") and have_val:
-			GRAMMAR_ENDPOINT = val; grammar_cli = true; consumed_next = not inline
-		elif a.begins_with("--llm-chat-endpoint") and have_val:
+		# "--llm-chat-endpoint" does not begin with "--llm-endpoint", so a plain begins_with is unambiguous.
+		if a.begins_with("--llm-chat-endpoint") and have_val:
 			CHAT_ENDPOINT = val; consumed_next = not inline
+		elif a.begins_with("--llm-endpoint") and have_val:
+			ENDPOINT = val; consumed_next = not inline
 		if consumed_next:
 			i += 1
 		i += 1
-	# Grammar endpoint follows the (possibly overridden) primary unless explicitly set via CLI or env.
-	if not grammar_cli and OS.get_environment("WRS_LLM_GRAMMAR_ENDPOINT") == "":
-		GRAMMAR_ENDPOINT = ENDPOINT
+
+
+## Auto-detect the LOCALHOST LLM endpoints at startup (the standard 2-slot local layout). Probe the
+## decision endpoint (:8001) and the chat endpoint (:8002): a dead chat endpoint is CLEARED so qwen
+## self-authors on the primary; a dead primary only flips PRIMARY_ALIVE (LlmAiController already degrades
+## to the heuristic per turn). Explicitly-configured REMOTE endpoints are trusted and never probed — this
+## touches only 127.0.0.1/localhost. Call once at startup with a Node that can host a temporary HTTPRequest.
+static func autodetect_endpoints(host: Node) -> void:
+	if _is_localhost(ENDPOINT):
+		PRIMARY_ALIVE = await _endpoint_alive(host, ENDPOINT)
+		if not PRIMARY_ALIVE:
+			push_warning("WRS LLM: primary %s not reachable — LLM players use the heuristic AI." % _origin_of(ENDPOINT))
+	if not CHAT_ENDPOINT.strip_edges().is_empty() and _is_localhost(CHAT_ENDPOINT):
+		if not await _endpoint_alive(host, CHAT_ENDPOINT):
+			push_warning("WRS LLM: chat %s not reachable — qwen self-authors chat text." % _origin_of(CHAT_ENDPOINT))
+			CHAT_ENDPOINT = ""
+
+
+## scheme://host:port of a full endpoint URL ("" if unparseable).
+static func _origin_of(url: String) -> String:
+	var scheme_end := url.find("://")
+	if scheme_end < 0:
+		return ""
+	var path_start := url.find("/", scheme_end + 3)
+	return url if path_start < 0 else url.substr(0, path_start)
+
+
+static func _is_localhost(url: String) -> bool:
+	var o := _origin_of(url).to_lower()
+	return o.find("127.0.0.1") >= 0 or o.find("localhost") >= 0 or o.find("[::1]") >= 0
+
+
+## GET <origin>/health with a short timeout; true iff the server answered. Frees the probe node either way.
+static func _endpoint_alive(host: Node, url: String) -> bool:
+	var origin := _origin_of(url)
+	if origin == "":
+		return false
+	var req := HTTPRequest.new()
+	req.timeout = 2.0
+	host.add_child(req)
+	var err: int = req.request(origin + "/health")
+	if err != OK:
+		req.queue_free()
+		return false
+	var res: Array = await req.request_completed
+	req.queue_free()
+	return int(res[0]) == HTTPRequest.RESULT_SUCCESS
 
 # Number of KV slots the llama-server was launched with (`--parallel N`). When > 1, each LLM player is
 # pinned to FIXED slot(s) (`id_slot`, mapped by player_id so it survives other players' elimination) and

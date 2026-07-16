@@ -153,6 +153,10 @@ Optionen. Stage 1 verengt vorab den Optionsraum → Stage-2-Liste bleibt fokussi
 Stage-2-Output → `_extract_json` → `_map_orders`/`_validate_order()` → bei Timeout/Parse-Fehler/Ungültig:
 **heuristische `AiController` übernimmt diesen Zug**. Nie illegale Orders anwenden.
 
+> **Überholt durch §30 (2026-07-16):** kein separater Grammatik-Endpoint mehr — die eine reasoning-freie
+> Primär-Instanz (:8001) bedient beide GBNF-Stages. Der folgende Abschnitt dokumentiert den historischen
+> Zwei-Instanzen-Weg.
+
 **GBNF + Reasoning-Konflikt (Befund 2026-06-28):** Das Reasoning-Modell erzwingt per Chat-Template einen
 `<think>`-Block → eine JSON-only-GBNF auf *derselben* Instanz scheitert **systematisch** (8/8). Daher wird
 die Grammatik **nie** auf der Reasoning-Instanz versucht. Stattdessen **routet der Orders-Schritt nach
@@ -967,6 +971,9 @@ geteilt wird, der ≥½ der kürzeren Zeile ausmacht — beschränkt auf same-pa
 (T27/T28 → dropped); Re-Validierung 0 Fehler, unrepetitiv. read_sim.py spiegelt die Logik.
 
 ### 28.5 LLM-Endpunkte per PARAMETER (SP + MP + Sim, nicht nur env) (2026-07-12)
+> **Teilweise überholt durch §30 (2026-07-16):** `--llm-grammar-endpoint` entfernt (kein separater
+> Grammatik-Endpoint mehr); Chat-Default ist jetzt localhost :8002 mit Autoerkennung.
+
 `LlmConfig.apply_cli_overrides(args)` — EIN gemeinsamer Parser für `--llm-endpoint`, `--llm-grammar-endpoint`
 (folgt der Primär-Instanz, wenn ungesetzt) und `--llm-chat-endpoint` (:8003 llama-Autor; leer = qwen-Selbst-
 Author). Beide Formen (`--flag=wert` und `--flag wert`). Präzedenz CLI > env > Default. Aufgerufen aus
@@ -1016,3 +1023,23 @@ Weltzustand sie wertvoll macht (überbrückbare Lücke zu unerreichbarem Ziel / 
 upgrade-worth-Tag; (b) Schild-Erreichbarkeit — entweder einen „baue erst 2 Batterien HIER"-Hinweis auf
 schild-relevanten Frontsystemen, oder die Schild-Voraussetzung für die KI senken. Die „zahlt es sich aus?"-
 Balancefrage ist derzeit **moot**, weil die Werkzeuge nicht genutzt werden.
+
+## 30. Endpoint-Vereinfachung + Autoerkennung (FUT-45-Ära, 2026-07-16)
+
+Aufräumen der LLM-Endpoint-Konfiguration auf das faktisch genutzte 2-Slot-Layout.
+
+- **Kein separater Grammatik-Endpoint mehr.** Beide Order-Stages sind ohnehin immer GBNF-constrained und
+  laufen auf der EINEN reasoning-freien Primär-Instanz (:8001). `GRAMMAR_ENDPOINT` und der Flag
+  `--llm-grammar-endpoint` sind **entfernt**; `_grammar_ep()` liefert schlicht `ENDPOINT`. Das früher
+  dokumentierte „qwen-mit-Reasoning + separate no_think-Instanz"-Deployment (§10.5) entfällt — Reasoning-off
+  ist ohnehin die Empfehlung (§14, kein Spielstärke-Vorteil).
+- **Chat-Endpoint-Default = localhost :8002** (statt leer). Standard-Layout lokal: :8001 Entscheidungen +
+  :8002 Prosa-Chat. `CHAT_ENDPOINT` leer setzen erzwingt weiter den qwen-Selbst-Autor auf :8001.
+- **Autoerkennung (`LlmConfig.autodetect_endpoints`).** Beim Start werden NUR localhost-Endpoints geprobed
+  (`GET <origin>/health`, 2s-Timeout): ein toter Chat-Endpoint wird geleert → qwen self-authort; ein toter
+  Primär-Endpoint setzt nur `PRIMARY_ALIVE=false` (Warnung) — `LlmAiController` fällt ohnehin pro Zug auf die
+  BALANCED-Heuristik zurück (toter Port = schnelles connection-refused, kein 900s-Timeout). Explizit
+  gesetzte REMOTE-Endpoints werden vertraut und nie geprobed. SP: fire-and-forget im echten Fenster (nicht in
+  der vom Sim instanziierten Kind-`main`). MP-Server: `await` in `_ready` (bei Remote-LLM ein No-op).
+- **Ein Parser, zwei Flags.** `apply_cli_overrides` kennt jetzt nur noch `--llm-endpoint` und
+  `--llm-chat-endpoint` (beide `=value`/`value`-Formen). Ein rein lokaler Lauf braucht **keine** Flags mehr.
