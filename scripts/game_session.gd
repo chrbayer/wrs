@@ -1369,10 +1369,10 @@ func _resolve_turn() -> void:
 	_resolving = true
 
 	# FUT-46 S3: SIMULTANEOUS resolution — every AI decides on the START-OF-ROUND state (nothing applied yet,
-	# so no AI sees this round's standing transfers or human orders). Order: GATHER all AI -> standing ->
-	# apply human -> APPLY all AI -> process. Gathering FIRST (before standing) makes the AI's view identical
-	# to what humans saw when they submitted, and matches SP (its AI prefetch runs before the turn's standing
-	# orders) and the sim (AI slots set no standing orders, so gather-before/after is the same there).
+	# so no AI sees this round's human orders or standing transfers). Order: GATHER all AI -> apply human
+	# MANUAL orders -> standing orders -> APPLY all AI -> process. Gathering FIRST makes the AI's view match
+	# what humans saw when they submitted. Standing orders run AFTER the manual orders (uniform with SP) so a
+	# player can always manually redirect ships this turn before their standing orders sweep up the rest.
 	# 1. Gather every AI / disconnected-human decision on the start-of-round state (nothing applied yet).
 	# _players only holds connected/disconnected humans — AI slots have no entry, so iterate _game.players.
 	var _gathered: Dictionary = {}  # pid -> decisions
@@ -1384,16 +1384,16 @@ func _resolve_turn() -> void:
 		if _game.players[pid].is_ai or is_disconnected:
 			_gathered[pid] = await _gather_ai_orders(pid, is_disconnected)  # await: LLM resolves async
 
-	# 2. Standing orders — automatic start-of-round transfers (humans only; AI slots set none). They run
-	# before the human's explicit orders, mirroring SP (standing runs at the human's turn start).
-	for entry in _players:
-		_game._execute_standing_orders(entry["player_id"])
-
-	# 3. Apply human player orders.
+	# 2. Apply human MANUAL orders (before standing, so manual redirection always wins).
 	for entry in _players:
 		if not entry["is_ai"]:
 			var pid = entry["player_id"]
 			_apply_human_orders(pid, _pending_orders.get(pid, {}).get("orders", []))
+
+	# 3. Standing orders — automatic transfers of whatever the manual orders left above the garrison
+	# threshold (humans only; AI slots set none).
+	for entry in _players:
+		_game._execute_standing_orders(entry["player_id"])
 
 	# 4. Apply the gathered AI decisions (order is mechanically neutral — combat/movement run in process).
 	for _apid in _gathered:

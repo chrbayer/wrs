@@ -77,12 +77,12 @@ Baseline aktualisieren; LLM-Verhalten stichprobenartig gegenprüfen.
   `simulation_runner` Phase-1-Gather/Phase-2-Apply. **Balance (640 Spiele, gepaarte Seeds, seq→sim):**
   Balanced 26,4→26,1, Rush 29,2→30,2, Economy 24,5→24,2, Fortress 19,1→**17,7**; Timeout 0,8→1,9 %,
   Ø-Runden ~148. Minimale Verschiebung (max 1,4 pp), simultan leicht pro Aggression — **kein Nachtuning**.
-- **S3 — MP** ✅ **Done** — `_resolve_turn` neu geordnet: **GATHER alle KI (auf echten Runden-Anfang, vor
-  allem) → Standing → Human-Orders → APPLY alle KI → Process**. `_apply_ai_orders`/`_apply_llm_orders` ersetzt
+- **S3 — MP** ✅ **Done** — `_resolve_turn` neu geordnet: **GATHER alle KI (auf echten Runden-Anfang) →
+  Human-MANUELL → Daueraufträge → APPLY alle KI → Process**. `_apply_ai_orders`/`_apply_llm_orders` ersetzt
   durch `_gather_ai_orders` (compute, LLM-async + Heuristik-Fallback) + `_apply_gathered_ai_orders` (apply +
-  Diplomatie + Chat). **Zwei Reihenfolge-Änderungen ggü. alt (Human→Standing→KI-reaktiv):** (1) KI vom Ende
-  (reaktiv) an den Anfang (Gather auf Runden-Anfang); (2) Standing jetzt VOR Human-Explicit (war danach) —
-  das macht MP **konsistent mit SP** (dort läuft Standing am Zug-Anfang, bevor der Mensch explizit sendet).
+  Diplomatie + Chat). Ggü. alt (Human→Standing→KI-reaktiv): KI vom Ende an den Anfang (Gather auf
+  Runden-Anfang). **Daueraufträge laufen immer NACH den manuellen Zügen** (manuelles Umleiten gewinnt),
+  einheitlich mit SP (dort per FUT-46 an das Zug-**Ende** verschoben, `_on_end_turn_pressed`; war Zug-Anfang).
   **MP-Smoke-Test (Server+Clients) noch offen** — hier nicht ausführbar.
 - **S4 — SP** ✅ **Done** — `_prefetch_llm_round` berechnet jetzt AUCH die Heuristik bei Rundenbeginn (via
   `compute_ai_decisions`, synchron) und legt sie im `_llm_prefetch`-Dict ab; `_execute_ai_turn` konsumiert die

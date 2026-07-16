@@ -2292,7 +2292,8 @@ func _on_continue_pressed() -> void:
 	# linger, since it stays up over the whole AI/resolution phase, not just this call).
 	_unseal_messages_for(current_player)
 	_update_fog_of_war()
-	_execute_standing_orders(current_player)
+	# FUT-46: standing orders run at the END of the human's turn (in _on_end_turn_pressed), AFTER their
+	# manual orders — so manual redirection always wins (uniform with MP _resolve_turn).
 	_update_ui()
 	transition_screen.visible = false  # reveal the now-correct map
 	queue_redraw()  # Redraw visibility range circles
@@ -4884,6 +4885,9 @@ func _on_end_turn_pressed() -> void:
 			end_turn_button.text = _t("waiting")
 		return
 
+	# FUT-46: run THIS human's standing orders now — at the END of their turn, AFTER their manual orders —
+	# so a manual redirect this turn always wins over the standing transfer (uniform with MP _resolve_turn).
+	_execute_standing_orders(current_player)
 	_advance_to_next_player()
 
 
