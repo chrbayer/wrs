@@ -1388,7 +1388,7 @@ func _resolve_turn() -> void:
 	for entry in _players:
 		if not entry["is_ai"]:
 			var pid = entry["player_id"]
-			_apply_human_orders(pid, _pending_orders.get(pid, {}).get("orders", []))
+			GameSession.apply_human_orders(_game, pid, _pending_orders.get(pid, {}).get("orders", []))
 
 	# 3. Standing orders — automatic transfers of whatever the manual orders left above the garrison
 	# threshold (humans only; AI slots set none).
@@ -1504,48 +1504,48 @@ func _delete_mp_save() -> void:
 
 # ── Order application ──────────────────────────────────────────────────────────
 
-func _apply_human_orders(player_id: int, orders: Array) -> void:
+static func apply_human_orders(game: Node, player_id: int, orders: Array) -> void:
 	for order in orders:
 		var type = order.get("type", "")
 		if type == "set_production":
-			var sys = _find_system(order.get("system_id", -1))
+			var sys = game._find_system_node(order.get("system_id", -1))
 			if sys and sys.owner_id == player_id:
 				var mode_int: int = order.get("mode", 0)
 				sys.set_production_mode(mode_int as StarSystem.ProductionMode)
-				_game._game_logger.log_production_change(_game.current_turn, player_id, false,
+				game._game_logger.log_production_change(game.current_turn, player_id, false,
 					sys.system_id, mode_int)
 		elif type == "send_fleet":
-			_apply_send_fleet(player_id, order)
+			_apply_send_fleet(game, player_id, order)
 		elif type == "patrol":
-			_apply_patrol(player_id, order)
+			_apply_patrol(game, player_id, order)
 		elif type == "intercept":
-			_apply_intercept(player_id, order)
+			_apply_intercept(game, player_id, order)
 		elif type == "park_carrier":
-			_apply_park_carrier(player_id, order)
+			_apply_park_carrier(game, player_id, order)
 		elif type == "reload_carrier":
-			_apply_reload_carrier(player_id, order)
+			_apply_reload_carrier(game, player_id, order)
 		elif type == "carrier_dispatch":
-			_apply_carrier_dispatch(player_id, order)
+			_apply_carrier_dispatch(game, player_id, order)
 		elif type == "carrier_repark":
-			_apply_carrier_repark(player_id, order)
+			_apply_carrier_repark(game, player_id, order)
 		elif type == "activate_shield":
 			# Endpoints may be systems or stations (entity IDs). The shared shield functions check
 			# ownership against current_player, which the server otherwise never sets — so set it to the
 			# acting player for the duration and restore afterwards (this also fixes system↔system
 			# shields for non-zero players, which were previously gated by current_player == 0).
-			var _saved_cp = _game.current_player
-			_game.current_player = player_id
-			_game._activate_shield_by_entities(order.get("system_a", -1), order.get("system_b", -1), false)
-			_game.current_player = _saved_cp
+			var _saved_cp = game.current_player
+			game.current_player = player_id
+			game._activate_shield_by_entities(order.get("system_a", -1), order.get("system_b", -1), false)
+			game.current_player = _saved_cp
 		elif type == "build_station":
 			var pos = Vector2(float(order.get("x", 0.0)), float(order.get("y", 0.0)))
-			if _game._count_player_stations(player_id) < ShipTypes.MAX_STATIONS_PER_PLAYER:
-				if _game._is_valid_station_placement(pos):
-					_game._place_station_for_player(pos, player_id)
+			if game._count_player_stations(player_id) < ShipTypes.MAX_STATIONS_PER_PLAYER:
+				if game._is_valid_station_placement(pos):
+					game._place_station_for_player(pos, player_id)
 		elif type == "build_station_battery":
-			var idx = _game._find_station_by_id(order.get("station_id", -1))
+			var idx = game._find_station_by_id(order.get("station_id", -1))
 			if idx >= 0:
-				var st = _game.stations[idx]
+				var st = game.stations[idx]
 				if st["owner_id"] == player_id and st["operative"]:
 					if st["battery_count"] < ShipTypes.STATION_MAX_BATTERIES and not st["building_battery"]:
 						st["building_battery"] = true
@@ -1554,9 +1554,9 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 		elif type == "build_station_carrier":
 			# FUT-38 CR-09: start carrier construction at the station (mirrors StationController
 			# .on_station_carrier_pressed). Carrier and battery share the build slot.
-			var idx = _game._find_station_by_id(order.get("station_id", -1))
+			var idx = game._find_station_by_id(order.get("station_id", -1))
 			if idx >= 0:
-				var st = _game.stations[idx]
+				var st = game.stations[idx]
 				if st["owner_id"] == player_id and st["operative"]:
 					st["building_battery"] = false
 					st["building_carrier"] = true
@@ -1567,7 +1567,7 @@ func _apply_human_orders(player_id: int, orders: Array) -> void:
 					st["bomber_count"] = 0
 
 
-func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
+static func _apply_send_fleet(game: Node, player_id: int, order: Dictionary) -> void:
 	# Source may be a system OR a station (stations use STATION_ID_OFFSET entity IDs). The shared
 	# main.gd arrival loop routes station-targeted fleets and resolves station positions, so once the
 	# fleet is created with the right entity IDs and the source garrison is debited, the rest is shared.
@@ -1584,11 +1584,11 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 	var avail_f := 0
 	var avail_b := 0
 	var avail_c := 0
-	if _game._is_station_id(source_id):
-		var idx: int = _game._find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
+	if game._is_station_id(source_id):
+		var idx: int = game._find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
 		if idx < 0:
 			return
-		src_station = _game.stations[idx]
+		src_station = game.stations[idx]
 		if not src_station.get("operative", false):
 			return
 		src_owner = src_station["owner_id"]
@@ -1596,7 +1596,7 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 		avail_b = src_station["bomber_count"]
 		avail_c = src_station.get("carrier_count", 0)
 	else:
-		src_sys = _find_system(source_id)
+		src_sys = game._find_system_node(source_id)
 		if src_sys == null:
 			return
 		src_owner = src_sys.owner_id
@@ -1614,18 +1614,18 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 			return
 
 	var target_id: int = order.get("target", -1)
-	var target_pos: Vector2 = _game._get_entity_world_pos(target_id)
+	var target_pos: Vector2 = game._get_entity_world_pos(target_id)
 	if target_pos == Vector2.ZERO:
 		return
-	var source_pos: Vector2 = _game._get_entity_world_pos(source_id)
+	var source_pos: Vector2 = game._get_entity_world_pos(source_id)
 	var distance = source_pos.distance_to(target_pos)
 	var fleet = Fleet.new(player_id, fighters, source_id, target_id,
-						  _game.current_turn, distance, bombers, carriers, escort)
+						  game.current_turn, distance, bombers, carriers, escort)
 	# FUT-42: raid mode — only for enemy/neutral targets (not own/allied). The shared main.gd
 	# combat loop handles the raids-first pass + return fleets.
 	if order.get("raid", false):
-		var _rt_owner: int = _game._get_entity_owner(target_id)
-		if _rt_owner != player_id and not _game._are_allied(player_id, _rt_owner):
+		var _rt_owner: int = game._get_entity_owner(target_id)
+		if _rt_owner != player_id and not game._are_allied(player_id, _rt_owner):
 			fleet.is_raid = true
 	# Debit the source garrison.
 	if src_sys != null:
@@ -1636,15 +1636,15 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 		src_station["fighter_count"] = max(0, avail_f - fighters)
 		src_station["bomber_count"] = max(0, avail_b - bombers)
 		src_station["carrier_count"] = max(0, avail_c - carriers)
-	_game.fleets_in_transit.append(fleet)
+	game.fleets_in_transit.append(fleet)
 	# FUT-32: log human fleet dispatch
-	var _mp_tgt_owner: int = _game._get_entity_owner(target_id)
+	var _mp_tgt_owner: int = game._get_entity_owner(target_id)
 	var _mp_tgt_fighters := 0
-	for _mp_sys in _game.systems:
+	for _mp_sys in game.systems:
 		if _mp_sys.system_id == target_id:
 			_mp_tgt_fighters = _mp_sys.fighter_count
 			break
-	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
+	game._game_logger.log_fleet_sent(game.current_turn, player_id, false,
 		source_id, target_id, fighters, bombers, _mp_tgt_owner, _mp_tgt_fighters,
 		"", Fleet.calculate_travel_time(distance, fighters, bombers))
 
@@ -1652,8 +1652,8 @@ func _apply_send_fleet(player_id: int, order: Dictionary) -> void:
 ## MP patrol order (EF-19): launch a looping patrol from an owned system to a free-space waypoint.
 ## Mirrors PatrolController.on_patrol_confirm_pressed / the AI patrol apply. Counts are clamped to the
 ## system's garrison at apply time (queue validation is light).
-func _apply_patrol(player_id: int, order: Dictionary) -> void:
-	var source = _find_system(order.get("source", -1))
+static func _apply_patrol(game: Node, player_id: int, order: Dictionary) -> void:
+	var source = game._find_system_node(order.get("source", -1))
 	if source == null or source.owner_id != player_id:
 		return
 	var pf: int = min(int(order.get("fighters", 0)), source.fighter_count)
@@ -1662,23 +1662,23 @@ func _apply_patrol(player_id: int, order: Dictionary) -> void:
 		return
 	var wp := Vector2(float(order.get("waypoint_x", 0.0)), float(order.get("waypoint_y", 0.0)))
 	var dist: float = source.position.distance_to(wp)
-	var fleet := Fleet.new(player_id, pf, source.system_id, -1, _game.current_turn, dist, pb)
+	var fleet := Fleet.new(player_id, pf, source.system_id, -1, game.current_turn, dist, pb)
 	fleet.is_patrol = true
 	fleet.waypoint = wp
 	fleet.outbound = true
 	fleet.cyclic = bool(order.get("cyclic", true))
 	source.remove_fighters(pf)
 	source.remove_bombers(pb)
-	_game.fleets_in_transit.append(fleet)
-	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
+	game.fleets_in_transit.append(fleet)
+	game._game_logger.log_fleet_sent(game.current_turn, player_id, false,
 		source.system_id, -1, pf, pb, -1, 0, "patrol",
 		Fleet.calculate_travel_time(dist, pf, pb))
 
 
 ## MP intercept order (EF-20 / EF-20a): one-shot intercept from an owned system to a free-space point,
 ## travelling at the boosted intercept speed. Mirrors PatrolController.on_intercept_confirm_pressed.
-func _apply_intercept(player_id: int, order: Dictionary) -> void:
-	var source = _find_system(order.get("source", -1))
+static func _apply_intercept(game: Node, player_id: int, order: Dictionary) -> void:
+	var source = game._find_system_node(order.get("source", -1))
 	if source == null or source.owner_id != player_id:
 		return
 	var fi: int = min(int(order.get("fighters", 0)), source.fighter_count)
@@ -1687,21 +1687,21 @@ func _apply_intercept(player_id: int, order: Dictionary) -> void:
 		return
 	var ipt := Vector2(float(order.get("point_x", 0.0)), float(order.get("point_y", 0.0)))
 	var dist: float = source.position.distance_to(ipt)
-	var fleet := Fleet.new(player_id, fi, source.system_id, -1, _game.current_turn, dist, bi)
+	var fleet := Fleet.new(player_id, fi, source.system_id, -1, game.current_turn, dist, bi)
 	fleet.is_intercept = true
 	fleet.intercept_point = ipt
-	fleet.arrival_turn = _game.current_turn + Fleet.calculate_intercept_travel_time(dist, fi, bi)
+	fleet.arrival_turn = game.current_turn + Fleet.calculate_intercept_travel_time(dist, fi, bi)
 	source.remove_fighters(fi)
 	source.remove_bombers(bi)
-	_game.fleets_in_transit.append(fleet)
-	_game._game_logger.log_fleet_sent(_game.current_turn, player_id, false,
+	game.fleets_in_transit.append(fleet)
+	game._game_logger.log_fleet_sent(game.current_turn, player_id, false,
 		source.system_id, -1, fi, bi, -1, 0, "intercept",
 		Fleet.calculate_intercept_travel_time(dist, fi, bi))
 
 
 ## FUT-38 MP: park a carrier from a system/station at a free-space hold point (mirrors the SP park
 ## branch of _on_send_confirmed). Cargo = fighters + bombers (no escort), must fit carrier capacity.
-func _apply_park_carrier(player_id: int, order: Dictionary) -> void:
+static func _apply_park_carrier(game: Node, player_id: int, order: Dictionary) -> void:
 	var source_id: int = order.get("source", -1)
 	var fighters: int = maxi(0, int(order.get("fighters", 0)))
 	var bombers: int = maxi(0, int(order.get("bombers", 0)))
@@ -1714,11 +1714,11 @@ func _apply_park_carrier(player_id: int, order: Dictionary) -> void:
 	var avail_f := 0
 	var avail_b := 0
 	var avail_c := 0
-	if _game._is_station_id(source_id):
-		var idx: int = _game._find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
+	if game._is_station_id(source_id):
+		var idx: int = game._find_station_by_id(source_id - ShipTypes.STATION_ID_OFFSET)
 		if idx < 0:
 			return
-		src_station = _game.stations[idx]
+		src_station = game.stations[idx]
 		if not src_station.get("operative", false):
 			return
 		src_owner = src_station["owner_id"]
@@ -1726,7 +1726,7 @@ func _apply_park_carrier(player_id: int, order: Dictionary) -> void:
 		avail_b = src_station["bomber_count"]
 		avail_c = src_station.get("carrier_count", 0)
 	else:
-		src_sys = _find_system(source_id)
+		src_sys = game._find_system_node(source_id)
 		if src_sys == null:
 			return
 		src_owner = src_sys.owner_id
@@ -1740,8 +1740,8 @@ func _apply_park_carrier(player_id: int, order: Dictionary) -> void:
 	if bombers + fighters > carriers * ShipTypes.CARRIER_CAPACITY:
 		return
 	var point := Vector2(float(order.get("wx", 0.0)), float(order.get("wy", 0.0)))
-	var dist: float = _game._get_entity_world_pos(source_id).distance_to(point)
-	var fleet = Fleet.new(player_id, fighters, source_id, -1, _game.current_turn, dist, bombers, carriers, 0)
+	var dist: float = game._get_entity_world_pos(source_id).distance_to(point)
+	var fleet = Fleet.new(player_id, fighters, source_id, -1, game.current_turn, dist, bombers, carriers, 0)
 	fleet.is_parked = true
 	fleet.waypoint = point
 	if src_sys != null:
@@ -1752,12 +1752,12 @@ func _apply_park_carrier(player_id: int, order: Dictionary) -> void:
 		src_station["fighter_count"] = max(0, avail_f - fighters)
 		src_station["bomber_count"] = max(0, avail_b - bombers)
 		src_station["carrier_count"] = max(0, avail_c - carriers)
-	_game.fleets_in_transit.append(fleet)
+	game.fleets_in_transit.append(fleet)
 
 
 ## FUT-38 MP: reload fighters from a system into a held carrier (loads as cargo on arrival).
-func _apply_reload_carrier(player_id: int, order: Dictionary) -> void:
-	var src = _find_system(order.get("source", -1))
+static func _apply_reload_carrier(game: Node, player_id: int, order: Dictionary) -> void:
+	var src = game._find_system_node(order.get("source", -1))
 	if src == null or src.owner_id != player_id:
 		return
 	var fighters: int = mini(maxi(0, int(order.get("fighters", 0))), src.fighter_count)
@@ -1765,37 +1765,37 @@ func _apply_reload_carrier(player_id: int, order: Dictionary) -> void:
 		return
 	var point := Vector2(float(order.get("wx", 0.0)), float(order.get("wy", 0.0)))
 	var dist: float = src.position.distance_to(point)
-	var fleet = Fleet.new(player_id, fighters, src.system_id, -1, _game.current_turn, dist, 0)
+	var fleet = Fleet.new(player_id, fighters, src.system_id, -1, game.current_turn, dist, 0)
 	fleet.is_reload = true
 	fleet.waypoint = point
 	src.remove_fighters(fighters)
-	_game.fleets_in_transit.append(fleet)
+	game.fleets_in_transit.append(fleet)
 
 
 ## FUT-38 MP: re-task a held carrier (found by its hold-point waypoint). mode 0 = send whole carrier
 ## to the target system; mode 1 = launch its cargo fighters as a strike (carrier stays).
-func _apply_carrier_dispatch(player_id: int, order: Dictionary) -> void:
+static func _apply_carrier_dispatch(game: Node, player_id: int, order: Dictionary) -> void:
 	var point := Vector2(float(order.get("wx", 0.0)), float(order.get("wy", 0.0)))
-	var carrier = _game._find_held_carrier_at(player_id, point)
+	var carrier = game._find_held_carrier_at(player_id, point)
 	if carrier == null:
 		return
-	var target = _find_system(order.get("target", -1))
+	var target = game._find_system_node(order.get("target", -1))
 	if target == null:
 		return
 	if int(order.get("mode", 0)) == 1:
-		_game._launch_fighters_to_system(carrier, target)
+		game._launch_fighters_to_system(carrier, target)
 	else:
-		_game._dispatch_carrier_to_system(carrier, target)
+		game._dispatch_carrier_to_system(carrier, target)
 
 
 ## FUT-38 MP: move a held carrier to a new hold point.
-func _apply_carrier_repark(player_id: int, order: Dictionary) -> void:
+static func _apply_carrier_repark(game: Node, player_id: int, order: Dictionary) -> void:
 	var point := Vector2(float(order.get("wx", 0.0)), float(order.get("wy", 0.0)))
-	var carrier = _game._find_held_carrier_at(player_id, point)
+	var carrier = game._find_held_carrier_at(player_id, point)
 	if carrier == null:
 		return
 	var new_point := Vector2(float(order.get("nwx", 0.0)), float(order.get("nwy", 0.0)))
-	_game._repark_carrier(carrier, new_point)
+	game._repark_carrier(carrier, new_point)
 
 
 ## FUT-46 S3 — GATHER (compute, no apply) one AI / disconnected-human slot's decision on the CURRENT
