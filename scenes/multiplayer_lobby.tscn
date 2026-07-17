@@ -294,6 +294,132 @@ toggle_mode = true
 text = "Off"
 tooltip_text = "Allied Victory disabled: only a single player can win"
 
+[node name="DiplomacyRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="DiplomacyLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiplomacyRow"]
+theme_override_font_sizes/font_size = 20
+text = "Diplomacy:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="DiplomacyOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiplomacyRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="DiplomacyOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiplomacyRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="StationsRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="StationsLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/StationsRow"]
+theme_override_font_sizes/font_size = 20
+text = "Stations:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="StationsOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/StationsRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="StationsOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/StationsRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="ShieldsRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="ShieldsLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ShieldsRow"]
+theme_override_font_sizes/font_size = 20
+text = "Shields:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="ShieldsOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ShieldsRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="ShieldsOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ShieldsRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="RaidRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="RaidLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidRow"]
+theme_override_font_sizes/font_size = 20
+text = "Raid mode:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="RaidOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="RaidOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="PatrolsRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="PatrolsLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PatrolsRow"]
+theme_override_font_sizes/font_size = 20
+text = "Patrols:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="PatrolsOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PatrolsRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="PatrolsOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PatrolsRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="InterceptRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="InterceptLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/InterceptRow"]
+theme_override_font_sizes/font_size = 20
+text = "Intercept:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="InterceptOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/InterceptRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="InterceptOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/InterceptRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
+[node name="CarriersRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="CarriersLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow"]
+theme_override_font_sizes/font_size = 20
+text = "Carriers:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="CarriersOnBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "On"
+
+[node name="CarriersOffBtn" type="Button" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow"]
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Off"
+
 [node name="SlowModeRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
 

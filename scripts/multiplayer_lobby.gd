@@ -101,6 +101,20 @@ var _lobby_chat_lines: Array[String] = []
 @onready var mp_contested_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ContestedRow/ContestedOffBtn
 @onready var mp_allied_victory_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/AlliedVictoryRow/AlliedVictoryOnBtn
 @onready var mp_allied_victory_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/AlliedVictoryRow/AlliedVictoryOffBtn
+@onready var mp_diplomacy_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiplomacyRow/DiplomacyOnBtn
+@onready var mp_diplomacy_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiplomacyRow/DiplomacyOffBtn
+@onready var mp_stations_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/StationsRow/StationsOnBtn
+@onready var mp_stations_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/StationsRow/StationsOffBtn
+@onready var mp_shields_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ShieldsRow/ShieldsOnBtn
+@onready var mp_shields_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ShieldsRow/ShieldsOffBtn
+@onready var mp_raid_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidRow/RaidOnBtn
+@onready var mp_raid_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidRow/RaidOffBtn
+@onready var mp_patrols_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PatrolsRow/PatrolsOnBtn
+@onready var mp_patrols_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PatrolsRow/PatrolsOffBtn
+@onready var mp_intercept_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/InterceptRow/InterceptOnBtn
+@onready var mp_intercept_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/InterceptRow/InterceptOffBtn
+@onready var mp_carriers_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow/CarriersOnBtn
+@onready var mp_carriers_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow/CarriersOffBtn
 @onready var mp_victory_conq_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryConqBtn
 @onready var mp_victory_d75_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD75Btn
 @onready var mp_victory_d60_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD60Btn
@@ -201,6 +215,20 @@ func _ready() -> void:
 	mp_contested_off_btn.pressed.connect(func(): _mp_select_contested(false))
 	mp_allied_victory_on_btn.pressed.connect(func():  _mp_select_allied_victory(true))
 	mp_allied_victory_off_btn.pressed.connect(func(): _mp_select_allied_victory(false))
+	mp_diplomacy_on_btn.pressed.connect(func():  _mp_select_diplomacy(true))
+	mp_diplomacy_off_btn.pressed.connect(func(): _mp_select_diplomacy(false))
+	mp_stations_on_btn.pressed.connect(func():  _mp_select_stations(true))
+	mp_stations_off_btn.pressed.connect(func(): _mp_select_stations(false))
+	mp_shields_on_btn.pressed.connect(func():  _mp_select_shields(true))
+	mp_shields_off_btn.pressed.connect(func(): _mp_select_shields(false))
+	mp_raid_on_btn.pressed.connect(func():  _mp_select_raid(true))
+	mp_raid_off_btn.pressed.connect(func(): _mp_select_raid(false))
+	mp_patrols_on_btn.pressed.connect(func():  _mp_select_patrols(true))
+	mp_patrols_off_btn.pressed.connect(func(): _mp_select_patrols(false))
+	mp_intercept_on_btn.pressed.connect(func():  _mp_select_intercept(true))
+	mp_intercept_off_btn.pressed.connect(func(): _mp_select_intercept(false))
+	mp_carriers_on_btn.pressed.connect(func():  _mp_select_carriers(true))
+	mp_carriers_off_btn.pressed.connect(func(): _mp_select_carriers(false))
 	mp_victory_conq_btn.pressed.connect(func(): _mp_select_victory("conquest"))
 	mp_victory_d75_btn.pressed.connect(func():  _mp_select_victory("dom75"))
 	mp_victory_d60_btn.pressed.connect(func():  _mp_select_victory("dom60"))
@@ -291,6 +319,13 @@ func _refresh_texts() -> void:
 	mp_marauders_off_btn.text = _t("off")
 	mp_marauders_off_btn.tooltip_text = _t("tt_marauders_off")
 	get_node(opts + "/ContestedRow/ContestedLbl").text = _t("contested_label")
+	get_node(opts + "/DiplomacyRow/DiplomacyLbl").text = _t("diplomacy_label")
+	get_node(opts + "/StationsRow/StationsLbl").text = _t("stations_label")
+	get_node(opts + "/ShieldsRow/ShieldsLbl").text = _t("shields_label")
+	get_node(opts + "/RaidRow/RaidLbl").text = _t("raid_mode_label")
+	get_node(opts + "/PatrolsRow/PatrolsLbl").text = _t("patrols_label")
+	get_node(opts + "/InterceptRow/InterceptLbl").text = _t("intercept_label")
+	get_node(opts + "/CarriersRow/CarriersLbl").text = _t("carriers_label")
 	mp_contested_on_btn.text = _t("on")
 	mp_contested_on_btn.tooltip_text = _t("tt_contested_on")
 	mp_contested_off_btn.text = _t("off")
@@ -976,6 +1011,48 @@ func _mp_select_allied_victory(enabled: bool) -> void:
 	_opt_btn(mp_allied_victory_off_btn, not enabled)
 
 
+func _mp_select_diplomacy(enabled: bool) -> void:
+	_mp_diplomacy_enabled = enabled
+	_opt_btn(mp_diplomacy_on_btn,  enabled)
+	_opt_btn(mp_diplomacy_off_btn, not enabled)
+
+
+func _mp_select_stations(enabled: bool) -> void:
+	_mp_stations_enabled = enabled
+	_opt_btn(mp_stations_on_btn,  enabled)
+	_opt_btn(mp_stations_off_btn, not enabled)
+
+
+func _mp_select_shields(enabled: bool) -> void:
+	_mp_shields_enabled = enabled
+	_opt_btn(mp_shields_on_btn,  enabled)
+	_opt_btn(mp_shields_off_btn, not enabled)
+
+
+func _mp_select_raid(enabled: bool) -> void:
+	_mp_raid_enabled = enabled
+	_opt_btn(mp_raid_on_btn,  enabled)
+	_opt_btn(mp_raid_off_btn, not enabled)
+
+
+func _mp_select_patrols(enabled: bool) -> void:
+	_mp_patrols_enabled = enabled
+	_opt_btn(mp_patrols_on_btn,  enabled)
+	_opt_btn(mp_patrols_off_btn, not enabled)
+
+
+func _mp_select_intercept(enabled: bool) -> void:
+	_mp_intercept_enabled = enabled
+	_opt_btn(mp_intercept_on_btn,  enabled)
+	_opt_btn(mp_intercept_off_btn, not enabled)
+
+
+func _mp_select_carriers(enabled: bool) -> void:
+	_mp_carriers_enabled = enabled
+	_opt_btn(mp_carriers_on_btn,  enabled)
+	_opt_btn(mp_carriers_off_btn, not enabled)
+
+
 func _mp_select_victory(mode: String) -> void:
 	_mp_victory_condition = mode
 	_opt_btn(mp_victory_conq_btn, mode == "conquest")
@@ -1010,6 +1087,13 @@ func _save_mp_settings() -> void:
 	cfg.set_value("mp", "marauders_enabled",       _mp_marauders_enabled)
 	cfg.set_value("mp", "contested_enabled",     _mp_contested_enabled)
 	cfg.set_value("mp", "allied_victory",        _mp_allied_victory)
+	cfg.set_value("mp", "diplomacy_enabled", _mp_diplomacy_enabled)
+	cfg.set_value("mp", "stations_enabled", _mp_stations_enabled)
+	cfg.set_value("mp", "shields_enabled", _mp_shields_enabled)
+	cfg.set_value("mp", "raid_enabled", _mp_raid_enabled)
+	cfg.set_value("mp", "patrols_enabled", _mp_patrols_enabled)
+	cfg.set_value("mp", "intercept_enabled", _mp_intercept_enabled)
+	cfg.set_value("mp", "carriers_enabled", _mp_carriers_enabled)
 	cfg.set_value("mp", "victory",               _mp_victory_condition)
 	cfg.set_value("mp", "slow_mode",             _mp_slow_mode)
 	cfg.set_value("mp", "slow_turn_hour",        _mp_slow_turn_hour)
@@ -1030,6 +1114,13 @@ func _load_mp_settings() -> void:
 	_mp_select_marauders(cfg.get_value("mp", "marauders_enabled", cfg.get_value("mp", "raiders_enabled", _mp_marauders_enabled)))
 	_mp_select_contested(cfg.get_value("mp", "contested_enabled", _mp_contested_enabled))
 	_mp_select_allied_victory(cfg.get_value("mp", "allied_victory", _mp_allied_victory))
+	_mp_select_diplomacy(cfg.get_value("mp", "diplomacy_enabled", _mp_diplomacy_enabled))
+	_mp_select_stations(cfg.get_value("mp", "stations_enabled", _mp_stations_enabled))
+	_mp_select_shields(cfg.get_value("mp", "shields_enabled", _mp_shields_enabled))
+	_mp_select_raid(cfg.get_value("mp", "raid_enabled", _mp_raid_enabled))
+	_mp_select_patrols(cfg.get_value("mp", "patrols_enabled", _mp_patrols_enabled))
+	_mp_select_intercept(cfg.get_value("mp", "intercept_enabled", _mp_intercept_enabled))
+	_mp_select_carriers(cfg.get_value("mp", "carriers_enabled", _mp_carriers_enabled))
 	_mp_select_victory(cfg.get_value("mp", "victory", _mp_victory_condition))
 	_mp_select_slow(cfg.get_value("mp", "slow_mode", _mp_slow_mode))
 	_mp_select_public(cfg.get_value("mp", "public", _mp_public))
