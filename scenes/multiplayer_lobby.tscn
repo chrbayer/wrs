@@ -116,6 +116,17 @@ theme_override_font_sizes/font_size = 18
 text = "--- Game Options ---"
 horizontal_alignment = 1
 
+[node name="PresetRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
+theme_override_constants/separation = 8
+
+[node name="PresetLbl" type="Label" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PresetRow"]
+theme_override_font_sizes/font_size = 20
+text = "Preset:"
+custom_minimum_size = Vector2(150, 0)
+
+[node name="PresetOption" type="OptionButton" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PresetRow"]
+theme_override_font_sizes/font_size = 20
+
 [node name="GalaxyRow" type="HBoxContainer" parent="Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions"]
 theme_override_constants/separation = 8
 

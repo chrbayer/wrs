@@ -115,6 +115,7 @@ var _lobby_chat_lines: Array[String] = []
 @onready var mp_intercept_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/InterceptRow/InterceptOffBtn
 @onready var mp_carriers_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow/CarriersOnBtn
 @onready var mp_carriers_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow/CarriersOffBtn
+@onready var mp_preset_option: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PresetRow/PresetOption
 @onready var mp_victory_conq_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryConqBtn
 @onready var mp_victory_d75_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD75Btn
 @onready var mp_victory_d60_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD60Btn
@@ -229,6 +230,12 @@ func _ready() -> void:
 	mp_intercept_off_btn.pressed.connect(func(): _mp_select_intercept(false))
 	mp_carriers_on_btn.pressed.connect(func():  _mp_select_carriers(true))
 	mp_carriers_off_btn.pressed.connect(func(): _mp_select_carriers(false))
+	mp_preset_option.clear()
+	mp_preset_option.add_item(_t("preset_full")); mp_preset_option.set_item_metadata(0, "full")
+	mp_preset_option.add_item(_t("preset_ai_friendly")); mp_preset_option.set_item_metadata(1, "ai_friendly")
+	mp_preset_option.add_item(_t("preset_classic")); mp_preset_option.set_item_metadata(2, "classic")
+	mp_preset_option.add_item(_t("preset_custom")); mp_preset_option.set_item_metadata(3, "custom")
+	mp_preset_option.item_selected.connect(func(idx: int): _mp_apply_preset(str(mp_preset_option.get_item_metadata(idx))))
 	mp_victory_conq_btn.pressed.connect(func(): _mp_select_victory("conquest"))
 	mp_victory_d75_btn.pressed.connect(func():  _mp_select_victory("dom75"))
 	mp_victory_d60_btn.pressed.connect(func():  _mp_select_victory("dom60"))
@@ -326,6 +333,8 @@ func _refresh_texts() -> void:
 	get_node(opts + "/PatrolsRow/PatrolsLbl").text = _t("patrols_label")
 	get_node(opts + "/InterceptRow/InterceptLbl").text = _t("intercept_label")
 	get_node(opts + "/CarriersRow/CarriersLbl").text = _t("carriers_label")
+	get_node(opts + "/PresetRow/PresetLbl").text = _t("preset_label")
+	_mp_refresh_preset_labels()
 	mp_contested_on_btn.text = _t("on")
 	mp_contested_on_btn.tooltip_text = _t("tt_contested_on")
 	mp_contested_off_btn.text = _t("off")
@@ -985,72 +994,151 @@ func _mp_select_fow(enabled: bool) -> void:
 	_mp_fow_enabled = enabled
 	_opt_btn(mp_fow_on_btn,  enabled)
 	_opt_btn(mp_fow_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_rebels(enabled: bool) -> void:
 	_mp_rebels_enabled = enabled
 	_opt_btn(mp_rebels_on_btn,  enabled)
 	_opt_btn(mp_rebels_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_marauders(enabled: bool) -> void:
 	_mp_marauders_enabled = enabled
 	_opt_btn(mp_marauders_on_btn,  enabled)
 	_opt_btn(mp_marauders_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_contested(enabled: bool) -> void:
 	_mp_contested_enabled = enabled
 	_opt_btn(mp_contested_on_btn,  enabled)
 	_opt_btn(mp_contested_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_allied_victory(enabled: bool) -> void:
 	_mp_allied_victory = enabled
 	_opt_btn(mp_allied_victory_on_btn,  enabled)
 	_opt_btn(mp_allied_victory_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_diplomacy(enabled: bool) -> void:
 	_mp_diplomacy_enabled = enabled
 	_opt_btn(mp_diplomacy_on_btn,  enabled)
 	_opt_btn(mp_diplomacy_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_stations(enabled: bool) -> void:
 	_mp_stations_enabled = enabled
 	_opt_btn(mp_stations_on_btn,  enabled)
 	_opt_btn(mp_stations_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_shields(enabled: bool) -> void:
 	_mp_shields_enabled = enabled
 	_opt_btn(mp_shields_on_btn,  enabled)
 	_opt_btn(mp_shields_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_raid(enabled: bool) -> void:
 	_mp_raid_enabled = enabled
 	_opt_btn(mp_raid_on_btn,  enabled)
 	_opt_btn(mp_raid_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_patrols(enabled: bool) -> void:
 	_mp_patrols_enabled = enabled
 	_opt_btn(mp_patrols_on_btn,  enabled)
 	_opt_btn(mp_patrols_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_intercept(enabled: bool) -> void:
 	_mp_intercept_enabled = enabled
 	_opt_btn(mp_intercept_on_btn,  enabled)
 	_opt_btn(mp_intercept_off_btn, not enabled)
+	_mp_sync_preset_selector()
 
 
 func _mp_select_carriers(enabled: bool) -> void:
 	_mp_carriers_enabled = enabled
 	_opt_btn(mp_carriers_on_btn,  enabled)
 	_opt_btn(mp_carriers_off_btn, not enabled)
+	_mp_sync_preset_selector()
+
+
+func _mp_apply_preset(preset: String) -> void:
+	var r: Ruleset
+	match preset:
+		"full": r = Ruleset.preset_full()
+		"ai_friendly": r = Ruleset.preset_ai_friendly()
+		"classic": r = Ruleset.preset_classic()
+		_: return  # "custom" is display-only
+	_mp_select_fow(r.fow)
+	_mp_select_rebels(r.rebellion)
+	_mp_select_marauders(r.marauders)
+	_mp_select_contested(r.contested)
+	_mp_select_diplomacy(r.diplomacy)
+	_mp_select_allied_victory(r.allied_victory)
+	_mp_select_stations(r.stations)
+	_mp_select_intercept(r.intercept)
+	_mp_select_carriers(r.carriers)
+	_mp_select_shields(r.shields)
+	_mp_select_raid(r.raid_mode)
+	_mp_select_patrols(r.patrols)
+	_mp_sync_preset_selector()
+
+
+func _mp_current_ruleset() -> Ruleset:
+	var r := Ruleset.new()
+	r.fow = _mp_fow_enabled
+	r.rebellion = _mp_rebels_enabled
+	r.marauders = _mp_marauders_enabled
+	r.contested = _mp_contested_enabled
+	r.allied_victory = _mp_allied_victory
+	r.diplomacy = _mp_diplomacy_enabled
+	r.stations = _mp_stations_enabled
+	r.shields = _mp_shields_enabled
+	r.raid_mode = _mp_raid_enabled
+	r.patrols = _mp_patrols_enabled
+	r.intercept = _mp_intercept_enabled
+	r.carriers = _mp_carriers_enabled
+	r.normalize()
+	return r
+
+
+func _mp_sync_preset_selector() -> void:
+	if mp_preset_option == null or mp_preset_option.item_count == 0:
+		return
+	var cur: Dictionary = _mp_current_ruleset().to_dict()
+	var match_meta := "custom"
+	if cur == Ruleset.preset_full().to_dict():
+		match_meta = "full"
+	elif cur == Ruleset.preset_ai_friendly().to_dict():
+		match_meta = "ai_friendly"
+	elif cur == Ruleset.preset_classic().to_dict():
+		match_meta = "classic"
+	for i in range(mp_preset_option.item_count):
+		if str(mp_preset_option.get_item_metadata(i)) == match_meta:
+			mp_preset_option.selected = i
+			return
+
+
+func _mp_refresh_preset_labels() -> void:
+	if mp_preset_option == null:
+		return
+	var label_for := {"full": "preset_full", "ai_friendly": "preset_ai_friendly", "classic": "preset_classic", "custom": "preset_custom"}
+	for i in range(mp_preset_option.item_count):
+		var meta := str(mp_preset_option.get_item_metadata(i))
+		if label_for.has(meta):
+			mp_preset_option.set_item_text(i, _t(label_for[meta]))
 
 
 func _mp_select_victory(mode: String) -> void:
@@ -1121,6 +1209,7 @@ func _load_mp_settings() -> void:
 	_mp_select_patrols(cfg.get_value("mp", "patrols_enabled", _mp_patrols_enabled))
 	_mp_select_intercept(cfg.get_value("mp", "intercept_enabled", _mp_intercept_enabled))
 	_mp_select_carriers(cfg.get_value("mp", "carriers_enabled", _mp_carriers_enabled))
+	_mp_sync_preset_selector()
 	_mp_select_victory(cfg.get_value("mp", "victory", _mp_victory_condition))
 	_mp_select_slow(cfg.get_value("mp", "slow_mode", _mp_slow_mode))
 	_mp_select_public(cfg.get_value("mp", "public", _mp_public))
