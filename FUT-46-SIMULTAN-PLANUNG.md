@@ -112,8 +112,16 @@ echten Apply-Code für die Sofort-Sicht, kein synthetischer Vorschau-Renderer).
   Träger repark/dispatch×2, Station build/carrier/battery, Patrouille, Abfang). Verhaltensneutral (Queue
   noch nicht konsumiert). **Diplomatie bewusst ausgenommen** (bleibt sofort/nicht-simultan — Serializer
   deckt `alliances`/`negotiations` nicht ab, und Verhandlungen sind weniger peek-kritisch).
-- **H3** ⏳ — Snapshot des Runden-Anfangs (`GameStateSerializer.serialize/deserialize`) + Restore nach jedem
-  Menschenzug (optimistische Änderungen zurücknehmen → nächster Mensch sieht Runden-Anfang).
-- **H4** ⏳ — Auflösung: beim End-Turn des letzten Menschen → Restore + alle `_hotseat_orders` (manuell) →
-  Daueraufträge → KI (bereits gesammelt) → `_process_turn_end`. Queue leeren.
-- **H5** ⏳ — Übergangs-/Report-Feinschliff; Hotseat-Playtest.
+- **H3** ✅ — Snapshot des Runden-Anfangs (`GameStateSerializer.serialize`, einmal/Runde in
+  `_prefetch_llm_round`) + Restore (`deserialize`) nach jedem Menschenzug in `_on_end_turn_pressed`; unter
+  Erhalt von `current_player` + `standing_orders` + den Queues, danach FoW/UI-Refresh. `deserialize`
+  aktualisiert System-Nodes in-place (zerstört sie nicht) und fasst `alliances` nicht an (Option 2). Seed-
+  Label in `deserialize` auf `_t("seed_display")` geflickt.
+- **H4** ✅ — beim End-Turn des **letzten** Menschen (`_hotseat_is_last_human`) → `_hotseat_resolve_round`:
+  Restore-State → alle `_hotseat_orders` (manuell) → Daueraufträge → dann laufen die KIs im normalen
+  Turn-Flow (Prefetch) → `_process_turn_end`. Queue geleert.
+- **Diplomatie = Echtzeit (Option 2, bestätigt):** wird sofort angewandt (nicht eingefroren), bleibt über den
+  Restore sichtbar (Serializer fasst `alliances` nicht an) — konsistent zu MP.
+- **Bekannte Grenze:** „Gift Fleet" (Schiffe an Verbündeten schenken) erzeugt eine Flotte, die der Restore
+  zurücknimmt und die NICHT in der Queue steckt → im Hotseat aktuell nicht persistent. Selten; Follow-up.
+- **H5** ⏳ — **Hotseat-Playtest** (hier nicht ausführbar): Restore-Fidelity, Übergänge, Gift-Fleet.

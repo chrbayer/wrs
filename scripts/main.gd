@@ -397,6 +397,10 @@ var standing_orders: Dictionary = {}
 # At round resolution the start-of-round state is restored and all humans' queues are applied together via
 # GameSession.apply_human_orders, so no human sees another's this-round moves. Empty/unused in SP-single & MP.
 var _hotseat_orders: Dictionary = {}
+# FUT-46 H3: serialized start-of-round snapshot (taken once per round) that is restored after each human's
+# turn, so the next human sees the frozen start-of-round instead of the previous human's optimistic moves.
+var _hotseat_snapshot: Dictionary = {}
+var _hotseat_snapshot_turn: int = -1
 
 # Radar blip memory (FUT-05): fleet_key -> {pos: Vector2, turn: int, size_hint: String, owner_id: int}
 var _fleet_blip_memory: Dictionary = {}
@@ -1340,6 +1344,8 @@ func _start_game(player_configs: Array = []) -> void:
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
 	_hotseat_orders.clear()  # FUT-46 hotseat order queue
+	_hotseat_snapshot.clear()
+	_hotseat_snapshot_turn = -1
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
@@ -4928,10 +4934,52 @@ func _on_end_turn_pressed() -> void:
 			end_turn_button.text = _t("waiting")
 		return
 
+	# FUT-46 hotseat (H3/H4): this human's optimistic moves are already recorded (H2). Revert them to the
+	# frozen start-of-round so the NEXT human decides on the same clean state; standing_orders (config) and
+	# the collected queues survive the restore. The real orders are re-applied together at round resolution.
+	if _is_hotseat():
+		var _cp := current_player
+		var _so: Dictionary = standing_orders.duplicate(true)  # keep this-turn standing-order edits
+		GameStateSerializer.deserialize(_hotseat_snapshot, self)
+		current_player = _cp
+		standing_orders = _so
+		_update_fog_of_war()
+		_update_ui()
+		queue_redraw()
+		if _hotseat_is_last_human():
+			_hotseat_resolve_round()
+		else:
+			_advance_to_next_player()  # next human, on the frozen start-of-round
+		return
+
 	# FUT-46: run THIS human's standing orders now — at the END of their turn, AFTER their manual orders —
 	# so a manual redirect this turn always wins over the standing transfer (uniform with MP _resolve_turn).
 	_execute_standing_orders(current_player)
 	_advance_to_next_player()
+
+
+## FUT-46 H4: true iff no human plays after the current one this round (humans-first order → all remaining
+## slots are AI). At that point the whole round is resolved at once.
+func _hotseat_is_last_human() -> bool:
+	for i in range(_round_pos + 1, _round_order.size()):
+		if _round_order[i] < players.size() and not players[_round_order[i]].is_ai:
+			return false
+	return true
+
+
+## FUT-46 H4: resolve a hotseat round on the (restored) frozen start-of-round state — apply every human's
+## collected MANUAL orders, then their standing orders, then let the AIs apply their round-start decisions
+## via the normal turn flow, then _process_turn_end at the round wrap. Diplomacy stays real-time (Option 2:
+## it was applied immediately during the turns and is not part of the frozen queue).
+func _hotseat_resolve_round() -> void:
+	for pid in range(players.size()):
+		if not players[pid].is_ai and _hotseat_orders.has(pid):
+			GameSession.apply_human_orders(self, pid, _hotseat_orders[pid])
+	for pid in range(players.size()):
+		if not players[pid].is_ai:
+			_execute_standing_orders(pid)
+	_hotseat_orders.clear()
+	_advance_to_next_player()  # step to the AI slots (they apply their prefetched decisions), then wrap → process
 
 
 ## FUT-45: this round's player order — all HUMAN slots first (in slot order), then all AI slots. All-AI
@@ -5144,6 +5192,11 @@ func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 ## players infer asynchronously (overlaps the human turn); heuristic players compute synchronously here and
 ## are marked done immediately. `_llm_prefetch` holds both. Applied later in _execute_ai_turn.
 func _prefetch_llm_round() -> void:
+	# FUT-46 H3: snapshot the frozen start-of-round ONCE per round (hotseat only), before the first human
+	# acts — restored after each human's turn so no human sees another's this-round moves.
+	if _is_hotseat() and _hotseat_snapshot_turn != current_turn:
+		_hotseat_snapshot = GameStateSerializer.serialize(self)
+		_hotseat_snapshot_turn = current_turn
 	for p in players:
 		if not p.is_ai or _is_player_eliminated(p.id):
 			continue
@@ -9457,6 +9510,8 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
 	_hotseat_orders.clear()  # FUT-46 hotseat order queue
+	_hotseat_snapshot.clear()
+	_hotseat_snapshot_turn = -1
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
@@ -10905,6 +10960,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
 	_hotseat_orders.clear()  # FUT-46 hotseat order queue
+	_hotseat_snapshot.clear()
+	_hotseat_snapshot_turn = -1
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()

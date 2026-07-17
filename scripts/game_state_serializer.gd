@@ -239,7 +239,7 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 	game.current_turn = data["turn"]
 	game._game_seed = int(data.get("seed", 0))  # FUT: carry the seed so the client can display it
 	if game._seed_label:
-		game._seed_label.text = "Seed: %d" % game._game_seed
+		game._seed_label.text = game._t("seed_display") % game._game_seed
 	game.current_player = data["current_player"]
 	game.next_station_id = data["next_station_id"]
 
