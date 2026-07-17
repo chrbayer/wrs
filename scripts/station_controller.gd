@@ -599,6 +599,8 @@ static func try_activate_shield_mixed_system_to_station(main: Node, source: Star
 	# Activate — MP: notify server (entity IDs; optimistic local state reconciled by next server state)
 	if main._network_backend != null:
 		main._network_backend.activate_shield(source.system_id, station_id)
+	elif main._is_hotseat():  # FUT-46 H2
+		main._queue_hotseat_order({"type": "activate_shield", "system_a": source.system_id, "system_b": station_id})
 	source.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
 	source.shield_activate_partner_id = station_id
 	station["shield_activating"] = true
@@ -660,6 +662,8 @@ static func try_activate_shield_mixed_station_to_system(main: Node, source_stati
 	# Activate — MP: notify server (entity IDs; optimistic local state reconciled by next server state)
 	if main._network_backend != null:
 		main._network_backend.activate_shield(station_id, target.system_id)
+	elif main._is_hotseat():  # FUT-46 H2
+		main._queue_hotseat_order({"type": "activate_shield", "system_a": station_id, "system_b": target.system_id})
 	station["shield_activating"] = true
 	station["shield_activate_progress"] = 0
 	target.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
@@ -726,6 +730,8 @@ static func try_activate_shield_mixed_station_to_station(main: Node, source_stat
 	# Activate — MP: notify server (entity IDs; optimistic local state reconciled by next server state)
 	if main._network_backend != null:
 		main._network_backend.activate_shield(src_id, tgt_id)
+	elif main._is_hotseat():  # FUT-46 H2
+		main._queue_hotseat_order({"type": "activate_shield", "system_a": src_id, "system_b": tgt_id})
 	src["shield_activating"] = true
 	src["shield_activate_progress"] = 0
 	tgt["shield_activating"] = true

@@ -392,6 +392,12 @@ var send_target_station_idx: int = -1  # Station as fleet target
 # Standing orders (player_id -> Array of {source_id, target_id, fighter_garrison, bomber_garrison, split_send})
 var standing_orders: Dictionary = {}
 
+# FUT-46 hotseat simultaneity (H2): in a local multi-human game each human's per-turn actions are RECORDED
+# here as MP-format order dicts (player_id -> Array of orders) in addition to being applied optimistically.
+# At round resolution the start-of-round state is restored and all humans' queues are applied together via
+# GameSession.apply_human_orders, so no human sees another's this-round moves. Empty/unused in SP-single & MP.
+var _hotseat_orders: Dictionary = {}
+
 # Radar blip memory (FUT-05): fleet_key -> {pos: Vector2, turn: int, size_hint: String, owner_id: int}
 var _fleet_blip_memory: Dictionary = {}
 # Server-side multi-player blip memory (FUT-05 Phase 3): player_id -> {fleet_key -> entry}
@@ -1333,6 +1339,7 @@ func _start_game(player_configs: Array = []) -> void:
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
+	_hotseat_orders.clear()  # FUT-46 hotseat order queue
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
@@ -2736,6 +2743,8 @@ func _on_produce_fighters_pressed() -> void:
 			selected_system.system_id, StarSystem.ProductionMode.FIGHTERS)
 		if _network_backend != null:
 			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.FIGHTERS)
+		elif _is_hotseat():  # FUT-46 H2
+			_queue_hotseat_order({"type": "set_production", "system_id": selected_system.system_id, "mode": StarSystem.ProductionMode.FIGHTERS})
 		_show_owned_system_info(selected_system)
 		action_panel.visible = false
 
@@ -2747,6 +2756,8 @@ func _on_produce_bombers_pressed() -> void:
 			selected_system.system_id, StarSystem.ProductionMode.BOMBERS)
 		if _network_backend != null:
 			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.BOMBERS)
+		elif _is_hotseat():  # FUT-46 H2
+			_queue_hotseat_order({"type": "set_production", "system_id": selected_system.system_id, "mode": StarSystem.ProductionMode.BOMBERS})
 		_show_owned_system_info(selected_system)
 		action_panel.visible = false
 
@@ -2758,6 +2769,8 @@ func _on_upgrade_pressed() -> void:
 			selected_system.system_id, StarSystem.ProductionMode.UPGRADE)
 		if _network_backend != null:
 			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.UPGRADE)
+		elif _is_hotseat():  # FUT-46 H2
+			_queue_hotseat_order({"type": "set_production", "system_id": selected_system.system_id, "mode": StarSystem.ProductionMode.UPGRADE})
 		_show_owned_system_info(selected_system)
 		action_panel.visible = false
 
@@ -2769,6 +2782,8 @@ func _on_build_battery_pressed() -> void:
 			selected_system.system_id, StarSystem.ProductionMode.BATTERY_BUILD)
 		if _network_backend != null:
 			_network_backend.set_production(selected_system.system_id, StarSystem.ProductionMode.BATTERY_BUILD)
+		elif _is_hotseat():  # FUT-46 H2
+			_queue_hotseat_order({"type": "set_production", "system_id": selected_system.system_id, "mode": StarSystem.ProductionMode.BATTERY_BUILD})
 		_show_owned_system_info(selected_system)
 		action_panel.visible = false
 
@@ -2851,6 +2866,8 @@ func _try_activate_shield(source: StarSystem, target: StarSystem, is_ai: bool = 
 	# All checks passed - activate
 	if _network_backend != null:
 		_network_backend.activate_shield(source.system_id, target.system_id)
+	elif _is_hotseat():  # FUT-46 H2
+		_queue_hotseat_order({"type": "activate_shield", "system_a": source.system_id, "system_b": target.system_id})
 	source.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
 	source.shield_activate_partner_id = target.system_id
 	target.set_production_mode(StarSystem.ProductionMode.SHIELD_ACTIVATE)
@@ -4265,6 +4282,9 @@ func _on_carrier_launch_pressed() -> void:
 func _repark_carrier(carrier: Fleet, new_point: Vector2) -> void:
 	if _network_backend != null:  # MP: identify the held carrier by its current (old) waypoint
 		_network_backend.carrier_repark(carrier.waypoint, new_point)
+	elif _is_hotseat():  # FUT-46 H2 (identify by the pre-change hold point)
+		_queue_hotseat_order({"type": "carrier_repark", "wx": carrier.waypoint.x, "wy": carrier.waypoint.y,
+			"nwx": new_point.x, "nwy": new_point.y})
 	carrier.spawn_position = carrier.waypoint
 	carrier.source_system_id = -1
 	carrier.waypoint = new_point
@@ -4282,6 +4302,9 @@ func _repark_carrier(carrier: Fleet, new_point: Vector2) -> void:
 func _dispatch_carrier_to_system(carrier: Fleet, target: StarSystem) -> void:
 	if _network_backend != null:  # MP: identify the held carrier by its waypoint (before it changes)
 		_network_backend.carrier_dispatch(carrier.waypoint, target.system_id, 0)
+	elif _is_hotseat():  # FUT-46 H2
+		_queue_hotseat_order({"type": "carrier_dispatch", "wx": carrier.waypoint.x, "wy": carrier.waypoint.y,
+			"target": target.system_id, "mode": 0})
 	carrier.spawn_position = carrier.waypoint
 	carrier.source_system_id = -1
 	carrier.target_system_id = target.system_id
@@ -4304,6 +4327,9 @@ func _launch_fighters_to_system(carrier: Fleet, target: StarSystem) -> void:
 		return
 	if _network_backend != null:  # MP: identify the held carrier by its waypoint
 		_network_backend.carrier_dispatch(carrier.waypoint, target.system_id, 1)
+	elif _is_hotseat():  # FUT-46 H2
+		_queue_hotseat_order({"type": "carrier_dispatch", "wx": carrier.waypoint.x, "wy": carrier.waypoint.y,
+			"target": target.system_id, "mode": 1})
 	var dist := carrier.waypoint.distance_to(target.position)
 	var strike := Fleet.new(carrier.owner_id, launch_f, -1, target.system_id, current_turn, dist, 0)
 	strike.spawn_position = carrier.waypoint
@@ -4696,6 +4722,10 @@ func _on_send_all_confirmed() -> void:
 	# Multiplayer: send as a single order (server creates one fleet)
 	if _network_backend != null:
 		_network_backend.send_fleet(_get_send_source_id(), _get_send_target_id(), available_f, available_b)
+	elif _is_hotseat():
+		# FUT-46 H2: record one send order for the whole force (waves are a display/cap detail of the apply).
+		_queue_hotseat_order({"type": "send_fleet", "source": _get_send_source_id(),
+			"target": _get_send_target_id(), "fighters": available_f, "bombers": available_b})
 
 	send_panel.visible = false
 	show_fleet_arrow = false
@@ -4815,6 +4845,19 @@ func _on_send_confirmed() -> void:
 			_network_backend.reload_carrier(source_id, send_reload_carrier.waypoint, fighters)
 		else:
 			_network_backend.send_fleet(source_id, target_id, fighters, bombers, fleet.is_raid, carriers, escort)
+	elif _is_hotseat():
+		# FUT-46 H2: record the order for round-resolution replay (also applied optimistically above).
+		if send_is_park:
+			_queue_hotseat_order({"type": "park_carrier", "source": source_id,
+				"wx": send_park_point.x, "wy": send_park_point.y,
+				"fighters": fighters, "bombers": bombers, "carriers": carriers})
+		elif send_is_reload and send_reload_carrier != null:
+			_queue_hotseat_order({"type": "reload_carrier", "source": source_id,
+				"wx": send_reload_carrier.waypoint.x, "wy": send_reload_carrier.waypoint.y, "fighters": fighters})
+		else:
+			_queue_hotseat_order({"type": "send_fleet", "source": source_id, "target": target_id,
+				"fighters": fighters, "bombers": bombers, "carriers": carriers, "escort": escort,
+				"raid": fleet.is_raid})
 
 	# Update UI
 	send_panel.visible = false
@@ -4999,6 +5042,23 @@ func _count_human_players() -> int:
 		if not player.is_ai:
 			count += 1
 	return count
+
+
+## FUT-46: true iff this is a LOCAL hotseat game with more than one human — the only mode that needs
+## order-collection for simultaneity (SP-single reveals its own orders harmlessly; MP resolves server-side).
+func _is_hotseat() -> bool:
+	return _network_backend == null and not server_mode and _count_human_players() > 1
+
+
+## FUT-46 H2: record a human's per-turn action as an MP-format order dict for the current player, so it can
+## be re-applied at round resolution after the start-of-round state is restored. Call ALONGSIDE the existing
+## optimistic apply (which gives the acting human immediate feedback). No-op outside hotseat.
+func _queue_hotseat_order(order: Dictionary) -> void:
+	if not _is_hotseat():
+		return
+	if not _hotseat_orders.has(current_player):
+		_hotseat_orders[current_player] = []
+	_hotseat_orders[current_player].append(order)
 
 
 ## FUT-37: one persistent LlmAiController node per LLM player (holds its HTTPRequest + persona).
@@ -8458,6 +8518,8 @@ func _place_station(pos: Vector2) -> void:
 	StationController.place_station(self, pos)
 	if _network_backend != null:
 		_network_backend.build_station(pos)
+	elif _is_hotseat():  # FUT-46 H2
+		_queue_hotseat_order({"type": "build_station", "x": pos.x, "y": pos.y})
 
 func _place_station_for_player(pos: Vector2, player_id: int) -> void:
 	var new_station_id: int = next_station_id
@@ -8496,6 +8558,8 @@ func _on_station_carrier_pressed() -> void:
 	StationController.on_station_carrier_pressed(self)
 	if _network_backend != null:
 		_network_backend.build_station_carrier(stations[selected_station_idx]["id"])
+	elif _is_hotseat():  # FUT-46 H2
+		_queue_hotseat_order({"type": "build_station_carrier", "station_id": stations[selected_station_idx]["id"]})
 
 
 func _on_station_battery_pressed() -> void:
@@ -8504,6 +8568,8 @@ func _on_station_battery_pressed() -> void:
 	StationController.on_station_battery_pressed(self)
 	if _network_backend != null:
 		_network_backend.build_station_battery(stations[selected_station_idx]["id"])
+	elif _is_hotseat():  # FUT-46 H2
+		_queue_hotseat_order({"type": "build_station_battery", "station_id": stations[selected_station_idx]["id"]})
 
 func _on_station_shield_pressed() -> void:
 	StationController.on_station_shield_pressed(self)
@@ -9390,6 +9456,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
+	_hotseat_orders.clear()  # FUT-46 hotseat order queue
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()
@@ -10837,6 +10904,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
+	_hotseat_orders.clear()  # FUT-46 hotseat order queue
 	_pending_intercept_markers.clear()
 	destroyed_stations.clear()
 	shield_lines.clear()

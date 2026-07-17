@@ -97,3 +97,23 @@ Baseline aktualisieren; LLM-Verhalten stichprobenartig gegenprüfen.
   (SP/MP/Sim geteilten) Pfad zu brechen. Verhaltensneutraler Zwischen-Commit (sequenziell = identisch).
 - **Balance-Shift-Größe** unbekannt bis zur Re-Messung — evtl. Nachtuning nötig (eigene Aufgabe).
 - **SP-Hotseat-Multi-Mensch** echte Simultanität = größere UX-Änderung; bewusst zurückgestellt.
+
+## 9. Hotseat-Simultanität (H-Phasen, nach S1–S5)
+
+Hotseat = lokales MP: mehrere Menschen an einem Schirm, aber alle entscheiden auf den Runden-Anfang.
+Ansatz: **optimistisch anwenden + Order-Sammlung + Snapshot/Restore zwischen den Menschen** (nutzt den
+echten Apply-Code für die Sofort-Sicht, kein synthetischer Vorschau-Renderer).
+
+- **H1** ✅ — `GameSession.apply_human_orders(game, pid, orders)` + Per-Order-Helfer **statisch** (MP delegiert,
+  verhaltensneutral). Daten-getriebenes Apply, geteilt von MP + Hotseat.
+- **H2** ✅ — **Order-Sammlung**: `_hotseat_orders` (pid→Array), `_is_hotseat()`, `_queue_hotseat_order()`.
+  Alle militärisch/ökonomischen Chokepoints im Hotseat erfassen die Aktion als MP-Format-Order-Dict
+  **zusätzlich** zum optimistischen Apply (Flotten-Send/all, Produktion×4, Schild [System+Station×3],
+  Träger repark/dispatch×2, Station build/carrier/battery, Patrouille, Abfang). Verhaltensneutral (Queue
+  noch nicht konsumiert). **Diplomatie bewusst ausgenommen** (bleibt sofort/nicht-simultan — Serializer
+  deckt `alliances`/`negotiations` nicht ab, und Verhandlungen sind weniger peek-kritisch).
+- **H3** ⏳ — Snapshot des Runden-Anfangs (`GameStateSerializer.serialize/deserialize`) + Restore nach jedem
+  Menschenzug (optimistische Änderungen zurücknehmen → nächster Mensch sieht Runden-Anfang).
+- **H4** ⏳ — Auflösung: beim End-Turn des letzten Menschen → Restore + alle `_hotseat_orders` (manuell) →
+  Daueraufträge → KI (bereits gesammelt) → `_process_turn_end`. Queue leeren.
+- **H5** ⏳ — Übergangs-/Report-Feinschliff; Hotseat-Playtest.

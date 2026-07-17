@@ -191,6 +191,10 @@ static func on_patrol_confirm_pressed(main: Node) -> void:
 	# MP: notify server (local fleet is optimistic, reconciled by the next server state).
 	if main._network_backend != null:
 		main._network_backend.send_patrol(sys.system_id, main.patrol_waypoint_preview, fighters, bombers, fleet.cyclic)
+	elif main._is_hotseat():  # FUT-46 H2
+		main._queue_hotseat_order({"type": "patrol", "source": sys.system_id,
+			"waypoint_x": main.patrol_waypoint_preview.x, "waypoint_y": main.patrol_waypoint_preview.y,
+			"fighters": fighters, "bombers": bombers, "cyclic": fleet.cyclic})
 
 	main.patrol_panel.visible = false
 	main.patrol_source_system = null
@@ -316,6 +320,10 @@ static func on_intercept_confirm_pressed(main: Node) -> void:
 	# MP: notify server (local fleet is optimistic, reconciled by the next server state).
 	if main._network_backend != null:
 		main._network_backend.send_intercept(sys.system_id, main.intercept_point_preview, fighters, bombers)
+	elif main._is_hotseat():  # FUT-46 H2
+		main._queue_hotseat_order({"type": "intercept", "source": sys.system_id,
+			"point_x": main.intercept_point_preview.x, "point_y": main.intercept_point_preview.y,
+			"fighters": fighters, "bombers": bombers})
 
 	main.intercept_panel.visible = false
 	main.intercept_source_system = null
