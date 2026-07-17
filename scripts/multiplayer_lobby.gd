@@ -31,6 +31,14 @@ var _mp_rebels_enabled: bool = true
 var _mp_marauders_enabled: bool = true
 var _mp_contested_enabled: bool = false
 var _mp_allied_victory: bool = false  # FUT-44
+# FUT-45 MP: optional-module toggles (default on = FULL)
+var _mp_diplomacy_enabled: bool = true
+var _mp_stations_enabled: bool = true
+var _mp_shields_enabled: bool = true
+var _mp_raid_enabled: bool = true
+var _mp_patrols_enabled: bool = true
+var _mp_intercept_enabled: bool = true
+var _mp_carriers_enabled: bool = true
 # FUT-28: slow mode — daily wall-clock deadline
 var _mp_slow_mode: bool = false
 var _mp_slow_turn_hour: int = 23        # UTC hour (default 23:00 = midnight CET winter)
@@ -441,6 +449,13 @@ func _on_create_pressed() -> void:
 		"marauders":          _mp_marauders_enabled,
 		"contested": _mp_contested_enabled,
 		"allied_victory": _mp_allied_victory,
+		"diplomacy": _mp_diplomacy_enabled,  # FUT-45 MP optional modules
+		"stations": _mp_stations_enabled,
+		"shields": _mp_shields_enabled,
+		"raid": _mp_raid_enabled,
+		"patrols": _mp_patrols_enabled,
+		"intercept": _mp_intercept_enabled,
+		"carriers": _mp_carriers_enabled,
 		"seed": (int(_mp_seed_input.text.strip_edges()) if _mp_seed_input and _mp_seed_input.text.strip_edges().is_valid_int() else 0),
 		"public":         _mp_public,
 		"slow_mode":              _mp_slow_mode,

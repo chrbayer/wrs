@@ -100,6 +100,14 @@ var _rebels_enabled: bool = true
 var _marauders_enabled: bool = true
 var _contested_enabled: bool = false
 var _allied_victory: bool = false  # FUT-44
+# FUT-45 MP: optional-module toggles (default on = FULL, i.e. today's MP behaviour until the host flips them)
+var _diplomacy_enabled: bool = true
+var _stations_enabled: bool = true
+var _shields_enabled: bool = true
+var _raid_enabled: bool = true
+var _patrols_enabled: bool = true
+var _intercept_enabled: bool = true
+var _carriers_enabled: bool = true
 var _seed: int = 0  # FUT: host-supplied seed for the map/game (0 = random)
 
 ## FUT-32: game logging level for MP server (-1 = off/default; set via --log-level=result|summary|full)
@@ -206,6 +214,14 @@ func add_player(peer_id: int, player_name: String, is_ai: bool, settings: Dictio
 	_marauders_enabled         = settings.get("marauders", settings.get("raiders", true))
 	_contested_enabled = settings.get("contested", false)
 	_allied_victory = settings.get("allied_victory", false)  # FUT-44
+	# FUT-45 MP: optional modules (missing key defaults on = FULL, matching legacy MP games)
+	_diplomacy_enabled = settings.get("diplomacy", true)
+	_stations_enabled = settings.get("stations", true)
+	_shields_enabled = settings.get("shields", true)
+	_raid_enabled = settings.get("raid", true)
+	_patrols_enabled = settings.get("patrols", true)
+	_intercept_enabled = settings.get("intercept", true)
+	_carriers_enabled = settings.get("carriers", true)
 	_seed = int(settings.get("seed", 0))
 	_slow_mode              = settings.get("slow_mode", false)
 	_slow_turn_hour         = int(settings.get("slow_turn_hour", ShipTypes.SLOW_TURN_HOUR_DEFAULT))
@@ -1187,6 +1203,14 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	_game.game_marauders_enabled          = _marauders_enabled
 	_game.game_contested_enabled = _contested_enabled
 	_game.game_allied_victory = _allied_victory  # FUT-44
+	# FUT-45 MP: optional modules → _finalize_ruleset (in _start_game) builds game_ruleset from these.
+	_game.game_diplomacy_enabled = _diplomacy_enabled
+	_game.game_stations_enabled = _stations_enabled
+	_game.game_shields_enabled = _shields_enabled
+	_game.game_raid_enabled = _raid_enabled
+	_game.game_patrols_enabled = _patrols_enabled
+	_game.game_intercept_enabled = _intercept_enabled
+	_game.game_carriers_enabled = _carriers_enabled
 	_game.server_mode = true
 	add_child(_game)
 	# Connect game_over signal to handle victory
@@ -2579,6 +2603,14 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_game.game_marauders_enabled          = _marauders_enabled
 	_game.game_contested_enabled = _contested_enabled
 	_game.game_allied_victory = _allied_victory  # FUT-44
+	# FUT-45 MP: optional modules → _finalize_ruleset (in _start_game) builds game_ruleset from these.
+	_game.game_diplomacy_enabled = _diplomacy_enabled
+	_game.game_stations_enabled = _stations_enabled
+	_game.game_shields_enabled = _shields_enabled
+	_game.game_raid_enabled = _raid_enabled
+	_game.game_patrols_enabled = _patrols_enabled
+	_game.game_intercept_enabled = _intercept_enabled
+	_game.game_carriers_enabled = _carriers_enabled
 	_game.server_mode = true
 	add_child(_game)
 	_game.game_over.connect(_on_game_over)
