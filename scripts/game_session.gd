@@ -1531,6 +1531,16 @@ func _delete_mp_save() -> void:
 static func apply_human_orders(game: Node, player_id: int, orders: Array) -> void:
 	for order in orders:
 		var type = order.get("type", "")
+		# FUT-45 MP: reject orders for a module this game has disabled (defence-in-depth — the client UI
+		# already hides them, but a stale/crafted client must not use a disabled mechanic).
+		var rs: Ruleset = game.game_ruleset
+		if rs != null and (
+				(type == "patrol" and not rs.patrols)
+				or (type == "intercept" and not rs.intercept)
+				or (type in ["park_carrier", "reload_carrier", "carrier_dispatch", "carrier_repark"] and not rs.carriers)
+				or (type == "activate_shield" and not rs.shields)
+				or (type in ["build_station", "build_station_battery", "build_station_carrier"] and not rs.stations)):
+			continue
 		if type == "set_production":
 			var sys = game._find_system_node(order.get("system_id", -1))
 			if sys and sys.owner_id == player_id:
@@ -1647,7 +1657,7 @@ static func _apply_send_fleet(game: Node, player_id: int, order: Dictionary) -> 
 						  game.current_turn, distance, bombers, carriers, escort)
 	# FUT-42: raid mode — only for enemy/neutral targets (not own/allied). The shared main.gd
 	# combat loop handles the raids-first pass + return fleets.
-	if order.get("raid", false):
+	if order.get("raid", false) and (game.game_ruleset == null or game.game_ruleset.raid_mode):  # FUT-45 MP
 		var _rt_owner: int = game._get_entity_owner(target_id)
 		if _rt_owner != player_id and not game._are_allied(player_id, _rt_owner):
 			fleet.is_raid = true

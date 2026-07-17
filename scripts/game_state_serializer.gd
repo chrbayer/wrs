@@ -25,6 +25,7 @@ static func serialize(game: Node) -> Dictionary:
 		"contested_pending_add": game._contested_pending_add,
 		"contested_double_prod": game._contested_double_prod.duplicate(true),
 		"contested_pvp_happened": game._contested_pvp_happened.duplicate(true),
+		"ruleset": game.game_ruleset.to_dict() if game.game_ruleset != null else {},  # FUT-45 MP: sync active modules to clients
 		"players": _serialize_players(game.players),
 		"systems": _serialize_systems(game.systems),
 		"fleets": _serialize_fleets(game.fleets_in_transit),

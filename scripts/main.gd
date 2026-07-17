@@ -9525,6 +9525,12 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	alliance_negotiations.clear()
 	gift_fleet_mode = false
 
+	# FUT-45 MP: adopt the server's active-module ruleset so this client's UI gates (chat/diplomacy buttons,
+	# build-station, raid checkbox, patrol/intercept/carrier actions) match the host's game options. Missing
+	# key (old server) → from_dict defaults everything on = FULL.
+	game_ruleset = Ruleset.from_dict(state.get("ruleset", {}))
+	_apply_ruleset_ui()
+
 	# Rebuild players
 	for pd in state["players"]:
 		players.append(Player.from_dict(pd))
@@ -10981,6 +10987,12 @@ func _start_game_from_state(state: Dictionary) -> void:
 	alliances.clear()
 	alliance_negotiations.clear()
 	gift_fleet_mode = false
+
+	# FUT-45 MP: adopt the server's active-module ruleset so this client's UI gates (chat/diplomacy buttons,
+	# build-station, raid checkbox, patrol/intercept/carrier actions) match the host's game options. Missing
+	# key (old server) → from_dict defaults everything on = FULL.
+	game_ruleset = Ruleset.from_dict(state.get("ruleset", {}))
+	_apply_ruleset_ui()
 
 	# Rebuild players
 	for pd in state["players"]:
