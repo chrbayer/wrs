@@ -168,3 +168,19 @@ LLM-`rules_digest`. Rein mechanischer, gut testbarer Rename.
 - **Balance je Ruleset:** jede Kombination hat eigene Balance — nicht alle validierbar. Fokus auf `FULL`
   (heute) + `AI_FRIENDLY` (KI-Sims). Andere Custom-Kombis „auf eigene Gefahr".
 - **Default:** `FULL` als Default hält bestehendes Verhalten; `AI_FRIENDLY` nur als Vorlage anbieten.
+
+## MP-Batch (P3b/P4b/P5b) — Done (nach FUT-46)
+
+Die 7 optionalen Module (Diplomatie/Stationen/Schilde/Raid/Patrouillen/Abfang/Träger) sind jetzt auch in
+MP konfigurierbar — einheitlich mit SP:
+- **MP-1** (`bd836ea`): Plumbing — Lobby-`settings` → `game_session` (`_*_enabled`) → `game.game_*_enabled`
+  → `_finalize_ruleset` baut `game_ruleset` (Neu- und Lade-Pfad). Default AN (verhaltensneutral).
+- **MP-2b** (`8c4a086`): `GameStateSerializer.serialize` trägt `game_ruleset.to_dict()`; der Client übernimmt
+  es (`_init_universe_from_state`/`_apply_network_state`) → seine UI-Gates (Chat/Diplomatie-Buttons,
+  Build-Station, Raid-Checkbox, Patrouille/Abfang/Träger) passen zum Host. `deserialize` ignoriert den Key →
+  SP-Save/Load unberührt.
+- **MP-2c** (`8c4a086`): `GameSession.apply_human_orders` verwirft Orders für deaktivierte Module + gatet das
+  Raid-Flag (Defense-in-Depth, geteilt mit Hotseat).
+- **MP-2a** (`2c01b7d`): 7 On/Off-Toggle-Rows in der Lobby (`multiplayer_lobby.tscn/.gd`) — @onready, connects,
+  `_mp_select_*`, Lokalisierung, `[mp]`-Persistenz; fließen in die create-game-Settings.
+- **Offen:** optionaler Preset-Dropdown in der Lobby (wie SP); **MP-Smoke-Test** (Server+Clients).
