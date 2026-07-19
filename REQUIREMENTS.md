@@ -476,6 +476,9 @@
 | ID    | Requirement                                                        | Status |
 |-------|--------------------------------------------------------------------|--------|
 | UI-01 | Players shall select systems by clicking on them                   | ✅ Done |
+| UI-01a | On desktop, a **left-click** on a star only ever selects it (shows info); dispatching a fleet from the selected source (system or station) is triggered by a **right-click** on the target system. Touch mode has no right button, so it keeps tap-on-target dispatch. Modal target-selection flows (order/gift/shield/carrier/patrol/intercept/station placement) are unaffected and keep their left-click/tap handling | ✅ Done |
+| UI-01b | On desktop, a **right double-click** on a target system sends the maximum fleet in one gesture (equivalent to Send Max), from the selected source. Detected in `_input()` (before GUI/physics picking, so it works even when the send dialog overlaps the target star) using a manual timer (`RIGHT_DOUBLE_CLICK_MS`, ~500 ms) rather than the OS/physics `double_click` flag. Touch keeps double-tap/long-press for this (UI-08c/AN-09) | ✅ Done |
+| UI-01c | On desktop, a **right-click** while the send fleet dialog is open cancels it (equivalent to ESC / the Cancel button), whether the click lands on a star or on empty space | ✅ Done |
 | UI-02 | A slider shall allow players to choose how many fighters to send   | ✅ Done |
 | UI-03 | The travel time to a target system shall be displayed before sending and visualized by arrow color (cyan=1, green=2, yellow=3, orange=4, red=5+ turns) | ✅ Done |
 | UI-04 | The current turn number shall be visible                           | ✅ Done |
@@ -485,7 +488,7 @@
 | ~~UI-08~~ | ~~A "Send All" button shall allow sending all fighters at once~~ | ~~Done~~ |
 | ~~UI-08a~~ | ~~A "Send Max" button shall allow sending all available ships at once~~  | ~~Done~~ |
 | UI-08b | A "Send Max" button shall send up to `MAX_FLEET_SIZE` ships (preserving fighter/bomber ratio) | ✅ Done |
-| UI-08c | Double-clicking a target system while source is selected shall auto-send max fleet (equivalent to Send Max) | ✅ Done |
+| UI-08c | Double-clicking a target system while source is selected shall auto-send max fleet (equivalent to Send Max). Desktop uses the **right** double-click (UI-01b); touch uses double-tap/long-press | ✅ Done |
 | UI-09 | The current player's owned star count shall be visible             | ✅ Done |
 | UI-10 | The current player's total production rate shall be visible        | ✅ Done |
 | UI-11 | The number of fleets in transit shall be visible                   | ✅ Done |

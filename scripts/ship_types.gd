@@ -56,6 +56,12 @@ const CONQUEST_PRODUCTION_LOSS: int = 1
 # Fleet size limit — fleets exceeding this are split into waves for combat
 const MAX_FLEET_SIZE: int = 40
 
+# UI-01b: max interval (ms) between two right-clicks on the same star to count as a
+# right double-click (Send Max). Detected manually so it is independent of physics-picking.
+# Matches the typical OS double-click interval (~500 ms); a tighter window makes a normal-speed
+# double-click register as two single clicks (open + cancel).
+const RIGHT_DOUBLE_CLICK_MS: int = 500
+
 # Raid mode (FUT-42): a raiding fleet fights this many ship-to-ship rounds, then survivors
 # retreat to the source system. A raid never occupies/conquers the target.
 const RAID_COMBAT_ROUNDS: int = 1

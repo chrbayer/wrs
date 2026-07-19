@@ -82,6 +82,11 @@ var systems: Array[StarSystem] = []
 var fleets_in_transit: Array[Fleet] = []
 var selected_system: StarSystem = null
 
+# UI-01b: timing-based right double-click detection (Send Max). Track the last right-clicked
+# target and time; a second right-click on the same star within RIGHT_DOUBLE_CLICK_MS is a double.
+var _last_rmb_ms: int = 0
+var _last_rmb_target_id: int = -1
+
 # Scenes
 var star_system_scene: PackedScene = preload("res://scenes/star_system.tscn")
 
@@ -1513,6 +1518,7 @@ func _generate_universe() -> void:
 		# Connect signals
 		system.system_clicked.connect(_on_system_clicked)
 		system.system_double_clicked.connect(_on_system_double_clicked)
+		system.system_right_clicked.connect(_on_system_right_clicked)
 		system.system_hover_started.connect(_on_system_hover_started)
 		system.system_hover_ended.connect(_on_system_hover_ended)
 		# In touch mode: disable Area2D input pickup to prevent double-handling
@@ -2525,19 +2531,22 @@ func _on_system_clicked(system: StarSystem) -> void:
 		_try_activate_shield(shield_select_source, system)
 		return
 
-	# If a station is selected as source and we click a system, send fleet from station
-	if selected_station_idx >= 0:
-		var src = stations[selected_station_idx]
-		if src["owner_id"] == current_player and (src["fighter_count"] + src["bomber_count"]) > 0:
-			_start_send_fleet_from_station(selected_station_idx, system)
-			return
+	# UI-01a: Tap-to-send is TOUCH-ONLY (no right button). On desktop, sending moved to the
+	# RIGHT mouse button (_on_system_right_clicked) so a left-click always just selects a star.
+	if _touch_mode:
+		# If a station is selected as source and we tap a system, send fleet from station
+		if selected_station_idx >= 0:
+			var src = stations[selected_station_idx]
+			if src["owner_id"] == current_player and (src["fighter_count"] + src["bomber_count"]) > 0:
+				_start_send_fleet_from_station(selected_station_idx, system)
+				return
 
-	# If we have an owned source selected and click a different system, send fleet
-	if selected_system and selected_system != system:
-		if selected_system.owner_id == current_player and selected_system.get_total_ships() > 0:
-			_start_send_fleet(selected_system, system)
-			return
-		# Non-owned system selected: fall through to select new system
+		# If we have an owned source selected and tap a different system, send fleet
+		if selected_system and selected_system != system:
+			if selected_system.owner_id == current_player and selected_system.get_total_ships() > 0:
+				_start_send_fleet(selected_system, system)
+				return
+			# Non-owned system selected: fall through to select new system
 
 	# Toggle selection on same system
 	if selected_system == system:
@@ -2569,6 +2578,54 @@ func _on_system_clicked(system: StarSystem) -> void:
 	queue_redraw()
 
 	_show_system_info(system)
+
+
+## UI-01a: Right-click on a target system dispatches a fleet from the currently selected
+## source (owned system OR station). Desktop-only — left-click always just selects now.
+## UI-01c: a single right-click while the send dialog is already open cancels it. Modal
+## target-selection flows (order/gift/shield/carrier/patrol/intercept/park) keep their own
+## left-click handling, so we ignore right-click there and fall through WITHOUT consuming so
+## _unhandled_input can cancel those modes.
+## The right DOUBLE-click (Send Max, UI-01b) is detected earlier in _input() — see there.
+func _on_system_right_clicked(system: StarSystem) -> void:
+	if game_ended or transition_screen.visible or combat_report_screen.visible:
+		return
+	if order_config_panel.visible:
+		return
+	if order_mode or gift_fleet_mode or shield_select_source != null \
+			or _station_shield_source_idx >= 0 or carrier_dispatch_mode > 0 \
+			or patrol_mode or intercept_mode or park_mode or station_placement_mode:
+		return
+
+	# UI-01c: single right-click cancels an already-open send dialog
+	if send_panel.visible:
+		_on_send_cancelled()
+		get_viewport().set_input_as_handled()
+		return
+
+	# Single right-click: open the send dialog from the selected source
+	if _right_dispatch_from_source(system, false):
+		get_viewport().set_input_as_handled()
+
+
+## Opens the send dialog from the currently selected source (station or system) to `target`.
+## When `send_max` is true, immediately confirms Send Max. Returns true if a dispatch started.
+func _right_dispatch_from_source(target: StarSystem, send_max: bool) -> bool:
+	if selected_station_idx >= 0:
+		var src = stations[selected_station_idx]
+		if src["owner_id"] == current_player and (src["fighter_count"] + src["bomber_count"]) > 0:
+			_start_send_fleet_from_station(selected_station_idx, target)
+			if send_max:
+				_on_send_max_confirmed()
+			return true
+		return false
+	if selected_system and selected_system != target \
+			and selected_system.owner_id == current_player and selected_system.get_total_ships() > 0:
+		_start_send_fleet(selected_system, target)
+		if send_max:
+			_on_send_max_confirmed()
+		return true
+	return false
 
 
 func _on_system_double_clicked(system: StarSystem) -> void:
@@ -3018,6 +3075,48 @@ func _input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					return
 
+	# UI-01b: right DOUBLE-click on a star = Send Max. Detected here in _input() — which runs
+	# BEFORE GUI and physics picking — so it works even when the send dialog overlaps the target
+	# star (the panel would otherwise eat the second click), and it uses our own timing rather
+	# than the OS/physics double_click flag (which physics picking does not reliably propagate).
+	# The FIRST right-click is not consumed here and falls through to the Area2D handler, which
+	# opens the send dialog; the SECOND, if it lands on the same star within RIGHT_DOUBLE_CLICK_MS,
+	# is the double → Send Max.
+	if not _touch_mode and game_started and not game_ended \
+			and not setup_screen.visible and not transition_screen.visible \
+			and not combat_report_screen.visible and not order_config_panel.visible \
+			and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT \
+			and event.pressed:
+		if not (order_mode or gift_fleet_mode or shield_select_source != null \
+				or _station_shield_source_idx >= 0 or carrier_dispatch_mode > 0 \
+				or patrol_mode or intercept_mode or park_mode or station_placement_mode):
+			var sys := _system_at_world(_map_to_world(event.position))
+			if sys != null:
+				var now: int = Time.get_ticks_msec()
+				var is_double: bool = _last_rmb_target_id == sys.system_id \
+						and (now - _last_rmb_ms) <= ShipTypes.RIGHT_DOUBLE_CLICK_MS
+				_last_rmb_ms = now
+				_last_rmb_target_id = sys.system_id
+				if is_double:
+					_last_rmb_ms = 0  # break the chain so a third click isn't a fresh "first"
+					if send_panel.visible and send_target_system == sys:
+						_on_send_max_confirmed()
+					else:
+						_right_dispatch_from_source(sys, true)
+					get_viewport().set_input_as_handled()
+					return
+
+
+## Returns the star system whose hit-circle contains world_pos, or null. Uses the same
+## radius as the touch tap hit-test (Area2D CircleShape2D, fallback 20px).
+func _system_at_world(world_pos: Vector2) -> StarSystem:
+	for system in systems:
+		var col: CollisionShape2D = system.get_node("Area2D/CollisionShape2D")
+		var radius: float = (col.shape as CircleShape2D).radius if col.shape is CircleShape2D else 20.0
+		if system.position.distance_to(world_pos) <= radius:
+			return system
+	return null
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	# ── Touch input (Phase 2+: gesture state machine) ──────────────────────
@@ -3054,6 +3153,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				turn_label.text = _t("turn_num") % current_turn
 			get_viewport().set_input_as_handled()
 			return
+
+	# UI-01c: a right-click while the send dialog is open cancels it. Clicks that land on a
+	# star are already handled (and consumed) by _on_system_right_clicked; this catches
+	# right-clicks on empty space / the panel area.
+	if send_panel.visible and event is InputEventMouseButton \
+			and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		_on_send_cancelled()
+		get_viewport().set_input_as_handled()
+		return
 
 	# Station placement mode: click to place
 	if station_placement_mode and event is InputEventMouseButton:
@@ -9551,6 +9659,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 		node.apply_dict(sd)
 		node.system_clicked.connect(_on_system_clicked)
 		node.system_double_clicked.connect(_on_system_double_clicked)
+		node.system_right_clicked.connect(_on_system_right_clicked)
 		node.system_hover_started.connect(_on_system_hover_started)
 		node.system_hover_ended.connect(_on_system_hover_ended)
 		systems.append(node)
@@ -9609,6 +9718,7 @@ func _apply_network_state(state: Dictionary) -> void:
 			node.apply_dict(sd)
 			node.system_clicked.connect(_on_system_clicked)
 			node.system_double_clicked.connect(_on_system_double_clicked)
+			node.system_right_clicked.connect(_on_system_right_clicked)
 			node.system_hover_started.connect(_on_system_hover_started)
 			node.system_hover_ended.connect(_on_system_hover_ended)
 			systems.append(node)
@@ -11031,6 +11141,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 		node.apply_dict(sd)
 		node.system_clicked.connect(_on_system_clicked)
 		node.system_double_clicked.connect(_on_system_double_clicked)
+		node.system_right_clicked.connect(_on_system_right_clicked)
 		node.system_hover_started.connect(_on_system_hover_started)
 		node.system_hover_ended.connect(_on_system_hover_ended)
 		systems.append(node)

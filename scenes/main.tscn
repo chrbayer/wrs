@@ -1414,7 +1414,7 @@ anchor_bottom = 1.0
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0, 0, 0, 0.95)
+color = Color(0, 0, 0, 1)
 
 [node name="TransitionLabel" type="Label" parent="TransitionLayer/TransitionScreen"]
 anchors_preset = 8

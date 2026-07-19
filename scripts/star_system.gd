@@ -5,6 +5,7 @@ class_name StarSystem
 
 signal system_clicked(system: StarSystem)
 signal system_double_clicked(system: StarSystem)
+signal system_right_clicked(system: StarSystem)
 signal system_hover_started(system: StarSystem)
 signal system_hover_ended(system: StarSystem)
 
@@ -502,6 +503,12 @@ func _on_area_2d_input_event(_viewport: Node, event: InputEvent, _shape_idx: int
 				system_double_clicked.emit(self)
 			else:
 				system_clicked.emit(self)
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			# UI-01a: right-click dispatches ships from the selected source (desktop);
+			# left-click only ever selects a star now. Single signal on every right press —
+			# main.gd does its own timing-based double-click detection (UI-01b), which is
+			# reliable regardless of physics-picking quirks / input consumption.
+			system_right_clicked.emit(self)
 
 
 func _on_area_2d_mouse_entered() -> void:

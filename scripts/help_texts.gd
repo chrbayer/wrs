@@ -84,7 +84,7 @@ Bomber:
 • Halbe Batteriewirkung gegen Bomber
 • Präzisionsschlag: zerstören Batterien vor dem Kampf (je 4 überlebende Bomber = 1 Batterie); Jäger-Eskorte absorbiert dabei den Batteriebeschuss""",
 
-	"Flotten & Kampf": """Flotte senden: Klicke ein eigenes System, dann ein Zielsystem. Stelle Fighter und Bomber ein und sende.
+	"Flotten & Kampf": """Flotte senden: Linksklick auf ein eigenes System (wählt es aus), dann Rechtsklick auf das Zielsystem. Stelle Fighter und Bomber ein und sende. Rechts-Doppelklick auf das Ziel schickt sofort das Maximum. Rechtsklick schließt den offenen Sendedialog. (Touch: erst Quelle antippen, dann Ziel antippen.)
 
 Kampfmechaniken:
 • Verteidiger haben 1.5x Bonus
@@ -286,8 +286,10 @@ Slow Mode -- Ablauf:
 Slow Mode eignet sich für Partien, bei denen Spieler nicht gleichzeitig online sein können (Play-by-Mail-Stil).""",
 
 	"Steuerung": """Desktop:
-• Klick auf System — Auswählen / Info anzeigen
-• Klick auf zweites System — Flotten-Sendedialog öffnen
+• Linksklick auf System — Auswählen / Info anzeigen
+• Rechtsklick auf zweites System — Flotten-Sendedialog öffnen (aus der gewählten Quelle)
+• Rechts-Doppelklick auf Ziel — sofort Maximum senden
+• Rechtsklick bei offenem Sendedialog — abbrechen
 • Doppelklick auf eigenes System — Produktionspanel öffnen
 • "Orders"-Button — Dauerauftrag-Modus ein/aus
 • ESC — Aktuelle Aktion abbrechen / Panel schließen
@@ -457,7 +459,7 @@ Bomber:
 - Batteries are half as effective against bombers
 - Precision strike: destroy batteries before combat begins (every 4 surviving bombers = 1 battery); fighter escort absorbs battery fire to protect them""",
 
-	"Fleets & Combat": """Send fleet: Click your own system, then a target system. Set fighters and bombers and send.
+	"Fleets & Combat": """Send fleet: Left-click your own system (selects it), then right-click the target system. Set fighters and bombers and send. Right double-click the target to send max instantly. Right-click closes the open send dialog. (Touch: tap the source, then tap the target.)
 
 Combat mechanics:
 - Defenders get 1.5x bonus
@@ -659,8 +661,10 @@ Slow Mode -- how it works:
 Slow Mode is ideal for games where players cannot be online at the same time (play-by-mail style).""",
 
 	"Controls": """Desktop:
-- Click on system -- Select / show info
-- Click on second system -- Open fleet send dialog
+- Left-click on system -- Select / show info
+- Right-click on second system -- Open fleet send dialog (from the selected source)
+- Right double-click on target -- Send max instantly
+- Right-click while send dialog open -- Cancel it
 - Double-click own system -- Open production panel
 - "Orders" button -- Toggle order mode
 - ESC -- Cancel current action / close panel
