@@ -714,7 +714,9 @@
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
-| SL-13 | Loading a save shall fully restore all game state: players, star systems, fleets, stations, shield lines, standing orders, system memory, and current turn/player | ✅ Done |
+| SL-13 | Loading a save shall fully restore all game state: players, star systems, fleets, stations, shield lines, standing orders, system memory, and current turn/player. This also includes the full **diplomacy** state (alliances, negotiations, and their sequence counters — saved in the envelope) and the **chat log** (`_chat_messages`, saved in the envelope; the chat UI is refreshed on load) | ✅ Done |
+| SL-13a | Each player's `llm_persona` shall be persisted (`Player.to_dict`) and restored so an LLM player keeps its character (system prompt / behaviour / name) across save/load. Old saves without the field default to empty (round-robin re-assignment) | ✅ Done |
+| SL-13b | Per-round AI decisions (the `_llm_prefetch` cache) are **not** serialized (they may contain non-JSON `Vector2` waypoints and can be mid-flight/async). On load, `_llm_prefetch` is cleared and the round is re-prefetched on the restored start-of-round state via the player transition: the heuristic recompute is deterministic; an LLM re-runs its decision (with the restored persona) | ✅ Done |
 | SL-14 | After loading, the player-transition screen shall appear for the restored current player, as if the turn were just starting | ✅ Done |
 
 ### Multiplayer Server-Side Save (Phase 2)

@@ -9524,6 +9524,8 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	alliances.clear()
 	alliance_negotiations.clear()
 	gift_fleet_mode = false
+	_llm_prefetch.clear()  # FUT-46: drop stale AI decisions on (re)init; the round is re-prefetched fresh
+	                       # by the following player transition (SP load restores it on start-of-round state)
 
 	# FUT-45 MP: adopt the server's active-module ruleset so this client's UI gates (chat/diplomacy buttons,
 	# build-station, raid checkbox, patrol/intercept/carrier actions) match the host's game options. Missing
@@ -10897,6 +10899,7 @@ func save_game(slot_name: String) -> void:
 		"alliance_negotiations": alliance_negotiations,
 		"alliance_next_neg_seq": _next_neg_seq,
 		"alliance_next_seq": _next_alliance_seq,
+		"chat_messages": _chat_messages.duplicate(true),  # FUT-37: persist the chat log across save/load
 	}
 	DirAccess.make_dir_recursive_absolute("user://saves")
 	var path = "user://saves/%s.json" % slot_name
@@ -10948,6 +10951,20 @@ func load_game(slot_name: String) -> bool:
 	alliance_negotiations = migrated.get("alliance_negotiations", [])
 	_next_neg_seq = int(migrated.get("alliance_next_neg_seq", 0))
 	_next_alliance_seq = int(migrated.get("alliance_next_seq", 0))
+
+	# FUT-37: restore the chat log (JSON numbers come back as floats → re-cast the id/turn fields).
+	_chat_messages.clear()
+	for m in migrated.get("chat_messages", []):
+		var e: Dictionary = (m as Dictionary).duplicate(true)
+		e["sender_id"] = int(e.get("sender_id", -1))
+		e["recipient_id"] = int(e.get("recipient_id", -1))
+		e["turn"] = int(e.get("turn", 0))
+		if e.has("ts"):
+			e["ts"] = int(e["ts"])
+		_chat_messages.append(e)
+	_chat_has_unread = _chat_messages.any(func(mm): return not mm.get("read", true))
+	_update_chat_button()
+	_refresh_chat_display()
 	return true
 
 
@@ -10987,6 +11004,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 	alliances.clear()
 	alliance_negotiations.clear()
 	gift_fleet_mode = false
+	_llm_prefetch.clear()  # FUT-46: drop stale AI decisions on (re)init; the round is re-prefetched fresh
+	                       # by the following player transition (SP load restores it on start-of-round state)
 
 	# FUT-45 MP: adopt the server's active-module ruleset so this client's UI gates (chat/diplomacy buttons,
 	# build-station, raid checkbox, patrol/intercept/carrier actions) match the host's game options. Missing
@@ -11079,6 +11098,11 @@ func _create_save_load_ui() -> void:
 	_save_load_panel = Panel.new()
 	_save_load_panel.visible = false
 	_save_load_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Full-screen dark scrim so the setup screen / game behind the modal is heavily dimmed and does
+	# not bleed through around the box (the default theme panel is near-transparent).
+	var scrim_style := StyleBoxFlat.new()
+	scrim_style.bg_color = Color(0, 0, 0, 0.85)
+	_save_load_panel.add_theme_stylebox_override("panel", scrim_style)
 	$HUD.add_child(_save_load_panel)
 
 	var center = CenterContainer.new()
@@ -11087,6 +11111,14 @@ func _create_save_load_ui() -> void:
 
 	var inner = Panel.new()
 	inner.custom_minimum_size = Vector2(460, 0)
+	# Solid background so the game/menu behind the modal is not visible through the box (the default
+	# theme panel is too transparent). Matches the scene's StyleBoxFlat_dialog colour, but fully opaque.
+	var inner_style := StyleBoxFlat.new()
+	inner_style.bg_color = Color(0.12, 0.12, 0.15, 1.0)
+	inner_style.set_corner_radius_all(8)
+	inner_style.set_border_width_all(1)
+	inner_style.border_color = Color(0.3, 0.3, 0.35, 1.0)
+	inner.add_theme_stylebox_override("panel", inner_style)
 	center.add_child(inner)
 
 	var margin = MarginContainer.new()

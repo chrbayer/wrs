@@ -102,6 +102,7 @@ func to_dict() -> Dictionary:
 		"home_system_id": home_system_id,
 		"is_eliminated": is_eliminated,
 		"ai_state": ai_state.duplicate(true),
+		"llm_persona": llm_persona,  # FUT-37: persist persona so an LLM keeps its character across save/load
 	}
 
 
@@ -111,4 +112,5 @@ static func from_dict(d: Dictionary) -> Player:
 	p.home_system_id = d["home_system_id"]
 	p.is_eliminated = d["is_eliminated"]
 	p.ai_state = d.get("ai_state", {})
+	p.llm_persona = d.get("llm_persona", "")  # FUT-37: restore persona (empty for non-LLM / old saves)
 	return p
