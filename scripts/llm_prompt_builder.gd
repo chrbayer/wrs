@@ -15,6 +15,9 @@ extends RefCounted
 
 const _MAX_DIST: float = 250.0  # UniverseGenerator.MAX_SYSTEM_DISTANCE (in-range threshold)
 const _SEND_RESERVE: int = 2    # fighters kept when reporting reinforce surplus
+# FUT-40 D: cap on listed shield-pair candidates. Every reachable pair is a candidate (n^2 in owned systems),
+# so the list is trimmed to the most advanced few — enough for a real choice, small enough for the prompt.
+const _SHIELD_PROGRESS_MAX: int = 6
 # Cap how far an attack option may be (in travel turns). Beyond this morale is heavily decayed and the
 # attack is almost never worth it; without the cap the option list grows O(systems x targets) and bloats
 # the prompt badly late-game (a likely cause of rising connection errors). Targets past it stay visible
@@ -89,6 +92,7 @@ production_stance: fighters = default offense/garrison; bombers = build them BEF
 - Reinforce moves fighters between two of YOUR systems (from != to; one fleet per system/turn): sources are safe interior systems with spare fighters, destinations are your frontier/threatened systems.
 - An option's F value is the fighters that system actually DEPLOYS on an attack — already net of the garrison it keeps.
 - A system tagged 'upgrade-worth' in YOUR SYSTEMS is a safe, low-rate star where an UPGRADE order repays fast — prefer upgrading it over building yet more fighters there.
+- SHIELD PROGRESS lists pairs that could BECOME a shield line and how far each already is. Order BATTERY production on a pair's systems to advance it; once both ends are there, the pair moves to SHIELD OPTIONS and you can activate it. Finishing a pair you already invested in is usually cheaper than starting another — but if the threat has moved, switching is right. A shield line walls off a whole approach: valuable on a threatened front, wasted deep in the interior.
 - Gang up: multiple 'attacks' on the SAME target combine ONLY if they arrive the same turn (tN = arrival turn); fleets arriving later hit as separate, weaker waves.""")
 	# CHOOSE YOUR MEANS — the raid bullet only when the raid module is on.
 	var means := "- CHOOSE YOUR MEANS on an attack (the %s), don't just send fighters:\n  • bombers=true when the target has BATTERIES or high production — bombers ignore travel-morale, take only HALF battery damage, DESTROY batteries and sabotage production (a fighters-only wave stalls on a battery wall; a few bombers clear it). Bring bombers to crack a fortress, then fighters take it." % ("\"bombers\"/\"raid\" flags" if rs.raid_mode else "\"bombers\" flag")
@@ -143,7 +147,8 @@ static func rules_digest(ruleset = null) -> String:
 	lines.append("PRODUCTION & ECONOMY (each owned system picks ONE mode per turn):")
 	lines.append("- Fighters / Bombers: build ships. Bombers cost double (half rate).")
 	lines.append("- UPGRADE: permanently +1 production rate (max %d). Raising rate N->N+1 costs N turns in UPGRADE mode (rate 2->3 = 2 turns, 5->6 = 5, 7->8 = 7); the system builds NO ships meanwhile, then each +1 adds 1 ship/turn forever. So a low-rate system repays an upgrade fast, a high-rate one slowly. One UPGRADE order auto-climbs to at least rate 3, then reverts to fighters. (A system upgrading builds no ships meanwhile, so it is exposed if attacked.)" % s.MAX_PRODUCTION_RATE)
-	lines.append("- BATTERY: build a defensive battery (max %d). The k-th battery takes k turns to build (1st = 1 turn, 2nd = 2, ...); one BATTERY order auto-builds up to 2, then reverts to fighters. Conquering a player's system drops its rate by %d (war damage)." % [s.MAX_BATTERIES, s.CONQUEST_PRODUCTION_LOSS])
+	# PR-08d: build time scales with the system's OUTPUT, so the old "k-th battery = k turns" is wrong.
+	lines.append("- BATTERY: build a defensive battery (max %d). The k-th battery needs about (%d x k / production_rate) turns, so a HIGH-production system fortifies much faster than a weak one. The system builds NO ships meanwhile — the price in lost ships is roughly (%d x k) whatever the rate, i.e. the 1st battery costs ~%d ships, the 2nd ~%d. One BATTERY order auto-builds up to 2, then reverts to fighters. Conquering a player's system drops its rate by %d (war damage)." % [s.MAX_BATTERIES, s.BATTERY_BUILD_REFERENCE_RATE, s.BATTERY_BUILD_REFERENCE_RATE, s.BATTERY_BUILD_REFERENCE_RATE, s.BATTERY_BUILD_REFERENCE_RATE * 2, s.CONQUEST_PRODUCTION_LOSS])
 	# --- optional modules: only described when active (FUT-45 P2) ---
 	if rs.rebellion:
 		lines.append("REBELLION (anti-snowball): dominance = your power / the average player's power, where power = systems x%d + (fighters + bombers x1.5) x%.1f + production x%.1f. So each extra SYSTEM raises your dominance the most; fighters add little; BATTERIES and bombers add ~nothing to it." % [int(s.REBELLION_DOMINANCE_WEIGHT_SYSTEMS), s.REBELLION_DOMINANCE_WEIGHT_COMBAT, s.REBELLION_DOMINANCE_WEIGHT_PRODUCTION])
@@ -152,7 +157,7 @@ static func rules_digest(ruleset = null) -> String:
 	lines.append("BATTERIES & SHIELDS (defense):" if rs.shields else "BATTERIES (defense):")
 	lines.append("- Batteries fire BEFORE ship combat (%d dmg/round, half vs bombers); they saturate against repeated waves the same turn. Bombers can destroy them." % int(s.BATTERY_DAMAGE_PER_ROUND))
 	if rs.shields:
-		lines.append("- Shield lines link two of YOUR entities (systems/stations) that each have >=%d batteries: they wear down and can blockade enemy fleets crossing between them; closed rings boost production. ENEMY shield lines slow/attrite YOUR attacks across them — avoid crossing them. You CAN activate one when listed in SHIELD OPTIONS — but do so SITUATIONALLY: to wall an actual invasion route or close a ring, NOT everywhere. Shields are a comparative good; blanketing the map just stalls into a stalemate." % s.SHIELD_MIN_BATTERIES)
+		lines.append(("- Shield lines link two of YOUR entities (systems/stations) that each have >=%d batteries. A fleet crossing between them loses about (sum of both endpoints' batteries) x %.2f of its ships (the SHORTER the line, the denser and harsher), and is stopped outright once the WEAKER endpoint alone reaches blockade strength — so a line is only as impassable as its weaker half. Closed rings add up to +%d%% production inside. ENEMY shield lines do the same to YOUR attacks — avoid crossing them. PRICE: the batteries on BOTH ends (each is turns of a system building no ships) plus %d turns where both endpoints build nothing to activate — SHIELD PROGRESS lists the exact ship cost per candidate pair. So a line pays off where it walls an ACTUAL invasion route or closes a ring — early on, expanding and out-producing beats fortifying, and blanketing the map just stalls into a stalemate.") % [s.SHIELD_MIN_BATTERIES, s.SHIELD_DAMAGE_FACTOR, int(s.SHIELD_RING_BONUS_INNER * 100.0), s.SHIELD_ACTIVATE_TIME])
 	if rs.stations:
 		lines.append("STATIONS (free-space outposts you CAN build when listed in STATION OPTIONS — costs material, max %d/player, destroyed if captured, invisible to enemies until ships/weapons reveal it): a station garrisons fighters, mounts batteries, SCANS for approaching enemies and links shields. A FORWARD station is an offensive staging base — launch fighters from it to hit distant or otherwise-unreachable stars with less morale loss. A DEFENSIVE station bridges a gap between far-apart systems so both can cover each other. Fit the choice to your posture (attack->forward, defend/consolidate->defensive)." % s.MAX_STATIONS_PER_PLAYER)
 	if rs.marauders:
@@ -753,10 +758,102 @@ static func tool_options(state: Dictionary) -> String:
 			for i in range(shield_opts.size()):
 				slines.append("- activate %d: %s" % [i, str(shield_opts[i]["label"])])
 			out += "\n\n== SHIELD OPTIONS (\"shields\": link two battery-rich entities into a defensive line; SITUATIONAL — usually []) ==\n" + "\n".join(slines)
+		# FUT-40 D: pairs that are not there YET. Without this the model only ever saw an empty option list and
+		# could not tell that shields were one or two battery orders away.
+		out += _shield_progress_block(state, owned)
 	else:
 		state["_shield_options"] = []
 
 	return out
+
+
+## FUT-40 D — candidate shield PAIRS with their build progress.
+##
+## Shields were never offered at all: `_shield_options` needs >=SHIELD_MIN_BATTERIES on BOTH endpoints,
+## and the model builds batteries so rarely that no pair ever qualified — the option list was empty every
+## turn, so shields were unreachable rather than merely unattractive (FUT-40 §29: 0 offers / 443 decisions).
+##
+## Listing EVERY reachable pair with how far along it is (rather than the engine nominating one) leaves the
+## choice with the model: it can keep investing in the pair it started, or switch when the threat picture
+## moves and a different line matters more. It also fixes the failure of the first attempt, where the engine
+## re-picked a single "best" pair each turn — a target that moves is a target nothing ever finishes
+## (measured: 6 pairs / 5 switches in 10 turns, batteries scattered, no pair ever completed).
+##
+## Ordered by remaining work (most advanced first), capped so the prompt stays small.
+static func _shield_progress_block(state: Dictionary, owned: Array) -> String:
+	if owned.size() < 2:
+		return ""
+	var rs := _rs(state.get("ruleset"))
+	if not rs.shields:
+		return ""
+	var minb: int = ShipTypes.SHIELD_MIN_BATTERIES
+	var pid: int = state.get("player_id", -1)
+	# Endpoints already carrying a line/activation are done — not candidates.
+	var busy: Dictionary = {}
+	for arr in [state.get("shield_lines", []), state.get("shield_activations", [])]:
+		for ln in arr:
+			if int(ln.get("owner_id", -1)) == pid:
+				busy[int(ln.get("system_a", -1))] = true
+				busy[int(ln.get("system_b", -1))] = true
+	var threatened: Dictionary = state.get("recently_attacked", {})
+
+	var cands: Array = []
+	for i in range(owned.size()):
+		for j in range(i + 1, owned.size()):
+			var a = owned[i]
+			var b = owned[j]
+			if busy.has(a.system_id) or busy.has(b.system_id):
+				continue
+			if a.position.distance_to(b.position) > _MAX_DIST:
+				continue
+			var need: int = maxi(0, minb - a.battery_count) + maxi(0, minb - b.battery_count)
+			if need <= 0:
+				continue  # already qualified — it shows up under SHIELD OPTIONS instead
+			cands.append({"a": a, "b": b, "need": need,
+				"d": a.position.distance_to(b.position),
+				"hot": threatened.has(a.system_id) or threatened.has(b.system_id)})
+	if cands.is_empty():
+		return ""
+	# Most advanced first; among equals prefer a threatened front, then the shorter line.
+	cands.sort_custom(func(x, y):
+		if x["need"] != y["need"]:
+			return x["need"] < y["need"]
+		if x["hot"] != y["hot"]:
+			return x["hot"]
+		return x["d"] < y["d"])
+
+	# FUT-40 D: spell out the per-pair PRICE right here, not just in the cached RULES prefix. An A/B
+	# (2026-07-21, seed 42, 1 game each) showed the model NEVER cited battery/shield cost when it lived
+	# only in the rules (0 of its reasons) but cited it concretely with this line present (5, incl. a
+	# "not batteries yet (too expensive)" refusal) — the same abstract-vs-on-the-object gap upgrade-worth
+	# fixed. Cost = build turns (PR-08d rate-scaled) x each rate + the two idle activation turns.
+	var lines: Array[String] = []
+	for c in cands.slice(0, _SHIELD_PROGRESS_MAX):
+		var a = c["a"]
+		var b = c["b"]
+		var ta: int = _battery_build_turns(a, maxi(0, minb - a.battery_count))
+		var tb: int = _battery_build_turns(b, maxi(0, minb - b.battery_count))
+		var ships: int = ta * a.production_rate + tb * b.production_rate \
+				+ ShipTypes.SHIELD_ACTIVATE_TIME * (a.production_rate + b.production_rate)
+		lines.append("- S%d(bat%d/%d, prod%d) + S%d(bat%d/%d, prod%d): %d more %s — S%d %dt, S%d %dt, +%dt activating = COST ~%d ships%s" % [
+			a.system_id, a.battery_count, minb, a.production_rate,
+			b.system_id, b.battery_count, minb, b.production_rate,
+			int(c["need"]), "battery" if int(c["need"]) == 1 else "batteries",
+			a.system_id, ta, b.system_id, tb, ShipTypes.SHIELD_ACTIVATE_TIME, ships,
+			"  [THREATENED front]" if c["hot"] else ""])
+	return "\n\n== SHIELD PROGRESS (pairs that could become a shield line; order BATTERY production on the named systems) ==\n" + "\n".join(lines)
+
+
+## Turns for `count` more batteries on `sys` under PR-08d (progress per turn = rate / (REF * (k+1))).
+static func _battery_build_turns(sys, count: int) -> int:
+	var turns: int = 0
+	var k: int = sys.battery_count
+	for _i in range(count):
+		var per_turn: float = float(sys.production_rate) \
+				/ float(ShipTypes.BATTERY_BUILD_REFERENCE_RATE * (k + 1))
+		turns += int(ceil(1.0 / maxf(per_turn, 0.0001)))
+		k += 1
+	return turns
 
 
 ## FUT-37 §27 / #134 P2 — legal shield-activation pairs. The activation apply-path runs a production
