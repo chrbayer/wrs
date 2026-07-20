@@ -788,3 +788,51 @@ bisher gemessene** (3.1–7.5pp Spread, keine tote Taktik). Die alte „Balanced
 ist damit endgültig überholt. **Nebenbefund:** Heuristik-KI baut nie Stationen/Schilde und raidet nie
 (0 in allen Läufen) — diese bleiben Mensch/LLM-exklusiv; ihre LLM-Balance-Wirkung steht als separate
 Verifikation aus (LLM-Sim).
+
+---
+
+## 17. Batteriebau an die Produktionsrate gekoppelt (PR-08d, 2026-07-20, gepaartes A/B)
+
+**Anlass (kein Balance-Ziel, sondern eine Unlogik):** Die Batterie-Bauzeit war `battery_count + 1` Runden
+— unabhängig von der Produktionsrate. Da der Bau-Modus die Schiffsproduktion blockiert, verzichtete eine
+Rate-8-Welt auf `(k+1)·8` Schiffe, eine Rate-1-Welt auf `(k+1)·1`: **Faktor 8 Aufpreis fürs Verteidigen bei
+identischer Batterie.** Genau dort, wo etwas zu verteidigen war, lohnte Verteidigung am wenigsten.
+
+**Änderung (PR-08d/DB-11b):** Baufortschritt skaliert mit dem Output —
+`effective_rate / (BATTERY_BUILD_REFERENCE_RATE × (battery_count + 1))`, REF = 3. Damit sind die **entgangenen
+Schiffe konstant über alle Raten** (`(k+1)·REF`); starke Welten zahlen schnell, schwache langsam.
+
+**Methode:** gepaartes A/B, je 160 Spiele, **identische Seeds 100–259**, medium/4P, binäre Snapshots beider
+Arme (`build_sim.sh`), 16 Worker. ⚠ **Nicht slot-rotiert** (feste CLI-Taktikreihenfolge) — die Absolutwerte
+sind daher *nicht* mit §16 vergleichbar; die gepaarten Deltas gelten (beide Arme teilen Seeds *und*
+Slot-Zuordnung), können aber einen slot-spezifischen Anteil tragen.
+
+| Taktik | Baseline | **REF=3** | REF=2 | Δ (REF=3) | p (McNemar) |
+|--------|---------:|----------:|------:|----------:|------------:|
+| Rush     | 32.5 | 26.2 | 28.8 | −6.2pp | 0.087 |
+| Fortress | 23.8 | **17.5** | **17.5** | −6.2pp | 0.076 |
+| Balanced | 16.9 | **25.0** | 21.2 | **+8.1pp** | **0.029** |
+| Economy  | 26.2 | 29.4 | 30.6 | +3.1pp | 0.50 |
+| Spread   | 15.6pp | **11.9pp** | 13.1pp | | |
+| Timeout  | 0.6% | 1.9% | 1.9% | | |
+
+**Befunde:**
+1. **Einziger signifikanter Effekt: Balanced +8.1pp** (p=0.029) — hebt die lange schwächste Taktik. Spread
+   engt sich 15.6→11.9pp. Fortress/Rush je −6.2pp sind richtungskonsistent, einzeln aber nicht signifikant.
+2. **Der Referenzwert ist KEIN Stellhebel.** REF=2 landet Fortress auf **exakt 17.5 %**, identisch zu REF=3,
+   und ist sonst überall schlechter (Spread 13.1pp, kein einziger Effekt signifikant, bestes p=0.099). Der
+   Fortress-Verlust stammt aus der **Kopplung selbst**, nicht aus ihrer Kalibrierung. Hypothese „niedrigerer
+   Referenzwert → schwache Welten fortifizieren schneller → Fortress erholt sich" ist **widerlegt**.
+3. **Mechanismus gegenläufig zur Intuition:** die Variante hat **weniger** Batterien (Peak-Median 54.5→51).
+   Die meisten Welten liegen unter Rate 3 und bauen nun langsamer — die Änderung **konzentriert** Verteidigung
+   auf produktionsstarke Welten, statt sie dünn zu verteilen. Daher verliert Fortress (fortifiziert überall)
+   und gewinnt Balanced.
+4. **Keine Performance-Regression:** bei identischer Last ist die Variante schneller (27.6s vs 32.7s / 8
+   Spiele). Eine Batch-Laufzeitspreizung (~40min vs ~5min) war ein Ausläufer-Effekt weniger Langpartien —
+   Batch-Dauer ist kein taugliches Performance-Signal, immer gleichlastig gegenmessen.
+
+**Verdict:** übernommen. Die Mechanik-Unlogik ist real und wird behoben; der Spread wird enger; der einzige
+belastbare Effekt ist positiv. **Preis:** Fortress fällt auf 17.5 % und ist neues Schlusslicht (vgl. §16:
+20.6 % slot-rotiert). Bewusste Entscheidung: eine zu schwache Taktik gehört an der Taktik repariert, nicht
+durch Verschlechtern der Mechanik kompensiert. **Offen:** Fortress-Nachjustierung als eigene Aufgabe, und
+eine slot-rotierte Nachmessung, bevor diese Deltas als allgemein gelten.

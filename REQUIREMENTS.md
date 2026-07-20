@@ -101,7 +101,8 @@
 | ~~DB-09b~~ | ~~Maintaining batteries has no production cost (toggle only prevents decay)~~ | ~~Removed~~ |
 | ~~DB-10~~ | ~~Batteries decay by `BATTERY_DECAY_PER_TURN` per turn when not building or maintaining~~ | ~~Removed~~ |
 | ~~DB-11~~ | ~~Building one battery requires `BATTERY_BUILD_TURNS` turns~~       | ~~Done~~ |
-| DB-11a | Battery build time scales with target level (like production upgrade) | ✅ Done |
+| ~~DB-11a~~ | ~~Battery build time scales with target level (like production upgrade)~~ | ~~Done~~ |
+| DB-11b | Battery build time scales with target level **and** with the system's production rate (see PR-08d) | ✅ Done |
 | DB-12 | On conquest, batteries are reduced to 50% (rounded down) | ✅ Done |
 
 ---
@@ -126,7 +127,8 @@
 | PR-07 | Production rate shall have a minimum of `MIN_PRODUCTION_RATE`           | ✅ Done |
 | ~~PR-08~~ | ~~Build Battery mode shall add one battery per turn (max 3)~~       | ~~Done~~ |
 | ~~PR-08a~~ | ~~Build Battery mode shall add one battery every `BATTERY_BUILD_TURNS` turns (max `MAX_BATTERIES`)~~ | ~~Done~~ |
-| PR-08b | Battery build time scales with target level (1 turn for 1st, 2 for 2nd, etc.), max `MAX_BATTERIES` | ✅ Done |
+| ~~PR-08b~~ | ~~Battery build time scales with target level (1 turn for 1st, 2 for 2nd, etc.), max `MAX_BATTERIES`~~ | ~~Done~~ |
+| PR-08d | Battery build progress per turn shall be `effective_rate / (BATTERY_BUILD_REFERENCE_RATE × (battery_count + 1))`, max `MAX_BATTERIES`. Build effort therefore scales with the system's output as well as the target level: a system at `BATTERY_BUILD_REFERENCE_RATE` keeps the former schedule (battery *k* in *k+1* turns), stronger systems build faster and weaker ones slower. This makes the **ship cost** of a battery constant across production rates — under the former fixed schedule a high-rate system forfeited proportionally more production for the same battery | ✅ Done |
 | PR-08c | Battery build mode shall continue until at least 2 batteries are built before auto-switching to Fighters | ✅ Done |
 | ~~PR-09~~ | ~~After building a battery, production mode shall switch to Maintain Batteries~~ | ~~Removed~~ |
 | ~~PR-09a~~ | ~~After building a battery, maintenance toggle shall be enabled automatically~~ | ~~Removed~~ |
@@ -1219,6 +1221,7 @@
 | ~~FIGHTER_PRODUCTION_RATE~~ | ~~0.5~~ | ~~Removed: fighters now deliver instantly each turn~~ |
 | BOMBER_PRODUCTION_MULTIPLIER | 0.5 | Bomber production rate multiplier (half of fighter rate) |
 | MAX_BATTERIES | 5 | Maximum defense batteries per system |
+| BATTERY_BUILD_REFERENCE_RATE | 3 | Production rate at which battery build time equals the former fixed schedule (battery *k* in *k+1* turns). Build progress per turn is `effective_rate / (this × (battery_count + 1))`, so the ship cost of a battery is constant across production rates (PR-08d) |
 | BATTERY_VS_FIGHTER | 1.0× | Battery effectiveness against fighters |
 | BATTERY_VS_BOMBER | 0.5× | Battery effectiveness against bombers |
 | BATTERY_DAMAGE_PER_ROUND | 3.0 | Damage dealt per battery per combat round |

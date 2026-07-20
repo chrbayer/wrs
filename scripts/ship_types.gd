@@ -20,6 +20,11 @@ const BOMBER_PRODUCTION_MULTIPLIER: float = 0.5  # Bombers produce at half rate 
 
 # Battery constants
 const MAX_BATTERIES: int = 5
+# PR-08d: production rate at which battery build time matches the old fixed schedule (battery k in
+# k+1 turns). Build effort now scales with output, so the SHIP cost of a battery is constant across
+# production rates — previously a rate-8 world forfeited 8x the ships of a rate-1 world for the
+# same battery, which is why strong systems never defended themselves.
+const BATTERY_BUILD_REFERENCE_RATE: int = 3
 const BATTERY_VS_FIGHTER: float = 1.0  # Full effectiveness vs fighters
 const BATTERY_VS_BOMBER: float = 0.5  # Reduced effectiveness vs bombers
 const BATTERY_DAMAGE_PER_ROUND: float = 3.0  # Damage dealt per battery per round

@@ -404,8 +404,11 @@ func process_production(ring_bonus: float = 0.0) -> void:
 						production_mode = ProductionMode.FIGHTERS
 		ProductionMode.BATTERY_BUILD:
 			if battery_count < ShipTypes.MAX_BATTERIES:
-				# Build time scales with target level (like production upgrade)
-				battery_build_progress += 1.0 / (battery_count + 1)
+				# PR-08d: build effort scales with the system's output (like fighters/bombers), not
+				# with wall-clock turns. Build time still rises with the target level; the reference
+				# rate keeps a rate-3 world on the old schedule (battery k in k+1 turns).
+				battery_build_progress += float(effective_rate) \
+						/ (ShipTypes.BATTERY_BUILD_REFERENCE_RATE * (battery_count + 1))
 				if battery_build_progress >= 1.0:
 					battery_count += 1
 					battery_build_progress = 0.0
@@ -471,7 +474,11 @@ func get_production_mode_string() -> String:
 			var done_turns = int(upgrade_progress * total_turns)
 			return UiStrings.t("prod_upgrade_status") % [done_turns, total_turns]
 		ProductionMode.BATTERY_BUILD:
-			var total_turns = battery_count + 1
+			# PR-08d: turns now depend on the production rate, so derive them from the per-turn step
+			# instead of assuming the old fixed (battery_count + 1) schedule.
+			var per_turn: float = float(production_rate) \
+					/ (ShipTypes.BATTERY_BUILD_REFERENCE_RATE * (battery_count + 1))
+			var total_turns = int(ceil(1.0 / max(per_turn, 0.0001)))
 			var done_turns = int(battery_build_progress * total_turns)
 			return UiStrings.t("prod_battery_status") % [done_turns, total_turns]
 		ProductionMode.SHIELD_ACTIVATE:

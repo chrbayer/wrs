@@ -64,7 +64,7 @@ Produktionsmodi (Doppelklick auf eigenes System):
 • Produce Fighters — Standard-Jäger produzieren
 • Produce Bombers — Bomber produzieren (halbe Rate)
 • Upgrade Production — Produktionsrate erhöhen
-• Build Battery — Verteidigungsbatterie bauen (max 5)
+• Build Battery — Verteidigungsbatterie bauen (max 5). Die Bauzeit hängt von der Produktionsrate ab: produktionsstarke Welten bauen schneller. Dadurch kostet eine Batterie überall gleich viele Schiffe an entgangener Produktion.
 
 Eroberte Systeme verlieren 1 Produktionsstufe.
 
@@ -90,7 +90,7 @@ Kampfmechaniken:
 • Verteidiger haben 1.5x Bonus
 • Batterien verursachen 3 Schaden pro Runde (halbe Wirkung gegen Bomber)
 • Flotten über 40 Schiffe kämpfen in Wellen
-• Batterien nutzen sich gegen jede weitere Welle derselben Runde ab (−20% pro Welle, min. 40%) — massierte Großangriffe überwinden Festungen, einzelne kleine Wellen nicht
+• Batterien nutzen sich gegen jede weitere Welle derselben Runde ab (−12% pro Welle, min. 40%) — massierte Großangriffe überwinden Festungen, einzelne kleine Wellen nicht
 • Pfeilfarben zeigen Reisezeit: Cyan=1, Grün=2, Gelb=3, Orange=4, Rot=5+ Runden
 • Eigene Flotten in Transit werden als Pfeile auf der Karte angezeigt
 
@@ -439,7 +439,7 @@ Production modes (double-click your own system):
 - Produce Fighters -- Produce standard fighters
 - Produce Bombers -- Produce bombers (half rate)
 - Upgrade Production -- Increase production rate
-- Build Battery -- Build defense battery (max 5)
+- Build Battery -- Build defense battery (max 5). Build time depends on the production rate: high-output worlds build faster, so a battery costs the same in forgone ships everywhere.
 
 Conquered systems lose 1 production level.
 
@@ -465,7 +465,7 @@ Combat mechanics:
 - Defenders get 1.5x bonus
 - Batteries deal 3 damage per round (half effect vs bombers)
 - Fleets over 40 ships fight in waves
-- Batteries wear down against each successive wave in the same turn (−20% per wave, min. 40%) — massed assaults overcome fortresses, single small waves do not
+- Batteries wear down against each successive wave in the same turn (−12% per wave, min. 40%) — massed assaults overcome fortresses, single small waves do not
 - Arrow colors show travel time: Cyan=1, Green=2, Yellow=3, Orange=4, Red=5+ turns
 - Your fleets in transit are shown as arrows on the map
 
