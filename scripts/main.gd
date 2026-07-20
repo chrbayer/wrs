@@ -138,6 +138,10 @@ var escort_slider: HSlider = null
 @onready var _patrol_overlay: Node2D = $MapContainer/PatrolOverlay
 # Blip overlay (drawn above patrol elements, z_index=10)
 @onready var _blip_overlay: Node2D = $MapContainer/BlipOverlay
+# Per-frame overlay redraw latches: true while the overlay had animated/dynamic content last frame,
+# so we can issue one final clear-redraw when it goes empty, then stop redrawing (CPU idle). See _process.
+var _blip_overlay_active: bool = false
+var _patrol_overlay_active: bool = false
 
 # Patrol panel
 @onready var patrol_panel: Panel = $HUD/PatrolPanel
@@ -518,6 +522,12 @@ func _ready() -> void:
 	# real SP window probes — a sim/harness instantiates main as a child and must not spawn probes.
 	if get_parent() == get_tree().root:
 		LlmConfig.autodetect_endpoints(self)
+
+	# Turn-based game: let the engine idle (redraw only on demand) so a static map costs almost no CPU.
+	# Interactive client only — the headless MP server and the simulation runner (main instantiated as a
+	# child, or launched --headless) must keep their normal loop cadence and are excluded here.
+	if get_parent() == get_tree().root and DisplayServer.get_name() != "headless":
+		OS.low_processor_usage_mode = true
 
 	version_label.text = "v" + ShipTypes.GAME_VERSION
 	get_tree().set_auto_accept_quit(false)
@@ -4079,6 +4089,20 @@ func _on_intercept_cancel_pressed() -> void:
 
 func _draw_patrol_routes_on(c: Node2D) -> void:
 	PatrolController.draw_patrol_routes(c, self)
+
+
+## True when the patrol overlay has anything to draw/animate this frame: a mouse-following
+## placement preview (patrol/intercept/park mode), pending intercept markers, or any patrol/
+## intercept fleet in transit. Used to gate the per-frame overlay redraw (see _process).
+func _patrol_overlay_has_content() -> bool:
+	if patrol_mode or intercept_mode or park_mode:
+		return true
+	if not _pending_intercept_markers.is_empty():
+		return true
+	for f in fleets_in_transit:
+		if f.is_patrol or f.is_intercept:
+			return true
+	return false
 
 func _draw_dashed_line_on(c: Node2D, from: Vector2, to: Vector2, color: Color,
 					  dash_len: float, gap_len: float, width: float) -> void:
@@ -10961,10 +10985,22 @@ func _update_waiting_label() -> void:
 
 
 func _process(delta: float) -> void:
-	# Keep overlays in sync with main redraws
+	# Keep overlays in sync with main redraws. Rather than redraw both overlays every frame (constant
+	# CPU even on a static map), only redraw while they have animated/dynamic content: blips pulse
+	# (sin over time), and the patrol overlay carries a mouse-following preview while placing or
+	# static routes/markers. The latch issues one final clear-redraw when content goes away, then we
+	# stop redrawing so an idle turn costs (almost) nothing.
 	if not server_mode and game_started:
-		_patrol_overlay.queue_redraw()
-		_blip_overlay.queue_redraw()
+		var blips_now: bool = not _fleet_blip_memory.is_empty()
+		if blips_now or _blip_overlay_active:
+			_blip_overlay.queue_redraw()
+		_blip_overlay_active = blips_now
+
+		var patrol_now: bool = _patrol_overlay_has_content()
+		if patrol_now or _patrol_overlay_active:
+			_patrol_overlay.queue_redraw()
+		_patrol_overlay_active = patrol_now
+
 		# FUT-35: animated contested markers need continuous redraw
 		if not _contested_system_ids.is_empty():
 			queue_redraw()

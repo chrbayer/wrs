@@ -65,6 +65,10 @@ func _get_radius() -> float:
 	return 10.0 + (production_rate * 2.5)
 
 var sprite: Sprite2D = null
+# Selection ring + halo as a SEPARATE sprite, generated once. The pulse animates its modulate.a
+# (cheap GPU op) instead of regenerating the whole star texture pixel-by-pixel every frame.
+var _sel_sprite: Sprite2D = null
+var _sel_sprite_radius: float = -1.0  # radius the current _sel_sprite texture was built for
 
 
 func _ready() -> void:
@@ -78,13 +82,19 @@ func _ready() -> void:
 	shape.radius = _get_radius() + 10
 	collision_shape.shape = shape
 
+	# Only the currently selected star needs per-frame processing (the pulse). set_selected() toggles it.
+	set_process(false)
 
+
+## Runs only while this star is selected (see set_selected). Animates the selection pulse cheaply
+## by fading the pre-built selection sprite's alpha — no per-frame texture regeneration.
 func _process(delta: float) -> void:
-	if is_selected:
-		selection_pulse_time += delta * PULSE_SPEED
-		_update_circle_visuals()
-	elif selection_pulse_time != 0.0:
-		selection_pulse_time = 0.0
+	if not is_selected:
+		return
+	selection_pulse_time += delta * PULSE_SPEED
+	if _sel_sprite:
+		var pulse: float = (sin(selection_pulse_time * TAU) + 1.0) / 2.0
+		_sel_sprite.modulate.a = 0.8 + pulse * 0.2
 
 
 func _create_sprite_visual() -> void:
@@ -137,48 +147,70 @@ func update_visuals() -> void:
 
 func _update_circle_visuals() -> void:
 	if sprite:
-		# Regenerate texture with new color
+		# Regenerate the BASE texture (core + outline) with the current owner colour. The animated
+		# selection ring/halo lives on a separate sprite (_sel_sprite) so this only runs on real state
+		# changes, never per frame.
 		var radius = _get_radius()
 		var total_size = int((radius + HALO_SIZE + SELECTION_OUTLINE_WIDTH) * 2 + 4)
 		var img = Image.create(total_size, total_size, false, Image.FORMAT_RGBA8)
 		var center = Vector2(total_size / 2.0, total_size / 2.0)
 		var color = _get_owner_color()
 
-		# Calculate pulse value (0.0 to 1.0)
-		var pulse = (sin(selection_pulse_time * TAU) + 1.0) / 2.0 if is_selected else 0.0
-
-		# Selection colors - cyan with pulse
-		var selection_color = Color(0.0, 0.9, 1.0, 0.8 + pulse * 0.2)  # Cyan, pulsing alpha
-		var halo_base_alpha = 0.3 + pulse * 0.2
-
 		for x in range(img.get_width()):
 			for y in range(img.get_height()):
 				var dist = Vector2(x, y).distance_to(center)
-
 				if dist <= radius:
-					# Star core
-					img.set_pixel(x, y, color)
+					img.set_pixel(x, y, color)  # star core
 				elif dist <= radius + 2:
-					# Normal outline
-					var outline_color = color.lightened(0.3)
-					img.set_pixel(x, y, outline_color)
-				elif is_selected:
-					# Selection effects
-					if dist <= radius + 2 + SELECTION_OUTLINE_WIDTH:
-						# Solid selection outline (4px)
-						img.set_pixel(x, y, selection_color)
-					elif dist <= radius + 2 + SELECTION_OUTLINE_WIDTH + HALO_SIZE:
-						# Soft halo glow
-						var halo_dist = dist - (radius + 2 + SELECTION_OUTLINE_WIDTH)
-						var halo_alpha = (1.0 - halo_dist / HALO_SIZE) * halo_base_alpha
-						var halo_color = Color(0.0, 0.9, 1.0, halo_alpha)
-						img.set_pixel(x, y, halo_color)
-					else:
-						img.set_pixel(x, y, Color(0, 0, 0, 0))
+					img.set_pixel(x, y, color.lightened(0.3))  # normal outline
 				else:
 					img.set_pixel(x, y, Color(0, 0, 0, 0))
 
 		sprite.texture = ImageTexture.create_from_image(img)
+
+	_update_selection_sprite()
+
+
+## Build the selection ring + halo texture once (at reference alpha), on a separate sprite whose
+## modulate.a is pulsed by _process. Rebuilt only if the star radius changed (production rate).
+func _ensure_selection_sprite() -> void:
+	var radius = _get_radius()
+	if _sel_sprite != null and _sel_sprite_radius == radius:
+		return
+	if _sel_sprite != null:
+		_sel_sprite.visible = false
+		_sel_sprite.queue_free()
+	var total_size = int((radius + HALO_SIZE + SELECTION_OUTLINE_WIDTH) * 2 + 4)
+	var img = Image.create(total_size, total_size, false, Image.FORMAT_RGBA8)
+	var center = Vector2(total_size / 2.0, total_size / 2.0)
+	for x in range(img.get_width()):
+		for y in range(img.get_height()):
+			var dist = Vector2(x, y).distance_to(center)
+			if dist <= radius + 2:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))  # core area is the base sprite's job
+			elif dist <= radius + 2 + SELECTION_OUTLINE_WIDTH:
+				img.set_pixel(x, y, Color(0.0, 0.9, 1.0, 1.0))  # solid ring (alpha pulsed via modulate)
+			elif dist <= radius + 2 + SELECTION_OUTLINE_WIDTH + HALO_SIZE:
+				var halo_dist = dist - (radius + 2 + SELECTION_OUTLINE_WIDTH)
+				img.set_pixel(x, y, Color(0.0, 0.9, 1.0, (1.0 - halo_dist / HALO_SIZE) * 0.5))  # halo
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	_sel_sprite = Sprite2D.new()
+	_sel_sprite.texture = ImageTexture.create_from_image(img)
+	_sel_sprite.visible = false
+	_sel_sprite.z_index = -1  # behind the base star sprite + labels (matches the old baked-in look)
+	_sel_sprite_radius = radius
+	add_child(_sel_sprite)
+
+
+## Keep the selection overlay in sync with is_selected (visibility only; alpha is animated in _process).
+func _update_selection_sprite() -> void:
+	if is_selected:
+		_ensure_selection_sprite()
+		_sel_sprite.modulate.a = 1.0
+		_sel_sprite.visible = true
+	elif _sel_sprite != null:
+		_sel_sprite.visible = false
 
 
 func _update_labels() -> void:
@@ -297,7 +329,10 @@ func set_selected(selected: bool) -> void:
 	is_selected = selected
 	if not selected:
 		selection_pulse_time = 0.0
-	_update_circle_visuals()
+	# Only the selected star runs _process (the pulse). Toggling this lets the engine idle (low-processor
+	# mode) when nothing is selected — no per-frame texture regeneration.
+	set_process(selected)
+	_update_selection_sprite()
 
 
 func set_system_owner(new_owner: int) -> void:
