@@ -55,7 +55,7 @@ Umkämpfte Systeme: Aus (Standard) / An
 
 	"Speichern & Laden": """• "Save"-Button (Topzeile): Spielstand in einen von mehreren Slots speichern
 • "Load Game" im Hauptmenü: gespeichertes Spiel auswählen und laden
-• Beim Spielabbruch (rotes X) wird gefragt, ob vorher gespeichert werden soll
+• Beim Verlassen eines laufenden Spiels (rotes X, ESC oder Fenster schließen) erscheint ein Dialog mit allen Möglichkeiten: mit oder ohne Speichern ins Hauptmenü oder die Anwendung beenden. Im Browser entfällt „Beenden" — dort ist das Hauptmenü der Endpunkt.
 • Im Browser (Webversion): Speichern und Laden funktioniert (Daten werden im IndexedDB des Browsers abgelegt). Die Stände sind browserspezifisch und gehen verloren, wenn der Browser-Cache geleert wird.""",
 
 	"Sternsysteme": """Jedes Sternsystem produziert pro Runde Schiffe. Die Produktionsrate (1–8) kann mit "Upgrade Production" erhöht werden — das dauert so viele Runden wie die aktuelle Rate.
@@ -292,9 +292,9 @@ Slow Mode eignet sich für Partien, bei denen Spieler nicht gleichzeitig online 
 • Rechtsklick bei offenem Sendedialog — abbrechen
 • Doppelklick auf eigenes System — Produktionspanel öffnen
 • "Orders"-Button — Dauerauftrag-Modus ein/aus
-• ESC — Aktuelle Aktion abbrechen / Panel schließen
+• ESC — Aktuelle Aktion abbrechen / Panel schließen; auf der leeren Karte öffnet ESC den Verlassen-Dialog
 • Leertaste — KI-Spiel pausieren/fortsetzen
-• Rotes X (oben rechts) — Spiel abbrechen und zum Startmenü zurückkehren
+• Rotes X (oben rechts) — Verlassen-Dialog öffnen
 
 Touch / Android:
 • Tippen auf System — Auswählen / Info anzeigen
@@ -430,7 +430,7 @@ Contested Systems: Off (default) / On
 
 	"Save & Load": """- "Save" button (top bar): save the game to one of several slots
 - "Load Game" in the main menu: select and load a saved game
-- When aborting (red X), you are asked whether to save first
+- Leaving a running game (red X, ESC or closing the window) opens one dialog with every option: go to the main menu with or without saving, or quit the application. In the browser "Quit" is omitted -- there the main menu is the terminal destination.
 - Browser (web version): saving and loading works -- data is stored in the browser's IndexedDB. Note: saves are browser-specific and are lost if you clear the browser cache.""",
 
 	"Star Systems": """Each star system produces ships per turn. The production rate (1-8) can be increased with "Upgrade Production" -- this takes as many turns as the current rate.
@@ -667,9 +667,9 @@ Slow Mode is ideal for games where players cannot be online at the same time (pl
 - Right-click while send dialog open -- Cancel it
 - Double-click own system -- Open production panel
 - "Orders" button -- Toggle order mode
-- ESC -- Cancel current action / close panel
+- ESC -- Cancel current action / close panel; on the bare map ESC opens the exit dialog
 - Space -- Pause/resume AI game
-- Red X (top right) -- Abort game and return to main menu
+- Red X (top right) -- Open the exit dialog
 
 Touch / Android:
 - Tap system -- Select / show info

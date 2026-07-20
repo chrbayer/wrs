@@ -249,6 +249,7 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var close_help_button: Button = $HUD/HelpScreen/VBox/CloseHelpButton
 @onready var help_button: Button = $HUD/TopBar/RightButtons/HelpButton
 @onready var quit_game_button: Button = $HUD/TopBar/RightButtons/QuitGameButton
+@onready var quit_app_button: Button = $HUD/SetupScreen/Scroll/VBox/QuitAppButton
 @onready var transition_quit_btn: Button = $TransitionLayer/TransitionScreen/QuitGameButton
 
 # Order config panel
@@ -427,13 +428,16 @@ var _save_load_title: Label = null
 var _save_load_cancel_btn: Button = null
 var _save_slot_buttons: Array[Button] = []
 var _save_load_mode: String = ""  # "save" or "load"
-var _quit_pending: bool = false   # true when save panel was opened from quit dialog
-var _quit_abort_mode: bool = false # true = abort to setup, false = quit application
-var _quit_confirm_panel: Panel = null
-var _quit_save_btn: Button = null
-var _quit_nosave_btn: Button = null
-var _quit_cancel_btn: Button = null
-var _quit_title_lbl: Label = null
+var _quit_pending: bool = false   # true when save panel was opened from the exit dialog
+# UI-39: what to do once the pending save finishes — "menu" or "quit". Empty when no exit is pending.
+var _exit_pending_action: String = ""
+var _exit_panel: Panel = null
+var _exit_title_lbl: Label = null
+var _exit_save_menu_btn: Button = null
+var _exit_menu_btn: Button = null
+var _exit_save_quit_btn: Button = null
+var _exit_quit_btn: Button = null
+var _exit_cancel_btn: Button = null
 var order_mode: bool = false           # Order creation mode active
 var order_mode_phase: int = 0          # 0=select source, 1=select target
 
@@ -756,6 +760,11 @@ func _setup_ui_connections() -> void:
 	save_button.pressed.connect(_on_save_game_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	quit_button.pressed.connect(func(): _quit_app())
+	# UI-39: quitting from the main menu needs no confirmation — no game is running, nothing is lost.
+	# Hidden on web, where the app cannot close its own tab (see _show_exit_dialog).
+	quit_app_button.pressed.connect(func(): _quit_app())
+	quit_app_button.visible = not OS.has_feature("web")
+	quit_button.visible = not OS.has_feature("web")
 	close_report_button.pressed.connect(_on_close_report_pressed)
 
 	# Action panel connections
@@ -1028,7 +1037,7 @@ func _refresh_ingame_texts() -> void:
 	end_turn_button.text = _t("end_turn")
 	end_turn_button.tooltip_text = _t("tt_end_turn")
 	help_button.tooltip_text = _t("tt_help")
-	quit_game_button.tooltip_text = _t("tt_abort_game")
+	quit_game_button.tooltip_text = _t("tt_exit_game")
 	# SendPanel
 	$HUD/SendPanel/VBox/TitleLabel.text = _t("send_fleet_title")
 	$HUD/SendPanel/VBox/FighterLabel.text = _t("fighters_label")
@@ -1084,6 +1093,8 @@ func _refresh_ingame_texts() -> void:
 	restart_button.tooltip_text = _t("tt_play_again")
 	quit_button.text = _t("quit")
 	quit_button.tooltip_text = _t("tt_quit")
+	quit_app_button.text = _t("quit")
+	quit_app_button.tooltip_text = _t("tt_quit")
 	# HelpScreen
 	close_help_button.text = _t("close")
 	close_help_button.tooltip_text = _t("tt_close_help")
@@ -1099,7 +1110,7 @@ func _refresh_ingame_texts() -> void:
 	cancel_order_button.tooltip_text = _t("tt_cancel_order")
 	# TransitionScreen
 	continue_button.text = _t("continue_btn")
-	transition_quit_btn.tooltip_text = _t("tt_abort_game")
+	transition_quit_btn.tooltip_text = _t("tt_exit_game")
 	# ActionPanel — production button tooltips
 	produce_fighters_btn.tooltip_text = _t("tt_prod_fighters")
 	produce_bombers_btn.tooltip_text = _t("tt_prod_bombers")
@@ -1109,14 +1120,15 @@ func _refresh_ingame_texts() -> void:
 	# CombatReportScreen
 	close_report_button.text = _t("close")
 	# Quit confirm dialog (dynamically created)
-	if _quit_title_lbl:
-		_quit_title_lbl.text = _t("quit_game_title")
-	if _quit_cancel_btn:
-		_quit_cancel_btn.text = _t("cancel")
-	if _quit_save_btn:
-		_quit_save_btn.text = _t("save_quit")
-	if _quit_nosave_btn:
-		_quit_nosave_btn.text = _t("quit_nosave")
+	# Exit dialog (UI-39, dynamically created). The menu row's label depends on SP vs MP and is
+	# set per call in _show_exit_dialog(); the neutral label is fine as a fallback here.
+	if _exit_title_lbl:
+		_exit_title_lbl.text = _t("exit_title")
+		_exit_save_menu_btn.text = _t("exit_save_menu")
+		_exit_menu_btn.text = _t("exit_menu")
+		_exit_save_quit_btn.text = _t("exit_save_quit")
+		_exit_quit_btn.text = _t("exit_quit")
+		_exit_cancel_btn.text = _t("cancel")
 	# Save/Load panel (dynamically created)
 	if _save_load_cancel_btn:
 		_save_load_cancel_btn.text = _t("cancel")
@@ -3394,11 +3406,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 	if event.is_action_pressed("ui_cancel"):
-		if _quit_confirm_panel and _quit_confirm_panel.visible:
-			_on_quit_cancel_pressed()
+		if _exit_panel and _exit_panel.visible:
+			_on_exit_cancel_pressed()
 		elif _save_load_panel and _save_load_panel.visible:
 			_save_load_panel.visible = false
 			_quit_pending = false
+			_exit_pending_action = ""
 		elif order_config_panel.visible:
 			_on_cancel_order_pressed()
 		elif order_mode:
@@ -3471,6 +3484,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			station_action_panel.visible = false
 			system_info_label.text = ""
 			queue_redraw()
+		elif game_started and not game_ended and not setup_screen.visible:
+			# UI-39: nothing left to close — ESC on the bare map is the keyboard entry to the
+			# exit dialog (the same one the HUD "X" and the window close button open).
+			_show_exit_dialog()
 		get_viewport().set_input_as_handled()
 
 
@@ -9235,9 +9252,11 @@ func _draw_standing_order_arrows() -> void:
 			system_info_label.text = _t("order_arrow_info") % [src_name, tgt_name, fg, bg]
 
 
+## Game over → main menu. UI-39: routed through the shared teardown so it releases the same
+## resources as every other menu return (LLM controllers, MP backend, star map nodes) — it used to
+## only swap screens, leaving an MP connection alive after the game had ended.
 func _on_restart_pressed() -> void:
-	game_over_screen.visible = false
-	_show_setup_screen()
+	_abort_game_to_setup()
 
 
 # ── FUT-05: Radar-Blip helpers ──────────────────────────────────────────────────
@@ -11328,10 +11347,13 @@ func _on_save_slot_pressed(idx: int) -> void:
 		save_game(slot_name)
 		if _quit_pending:
 			_quit_pending = false
-			if _quit_abort_mode:
-				_abort_game_to_setup()
-			else:
+			# UI-39: carry out the transition the exit dialog deferred until after the save.
+			if _exit_pending_action == "quit":
+				_stop_network_backend()
 				_quit_app()
+			else:
+				_abort_game_to_setup()
+			_exit_pending_action = ""
 	else:
 		if not load_game(slot_name):
 			push_error("load_game: failed to load slot %s" % slot_name)
@@ -11340,6 +11362,7 @@ func _on_save_slot_pressed(idx: int) -> void:
 func _on_save_load_cancel() -> void:
 	_save_load_panel.visible = false
 	_quit_pending = false
+	_exit_pending_action = ""
 
 
 ## Open the save panel (in-game Save button).
@@ -11372,50 +11395,56 @@ func _quit_app() -> void:
 	get_tree().quit()
 
 
-## Intercept window close — quit the application.
+## Intercept window close (desktop only — the browser never sends WM_CLOSE_REQUEST).
+## Outside a running game there is nothing to lose, so this quits straight away; inside one it
+## opens the shared exit dialog (UI-39) rather than a quit-only variant.
 func _on_quit_requested() -> void:
 	if server_mode:
 		_quit_app()
 		return
-	if _quit_confirm_panel and _quit_confirm_panel.visible:
-		return
 	if not game_started or game_ended:
+		_stop_network_backend()
 		_quit_app()
 		return
-	_quit_abort_mode = false
-	if _network_backend != null:
-		_quit_save_btn.visible = false
-		_quit_nosave_btn.text = _t("leave_quit")
-	else:
-		_quit_save_btn.visible = true
-		_quit_save_btn.text = _t("save_quit")
-		_quit_nosave_btn.text = _t("quit_nosave")
-	_quit_confirm_panel.visible = true
+	_show_exit_dialog()
 
 
-## X button — abort current game and return to setup screen.
+## HUD "X" / transition "X" / ESC on the bare map — leave the running game (UI-39).
 func _on_abort_game_pressed() -> void:
-	if _quit_confirm_panel and _quit_confirm_panel.visible:
-		return
 	if not game_started or game_ended:
 		_abort_game_to_setup()
 		return
-	_quit_abort_mode = true
+	_show_exit_dialog()
+
+
+## UI-39: the single exit dialog. Every way out of a running game lands here; the entry point no
+## longer decides the destination. Rows are filtered by context: saving needs a local (SP/hotseat)
+## game — the server owns MP state — and quitting is meaningless on web, where the app cannot close
+## its own tab, so there the main menu is the terminal destination.
+func _show_exit_dialog() -> void:
+	if _exit_panel == null or _exit_panel.visible:
+		return
+	var can_save: bool = _network_backend == null and game_started and not game_ended
+	var can_quit: bool = not OS.has_feature("web")
+	_exit_save_menu_btn.visible = can_save
+	_exit_save_quit_btn.visible = can_save and can_quit
+	_exit_quit_btn.visible = can_quit
+	# In MP leaving also disconnects, so the label says so instead of implying a local abort.
+	_exit_menu_btn.text = _t("exit_leave_menu") if _network_backend != null else _t("exit_menu")
+	_exit_panel.visible = true
+
+
+## Tear down an active MP connection (shared by every exit path so quitting never leaves the
+## socket dangling — including the lobby, where no game has started yet).
+func _stop_network_backend() -> void:
 	if _network_backend != null:
-		_quit_save_btn.visible = false
-		_quit_nosave_btn.text = _t("leave_menu")
-	else:
-		_quit_save_btn.visible = true
-		_quit_save_btn.text = _t("save_menu")
-		_quit_nosave_btn.text = _t("abort_nosave")
-	_quit_confirm_panel.visible = true
+		_network_backend.stop()
+		_network_backend = null
 
 
 func _abort_game_to_setup() -> void:
 	_reset_llm_state()  # cancel + free LLM controllers so their request threads don't linger/leak
-	if _network_backend != null:
-		_network_backend.stop()
-		_network_backend = null
+	_stop_network_backend()
 	_mp_slow_mode = false
 	_mp_orders_submitted = false
 	_mp_deadline_unix = 0.0
@@ -11424,6 +11453,7 @@ func _abort_game_to_setup() -> void:
 	_chat_selected_recipient = -2
 	game_started = false
 	game_ended = false
+	game_over_screen.visible = false  # UI-39d: every caller returns to the menu, so hide it here
 	# Clear star map nodes so the old galaxy doesn't show behind the setup screen
 	for child in systems_container.get_children():
 		child.queue_free()
@@ -11436,39 +11466,50 @@ func _abort_game_to_setup() -> void:
 	_show_setup_screen()
 
 
-func _on_quit_save_pressed() -> void:
-	_quit_confirm_panel.visible = false
+## UI-39: the four exit transitions. The "save &" variants defer the transition until the save
+## panel reports back (see _on_save_slot_pressed).
+func _on_exit_save_menu_pressed() -> void:
+	_begin_save_then_exit("menu")
+
+
+func _on_exit_save_quit_pressed() -> void:
+	_begin_save_then_exit("quit")
+
+
+func _on_exit_menu_pressed() -> void:
+	_exit_panel.visible = false
+	_abort_game_to_setup()
+
+
+func _on_exit_quit_pressed() -> void:
+	_exit_panel.visible = false
+	_stop_network_backend()
+	_quit_app()
+
+
+func _on_exit_cancel_pressed() -> void:
+	_exit_panel.visible = false
+
+
+func _begin_save_then_exit(action: String) -> void:
+	_exit_panel.visible = false
 	_quit_pending = true
+	_exit_pending_action = action
 	_show_save_load_panel("save")
-
-
-func _on_quit_nosave_pressed() -> void:
-	_quit_confirm_panel.visible = false
-	if _quit_abort_mode:
-		_abort_game_to_setup()
-	else:
-		if _network_backend != null:
-			_network_backend.stop()
-			_network_backend = null
-		_quit_app()
-
-
-func _on_quit_cancel_pressed() -> void:
-	_quit_confirm_panel.visible = false
 
 
 ## Build the quit-confirmation overlay panel (called once from _ready).
 func _create_quit_confirm_ui() -> void:
-	_quit_confirm_panel = Panel.new()
-	_quit_confirm_panel.visible = false
-	_quit_confirm_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_exit_panel = Panel.new()
+	_exit_panel.visible = false
+	_exit_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# Add to TransitionLayer (layer 10) so it renders above the hotseat
 	# transition screen (also in TransitionLayer) and above HUD (layer 1).
-	$TransitionLayer.add_child(_quit_confirm_panel)
+	$TransitionLayer.add_child(_exit_panel)
 
 	var center = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_quit_confirm_panel.add_child(center)
+	_exit_panel.add_child(center)
 
 	var inner = Panel.new()
 	inner.custom_minimum_size = Vector2(420, 0)
@@ -11486,29 +11527,29 @@ func _create_quit_confirm_ui() -> void:
 	box.add_theme_constant_override("separation", 14)
 	margin.add_child(box)
 
-	_quit_title_lbl = Label.new()
-	_quit_title_lbl.text = _t("quit_game_title")
-	_quit_title_lbl.add_theme_font_size_override("font_size", 28)
-	_quit_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_quit_title_lbl)
+	_exit_title_lbl = Label.new()
+	_exit_title_lbl.text = _t("exit_title")
+	_exit_title_lbl.add_theme_font_size_override("font_size", 28)
+	_exit_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_exit_title_lbl)
 
-	_quit_save_btn = Button.new()
-	_quit_save_btn.text = _t("save_quit")
-	_quit_save_btn.add_theme_font_size_override("font_size", 22)
-	_quit_save_btn.pressed.connect(_on_quit_save_pressed)
-	box.add_child(_quit_save_btn)
+	# UI-39: one row per transition. Which rows are visible is decided per call in
+	# _show_exit_dialog() (saving needs SP/hotseat, quitting is impossible on web).
+	_exit_save_menu_btn = _add_exit_button(box, "exit_save_menu", _on_exit_save_menu_pressed)
+	_exit_menu_btn = _add_exit_button(box, "exit_menu", _on_exit_menu_pressed)
+	_exit_save_quit_btn = _add_exit_button(box, "exit_save_quit", _on_exit_save_quit_pressed)
+	_exit_quit_btn = _add_exit_button(box, "exit_quit", _on_exit_quit_pressed)
+	_exit_cancel_btn = _add_exit_button(box, "cancel", _on_exit_cancel_pressed)
 
-	_quit_nosave_btn = Button.new()
-	_quit_nosave_btn.text = _t("quit_nosave")
-	_quit_nosave_btn.add_theme_font_size_override("font_size", 22)
-	_quit_nosave_btn.pressed.connect(_on_quit_nosave_pressed)
-	box.add_child(_quit_nosave_btn)
 
-	_quit_cancel_btn = Button.new()
-	_quit_cancel_btn.text = _t("cancel")
-	_quit_cancel_btn.add_theme_font_size_override("font_size", 22)
-	_quit_cancel_btn.pressed.connect(_on_quit_cancel_pressed)
-	box.add_child(_quit_cancel_btn)
+## Build one row of the exit dialog (UI-39).
+func _add_exit_button(box: VBoxContainer, key: String, handler: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = _t(key)
+	btn.add_theme_font_size_override("font_size", 22)
+	btn.pressed.connect(handler)
+	box.add_child(btn)
+	return btn
 
 
 # ── Chat (FUT-27 Phase 1 — Hotseat 1:1) ────────────────────────────────────

@@ -178,13 +178,16 @@ const DE: Dictionary = {
 	"slot_empty": "[leer]",
 	"autosave": "Autospeichern",
 
-	# Quit Dialogs
-	"leave_quit": "Verlassen & beenden",
-	"save_quit": "Speichern & beenden",
-	"quit_nosave": "Beenden ohne zu speichern",
-	"leave_menu": "Verlassen & Menü",
-	"save_menu": "Speichern & Menü",
-	"abort_nosave": "Abbrechen ohne zu speichern",
+	# Exit dialog (UI-39) — one dialog for every way out of a running game
+	"exit_title": "Spiel verlassen?",
+	"exit_save_menu": "Speichern & Hauptmenü",
+	"exit_menu": "Hauptmenü (ohne Speichern)",
+	"exit_leave_menu": "Spiel verlassen",
+	"exit_save_quit": "Speichern & Beenden",
+	"exit_quit": "Beenden (ohne Speichern)",
+	"main_menu": "Hauptmenü",
+	"tt_main_menu": "Zurück zum Hauptmenü",
+	"tt_exit_game": "Spiel verlassen — Hauptmenü oder Anwendung beenden",
 
 	# Name Input
 	"enter_name": "Spielername eingeben",
@@ -328,7 +331,6 @@ const DE: Dictionary = {
 	"tt_station_shield": "Schildlinie von dieser Station zu einem anderen System aktivieren",
 	"tt_play_again": "Zurück zum Startbildschirm für ein neues Spiel",
 	"tt_quit": "Anwendung beenden",
-	"tt_abort_game": "Spiel abbrechen und zum Hauptmenü zurückkehren",
 	"player_count_label": "Spieleranzahl:",
 	"tt_close_help": "Hilfe schließen",
 	"tt_save_order": "Diesen Dauerauftrag speichern",
@@ -457,7 +459,6 @@ const DE: Dictionary = {
 	"processing_turn": "Runde wird verarbeitet…",
 	"waiting_for": "Warte auf:\n%s",
 	"reconnect_window": "%s: Verbindung wiederherstellen %ds",
-	"quit_game_title": "Spiel beenden?",
 	# Fleet info (bottom bar)
 	"fleet_info_prefix": "Flotten: %d (%d Jäger",
 	"fleet_info_bombers": ", %d Bomber",
@@ -715,13 +716,16 @@ const EN: Dictionary = {
 	"slot_empty": "[empty]",
 	"autosave": "Auto-Save",
 
-	# Quit Dialogs
-	"leave_quit": "Leave & quit",
-	"save_quit": "Save & Quit",
-	"quit_nosave": "Quit without saving",
-	"leave_menu": "Leave & go to menu",
-	"save_menu": "Save & go to menu",
-	"abort_nosave": "Abort without saving",
+	# Exit dialog (UI-39) — one dialog for every way out of a running game
+	"exit_title": "Leave game?",
+	"exit_save_menu": "Save & main menu",
+	"exit_menu": "Main menu (no save)",
+	"exit_leave_menu": "Leave game",
+	"exit_save_quit": "Save & quit",
+	"exit_quit": "Quit (no save)",
+	"main_menu": "Main menu",
+	"tt_main_menu": "Return to the main menu",
+	"tt_exit_game": "Leave game — main menu or quit the application",
 
 	# Name Input
 	"enter_name": "Enter Player Name",
@@ -865,7 +869,6 @@ const EN: Dictionary = {
 	"tt_station_shield": "Activate a shield line from this station to another battery-equipped system or station",
 	"tt_play_again": "Return to the setup screen to start a new game",
 	"tt_quit": "Quit the application",
-	"tt_abort_game": "Abort game and return to main menu",
 	"player_count_label": "Number of Players:",
 	"tt_close_help": "Close help",
 	"tt_save_order": "Save this standing order",
@@ -994,7 +997,6 @@ const EN: Dictionary = {
 	"processing_turn": "Processing turn…",
 	"waiting_for": "Waiting for:\n%s",
 	"reconnect_window": "%s: reconnect window %ds",
-	"quit_game_title": "Quit game?",
 	# Fleet info (bottom bar)
 	"fleet_info_prefix": "Fleets: %d (%d fighters",
 	"fleet_info_bombers": ", %d bombers",
