@@ -836,3 +836,36 @@ belastbare Effekt ist positiv. **Preis:** Fortress fällt auf 17.5 % und ist neu
 20.6 % slot-rotiert). Bewusste Entscheidung: eine zu schwache Taktik gehört an der Taktik repariert, nicht
 durch Verschlechtern der Mechanik kompensiert. **Offen:** Fortress-Nachjustierung als eigene Aufgabe, und
 eine slot-rotierte Nachmessung, bevor diese Deltas als allgemein gelten.
+
+### 17a. Nachmessung slot-rotiert — §17 korrigiert (2026-07-20)
+
+Die in §17 berichteten Effekte stammten aus einem Lauf mit **fester CLI-Taktikreihenfolge**. Die dort
+angekündigte slot-rotierte Nachmessung (4 zyklische Reihenfolgen × 40 Spiele auf **denselben** Seeds
+100–139, gepaart über *(Rotation, Seed)*, je 160 Spiele/Arm) **widerlegt beide Kernaussagen von §17**:
+
+| Taktik | Baseline | PR-08d | Δ | p (McNemar) |
+|--------|---------:|-------:|------:|------------:|
+| Rush     | 30.0 | 27.5 | −2.5pp | 0.50 |
+| Fortress | 22.5 | **20.0** | −2.5pp | 0.52 |
+| Balanced | 18.1 | 20.6 | +2.5pp | 0.60 |
+| Economy  | 28.1 | 31.2 | +3.1pp | 0.36 |
+| Spread   | 11.9pp | **11.2pp** | | |
+| Timeout  | 1.2% | 0.6% | | |
+
+1. **„Balanced +8.1pp (p=0.029), einziger signifikanter Effekt"** → real **+2.5pp (p=0.60)**. Der Effekt
+   war überwiegend ein Slot-Artefakt.
+2. **„Fortress −6.2pp auf 17.5 %, neues Schlusslicht"** → real **−2.5pp auf 20.0 %**, im Einklang mit den
+   20.6 % aus §16 (marauders aus). Fortress steht, wo es stand.
+
+**Korrigiertes Verdict:** PR-08d ist **balance-neutral** — kein Effekt auch nur nahe Signifikanz, Spread
+praktisch unverändert (11.9→11.2pp), Timeout niedrig. Das ist für die Änderung ein *gutes* Ergebnis: sie
+behebt die Mechanik-Unlogik (konstante Schiffskosten einer Batterie über alle Produktionsraten) **ohne
+messbaren Balance-Preis**. Die in §17 als „Preis" gebuchte Fortress-Schwäche existiert nicht.
+
+**Folge:** die dort angekündigte Fortress-Nachjustierung ist **gegenstandslos** und wurde nicht umgesetzt
+(ein vorbereiteter Patch — Feindfront-Systeme erst auf `BATTERY_BUILD_REFERENCE_RATE` hochziehen, dann
+fortifizieren — liegt ungenutzt, da es keinen gemessenen Defekt zu beheben gibt).
+
+**Methodenlehre:** ein 4P-A/B mit fester Taktikreihenfolge kann Effekte in der Größenordnung ±6pp allein
+aus der Slot-Zuordnung erzeugen — auch bei identischen Seeds in beiden Armen und p<0.05. **Balance-Aussagen
+nur slot-rotiert treffen** (vgl. §16, §15).
