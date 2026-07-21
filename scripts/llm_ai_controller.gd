@@ -87,7 +87,7 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 		p_stations: Array = [], p_ai_state: Dictionary = {}, p_combat_reports: Array = [],
 		p_current_turn: int = 0, p_alliances: Array = [], p_negotiations: Array = [],
 		p_players_info: Array = [], p_contested_ids: Array = [],
-		p_next_contested_rotation_turn: int = 0, p_chat: Array = []) -> Dictionary:
+		p_next_contested_rotation_turn: int = 0, p_chat: Array = [], p_relations: Array = []) -> Dictionary:
 	if _aborted:
 		return {}  # controller cancelled (quit / new game) — don't start a turn against a dead game
 	if _busy:
@@ -99,7 +99,7 @@ func execute_turn_async(player_id: int, tactic: int, p_systems: Array, fleets: A
 	var result: Dictionary = await _resolve_turn(player_id, tactic, p_systems, fleets,
 		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state, p_combat_reports,
 		p_current_turn, p_alliances, p_negotiations, p_players_info, p_contested_ids,
-		p_next_contested_rotation_turn, p_chat)
+		p_next_contested_rotation_turn, p_chat, p_relations)
 	_busy = false
 	return result
 
@@ -111,12 +111,13 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		p_stations: Array = [], p_ai_state: Dictionary = {}, p_combat_reports: Array = [],
 		p_current_turn: int = 0, p_alliances: Array = [], p_negotiations: Array = [],
 		p_players_info: Array = [], p_contested_ids: Array = [],
-		p_next_contested_rotation_turn: int = 0, p_chat: Array = []) -> Dictionary:
+		p_next_contested_rotation_turn: int = 0, p_chat: Array = [], p_relations: Array = []) -> Dictionary:
 
 	var state: Dictionary = AiController._build_state(player_id, tactic, p_systems, fleets,
 		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state,
 		p_combat_reports, p_current_turn, p_alliances, p_negotiations, p_players_info)
 	state["contested_ids"] = p_contested_ids
+	state["relations"] = p_relations  # FUT-47: flat relations-ledger array (see _relations_to_array)
 	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
 	state["victory_condition"] = victory_condition  # TODO-93
 	state["ruleset"] = ruleset if ruleset != null else Ruleset.new()  # FUT-45 P2: null → FULL
@@ -147,6 +148,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.tool_options(state)
 		+ LlmPromptBuilder.diplomacy_options(state)
 		+ (LlmPromptBuilder.chat_digest(p_chat, player_id) if rs.diplomacy else "")
+		+ LlmPromptBuilder.relations_digest(state, player_id)  # FUT-47: persistent grudge/trust facts
 		+ LlmPromptBuilder.stage1_instruction())
 	var messages := [
 		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key, state["ruleset"])},

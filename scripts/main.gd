@@ -305,6 +305,12 @@ const CHAT_MAX_LENGTH: int = 300
 # FUT-37 chat dedup: minimum shared consecutive-word run for a near-duplicate drop (see _chat_is_duplicate).
 const CHAT_DUP_MIN_RUN: int = 6
 
+# FUT-47: relationship ledger — persistent, engine-tracked hard facts of how players have treated each
+# other, so the LLM's grudge/reputation prompting (llm_prompt_builder REPUTATION & GRUDGES) survives past
+# the 12-message chat window. _relations[aggressor_id][victim_id] = {attacks, systems_taken, betrayals
+# (Array of turns), gifts, last_turn}. Global (all pairs); perspectived per player only at prompt build.
+var _relations: Dictionary = {}
+
 # Alliance / Diplomacy state (FUT-29)
 var alliances: Array = []             # Array of alliance dicts (shared game state)
 var alliance_negotiations: Array = [] # Array of negotiation dicts (hotseat or server snapshot)
@@ -1382,6 +1388,7 @@ func _start_game(player_configs: Array = []) -> void:
 	_fleet_blip_memory.clear()
 	_mp_blip_memory.clear()
 	_chat_messages.clear()
+	_relations.clear()  # FUT-47: fresh relationship ledger for a new game
 	_chat_has_unread = false
 	alliances.clear()
 	alliance_negotiations.clear()
@@ -5385,7 +5392,8 @@ func _run_llm_prefetch(pid: int, turn: int) -> void:
 		pid, player.ai_tactic, systems, fleets_in_transit, system_memory,
 		shield_lines, shield_activations, stations, player.ai_state,
 		pending_combat_reports.get(pid, []), turn, alliances, alliance_negotiations,
-		players, _contested_system_ids, _next_contested_rotation_turn, _chat_messages)
+		players, _contested_system_ids, _next_contested_rotation_turn, _chat_messages,
+		_relations_to_array())  # FUT-47
 	_llm_infer_release(slot)
 	if _llm_prefetch.get(pid, {}).get("turn", -1) == turn:  # still relevant
 		_llm_prefetch[pid] = {"turn": turn, "done": true, "result": result}
@@ -5424,7 +5432,8 @@ func _execute_ai_turn() -> void:
 					shield_lines, shield_activations, stations, player.ai_state,
 					pending_combat_reports.get(current_player, []), current_turn,
 					alliances, alliance_negotiations, players,
-					_contested_system_ids, _next_contested_rotation_turn, _chat_messages)
+					_contested_system_ids, _next_contested_rotation_turn, _chat_messages,
+					_relations_to_array())  # FUT-47
 				_llm_infer_release(slot)
 		# Keep the entry (turn == current_turn) so a later _show_player_transition() this round does
 		# NOT re-fire a duplicate inference on this player's HTTPRequest. It refreshes next round when
@@ -7029,6 +7038,9 @@ func _process_turn_end() -> void:
 					}
 					system.fighter_count += merged[ally_id]["fighters"]
 					system.bomber_count  += merged[ally_id]["bombers"]
+					# FUT-47: an ally's fleet landing on your system becomes YOUR garrison — a gift of ships
+					# (this is exactly the gift-fleet mechanism). Records trust from giver to recipient.
+					_record_relation(ally_id, old_owner, "gift")
 					merged.erase(ally_id)
 
 		# Save reinforcement count for stage-0 defender display
@@ -7107,6 +7119,15 @@ func _process_turn_end() -> void:
 				system.owner_id = _best_pid
 		system.fighter_count = result["remaining_fighters"]
 		system.bomber_count = result["remaining_bombers"]
+
+		# FUT-47: record hostile acts against a PLAYER defender (old_owner) in the relations ledger.
+		# Every attacker scores an "attack"; the one who actually took the system (owner changed on a
+		# conquest) scores a "conquest" instead — which counts the attack AND the system taken, so no
+		# double-count. Neutral/rebel defenders (old_owner < 0) are filtered inside _record_relation.
+		if old_owner >= 0:
+			var _conqueror: int = system.owner_id if (result["conquest_occurred"] and system.owner_id != old_owner) else -1
+			for _atk_pid in original_attacker_forces:
+				_record_relation(_atk_pid, old_owner, "conquest" if _atk_pid == _conqueror else "attack")
 
 		# FUT-38 Phase 5: resolve carrier survival now that the post-combat owner is final.
 		# Ownership change destroys the previous owner's parked carriers (defenceless once the
@@ -9032,6 +9053,68 @@ func _get_entity_display_name(entity_id: int) -> String:
 	return "???"
 
 
+## FUT-47: record one act into the relationship ledger. kind: "attack" | "conquest" | "betray" | "gift".
+## Only real players (>=0) count — neutrals, rebels and marauders are not persons to hold a grudge against.
+## Mirrors exactly the events the game_logger already records, so the ledger is verifiable against its JSONL.
+func _record_relation(actor: int, target: int, kind: String) -> void:
+	if actor < 0 or target < 0 or actor == target:
+		return
+	if not _relations.has(actor):
+		_relations[actor] = {}
+	if not _relations[actor].has(target):
+		_relations[actor][target] = {
+			"attacks": 0, "systems_taken": 0, "betrayals": [], "gifts": 0, "last_turn": -1,
+		}
+	var rec: Dictionary = _relations[actor][target]
+	if kind == "attack" or kind == "conquest":
+		rec["attacks"] = int(rec["attacks"]) + 1
+		if kind == "conquest":
+			rec["systems_taken"] = int(rec["systems_taken"]) + 1
+		rec["last_turn"] = current_turn
+	elif kind == "betray":
+		if not (current_turn in rec["betrayals"]):
+			rec["betrayals"].append(current_turn)
+		rec["last_turn"] = current_turn
+	elif kind == "gift":
+		rec["gifts"] = int(rec["gifts"]) + 1
+
+
+## FUT-47: flatten the nested _relations dict to a JSON-safe array of records (int dict-keys don't
+## survive JSON). Used by save (SP) and serialize_for_player (MP).
+func _relations_to_array() -> Array:
+	var out: Array = []
+	for actor in _relations:
+		for target in _relations[actor]:
+			var rec: Dictionary = _relations[actor][target]
+			out.append({
+				"a": int(actor), "t": int(target),
+				"attacks": int(rec["attacks"]), "systems_taken": int(rec["systems_taken"]),
+				"betrayals": (rec["betrayals"] as Array).duplicate(),
+				"gifts": int(rec["gifts"]), "last_turn": int(rec["last_turn"]),
+			})
+	return out
+
+
+## FUT-47: rebuild _relations from the flat array (re-casting the float-decoded ints from JSON).
+func _relations_from_array(arr: Array) -> void:
+	_relations.clear()
+	for r in arr:
+		var d: Dictionary = r
+		var a: int = int(d.get("a", -1))
+		var t: int = int(d.get("t", -1))
+		if a < 0 or t < 0:
+			continue
+		var betr: Array = []
+		for b in d.get("betrayals", []):
+			betr.append(int(b))
+		if not _relations.has(a):
+			_relations[a] = {}
+		_relations[a][t] = {
+			"attacks": int(d.get("attacks", 0)), "systems_taken": int(d.get("systems_taken", 0)),
+			"betrayals": betr, "gifts": int(d.get("gifts", 0)), "last_turn": int(d.get("last_turn", -1)),
+		}
+
+
 ## Execute standing orders for a player at the start of their turn.
 func _execute_standing_orders(player_id: int) -> void:
 	if not standing_orders.has(player_id):
@@ -10852,6 +10935,7 @@ func _hotseat_alliance_terminate(alliance_id: String) -> void:
 		var _tp: int = al["player_b"] if al["player_a"] == current_player else al["player_a"]
 		_game_logger.log_alliance_event(current_turn, "terminate_initiated",
 			current_player, _tp, "", al["id"])
+		_record_relation(current_player, _tp, "betray")  # FUT-47: the terminator betrayed its partner
 		break
 
 
@@ -11065,6 +11149,7 @@ func save_game(slot_name: String) -> void:
 		"alliance_next_neg_seq": _next_neg_seq,
 		"alliance_next_seq": _next_alliance_seq,
 		"chat_messages": _chat_messages.duplicate(true),  # FUT-37: persist the chat log across save/load
+		"relations": _relations_to_array(),  # FUT-47: persist the relationship ledger
 	}
 	DirAccess.make_dir_recursive_absolute("user://saves")
 	var path = "user://saves/%s.json" % slot_name
@@ -11128,6 +11213,7 @@ func load_game(slot_name: String) -> bool:
 			e["ts"] = int(e["ts"])
 		_chat_messages.append(e)
 	_chat_has_unread = _chat_messages.any(func(mm): return not mm.get("read", true))
+	_relations_from_array(migrated.get("relations", []))  # FUT-47: restore the ledger
 	_update_chat_button()
 	_refresh_chat_display()
 	return true
@@ -11450,6 +11536,7 @@ func _abort_game_to_setup() -> void:
 	_mp_deadline_unix = 0.0
 	chat_panel.visible = false
 	_chat_messages.clear()
+	_relations.clear()  # FUT-47
 	_chat_selected_recipient = -2
 	game_started = false
 	game_ended = false
