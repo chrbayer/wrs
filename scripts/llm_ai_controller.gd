@@ -255,7 +255,8 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	for n in doctrine.get("notes", []):
 		var np: int = int(n.get("p", -1))
 		if np >= 0 and np != player_id and np in eligible:  # a note about yourself is meaningless
-			notes_state[str(np)] = {"note": str(n.get("note", "")), "turn": p_current_turn}
+			notes_state[str(np)] = {
+				"trust": str(n.get("trust", "")), "why": str(n.get("why", "")), "turn": p_current_turn}
 	if notes_state.size() > LlmPromptBuilder._NOTES_MAX:
 		# Drop the stalest impressions first.
 		var by_age: Array = notes_state.keys()
@@ -658,11 +659,12 @@ func _parse_doctrine(content: String) -> Dictionary:
 	for n in data.get("notes", []):
 		if typeof(n) != TYPE_DICTIONARY:
 			continue
-		var txt: String = str(n.get("note", "")).strip_edges()
 		var p: int = int(n.get("p", -1))
-		if p < 0 or txt.is_empty():
+		var trust: String = str(n.get("trust", "")).strip_edges().to_lower()
+		var why: String = str(n.get("why", "")).strip_edges()
+		if p < 0 or not (trust in LlmPromptBuilder.TRUST_LEVELS):
 			continue
-		notes.append({"p": p, "note": txt.substr(0, LlmPromptBuilder._NOTE_MAX_LEN)})
+		notes.append({"p": p, "trust": trust, "why": why.substr(0, LlmPromptBuilder._NOTE_MAX_LEN)})
 	return {
 		"posture": str(data.get("posture", "")),
 		"primary_target_owner": int(data.get("primary_target_owner", -1)),
