@@ -125,6 +125,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	state["prev_doctrine"] = p_ai_state.get("llm_doctrine", {})
 	state["prev_dominance"] = float(p_ai_state.get("llm_prev_dominance", -1.0))
 	state["prev_notes"] = p_ai_state.get("llm_notes", {})  # FUT-47 B: own subjective reads of others
+	state["chat"] = p_chat  # FUT-47 B: needed to decide who we have real social history with
 
 	# One structured record per turn (latency / doctrine / order stats / fallback) for analysis.
 	_turn_calls = []
@@ -248,9 +249,12 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# told to keep it current, not to append history); untouched players keep theirs. Capped so a long game
 	# cannot grow the prompt without bound.
 	var notes_state: Dictionary = (p_ai_state.get("llm_notes", {}) as Dictionary).duplicate()
+	# The gate is enforced here too, not just asked for in the prompt: a read about someone we have never
+	# dealt with socially is map commentary, and the world state already supplies that fresh each turn.
+	var eligible: Array = LlmPromptBuilder._social_contacts(state, player_id)
 	for n in doctrine.get("notes", []):
 		var np: int = int(n.get("p", -1))
-		if np >= 0 and np != player_id:  # a note about yourself is meaningless
+		if np >= 0 and np != player_id and np in eligible:  # a note about yourself is meaningless
 			notes_state[str(np)] = {"note": str(n.get("note", "")), "turn": p_current_turn}
 	if notes_state.size() > LlmPromptBuilder._NOTES_MAX:
 		# Drop the stalest impressions first.

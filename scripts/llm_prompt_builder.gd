@@ -363,13 +363,17 @@ static func relations_digest(state: Dictionary, pid: int) -> String:
 	var rel: Array = state.get("relations", [])
 	var notes: Dictionary = state.get("prev_notes", {})  # FUT-47 B: own subjective reads, keyed by str(pid)
 	var noted: Dictionary = {}                            # actors already printed from the ledger
-	if rel.is_empty() and notes.is_empty():
+	# FUT-47 B gate: which players a subjective read is even possible about (see _social_contacts). Computed
+	# up front because the block must render — to carry the gate — as soon as social contact exists, even
+	# before any attack/betrayal/note. Its absence early was exactly when the model filled notes with map talk.
+	var contacts: Array = _social_contacts(state, pid) if _rs(state.get("ruleset")).diplomacy else []
+	if rel.is_empty() and notes.is_empty() and contacts.is_empty():
 		return ""
 	var by_actor: Dictionary = {}  # actor_id -> ledger record, only acts done TO pid
 	for r in rel:
 		if int(r.get("t", -1)) == pid:
 			by_actor[int(r.get("a", -1))] = r
-	if by_actor.is_empty() and notes.is_empty():
+	if by_actor.is_empty() and notes.is_empty() and contacts.is_empty():
 		return ""
 	# Hostility score: a betrayal weighs heavier than a raid; gifts do not offset (warmth is separate).
 	var actors: Array = by_actor.keys()
@@ -407,9 +411,47 @@ static func relations_digest(state: Dictionary, pid: int) -> String:
 		if np == pid or noted.has(np):
 			continue
 		lines.append("- p%d [no acts on record]%s" % [np, _note_suffix(notes, np)])
-	if lines.is_empty():
+	# FUT-47 B gate: state per turn WHO a subjective read is even possible about. Without a concrete list
+	# the model filled "notes" with map observations (which the world state already gives it, fresh, every
+	# turn); with one, the only players on offer are those it has actually dealt with socially.
+	var gate: String = ""
+	if _rs(state.get("ruleset")).diplomacy:
+		if contacts.is_empty():
+			gate = "\nYou have had no dealings with anyone yet — output \"notes\": []."
+		else:
+			var cs: Array[String] = []
+			for c in contacts:
+				cs.append("p%d" % int(c))
+			gate = "\nYou may record a read ONLY for: %s (the players you have actually dealt with). For anyone else output nothing — and add a note at all only if your impression of them CHANGED this turn." % ", ".join(cs)
+	if lines.is_empty() and gate.is_empty():
 		return ""
-	return "\n\n== RELATIONS (what others have DONE to you — persists the whole game, beyond the chat window; 'your read' is your own past impression, not a fact) ==\n" + "\n".join(lines)
+	return "\n\n== RELATIONS (what others have DONE to you — persists the whole game, beyond the chat window; 'your read' is your own past impression, not a fact) ==\n" + "\n".join(lines) + gate
+
+
+## FUT-47 B gate: players `pid` has REAL social history with — someone has spoken to/about them, or there
+## is alliance history. Instruction alone did not stop the model filling "notes" with map observations
+## (measured); naming the concrete eligible players instead is the upgrade-worth pattern: the engine says
+## WHO a read is even possible about, and says so only when there is something social to read.
+static func _social_contacts(state: Dictionary, pid: int) -> Array:
+	var out: Dictionary = {}
+	for m in state.get("chat", []):
+		var s: int = int(m.get("sender_id", -1))
+		var to: int = int(m.get("recipient_id", -1))
+		if str(m.get("text", "")).strip_edges().is_empty():
+			continue
+		if s == pid and to >= 0 and to != pid:
+			out[to] = true          # we addressed them
+		elif s >= 0 and s != pid and (to == -1 or to == pid):
+			out[s] = true           # they spoke to us (or to all, and we heard it)
+	for arr in [state.get("alliances", []), state.get("negotiations", [])]:
+		for a in arr:
+			var pa: int = int(a.get("player_a", -1))
+			var pb: int = int(a.get("player_b", -1))
+			if pa == pid and pb >= 0:
+				out[pb] = true
+			elif pb == pid and pa >= 0:
+				out[pa] = true
+	return out.keys()
 
 
 ## FUT-47 B: render this player's stored subjective note, if any.
