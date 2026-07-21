@@ -157,7 +157,7 @@ static func rules_digest(ruleset = null) -> String:
 	lines.append("BATTERIES & SHIELDS (defense):" if rs.shields else "BATTERIES (defense):")
 	lines.append("- Batteries fire BEFORE ship combat (%d dmg/round, half vs bombers); they saturate against repeated waves the same turn. Bombers can destroy them." % int(s.BATTERY_DAMAGE_PER_ROUND))
 	if rs.shields:
-		lines.append(("- Shield lines link two of YOUR entities (systems/stations) that each have >=%d batteries. A fleet crossing between them loses about (sum of both endpoints' batteries) x %.2f of its ships (the SHORTER the line, the denser and harsher), and is stopped outright once the WEAKER endpoint alone reaches blockade strength — so a line is only as impassable as its weaker half. Closed rings add up to +%d%% production inside. ENEMY shield lines do the same to YOUR attacks — avoid crossing them. PRICE: the batteries on BOTH ends (each is turns of a system building no ships) plus %d turns where both endpoints build nothing to activate — SHIELD PROGRESS lists the exact ship cost per candidate pair. So a line pays off where it walls an ACTUAL invasion route or closes a ring — early on, expanding and out-producing beats fortifying, and blanketing the map just stalls into a stalemate.") % [s.SHIELD_MIN_BATTERIES, s.SHIELD_DAMAGE_FACTOR, int(s.SHIELD_RING_BONUS_INNER * 100.0), s.SHIELD_ACTIVATE_TIME])
+		lines.append(("- Shield lines link two of YOUR entities (systems/stations) that each have >=%d batteries. A fleet crossing between them loses about (sum of both endpoints' batteries) x %.2f of its ships (the SHORTER the line, the denser and harsher), and is stopped outright once the WEAKER endpoint alone reaches blockade strength — so a line is only as impassable as its weaker half. A line also HARDENS both its systems: each end fights off attackers with extra effective batteries worth ~%.1f x the neighbour's batteries (so two lines from battery-rich neighbours can add ~2 effective batteries to a defending star, on top of its own). Closed rings add up to +%d%% production inside. ENEMY shield lines do the same to YOUR attacks — avoid crossing them. PRICE: the batteries on BOTH ends (each is turns of a system building no ships) plus %d turns where both endpoints build nothing to activate — SHIELD PROGRESS lists the exact ship cost per candidate pair. So a line pays off where it walls an ACTUAL invasion route or closes a ring — early on, expanding and out-producing beats fortifying, and blanketing the map just stalls into a stalemate.") % [s.SHIELD_MIN_BATTERIES, s.SHIELD_DAMAGE_FACTOR, s.SHIELD_BATTERY_SUPPORT_FACTOR, int(s.SHIELD_RING_BONUS_INNER * 100.0), s.SHIELD_ACTIVATE_TIME])
 	if rs.stations:
 		lines.append("STATIONS (free-space outposts you CAN build when listed in STATION OPTIONS — costs material, max %d/player, destroyed if captured, invisible to enemies until ships/weapons reveal it): a station garrisons fighters, mounts batteries, SCANS for approaching enemies and links shields. A FORWARD station is an offensive staging base — launch fighters from it to hit distant or otherwise-unreachable stars with less morale loss. A DEFENSIVE station bridges a gap between far-apart systems so both can cover each other. Fit the choice to your posture (attack->forward, defend/consolidate->defensive)." % s.MAX_STATIONS_PER_PLAYER)
 	if rs.marauders:
@@ -787,14 +787,23 @@ static func _shield_progress_block(state: Dictionary, owned: Array) -> String:
 	if not rs.shields:
 		return ""
 	var minb: int = ShipTypes.SHIELD_MIN_BATTERIES
+	var maxlines: int = ShipTypes.MAX_SHIELD_LINES_PER_SYSTEM
 	var pid: int = state.get("player_id", -1)
-	# Endpoints already carrying a line/activation are done — not candidates.
-	var busy: Dictionary = {}
+	# Count lines PER star (not a boolean "has any") and record already-linked pairs — mirrors
+	# _shield_options. A star with one line still qualifies for a second (up to maxlines): that is
+	# a CHAIN, and it is the cheapest shield there is — the already-linked star is battery-ready, so
+	# extending the line to a new neighbour only has to fortify that ONE new star, not two. Blocking
+	# every already-linked star (the old boolean `busy`) hid exactly the cheapest, strongest builds.
+	var line_count: Dictionary = {}
+	var linked: Dictionary = {}
 	for arr in [state.get("shield_lines", []), state.get("shield_activations", [])]:
 		for ln in arr:
 			if int(ln.get("owner_id", -1)) == pid:
-				busy[int(ln.get("system_a", -1))] = true
-				busy[int(ln.get("system_b", -1))] = true
+				var ea := int(ln.get("system_a", -1))
+				var eb := int(ln.get("system_b", -1))
+				line_count[ea] = int(line_count.get(ea, 0)) + 1
+				line_count[eb] = int(line_count.get(eb, 0)) + 1
+				linked["%d-%d" % [mini(ea, eb), maxi(ea, eb)]] = true
 	var threatened: Dictionary = state.get("recently_attacked", {})
 
 	var cands: Array = []
@@ -802,8 +811,10 @@ static func _shield_progress_block(state: Dictionary, owned: Array) -> String:
 		for j in range(i + 1, owned.size()):
 			var a = owned[i]
 			var b = owned[j]
-			if busy.has(a.system_id) or busy.has(b.system_id):
-				continue
+			if int(line_count.get(a.system_id, 0)) >= maxlines or int(line_count.get(b.system_id, 0)) >= maxlines:
+				continue  # a star at its shield-line cap can take no more
+			if linked.has("%d-%d" % [mini(a.system_id, b.system_id), maxi(a.system_id, b.system_id)]):
+				continue  # this exact pair is already linked
 			if a.position.distance_to(b.position) > _MAX_DIST:
 				continue
 			var need: int = maxi(0, minb - a.battery_count) + maxi(0, minb - b.battery_count)
@@ -811,13 +822,17 @@ static func _shield_progress_block(state: Dictionary, owned: Array) -> String:
 				continue  # already qualified — it shows up under SHIELD OPTIONS instead
 			cands.append({"a": a, "b": b, "need": need,
 				"d": a.position.distance_to(b.position),
-				"hot": threatened.has(a.system_id) or threatened.has(b.system_id)})
+				"hot": threatened.has(a.system_id) or threatened.has(b.system_id),
+				"chain": int(line_count.get(a.system_id, 0)) + int(line_count.get(b.system_id, 0)) > 0})
 	if cands.is_empty():
 		return ""
-	# Most advanced first; among equals prefer a threatened front, then the shorter line.
+	# Cheapest first: fewest batteries still needed, then a CHAIN (extends an existing line — only one
+	# star to fortify, so it is the best value), then a threatened front, then the shorter line.
 	cands.sort_custom(func(x, y):
 		if x["need"] != y["need"]:
 			return x["need"] < y["need"]
+		if x["chain"] != y["chain"]:
+			return x["chain"]
 		if x["hot"] != y["hot"]:
 			return x["hot"]
 		return x["d"] < y["d"])
@@ -835,13 +850,16 @@ static func _shield_progress_block(state: Dictionary, owned: Array) -> String:
 		var tb: int = _battery_build_turns(b, maxi(0, minb - b.battery_count))
 		var ships: int = ta * a.production_rate + tb * b.production_rate \
 				+ ShipTypes.SHIELD_ACTIVATE_TIME * (a.production_rate + b.production_rate)
-		lines.append("- S%d(bat%d/%d, prod%d) + S%d(bat%d/%d, prod%d): %d more %s — S%d %dt, S%d %dt, +%dt activating = COST ~%d ships%s" % [
-			a.system_id, a.battery_count, minb, a.production_rate,
-			b.system_id, b.battery_count, minb, b.production_rate,
+		var la := int(line_count.get(a.system_id, 0))
+		var lb := int(line_count.get(b.system_id, 0))
+		var chain_tag := "  [CHAIN — extends an existing line, only one star to fortify → cheap]" if c["chain"] else ""
+		lines.append("- S%d(bat%d/%d, prod%d, %dline) + S%d(bat%d/%d, prod%d, %dline): %d more %s — S%d %dt, S%d %dt, +%dt activating = COST ~%d ships%s%s" % [
+			a.system_id, a.battery_count, minb, a.production_rate, la,
+			b.system_id, b.battery_count, minb, b.production_rate, lb,
 			int(c["need"]), "battery" if int(c["need"]) == 1 else "batteries",
 			a.system_id, ta, b.system_id, tb, ShipTypes.SHIELD_ACTIVATE_TIME, ships,
-			"  [THREATENED front]" if c["hot"] else ""])
-	return "\n\n== SHIELD PROGRESS (pairs that could become a shield line; order BATTERY production on the named systems) ==\n" + "\n".join(lines)
+			"  [THREATENED front]" if c["hot"] else "", chain_tag])
+	return "\n\n== SHIELD PROGRESS (pairs that could become a shield line; order BATTERY production on the named systems; a star already in a line is battery-ready, so extending from it is cheap) ==\n" + "\n".join(lines)
 
 
 ## Turns for `count` more batteries on `sys` under PR-08d (progress per turn = rate / (REF * (k+1))).
