@@ -189,7 +189,8 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 					game.shield_lines, game.shield_activations, game.stations,
 					game.players[pid].ai_state, game.pending_combat_reports.get(pid, []),
 					game.current_turn, game.alliances, game.alliance_negotiations, game.players,
-					game._contested_system_ids, game._next_contested_rotation_turn, game._chat_messages)
+					game._contested_system_ids, game._next_contested_rotation_turn, game._chat_messages,
+					game._relations_to_array())  # FUT-47
 			else:
 				gathered[pid] = GameSession.compute_ai_decisions(
 					game, pid, tactic_int, game.players[pid].ai_state,

@@ -808,6 +808,7 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
 		var other: int = al["player_b"] if al["player_a"] == player_id else al["player_a"]
 		_game._game_logger.log_alliance_event(_game.current_turn, "terminate_initiated",
 			player_id, other, "", alliance_id)
+		_game._record_relation(player_id, other, "betray")  # FUT-47: MP betray path (human + AI)
 		_send_alliance_event([other], {
 			"type": "alliance_event", "event": "termination_notice", "alliance_id": alliance_id,
 		})
@@ -1847,7 +1848,8 @@ func _gather_ai_orders(player_id: int, is_disconnected: bool) -> Dictionary:
 			_game.shield_lines, _game.shield_activations, _game.stations,
 			player.ai_state, _game.pending_combat_reports.get(player_id, []),
 			_game.current_turn, _game.alliances, _game.alliance_negotiations, _game.players,
-			_game._contested_system_ids, _game._next_contested_rotation_turn, _chat_history)
+			_game._contested_system_ids, _game._next_contested_rotation_turn, _chat_history,
+			_game._relations_to_array())  # FUT-47
 		if not d.is_empty():
 			return d  # LLM turn (orders + optional diplomacy + chat)
 		# empty => controller aborted/failed: fall through to the heuristic
