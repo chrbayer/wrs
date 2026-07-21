@@ -124,6 +124,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	state["allied_victory"] = allied_victory
 	state["prev_doctrine"] = p_ai_state.get("llm_doctrine", {})
 	state["prev_dominance"] = float(p_ai_state.get("llm_prev_dominance", -1.0))
+	state["prev_notes"] = p_ai_state.get("llm_notes", {})  # FUT-47 B: own subjective reads of others
 
 	# One structured record per turn (latency / doctrine / order stats / fallback) for analysis.
 	_turn_calls = []
@@ -239,8 +240,26 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	rec["orders"] = stats  # proposed / accepted / dropped per category (illegal-order signal)
 	rec["calls"] = _turn_calls  # per-call telemetry (ts / req+resp bytes / status / ms)
 	if not doctrine.is_empty():
-		orders["ai_state"]["llm_doctrine"] = doctrine  # carry for next-turn continuity
+		var doc_store: Dictionary = doctrine.duplicate()
+		doc_store.erase("notes")  # FUT-47 B: notes live in llm_notes; don't duplicate them into the doctrine
+		orders["ai_state"]["llm_doctrine"] = doc_store  # carry for next-turn continuity
 	orders["ai_state"]["llm_prev_dominance"] = float(state.get("own_dominance", -1.0))  # for trend next turn
+	# FUT-47 B: carry the subjective notes. A new note REPLACES the old one for that player (the model is
+	# told to keep it current, not to append history); untouched players keep theirs. Capped so a long game
+	# cannot grow the prompt without bound.
+	var notes_state: Dictionary = (p_ai_state.get("llm_notes", {}) as Dictionary).duplicate()
+	for n in doctrine.get("notes", []):
+		var np: int = int(n.get("p", -1))
+		if np >= 0 and np != player_id:  # a note about yourself is meaningless
+			notes_state[str(np)] = {"note": str(n.get("note", "")), "turn": p_current_turn}
+	if notes_state.size() > LlmPromptBuilder._NOTES_MAX:
+		# Drop the stalest impressions first.
+		var by_age: Array = notes_state.keys()
+		by_age.sort_custom(func(x, y): return int(notes_state[x].get("turn", 0)) > int(notes_state[y].get("turn", 0)))
+		for k in by_age.slice(LlmPromptBuilder._NOTES_MAX):
+			notes_state.erase(k)
+	if not notes_state.is_empty():
+		orders["ai_state"]["llm_notes"] = notes_state
 	_log_eval(rec)
 	return orders
 
@@ -630,11 +649,22 @@ func _parse_doctrine(content: String) -> Dictionary:
 	var data = _json_parse_quiet(json_str)
 	if typeof(data) != TYPE_DICTIONARY:
 		return {}
+	# FUT-47 B: subjective per-player notes (may be absent — diplomacy off, or nothing to say).
+	var notes: Array = []
+	for n in data.get("notes", []):
+		if typeof(n) != TYPE_DICTIONARY:
+			continue
+		var txt: String = str(n.get("note", "")).strip_edges()
+		var p: int = int(n.get("p", -1))
+		if p < 0 or txt.is_empty():
+			continue
+		notes.append({"p": p, "note": txt.substr(0, LlmPromptBuilder._NOTE_MAX_LEN)})
 	return {
 		"posture": str(data.get("posture", "")),
 		"primary_target_owner": int(data.get("primary_target_owner", -1)),
 		"production_stance": str(data.get("production_stance", "")),
 		"reason": str(data.get("reason", "")),
+		"notes": notes,
 	}
 
 
