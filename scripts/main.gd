@@ -1759,7 +1759,7 @@ func _update_fog_of_war() -> void:
 			if dist > r_detect:
 				continue
 			if best_blip_pos == Vector2.ZERO:
-				best_blip_pos = closest
+				best_blip_pos = seg["end"]
 			if best_hint == "" and dist <= r_detect * src["size_ratio"]:
 				best_hint = _fleet_size_hint(signature)
 		if best_blip_pos != Vector2.ZERO:
@@ -1824,7 +1824,7 @@ func _update_fog_of_war() -> void:
 				if dist > r_detect:
 					continue
 				if best_blip_pos == Vector2.ZERO:
-					best_blip_pos = closest
+					best_blip_pos = seg["end"]
 				if best_hint == "" and dist <= r_detect * src["size_ratio"]:
 					best_hint = _fleet_size_hint(sig)
 			if best_blip_pos != Vector2.ZERO:
@@ -1980,7 +1980,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 			if dist > r_detect:
 				continue
 			if best_blip_pos == Vector2.ZERO:
-				best_blip_pos = closest
+				best_blip_pos = seg["end"]
 			if best_hint == "" and dist <= r_detect * src["size_ratio"]:
 				best_hint = _fleet_size_hint(signature)
 		if best_blip_pos != Vector2.ZERO:
@@ -2047,7 +2047,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 				if dist > r_detect:
 					continue
 				if best_blip_pos == Vector2.ZERO:
-					best_blip_pos = closest
+					best_blip_pos = seg["end"]
 				if best_hint == "" and dist <= r_detect * src["size_ratio"]:
 					best_hint = _fleet_size_hint(sig)
 			if best_blip_pos != Vector2.ZERO:
