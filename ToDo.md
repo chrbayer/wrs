@@ -147,6 +147,15 @@
 
 ## Requirements-Nachdokumentation (2026-07-22)
 
+- ~~Werkzeug sichern statt wegwerfen~~ 2026-07-22: die beiden heute entstandenen Wegwerf-Tests sind jetzt
+  dauerhaft — Protokoll-Handshake als viertes Szenario in `run_mp_test.sh` (Wächter für NET-14: vergessener
+  Versions-Bump fällt sonst erst beim ausgesperrten Client auf), Save/Load-Round-Trip als
+  `tools/save_load_test.gd` (RS-18). Darüber ein Dach: **`./run_checks.sh`** = parse (33 Skripte) + Sim-Smoke
+  (2 Spiele) + Save/Load + MP-Test, ~20 s, ein Exit-Code. Beide Tests sind auf **Diskriminierung** geprüft
+  (gegen den Stand vor dem jeweiligen Fix schlagen sie fehl), und der Suite-Exit ist in beide Richtungen
+  verifiziert. `tools/save_load_test.gd` gibt den Game-Node vor `quit()` explizit frei — sonst bricht Godot
+  beim Teardown mit SIGABRT ab und der Exit-Code wäre für einen Runner wertlos (134 trotz PASS).
+
 - ~~**#2** MP-Smoke-Test FUT-45 + **#3** MP-Smoke-Test FUT-46~~ 2026-07-22: beide **automatisiert** statt
   von Hand — `./run_mp_test.sh` startet einen headless Server und fährt ihn mit einem skriptgesteuerten
   Client über die Leitung (`tools/mp_integration_test.gd`), drei Szenarien:

@@ -9,6 +9,9 @@ extends SceneTree
 ##                  ruleset must report them off (RS-15/RS-16)
 ##   standing     — a standing order must run AFTER the manual orders (TR-06): the manual fleet keeps
 ##                  its full requested size instead of finding the source already swept empty
+##   protocol     — the version handshake (NET-13/NET-14): a mismatched protocol is rejected before
+##                  routing, the matching one is accepted. This is the guard for the rule that
+##                  PROTOCOL_VERSION must be bumped on every change to the message catalogue.
 
 var _ws: WebSocketPeer
 var _scenario := "modules_on"
@@ -33,6 +36,11 @@ func _init() -> void:
 func _process(_d: float) -> bool:
 	_ws.poll()
 	if _ws.get_ready_state() == WebSocketPeer.STATE_OPEN and _phase == "connect":
+		if _scenario == "protocol":
+			_phase = "protocol_bad"
+			_send({"type": "list_games", "protocol": ShipTypes.PROTOCOL_VERSION + 998})
+			print("[mp] list_games sent with a WRONG protocol version")
+			return false
 		_phase = "creating"
 		var modules_on: bool = _scenario != "modules_off"
 		_send({
@@ -66,7 +74,22 @@ func _handle(msg: Dictionary) -> void:
 			_my_id = int(msg.get("player_id", -1))
 			_send({"type": "start_game"})
 		"error":
-			print("[mp] server error: ", msg.get("message", ""))
+			var text := str(msg.get("message", ""))
+			print("[mp] server error: ", text)
+			if _scenario == "protocol" and _phase == "protocol_bad":
+				if not text.contains("protocol version mismatch"):
+					_report(false, "wrong protocol was rejected, but not with a version-mismatch error")
+					return
+				_log.append("mismatch rejected: " + text)
+				_phase = "protocol_good"
+				_send({"type": "list_games", "protocol": ShipTypes.PROTOCOL_VERSION})
+				print("[mp] list_games sent with the MATCHING protocol version")
+		"game_list":
+			if _scenario == "protocol":
+				if _phase == "protocol_good":
+					_report(true, "mismatch rejected, matching version accepted")
+				else:
+					_report(false, "the WRONG protocol version was accepted — the handshake is not enforced")
 		"game_started":
 			_state = msg.get("state", {})
 			_on_started()

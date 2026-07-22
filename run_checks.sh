@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Pre-commit sanity pass — "did I break anything?" in one command.
+#
+#   1. parse    every scripts/*.gd and tools/*.gd is parseable
+#   2. sim      a short headless simulation actually plays games to a winner
+#   3. save     save/load restores the module set a game was played with (RS-18)
+#   4. mp       the MP integration test (FUT-45 toggles, FUT-46 ordering, protocol handshake)
+#
+# Usage: ./run_checks.sh [step ...]        (default: all four; steps: parse sim save mp)
+# Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
+#
+# NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
+# handover, and the single-player transition screens.
+
+set -uo pipefail
+cd "$(dirname "$0")"
+
+GODOT="${GODOT:-godot}"
+STEPS=("$@")
+if [ ${#STEPS[@]} -eq 0 ]; then
+    STEPS=(parse sim save mp)
+fi
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+FAILED=0
+
+step_header() { printf '\n══ %s ══════════════════════════════════════\n' "$1"; }
+verdict() {  # verdict <ok:0|1> <label> <detail>
+    if [ "$1" -eq 0 ]; then printf '   PASS  %s — %s\n' "$2" "$3"
+    else printf '   FAIL  %s — %s\n' "$2" "$3"; FAILED=1; fi
+}
+
+run_parse() {
+    step_header "parse"
+    local bad=0 count=0 f out
+    for f in scripts/*.gd tools/*.gd; do
+        [ -e "$f" ] || continue
+        count=$((count + 1))
+        out=$("$GODOT" --headless --check-only --script "$f" 2>&1 | grep -iE "^(SCRIPT )?ERROR|Parse Error" | head -3)
+        if [ -n "$out" ]; then
+            printf '   %s\n%s\n' "$f" "$out"
+            bad=$((bad + 1))
+        fi
+    done
+    verdict "$([ "$bad" -eq 0 ] && echo 0 || echo 1)" "parse" "$((count - bad))/$count scripts clean"
+}
+
+run_sim() {
+    step_header "sim"
+    local out games
+    out=$("$GODOT" --headless scenes/simulation.tscn -- --sim --games=2 --players=3 \
+        --tactics=BALANCED,RUSH,FORTRESS --map=small --seed=77 --max-turns=150 \
+        --out="$WORK/sim" 2>&1)
+    games=$(wc -l < "$WORK/sim/games.jsonl" 2>/dev/null || echo 0)
+    if [ "$games" -ge 2 ]; then
+        verdict 0 "sim" "$games games played to a result"
+    else
+        echo "$out" | tail -15
+        verdict 1 "sim" "expected 2 finished games, got $games"
+    fi
+}
+
+run_save() {
+    step_header "save"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/save_load_test.gd 2>&1 | grep -E "^\[save\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|MISMATCH" | sed 's/^/   /'
+    verdict "$rc" "save" "module toggles survive save/load"
+}
+
+run_mp() {
+    step_header "mp"
+    local out rc
+    out=$(./run_mp_test.sh 2>&1)
+    rc=$?
+    echo "$out" | grep -E "^\[mp\] RESULT" | sed 's/^/   /'
+    verdict "$rc" "mp" "server-side scenarios"
+}
+
+for step in "${STEPS[@]}"; do
+    case "$step" in
+        parse) run_parse ;;
+        sim)   run_sim ;;
+        save)  run_save ;;
+        mp)    run_mp ;;
+        *)     echo "unknown step: $step (parse|sim|save|mp)" >&2; FAILED=1 ;;
+    esac
+done
+
+printf '\n'
+if [ "$FAILED" -eq 0 ]; then echo "ALL CHECKS PASSED"; else echo "CHECKS FAILED — see above"; fi
+exit "$FAILED"

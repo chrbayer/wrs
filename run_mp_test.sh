@@ -5,8 +5,9 @@
 #   modules_on   FUT-45: with stations+patrols ENABLED the orders take effect  (positive control)
 #   modules_off  FUT-45: with them DISABLED the same orders are dropped AND the state reports them off
 #   standing     FUT-46: standing orders run AFTER the manual orders (TR-06)
+#   protocol     NET-13/14: a mismatched protocol version is rejected, the matching one accepted
 #
-# Usage: ./run_mp_test.sh [scenario ...]      (default: all three)
+# Usage: ./run_mp_test.sh [scenario ...]      (default: all four)
 # Exits non-zero if any scenario fails.
 
 set -uo pipefail
@@ -16,7 +17,7 @@ GODOT="${GODOT:-godot}"
 PORT=7778
 SCENARIOS=("$@")
 if [ ${#SCENARIOS[@]} -eq 0 ]; then
-    SCENARIOS=(modules_on modules_off standing)
+    SCENARIOS=(modules_on modules_off standing protocol)
 fi
 
 LOG_DIR="$(mktemp -d)"

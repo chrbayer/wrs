@@ -33,8 +33,10 @@ scenes/
   star_system.tscn         — Sternsystem-Szene
   multiplayer_lobby.tscn   — Lobby-Szene: Join/Create/Warteraum (FUT-22)
 build_android.sh           — Android-APK-Export (Release/Debug, Keystore via Env-Vars) (FUT-23)
-run_mp_test.sh             — MP-Integrationstest gegen echten headless Server (FUT-45-Toggles, FUT-46-Reihenfolge)
+run_checks.sh              — Sanity-Pass: parse + sim + save/load + MP (~20 s, ein Kommando)
+run_mp_test.sh             — MP-Integrationstest gegen echten headless Server (Toggles, Reihenfolge, Protokoll)
 tools/mp_integration_test.gd — skriptgesteuerter WebSocket-Client dafür (Szenarien via --scenario=)
+tools/save_load_test.gd    — Save/Load-Regression: Modul-Toggles überleben den Round-Trip (RS-18)
 export_presets.cfg         — Godot-Exportpresets: Linux Server, Linux Client, Android (FUT-23)
 ```
 
@@ -108,10 +110,17 @@ godot --headless --export-release "Linux/X11" exports/wrs_linux.x86_64
 # Projekt starten (Desktop)
 godot scenes/main.tscn
 
-# MP-Integrationstest (startet eigenen headless Server, 3 Szenarien, räumt auf)
-./run_mp_test.sh                    # alle: modules_on, modules_off, standing
+# Sanity-Pass vor dem Commit (~20 s): parse + sim + save/load + MP
+./run_checks.sh                     # alles; Exit != 0 bei Fehlschlag
+./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|mp)
+
+# MP-Integrationstest einzeln (startet eigenen headless Server, räumt auf)
+./run_mp_test.sh                    # modules_on, modules_off, standing, protocol
 ./run_mp_test.sh standing           # einzelnes Szenario
 ```
+
+**Nicht abgedeckt** (UI-gebunden, bleiben Playtests): Hotseat-Snapshot/Restore über den Menschenwechsel
+und die SP-Übergangsschirme.
 
 Export-Templates: `~/.local/share/godot/export_templates/4.6.2.stable/`
 Android Build Template: `android/build/` (aus `android_source.zip` der Export-Templates)
