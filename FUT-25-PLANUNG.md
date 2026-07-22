@@ -1,7 +1,7 @@
 # FUT-25 — Game Browser: Planungsdokument
 
-> Status: Planung abgeschlossen, Implementierung ausstehend
-> Branch: `feature/fut-23-touch-controls` (oder eigener Feature-Branch)
+> Status: **Implementiert** (Commits bbec123 + 6345957, 2026-03-15) — GB-01…GB-09, siehe REQUIREMENTS.md
+> Branch: `feature/fut-23-touch-controls`
 
 ---
 

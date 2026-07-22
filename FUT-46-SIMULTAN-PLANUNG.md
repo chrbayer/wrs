@@ -122,6 +122,12 @@ echten Apply-Code für die Sofort-Sicht, kein synthetischer Vorschau-Renderer).
   Turn-Flow (Prefetch) → `_process_turn_end`. Queue geleert.
 - **Diplomatie = Echtzeit (Option 2, bestätigt):** wird sofort angewandt (nicht eingefroren), bleibt über den
   Restore sichtbar (Serializer fasst `alliances` nicht an) — konsistent zu MP.
-- **Bekannte Grenze:** „Gift Fleet" (Schiffe an Verbündeten schenken) erzeugt eine Flotte, die der Restore
-  zurücknimmt und die NICHT in der Queue steckt → im Hotseat aktuell nicht persistent. Selten; Follow-up.
+- ~~**Bekannte Grenze:** „Gift Fleet" … im Hotseat nicht persistent~~ — **widerlegt 2026-07-22 (Code-Trace).**
+  Die Annahme war, Gift habe einen eigenen Flotten-Pfad. Hat es nicht: `gift_fleet_mode` ruft dasselbe
+  `_start_send_fleet` (`main.gd:2544`) wie jeder andere Versand, die Bestätigung läuft durch
+  `_on_send_confirmed`, und dort queued der Hotseat-Zweig ganz regulär `send_fleet` (`main.gd:5020`) — es
+  gibt dort keine Gift-Sonderbehandlung. Beim Wiederanwenden prüft `_apply_send_fleet` nur die **Quelle**
+  (`game_session.gd:1641`); verbündete Ziele sind nicht ausgeschlossen. Der Restore setzt
+  `fleets_in_transit` neu (`game_state_serializer.gd:262`), lässt `_hotseat_orders` aber unangetastet.
+  Damit ist Gift genauso persistent wie jeder andere Versand. Im H5-Playtest trotzdem mitprüfen.
 - **H5** ⏳ — **Hotseat-Playtest** (hier nicht ausführbar): Restore-Fidelity, Übergänge, Gift-Fleet.
