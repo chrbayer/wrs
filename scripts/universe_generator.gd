@@ -6,7 +6,6 @@ extends RefCounted
 const MIN_SYSTEM_DISTANCE: float = 120.0
 const MAX_SYSTEM_DISTANCE: float = 250.0  # Max distance for visibility/connectivity
 const MAP_EDGE_MARGIN: float = 100.0  # Minimum distance from viewport edges
-const PLAYER_START_MIN_DISTANCE: float = 400.0
 const MAX_PLACEMENT_ATTEMPTS: int = 100
 
 # FUT-23 start fairness: brute-force the max-min-dispersion start selection when the combination count
@@ -27,6 +26,13 @@ static func generate_system_positions(count: int, bounds: Rect2,
 		var pos = _find_valid_position(positions, bounds)
 		if pos != Vector2.INF:
 			positions.append(pos)
+	# U-08: placement is rejection sampling, so a map dense enough that MAX_PLACEMENT_ATTEMPTS draws all
+	# fail simply yields fewer systems. That is acceptable (geometry caps density, and the result stays
+	# seed-deterministic), but it must not be SILENT — an unnoticed shortfall would quietly change map
+	# size in a balance run. Report it once with both numbers.
+	if positions.size() < count:
+		push_warning("UniverseGenerator: placed %d of %d systems — no valid position left after %d attempts (map too dense for these bounds)" % [
+			positions.size(), count, MAX_PLACEMENT_ATTEMPTS])
 	return {
 		"positions": positions,
 		"player_starts": _select_player_starts(positions, player_count)

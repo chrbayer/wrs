@@ -128,15 +128,6 @@
   erzählend in Update-Notes. Vorschlag: Präfix `LOG-`. Niedrige Priorität, aber die Sim-Auswertung
   hängt daran.
 
-- **#44** **Save/Load stellt die Modul-Toggles NICHT wieder her** (RS-18, gefunden beim Requirements-Schreiben
-  2026-07-22): Das Save-Envelope sichert unter `game_settings` nur `galaxy_size`/`defender_bonus`/`fow`/
-  `victory`. `_start_game_from_state` übernimmt zwar `state["ruleset"]`, aber das abschließende
-  `_finalize_ruleset()` baut `game_ruleset` neu aus den `game_*_enabled`-Bools — also aus dem, was der
-  Setup-Screen gerade zeigt. Ein unter CLASSIC gespeichertes Spiel läuft nach dem Laden mit FULL weiter.
-  Fix-Optionen: (a) die 11 Bools mit ins `game_settings`-Envelope und beim Laden zurückschreiben (dann
-  bleibt `_finalize_ruleset` korrekt), oder (b) beim Ladepfad `_finalize_ruleset()` überspringen und das
-  bereits übernommene `state["ruleset"]` stehen lassen. (a) ist konsistenter, weil die Bools der Lese-Pfad sind.
-
 # Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
 
 - **#31** **Träger bei verlorenem Kampf erobern statt zerstören** — für v1 verworfen (KI kann Träger nicht nutzen →
@@ -151,6 +142,21 @@
 # Erledigt
 
 ## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~**#44** Save/Load stellt die Modul-Toggles nicht wieder her (RS-18)~~ 2026-07-22 behoben: alle 12
+  Toggles wandern jetzt ins `game_settings`-Envelope und werden in `load_game` VOR dem Neuaufbau
+  zurückgelesen; Fallback-Kette `game_settings` → `state.ruleset` → Engine-Default. Wichtig: der
+  Engine-Default ist NICHT „alles an" — Contested und Allied-Victory sind ab Werk AUS, die
+  `from_dict`-Regel „fehlt → true" (RS-06) hätte hier zwei nie gespielte Regeln angeschaltet.
+  A/B verifiziert (Reduced speichern → Setup auf FULL → laden): ohne Fix 9 von 12 Togglen falsch.
+- ~~U-08/U-12 aus der Kartengenerierung~~ 2026-07-22: `PLAYER_START_MIN_DISTANCE` gelöscht (war tot,
+  U-12 entfällt damit als Requirement); das stille Überspringen bei fehlgeschlagener Platzierung bleibt
+  Verhalten, wird aber jetzt **gewarnt** (erreichte vs. angeforderte Systemzahl) — sonst verschiebt sich
+  die Kartengröße in einem Balance-Lauf unbemerkt.
+- ~~NET-13 Protokoll-Handshake~~ 2026-07-22: `ShipTypes.PROTOCOL_VERSION` + Prüfung in
+  `server_main._dispatch` über die 5 Session-Nachrichten; Client sendet `protocol` mit. Keine
+  Rückwärtskompatibilität (NET-14) — **bei jeder Katalog-Änderung hochzählen**, siehe Memory
+  `feedback_protocol_version_bump`. Gegen laufenden Server verifiziert (999 → Fehler, 1 → game_list).
 
 - ~~**#40** Kartengenerierung nur ergebnisseitig beschrieben~~ → **U-07–U-12**. Der Audit-Befund war zu
   weit gefasst: Startpositions-Dispersion (S-03b) und die Fighter-Verteilung inkl. 2-Hop-Scoring (S-04b)

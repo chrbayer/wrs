@@ -16,11 +16,10 @@
 | U-05 | Star systems shall maintain a minimum distance from the map edges  | ✅ Done |
 | U-06 | Each star system shall have at least one neighbor within visibility range | ✅ Done |
 | U-07 | System positions shall be found by **rejection sampling**: a candidate is drawn uniformly inside the bounds inset by `MIN_SYSTEM_DISTANCE`, and accepted only if it keeps at least `MIN_SYSTEM_DISTANCE` from every placed system (U-02) **and** has at least one system within `MAX_SYSTEM_DISTANCE` (U-06). The very first system needs no neighbour. | ✅ Done |
-| U-08 | A candidate that fails is retried up to `MAX_PLACEMENT_ATTEMPTS` times; if no valid position is found the system is **silently skipped**. The generated map may therefore contain fewer systems than requested — a dense map is capped by geometry, not by an error. | ✅ Done |
+| U-08 | A candidate that fails is retried up to `MAX_PLACEMENT_ATTEMPTS` times; if no valid position is found the system is skipped, so the generated map may contain fewer systems than requested — a dense map is capped by geometry, not by an error. This is accepted behaviour (the result stays seed-deterministic), but it shall **not be silent**: a shortfall raises one warning naming both the achieved and the requested count, so it cannot quietly change map size in a balance run. | ✅ Done |
 | U-09 | Generation shall be fully determined by the seeded RNG: identical seed, system count and player count produce an identical map including start positions and their assignment to players (S-03b), which is what makes paired simulation runs comparable. | ✅ Done |
 | U-10 | Star names shall be generated procedurally from a prefix list, with a 50 % chance of appending a suffix — names are decorative and carry no mechanics. Duplicates are possible. | ✅ Done |
 | U-11 | Each system's production rate shall be drawn uniformly from 1–5 (S-01), and neutral garrisons scale with it (S-02a) — so a high-production star is both the more valuable and the better defended target. | ✅ Done |
-| U-12 | `PLAYER_START_MIN_DISTANCE` (400 px) is declared but never read — start separation is achieved by the max-min dispersion selection (S-03b), not by a distance floor. The constant is dead. | ❌ Gap |
 
 ---
 
@@ -1538,7 +1537,7 @@
 |-----------|-------|-------------|
 | MIN_SYSTEM_DISTANCE | 120 px | Minimum distance between star systems |
 | MAX_SYSTEM_DISTANCE | 250 px | Maximum distance for visibility and connectivity |
-| ~~PLAYER_START_MIN_DISTANCE~~ | ~~400 px~~ | ~~Not enforced as minimum; distance is maximized via greedy selection~~ — dead constant, never read (U-12); separation comes from the max-min dispersion selection (S-03b) |
+| ~~PLAYER_START_MIN_DISTANCE~~ | ~~400 px~~ | ~~Not enforced as minimum; distance is maximized via greedy selection~~ — **constant removed 2026-07-22**: it was never read. Start separation comes from the max-min dispersion selection (S-03b) |
 | MAP_EDGE_MARGIN | 100 px | Minimum distance from map edges |
 | SYSTEM_COUNT | 15 + (players × 5) | Number of star systems based on player count |
 | PRODUCTION_RATE | 1–5 | Random production rate per turn for neutral systems |
