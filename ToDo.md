@@ -26,11 +26,13 @@
   (geht schon: SP-Setup/MP-Lobby ShieldsRow + classic-Preset). Memory: `project_fortress_shields_worthless.md`.
   ⚠ „Bauer verlieren" startpositions-konfundiert (n=4, Warden fix Slot 2 → Rotation nötig für Kausalität).
 - **#10** FUT-46 Balance-Shift: **gemessen** (FUT-46 §7 S2, 640 Spiele, gepaarte Seeds, seq→sim): Balanced
-  26,4→26,1, Rush 29,2→30,2, Economy 24,5→24,2, Fortress 19,1→**17,7**, Timeout 0,8→1,9 %. Offen ist nur
-  noch die **Entscheidung**, ob die −1,4 pp bei Fortress ein Nachtuning wert sind (§8). ⚠ Dazu: die
-  BALANCE-Note aus S5 fehlt tatsächlich — BALANCE-ANALYSE.md §16 führt weiter die **sequenzielle**
-  Baseline, die neuen Zahlen stehen nur im Planungsdoc. Nachtragen, sonst wird gegen die alte Baseline
-  verglichen.
+  26,4→26,1, Rush 29,2→30,2, Economy 24,5→24,2, Fortress 19,1→**17,7**, Timeout 0,8→1,9 %. In
+  BALANCE-ANALYSE **§18 nachgetragen** (2026-07-22) und als aktuelle Referenz markiert; §16 trägt jetzt
+  einen Überholt-Hinweis. **Offen bleibt nur noch die Fortress-Frage — und die ist mit diesem Lauf NICHT
+  entscheidbar:** ob er slot-rotiert war, ist nirgends vermerkt, `run_sim_parallel.sh` rotiert nicht von
+  selbst, und nach §17a erzeugt eine feste Taktikreihenfolge ±6 pp allein aus der Slot-Zuordnung. 1,4 pp
+  liegen darunter. Wer Fortress anfassen will, braucht vorher einen slot-rotierten Lauf (4 zyklische
+  Reihenfolgen × N Spiele, gepaart über (Rotation, Seed)).
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 

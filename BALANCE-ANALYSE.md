@@ -782,6 +782,9 @@ je 160 Spiele pro Konfiguration. Zweck: laufen die integrierten Mechaniken fehle
 3. **Contested** ist ein starker Stalemate-Brecher: Timeout ~2%→**0.6%**, verschiebt das Feld Richtung Economy
    (Doppelprod-Bounty belohnt den Produktions-Maximierer).
 
+> **Überholt (2026-07-22):** diese Zahlen sind *sequenziell* gemessen und liegen vor der C-20a-Wellenänderung.
+> Aktuelle Baseline = **§18** (simultane Auflösung). Der Methodenbefund (slot-rotiert messen) gilt weiter.
+
 **Verdict:** Alle Mechaniken (Rebellion/Marauder/Contested/Kampf) laufen über 640 Spiele **fehlerfrei**; das
 Spiel löst **entschieden auf** (~2% Timeout, mit Contested ~0.6%); die Taktik-Balance ist **die gesündeste
 bisher gemessene** (3.1–7.5pp Spread, keine tote Taktik). Die alte „Balanced ~9% / Timeout 30–37%"-Baseline
@@ -869,3 +872,38 @@ fortifizieren — liegt ungenutzt, da es keinen gemessenen Defekt zu beheben gib
 **Methodenlehre:** ein 4P-A/B mit fester Taktikreihenfolge kann Effekte in der Größenordnung ±6pp allein
 aus der Slot-Zuordnung erzeugen — auch bei identischen Seeds in beiden Armen und p<0.05. **Balance-Aussagen
 nur slot-rotiert treffen** (vgl. §16, §15).
+
+---
+
+## 18. Simultane Rundenauflösung (FUT-46) — die aktuelle Baseline (2026-07-13, gepaart, 640 Spiele)
+
+**Was sich geändert hat:** Bis FUT-46 entschieden die KIs *reaktiv* — sie sahen die bereits angewandten Züge
+derselben Runde. Seitdem entscheiden **alle** Spieler auf den Zustand am **Runden-Anfang**, und erst danach
+werden alle Orders angewandt (TR-01/TR-02). Kampf und Bewegung sind davon unberührt (Flotten starten ohnehin
+in derselben Runde und werden in `_process_turn_end` aufgelöst) — verschoben hat sich ausschließlich die
+**Informationslage der KI-Entscheidung**. Genau deshalb mussten die Sim-Baselines neu gemessen werden.
+
+| Taktik | sequenziell (= §1.4 „C-20a + 0,12") | **simultan (heute)** | Δ |
+|--------|-----:|-----:|-----:|
+| Rush     | 29,2 % | **30,2 %** | +1,0 pp |
+| Balanced | 26,4 % | **26,1 %** | −0,3 pp |
+| Economy  | 24,5 % | **24,2 %** | −0,3 pp |
+| Fortress | 19,1 % | **17,7 %** | −1,4 pp |
+| Timeout  | 0,8 % | **1,9 %** | +1,1 pp |
+
+Ø-Rundenzahl ~148. **Verdict (FUT-46 §7 S2): kein Nachtuning.** Die Verschiebung ist minimal (max 1,4 pp) und
+zeigt in die plausible Richtung — wer nicht mehr auf die Züge der Vorredner reagieren kann, verliert etwas
+Verteidigungswert, also leichter Vorteil für Aggression und ein Hauch mehr Patt.
+
+**⚠ Auflösungs-Vorbehalt (2026-07-22 nachgetragen):** Ob dieser Lauf **slot-rotiert** war, ist in der
+Quellnotiz *nicht vermerkt* — und `run_sim_parallel.sh` rotiert **nicht** von selbst (es verteilt eine feste
+`--tactics`-Reihenfolge über Seeds). Nach §17a kann eine feste Reihenfolge allein aus der Slot-Zuordnung
+Effekte von **±6 pp** erzeugen. Eine Differenz von 1,4 pp liegt damit **unterhalb der Auflösung dieses
+Designs**: die Zahlen taugen als Bestätigung, dass der Umbau die Balance *nicht umwirft*, aber die
+Fortress-Delle ist **kein belegter Effekt**. Das Verdict „kein Nachtuning" bleibt davon unberührt (es
+schreibt nichts fest), aber niemand sollte Fortress auf Basis dieser −1,4 pp nachjustieren — dafür bräuchte
+es einen slot-rotierten Lauf (4 zyklische Reihenfolgen × N Spiele auf denselben Seeds, gepaart über
+*(Rotation, Seed)*).
+
+**Diese Sektion ist die Referenz für künftige Vergleiche.** §16 (2026-07-12) misst den *sequenziellen* Stand
+und liegt zusätzlich vor der C-20a-Wellenänderung — beides ist überholt.
