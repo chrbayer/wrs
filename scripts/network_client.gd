@@ -112,15 +112,17 @@ func is_connected_to_server() -> bool:
 # ── Sending orders ─────────────────────────────────────────────────────────────
 
 func send_create_game(player_name: String, settings: Dictionary) -> void:
-	_send({"type": "create_game", "player_name": player_name, "settings": settings})
+	_send({"type": "create_game", "protocol": ShipTypes.PROTOCOL_VERSION,
+		"player_name": player_name, "settings": settings})
 
 
 func send_join_game(game_code: String, player_name: String, password: String = "") -> void:
-	_send({"type": "join_game", "game_code": game_code.to_upper(), "player_name": player_name, "password": password})
+	_send({"type": "join_game", "protocol": ShipTypes.PROTOCOL_VERSION,
+		"game_code": game_code.to_upper(), "player_name": player_name, "password": password})
 
 
 func send_reconnect(token: String) -> void:
-	_send({"type": "reconnect", "token": token})
+	_send({"type": "reconnect", "protocol": ShipTypes.PROTOCOL_VERSION, "token": token})
 
 
 func send_set_production(system_id: int, mode: int) -> void:
@@ -195,7 +197,7 @@ func send_reports_acked() -> void:
 
 
 func send_list_games() -> void:
-	_send({"type": "list_games"})
+	_send({"type": "list_games", "protocol": ShipTypes.PROTOCOL_VERSION})
 
 
 func send_start_game() -> void:
@@ -203,7 +205,7 @@ func send_start_game() -> void:
 
 
 func send_load_game(game_code: String) -> void:
-	_send({"type": "load_game", "game_code": game_code.to_upper()})
+	_send({"type": "load_game", "protocol": ShipTypes.PROTOCOL_VERSION, "game_code": game_code.to_upper()})
 
 
 func send_chat(text: String, recipient_id: int = -1, anonymous: bool = false) -> void:

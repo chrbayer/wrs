@@ -213,6 +213,14 @@ const SAVE_VERSION: int = 3          # Increment when save format changes incomp
 const MIN_SUPPORTED_SAVE_VERSION: int = 1  # Saves older than this cannot be migrated
 const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start screen and save files
 
+# Multiplayer wire protocol (NET-13). Client and server MUST agree exactly: the handshake rejects any
+# mismatch at connect time instead of letting it fail per message (unknown type, missing field defaults).
+# MUST be incremented whenever the message catalogue changes in ANY way — a new message type, a renamed
+# or removed one, a new required field, or a changed field meaning. There is deliberately NO backward
+# compatibility: an old client talking to a new server is rejected, which is the honest outcome, since
+# nothing in the protocol is negotiated per-feature.
+const PROTOCOL_VERSION: int = 1
+
 
 ## Get the travel speed for a fleet based on composition.
 ## FUT-38: a carrier ferries bombers at fighter speed (no bomber speed penalty).

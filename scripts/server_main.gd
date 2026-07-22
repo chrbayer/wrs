@@ -270,8 +270,25 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 # ── Message routing ────────────────────────────────────────────────────────────
 
+## NET-13: the session-layer message types that carry the protocol handshake. Every one of them either
+## opens a session or queries the server, so checking here covers every way a client can enter — an
+## in-session message can only arrive after one of these was accepted.
+const _HANDSHAKE_TYPES: Array[String] = ["list_games", "create_game", "join_game", "reconnect", "load_game"]
+
+
 func _dispatch(peer_id: int, data: Dictionary) -> void:
 	var msg_type: String = data.get("type", "")
+	# NET-13: reject a mismatched client at the door rather than letting it fail per message. A missing
+	# field means a build from before the handshake existed → version 0, which never matches.
+	if msg_type in _HANDSHAKE_TYPES:
+		var client_proto: int = int(data.get("protocol", 0))
+		if client_proto != ShipTypes.PROTOCOL_VERSION:
+			send_to_peer(peer_id, {"type": "error", "message":
+				"protocol version mismatch: server %d, client %d — update the client" % [
+					ShipTypes.PROTOCOL_VERSION, client_proto]})
+			print("Server: peer %d rejected — protocol %d (server %d)" % [
+				peer_id, client_proto, ShipTypes.PROTOCOL_VERSION])
+			return
 	match msg_type:
 		"list_games":
 			_handle_list_games(peer_id)
