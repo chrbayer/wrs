@@ -100,7 +100,6 @@
 
 # UI & Darstellung
 
-- **#29** Marauders-Text passt nicht in die Box, der betroffene Stern wird zusätzlich überdeckt.
 - **#30** Statistik-Screen — oder verrät das zu viel (wer ist schwach)? Designfrage offen.
 
 # Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
@@ -111,8 +110,6 @@
   (FUT-38-TRANSPORTER-PLANUNG.md)
 - **#32** **Träger-Tuning** (nur falls es sich in Playtests aufdrängt): Baukosten/Bauzeit an der Station,
   Träger-Defense im Intercept (heute 0), ob der leere Rückflug abfangbar sein soll.
-- **#33** **Fraktionsname „Marauders"** final bestätigen (Du hattest „Pirates" erwogen). Rename ist umgesetzt,
-  eine spätere Umbenennung wäre erneut ein Durchlauf durch Konstanten + alle Texte.
 
 ---
 
@@ -280,6 +277,29 @@
 
 - ~~IDs → Namen an der Menschen-Grenze~~ (Ansatz b, boundary-Übersetzung, KANONISCH = IDs). Anzeige: `_chat_ids_to_names`; Senden: `_chat_names_to_ids` (longest-match). Auch Mensch→AI und Gruppenchat. KI-Prompt unberührt (denkt in IDs). Unbekannte IDs bleiben roh (kein FoW-Leak).
 - ~~LLM-Spielernamen persona-benennen~~ (1511bca): `Player.apply_persona_name()` → „Warlord"/„Merchant"/…, in `main._init_game` (SP+MP) und `simulation_runner`; Duplikate nummeriert; propagiert via to_dict/from_dict + sender_name.
+
+## Marauder-Fraktion (FUT-34)
+
+- ~~**#33** Fraktionsname „Marauders" final bestätigen~~ 2026-07-22 **bestätigt** — bleibt „Marauders",
+  „Pirates" ist vom Tisch. Damit ist der Name fix und der Rename (FUT-45 P1) endgültig.
+- ~~**#29** Marauders-Text passt nicht in die Box, der betroffene Stern wird zusätzlich überdeckt~~
+  2026-07-22: Ursache war ein wirkungsloser Aufruf — die Marauder-Vorwarnung (`is_marauder_news`) setzt
+  bewusst `combat_report_position = Vector2.ZERO` (der Zielstern soll nicht markiert werden, die Flotte
+  ist noch unterwegs), und `_position_combat_report_panel()` stieg bei genau diesem Wert sofort aus. Also
+  weder Resize noch Neupositionierung: der Text stand in der Box des VORIGEN Reports und lief über, und die
+  Box blieb liegen, wo sie war — auch über dem betroffenen Stern. Eingeschleppt in e1561d3 (FUT-34), der
+  Aufruf war von Anfang an ein No-op. Fix: Resize läuft jetzt für JEDEN Report, nur die Verankerung am Stern
+  ist optional; ohne Anker wird zentriert. Headless verifiziert: Box wächst von 450×300 (stale) auf 846×300
+  und sitzt exakt mittig im Viewport, vorher blieb sie auf der Altposition stehen.
+- ~~Restliche `raid`-Bezeichner der Marauder-Fraktion auf `marauder` umbenannt~~ 2026-07-22:
+  `_next_raid_turn`→`_next_marauder_turn` (inkl. Save-Key `next_raid_turn`→`next_marauder_turn` **mit
+  Kompat-Fallback**), `is_raid_news`→`is_marauder_news`, `raid_news_*`→`marauder_news_*` (DE+EN),
+  `log_raid_spawned/abandoned`→`log_marauder_*` samt Event-Namen im Log. **Bewusst NICHT angefasst:** der
+  FUT-42-Flottenmodus `raid` (`is_raid`, `raid_mode`, `raid_check`, `resolve_raid`, `log_raid_attack`, …) —
+  das ist eine eigene Mechanik, die zufällig dasselbe Wort nutzt; ebenso die Kompat-Keys `raiders`,
+  `raiders_enabled`, `raider_held_systems`, die alte Spielstände lesen. Verifiziert: Sim über Runde 50
+  hinaus liefert 12 `marauder_spawned` + 3 `marauder_abandoned`, und der Autosave mit altem
+  `next_raid_turn` wird weiter korrekt gelesen (neuer Key gewinnt, wenn beide da sind).
 
 ## FUT-45: Modulares Ruleset
 

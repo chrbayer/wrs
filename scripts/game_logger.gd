@@ -276,12 +276,12 @@ func log_shield_break(turn: int, owner: int,
 
 ## Log a marauder raid spawning (FUT-34).
 ## universe_fighters: total fighters+bombers in the universe at spawn time (basis for raid size).
-func log_raid_spawned(turn: int, target_system: int, target_owner: int,
+func log_marauder_spawned(turn: int, target_system: int, target_owner: int,
 		fighters: int, universe_fighters: int, spawn_pos: Vector2) -> void:
 	if not enabled or log_level < LOG_FULL:
 		return
 	_events.append({
-		"type": "raid_spawned",
+		"type": "marauder_spawned",
 		"turn": turn,
 		"target_system": target_system,
 		"target_owner": target_owner,
@@ -293,11 +293,11 @@ func log_raid_spawned(turn: int, target_system: int, target_owner: int,
 
 
 ## Log a marauder system abandonment (FUT-34): marauders left after MARAUDER_HOLD_TURNS.
-func log_raid_abandoned(turn: int, system_id: int, turns_held: int) -> void:
+func log_marauder_abandoned(turn: int, system_id: int, turns_held: int) -> void:
 	if not enabled or log_level < LOG_FULL:
 		return
 	_events.append({
-		"type": "raid_abandoned",
+		"type": "marauder_abandoned",
 		"turn": turn,
 		"system_id": system_id,
 		"turns_held": turns_held,

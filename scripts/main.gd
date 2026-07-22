@@ -318,7 +318,7 @@ var _next_neg_seq: int = 0            # Hotseat only: negotiation ID counter
 var _next_alliance_seq: int = 0       # Hotseat only: alliance ID counter
 
 # Marauder state (FUT-34)
-var _next_raid_turn: int = ShipTypes.MARAUDER_FIRST_ATTACK_TURN
+var _next_marauder_turn: int = ShipTypes.MARAUDER_FIRST_ATTACK_TURN
 var _marauder_held_systems: Dictionary = {}  # system_id (str key) -> turns_held (int)
 
 # Contested systems (FUT-35)
@@ -1394,7 +1394,7 @@ func _start_game(player_configs: Array = []) -> void:
 	alliance_negotiations.clear()
 	_next_neg_seq = 0
 	_next_alliance_seq = 0
-	_next_raid_turn = ShipTypes.MARAUDER_FIRST_ATTACK_TURN
+	_next_marauder_turn = ShipTypes.MARAUDER_FIRST_ATTACK_TURN
 	_marauder_held_systems = {}
 	_contested_system_ids.clear()
 	_next_contested_rotation_turn = 0
@@ -5994,10 +5994,10 @@ func _show_combat_report() -> void:
 		end_turn_button.disabled = true
 		return
 
-	elif report_data.get("is_raid_news", false):
+	elif report_data.get("is_marauder_news", false):
 		# FUT-34: lightweight global raid notification — no combat detail
-		report_text = _t("raid_news_title") + "\n\n"
-		report_text += _t("raid_news_body") % [
+		report_text = _t("marauder_news_title") + "\n\n"
+		report_text += _t("marauder_news_body") % [
 			report_data["fighters"],
 			report_data["system_name"],
 			report_data["target_owner_name"],
@@ -6176,10 +6176,11 @@ func _show_combat_report() -> void:
 
 
 func _position_combat_report_panel() -> void:
-	if combat_report_position == Vector2.ZERO:
-		return
-
-	# Resize panel to fit content
+	# Resize panel to fit content. This runs for EVERY report, including the anchorless ones —
+	# it used to sit behind the `combat_report_position == ZERO` early return, so the marauder raid
+	# warning (FUT-34, which deliberately has no anchor star: the fleet has not arrived yet) inherited
+	# the previous report's box and let its text overflow, while the stale box could sit on top of the
+	# threatened star. Only the ANCHORING is optional, never the sizing.
 	var vbox = combat_report_screen.get_node("VBox")
 	var padding = Vector2(50, 40)  # 25px left/right, 20px top/bottom
 	var needed_size = vbox.get_combined_minimum_size() + padding
@@ -6191,6 +6192,14 @@ func _position_combat_report_panel() -> void:
 	var panel_size = combat_report_screen.size
 	var margin = 20.0
 	var star_margin = 60.0
+
+	# No anchor system → centre it. Nothing on the map is "the" subject of this report, and the
+	# centre is the one spot that never lands on the star the message is about.
+	if combat_report_position == Vector2.ZERO:
+		combat_report_screen.position = Vector2(
+			maxf((viewport_size.x - panel_size.x) / 2.0, margin),
+			maxf((viewport_size.y - panel_size.y) / 2.0, margin + 50.0))  # +50: clear of the top HUD bar
+		return
 
 	var system_pos = combat_report_position
 	var system_radius = combat_report_system._get_radius() if combat_report_system else STATION_DIAMOND_SIZE
@@ -7934,7 +7943,7 @@ func _process_marauders() -> void:
 				sys.bomber_count = 0
 				sys.is_rebel = false
 				sys.update_visuals()
-			_game_logger.log_raid_abandoned(current_turn, sid, int(_marauder_held_systems[sid_key]))
+			_game_logger.log_marauder_abandoned(current_turn, sid, int(_marauder_held_systems[sid_key]))
 			_marauder_held_systems.erase(sid_key)
 
 	# Register any newly captured marauder systems
@@ -7945,7 +7954,7 @@ func _process_marauders() -> void:
 				_marauder_held_systems[key] = 0
 
 	# Phase 2: spawn a new raid if it's time
-	if current_turn < _next_raid_turn:
+	if current_turn < _next_marauder_turn:
 		return
 
 	# Find player-owned systems as raid targets
@@ -7987,15 +7996,15 @@ func _process_marauders() -> void:
 	var base_interval: int = max(ShipTypes.MARAUDER_INTERVAL_MIN,
 		ShipTypes.MARAUDER_INTERVAL_BASE - int(float(turns_since_start) * ShipTypes.MARAUDER_INTERVAL_SCALE))
 	var jitter: int = int(float(base_interval) * ShipTypes.MARAUDER_INTERVAL_VARIANCE * randf_range(-1.0, 1.0))
-	_next_raid_turn = current_turn + max(ShipTypes.MARAUDER_INTERVAL_MIN, base_interval + jitter)
+	_next_marauder_turn = current_turn + max(ShipTypes.MARAUDER_INTERVAL_MIN, base_interval + jitter)
 
-	_game_logger.log_raid_spawned(current_turn, target.system_id, target.owner_id,
+	_game_logger.log_marauder_spawned(current_turn, target.system_id, target.owner_id,
 		marauder_fighters, universe_fighters, spawn_pos)
 
 	# Global raid news: brief one-liner for all active players regardless of FoW.
 	# Shown as a lightweight report entry (no combat detail, just the event notice).
-	var _raid_news := {
-		"is_raid_news": true,
+	var _marauder_news := {
+		"is_marauder_news": true,
 		"system_name": target.system_name,
 		"system_id":   target.system_id,
 		"target_owner_name": _get_owner_name(target.owner_id),
@@ -8006,7 +8015,7 @@ func _process_marauders() -> void:
 			continue
 		if not pending_combat_reports.has(_p.id):
 			pending_combat_reports[_p.id] = []
-		pending_combat_reports[_p.id].append(_raid_news)
+		pending_combat_reports[_p.id].append(_marauder_news)
 
 
 ## Returns true if player_id's scan range currently reaches sys (FUT-34).
@@ -10004,7 +10013,7 @@ func _apply_network_state(state: Dictionary) -> void:
 	alliance_negotiations = state.get("negotiations", [])
 	alliances = state.get("alliances", [])
 	# FUT-34: restore marauder state from server snapshot
-	_next_raid_turn = int(state.get("next_raid_turn", _next_raid_turn))
+	_next_marauder_turn = int(state.get("next_marauder_turn", state.get("next_raid_turn", _next_marauder_turn)))
 	_marauder_held_systems = state.get("marauder_held_systems", state.get("raider_held_systems", _marauder_held_systems))
 	_contested_system_ids.clear()
 	for v in state.get("contested_system_ids", []):
@@ -11298,7 +11307,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 	_round_pos = max(0, _round_order.find(current_player))
 	current_turn = int(state["turn"])
 	next_station_id = int(state.get("next_station_id", 0))
-	_next_raid_turn = int(state.get("next_raid_turn", ShipTypes.MARAUDER_FIRST_ATTACK_TURN))
+	_next_marauder_turn = int(state.get("next_marauder_turn",
+		state.get("next_raid_turn", ShipTypes.MARAUDER_FIRST_ATTACK_TURN)))
 	_marauder_held_systems = state.get("marauder_held_systems", state.get("raider_held_systems", {}))
 	_contested_system_ids.clear()
 	for v in state.get("contested_system_ids", []):
