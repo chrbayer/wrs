@@ -117,9 +117,6 @@
 - **#38** **Build/Deploy nur für Android spezifiziert** (AN-20–AN-24). Keine Anforderung für
   `build_server.sh`, `build_client.sh`, `build_sim.sh`, `build_web.sh`, `deploy_web.sh`, `build_docker.sh`,
   `Dockerfile`, `export_presets.cfg`. Vorschlag: Präfix `BLD-`.
-- **#39** **Netzwerk-Wire-Format nicht als Kontrakt dokumentiert**: ~60 `"type"`-Nachrichten in
-  `server_main.gd`/`network_client.gd`/`game_session.gd`, nur ein kleiner Teil in MP-/CH-/AL-Requirements
-  erwähnt. Ein Fremdclient ließe sich aus REQUIREMENTS.md allein nicht bauen. Vorschlag: Präfix `NET-`.
 - **#40** **Kartengenerierung nur ergebnisseitig beschrieben** (U-01–U-06): Startpositions-Auswahl per
   Max-Min-Dispersion (Brute-Force bis `MAX_START_COMBINATIONS`, sonst Greedy) steht nur halb in S-03b;
   `generate_player_start_fighters` (2-Hop-Scoring, `SECOND_HOP_WEIGHT`) fehlt ganz, auch in den Parametern.
@@ -157,6 +154,15 @@
 # Erledigt
 
 ## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~**#39** Netzwerk-Wire-Format nicht als Kontrakt dokumentiert~~ → **NET-01–NET-13** als Unterkapitel
+  „Wire Protocol — Message Catalogue" im MP-Kapitel (dort, wo die Semantik schon steht — MP-/CH-/AL-/GB-/
+  SM-IDs werden referenziert, nicht dupliziert): Framing + Routing (Session-Ebene vs. GameSession),
+  Client→Server in drei Gruppen (Session, 12 Per-Turn-Orders, Turn-/Chat-/Diplomatie-Steuerung),
+  Server→Client in vier Gruppen (Session, Rundenzyklus, Presence, Chat/Diplomatie), Personalisierung
+  jeder State-Nachricht, typisierte Client-Signale. **NET-13 = Lücke:** es gibt keinen Protokoll-
+  Versions-Handshake (`game_version` steht nur im MP-Save-Envelope), ein Client mit abweichender
+  Revision scheitert pro Nachricht statt beim Connect.
 
 - ~~**#35** Heuristische KI ohne eigenes Kapitel~~ → **AI-01–AI-81** („Heuristic AI Opponent"): Kontrakt +
   FoW-Ehrlichkeit, die feste Zug-Pipeline, `ai_state`-Gedächtnis (FoW-Delta/Buildup/Nemesis/TTL-Dicts/

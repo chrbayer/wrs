@@ -687,6 +687,28 @@
 | GB-08 | The CreatePanel shall contain a "Public game" checkbox; only when checked is the game included in the game browser list; default is unchecked (private) | ✅ Done |
 | GB-09 | The server shall close a public lobby automatically if the game has not started within a configurable timeout: 30 minutes for real-time games (default), 7 days for slow-mode games (default); private lobbies have no timeout; the timer starts at creation and is cancelled only when the game starts; it is unaffected by players joining or leaving | ✅ Done |
 
+### Wire Protocol — Message Catalogue
+
+> The behaviour of these messages is specified in the sections above (MP-xx, CH-xx, AL-xx, GB-xx, SM-xx).
+> This section is the **contract**: which messages exist, in which direction they travel, and what they
+> carry — so a client can be implemented from the requirements rather than by reading the server.
+
+| ID     | Requirement | Status |
+|--------|-------------|--------|
+| NET-01 | Every message shall be a JSON object with a `type` field, sent as a WebSocket text frame. An unknown type is ignored with a server-side warning, never a disconnect. | ✅ Done |
+| NET-02 | The server shall route by connection state: `list_games`, `create_game`, `join_game`, `reconnect` and `load_game` are handled by the server process itself; every other message is forwarded to the `GameSession` of the game the peer belongs to. A peer that belongs to no game receives `{"type":"error","message":"not in a game"}`. | ✅ Done |
+| NET-03 | **Client → server, session layer:** `list_games` (no payload); `create_game` {player_name, settings}; `join_game` {game_code, player_name, password}; `reconnect` {token}; `load_game` {game_code}; `start_game` (host only). | ✅ Done |
+| NET-04 | **Client → server, per-turn orders** — all validated and queued identically, applied at resolution: `set_production` {system_id, mode}; `send_fleet` {source, target, fighters, bombers, raid, …}; `patrol` {source, waypoint, fighters, bombers, cyclic}; `intercept` {source, point, fighters, bombers}; `park_carrier` {source, point, fighters, bombers, carriers}; `reload_carrier` {source, point, fighters}; `carrier_dispatch` {point, target, mode}; `carrier_repark` {point, new_point}; `activate_shield` {system_a, system_b}; `build_station` {position}; `build_station_battery` {station_id}; `build_station_carrier` {station_id}. Adding an order type requires all three of client send, queue match and apply/validate — a type missing from the queue match is silently dropped (MP-71/MP-72). | ✅ Done |
+| NET-05 | **Client → server, turn and session control:** `set_standing_orders` {orders} (persistent config, replaces the server's list — not a per-turn order); `end_turn`; `retract_turn` (slow mode); `reports_acked` (clears the stored combat reports for that player). | ✅ Done |
+| NET-06 | **Client → server, chat and diplomacy:** `chat_send` {text, recipient_id, anonymous}; `alliance_negotiate` {partner_id, notice_rounds, terms}; `alliance_set_logistics` {negotiation_id, sources, target}; `alliance_approve` {negotiation_id}; `alliance_cancel_negotiation` {negotiation_id}; `alliance_terminate` {alliance_id}. | ✅ Done |
+| NET-07 | **Server → client, session layer:** `game_joined` {player_id, token, game_code}; `game_loaded` {game_code}; `game_list` {games}; `lobby_state` {slots, game_code, game_settings}; `lobby_closed` {reason}; `game_started`; `error` {message}. | ✅ Done |
+| NET-08 | **Server → client, turn cycle:** `game_state_update` {state} (fog-of-war-filtered per recipient); `turn_resolved` {state, combat_reports, eliminated?}; `waiting_for_players` {ready, missing, slow_mode?, deadline_unix?}; `combat_reports` {reports} (reconnect/join delivery); `order_accepted` {order}; `order_rejected` {reason, order}; `game_over` {winner_id, winner_name, co_winner}. | ✅ Done |
+| NET-09 | **Server → client, presence:** `player_disconnected` {player_id, reconnect_timeout}; `player_reconnected` {player_id}; `player_ai_takeover` {player_id}. | ✅ Done |
+| NET-10 | **Server → client, chat and diplomacy:** `chat_message` {sender_id, sender_name, recipient_id, text, turn, ts, anonymous, seq, read}; `chat_history` {messages} (already filtered to what this player may see); `alliance_event` {event, …ids}, where `event` is one of `negotiation_changed`, `negotiation_approved`, `negotiation_expired`, `negotiation_failed`, `negotiation_cancelled`, `formed`, `termination_notice`, `dissolved` (AL-27). | ✅ Done |
+| NET-11 | Every state message shall be **personalised**: `game_state_update` and `turn_resolved` carry the recipient's fog-of-war-filtered state, `chat_history` only messages that player may see, and alliance events their own `partner_id` perspective. The server never broadcasts an unfiltered state. | ✅ Done |
+| NET-12 | The client shall expose each server message as a typed signal rather than requiring consumers to parse `type` themselves; the raw `message_received` signal remains available for the untyped path. | ✅ Done |
+| NET-13 | The catalogue is **not versioned**: client and server are assumed to be built from the same revision. There is no protocol version handshake, so a mismatched client fails per message (unknown type warning, missing field defaults) rather than being rejected at connect time. | ❌ Gap |
+
 ---
 
 ## Save / Load (FUT-01)
