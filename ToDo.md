@@ -5,8 +5,6 @@
 # Offene Tests (brauchen Deine Hand — headless nicht ausführbar)
 
 - **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
-- **#2** MP-Smoke-Test FUT-45: die 7 Modul-Toggles Lobby → Server → Client-UI-Gates (FUT-45-RULESET-PLANUNG.md §MP-Batch).
-- **#3** MP-Smoke-Test FUT-46: simultane Rundenauflösung Server+Clients (FUT-46-SIMULTAN-PLANUNG.md §7 S3).
 - **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
 - **#5** MP + LLM Ende-zu-Ende: **erstmals live gelaufen 2026-07-22** (headless Server + echte Inferenz:
   Lobby-LLM-Slot mit Persona `warden` → Spielstart → `end_turn` → Runde aufgelöst; Stage 1 4,7 s /
@@ -148,6 +146,18 @@
 # Erledigt
 
 ## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~**#2** MP-Smoke-Test FUT-45 + **#3** MP-Smoke-Test FUT-46~~ 2026-07-22: beide **automatisiert** statt
+  von Hand — `./run_mp_test.sh` startet einen headless Server und fährt ihn mit einem skriptgesteuerten
+  Client über die Leitung (`tools/mp_integration_test.gd`), drei Szenarien:
+  `modules_on` (Positivkontrolle: Station + Patrouille wirken), `modules_off` (dieselben Orders werden
+  verworfen UND der Zustand meldet die Module aus), `standing` (Daueraufträge laufen NACH den manuellen
+  Orders, TR-06). Alle drei grün; Sitzungen werden am Ende wieder aufgeräumt.
+  **Dabei gefunden und behoben — echter Bug:** der **FoW-gefilterte** Zustand trug kein `ruleset`
+  (nur das ungefilterte `serialize()`). Da FoW der Default ist, bekam praktisch jeder Client `{}` →
+  `Ruleset.from_dict` defaultet auf FULL → die Client-UI hätte Buttons für abgeschaltete Module gezeigt
+  (der Server verwarf die Orders zwar, aber stumm). RS-15 entsprechend geschärft.
+  **Der `standing`-Test ist auf Diskriminierung geprüft:** mit vertauschter Reihenfolge fällt er durch.
 
 - ~~LM-81: MP-Lobby bietet keinen LLM-Slot an~~ 2026-07-22 geschlossen: Dropdown-Einträge `LLM: Auto` +
   je Persona (Metadaten wie im SP-Setup), Persona wandert Lobby → `create_game`-Settings → `_slot_configs`

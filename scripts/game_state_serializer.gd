@@ -205,6 +205,12 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		"contested_pvp_happened": game._contested_pvp_happened.duplicate(true),
 		"for_player": player_id,
 		"fow_enabled": true,
+		# RS-15: the active module set must ride along HERE too, not only in the unfiltered serialize().
+		# This is the path every client takes whenever fog of war is on (the default), and a missing key
+		# makes Ruleset.from_dict default to FULL — the client would then show entry points for modules
+		# the host disabled. The ruleset is game-wide configuration agreed in the lobby, not per-player
+		# information, so it is not a fog-of-war leak.
+		"ruleset": game.game_ruleset.to_dict() if game.game_ruleset != null else {},
 		"dominance": game._get_player_dominance(player_id),
 		"players": players_out,
 		"systems": systems_out,

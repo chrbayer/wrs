@@ -1,0 +1,209 @@
+extends SceneTree
+
+## MP integration test (ToDo #2 / #3) — drives a real headless server over the wire.
+##
+## Scenarios (pass with `-- --scenario=<name>`):
+##   modules_on   — stations+patrols ENABLED: a build_station and a patrol order must take effect
+##                  (positive control; without it "nothing happened" would prove nothing)
+##   modules_off  — stations+patrols DISABLED: the SAME orders must be dropped, and the state's
+##                  ruleset must report them off (RS-15/RS-16)
+##   standing     — a standing order must run AFTER the manual orders (TR-06): the manual fleet keeps
+##                  its full requested size instead of finding the source already swept empty
+
+var _ws: WebSocketPeer
+var _scenario := "modules_on"
+var _phase := "connect"
+var _state: Dictionary = {}
+var _my_id := -1
+var _home_id := -1
+var _sent_orders := false
+var _t0: int = Time.get_ticks_msec()
+var _log: Array[String] = []
+const MANUAL_FIGHTERS := 12
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--scenario="):
+			_scenario = a.substr("--scenario=".length())
+	print("[mp] scenario: ", _scenario)
+	_ws = WebSocketPeer.new()
+	if _ws.connect_to_url("ws://127.0.0.1:7778") != OK:
+		print("[mp] connect failed"); quit(1)
+
+func _process(_d: float) -> bool:
+	_ws.poll()
+	if _ws.get_ready_state() == WebSocketPeer.STATE_OPEN and _phase == "connect":
+		_phase = "creating"
+		var modules_on: bool = _scenario != "modules_off"
+		_send({
+			"type": "create_game", "protocol": ShipTypes.PROTOCOL_VERSION,
+			"player_name": "IntegrationTest",
+			"settings": {
+				"max_players": 2,
+				"slots": [{"type": "human"}, {"type": "ai", "tactic": Player.AiTactic.BALANCED}],
+				"galaxy_size": "small", "victory": "dom60", "public": false,
+				"stations": modules_on, "patrols": modules_on,
+				# keep the rest at their defaults so only the tested modules differ
+			},
+		})
+		print("[mp] create_game sent (stations/patrols = %s)" % modules_on)
+	while _ws.get_available_packet_count() > 0:
+		var msg = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
+		if typeof(msg) == TYPE_DICTIONARY:
+			_handle(msg)
+	if Time.get_ticks_msec() - _t0 > 90000:
+		print("[mp] TIMEOUT in phase ", _phase)
+		_report(false, "timed out")
+		return true
+	return _phase == "done"
+
+func _send(d: Dictionary) -> void:
+	_ws.send_text(JSON.stringify(d))
+
+func _handle(msg: Dictionary) -> void:
+	match str(msg.get("type", "")):
+		"game_joined":
+			_my_id = int(msg.get("player_id", -1))
+			_send({"type": "start_game"})
+		"error":
+			print("[mp] server error: ", msg.get("message", ""))
+		"game_started":
+			_state = msg.get("state", {})
+			_on_started()
+		"turn_resolved":
+			_state = msg.get("state", {})
+			_on_resolved()
+
+func _on_started() -> void:
+	_phase = "playing"
+	for s in _state.get("systems", []):
+		if int(s.get("owner_id", -2)) == _my_id:
+			_home_id = int(s.get("system_id", -1))
+			break
+	if _home_id < 0:
+		_report(false, "no owned system in the initial state")
+		return
+	print("[mp] game started, my home system = S%d" % _home_id)
+	if _scenario == "standing":
+		_orders_standing()
+	else:
+		_orders_modules()
+	_sent_orders = true
+	_send({"type": "end_turn"})
+
+## Scenario modules_on / modules_off — one station build and one patrol from the home system.
+func _orders_modules() -> void:
+	var pos: Vector2 = _free_station_position()
+	if pos == Vector2.INF:
+		_report(false, "found no valid station position")
+		return
+	_send({"type": "build_station", "protocol": ShipTypes.PROTOCOL_VERSION, "x": pos.x, "y": pos.y})
+	var home_pos: Vector2 = _system_pos(_home_id)
+	_send({"type": "patrol", "source": _home_id, "x": home_pos.x + 60.0, "y": home_pos.y,
+		"fighters": 3, "bombers": 0, "cyclic": false})
+	print("[mp] sent build_station @(%d,%d) and a patrol from S%d" % [pos.x, pos.y, _home_id])
+
+## Scenario standing — a standing order that would empty the home system, plus a manual fleet.
+## If standing ran FIRST (pre-FUT-46), the manual fleet would find the source already swept.
+func _orders_standing() -> void:
+	# One visible target is enough: what distinguishes the two orderings is the SIZE of the manual fleet.
+	# Manual first → a fleet of exactly MANUAL_FIGHTERS exists; standing first → the source is already
+	# swept down to the garrison and the manual send is clamped to a few ships.
+	var targets: Array = _two_other_systems()
+	if targets.is_empty():
+		_report(false, "no visible non-owned system to send to")
+		return
+	var tgt: int = targets[0]
+	_send({"type": "set_standing_orders", "orders": [{
+		"source_id": _home_id, "target_id": tgt,
+		"fighter_garrison": 2, "bomber_garrison": 0, "split_send": true}]})
+	_send({"type": "send_fleet", "source": _home_id, "target": tgt,
+		"fighters": MANUAL_FIGHTERS, "bombers": 0})
+	print("[mp] standing order S%d→S%d (garrison 2) + manual %d fighters to the same target" % [
+		_home_id, tgt, MANUAL_FIGHTERS])
+
+func _on_resolved() -> void:
+	if not _sent_orders:
+		return
+	if _scenario == "standing":
+		var manual_ok := false
+		var standing_ok := false
+		for f in _state.get("fleets", []):
+			if int(f.get("owner_id", -1)) != _my_id or f.get("is_patrol", false):
+				continue
+			var n := int(f.get("fighter_count", 0))
+			_log.append("fleet →S%d f%d" % [int(f.get("target_system_id", -1)), n])
+			if n == MANUAL_FIGHTERS:
+				manual_ok = true
+			elif n > 0:
+				standing_ok = true
+		_report(manual_ok, "manual fleet kept its full %d fighters: %s | standing fleet also present: %s"
+			% [MANUAL_FIGHTERS, manual_ok, standing_ok])
+		return
+	# modules_on / modules_off
+	var my_stations := 0
+	for st in _state.get("stations", []):
+		if int(st.get("owner_id", -1)) == _my_id:
+			my_stations += 1
+	var my_patrols := 0
+	for f in _state.get("fleets", []):
+		if int(f.get("owner_id", -1)) == _my_id and f.get("is_patrol", false):
+			my_patrols += 1
+	var rs: Dictionary = _state.get("ruleset", {})
+	_log.append("ruleset.stations=%s ruleset.patrols=%s" % [rs.get("stations", "?"), rs.get("patrols", "?")])
+	_log.append("own stations=%d own patrol fleets=%d" % [my_stations, my_patrols])
+	if _scenario == "modules_on":
+		_report(my_stations >= 1 and my_patrols >= 1 and rs.get("stations", false) == true,
+			"station built: %s, patrol flying: %s" % [my_stations >= 1, my_patrols >= 1])
+	else:
+		_report(my_stations == 0 and my_patrols == 0 and rs.get("stations", true) == false
+				and rs.get("patrols", true) == false,
+			"station suppressed: %s, patrol suppressed: %s, ruleset reports off: %s"
+			% [my_stations == 0, my_patrols == 0,
+			   rs.get("stations", true) == false and rs.get("patrols", true) == false])
+
+func _report(ok: bool, detail: String) -> void:
+	for l in _log:
+		print("[mp]   ", l)
+	print("[mp] RESULT %s — %s — %s" % ["PASS" if ok else "FAIL", _scenario, detail])
+	_phase = "done"
+
+# ── helpers ───────────────────────────────────────────────────────────────────
+func _system_pos(sid: int) -> Vector2:
+	for s in _state.get("systems", []):
+		if int(s.get("system_id", -1)) == sid:
+			return Vector2(float(s.get("position_x", 0.0)), float(s.get("position_y", 0.0)))
+	return Vector2.ZERO
+
+## A spot within MAX_SYSTEM_DISTANCE of home but at least MIN_SYSTEM_DISTANCE from every system.
+func _free_station_position() -> Vector2:
+	var home: Vector2 = _system_pos(_home_id)
+	for angle in range(0, 360, 15):
+		for r in [150.0, 180.0, 210.0]:
+			var p: Vector2 = home + Vector2(r, 0).rotated(deg_to_rad(angle))
+			var ok := true
+			for s in _state.get("systems", []):
+				var sp := Vector2(float(s.get("position_x", 0.0)), float(s.get("position_y", 0.0)))
+				if p.distance_to(sp) < UniverseGenerator.MIN_SYSTEM_DISTANCE + 20.0:
+					ok = false
+					break
+			if ok:
+				return p
+	return Vector2.INF
+
+## Two nearest systems I do not own (targets for the standing/manual comparison).
+func _two_other_systems() -> Array:
+	var home: Vector2 = _system_pos(_home_id)
+	var cands: Array = []
+	for s in _state.get("systems", []):
+		if int(s.get("owner_id", -2)) == _my_id:
+			continue
+		var sp := Vector2(float(s.get("position_x", 0.0)), float(s.get("position_y", 0.0)))
+		cands.append({"id": int(s.get("system_id", -1)), "d": home.distance_to(sp)})
+	# FARTHEST first: a neighbour one hop away is reached within the same turn, so the fleet would
+	# already have landed by the time the resolved state arrives and there would be nothing to observe.
+	cands.sort_custom(func(a, b): return a["d"] > b["d"])
+	var out: Array = []
+	for c in cands.slice(0, 2):
+		out.append(c["id"])
+	return out
