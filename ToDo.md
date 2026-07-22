@@ -117,9 +117,6 @@
 - **#38** **Build/Deploy nur für Android spezifiziert** (AN-20–AN-24). Keine Anforderung für
   `build_server.sh`, `build_client.sh`, `build_sim.sh`, `build_web.sh`, `deploy_web.sh`, `build_docker.sh`,
   `Dockerfile`, `export_presets.cfg`. Vorschlag: Präfix `BLD-`.
-- **#40** **Kartengenerierung nur ergebnisseitig beschrieben** (U-01–U-06): Startpositions-Auswahl per
-  Max-Min-Dispersion (Brute-Force bis `MAX_START_COMBINATIONS`, sonst Greedy) steht nur halb in S-03b;
-  `generate_player_start_fighters` (2-Hop-Scoring, `SECOND_HOP_WEIGHT`) fehlt ganz, auch in den Parametern.
 - **#41** **Veralteter Status CH-32/CH-33 („❌ Planned")**: die mobile Chat-Eingabe ist implementiert
   (`main.gd`: `virtual_keyboard_show/hide` auf `focus_entered/exited`, HW-Tastatur-Erkennung in `_input`,
   VK-Erkennung mit Fallback in `_toggle_chat_panel`). FUT-27 steht folglich noch auf „Phase 4 done".
@@ -154,6 +151,14 @@
 # Erledigt
 
 ## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~**#40** Kartengenerierung nur ergebnisseitig beschrieben~~ → **U-07–U-12**. Der Audit-Befund war zu
+  weit gefasst: Startpositions-Dispersion (S-03b) und die Fighter-Verteilung inkl. 2-Hop-Scoring (S-04b)
+  waren bereits spezifiziert. Echte Lücke war der Platzierungs-Algorithmus: Rejection-Sampling mit
+  `MAX_PLACEMENT_ATTEMPTS` Wiederholungen und — **das eigentlich Wichtige** — dem stillen Überspringen
+  bei Fehlschlag, d.h. eine dichte Karte hat u.U. WENIGER Systeme als angefordert. Dazu Seed-Determinismus
+  (Grundlage der gepaarten Sims), Namensgenerierung, Produktionsrate 1–5. **U-12 = tote Konstante:**
+  `PLAYER_START_MIN_DISTANCE` wird nirgends gelesen. Parameter um `MAX_PLACEMENT_ATTEMPTS` ergänzt.
 
 - ~~**#39** Netzwerk-Wire-Format nicht als Kontrakt dokumentiert~~ → **NET-01–NET-13** als Unterkapitel
   „Wire Protocol — Message Catalogue" im MP-Kapitel (dort, wo die Semantik schon steht — MP-/CH-/AL-/GB-/
