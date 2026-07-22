@@ -9064,6 +9064,7 @@ func _record_relation(actor: int, target: int, kind: String) -> void:
 	if not _relations[actor].has(target):
 		_relations[actor][target] = {
 			"attacks": 0, "systems_taken": 0, "betrayals": [], "gifts": 0, "last_turn": -1,
+			"last_gift_turn": -1,
 		}
 	var rec: Dictionary = _relations[actor][target]
 	if kind == "attack" or kind == "conquest":
@@ -9077,6 +9078,9 @@ func _record_relation(actor: int, target: int, kind: String) -> void:
 		rec["last_turn"] = current_turn
 	elif kind == "gift":
 		rec["gifts"] = int(rec["gifts"]) + 1
+		# Own timestamp (FUT-47 B): `last_turn` tracks hostility and is deliberately not touched by a gift,
+		# but the notes gate needs to know when a WARM act last happened.
+		rec["last_gift_turn"] = current_turn
 
 
 ## FUT-47: flatten the nested _relations dict to a JSON-safe array of records (int dict-keys don't
@@ -9091,6 +9095,7 @@ func _relations_to_array() -> Array:
 				"attacks": int(rec["attacks"]), "systems_taken": int(rec["systems_taken"]),
 				"betrayals": (rec["betrayals"] as Array).duplicate(),
 				"gifts": int(rec["gifts"]), "last_turn": int(rec["last_turn"]),
+				"last_gift_turn": int(rec.get("last_gift_turn", -1)),
 			})
 	return out
 
@@ -9112,6 +9117,7 @@ func _relations_from_array(arr: Array) -> void:
 		_relations[a][t] = {
 			"attacks": int(d.get("attacks", 0)), "systems_taken": int(d.get("systems_taken", 0)),
 			"betrayals": betr, "gifts": int(d.get("gifts", 0)), "last_turn": int(d.get("last_turn", -1)),
+			"last_gift_turn": int(d.get("last_gift_turn", -1)),  # absent in pre-FUT-47-B saves → -1
 		}
 
 

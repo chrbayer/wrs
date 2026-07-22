@@ -184,6 +184,10 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		return fb.call("no Stage 1 response" + (" — " + last_chat_error if not last_chat_error.is_empty() else " (empty content)"))
 	rec["doctrine"] = doctrine
 	rec["doctrine_parsed"] = not doctrine.is_empty()
+	# FUT-47 B: fold THIS turn's reads in before anything downstream reads them — a judgement the model just
+	# formed (a downgrade to "hostile" after a broken promise) has to colour the very message that answers it,
+	# not only next turn's prompt. Same dict then carries into ai_state at the end of the turn.
+	state["prev_notes"] = _merge_notes(p_ai_state.get("llm_notes", {}), doctrine, state, player_id, p_current_turn)
 	# FUT-37 Phase 1 / FUT-45 P2: structured diplomacy — only when the diplomacy module is on.
 	var diplomacy_actions: Array = _parse_diplomacy(doctrine_raw, state) if rs.diplomacy else []
 	rec["diplomacy"] = diplomacy_actions
@@ -245,28 +249,35 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		doc_store.erase("notes")  # FUT-47 B: notes live in llm_notes; don't duplicate them into the doctrine
 		orders["ai_state"]["llm_doctrine"] = doc_store  # carry for next-turn continuity
 	orders["ai_state"]["llm_prev_dominance"] = float(state.get("own_dominance", -1.0))  # for trend next turn
-	# FUT-47 B: carry the subjective notes. A new note REPLACES the old one for that player (the model is
-	# told to keep it current, not to append history); untouched players keep theirs. Capped so a long game
-	# cannot grow the prompt without bound.
-	var notes_state: Dictionary = (p_ai_state.get("llm_notes", {}) as Dictionary).duplicate()
-	# The gate is enforced here too, not just asked for in the prompt: a read about someone we have never
-	# dealt with socially is map commentary, and the world state already supplies that fresh each turn.
-	var eligible: Array = LlmPromptBuilder._social_contacts(state, player_id)
+	# FUT-47 B: the notes were already merged before the chat stage (see _merge_notes) — carry them on.
+	if not state["prev_notes"].is_empty():
+		orders["ai_state"]["llm_notes"] = state["prev_notes"]
+	_log_eval(rec)
+	return orders
+
+
+## FUT-47 B: merge this turn's subjective reads into the carried ones. A new note REPLACES the old one for
+## that player (the model is told to keep it current, not to append history); untouched players keep theirs.
+## The social-contact gate is enforced HERE too, not just asked for in the prompt: a read about someone we
+## have never dealt with socially is map commentary, and the world state already supplies that fresh each
+## turn. Capped at _NOTES_MAX, stalest dropped first, so a long game cannot grow the prompt without bound.
+func _merge_notes(prev: Dictionary, doctrine: Dictionary, state: Dictionary, player_id: int,
+		turn: int) -> Dictionary:
+	var notes_state: Dictionary = prev.duplicate()
+	# Same predicate the prompt gate offers (_notable_contacts): real social history AND something new since
+	# the last read. Enforced here as well so a note the model writes anyway is dropped rather than kept.
+	var eligible: Array = LlmPromptBuilder._notable_contacts(state, player_id, prev)
 	for n in doctrine.get("notes", []):
 		var np: int = int(n.get("p", -1))
 		if np >= 0 and np != player_id and np in eligible:  # a note about yourself is meaningless
 			notes_state[str(np)] = {
-				"trust": str(n.get("trust", "")), "why": str(n.get("why", "")), "turn": p_current_turn}
+				"trust": str(n.get("trust", "")), "why": str(n.get("why", "")), "turn": turn}
 	if notes_state.size() > LlmPromptBuilder._NOTES_MAX:
-		# Drop the stalest impressions first.
 		var by_age: Array = notes_state.keys()
 		by_age.sort_custom(func(x, y): return int(notes_state[x].get("turn", 0)) > int(notes_state[y].get("turn", 0)))
 		for k in by_age.slice(LlmPromptBuilder._NOTES_MAX):
 			notes_state.erase(k)
-	if not notes_state.is_empty():
-		orders["ai_state"]["llm_notes"] = notes_state
-	_log_eval(rec)
-	return orders
+	return notes_state
 
 
 ## Last _chat failure reason (HTTP status / server error body snippet) — surfaced into the eval log
@@ -766,8 +777,14 @@ func _author_chat_text(speaker_id: int, recipient_id: int, intent_text: String,
 	var big: bool = LlmConfig.chat_authoring_enabled()
 	var ep: String = LlmConfig.CHAT_ENDPOINT if big else LlmConfig.ENDPOINT
 	var mdl: String = LlmConfig.CHAT_MODEL if big else LlmConfig.MODEL
+	# This stage was the one prompt never written to the log, which made it unverifiable — the standing
+	# block (FUT-47 B) is handed to the prose model here and nowhere else.
+	_log("player %d CHAT AUTHORING → %s" % [speaker_id, "all" if recipient_id < 0 else "p%d" % recipient_id],
+		messages, "")
 	var raw: String = await _chat(messages, "", LlmConfig.CHAT_TEMPERATURE, ep, mdl,
 		false, LlmConfig.CHAT_MAX_TOKENS, not big)
+	_log("player %d CHAT AUTHORING RESPONSE" % speaker_id, [],
+		raw if not raw.is_empty() else "(empty / request failed)")
 	if raw.strip_edges().is_empty():
 		return ""
 	return _clean_authored(raw)
