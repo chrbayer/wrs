@@ -1043,3 +1043,57 @@ Aufräumen der LLM-Endpoint-Konfiguration auf das faktisch genutzte 2-Slot-Layou
   der vom Sim instanziierten Kind-`main`). MP-Server: `await` in `_ready` (bei Remote-LLM ein No-op).
 - **Ein Parser, zwei Flags.** `apply_cli_overrides` kennt jetzt nur noch `--llm-endpoint` und
   `--llm-chat-endpoint` (beide `=value`/`value`-Formen). Ein rein lokaler Lauf braucht **keine** Flags mehr.
+
+---
+
+## 31. Diplomatie-IDs typgebunden + Chat-Drossel (2026-07-22, gemessen)
+
+**Problem.** `_parse_diplomacy` verwarf einen großen Teil der Diplomatie-Aktionen, weil die Stage-1-Grammatik
+jede ID unter jedem Typ erlaubte (`dact ::= "type": dtype, "id": string`). Das Modell schrieb regelmäßig eine
+Allianz-ID (`al_N`) oder Offer-ID (`neg_N`) unter `negotiate`, das die **Spieler**-ID erwartet. Der Validator
+fing das sauber ab — aber jede verworfene Aktion war ein Verhandlungszug, den die KI zu machen glaubte.
+
+**Lösung — Gating statt Erklärung** (dieselbe Bewegung wie bei der Trust-Achse in FUT-47 B):
+
+- `diplomacy_id_sets(state)` liefert die diese Runde legalen IDs (`offer_ids`, `alliance_ids`, `partner_ids`)
+  und ist ab jetzt die EINE Quelle für drei Verbraucher, die nicht auseinanderlaufen dürfen: den
+  DIPLOMACY-OPTIONS-Text, die Grammatik und den Parse-Filter. `diplomacy_options` wurde darauf umgebaut
+  (Textausgabe unverändert).
+- `_diplo_rules(state)` baut daraus typspezifische Regeln, deren ID eine Alternation der **tatsächlichen**
+  Literale ist: `dneg` nimmt nur eine Spieler-ID, `dappr`/`dcanc` nur eine offene Offer-ID, `dterm` nur eine
+  eigene Allianz-ID. Damit ist nicht nur die falsche ID-ART, sondern auch jede halluzinierte ID unerreichbar.
+- Ist nichts legal, kollabiert die Regel auf das Literal `"[]"`.
+- Duplikate (dieselbe Aktion zweimal in einer Liste) werden im Parser dedupliziert — Set-Semantik lässt sich
+  in GBNF nicht ausdrücken.
+
+**Messung** (eine Maschine, Seed 42, identischer Auswertungscode, Roh-Aktionen aus `llm_log.txt`, angewandte
+aus `llm_eval.jsonl`):
+
+| | Spieler-Züge | emittiert | angewandt | verworfen |
+|---|---|---|---|---|
+| vorher | 128 | 70 | 32 | **38 (54%)** |
+| nachher | 184 | 103 | 103 | **0 (0%)** |
+
+Alle 38 Verluste des Vorher-Laufs waren `negotiate` mit einer Objekt-ID (`al_N`, `neg_N`, `p2`, einmal der
+Müllwert `p_3_ne`). Die Aktionsrate je Zug bleibt gleich (0,55 → 0,56) — die Diplomatie wird nicht gedämpft,
+sie kommt nur an.
+
+**⚠ Fallstrick (selbst eingebaut, im Test gefunden).** Die Leerform zuerst als `diplo ::= "[" ws "]"`
+geschrieben: ein Modell, das trotzdem handeln will, gießt dann unbegrenztes Whitespace in den einzigen
+offenen Slot und läuft in `max_tokens` (Antwort aus reinen Tabs, `finish_reason: length`). Literal `"[]"`
+schließt das Schlupfloch. Kontrolllauf gegen dieselbe adversariale Aufforderung: Altgrammatik 2/4 Runaways,
+neue Grammatik 0/4 — der Effekt ist also vorbestehend, nicht neu.
+
+## 32. Chat-Drossel — und warum die 74% nicht mehr stimmen (2026-07-22)
+
+Umgesetzt: `LLM_CHAT_MIN_TURN_GAP` (4) als harter Mindestabstand zwischen zwei Beiträgen desselben Spielers,
+durchgesetzt in `LlmAiController` **vor** dem Autoren-Call (eine gedrosselte Runde spart also auch die
+Anfrage); `llm_last_chat_turn` reist in `ai_state` mit. Ausnahme: eine direkte 1:1-Ansprache seit dem letzten
+eigenen Beitrag hebt den Abstand auf — wer gefragt wird und schweigt, wirkt kaputt. Broadcasts zählen
+bewusst NICHT als Ansprache.
+
+**Die Motivation hat die Nachmessung nicht überlebt.** Die notierten ~74% Redeanteil (p1-test seed7) sind auf
+dem aktuellen Stand nicht reproduzierbar: über zwei Läufe (128 und 184 Spieler-Züge) setzt das Modell
+`speak=true` in **12-15%** der Züge. Die Drossel griff entsprechend nur 3× in 184 Zügen. Vermutlich haben die
+FUT-47-B-Gates und das Chat-Dedup den alten Befund bereits erledigt. Die Drossel bleibt als Deckel für den
+pathologischen Fall — sie ist aber der erste Verdächtige, falls Gespräche je unnatürlich abreißen.

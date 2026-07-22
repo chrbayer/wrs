@@ -245,17 +245,22 @@ static func alliance_proposals_allowed(state: Dictionary) -> bool:
 	return false
 
 
-static func diplomacy_options(state: Dictionary) -> String:
+## FUT-37: the exact set of diplomacy actions that are legal for this player THIS turn, as ids.
+## Single source of truth for three consumers that must not drift apart: the DIPLOMACY OPTIONS text
+## (diplomacy_options), the Stage-1 grammar (stage1_grammar — which turns these into literal alternatives,
+## so an illegal id is structurally unreachable) and the parse-side filter (_parse_diplomacy).
+## Returns {"offer_ids": Array[String], "alliance_ids": Array[String], "partner_ids": Array[int]}.
+static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
+	var out := {"offer_ids": [] as Array, "alliance_ids": [] as Array, "partner_ids": [] as Array}
 	if not _rs(state.get("ruleset")).diplomacy:
-		return ""  # FUT-45 P2: diplomacy module off — offer nothing (rules/schema omit it too)
+		return out
 	var pid: int = state.get("player_id", -1)
 	var turn: int = state.get("current_turn", 0)
 	var negotiations: Array = state.get("negotiations", [])
 	var alliances: Array = state.get("alliances", [])
 	var players_info: Array = state.get("players_info", [])
 	var cooldowns: Dictionary = state.get("new_ai_state", {}).get("alliance_cooldowns", {})
-	var allow_new: bool = alliance_proposals_allowed(state)  # opening gate on forming NEW alliances
-	var lines: Array[String] = []
+	var allow_new: bool = alliance_proposals_allowed(state)
 
 	# Open offers awaiting OUR reply (partner proposed or last modified; we have not approved yet).
 	# Suppressed under the opening gate — forming an alliance this early is blind (symmetric with proposals).
@@ -268,20 +273,9 @@ static func diplomacy_options(state: Dictionary) -> String:
 			continue
 		if neg.get("last_modified_by", -1) == pid:
 			continue  # our own pending proposal — awaiting their reply, nothing to do
-		var partner: int = pb if pa == pid else pa
-		var t: Dictionary = neg.get("terms", {})
-		var is_a: bool = pa == pid
-		var they_f: int = int(t.get("pay_b_fighters", 0)) if is_a else int(t.get("pay_a_fighters", 0))
-		var they_b: int = int(t.get("pay_b_bombers", 0)) if is_a else int(t.get("pay_a_bombers", 0))
-		var you_f: int = int(t.get("pay_a_fighters", 0)) if is_a else int(t.get("pay_b_fighters", 0))
-		var you_b: int = int(t.get("pay_a_bombers", 0)) if is_a else int(t.get("pay_b_bombers", 0))
-		var terms_s: String = ""
-		if they_f + they_b + you_f + you_b > 0:
-			terms_s = " [they give you %dF/%dB, want %dF/%dB from you]" % [they_f, they_b, you_f, you_b]
-		lines.append("- OFFER id=\"%s\" from player %d%s — approve (form the alliance) or cancel (decline)%s" % [str(neg.get("negotiation_id", "")), partner, terms_s, _standing_tag(state, pid, partner)])
+		out["offer_ids"].append(str(neg.get("negotiation_id", "")))
 
 	# Active alliances we could terminate (betray).
-	var ally_ids: Array = AiController._get_ally_ids(pid, alliances)
 	for al in alliances:
 		if al.get("status", "") != "active":
 			continue
@@ -289,11 +283,11 @@ static func diplomacy_options(state: Dictionary) -> String:
 		var apb: int = al.get("player_b", -1)
 		if apa != pid and apb != pid:
 			continue
-		var apartner: int = apb if apa == pid else apa
-		lines.append("- ALLY player %d (alliance id=\"%s\") — terminate to break it%s" % [apartner, str(al.get("id", "")), _standing_tag(state, pid, apartner)])
+		out["alliance_ids"].append(str(al.get("id", "")))
 
 	# Candidate partners for a NEW proposal (only when we have no pending outgoing offer, and past the
 	# opening gate — no blind round-1 alliances).
+	var ally_ids: Array = AiController._get_ally_ids(pid, alliances)
 	var has_pending_outgoing := false
 	for neg in negotiations:
 		if (neg.get("player_a", -1) == pid or neg.get("player_b", -1) == pid) and neg.get("last_modified_by", -1) == pid:
@@ -316,7 +310,49 @@ static func diplomacy_options(state: Dictionary) -> String:
 					break
 			if in_neg:
 				continue
-			lines.append("- player %d — negotiate to propose a new alliance%s" % [i, _standing_tag(state, pid, i)])
+			out["partner_ids"].append(i)
+	return out
+
+
+static func diplomacy_options(state: Dictionary) -> String:
+	if not _rs(state.get("ruleset")).diplomacy:
+		return ""  # FUT-45 P2: diplomacy module off — offer nothing (rules/schema omit it too)
+	var pid: int = state.get("player_id", -1)
+	var negotiations: Array = state.get("negotiations", [])
+	var alliances: Array = state.get("alliances", [])
+	var sets: Dictionary = diplomacy_id_sets(state)
+	var lines: Array[String] = []
+
+	# Open offers awaiting OUR reply — the eligibility filter lives in diplomacy_id_sets().
+	for neg in negotiations:
+		if not str(neg.get("negotiation_id", "")) in sets["offer_ids"]:
+			continue
+		var pa: int = neg.get("player_a", -1)
+		var pb: int = neg.get("player_b", -1)
+		var partner: int = pb if pa == pid else pa
+		var t: Dictionary = neg.get("terms", {})
+		var is_a: bool = pa == pid
+		var they_f: int = int(t.get("pay_b_fighters", 0)) if is_a else int(t.get("pay_a_fighters", 0))
+		var they_b: int = int(t.get("pay_b_bombers", 0)) if is_a else int(t.get("pay_a_bombers", 0))
+		var you_f: int = int(t.get("pay_a_fighters", 0)) if is_a else int(t.get("pay_b_fighters", 0))
+		var you_b: int = int(t.get("pay_a_bombers", 0)) if is_a else int(t.get("pay_b_bombers", 0))
+		var terms_s: String = ""
+		if they_f + they_b + you_f + you_b > 0:
+			terms_s = " [they give you %dF/%dB, want %dF/%dB from you]" % [they_f, they_b, you_f, you_b]
+		lines.append("- OFFER id=\"%s\" from player %d%s — approve (form the alliance) or cancel (decline)%s" % [str(neg.get("negotiation_id", "")), partner, terms_s, _standing_tag(state, pid, partner)])
+
+	# Active alliances we could terminate (betray).
+	for al in alliances:
+		if not str(al.get("id", "")) in sets["alliance_ids"]:
+			continue
+		var apa: int = al.get("player_a", -1)
+		var apb: int = al.get("player_b", -1)
+		var apartner: int = apb if apa == pid else apa
+		lines.append("- ALLY player %d (alliance id=\"%s\") — terminate to break it%s" % [apartner, str(al.get("id", "")), _standing_tag(state, pid, apartner)])
+
+	# Candidate partners for a NEW proposal.
+	for i in sets["partner_ids"]:
+		lines.append("- player %d — negotiate to propose a new alliance%s" % [i, _standing_tag(state, pid, i)])
 
 	if lines.is_empty():
 		return "\n\n== DIPLOMACY OPTIONS ==\n(none available this turn — output \"diplomacy\": [])"
@@ -685,10 +721,66 @@ static func chat_authoring_messages(persona_key: String, speaker_id: int, recipi
 	return [{"role": "system", "content": sys_msg}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
+## One GBNF terminal for the JSON string literal "s" (the grammar text needs the quotes escaped).
+static func _gbnf_str_lit(s: String) -> String:
+	return '"\\"' + s + '\\""'
+
+
+## FUT-37: the rules for the Stage-1 "diplomacy" list. Without state this is the permissive legacy form
+## (any id string under any type). WITH state, each action type gets its own rule whose id is an alternation
+## of the ids that are ACTUALLY legal for this player this turn — so pairing a type with the wrong kind of id
+## is unreachable instead of being discarded afterwards. Measured 2026-07-22: 19 of 66 diplomacy actions were
+## thrown away by _parse_diplomacy for exactly that (an al_N alliance id under "negotiate", which expects the
+## player id, plus repeated approve on an already-formed alliance) — each one a negotiation move the model
+## believed it had made. Same movement as the notes trust axis: enforce the shape, don't explain it in prose.
+static func _diplo_rules(state: Dictionary) -> String:
+	var lines: Array[String] = ['diplo   ::= "[" ws ( dact ( ws "," ws dact )* ws )? "]"']
+	if state.is_empty():
+		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ( ws "," ws ship )? ws "}"')
+		lines.append('dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\""')
+		return "\n".join(lines)
+
+	var sets: Dictionary = diplomacy_id_sets(state)
+	var alts: Array[String] = []
+	var rules: Array[String] = []
+	if not sets["partner_ids"].is_empty():
+		alts.append("dneg")
+		var pids: Array[String] = []
+		for i in sets["partner_ids"]:
+			pids.append(_gbnf_str_lit(str(i)))
+		rules.append('dneg    ::= "{" ws "\\"type\\"" ws ":" ws "\\"negotiate\\"" ws "," ws "\\"id\\"" ws ":" ws dpid ( ws "," ws ship )? ws "}"')
+		rules.append("dpid    ::= " + " | ".join(pids))
+	if not sets["offer_ids"].is_empty():
+		alts.append("dappr")
+		alts.append("dcanc")
+		var oids: Array[String] = []
+		for o in sets["offer_ids"]:
+			oids.append(_gbnf_str_lit(str(o)))
+		rules.append('dappr   ::= "{" ws "\\"type\\"" ws ":" ws "\\"approve\\"" ws "," ws "\\"id\\"" ws ":" ws doff ws "}"')
+		rules.append('dcanc   ::= "{" ws "\\"type\\"" ws ":" ws "\\"cancel\\"" ws "," ws "\\"id\\"" ws ":" ws doff ws "}"')
+		rules.append("doff    ::= " + " | ".join(oids))
+	if not sets["alliance_ids"].is_empty():
+		alts.append("dterm")
+		var aids: Array[String] = []
+		for a in sets["alliance_ids"]:
+			aids.append(_gbnf_str_lit(str(a)))
+		rules.append('dterm   ::= "{" ws "\\"type\\"" ws ":" ws "\\"terminate\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "}"')
+		rules.append("dall    ::= " + " | ".join(aids))
+	if alts.is_empty():
+		# Nothing legal this turn — the list can only stay empty. NO `ws` between the brackets: with a
+		# grammar that permits nothing else, a model that still "wants" to act pours unbounded whitespace
+		# into the one open slot and runs to max_tokens (observed: a full response of tabs, finish_reason
+		# "length"). The literal "[]" closes that escape hatch.
+		return 'diplo   ::= "[]"'
+	lines.append("dact    ::= " + " | ".join(alts))
+	lines.append_array(rules)
+	return "\n".join(lines)
+
+
 ## FUT-45 P2: when the diplomacy module is off, the "diplomacy"+"speak" tail is removed from the root so
 ## the model never even emits them (the sub-rules stay defined but unreferenced — harmless in GBNF). Keeps
 ## the grammar consistent with output_schema, which also drops those keys.
-static func stage1_grammar(ruleset = null) -> String:
+static func stage1_grammar(ruleset = null, state: Dictionary = {}) -> String:
 	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
 notes   ::= "[" ws ( note ( ws "," ws note )* ws )? "]"
 note    ::= "{" ws "\\"p\\"" ws ":" ws int ws "," ws "\\"trust\\"" ws ":" ws trustval ws "," ws "\\"why\\"" ws ":" ws string ws "}"
@@ -697,10 +789,8 @@ chatpart ::= "false" | "true" ws "," ws "\\"message\\"" ws ":" ws msg
 msg     ::= "{" ws "\\"text\\"" ws ":" ws string ws "," ws "\\"to\\"" ws ":" ws int ws "}"
 posture ::= "\\"expand\\"" | "\\"attack\\"" | "\\"consolidate\\"" | "\\"defend\\""
 stance  ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"batteries\\""
-diplo   ::= "[" ws ( dact ( ws "," ws dact )* ws )? "]"
-dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ( ws "," ws ship )? ws "}"
+""" + _diplo_rules(state) + """
 ship    ::= "\\"offer_f\\"" ws ":" ws int ws "," ws "\\"offer_b\\"" ws ":" ws int ws "," ws "\\"demand_f\\"" ws ":" ws int ws "," ws "\\"demand_b\\"" ws ":" ws int
-dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\""
 string  ::= "\\"" ( [^"\\\\] )* "\\""
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
 ws      ::= [ \\t\\n]*"""

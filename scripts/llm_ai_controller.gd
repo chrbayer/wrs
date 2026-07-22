@@ -165,7 +165,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# GBNF-constrained on the (reasoning-free) grammar instance — the doctrine JSON is guaranteed
 	# well-formed, so no hollow/malformed doctrine and no <think> to strip.
 	rec["grammar_stage1"] = true
-	var doctrine_raw: String = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs),
+	var doctrine_raw: String = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs, state),
 		LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
 	# One cheap retry on a transient empty response before the turn falls back to the heuristic AI.
@@ -173,7 +173,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# re-arm an await (timer / new request) and leave the controller _busy while the game is being freed.
 	if not _doctrine_ok(doctrine) and not _aborted:
 		await get_tree().create_timer(1.5).timeout
-		doctrine_raw = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs),
+		doctrine_raw = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs, state),
 			LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 		doctrine = _parse_doctrine(doctrine_raw)
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
@@ -193,6 +193,20 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	rec["diplomacy"] = diplomacy_actions
 	# FUT-37 Phase 2: optional natural-language chat message from Stage 1 (part of the diplomacy module).
 	var chat_msg: Dictionary = _parse_chat_message(doctrine_raw) if rs.diplomacy else {}
+	# FUT-37: engine-side chat throttle — a hard floor on how often one player may speak, because a prompt
+	# ("Silence is the DEFAULT … a few times per game") cannot hold a rate. Checked BEFORE the authoring
+	# call, so a throttled turn also saves that request. Exempt: someone addressed us directly since we last
+	# spoke — staying mute when asked a question reads as broken, and those exchanges are the point.
+	# NOTE on the motivation: the ~74% chat rate this was written for does NOT reproduce on the current
+	# build — measured 2026-07-22 over two runs, the model wants to speak on 12-15% of turns, so this fires
+	# rarely (3 times in 184 player-turns). It is kept as a cap on the pathological case, not as a fix for
+	# a live problem; LLM_CHAT_MIN_TURN_GAP is the knob if a future build gets chatty again.
+	if not chat_msg.is_empty():
+		var _last_chat: int = int(p_ai_state.get("llm_last_chat_turn", -9999))
+		var _gap: int = p_current_turn - _last_chat
+		if _gap < ShipTypes.LLM_CHAT_MIN_TURN_GAP and not _addressed_since(p_chat, player_id, _last_chat):
+			rec["chat_throttled"] = {"last_chat_turn": _last_chat, "gap": _gap}
+			chat_msg = {}
 	# Chat-text offload (FUT-37): qwen decided WHETHER, TO WHOM and the message INTENT; when a larger prose
 	# model is configured, have IT author the actual line from that intent + context. Kept out of the KV-cached
 	# order conversation (separate endpoint) and non-fatal — on failure the turn keeps qwen's own text.
@@ -252,6 +266,10 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# FUT-47 B: the notes were already merged before the chat stage (see _merge_notes) — carry them on.
 	if not state["prev_notes"].is_empty():
 		orders["ai_state"]["llm_notes"] = state["prev_notes"]
+	# FUT-37: remember when we last spoke, for the chat throttle. Set here (not at the parse) because only
+	# this path actually delivers the message — a Stage-2 failure falls back to the heuristic and posts none.
+	if not chat_msg.is_empty():
+		orders["ai_state"]["llm_last_chat_turn"] = p_current_turn
 	_log_eval(rec)
 	return orders
 
@@ -717,6 +735,7 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 			valid_alliances[str(al.get("id", ""))] = true
 
 	var actions: Array = []
+	var seen: Dictionary = {}  # "type|id" -> true
 	for a in raw:
 		if typeof(a) != TYPE_DICTIONARY:
 			continue
@@ -724,6 +743,13 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 		var ids := str(a.get("id", "")).strip_edges()
 		if ids.is_empty():
 			continue
+		# The GBNF alternation constrains each id to its type but cannot enforce set semantics, so the
+		# model can still list the same action twice (observed: approve on the same offer three times in
+		# one list). Applying it twice is at best a no-op, so keep the first and drop the repeats.
+		var key := t + "|" + ids
+		if seen.has(key):
+			continue
+		seen[key] = true
 		if t == "negotiate" and ids.is_valid_int() and allow_new:
 			actions.append({"type": "negotiate", "partner_id": ids.to_int(),
 				"offer_f": maxi(0, int(a.get("offer_f", 0))), "offer_b": maxi(0, int(a.get("offer_b", 0))),
@@ -735,6 +761,17 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 		elif t == "terminate" and (not has_state or valid_alliances.has(ids)):
 			actions.append({"type": "terminate", "alliance_id": ids})
 	return actions
+
+
+## FUT-37: true when somebody sent US a direct (1:1) message after `since_turn` — the one case where the
+## chat throttle steps aside. Broadcasts (recipient_id == -1) do NOT count: they are not addressed to us,
+## and treating them as an invitation to answer is exactly the chatter the throttle is meant to cut.
+static func _addressed_since(chat: Array, pid: int, since_turn: int) -> bool:
+	for m in chat:
+		if int(m.get("recipient_id", -1)) == pid and int(m.get("sender_id", -1)) != pid \
+				and int(m.get("turn", -1)) > since_turn:
+			return true
+	return false
 
 
 ## FUT-37 Phase 2: extract an optional Stage-1 "message" -> {text, recipient_id}, or {} if none/empty.

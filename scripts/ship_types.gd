@@ -49,6 +49,12 @@ const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation ex
 # no identified shared threat. Proposing/approving a NEW alliance is allowed only from this turn on AND once
 # the player has scouted at least one rival system (see LlmPromptBuilder.alliance_proposals_allowed).
 const ALLIANCE_OPENING_MIN_TURN: int = 3
+# FUT-37: minimum number of turns between two chat messages from the SAME LLM player. A prompt cannot hold
+# a rate, so the floor is enforced engine-side in LlmAiController; a direct 1:1 message addressed to the
+# player since it last spoke lifts the gap (answering a question is what the feature is for). Tuning knob
+# for how talkative the table is: higher = quieter. On the current build the model only wants to speak on
+# 12-15% of turns, so this is a cap on the pathological case rather than an active constraint.
+const LLM_CHAT_MIN_TURN_GAP: int = 4
 
 # Fighter morale (long travel penalty)
 const FIGHTER_MORALE_THRESHOLD: int = 2  # Travel turns without penalty
