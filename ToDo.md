@@ -2,7 +2,11 @@
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 > bekommt die nächste freie. **Nächste freie Nummer: `#45`** (bei Vergabe hier hochzählen).
 
-# Offene Tests (brauchen Deine Hand — headless nicht ausführbar)
+# Offene Tests
+
+> Stand 2026-07-22: alles, was über die Leitung oder headless erreichbar ist, deckt inzwischen
+> `./run_checks.sh` ab. Was hier steht, ist entweder **UI-gebunden** (#1, #4, #8) oder **skriptbar,
+> aber noch nicht gebaut** (#5, #7) — die Unterscheidung steht am jeweiligen Punkt.
 
 - **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
 - **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
@@ -10,10 +14,16 @@
   Lobby-LLM-Slot mit Persona `warden` → Spielstart → `end_turn` → Runde aufgelöst; Stage 1 4,7 s /
   Stage 2 4,7 s, `fallback: false`, 1 Angriff + 1 Produktionsorder übernommen). Offen bleibt der
   **Mehr-Runden-/Mehr-Spieler-Lauf**: Verhalten über viele Runden, zwei menschliche Clients, Chat und
-  Diplomatie im MP-Kontext.
+  Diplomatie im MP-Kontext. Ebenfalls **skriptbar** über die MP-Harness (zweiter Client = zweite
+  Skript-Instanz), nur noch nicht gebaut — gehört damit nicht mehr unter „braucht Deine Hand".
 - **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
-- **#7** Playtest AL-69: kündigt FORTRESS nie opportunistisch, BALANCED/ECONOMY gestaffelt, löst 1v1-Endspiel auf?
-  (Heuristik-Diplomatie läuft NICHT im Sim-Harness → nur per Playtest prüfbar.)
+- **#7** AL-69 prüfen: kündigt FORTRESS nie opportunistisch, BALANCED/ECONOMY gestaffelt, löst 1v1-Endspiel auf?
+  ⚠ **Prämisse korrigiert 2026-07-22:** „nur per Playtest prüfbar" stimmt so nicht. Richtig ist: der
+  **Sim-Harness** wendet Heuristik-Diplomatie nicht an — der **MP-Server** aber schon
+  (`_apply_gathered_ai_orders` → `_apply_mp_diplomacy`, ausdrücklich „shared by the heuristic and LLM
+  paths"). Damit ist AL-69 über die MP-Harness (`tools/mp_integration_test.gd`) **automatisierbar**:
+  Spiel mit 2-3 Heuristik-KIs über N Runden laufen lassen und die entstehenden/gekündigten Bündnisse
+  im Zustand auswerten. Als Szenario noch nicht gebaut.
 - **#8** Hotseat-Playtest FUT-46 H5: Restore-Fidelity über den Menschenwechsel, Übergangsschirme, Gift-Fleet
   (FUT-46-SIMULTAN-PLANUNG.md §9).
 
@@ -53,7 +63,8 @@
   (44: 58→40%). Die dominierende Varianz ist der Spielverlauf, nicht der Code — gleicher Seed fixiert nur die
   Karte, das LLM-Sampling lässt die Spiele auseinanderlaufen. Für eine belastbare Aussage bräuchte es ~8-12
   Seeds je Arm (~25 Min/Spiel, also ein Nachtlauf). Auswertung liegt fertig vor:
-  `scratchpad/aggregate_notes.py`. **Nur nötig, wenn die Zahl irgendwo als Beleg dienen soll** — für die
+  `tools/analyze_notes.py` (lag bis 2026-07-22 nur in einem Session-Scratchpad unter `/tmp` — der
+  ToDo-Verweis zeigte ins Leere; jetzt im Projekt). **Nur nötig, wenn die Zahl irgendwo als Beleg dienen soll** — für die
   Entscheidung „behalten" reichten Richtung und Größe.
 - **#15** AL-70-Sim (#Siegbedingung + Standings): differenziert die echte OBJECTIVE-Zeile Persona-Verrat und Zielwahl?
 - **#16** Zwei-Modell-Chat A/B: schlägt der geerdete llama-Chat den qwen-Fallback über mehrere Seeds messbar?
@@ -146,6 +157,16 @@
 # Erledigt
 
 ## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~ToDo-Prüfung 2026-07-22~~: Datei gegen den Code durchgesehen. Zwei Defekte gefunden und behoben —
+  (1) **#14 verwies auf `scratchpad/aggregate_notes.py`**, das nicht im Projekt lag, sondern nur in einem
+  Session-Scratchpad unter `/tmp`; ohne dieses Skript sind die in FUT-47 B / LM-64 zitierten
+  Notizqualitäts-Zahlen nicht reproduzierbar → als `tools/analyze_notes.py` gesichert.
+  (2) **#7 hatte eine zu starke Prämisse** („Heuristik-Diplomatie nur per Playtest prüfbar"): sie läuft
+  nicht im Sim-Harness, wohl aber im MP-Server → über die MP-Harness automatisierbar. AI-80 und das
+  Memory entsprechend korrigiert, Abschnitts-Überschrift „brauchen Deine Hand" auf UI-gebunden vs.
+  skriptbar-aber-nicht-gebaut aufgeteilt. Der Rest der offenen Punkte wurde stichprobenartig gegen Code
+  geprüft (#6-Commit, #41 VK-Wiring, #42 Touch-Konstanten, #43 Logger) und ist aktuell.
 
 - ~~Werkzeug sichern statt wegwerfen~~ 2026-07-22: die beiden heute entstandenen Wegwerf-Tests sind jetzt
   dauerhaft — Protokoll-Handshake als viertes Szenario in `run_mp_test.sh` (Wächter für NET-14: vergessener

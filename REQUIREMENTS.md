@@ -1264,7 +1264,7 @@
 |-------|-------------|--------|
 | AI-70 | The heuristic's diplomacy behaviour is specified in AL-59 – AL-70 (offer evaluation, partner choice, termination, betray-to-win). Two AI-side facts belong here: RUSH is excluded from diplomacy entirely, and the AI **rejects any offer carrying a non-zero payment** in either direction, because it cannot handle the delivery logistics — an AI alliance is always payment-free. | ✅ Done |
 | AI-71 | After terminating an alliance the AI shall record a 10-turn cooldown against that partner, blocking both a new proposal and acceptance of theirs, and shall never keep more than one pending outgoing proposal. | ✅ Done |
-| AI-80 | The heuristic's diplomacy actions are **not applied by the simulation harness** (only the LLM branch applies them), so heuristic alliances never form in simulation. Every change to heuristic alliance behaviour is therefore verifiable by playtest only, never by a simulation run. | ❌ Gap |
+| AI-80 | The heuristic's diplomacy actions are **not applied by the simulation harness** (only the LLM branch applies them there), so heuristic alliances never form in a simulation run and no balance figure from the harness reflects them. They **are** applied on the MP server (`_apply_gathered_ai_orders` → `_apply_mp_diplomacy`, shared by the heuristic and LLM paths), so heuristic alliance behaviour is exercisable headlessly through the MP path — it is not playtest-only. | ❌ Gap |
 | AI-81 | The AI uses neither carriers nor interception, and patrols only for scouting (AI-04). Balance questions about those three mechanics cannot be answered by AI simulation and are playtest-only. | 📝 Scope |
 
 ---

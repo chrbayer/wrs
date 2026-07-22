@@ -37,6 +37,7 @@ run_checks.sh              — Sanity-Pass: parse + sim + save/load + MP (~20 s,
 run_mp_test.sh             — MP-Integrationstest gegen echten headless Server (Toggles, Reihenfolge, Protokoll)
 tools/mp_integration_test.gd — skriptgesteuerter WebSocket-Client dafür (Szenarien via --scenario=)
 tools/save_load_test.gd    — Save/Load-Regression: Modul-Toggles überleben den Round-Trip (RS-18)
+tools/analyze_notes.py     — FUT-47-B-Notizqualität über mehrere Seeds (Konduktanteil, Trust-Verteilung)
 export_presets.cfg         — Godot-Exportpresets: Linux Server, Linux Client, Android (FUT-23)
 ```
 
