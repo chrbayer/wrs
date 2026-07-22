@@ -33,6 +33,8 @@ scenes/
   star_system.tscn         — Sternsystem-Szene
   multiplayer_lobby.tscn   — Lobby-Szene: Join/Create/Warteraum (FUT-22)
 build_android.sh           — Android-APK-Export (Release/Debug, Keystore via Env-Vars) (FUT-23)
+run_mp_test.sh             — MP-Integrationstest gegen echten headless Server (FUT-45-Toggles, FUT-46-Reihenfolge)
+tools/mp_integration_test.gd — skriptgesteuerter WebSocket-Client dafür (Szenarien via --scenario=)
 export_presets.cfg         — Godot-Exportpresets: Linux Server, Linux Client, Android (FUT-23)
 ```
 
@@ -105,6 +107,10 @@ godot --headless --export-release "Linux/X11" exports/wrs_linux.x86_64
 
 # Projekt starten (Desktop)
 godot scenes/main.tscn
+
+# MP-Integrationstest (startet eigenen headless Server, 3 Szenarien, räumt auf)
+./run_mp_test.sh                    # alle: modules_on, modules_off, standing
+./run_mp_test.sh standing           # einzelnes Szenario
 ```
 
 Export-Templates: `~/.local/share/godot/export_templates/4.6.2.stable/`
