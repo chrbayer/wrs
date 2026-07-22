@@ -8,7 +8,11 @@
 - **#2** MP-Smoke-Test FUT-45: die 7 Modul-Toggles Lobby → Server → Client-UI-Gates (FUT-45-RULESET-PLANUNG.md §MP-Batch).
 - **#3** MP-Smoke-Test FUT-46: simultane Rundenauflösung Server+Clients (FUT-46-SIMULTAN-PLANUNG.md §7 S3).
 - **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
-- **#5** MP + LLM Ende-zu-Ende: verdrahtet (03ecc62), aber **nie live gelaufen** (headless MP-Server + Inferenz).
+- **#5** MP + LLM Ende-zu-Ende: **erstmals live gelaufen 2026-07-22** (headless Server + echte Inferenz:
+  Lobby-LLM-Slot mit Persona `warden` → Spielstart → `end_turn` → Runde aufgelöst; Stage 1 4,7 s /
+  Stage 2 4,7 s, `fallback: false`, 1 Angriff + 1 Produktionsorder übernommen). Offen bleibt der
+  **Mehr-Runden-/Mehr-Spieler-Lauf**: Verhalten über viele Runden, zwei menschliche Clients, Chat und
+  Diplomatie im MP-Kontext.
 - **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
 - **#7** Playtest AL-69: kündigt FORTRESS nie opportunistisch, BALANCED/ECONOMY gestaffelt, löst 1v1-Endspiel auf?
   (Heuristik-Diplomatie läuft NICHT im Sim-Harness → nur per Playtest prüfbar.)
@@ -144,6 +148,13 @@
 # Erledigt
 
 ## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~LM-81: MP-Lobby bietet keinen LLM-Slot an~~ 2026-07-22 geschlossen: Dropdown-Einträge `LLM: Auto` +
+  je Persona (Metadaten wie im SP-Setup), Persona wandert Lobby → `create_game`-Settings → `_slot_configs`
+  → `player_configs` → `Player.llm_persona`, wird in `lobby_state` mitgesendet und übersteht einen
+  Server-Neustart (SL-13a). End-to-End gegen echten Server verifiziert. **Nebenbefund als LM-82
+  dokumentiert:** `ai_tactic` wird für fremde Spieler maskiert, `llm_persona` nicht — das ist korrekt,
+  weil der LLM-Spieler ohnehin nach seiner Persona benannt ist.
 
 - ~~**#44** Save/Load stellt die Modul-Toggles nicht wieder her (RS-18)~~ 2026-07-22 behoben: alle 12
   Toggles wandern jetzt ins `game_settings`-Envelope und werden in `load_game` VOR dem Neuaufbau

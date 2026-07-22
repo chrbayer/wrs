@@ -1180,7 +1180,9 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 	var player_configs: Array = []
 	for i in range(_max_players):
 		if i < _slot_configs.size() and _slot_configs[i]["type"] == "ai":
-			player_configs.append({"is_ai": true, "tactic": _slot_configs[i].get("tactic", Player.AiTactic.BALANCED), "name": ""})
+			# LM-81: pass the slot's LLM persona through; "" lets main._start_game round-robin one.
+			player_configs.append({"is_ai": true, "tactic": _slot_configs[i].get("tactic", Player.AiTactic.BALANCED),
+				"name": "", "persona": str(_slot_configs[i].get("persona", ""))})
 		else:
 			var entry = _find_player(i)
 			if entry != null:
@@ -2289,7 +2291,8 @@ func _broadcast_lobby_state() -> void:
 	var slots_out: Array = []
 	for i in range(_slot_configs.size()):
 		var cfg = _slot_configs[i]
-		var slot = {"slot": i, "type": cfg["type"], "tactic": cfg.get("tactic", 0)}
+		var slot = {"slot": i, "type": cfg["type"], "tactic": cfg.get("tactic", 0),
+			"persona": str(cfg.get("persona", ""))}  # LM-81
 		if claimed.has(i):
 			slot["player_name"] = claimed[i]["player_name"]
 			slot["claimed"] = true
@@ -2599,7 +2602,9 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_slot_configs.clear()
 	for p in saved_state["players"]:
 		if p.get("is_ai", false):
-			_slot_configs.append({"type": "ai", "tactic": p.get("ai_tactic", Player.AiTactic.BALANCED)})
+			# LM-81: keep the LLM persona across a server restart (Player.to_dict persists it, SL-13a).
+			_slot_configs.append({"type": "ai", "tactic": p.get("ai_tactic", Player.AiTactic.BALANCED),
+				"persona": str(p.get("llm_persona", ""))})
 		else:
 			_slot_configs.append({"type": "human", "tactic": Player.AiTactic.NONE})
 

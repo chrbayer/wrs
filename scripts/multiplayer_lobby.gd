@@ -160,6 +160,7 @@ const TACTIC_NAMES: Dictionary = {
 	Player.AiTactic.ECONOMY: "economy",
 	Player.AiTactic.BALANCED: "balanced",
 	Player.AiTactic.BOMBER: "bomber",
+	Player.AiTactic.LLM: "llm",
 }
 
 
@@ -455,6 +456,17 @@ func _rebuild_slot_config_rows(count: int) -> void:
 		tactic_opt.add_item(_t("economy"), Player.AiTactic.ECONOMY)
 		tactic_opt.add_item(_t("balanced"), Player.AiTactic.BALANCED)
 		tactic_opt.add_item(_t("bomber"), Player.AiTactic.BOMBER)
+		# LM-81 / FUT-37: local-model AI players. One entry per persona, all sharing the LLM id (the
+		# persona travels as item metadata) — same layout as the single-player setup screen. Needs a
+		# reachable inference endpoint on the SERVER; without one every LLM turn falls back to the
+		# heuristic (LM-35), so the game stays playable either way.
+		for _i in range(tactic_opt.item_count):
+			tactic_opt.set_item_metadata(_i, "")
+		tactic_opt.add_item("LLM: Auto", Player.AiTactic.LLM)
+		tactic_opt.set_item_metadata(tactic_opt.item_count - 1, "")
+		for _pk in LlmConfig.PERSONAS.keys():
+			tactic_opt.add_item("LLM: %s" % str(_pk).capitalize(), Player.AiTactic.LLM)
+			tactic_opt.set_item_metadata(tactic_opt.item_count - 1, str(_pk))
 		tactic_opt.select(tactic_opt.get_item_index(Player.AiTactic.BALANCED))
 		tactic_opt.custom_minimum_size = Vector2(120, 36)
 		tactic_opt.add_theme_font_size_override("font_size", 20)
@@ -480,7 +492,11 @@ func _on_create_pressed() -> void:
 		var tactic_opt: OptionButton = row.get_node("TacticOpt")
 		var is_ai = type_opt.get_selected_id() == 1
 		var tactic = tactic_opt.get_selected_id() if is_ai else Player.AiTactic.NONE
-		slots.append({"type": "ai" if is_ai else "human", "tactic": tactic})
+		# LM-81: an LLM slot carries its persona ("" = Auto → the server round-robins one).
+		var persona: String = ""
+		if is_ai and tactic == Player.AiTactic.LLM:
+			persona = str(tactic_opt.get_selected_metadata() if tactic_opt.get_selected_metadata() != null else "")
+		slots.append({"type": "ai" if is_ai else "human", "tactic": tactic, "persona": persona})
 	var settings = {
 		"max_players":    count,
 		"slots":          slots,
@@ -800,6 +816,9 @@ func _refresh_player_list() -> void:
 		if slot_type == "ai":
 			var tactic_id: int = slot.get("tactic", Player.AiTactic.BALANCED)
 			var tactic_name: String = _t(TACTIC_NAMES.get(tactic_id, "ai"))
+			var persona: String = str(slot.get("persona", ""))
+			if tactic_id == Player.AiTactic.LLM:
+				tactic_name += ": %s" % (persona.capitalize() if not persona.is_empty() else "Auto")
 			lines.append("• Slot %d: %s – %s" % [idx + 1, _t("ai"), tactic_name])
 		elif slot.get("claimed", false):
 			var name_str: String = slot.get("player_name", "?")
