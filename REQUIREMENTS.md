@@ -1142,6 +1142,105 @@
 
 ---
 
+## Heuristic AI Opponent
+
+> `scripts/ai_controller.gd` — the rule-based AI that plays every non-LLM AI slot, and the fallback for an
+> LLM player whose turn fails (LM-35) and for a disconnected human in MP. It is a **static, stateless**
+> class: everything it remembers between turns travels in the player's `ai_state` dictionary, which is
+> serialized with the save. Per-tactic win rates are tracked in `BALANCE-ANALYSE.md`, not here — this
+> chapter specifies behaviour, not balance targets.
+
+### Contract & Information
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| AI-01 | `AiController.execute_turn()` shall be the single entry point and return `production_changes`, `fleet_orders`, `station_actions`, `patrol_orders`, `intercept_orders`, `ai_state` and `diplomacy_actions`. The LLM controller mirrors this contract (LM-10), so callers treat every AI alike. | ✅ Done |
+| AI-02 | The AI shall decide **only on fog-of-war information** — its own systems plus that player's `system_memory`. It never reads the true state of an unscouted system: unknown ship counts stay `"?"` and unknown battery counts `-1`. There is no difficulty level that cheats. | ✅ Done |
+| AI-03 | A turn shall be assembled in a fixed pipeline: mode/tactic dispatch → contested-system garrison protection and production override → rebel reconquest → release of due staggered attacks → scouting patrols → station orders → gift fleets → memory snapshot → diplomacy actions. Everything after the tactic dispatch applies to **all** tactics. | ✅ Done |
+| AI-04 | Frontier patrols for early warning and interception are deliberately **disabled** for the AI: fog-of-war memory makes standing early warning redundant, and interception showed no measurable effect while costing fighters. `intercept_orders` is always empty; the only patrols the AI issues are scouting patrols (AI-60). | ✅ Done |
+| AI-05 | Six heuristic tactics shall exist: `RANDOM`, `RUSH`, `FORTRESS`, `ECONOMY`, `BALANCED`, `BOMBER`. Automatic assignment draws from `CONCRETE_TACTICS` (Rush, Fortress, Economy, Balanced) — **Bomber is excluded from the pool** because a dedicated bomber AI drags four-way games toward timeout; it stays fully playable when explicitly selected (`SELECTABLE_TACTICS`). | ✅ Done |
+
+### Persistent Memory (`ai_state`)
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| AI-10 | The AI shall carry a persistent per-player memory between turns and expose it as `ai_state`: the previous fog-of-war snapshot, the current attack target and its age, expansion-stall counters, force-ratio history, attacker history, the TTL threat dictionaries, buildup state, contested-churn counts, cumulative production damage, scheduled attacks, rebellion pressure and alliance cooldowns. | ✅ Done |
+| AI-11 | **Fog-of-war delta:** an enemy system whose known fighter count dropped by more than 40 % since the last observation shall be recorded as *depleted* — it probably just launched a fleet and is weak right now. | ✅ Done |
+| AI-12 | An enemy system gaining more than 10 fighters between observations shall be recorded as a **buildup warning** (possible incoming attack). | ✅ Done |
+| AI-13 | A system observed changing owner between two of the AI's observations shall increment a **churn counter**, which penalises it as an expansion target (frequently-changing systems are expensive to hold). Contested-bounty systems are exempt (CS-21). | ✅ Done |
+| AI-14 | A chosen attack target shall persist across turns (max age 5) so the AI does not re-aim every turn, and shall be dropped when the target enters the failed-attack memory or is no longer a known enemy system. | ✅ Done |
+| AI-15 | **Stalemate pressure:** turns in which the owned-system count does not grow shall accumulate; after 10 such turns the attack thresholds scale down linearly over the following 40 turns to a floor of 0.5×, breaking mutual deterrence between entrenched opponents. | ✅ Done |
+| AI-16 | From its combat reports the AI shall derive: a **force-ratio modifier** (+0.2 after ≥ 3 losses in the last 5 attacks, −0.1 after ≥ 4 wins, clamped to 0.0–0.6) that raises the bar for further attacks after a losing streak; a **nemesis** (the player who attacked it more than twice, prioritised as a target); and **defensive mode** when two or more distinct players attacked it this turn. | ✅ Done |
+| AI-17 | Threat and opportunity memories shall expire on their own TTL: systems it damaged (4 turns, prioritised for follow-up), systems where its attack failed (3 turns, only counted for attacks of ≥ 10 ships so probes do not block a target), own systems recently attacked (3 turns), and own systems lost to conquest (5 turns, high-priority reconquest). A per-system attack counter is capped at 5. | ✅ Done |
+| AI-18 | Each repeated failed attack on the same target shall raise the required force by 50 %, capped at 3× total — the AI must not run into the same wall indefinitely. | ✅ Done |
+| AI-19 | The AI shall estimate **dominance** from fog-of-war data alone: power = systems × 4 + combat strength × 0.1 + production × 0.5, own power divided by the average over all known players; below two known players the estimate is unavailable. It shall also identify the dominant *enemy*, whose systems are scored up as targets (pressuring a leader accelerates their rebellions). | ✅ Done |
+| AI-20 | **Rebellion pressure** shall rise by 2 (cap 10) in any turn a rebellion occurred and decay by 1 per turn once dominance is safely below the rebellion threshold; consolidation mode triggers at the rebellion threshold or a pressure of ≥ 3. | ✅ Done |
+
+### Phases & Mode Overrides
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| AI-25 | **Early expansion** shall override the tactic while neutrals are known and either no enemy is known or neutrals outnumber known enemies more than 3:1: every system builds fighters and each sends 80 % of its surplus above a garrison of 2 at the best neutral. Non-Rush tactics avoid expanding in the direction of known enemies. | ✅ Done |
+| AI-26 | **Defensive mode** (two or more attackers in one turn) shall switch the tactic to fortress behaviour — except for FORTRESS (already fortified), BALANCED and BOMBER, whose own threat response and counter-attack cover it; forcing them into fortress caused runaway battery building. | ✅ Done |
+| AI-27 | **Consolidation mode** shall be tactic-specific: Balanced consolidates fully (battery cap 5, garrison 12, attacks only at 3:1), Economy secures its valuable stars (cap 4 on high-production systems, garrison 8, 2:1), Rush consolidates lightly (cap 2 on large systems only, garrison 4, 1.5:1). Fortress is excluded (always well built), Balanced and Bomber are excluded from the *override* path for the same reason as AI-26. | ✅ Done |
+| AI-28 | The active phase shall be recorded in `ai_state` (`early`, `defensive`, `consolidation`, the tactic name, `balanced_mid`/`balanced_late`, `idle`) so simulation logs can attribute behaviour to a phase. | ✅ Done |
+
+### Target Selection & Coordinated Attack
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| AI-30 | The coordinated attack shall pick **one global target** per turn, scored as target production ÷ estimated strength, modified by: damaged ×1.5, own lost system ×2.0, dominant enemy ×1.3, ring-protected ×0.7, contested ×2.0 (×`AI_CONTESTED_ROTATION_BOOST` inside the advance-notice window). Targets in failed-attack memory are skipped; a valid persistent target wins over the score. A depleted target's strength estimate is discounted by its depletion ratio. | ✅ Done |
+| AI-31 | Rush shall additionally discount fortified targets: ×`RUSH_BATTERY_SCORE_PENALTY` at or above `RUSH_AVOID_BATTERY_THRESHOLD` batteries, and ×`RUSH_BATTERY_UNKNOWN_PENALTY` when batteries are known to exist but the count is not — batteries negate exactly the numbers advantage Rush plays for. | ✅ Done |
+| AI-32 | The required force ratio shall start from the tactic's `AI_RATIO_*`, be lowered for a damaged target (−0.3) or a reconquest (−0.2) with a floor of 0.8, and be raised by the force-ratio modifier (AI-16). | ✅ Done |
+| AI-33 | Contributors shall be all own systems within range of the target that hold surplus above the garrison and are not already sending a fleet. The attack commits only if their **pooled** surplus clears the required ratio. | ✅ Done |
+| AI-34 | **Buildup mode:** at ≥ 70 % of the required force the AI shall hold, mark the target and accumulate; after 3 buildup turns the requirement drops by 0.4 (floor 0.6) and the attack goes in regardless. Falling below the 70 % mark abandons that buildup target. | ✅ Done |
+| AI-35 | Departures shall be **staggered** so all fleets arrive on the same turn and fight as one combined force: the longest travel time is computed first, earlier-arriving sources are scheduled for a later departure turn and carried in `ai_state`. A scheduled order is released only if its source system is still owned. A target already carrying scheduled orders is not re-scheduled. | ✅ Done |
+| AI-36 | **Opportunistic secondary attacks** shall be launched from heavily overstaffed frontier systems against a nearby enemy of a *different* owner than the primary target, requiring ≥ 2× the estimated strength above garrison. | ✅ Done |
+| AI-37 | **Counter-attacks** shall be launched immediately after a successful defence against enemy systems that just launched a fleet (depleted), at ratio 1.0 — they are weak exactly now. | ✅ Done |
+| AI-38 | Expansion targeting shall be **score-based, not nearest-first**: production is preferred over proximity, previously bombed systems get a bonus, high-churn systems a penalty, crossing enemy shield lines is priced in as a distance multiplier, and non-Rush tactics penalise targets lying in the direction of a known enemy. | ✅ Done |
+
+### Defence & Logistics (all tactics)
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| AI-40 | **Threat response:** frontier systems whose estimated enemy pressure exceeds their garrison shall be reinforced, worst threat ratio first, each from the nearest interior system. Depleted enemy systems count as partial threat (a fleet may already be under way), and a recently attacked system always counts as threatened with a minimum ratio of 1.5. | ✅ Done |
+| AI-41 | **Interior forwarding:** surplus fighters shall be moved from interior systems to the frontier; in defensive mode the interior garrison floor rises by 3, and recently attacked systems are never used as a source. | ✅ Done |
+| AI-42 | **Rebel reconquest** shall be the highest-priority fleet order across all tactics — an own rebel system is retaken from the nearest non-rebel system, unless a fleet already targets it. | ✅ Done |
+| AI-43 | Owned contested systems shall keep at least `AI_CONTESTED_HOLD_GARRISON` fighters, send nothing at all inside the advance-notice window, and switch production to fighters when their garrison falls below that floor (CS-19/CS-20). | ✅ Done |
+
+### The Tactics
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| AI-50 | **RUSH** — permanent offensive: everything builds fighters, enemies outrank neutrals as targets, and the nemesis (else the weakest player) is focused. It avoids fortified targets (AI-31) rather than cracking them, and builds a single battery on a large system only when nearing the rebellion threshold. It is excluded from diplomacy (AL-64) and from gift fleets. | ✅ Done |
+| AI-51 | **FORTRESS** — defensive economy rather than pure turtling: enemy-facing frontier systems build up to 2 batteries then fighters (capped deliberately — a battery wall is a production sink), neutral-facing frontier systems build fighters to keep expanding, and the deep interior upgrades production from the start. It attacks only at ratio 2.0, and is the only tactic that activates shield lines (AI-64). Surplus beyond ~12 fighters per system is converted into bombers on one maximum-production interior system. | ✅ Done |
+| AI-52 | **ECONOMY** — upgrades first, then converts the production lead into attacks. Attack mode opens on any of: all systems upgraded, average production ≥ 4, ≥ 30 fighters, a 1.3× production advantage over the estimated enemy production, 3 stalled turns, buildup mode, or simply ≥ 3 systems / average production ≥ 3. Like Rush it builds a single battery when nearing the dominance threshold. | ✅ Done |
+| AI-53 | **BALANCED** — splits by map state: while neutrals remain it plays the *mid* variant (expansion plus measured attacks, batteries only on maximum-production systems so no fighter turn is lost, bombers only in a calm window with a fighter surplus); once no neutrals are known it plays the *late* variant. It is excluded from the defensive and consolidation overrides because its own threat response and counter-attack already cover them. | ✅ Done |
+| AI-54 | **BOMBER** — anti-fortification disruptor: high bomber share, surgical strikes on battery- and shield-rich targets, bombers carried inside main attacks and projected at long range (bombers ignore travel morale), fighters providing garrison, escort and neutral expansion. A strong duellist and a four-way spoiler, hence selectable-only (AI-05). | ✅ Done |
+| AI-55 | **RANDOM** shall resolve to one of the concrete tactics at assignment time rather than behaving randomly per turn. | ✅ Done |
+
+### Tools
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| AI-60 | **Scouting:** one non-cyclic patrol shall be sent from a rear system toward the highest-priority unknown region (scored by proximity to known enemy systems), with the waypoint at the midpoint; the fighters return home, so scouting costs nothing but time. Regions already covered by an active patrol are skipped. | ✅ Done |
+| AI-61 | **Bomber strike package** (Fortress, Economy, Balanced, Bomber): with at least `BOMBER_STRIKE_MIN_BOMBERS` bombers and a target holding at least `BOMBER_STRIKE_MIN_TARGET_BATTERIES` batteries, all bombers of the nearest bomber-holding system shall be sent with a fighter escort sized to absorb the battery fire, so the bombers survive pre-combat. After `BOMBER_STRIKE_FOLLOW_UP_DELAY` turns the coordinated attack focuses the struck system. Fighter attacks are never suppressed for a strike — the two run in parallel. | ✅ Done |
+| AI-62 | **Bomber raids** (Bomber tactic, FUT-42): interior bomber stockpiles with a light escort may be sent as hit-and-run raids on battery-rich or high-production enemy systems at extended range, bounded to two per turn. The fleet returns, so this is low-risk battery and economy harassment. | ✅ Done |
+| AI-63 | **Stations:** the AI shall deliver material to systems building a station, attack discovered enemy stations, and consider a build only when local expansion is exhausted — the gate is a **reachable** neutral (within 1.5× max system distance), not any remembered one, since far-away fog-of-war neutrals otherwise blocked station building forever. Further conditions: under the per-player cap, not under attack, ≥ 5 systems, ≥ 60 fighters. Placement prefers a **defensive** position bridging a shield-line gap between two battery-rich systems too far apart for a direct line (requiring at least one frontier endpoint), otherwise a **forward** staging position toward the nearest enemy. | ✅ Done |
+| AI-64 | **Shield lines** shall be activated by the FORTRESS tactic only, via a partner search over its own battery-rich frontier systems. Two independent tests found the shield mechanic itself does not pay off, so this deliberately stays narrow (see BALANCE-ANALYSE and LM-84). | ✅ Done |
+| AI-65 | **Gift fleets:** when an ally's system garrison falls below `GIFT_GARRISON_THRESHOLD`, the nearest own system holding at least `GIFT_SURPLUS_MIN` fighters shall send `GIFT_AMOUNT` fighters, at most one gift per turn. Fortress, Economy and Balanced only — Rush has no diplomacy. | ✅ Done |
+
+### Diplomacy & Limits
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| AI-70 | The heuristic's diplomacy behaviour is specified in AL-59 – AL-70 (offer evaluation, partner choice, termination, betray-to-win). Two AI-side facts belong here: RUSH is excluded from diplomacy entirely, and the AI **rejects any offer carrying a non-zero payment** in either direction, because it cannot handle the delivery logistics — an AI alliance is always payment-free. | ✅ Done |
+| AI-71 | After terminating an alliance the AI shall record a 10-turn cooldown against that partner, blocking both a new proposal and acceptance of theirs, and shall never keep more than one pending outgoing proposal. | ✅ Done |
+| AI-80 | The heuristic's diplomacy actions are **not applied by the simulation harness** (only the LLM branch applies them), so heuristic alliances never form in simulation. Every change to heuristic alliance behaviour is therefore verifiable by playtest only, never by a simulation run. | ❌ Gap |
+| AI-81 | The AI uses neither carriers nor interception, and patrols only for scouting (AI-04). Balance questions about those three mechanics cannot be answered by AI simulation and are playtest-only. | 📝 Scope |
+
+---
+
 ## Ruleset — Optional Modules (FUT-45)
 
 > Which optional mechanics are active is one game-wide setting, not a scatter of flags. `Ruleset`
@@ -1544,6 +1643,12 @@
 | AI_RATIO_BOMBER | 1.6 | Required force ratio for the Bomber tactic (aligned with Balanced; its edge is the bomber toolkit, not a lower ratio) |
 | AI_CONTESTED_HOLD_GARRISON | 15 | Minimum fighters kept in an owned contested system; fleet orders are capped to enforce this |
 | AI_CONTESTED_ROTATION_BOOST | 4.0 (×4.0) | Score multiplier applied to contested targets within the advance-notice window before rotation (vs. ×2.0 otherwise) |
+| BOMBER_STRIKE_MIN_BOMBERS | 15 | Bombers required before the AI launches a strike package (AI-61) |
+| BOMBER_STRIKE_MIN_TARGET_BATTERIES | 3 | Enemy batteries that make a target worth a bomber strike |
+| BOMBER_STRIKE_FOLLOW_UP_DELAY | 8 | Turns after a strike before the coordinated attack focuses the struck system |
+| GIFT_GARRISON_THRESHOLD | 8 | Ally garrison below which the AI sends a gift fleet (AI-65) |
+| GIFT_SURPLUS_MIN | 20 | Fighters the AI source system must hold before it gifts any |
+| GIFT_AMOUNT | 10 | Fighters sent per gift; at most one gift per turn |
 
 ### Chat (FUT-27) — main.gd / game_session.gd
 

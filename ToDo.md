@@ -106,10 +106,6 @@
 
 > Systematisch erhoben 2026-07-22 (nach dem LLM-Kapitel LM-01–LM-84). Sortiert nach Codeumfang × Lücke.
 
-- **#35** **Heuristische KI ohne eigenes Kapitel** (`ai_controller.gd`, 3366 Zeilen — größte Datei nach
-  main.gd). Nur Streuverweise aus fremden Kapiteln. Unspezifiziert: die 3-Phasen-Zustandsmaschine, die
-  6 Taktiken je für sich, Force-Ratios, `ai_state`-Gedächtnis (Nemesis/Buildup/adaptive Ratios),
-  Zielscoring, `_add_coordinated_attack`. Vorschlag: Präfix `AI-`.
 - **#36** **Sim-Harness + Analyse-Tooling unspezifiziert** (`simulation_runner.gd` 512 Z., `tools/*.py`
   583 Z., `run_sim*.sh`): dokumentiert sind nur `--rebels/--marauders/--contested` (GS-17) und
   `--allied-victory` (GS-19). Es fehlen `--players/--tactics/--map/--seed/--out/--victory/--max-turns/
@@ -159,6 +155,16 @@
 ---
 
 # Erledigt
+
+## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~**#35** Heuristische KI ohne eigenes Kapitel~~ → **AI-01–AI-81** („Heuristic AI Opponent"): Kontrakt +
+  FoW-Ehrlichkeit, die feste Zug-Pipeline, `ai_state`-Gedächtnis (FoW-Delta/Buildup/Nemesis/TTL-Dicts/
+  Stalemate-Skala/Dominanz/Rebellions-Druck), Phasen + Modus-Overrides, koordinierter Angriff (Scoring,
+  Ratio-Anpassung, Buildup, gestaffelte Abflüge), Verteidigungs-/Logistik-Gemeinsamkeiten, die 6 Taktiken
+  je eine ID, Werkzeuge (Scouting, Bomber-Strike, Raids, Stationen, Schilde, Geschenke), Diplomatie-
+  Querverweis auf AL-59–AL-70. Parameter um BOMBER_STRIKE_*/GIFT_* ergänzt. AI-80 hält die Sim-Lücke
+  fest (Heuristik-Diplomatie läuft nicht im Harness), AI-81 den Playtest-only-Bereich.
 
 ## Fehler
 
