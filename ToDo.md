@@ -1,19 +1,23 @@
+> **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
+> vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
+> bekommt die nächste freie. **Nächste freie Nummer: `#34`** (bei Vergabe hier hochzählen).
+
 # Offene Tests (brauchen Deine Hand — headless nicht ausführbar)
 
-- UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
-- MP-Smoke-Test FUT-45: die 7 Modul-Toggles Lobby → Server → Client-UI-Gates (FUT-45-RULESET-PLANUNG.md §MP-Batch).
-- MP-Smoke-Test FUT-46: simultane Rundenauflösung Server+Clients (FUT-46-SIMULTAN-PLANUNG.md §7 S3).
-- SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
-- MP + LLM Ende-zu-Ende: verdrahtet (03ecc62), aber **nie live gelaufen** (headless MP-Server + Inferenz).
-- Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
-- Playtest AL-69: kündigt FORTRESS nie opportunistisch, BALANCED/ECONOMY gestaffelt, löst 1v1-Endspiel auf?
+- **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
+- **#2** MP-Smoke-Test FUT-45: die 7 Modul-Toggles Lobby → Server → Client-UI-Gates (FUT-45-RULESET-PLANUNG.md §MP-Batch).
+- **#3** MP-Smoke-Test FUT-46: simultane Rundenauflösung Server+Clients (FUT-46-SIMULTAN-PLANUNG.md §7 S3).
+- **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
+- **#5** MP + LLM Ende-zu-Ende: verdrahtet (03ecc62), aber **nie live gelaufen** (headless MP-Server + Inferenz).
+- **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
+- **#7** Playtest AL-69: kündigt FORTRESS nie opportunistisch, BALANCED/ECONOMY gestaffelt, löst 1v1-Endspiel auf?
   (Heuristik-Diplomatie läuft NICHT im Sim-Harness → nur per Playtest prüfbar.)
-- Hotseat-Playtest FUT-46 H5: Restore-Fidelity über den Menschenwechsel, Übergangsschirme, Gift-Fleet
+- **#8** Hotseat-Playtest FUT-46 H5: Restore-Fidelity über den Menschenwechsel, Übergangsschirme, Gift-Fleet
   (FUT-46-SIMULTAN-PLANUNG.md §9).
 
 # Balance — offene Entscheidungen
 
-- **Schild-MECHANIK zahlt sich nicht aus** (2 unabhängige Tests, 2026-07-21): (1) Heuristik-Fortress mit/ohne
+- **#9** **Schild-MECHANIK zahlt sich nicht aus** (2 unabhängige Tests, 2026-07-21): (1) Heuristik-Fortress mit/ohne
   Schilde exakt 20,0%/20,0% (p=1.000, slot-rotiert 160/Arm). (2) LLM mit vollem FUT-40-D-Feature
   (selektiv/Support-Bonus/Ketten): Sieger baute in 3/4 KEINE Schilde, 0 Überquerungen + 0 zerstörte Flotten
   über 4 Spiele, `shield_break` = Sterne fielen trotz Schild, Feature erzeugte Timeouts. Nicht das KI-Finden
@@ -21,100 +25,93 @@
   hochziehen) — echte Balance-Arbeit; (b) als schwaches Werkzeug akzeptieren; (c) über Game-Config abschalten
   (geht schon: SP-Setup/MP-Lobby ShieldsRow + classic-Preset). Memory: `project_fortress_shields_worthless.md`.
   ⚠ „Bauer verlieren" startpositions-konfundiert (n=4, Warden fix Slot 2 → Rotation nötig für Kausalität).
-- FUT-46 Balance-Shift: **gemessen** (FUT-46 §7 S2, 640 Spiele, gepaarte Seeds, seq→sim): Balanced
+- **#10** FUT-46 Balance-Shift: **gemessen** (FUT-46 §7 S2, 640 Spiele, gepaarte Seeds, seq→sim): Balanced
   26,4→26,1, Rush 29,2→30,2, Economy 24,5→24,2, Fortress 19,1→**17,7**, Timeout 0,8→1,9 %. Offen ist nur
   noch die **Entscheidung**, ob die −1,4 pp bei Fortress ein Nachtuning wert sind (§8). ⚠ Dazu: die
   BALANCE-Note aus S5 fehlt tatsächlich — BALANCE-ANALYSE.md §16 führt weiter die **sequenzielle**
   Baseline, die neuen Zahlen stehen nur im Planungsdoc. Nachtragen, sonst wird gegen die alte Baseline
   verglichen.
-- `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
+- **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 
 # LLM-KI — Verhalten messen
 
-- **Persona über Startslots rotieren, mehrere Seeds.** Alle bisherigen Läufe n=1, und der Ausgang ist stark
+- **#12** **Persona über Startslots rotieren, mehrere Seeds.** Alle bisherigen Läufe n=1, und der Ausgang ist stark
   startpositions-getrieben (Startposition ≥ Persona, FUT-37 §16). Ohne Rotation ist keine Persona-Aussage
   belastbar. Automatisierbar: `--sim --tactics=LLM:persona,...` (9d0d2a8), Auswertung über
   `llm_eval.jsonl`/`games.jsonl`. Seriell (~10-20s/Spieler-Zug) → klein halten.
   [24-Perm-Lauf Seed 42 archiviert: `docs/sim-runs/perm24-dom75-persona` — Befund MAP-abhängig, kein
   universelles Persona-Ranking. Seed 7 (Run A) `sim-scratch/persona-seed7`.]
-- FUT-47 P3 — Verhaltenslauf: ändert das Beziehungs-Ledger messbar Zielwahl und persona-konsistenten Verrat?
+- **#13** FUT-47 P3 — Verhaltenslauf: ändert das Beziehungs-Ledger messbar Zielwahl und persona-konsistenten Verrat?
   Braucht dieselbe Persona-über-Slots-Rotation (FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md §4 P3).
-- **Notizqualität statistisch absichern (FUT-47 B).** Die gemessene Verbesserung (Konduktanteil 62→67%,
+- **#14** **Notizqualität statistisch absichern (FUT-47 B).** Die gemessene Verbesserung (Konduktanteil 62→67%,
   Ledger-Echo 12→6%, gepaart über Seeds 42-45) beruht auf n=4 je Arm, und **ein Seed lief gegen den Trend**
   (44: 58→40%). Die dominierende Varianz ist der Spielverlauf, nicht der Code — gleicher Seed fixiert nur die
   Karte, das LLM-Sampling lässt die Spiele auseinanderlaufen. Für eine belastbare Aussage bräuchte es ~8-12
   Seeds je Arm (~25 Min/Spiel, also ein Nachtlauf). Auswertung liegt fertig vor:
   `scratchpad/aggregate_notes.py`. **Nur nötig, wenn die Zahl irgendwo als Beleg dienen soll** — für die
   Entscheidung „behalten" reichten Richtung und Größe.
-- AL-70-Sim (#Siegbedingung + Standings): differenziert die echte OBJECTIVE-Zeile Persona-Verrat und Zielwahl?
-- Zwei-Modell-Chat A/B: schlägt der geerdete llama-Chat den qwen-Fallback über mehrere Seeds messbar?
+- **#15** AL-70-Sim (#Siegbedingung + Standings): differenziert die echte OBJECTIVE-Zeile Persona-Verrat und Zielwahl?
+- **#16** Zwei-Modell-Chat A/B: schlägt der geerdete llama-Chat den qwen-Fallback über mehrere Seeds messbar?
   (subjektiv im e2e klar besser, keine harte Metrik).
-- Zwei-Stufen vs. Ein-Aufruf A/B — verdient Stage 1 seine Extra-Latenz? `posture`/`target`/`production_stance`
+- **#17** Zwei-Stufen vs. Ein-Aufruf A/B — verdient Stage 1 seine Extra-Latenz? `posture`/`target`/`production_stance`
   sind mechanisch inert, Reasoning ist AUS (also kein verstecktes CoT-Budget), und der wirksame Hebel beim
   upgrade-Fix war ein Stage-2-per-System-Tag, nicht die Doktrin. Was Stage 1 heute noch leistet: zwei
   Temperaturen (heiß 0.7 Persona / kalt 0.3 + Grammatik Legalität), Persona-Ausdruckspunkt, Commitment,
   Kontinuität (Doktrin persistiert), sichtbares `reason` fürs Log. Vergleichen: Latenz, Persona-
   Differenzierung, Legalität, Ausgang.
-- Doktrin-Vielfalt Rest (niedrig, kein klarer Defekt): `bombers` situativ selten (~0-1.6%); leichter
+- **#18** Doktrin-Vielfalt Rest (niedrig, kein klarer Defekt): `bombers` situativ selten (~0-1.6%); leichter
   `expand`-Skew (kosmetisch, posture inert). Echte Steuerung bräuchte posture-gewichtete Stage-2-Optionen.
 
 # LLM-KI — Verhalten verbessern
 
-- ~~**Chat zu häufig (~74% der Züge)**~~ — **Prämisse widerlegt, Drossel trotzdem eingebaut** (2026-07-22).
-  Nachgemessen auf dem aktuellen Stand über zwei Läufe (Seed 42, 128 bzw. 184 Spieler-Züge): das Modell
-  WILL nur in 12-15% der Züge sprechen (`speak=true`), nicht 74%. Die 74% stammen aus p1-test seed7 und
-  sind auf diesem Build nicht reproduzierbar — vermutlich von den FUT-47-B-Gates und dem Chat-Dedup
-  überholt. Die engine-seitige Drossel (`LLM_CHAT_MIN_TURN_GAP=4`, Ausnahme: direkte 1:1-Ansprache seit
-  dem letzten eigenen Beitrag) ist umgesetzt und verifiziert, greift aber nur 3× in 184 Zügen. Bleibt als
-  Deckel für den pathologischen Fall; **falls die Drossel je stört, ist sie der erste Verdächtige**.
-- **Schiffshandel wird nicht genutzt:** 0 Deals mit offer/demand-Konditionen trotz Aufforderung. Nudge landet
+- **#19** **Schiffshandel wird nicht genutzt:** 0 Deals mit offer/demand-Konditionen trotz Aufforderung. Nudge landet
   nicht → konkreter, evtl. eine engine-vorgeschlagene Beispiel-Kondition direkt in den DIPLOMACY OPTIONS
   (dasselbe Muster wie upgrade-worth und die Schild-Kosten am Paar).
-- **Füllnotizen über Verbündete (FUT-47 B, niedrig-mittel).** 15 von 24 `neutral`-Notizen sagen sinngemäß
+- **#20** **Füllnotizen über Verbündete (FUT-47 B, niedrig-mittel).** 15 von 24 `neutral`-Notizen sagen sinngemäß
   „Ally but no recent interactions" — inhaltsleer. Ursache exakt: ein Bündnis macht jemanden zum Kontakt, und
   die ERSTE Notiz pro Kontakt ist immer frei (kein Vorgänger → alles gilt als neu). Der Broadcast-Weg ist mit
   6b83707 zu, dieser nicht. Fix wäre klein (auch die erste Notiz an ein echtes Ereignis binden), aber er
   nimmt der KI die Möglichkeit, einen frisch Verbündeten überhaupt einzuschätzen, bevor er etwas tut —
   **erst entscheiden, ob das gewollt ist.** Kosten sonst: ~4 Notizen/Spiel Prompt-Ballast, kein Fehlverhalten.
-- **Notizen werden weiter oft neu geschrieben (FUT-47 B, niedrig).** Nach den Fixes 113 Neubewertungen auf
+- **#21** **Notizen werden weiter oft neu geschrieben (FUT-47 B, niedrig).** Nach den Fixes 113 Neubewertungen auf
   36 Paare (~3 je Paar, Ausreißer bei 9-10). Jede Chat-Nachricht ist ein Ereignis und öffnet das Feld, in
   gesprächigen Spielen also fast jede Runde. Da eine Notiz die vorige ERSETZT, wächst nichts an — es kostet
   nur Ausgabe-Tokens. Nächster Hebel wäre die Kategorien-Enum (`basis`: promise_kept/broken/threat/bluff/…)
   statt freiem `why`; dieselbe Bewegung wie freier Text → Trust-Achse. **Nicht angefangen, lohnt sich erst,
   wenn die Notizqualität wieder stört.**
-- **Stations-Salienz-Nudge** analog upgrade-worth: Station nur/betont anbieten, wenn der Weltzustand sie
+- **#22** **Stations-Salienz-Nudge** analog upgrade-worth: Station nur/betont anbieten, wenn der Weltzustand sie
   wertvoll macht (überbrückbare Lücke / bedrohte Front). Stationen wurden ~135/18× angeboten → je 1 gebaut
   (FUT-40 §29). Gegenstück Schild-Erreichbarkeit ist erledigt (FUT-40 D, 8634954).
 
 # LLM-KI — Betrieb & Infrastruktur
 
-- - Android/Touch-SP kann keine CLI-Flags nutzen → Endpunkte über env/Default, oder späteres UI-Feld.
-- Security/TLS/Auth bei *remote* Inferenz (heute localhost-Annahme) — bei Bedarf.
-- ~29% Verbatim-Echo des kleinen Modells beim :8001-Author (gibt qwens intent unverändert zurück) —
+- **#23** Android/Touch-SP kann keine CLI-Flags nutzen → Endpunkte über env/Default, oder späteres UI-Feld.
+- **#24** Security/TLS/Auth bei *remote* Inferenz (heute localhost-Annahme) — bei Bedarf.
+- **#25** ~29% Verbatim-Echo des kleinen Modells beim :8001-Author (gibt qwens intent unverändert zurück) —
   inhaltlich unkritisch, mit llama weg. Ggf. Echo-Detektion + Retry bei höherer Temp; vermutlich nicht lohnend.
 
 # Werkzeuge für die KI (FUT-40)
 
-- P3 Carrier/Intercept der KI anbieten — **bricht human-only, braucht explizites Go.** Beide sind heute
+- **#26** P3 Carrier/Intercept der KI anbieten — **bricht human-only, braucht explizites Go.** Beide sind heute
   ausschließlich Mensch-Werkzeuge; die KI übt sie nie aus, deshalb ist ihre Balance nur per Playtest prüfbar.
-- Bomber-Taktik: eigener Force-Ratio-Wert (`AI_RATIO_*`)? (FUT-40 §Offene Fragen)
-- Verhältnis zu den deaktivierten Subsystemen Patrouille I1 / Intercept J1 — reaktivieren oder entfernen?
+- **#27** Bomber-Taktik: eigener Force-Ratio-Wert (`AI_RATIO_*`)? (FUT-40 §Offene Fragen)
+- **#28** Verhältnis zu den deaktivierten Subsystemen Patrouille I1 / Intercept J1 — reaktivieren oder entfernen?
 
 # UI & Darstellung
 
-- Marauders-Text passt nicht in die Box, der betroffene Stern wird zusätzlich überdeckt.
-- Statistik-Screen — oder verrät das zu viel (wer ist schwach)? Designfrage offen.
+- **#29** Marauders-Text passt nicht in die Box, der betroffene Stern wird zusätzlich überdeckt.
+- **#30** Statistik-Screen — oder verrät das zu viel (wer ist schwach)? Designfrage offen.
 
 # Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
 
-- **Träger bei verlorenem Kampf erobern statt zerstören** — für v1 verworfen (KI kann Träger nicht nutzen →
+- **#31** **Träger bei verlorenem Kampf erobern statt zerstören** — für v1 verworfen (KI kann Träger nicht nutzen →
   totes Asset; bricht das „Verlust = Zerstörung"-Idiom; verstärkt Intercept-Konter; Snowball-Risiko).
   Wiedervorlage erst, wenn (a) die KI Träger nutzt und (b) per Simulation gegen Snowball validiert.
   (FUT-38-TRANSPORTER-PLANUNG.md)
-- **Träger-Tuning** (nur falls es sich in Playtests aufdrängt): Baukosten/Bauzeit an der Station,
+- **#32** **Träger-Tuning** (nur falls es sich in Playtests aufdrängt): Baukosten/Bauzeit an der Station,
   Träger-Defense im Intercept (heute 0), ob der leere Rückflug abfangbar sein soll.
-- **Fraktionsname „Marauders"** final bestätigen (Du hattest „Pirates" erwogen). Rename ist umgesetzt,
+- **#33** **Fraktionsname „Marauders"** final bestätigen (Du hattest „Pirates" erwogen). Rename ist umgesetzt,
   eine spätere Umbenennung wäre erneut ein Durchlauf durch Konstanten + alle Texte.
 
 ---
@@ -327,6 +324,13 @@
 
 ## LLM-KI (FUT-37)
 
+- ~~Chat zu häufig (~74% der Züge)~~ 2026-07-22 — **Prämisse widerlegt, Drossel trotzdem eingebaut.**
+  Nachgemessen über zwei Läufe (Seed 42, 128 bzw. 184 Spieler-Züge): das Modell WILL nur in 12-15% der Züge
+  sprechen (`speak=true`), nicht 74%. Die 74% stammen aus p1-test seed7 und sind auf diesem Build nicht
+  reproduzierbar — vermutlich von den FUT-47-B-Gates und dem Chat-Dedup überholt. Die engine-seitige Drossel
+  (`LLM_CHAT_MIN_TURN_GAP=4`, Ausnahme: direkte 1:1-Ansprache seit dem letzten eigenen Beitrag) ist umgesetzt
+  und verifiziert, griff aber nur 3× in 184 Zügen. Bleibt als Deckel für den pathologischen Fall;
+  **falls Gespräche je unnatürlich abreißen, ist sie der erste Verdächtige.**
 - ~~Ausschuss bei `negotiate` (ID-Art strukturell erzwingen)~~ 2026-07-22: `diplomacy_id_sets()` ist jetzt
   die EINE Quelle für Prompt-Optionen, Grammatik und Parse-Filter; `_diplo_rules()` baut daraus
   typspezifische GBNF-Regeln mit den **tatsächlich gültigen IDs als Literale** (`dneg` nimmt nur eine
