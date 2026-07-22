@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#34`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#44`** (bei Vergabe hier hochzählen).
 
 # Offene Tests (brauchen Deine Hand — headless nicht ausführbar)
 
@@ -101,6 +101,47 @@
 # UI & Darstellung
 
 - **#30** Statistik-Screen — oder verrät das zu viel (wer ist schwach)? Designfrage offen.
+
+# Dokumentation — Requirements-Lücken
+
+> Systematisch erhoben 2026-07-22 (nach dem LLM-Kapitel LM-01–LM-84). Sortiert nach Codeumfang × Lücke.
+
+- **#34** **FUT-45 (Ruleset) und FUT-46 (simultane Auflösung) fehlen in REQUIREMENTS.md komplett** — kein
+  Kapitel, keine FUT-Registry-Zeile, obwohl beide ausgeliefert sind. FUT-45: 12 Modul-Toggles,
+  Abhängigkeitsgraph in `Ruleset.normalize()`, 3 Presets, Setup-UI + MP-Lobby, Persistenz/Migration.
+  FUT-46: Gather/Apply-Trennung, umgeordnetes MP-`_resolve_turn`, KI entscheidet am Runden-Anfang.
+  Vorschlag: Präfix `RS-` bzw. `TR-`. **Höchste Priorität** — beides ändert sichtbar die Spielregeln.
+- **#35** **Heuristische KI ohne eigenes Kapitel** (`ai_controller.gd`, 3366 Zeilen — größte Datei nach
+  main.gd). Nur Streuverweise aus fremden Kapiteln. Unspezifiziert: die 3-Phasen-Zustandsmaschine, die
+  6 Taktiken je für sich, Force-Ratios, `ai_state`-Gedächtnis (Nemesis/Buildup/adaptive Ratios),
+  Zielscoring, `_add_coordinated_attack`. Vorschlag: Präfix `AI-`.
+- **#36** **Sim-Harness + Analyse-Tooling unspezifiziert** (`simulation_runner.gd` 512 Z., `tools/*.py`
+  583 Z., `run_sim*.sh`): dokumentiert sind nur `--rebels/--marauders/--contested` (GS-17) und
+  `--allied-victory` (GS-19). Es fehlen `--players/--tactics/--map/--seed/--out/--victory/--max-turns/
+  --log-level` und **alle** Ruleset-Override-Flags, dazu das Ausgabeformat der Analyse-Skripte.
+  Vorschlag: Präfix `SIM-`. Relevant, weil Balance-Aussagen an diesen Flags hängen.
+- **#37** **In-Game-Handbuch ohne jede Anforderung** (`help_texts.gd`, 753 Z., DE+EN): 0 Treffer für
+  „help" in REQUIREMENTS.md — weder „es soll eine Hilfe geben" noch eine Pflegeregel analog UI-38.
+  Vorschlag: Präfix `HLP-`.
+- **#38** **Build/Deploy nur für Android spezifiziert** (AN-20–AN-24). Keine Anforderung für
+  `build_server.sh`, `build_client.sh`, `build_sim.sh`, `build_web.sh`, `deploy_web.sh`, `build_docker.sh`,
+  `Dockerfile`, `export_presets.cfg`. Vorschlag: Präfix `BLD-`.
+- **#39** **Netzwerk-Wire-Format nicht als Kontrakt dokumentiert**: ~60 `"type"`-Nachrichten in
+  `server_main.gd`/`network_client.gd`/`game_session.gd`, nur ein kleiner Teil in MP-/CH-/AL-Requirements
+  erwähnt. Ein Fremdclient ließe sich aus REQUIREMENTS.md allein nicht bauen. Vorschlag: Präfix `NET-`.
+- **#40** **Kartengenerierung nur ergebnisseitig beschrieben** (U-01–U-06): Startpositions-Auswahl per
+  Max-Min-Dispersion (Brute-Force bis `MAX_START_COMBINATIONS`, sonst Greedy) steht nur halb in S-03b;
+  `generate_player_start_fighters` (2-Hop-Scoring, `SECOND_HOP_WEIGHT`) fehlt ganz, auch in den Parametern.
+- **#41** **Veralteter Status CH-32/CH-33 („❌ Planned")**: die mobile Chat-Eingabe ist implementiert
+  (`main.gd`: `virtual_keyboard_show/hide` auf `focus_entered/exited`, HW-Tastatur-Erkennung in `_input`,
+  VK-Erkennung mit Fallback in `_toggle_chat_panel`). FUT-27 steht folglich noch auf „Phase 4 done".
+  Erst verifizieren (Gerät!), dann Status ziehen — siehe `feedback_verify_todo_claims`.
+- **#42** **Touch-Gesten-Konstanten fehlen im Parameter-Kapitel**: `LONG_PRESS_MS`, `TAP_MAX_MS`,
+  `TAP_MAX_MOVE_PX`, `DOUBLE_TAP_MS`, `DOUBLE_TAP_DIST_PX` (`touch_handler.gd`) — Verhalten ist über
+  AN-01–AN-09 spezifiziert, die Werte stehen nirgends. Kleinigkeit.
+- **#43** **`game_logger`-Eventkatalog unspezifiziert**: 14 `log_*`-Funktionen + JSONL-Feldschema nur
+  erzählend in Update-Notes. Vorschlag: Präfix `LOG-`. Niedrige Priorität, aber die Sim-Auswertung
+  hängt daran.
 
 # Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
 
@@ -344,6 +385,15 @@
 
 ## LLM-KI (FUT-37)
 
+- ~~LLM-Verhalten fehlt komplett in den Requirements~~ 2026-07-22: neues Kapitel **„LLM AI Player
+  (FUT-37 / FUT-40 D / FUT-47)"** mit 63 IDs **LM-01–LM-84** in 9 Abschnitten (Persona/Setup,
+  Rundenauflösung, Prompt-Bau, Grammatik+Validierung+Fallback, Diplomatie, Chat, Beziehungs-Ledger +
+  subjektive Reads, Betrieb/Logging, Integration+Grenzen), strikt aus dem Code abgeleitet.
+  Parameter-Kapitel um Endpoints/Sampling/Slots/Logging/Personas und die Prompt-Builder-Konstanten
+  ergänzt; FUT-37 von „📝 Konzept" auf „✅ Done" gezogen; FUT-40/FUT-47 verweisen jetzt auf die LM-IDs.
+  Dabei gefunden: **LM-81 = echte Lücke** — die MP-Lobby bietet keinen LLM-Slot an (Taktik-Dropdown
+  listet nur die Heuristiken), obwohl der Serverpfad (`game_session._gather_ai_orders`) LLM kann.
+  Querschnitts-IDs (V-06, AL-69/70, SL-13a/b, P-04a, CH-34, UI-39d) wurden referenziert statt dupliziert.
 - ~~Chat zu häufig (~74% der Züge)~~ 2026-07-22 — **Prämisse widerlegt, Drossel trotzdem eingebaut.**
   Nachgemessen über zwei Läufe (Seed 42, 128 bzw. 184 Spieler-Züge): das Modell WILL nur in 12-15% der Züge
   sprechen (`speak=true`), nicht 74%. Die 74% stammen aus p1-test seed7 und sind auf diesem Build nicht
