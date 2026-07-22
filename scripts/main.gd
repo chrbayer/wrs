@@ -11157,6 +11157,20 @@ func save_game(slot_name: String) -> void:
 			"defender_bonus": game_defender_bonus,
 			"fow":            game_fow_enabled,
 			"victory":        game_victory_condition,
+			# RS-18: the remaining FUT-45 module toggles. They MUST travel in the envelope, because
+			# _start_game_from_state ends with _finalize_ruleset(), which rebuilds game_ruleset from these
+			# bools — without them a CLASSIC save resumed with whatever the setup screen happened to hold.
+			"rebellion":      game_rebels_enabled,
+			"marauders":      game_marauders_enabled,
+			"contested":      game_contested_enabled,
+			"diplomacy":      game_diplomacy_enabled,
+			"allied_victory": game_allied_victory,
+			"stations":       game_stations_enabled,
+			"shields":        game_shields_enabled,
+			"raid_mode":      game_raid_enabled,
+			"patrols":        game_patrols_enabled,
+			"intercept":      game_intercept_enabled,
+			"carriers":       game_carriers_enabled,
 		},
 		"state": state,
 		"alliances": alliances,
@@ -11211,6 +11225,28 @@ func load_game(slot_name: String) -> bool:
 	game_defender_bonus    = gs.get("defender_bonus", Combat.DEFENDER_BONUS)
 	game_fow_enabled       = gs.get("fow", true)
 	game_victory_condition = gs.get("victory", "conquest")
+	# RS-18 / FUT-45: restore the module toggles the game was actually played with — _start_game_from_state
+	# ends with _finalize_ruleset(), which rebuilds game_ruleset from these bools, so without them a save
+	# resumed with whatever the setup screen happened to hold. Three sources, most authoritative first:
+	#   1. game_settings — written since this fix,
+	#   2. state.ruleset — present in every save written since FUT-45 P0 (serialized for the MP clients),
+	#   3. the engine default — for saves predating both. NOTE: that default is NOT "all on": contested
+	#      and allied victory ship OFF, so the blanket missing→true of Ruleset.from_dict (RS-06) would
+	#      silently switch on two rules the game was never played with.
+	var rs_saved: Dictionary = migrated.get("state", {}).get("ruleset", {})
+	var mod := func(key: String, fallback: bool) -> bool:
+		return bool(gs.get(key, rs_saved.get(key, fallback)))
+	game_rebels_enabled    = mod.call("rebellion", true)
+	game_marauders_enabled = mod.call("marauders", true)
+	game_contested_enabled = mod.call("contested", false)
+	game_diplomacy_enabled = mod.call("diplomacy", true)
+	game_allied_victory    = mod.call("allied_victory", false)
+	game_stations_enabled  = mod.call("stations", true)
+	game_shields_enabled   = mod.call("shields", true)
+	game_raid_enabled      = mod.call("raid_mode", true)
+	game_patrols_enabled   = mod.call("patrols", true)
+	game_intercept_enabled = mod.call("intercept", true)
+	game_carriers_enabled  = mod.call("carriers", true)
 	_start_game_from_state(migrated["state"])
 	alliances = migrated.get("alliances", [])
 	alliance_negotiations = migrated.get("alliance_negotiations", [])
