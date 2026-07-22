@@ -1,0 +1,354 @@
+# Offene Tests (brauchen Deine Hand — headless nicht ausführbar)
+
+- UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
+- MP-Smoke-Test FUT-45: die 7 Modul-Toggles Lobby → Server → Client-UI-Gates (FUT-45-RULESET-PLANUNG.md §MP-Batch).
+- MP-Smoke-Test FUT-46: simultane Rundenauflösung Server+Clients (FUT-46-SIMULTAN-PLANUNG.md §7 S3).
+- SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
+- MP + LLM Ende-zu-Ende: verdrahtet (03ecc62), aber **nie live gelaufen** (headless MP-Server + Inferenz).
+- Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
+- Playtest AL-69: kündigt FORTRESS nie opportunistisch, BALANCED/ECONOMY gestaffelt, löst 1v1-Endspiel auf?
+  (Heuristik-Diplomatie läuft NICHT im Sim-Harness → nur per Playtest prüfbar.)
+- Hotseat-Playtest FUT-46 H5: Restore-Fidelity über den Menschenwechsel, Übergangsschirme, Gift-Fleet
+  (FUT-46-SIMULTAN-PLANUNG.md §9).
+
+# Balance — offene Entscheidungen
+
+- **Schild-MECHANIK zahlt sich nicht aus** (2 unabhängige Tests, 2026-07-21): (1) Heuristik-Fortress mit/ohne
+  Schilde exakt 20,0%/20,0% (p=1.000, slot-rotiert 160/Arm). (2) LLM mit vollem FUT-40-D-Feature
+  (selektiv/Support-Bonus/Ketten): Sieger baute in 3/4 KEINE Schilde, 0 Überquerungen + 0 zerstörte Flotten
+  über 4 Spiele, `shield_break` = Sterne fielen trotz Schild, Feature erzeugte Timeouts. Nicht das KI-Finden
+  ist das Problem, sondern die Mechanik. OPTIONEN: (a) Mechanik stärken (Attrition/Blockade/Support-Bonus
+  hochziehen) — echte Balance-Arbeit; (b) als schwaches Werkzeug akzeptieren; (c) über Game-Config abschalten
+  (geht schon: SP-Setup/MP-Lobby ShieldsRow + classic-Preset). Memory: `project_fortress_shields_worthless.md`.
+  ⚠ „Bauer verlieren" startpositions-konfundiert (n=4, Warden fix Slot 2 → Rotation nötig für Kausalität).
+- FUT-46 Balance-Shift: **gemessen** (FUT-46 §7 S2, 640 Spiele, gepaarte Seeds, seq→sim): Balanced
+  26,4→26,1, Rush 29,2→30,2, Economy 24,5→24,2, Fortress 19,1→**17,7**, Timeout 0,8→1,9 %. Offen ist nur
+  noch die **Entscheidung**, ob die −1,4 pp bei Fortress ein Nachtuning wert sind (§8). ⚠ Dazu: die
+  BALANCE-Note aus S5 fehlt tatsächlich — BALANCE-ANALYSE.md §16 führt weiter die **sequenzielle**
+  Baseline, die neuen Zahlen stehen nur im Planungsdoc. Nachtragen, sonst wird gegen die alte Baseline
+  verglichen.
+- `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
+  Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
+
+# LLM-KI — Verhalten messen
+
+- **Persona über Startslots rotieren, mehrere Seeds.** Alle bisherigen Läufe n=1, und der Ausgang ist stark
+  startpositions-getrieben (Startposition ≥ Persona, FUT-37 §16). Ohne Rotation ist keine Persona-Aussage
+  belastbar. Automatisierbar: `--sim --tactics=LLM:persona,...` (9d0d2a8), Auswertung über
+  `llm_eval.jsonl`/`games.jsonl`. Seriell (~10-20s/Spieler-Zug) → klein halten.
+  [24-Perm-Lauf Seed 42 archiviert: `docs/sim-runs/perm24-dom75-persona` — Befund MAP-abhängig, kein
+  universelles Persona-Ranking. Seed 7 (Run A) `sim-scratch/persona-seed7`.]
+- FUT-47 P3 — Verhaltenslauf: ändert das Beziehungs-Ledger messbar Zielwahl und persona-konsistenten Verrat?
+  Braucht dieselbe Persona-über-Slots-Rotation (FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md §4 P3).
+- **Notizqualität statistisch absichern (FUT-47 B).** Die gemessene Verbesserung (Konduktanteil 62→67%,
+  Ledger-Echo 12→6%, gepaart über Seeds 42-45) beruht auf n=4 je Arm, und **ein Seed lief gegen den Trend**
+  (44: 58→40%). Die dominierende Varianz ist der Spielverlauf, nicht der Code — gleicher Seed fixiert nur die
+  Karte, das LLM-Sampling lässt die Spiele auseinanderlaufen. Für eine belastbare Aussage bräuchte es ~8-12
+  Seeds je Arm (~25 Min/Spiel, also ein Nachtlauf). Auswertung liegt fertig vor:
+  `scratchpad/aggregate_notes.py`. **Nur nötig, wenn die Zahl irgendwo als Beleg dienen soll** — für die
+  Entscheidung „behalten" reichten Richtung und Größe.
+- AL-70-Sim (#Siegbedingung + Standings): differenziert die echte OBJECTIVE-Zeile Persona-Verrat und Zielwahl?
+- Zwei-Modell-Chat A/B: schlägt der geerdete llama-Chat den qwen-Fallback über mehrere Seeds messbar?
+  (subjektiv im e2e klar besser, keine harte Metrik).
+- Zwei-Stufen vs. Ein-Aufruf A/B — verdient Stage 1 seine Extra-Latenz? `posture`/`target`/`production_stance`
+  sind mechanisch inert, Reasoning ist AUS (also kein verstecktes CoT-Budget), und der wirksame Hebel beim
+  upgrade-Fix war ein Stage-2-per-System-Tag, nicht die Doktrin. Was Stage 1 heute noch leistet: zwei
+  Temperaturen (heiß 0.7 Persona / kalt 0.3 + Grammatik Legalität), Persona-Ausdruckspunkt, Commitment,
+  Kontinuität (Doktrin persistiert), sichtbares `reason` fürs Log. Vergleichen: Latenz, Persona-
+  Differenzierung, Legalität, Ausgang.
+- Doktrin-Vielfalt Rest (niedrig, kein klarer Defekt): `bombers` situativ selten (~0-1.6%); leichter
+  `expand`-Skew (kosmetisch, posture inert). Echte Steuerung bräuchte posture-gewichtete Stage-2-Optionen.
+
+# LLM-KI — Verhalten verbessern
+
+- ~~**Chat zu häufig (~74% der Züge)**~~ — **Prämisse widerlegt, Drossel trotzdem eingebaut** (2026-07-22).
+  Nachgemessen auf dem aktuellen Stand über zwei Läufe (Seed 42, 128 bzw. 184 Spieler-Züge): das Modell
+  WILL nur in 12-15% der Züge sprechen (`speak=true`), nicht 74%. Die 74% stammen aus p1-test seed7 und
+  sind auf diesem Build nicht reproduzierbar — vermutlich von den FUT-47-B-Gates und dem Chat-Dedup
+  überholt. Die engine-seitige Drossel (`LLM_CHAT_MIN_TURN_GAP=4`, Ausnahme: direkte 1:1-Ansprache seit
+  dem letzten eigenen Beitrag) ist umgesetzt und verifiziert, greift aber nur 3× in 184 Zügen. Bleibt als
+  Deckel für den pathologischen Fall; **falls die Drossel je stört, ist sie der erste Verdächtige**.
+- **Schiffshandel wird nicht genutzt:** 0 Deals mit offer/demand-Konditionen trotz Aufforderung. Nudge landet
+  nicht → konkreter, evtl. eine engine-vorgeschlagene Beispiel-Kondition direkt in den DIPLOMACY OPTIONS
+  (dasselbe Muster wie upgrade-worth und die Schild-Kosten am Paar).
+- **Füllnotizen über Verbündete (FUT-47 B, niedrig-mittel).** 15 von 24 `neutral`-Notizen sagen sinngemäß
+  „Ally but no recent interactions" — inhaltsleer. Ursache exakt: ein Bündnis macht jemanden zum Kontakt, und
+  die ERSTE Notiz pro Kontakt ist immer frei (kein Vorgänger → alles gilt als neu). Der Broadcast-Weg ist mit
+  6b83707 zu, dieser nicht. Fix wäre klein (auch die erste Notiz an ein echtes Ereignis binden), aber er
+  nimmt der KI die Möglichkeit, einen frisch Verbündeten überhaupt einzuschätzen, bevor er etwas tut —
+  **erst entscheiden, ob das gewollt ist.** Kosten sonst: ~4 Notizen/Spiel Prompt-Ballast, kein Fehlverhalten.
+- **Notizen werden weiter oft neu geschrieben (FUT-47 B, niedrig).** Nach den Fixes 113 Neubewertungen auf
+  36 Paare (~3 je Paar, Ausreißer bei 9-10). Jede Chat-Nachricht ist ein Ereignis und öffnet das Feld, in
+  gesprächigen Spielen also fast jede Runde. Da eine Notiz die vorige ERSETZT, wächst nichts an — es kostet
+  nur Ausgabe-Tokens. Nächster Hebel wäre die Kategorien-Enum (`basis`: promise_kept/broken/threat/bluff/…)
+  statt freiem `why`; dieselbe Bewegung wie freier Text → Trust-Achse. **Nicht angefangen, lohnt sich erst,
+  wenn die Notizqualität wieder stört.**
+- **Stations-Salienz-Nudge** analog upgrade-worth: Station nur/betont anbieten, wenn der Weltzustand sie
+  wertvoll macht (überbrückbare Lücke / bedrohte Front). Stationen wurden ~135/18× angeboten → je 1 gebaut
+  (FUT-40 §29). Gegenstück Schild-Erreichbarkeit ist erledigt (FUT-40 D, 8634954).
+
+# LLM-KI — Betrieb & Infrastruktur
+
+- - Android/Touch-SP kann keine CLI-Flags nutzen → Endpunkte über env/Default, oder späteres UI-Feld.
+- Security/TLS/Auth bei *remote* Inferenz (heute localhost-Annahme) — bei Bedarf.
+- ~29% Verbatim-Echo des kleinen Modells beim :8001-Author (gibt qwens intent unverändert zurück) —
+  inhaltlich unkritisch, mit llama weg. Ggf. Echo-Detektion + Retry bei höherer Temp; vermutlich nicht lohnend.
+
+# Werkzeuge für die KI (FUT-40)
+
+- P3 Carrier/Intercept der KI anbieten — **bricht human-only, braucht explizites Go.** Beide sind heute
+  ausschließlich Mensch-Werkzeuge; die KI übt sie nie aus, deshalb ist ihre Balance nur per Playtest prüfbar.
+- Bomber-Taktik: eigener Force-Ratio-Wert (`AI_RATIO_*`)? (FUT-40 §Offene Fragen)
+- Verhältnis zu den deaktivierten Subsystemen Patrouille I1 / Intercept J1 — reaktivieren oder entfernen?
+
+# UI & Darstellung
+
+- Marauders-Text passt nicht in die Box, der betroffene Stern wird zusätzlich überdeckt.
+- Statistik-Screen — oder verrät das zu viel (wer ist schwach)? Designfrage offen.
+
+# Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
+
+- **Träger bei verlorenem Kampf erobern statt zerstören** — für v1 verworfen (KI kann Träger nicht nutzen →
+  totes Asset; bricht das „Verlust = Zerstörung"-Idiom; verstärkt Intercept-Konter; Snowball-Risiko).
+  Wiedervorlage erst, wenn (a) die KI Träger nutzt und (b) per Simulation gegen Snowball validiert.
+  (FUT-38-TRANSPORTER-PLANUNG.md)
+- **Träger-Tuning** (nur falls es sich in Playtests aufdrängt): Baukosten/Bauzeit an der Station,
+  Träger-Defense im Intercept (heute 0), ob der leere Rückflug abfangbar sein soll.
+- **Fraktionsname „Marauders"** final bestätigen (Du hattest „Pirates" erwogen). Rename ist umgesetzt,
+  eine spätere Umbenennung wäre erneut ein Durchlauf durch Konstanten + alle Texte.
+
+---
+
+# Erledigt
+
+## Fehler
+
+- ~~Ein markierter nicht eigener Stern zeigt die Produktionsrate nicht an~~
+- ~~Position und Größe der Sende Und Bericht Fenster passt nicht mehr (verdecken involvierte Sterne, close Button außerhalb des Sichtbereichs)~~
+- ~~Beim Kampfbericht werden Verstärkungen (der Verteidigung) scheinbar nicht mit einbezogen~~
+- ~~Im reinen AI Simulations-mode werde unterschiedliche Player unterschiedlich lange gezeigt~~
+- ~~Wenn ein Spieler gewonnen hat, wird scheinbar das Fog of War Memory des letzten besiegten Spielers mit herangezogen~~
+- ~~Statt [(0)] nichts anzeigen (Nur im AI Display Mode)~~
+- ~~Ballanced AI baut in Anfangsphase zu viele Batterien~~
+- ~~In Anfangsphase sollten alle AIs bei neutralen Planeten so schnell wie möglich expandieren, Unterscheidung erst hinterher, wenn Kontakt zu Gegnern besteht~~
+- ~~Anfangsphase abhängig von Feindkontakt und Runden?~~
+- ~~Battery Maintenance komplett entfernt (UI, Decay, Toggle, AI-Logik)~~
+- ~~Attacker losses soll reine Anzahl Schiffe sein, ohne Moralmalus, inclusive Abschüsse von Batterien. Bei mehrstufigen Angriffen Einzelne Berichte zeigen.~~
+- ~~Letzter Kampfbericht vor Gewinn fehlt~~
+- ~~Screenshot mit falscher Berechnung?~~
+- ~~Siegbedingungen verbessern: Letzter Stern aller Feinde erobert alle feindlichen Flotten zerstört (auch unterwegs oder später auf Stationen)~~
+- ~~Bei der Bewertung der Fighter Verteilung am Anfang des Spiels muss die Produktionsrate der Sterne mehr berücksichtigt werden, außerdem scheint mir die Range insgesamt zu groß~~
+- ~~Produktionsmenü sofort schließen, wenn Auswahl getroffen wurde, verbessert den Flow~~
+- ~~In einer Ecke kann das Sende Menü immer noch die Route und den Zielplaneten überdecken (rechts oben), Abstand dynamisch an die aktuelle Größe des Menüs anpassen~~
+- ~~Update Produktion macht weiter bis Planet mindestens 3, Update Batterie bis mindestens 2~~
+- ~~mit ESC Auswahl aufheben~~
+- ~~Build Station: Kreisumfänge nicht zeigen, Flächen reichen. Knopf erneut drücken oder ESC um Verlassen des Modus.~~
+- ~~Sichtbarkeit durch feindliche Sterne visualisieren~~
+- ~~Nicht jeder Punkt in Range wird akzeptiert: Wie klein kann der Abstand zum Rand sein?~~
+- ~~Überlegung: Scan Range von Stern von 100 einführen, kleiner als Sichtbarkeit, nur in dem Bereich bleiben Station vor Stationierung von Fightern unentdeckt, für Stationen eventuell erweiterter Scanrange oder so lassen, was den Effekt hat, dass Fighter, die von einer Station gestartet wurden, mindestens zwei Rundem zu Eintreffen brauchen.~~
+- ~~Konzept: Verbundene Sterne bekommen von ihren Verbundpartners Batterie Unterstützung, da der Durchflug praktisch nicht möglich ist, weil die innere Sterne zu weit weg sind um sichtbar zu sein~~
+- ~~Shieldline im Bau sehr schlecht sichtbar~~
+- ~~Rebellionen: Wahrscheinlichkeit einer Rebellion steigt mit dem Grad der Dominanz~~
+- ~~Nach Rebellion bekannte Garnisonsstärke bei neutralem Stern in Klammern anzeigen.~~
+- ~~Kampfberichte bei Kampf um gleichzeitigem Angriff auf neutralen Stern werden nicht stimmig angezeigt~~
+- ~~Selektion bei Stationen im Bau fehlt~~
+- ~~Station: Build Battery nicht möglich, obwohl Fighter stationiert: Zuerst vorhandene Fighter verwenden, dann auf Nachschub warten~~
+- ~~Beschriftung Station analog zu Stern~~
+- ~~Station im Bau scant schon vor Fertigstellung, eventuell erst bei Stufe 2 mit 50% Reichweite und 100% wenn vollständig gebaut~~
+- ~~Konzept: Was passiert mit Fighter, die erfolgreich eine Station zerstört haben? Vorschlag, werden auch zerstört, macht Stationen wieder ein bisschen mächtiger~~
+- ~~Klarstellung: Fighter, die auf dem Weg zu zerstörter Station sind, gehen verloren~~
+- ~~Kampfdialog bei Angriff auf in Bau befindliche Station: Produktionsminderung fälschlicherweise angezeigt~~
+- ~~Activate Shield auf Station immer ausgegraut~~
+- ~~Activate Shield von Stern auf Station: Activate Shield requires two star systems~~
+- ~~Feindliche Stationen: Anzahl der Batterien ohne ? angezeigt~~
+- ~~Kein Kampfdialog angezeigt beim Kampf von Station zu Station, Kampf findet statt~~
+- ~~Visualisierung Baufortschritt von Stationen: Einziges Element, das dies visualisiert, nur behalten wenn verallgemeinert werden kann~~
+- ~~Stationskampf um leere Station: Angreifer 2 F, 6 durch Batterien zerstört, - gesamt zerstört bei Verteidiger und Angreifer, Resultat, Station zerstört~~
+- ~~Kampfbericht sagt nur Station, Namen vergeben oder zumindest durch nummerieren~~
+- ~~Konzept: Sichtbarkeit Stationen nicht direkt, sondern abhängig davon, wie viele Schiffe dort gelagert/stationiert sind, dann ist es sinnvoll, Fighter immer erst zu schicken, wann sie gebraucht werden. Dann gibt es für Stationen im Bau einen Scanner Malus statt es gar nicht zu erlauben. Wenn nicht, muss man die Anzahl von Schiffen, die man zu einer nicht fertigen Station schicken kann, auf die nötige Anzahl begrenzen, der Rest geht verloren.~~
+- ~~FUT Requirements überarbeiten, alle gleich abhaken/durchstreichen, keine Details in der Beschreibung, nur grobes Feature, Details in den ausformulierten Requirements~~
+- ~~Kurze README.md für github~~
+- ~~Spielanleitung auf Deutsch und Englisch, Help Knopf rechts oben, im Titelmenü Auswahl Deutsch/Englisch~~
+- ~~Rebellion: Rate von Planet wird schlechter (neue Konstante, 2 z.B.), Überlegung: System produziert im Gegensatz zu anderen neutralen System Fighter.~~
+- ~~Beschriftung von Flotten Pfeilen neben dem Pfeil, nicht auf den Pfeil.~~
+- ~~Wenn der Server wss bietet, das auch einfordern~~
+- ~~Fenster schließen wird im Hotseat Screen ignoriert~~
+- ~~Touch: Doppelklick durch Longpress ersetzen~~
+- ~~Alle Knöpfe und Labels an Sprachauswahl anpassen: Produktionsmenü passt noch nicht, secure Knopf~~
+- ~~Fenster schießen: Nur leave & disconnect => ersetzt durch rotes X~~
+- ~~Was soll passieren, wenn Flotten/Patrouillen/Intercepts Sterne mit oder ohne Batterien oder Schildlinien passieren? Sichtbarmachen, dezimieren, vernichten~~
+- ~~Ist es möglich mit Patrouillien genaue Zahlen bei Sternen/Stationen und Flotten ermitteln zu können? Das wäre sehr sinnvoll, quasi zwei Sensorbereiche, ein innerer für alle Details und ein äußerer, dann nur grobe Infos~~
+- ~~Bomber AI entfernen, in Balanced mit einbauen, im späteren Spielverlauf~~
+- ~~Webversion: Drehen am Mausrad ändert Zoom~~
+- ~~rote X fehlen in Hotseat Transition screen. Sonst noch irgendwo?~~
+- ~~Hover über rotes X: Soll cyan statt hell markiert werden~~
+- ~~Funktion rotes X nicht quit, sondern zurück zum Startscreen, ist dann auch sinnvoll für Web Version~~
+- ~~Hover über all Spielelemente wie bei rotem X~~
+- ~~Spielanleitungen um neue Feature erweitern~~
+- ~~Fighter/Bomber Differenzierung Neubewertung~~
+- ~~Logging: Werden Patrouillen und Abfangflotten geloggt? Fehlt sonst etwas?~~
+- ~~Fehlende Lokalisierungen: Game Options auf Start Screen; auf Start Screen wird der Default Spieler Name als Spieler N angezeigt, gesetzt wird aber Player N, was dann auch im Karten Screen erscheint (inkonsistent); Load und Save Menüs sind nur teilweise lokalisiert(cancel und turn); Tooltips im Produktionsmenü; Hover und Selektion eines Sterns (Producing fighters); Kampfreports~~
+- ~~Fehlende Lokalisierungen: Quit Menü (Cancel, Quit Game?); Spieleoptionen kann ein String sein für Start und Lobby Screen; End Turn in Kommandozeile; Kampfmenü zeigt Close; Alle Knöpfe überprüfen~~
+- ~~Layout Improvements: Kriegsnebel ist größer als Fog of War, passt nicht mehr; Spieleranzahl Auswahl in selbe Zeile wie Label, gleiches Layout auf Start und Lobby Screen~~
+- ~~Player ist bei Deutsch MP Default Name, sollte Spieler sein (Konsistenz); Bei Servergame ohne dass einer von beiden den Namen eingibt: Spieler 1 heißt Player 1, Spieler 2 mit join wird zu Player, erwartet Player 2 (Slotnummer)~~
+- ~~Fehler im MP Spiel: FoW aktiv, man kann dennoch alles sehen~~
+- ~~Letzte gewählten Spieleoption getrennt zwischen SP und MP in settings persistieren und beim nächsten Start wieder herstellen~~
+- ~~Darstellung Intercept Flotten bei längerem Weg: Bug gefunden — Blip-Trails behandelten nur is_patrol, nicht is_intercept → trail_tgt = world_pos(-1) = (0,0), Trail driftete zum Kartenursprung (nur bei >1-Runden-Weg sichtbar). Fix via shared _fleet_leg()-Helper, Commit 1b083c1. NOCH VISUELL GEGENPRÜFEN (Intercept weit schicken, Dim-Trail muss dem Pfad folgen).~~
+- ~~Chat in Log~~
+- ~~Alliance AI Erweiterung~~
+- ~~Alliance Events in Log~~
+- ~~Chat für eliminierte Spieler~~
+- ~~Multiplayer Game: Gegnerische Flotten (anscheinend keine aktuellen sondern eine Runde alt) werden unabhängig vom Nebel des Krieges angezeigt~~
+- ~~Position D Panel gleich wie Chat es sei denn, Chat ist auch sichtbar~~
+- ~~Spielanleitungen ergänzen für Chat und Diplomacy~~
+- ~~Fehlen Requirements für Chat?~~
+- ~~Werden neue eigene Flotten nach Angebot jetzt angezeigt?~~
+- ~~Logistik festgelegt nach erfüllbarem Angebot nicht mehr hervorgehoben~~
+- ~~Funktionieren Chat und Alliances auch im Slow Mode?~~
+- ~~Angreifende Alliance Flotten sollen zur Kampfberechnung als eine Flotte angesehen werden.~~
+- ~~Rebels, Raiders und Conquests komplett als Optionen~~
+- ~~Die 2 Conquets Systeme nicht starr bei betser Plazierung festlegen, sondern dort soll die Wahscheinlichkeit am höchten sein, dass sie ausgewählt werden~~
+- ~~Lange FUT Beschreibungen durch kurze knappe Version ersetzen~~
+- ~~Träger: UI Darstellung in Garnison und unterwegs überprüft (2026-07-08). Garnison ✓ (System-Label `C%d` star_system.gd:185 + Info-Panel `[N Träger]`); unterwegs per-Flotte ✓ (Pfeil-Label `%dC` main.gd:7513, alle eigenen Flotten). Einzige Lücke: Bottom-Bar-Gesamtsumme ließ Träger weg → gefixt (Commit 0788d5f, `fleet_info_carriers` DE+EN).~~
+- ~~SP und MP UI: Seed Eingabe + Anzeige. Beide komplett & verdrahtet (per Code-Inspektion 2026-07-08): SP `_seed_input`/`_seed_label`; MP Host-Lobby `_mp_seed_input` → Server `game_session._seed` → Map-Gen → in serialize()/serialize_for_player() (`"seed"`) → Client `deserialize()` setzt `_seed_label`. Auch random-Seed wird angezeigt (Wiederholbarkeit).~~
+- ~~FUT-44 auch dokumentieren (eine Zeile)~~ (FUT-Registry-Zeile REQUIREMENTS.md, Commit b698949)
+- ~~Um zu gewinnen, muss die AI natürlich auch Bündnisse häufiger kündigen (nachprüfen)~~ (Lücke bestätigt: Heuristik kündigte nie zum SIEGEN → AL-69 „betray-to-win", persona-abhängig. Commit b698949)
+- ~~Man muss der KI natürlich die Siegbedingung mitteilen, auch ob alleine oder gemeinsam~~ (Bug: LLM-Prompt war fest auf dom60 verdrahtet → echte OBJECTIVE-Zeile + Bündnis-Sieg-Flag, AL-70. Commit b698949)
+- ~~Bei der Bewertung von Bündnissen ist die Lage zueinander wichtig, wird da der AI genug Information gegeben?~~ (Nein → „OTHER PLAYERS"-Standings/Nähe-Sektion ergänzt, AL-70. Commit b698949)
+- ~~FUT-44 Requirements und Spieler Dokumentation~~ (V-05/06, GS-19, AL-69/70, Hilfetexte DE+EN. Commits c530932 + b698949)
+- ~~neue Spieloptionen werden nicht bei Schießen des Fensters gespeichert: auf classic gestellt, beendet und neugestartet: Steht auf Custom, alle Taktikmodule aktiviert~~
+- ~~Setauswahl muss sich dynamisch mit den Settings anpassen~~
+- ~~brauchen wir die noch eine Unterscheidung zwischen mit Grammatik und ohne? Insgesamt sollten sollten 2 Slots für LLMs reichen~~
+- ~~Bitte warten bleibt verzögert stehen oder wenn die LLMs schon fertig waren wird einfach die nächste Runde verzögert, während man sieht dass die LLMs schon mit dem nächsten Zug beginnen~~
+- ~~Kampf gegen Rebellen: Angezeigt wird Neutral als Verteidiger im Bericht, ist das so gewollt?~~
+- ~~Flotten scheinen beim Angriff nicht zuerst kombiniert zu werden, am Anfang greifen 2 an, dann 40.~~ (Gegengeprüft 2026-07-20: `Combat.merge_fleets_by_owner(fleets_here)` main.gd:7018 fasst alle in derselben Runde am selben Ziel ankommenden Flotten pro Besitzer zusammen, Verbündete danach via merged_for_combat. Das „2, dann 40" stammt von unterschiedlichen ANKUNFTSRUNDEN (Jäger schneller als Bomber), nicht vom Merge.)
+- ~~Teilweise werden Flotten Blobs direkt auf Sternen angezeigt~~ (Ursache: `best_blip_pos = closest` statt `seg["end"]` an 4 Stellen → der Blip sprang auf den nächstgelegenen Stern statt ans Segmentende. Commit 89aae9e. Visuelle Gegenprüfung offen, siehe oben.)
+- ~~Deutsche Übersetzungen bei den neuen Optionen und Seed Lückenhaft~~
+- ~~Mensch Spieler 2: Nach dem Starten sieht man kurz vor der Eigenen Welt kurz die Welt von AI Spieler 1 aufblitzen, auch bei der Zeiten Runde wird kurz der Screen vom letzten AI Spieler gezeigt, Opportunist Warlord entscheidet wird auch gezeigt, wenn die ihre Züge schon erledigt haben.~~
+- ~~Inhalt von Chatfenster fasst nicht rein~~
+- ~~Gruppenchat nicht vorhanden~~
+- ~~"Runde wird aufgelöst" flackert nur kurz auf, wann soll die kommen, ist das sinnvoll?~~
+- ~~Deutsche Version einiger Begriffe wie Intercept: Abfangen, Conquest: Wettbewerb, Marauder: Plünderer~~
+- ~~Seed gehört nicht nach ganz unten sondern zur Galaxy, Karte? bzw. Map auf Englisch oder einen besseren Vorschlag von Dir.~~
+- ~~Seed (Karte oder Map oder Vorschlag?) Anzeige ausblenden wenn Chat und/oder Diplomatie Fenster geöffnet ist~~
+- ~~H2: Diplomatie direkt ist nicht gut, das ist wieder Reihenfolge abhängig. Alles mit einschließen.~~
+- ~~Transitionscreen zu durchsichtig.~~
+- ~~Nicht mit linker sondern mit rechter Taste Schiffe losschicken. Ziel: Es soll möglich sein durch einen Linksklick auf einen anderen Stern diesen zu selektieren.~~
+- ~~Hintergrund der Box beim Spielladen aus Menü: Sollte entweder solid sein oder alpha so ändern, dass deutlich weniger darunter sichtbar ist.~~
+
+## Erweiterungen
+
+- ~~Nach einem erfolglosen Angriff die Schiffszahlen in Klammern zeigen (Wird bei Neutralen Planeten der Wert gemerkt für den nächsten Angriff?) Auch letzte Batteriezahlen mit Fragezeichen zeigen~~
+- ~~Produktionsfenster erst mit Doppelklick starten~~
+- ~~ESC kann alle Fenster mit close Button schließen~~
+- ~~In Berichtsfenster fehlt der Status der Batterien nach dem Angriff~~
+- ~~Maximale Reichweite von Schiffen definieren.~~
+- ~~Random AI Mode~~
+- ~~Space: Pause, kleine Anzeige Paused~~
+- ~~Kampberichte: kein 0 F oder 0 B anzeigen~~
+- ~~Alle Angaben in der Statuszeile, die jetzt in Prozent sind und die Produktion betreffen, umstellen auf erledigte Runden/Gesamtrunden~~
+- ~~Wenn ein neues Spiel gestartet wird, das Start Menu mit den alten Werten vorbelegen.~~
+- ~~Konzept: Batterien zu schwach um wirklich nützlich zu sein. Design führt im Moment dazu, dass Spieler nur mit großer Flotte durch die Gegend springen und sonst nichts verteidigt wird.~~
+- ~~Startspieler starten eventuell nicht mit fester Fighter Anzahl sondern davon abhängig, wie gut ihre Heimatwelt mit neutralen Welten vernetzt ist. (Feste Gesamtzahl, Verteilung abhängig von Vernetzung)~~
+- ~~Vereinfachtes Flotten senden: Wenn bei markiertem Ausgansstern ein anderer Stern doppelt geklickt wird, wird automatische eine komplette Flotte ohne weitere Benutzer Interaktion verschickt.~~
+- ~~Vernetzen von Planten: Flotten können die Verbindung entweder gar nicht oder nur mit Verlusten überschreiten. Produktions Bonus für gute Verbund zu Gesamtplaneten Ratio (ist für Spieler mit wenig Sternen einfacher zu erreichen)~~
+- ~~Möglichkeit Raumstationen frei im Raum zu bauen, für Feinde erst sichtbar, wenn die ersten Schiffe eintreffen, um sonst nicht erreichbare Sterne im Verbund angreifen zu können~~
+- ~~Daueraufträge, zusammen mit sichtbaren Flotten: Eigener Bildschirm wie auch Build Station.~~
+- ~~Client Server Architektur: Wo findet Spielmechanik statt?~~
+- ~~Auswahl bei Daueraufträgen, ob Fighter/Bomber getrennt geschickt werden sollen~~
+- ~~Umbau Dauerauftrag Screen: ohne Liste, man kann einfach Daueraufträge zwischen Sternen machen wie sonst Flotten verschicken, mit Doppelklick Shortcut, einfach alles wegschicken. Bei neuem Dauerauftrag oder Doppelklick, Fenster für Limits anzeigen (angelehnt an Flotten senden)~~
+- ~~Man kann bestehende Pfeile anklicken (Status Anzeige, Hover, Markierung mit gleichem Effekt wie bei Sternen), mit Doppelklick ändern~~
+- ~~Konzept für die Entdeckung feindlicher Flotten, Stationen als Scanner für Früherkennung~~
+- ~~Problem: Mit Fighter Rush Strategie kann man alle Verteidigungen überrennen noch bevor diese Aufgebaut sind~~
+- ~~Batterie bauen usw. unabhängig von Produktionsfähigkeit, das muss geändert werden.~~ (PR-08d: Baufortschritt = effective_rate/(BATTERY_BUILD_REFERENCE_RATE*(k+1)), REF=3 → entgangene Schiffe konstant über alle Raten. Gepaartes A/B 160 Spiele: Balanced +8.1pp (p=0.029), Fortress −6.2pp auf 17.5%. NACHGEMESSEN slot-rotiert (BALANCE §17a): Effekte waren SLOT-ARTEFAKTE — real Balanced +2.5pp (p=0.60), Fortress −2.5pp auf 20.0% (p=0.52) → PR-08d ist BALANCE-NEUTRAL, behebt die Unlogik ohne Preis. Fortress-Nachjustierung gegenstandslos. NICHT umgesetzt: Schild-Aktivierung (paarweise über 2 Endpunkte + Stationen ohne Produktionsrate → eigene Design-Frage); UPGRADE bleibt bewusst invers.)
+- ~~Rotes Kreuz während des Spiels: Abbrechoption konsistent machen mit Speichern ja/nein und Abbrechen oder ganze App beenden.~~ (UI-39: ein Exit-Dialog für HUD-X/Transition-X/ESC/Fenster-X, Zeilen kontextgefiltert (kein Speichern im MP, kein Beenden im Web); Hauptmenü-Quit + ESC-Einstieg ergänzt; Game-Over „Play Again" räumt jetzt via _abort_game_to_setup auf. Commit d2bfcbe.)
+- ~~Gummiband Mechanismus: zurückliegende Spieler bekommen alle n Runden Fighter als Verstärkung~~ (als Söldner/Freiwillige im Hinterkopf behalten)
+- ~~Maximale Anzahl von Schiffen in einer Flotte limitieren (MAX_FLEET_SIZE=40, Wellen-Splitting), max. Angreifende / Verteidigende Schiffe limitieren, max Anzahl aller Schiffe eines Spielers limitieren~~
+
+## Karten-Balance
+
+- ~~Startpositions-Schieflage: fixen oder akzeptabel?~~ ABGEHAKT 2026-07-10 (BALANCE §15): AKZEPTABEL. ec03dd7 löste die reale (gemischte) Schieflage schon (Spread 28→5pp, Timeout 33→4%); All-BALANCED-Zahlen sind Symmetrie-Artefakt; fair in Erwartung (Shuffle); Reject-Sampling(Neutrale) + max-Summe-Abstand beide getestet → kein Effekt. Design-Ventil für schwachen Spawn = Diplomatie (Bündnis gegen Auslöschung).
+
+## LLM-Chat: großes Modell für den Text (llama 3.3) — committet 9f734d0 (2026-07-12)
+
+- ~~Chat-TEXT von llama-3.3-70B schreiben lassen, Orders weiter qwen; nur bei speak=true.~~ UMGESETZT: `WRS_LLM_CHAT_ENDPOINT` gesetzt → `_author_chat_text` ruft llama grammatik-frei; leer = qwen-Fallback (3106a22). Non-fatal.
+- ~~Kontext-Frage: hat llama die volle Info?~~ Entschieden „Geerdet": Brief bekommt `world_state`+Doktrin (nicht die statischen Regeln), gebunden an die Doktrin (keine Über-Versprechen). Latenz ~21s Median.
+- ~~Rückkopplung: qwen muss auf das reagieren, was llama verhandelt.~~ Verifiziert: gespeichert wird llamas `text` → `chat_digest` speist qwen nächste Runde llamas Zeile, für Empfänger UND Sprecher.
+- ~~Bündnis-Eröffnungs-Gate~~ (9f734d0): kein blindes Runde-1-Bündnis; `ALLIANCE_OPENING_MIN_TURN=3` + ≥1 gescoutetes Gegner-System, symmetrisch, in `diplomacy_options`+`_parse_diplomacy`. Validiert e2e.
+- ~~Small-Model-Chat-Tuning als Fallback~~ (3106a22: purposeful/sparse/non-repetitive, ~6-8/Spiel, Dedup, read_sim.py).
+- ~~Fallback ohne großes Modell~~ (055a8c6): dedizierter grammatik-freier :8001-Call (temp 0.85) statt inline — `CHAT_AUTHORING`; hebt Prosa auch beim kleinen Modell klar, ~2.9s. Nahduplikat-Dedup verschärft (`CHAT_DUP_MIN_RUN=6`, LCS-Teilsatz).
+- ~~llama in SP/MP per Parameter (nicht env)~~ (055a8c6): `--llm-endpoint`/`--llm-grammar-endpoint`/`--llm-chat-endpoint` via `LlmConfig.apply_cli_overrides` in SP/MP/Sim.
+
+## LLM-Chat: Namen statt IDs — committet bcc810e (2026-07-12, CH-34)
+
+- ~~IDs → Namen an der Menschen-Grenze~~ (Ansatz b, boundary-Übersetzung, KANONISCH = IDs). Anzeige: `_chat_ids_to_names`; Senden: `_chat_names_to_ids` (longest-match). Auch Mensch→AI und Gruppenchat. KI-Prompt unberührt (denkt in IDs). Unbekannte IDs bleiben roh (kein FoW-Leak).
+- ~~LLM-Spielernamen persona-benennen~~ (1511bca): `Player.apply_persona_name()` → „Warlord"/„Merchant"/…, in `main._init_game` (SP+MP) und `simulation_runner`; Duplikate nummeriert; propagiert via to_dict/from_dict + sender_name.
+
+## FUT-45: Modulares Ruleset
+
+- ~~P0 Fundament~~ (96bf1b9): `Ruleset`-Klasse (Presets/Deps/Migration) + `main.game_ruleset` via `_finalize_ruleset()` an allen Start/Load-Pfaden, verhaltensneutral.
+- ~~P1 Rename Marauders~~ (91d9040): Konstanten+Var+Ruleset-Feld+alle user/AI-Texte; Compat-Keys behalten; 14 Raid-Events/0 Fehler.
+- ~~P2 bedingter LLM-Prompt~~ (0532800): Prompt+Schema+Grammatik+Apply bedingt, −64% Prompt, verifiziert.
+- ~~P3-SP~~ (f87e172): SP-Setup-Toggles Diplomatie/Stationen/Schilde/Raid + Human-UI-Gating + Diplomatie-Apply-Gate.
+- ~~P3b MP~~ (bd836ea Settings-Plumbing, 8c4a086 Ruleset-Sync an Clients + serverseitige Gates, 2c01b7d Lobby-Toggles, fa06658 Preset-Dropdown).
+- ~~P4/P5-SP~~ (a06e1b5, b930a6e).
+
+## FUT-25: Game Browser (Multiplayer)
+
+- ~~Offene MP-Spiele auf dem Server durchsuchen und ohne Game-Code beitreten~~ (bbec123 + 6345957,
+  2026-03-15): GB-01…GB-09 vollständig — `list_games`/`game_list` unauthentifiziert, nur `_public == true`
+  in LOBBY, 2-s-IP-Cooldown, `GameSession.get_public_info()` (inkl. `_public` im Save-Envelope),
+  `NetworkClient.send_list_games()`/`game_list_received`, Lobby-Klappsection „Browse Open Games" mit
+  Zeilen-Vollanzeige (`[pw]`/`[slow]`, Spielernamen, alle Settings), 1-s-Refresh-Debounce, kurzlebiger
+  Browse-Client, „Public game"-Row im CreatePanel, Lobby-Timeout 30 min / 7 d (slow). Protokoll
+  gegen einen laufenden Server nachverifiziert 2026-07-22 (öffentlich gelistet, privat nicht,
+  Rate-Limit-Fehler, Timeout-Start im Log). ToDo-Eintrag stand bis dahin fälschlich als „komplett offen".
+
+## FUT-46: Simultane Rundenauflösung + Hotseat
+
+- ~~Alle entscheiden auf den Runden-Anfang (SP/MP/Sim einheitlich)~~ (2e8692e, Fix 21cf3e7): gather↔apply-
+  Split (`compute_ai_decisions` + `apply_decisions`), Sim zweiphasig, MP `_resolve_turn` umsortiert
+  (Daueraufträge→gather→Mensch→apply), SP-Heuristik auf Runden-Anfang vorgezogen; Daueraufträge laufen
+  immer nach den manuellen Orders.
+- ~~Hotseat-Multi-Mensch echte Simultanität~~ (H1 06ae576, H2 53cae5e, H3+H4 2916662) — war als
+  „zurückgestellt, größere UX-Änderung" geführt, ist aber umgesetzt: `apply_human_orders` statisch
+  (MP+Hotseat teilen das Apply), Order-Sammlung `_hotseat_orders` an allen militärisch/ökonomischen
+  Chokepoints, Snapshot des Runden-Anfangs + Restore nach jedem Menschenzug, Auflösung beim letzten
+  Menschen. Diplomatie bleibt bewusst Echtzeit (Option 2, konsistent zu MP). Offen bleiben nur
+  H5-Playtest (→ Offene Tests). Die im Commit notierte **Gift-Fleet-Lücke existiert nicht** — 2026-07-22
+  per Code-Trace widerlegt (Gift nutzt `_start_send_fleet`/`_on_send_confirmed` und wird damit als ganz
+  normale `send_fleet`-Order gequeued; `_apply_send_fleet` prüft nur die Quelle). Siehe FUT-46 §9.
+
+## FUT-47: LLM-Langzeitgedächtnis
+
+- ~~Option A (engine-getracktes Beziehungs-Ledger)~~ 2026-07-21 (dbc7b3e/33efc34/dad793c/4acee3a): Angriffe/Eroberungen/Verrat/Geschenke → RELATIONS-Sektion, Perspektivierung = FoW-Filter. Verifiziert (47 Blöcke, Verrat aus T19 noch in T45), gegen `game_logger` abgeglichen. ⚠ Falle: `execute_turn_async` hat VIER Aufrufstellen; MP hat ein eigenes `_handle_alliance_terminate`.
+- ~~Option B (LLM-subjektive Notizen)~~ (c92289e/8d8a69d/3799083/691a0a4): `notes`-Feld in Stage 1, Replace-Semantik, `_NOTES_MAX`-Kappung. Iterationen: freier Text → Social-Contact-Gate (nur Spieler mit echter sozialer Historie) → Trust-Achse per GBNF-Enum → `betrayer` gestrichen (das Ledger führt den Fakt bereits, das Label fraß die ganze Achse auf). Taktische Reste dabei von ~33% auf ~8% gefallen, `reliable` wird seither überhaupt benutzt.
+- ~~Einschätzungen in den Verhandlungen nutzen~~ (6b83707): Read + Ledger-Konto AN jeder Diplomatie-Option (`_standing_tag`) und im Prompt der Prosa-Stufe (`_standing_block`, `WHERE YOU STAND WITH pN`, Broadcast-Variante mit den Reads über den ganzen Tisch); Notiz-Merge auf direkt nach Stage 1 vorgezogen; Chat-Autorenstufe wird endlich geloggt (war die einzige unprotokollierte). Notizqualität in drei Iterationen: Ledger-Zahlen in `why` verboten → Ereignis-Gate (nur SOZIALE Ereignisse öffnen das Feld, Angriffe bewusst nicht — sie hatten den Dauerfeind jede Runde zur Neubewertung freigegeben, „attacked 8x"→„9x") → gehörter Broadcast macht keinen Kontakt mehr. Ledger bekam `last_gift_turn` (sonst wären warme Akte mit den Angriffen aus dem Gate geflogen). Gemessen über Seeds 42-45: Konduktanteil 41%→67%, Ledger-Echo 41%→6%, Schreibvorgänge 88→~37/Spiel, reine Zähler-Fortschreibung 25→12, Paare mit nur einer Notiz 1→7.
+
+## LLM-KI (FUT-37)
+
+- ~~Ausschuss bei `negotiate` (ID-Art strukturell erzwingen)~~ 2026-07-22: `diplomacy_id_sets()` ist jetzt
+  die EINE Quelle für Prompt-Optionen, Grammatik und Parse-Filter; `_diplo_rules()` baut daraus
+  typspezifische GBNF-Regeln mit den **tatsächlich gültigen IDs als Literale** (`dneg` nimmt nur eine
+  Spieler-ID, `dappr`/`dcanc` nur eine offene Offer-ID, `dterm` nur eine eigene Allianz-ID). Damit ist auch
+  eine halluzinierte ID unerreichbar, nicht nur nachträglich gefiltert. Gemessen (Seed 42, gleiche Maschine,
+  gleicher Messcode): **54% Ausschuss → 0%** (vorher 70 emittiert/32 angewandt bei 128 Zügen, nachher
+  103/103 bei 184 Zügen — die Aktivität sinkt nicht, sie kommt nur an). Alle 38 verworfenen Aktionen des
+  Vorher-Laufs waren `negotiate` mit Objekt-ID (`al_N`, `neg_N`, `p2`, einmal Müll `p_3_ne`).
+  Zusatz: Duplikate (dieselbe Aktion mehrfach in einer Liste) werden im Parser dedupliziert — Set-Semantik
+  kann eine Grammatik nicht erzwingen. ⚠ Fallstrick dabei: die Leerform `diplo ::= "[" ws "]"` ließ das
+  Modell in unbegrenztes Whitespace laufen (Antwort nur aus Tabs, `finish_reason: length`) → jetzt
+  literal `"[]"`. Der Runaway existiert auch in der Altgrammatik (Kontrolllauf: 2/4 gegen 0/4 neu).
+
+- ~~Stage-2-Latenz analysieren~~ Ursache war Cache-Thrashing durch gleichzeitiges Prefetch (alle s1 vor allen s2 → jede s2 re-prefillt). Gefixt durch Serialisierung auf einen Slot (5748fd4): Ratio 2.0×→1.33×, s2-Median 23-28s→8.7s.
+- ~~Connection-close-Revert (6126332) gegenprüfen~~ Lauf 2026-07-05: 602 Calls, 0 Fehler, kein `result 2` → validiert.
+- ~~Stage 1 (Doktrin) ebenfalls GBNF-grammatik-gebunden~~ (`stage1_grammar()`, Retry-Leiter 3→1, validiert 244/244). Danach Probe/Fallback komplett entfernt, GBNF ist einziger Pfad (§21).
+- ~~Doktrin-Vielfalt~~ `defend`/`consolidate` waren tot (0/1), Warden zu aggressiv. Trigger-konditionierte „CHOOSING YOUR DOCTRINE"-Legende im gecachten Prompt → defend 0→10, consolidate 1→25, batteries 4→34, Warden 43% defensiv (§22).
+- ~~`upgrade` tot~~ (real 0.7% Stage-2-Modi): per-System-Tag `upgrade-worth` auf sicheren Low-Rate-Systemen (§23). Validiert 0.7%→15.6%, Militär intakt.
+- ~~Schild-Erreichbarkeit fürs LLM (FUT-40 D)~~ (8634954): `_shield_progress_block` listet ALLE erreichbaren Paare mit Fortschritt + Per-Paar-Kosten. 69 Angebote, 2 Aktivierungen (selektiv), 0 Fallbacks. **A/B-Kernbefund: Kosten müssen AM PAAR stehen, nicht nur im Regelwerk** — 0 vs 5 reasons zitieren die Kosten. Später ergänzt (d3d900b): Support-Bonus + Ketten-Markierung.
+- ~~Werkzeugnutzung P0 (Bomber-Trigger + Raid-Führung), P1 (Stationen dual-rollig + Stations-Batterie), P2 (Schild-Aktivierung)~~ (3106a22). Nebenbei latenten `current_player`-Bug in `apply_decisions` behoben (traf auch Heuristik-FORTRESS). Heuristik-Sim-A/B 48v48 → keine Regression.
+- ~~P4 Patrouille/Daueraufträge für die KI~~ VERWORFEN (§27): beziehen Wert aus persistentem Raumplan, den die reaktive Pro-Runde-KI ohne Layout-Modell nicht bilden kann; Daueraufträge von Pro-Runde-Logistik dominiert, Patrouille redundant + ohne Intercept nutzlos. Bleiben Mensch-Werkzeuge.
+- ~~Bomber-Taktik dünn~~ → P0 Bomber-Trigger + Raid-Führung im Prompt.
+- ~~LLM-Diplomatie/Chat (war komplett zurückgestellt)~~ Phase 1/1.5/2 umgesetzt: Hauptpfad erzeugt `diplomacy_actions` + `chat_message`; angewandt in SP/Sim UND MP-Server. `_fallback` hält `diplomacy_actions=[]` bewusst. Run B validierte SP/Sim (0 Fallbacks/885 Züge). Commits 5ce53d7/03ecc62/55b73e8 + Persona-Verrat b698949.
+- ~~MP-Server: `Engine.max_fps = 60`~~ (6b2cb5e) — behebt 100%-CPU-Spinnen + repariert den frame-basierten TLS-Timeout.
+- ~~MP-Server: LLM-Endpoint konfigurierbar~~ (6b2cb5e): `WRS_LLM_ENDPOINT`/`WRS_LLM_GRAMMAR_ENDPOINT`, Default localhost. Laufzeit-verifiziert.

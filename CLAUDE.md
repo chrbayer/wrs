@@ -78,7 +78,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 | `FUT-45-RULESET-PLANUNG.md` | Modulares Ruleset: Zusatzmechaniken pro Spiel an/aus, bedingt auch KI-Regeln; Fraktion „Raider"→„Marauders" umbenannt |
 | `FUT-46-SIMULTAN-PLANUNG.md` | Simultane Rundenauflösung (alle entscheiden auf Runden-Anfang, Ergebnis nach Runde); SP/MP/Sim einheitlich |
 | `Spezifikation.md` | Original-Spezifikation (historisch) |
-| `ToDo.md` | Aufgabenliste (nicht committen) |
+| `ToDo.md` | Aufgabenliste — **lebendes Dokument, wird mitcommittet** (zentral für die Weiterentwicklung) |
 
 **Nach Codeänderungen immer** `REQUIREMENTS.md` und ggf. weitere Docs anpassen.
 
@@ -113,7 +113,8 @@ Android Build Template: `android/build/` (aus `android_source.zip` der Export-Te
 ## Workflow
 
 - Branch: `feature/fut-23-touch-controls`
-- `ToDo.md` **nie committen** — immer aus `git add` ausschließen
+- `ToDo.md` **mitcommitten** — lebendes Dokument, zentral für die Weiterentwicklung; bei Änderungen am
+  Code den betroffenen Eintrag im selben Commit nachziehen (erledigt → Abschnitt `# Erledigt`)
 - Commit-Stil: kurze imperative Zeile, dann Aufzählung der Änderungen (siehe `git log`)
 - Sprache der Commits: Englisch
 - Nach größeren Features: alle betroffenen Dokumente aktualisieren (Requirements, Balance, FUT-Bewertung)
