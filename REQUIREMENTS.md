@@ -1142,6 +1142,91 @@
 
 ---
 
+## Ruleset — Optional Modules (FUT-45)
+
+> Which optional mechanics are active is one game-wide setting, not a scatter of flags. `Ruleset`
+> (`scripts/ruleset.gd`) is the canonical config; it is built once per game, normalised against a dependency
+> graph, and read at the UI, order, apply and AI-prompt gates. Default is **everything on** (FULL), so the
+> feature changed no existing behaviour when introduced. Planning document: `FUT-45-RULESET-PLANUNG.md`.
+
+### Model & Validation
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| RS-01 | **Base mechanics are never switchable** and shall not be represented in the ruleset: star systems and production, fighters/bombers, combat, movement, **batteries**, **production upgrades**, **standing orders**, and the conquest/dominance victory conditions. Turning any of them off would not leave a game. | ✅ Done |
+| RS-02 | Exactly twelve optional modules shall be toggleable: `fow`, `rebellion`, `marauders`, `contested`, `diplomacy`, `allied_victory`, `stations`, `shields`, `raid_mode`, `patrols`, `intercept`, `carriers`. `raid_mode` is the FUT-42 hit-and-run **fleet order**, not the marauder faction (see RS-19). | ✅ Done |
+| RS-03 | The default for a new game shall be **FULL** (every module on) — identical to pre-FUT-45 behaviour. Presets are templates that set the toggles, never a hidden second source of truth. | ✅ Done |
+| RS-04 | `normalize()` shall enforce the dependency graph and be **idempotent**, called after every field change (preset, `from_dict`, UI edit): without `diplomacy` there is no `allied_victory` (no alliances → no shared win); without `stations` there are no `carriers` (a carrier is built at a station). `carriers` shall deliberately **not** force `intercept` on: the ruleset is a shared, symmetric setting, so "carriers on, intercept off" is a legitimate meta choice for everyone, not an unfair advantage. Shields depend only on batteries, which are base — no gate. | ✅ Done |
+| RS-05 | `Ruleset.KEYS` shall define the canonical key order used for serialisation and iteration, so a ruleset dictionary round-trips stably. | ✅ Done |
+| RS-06 | **Migration:** `from_dict` shall default a **missing** key to `true` — a save, setup config or network snapshot predating a field had that module on (FULL) — and shall always normalise, so a restored config can never violate the dependency graph. | ✅ Done |
+| RS-07 | Three presets shall exist, each returning a fresh normalised ruleset: **FULL** (everything on), **AI_FRIENDLY** (drops `stations`, `shields`, `patrols`, `intercept`, `carriers` — the modules the AI does not use well: stations and shields are near-inert for the LLM, patrols/intercept/carriers are human-only), and **CLASSIC** (base + diplomacy + rebellion + FoW + marauders only). "Custom" is a display state, not a preset — selecting it changes nothing. | ✅ Done |
+| RS-08 | `_finalize_ruleset()` shall build `game_ruleset` from the legacy `game_*_enabled` bools and normalise it at **every** entry path — new single-player game, MP server game, simulation, and restored game — and shall write the normalised result back onto those bools, so a dependency-violating UI state cannot survive into a running game. | ✅ Done |
+
+### Single-Player Setup
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| RS-09 | The setup screen shall offer an on/off row per module plus a **preset dropdown** (Full / AI-friendly / Classic / Custom). Applying a preset shall run through the individual `_select_*` setters — prerequisites first — so button states, dependency callbacks and persistence stay consistent with a hand-set configuration. | ✅ Done |
+| RS-10 | The preset dropdown shall be kept in sync with the actual toggles after every change and on load: it shows the matching preset, or **Custom** when the combination matches none — the selector must never misreport the active configuration. Its labels are relocalized by item metadata, since the items are populated before the language is loaded. | ✅ Done |
+| RS-11 | Every module toggle shall be persisted to `user://settings.cfg [sp]` and read back with default `true` (= FULL for a config predating the key). The loaded configuration shall be pushed onto the setup toggles **after** the language preference is applied, otherwise the screen shows pre-load defaults. | ✅ Done |
+| RS-12 | Human UI shall be gated per module: static top-bar entry points for a disabled module are hidden (`_apply_ruleset_ui`), and context-shown actions are gated at their own handlers — patrol, intercept, park/station carrier, station build, station shield, shield activation, and the raid checkbox plus the raid path of the send confirmation. The diplomacy panel is shown only when the diplomacy module is on. | ✅ Done |
+
+### Multiplayer
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| RS-13 | The MP lobby shall offer the seven configurable modules (diplomacy, stations, shields, raid, patrols, intercept, carriers) as on/off rows, localized and persisted to `[mp]`, and shall carry them in the `create_game` settings. | ✅ Done |
+| RS-14 | The server shall read those settings into `GameSession` (`_*_enabled`), push them onto the game object's `game_*_enabled` bools, and let `_finalize_ruleset()` build `game_ruleset` — on the new-game path and the save-resumed path alike. | ✅ Done |
+| RS-15 | The serialized state shall carry `game_ruleset.to_dict()`, and a client shall adopt it when initialising a universe from state and when applying a network state, so its UI gates match the host's game options. A missing key (older server) yields FULL. `GameStateSerializer.deserialize` shall ignore the key, so single-player save/load is unaffected. | ✅ Done |
+| RS-16 | **Defence in depth on the order path:** `apply_human_orders` — shared by the MP server and hotseat resolution — shall drop orders belonging to a disabled module (`patrol`, `intercept`, the four carrier orders, `activate_shield`, the three station orders) and shall strip the `raid` flag when the raid module is off. The client UI already hides them; a stale or crafted client must not be able to use a disabled mechanic. | ✅ Done |
+| RS-17 | **AI side:** the LLM's rules digest, output schema, both grammars and all option blocks describe and offer only active modules, and its order mapping drops the rest (see LM-22, LM-32). Diplomacy actions are dropped when the module is off, on both the single-player and the MP apply path. | ✅ Done |
+
+### Persistence, Naming & Scope
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| RS-18 | Loading a single-player save restores only `galaxy_size`, `defender_bonus`, `fow` and `victory` from the envelope's `game_settings`. The remaining eleven module toggles are **not** restored: `_start_game_from_state` adopts `state["ruleset"]`, but the closing `_finalize_ruleset()` rebuilds `game_ruleset` from the current `game_*_enabled` bools — i.e. from whatever the setup screen last held. A game saved under CLASSIC and loaded while the screen shows FULL therefore resumes with the FULL module set. | ❌ Gap |
+| RS-19 | **Naming:** the pirate faction is *Marauders* (`MARAUDER_*`), the hit-and-run fleet order is *Raid* (`raid_mode`) — the earlier `RAIDER_*` collision is resolved throughout constants, UI strings, help texts and the LLM rules digest. Every read site keeps a migration fallback for the old key/flag names (`get(new, get(old, default))`), so old saves, configs, MP snapshots and the `--raiders` simulation flag still work. | ✅ Done |
+| RS-20 | Balance is validated for **FULL** (the shipped default) and **AI_FRIENDLY** (the AI simulation configuration). Every other combination has its own balance and is explicitly out of scope — custom rulesets are played at the user's own risk. | 📝 Scope |
+
+---
+
+## Simultaneous Turn Resolution (FUT-46)
+
+> One resolution model for every mode: the round's start state is common ground, **all** participants decide
+> against it with nothing applied in between, then every decision is applied and the turn is processed.
+> Planning document: `FUT-46-SIMULTAN-PLANUNG.md`.
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| TR-01 | A round shall resolve in this order: (1) start-of-round state; (2) everyone decides against **that** state — humans submit, AIs compute — with nothing visibly applied; (3) once all decisions exist, all orders are applied; (4) `_process_turn_end` (production, rebellion, movement, combat) runs and the result becomes visible. | ✅ Done |
+| TR-02 | The model shall be **mechanically neutral**: fleets launch in the same round either way and combat/movement happen in `_process_turn_end`, independent of order application sequence. What changes is only the AI's information — from reactive (seeing this round's already-applied moves) to start-of-round. | ✅ Done |
+| TR-03 | Gather and apply shall be separated in **one shared place**: `GameSession.compute_ai_decisions()` computes without applying, `GameSession.apply_decisions()` applies; `apply_ai_orders()` remains as the wrapper of both. Single-player, the MP server and the simulation runner all use this split rather than each having its own. | ✅ Done |
+| TR-04 | The simulation runner shall run a **two-phase** loop: phase 1 gathers every player's decisions against the start-of-round state (LLM asynchronously, heuristic synchronously), phase 2 applies them all, then processes the turn. LLM diplomacy actions and chat messages are applied in phase 2 on the LLM branch only, so heuristic-only balance baselines stay diplomacy-free. | ✅ Done |
+| TR-05 | The MP server's `_resolve_turn` shall order the round: **gather all AI and disconnected-human decisions** (on the true start-of-round state) → apply human **manual** orders → standing orders → apply the gathered AI decisions → process the turn. Gathering first makes the AI's view match what the humans saw when they submitted. | ✅ Done |
+| TR-06 | **Standing orders shall run after the manual orders**, uniformly in single-player and MP, so a player can always manually redirect ships this turn before the standing transfer sweeps up the rest. (In single-player this moved from the turn's start to its end.) | ✅ Done |
+| TR-07 | In single-player, `_prefetch_llm_round` shall compute **every** AI player's decision at round start — LLM players asynchronously (overlapping the human turn), heuristic players synchronously — and cache both in the same structure; `_execute_ai_turn` consumes the cached decision and recomputes only in the edge case where none was prefetched (e.g. a slot that became AI mid-round). | ✅ Done |
+| TR-08 | Resolution shall be re-entrancy-guarded: a second resolution starting while an asynchronous LLM turn is still awaiting must be rejected, not stacked. | ✅ Done |
+
+### Hotseat (local multi-human)
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| TR-10 | Hotseat shall reach the same simultaneity by **optimistic apply + order collection + snapshot/restore**, reusing the real apply code for the immediate view rather than a synthetic preview renderer. `apply_human_orders` and its per-order helpers are static and shared with MP. | ✅ Done |
+| TR-11 | Every military and economic action a hotseat human takes shall be recorded as an MP-format order dictionary **in addition** to the optimistic apply: fleet send (incl. gift and send-all), all production modes, shield activation (system and the station variants), carrier repark/dispatch, station build/carrier/battery, patrol and intercept. | ✅ Done |
+| TR-12 | The start-of-round state shall be snapshotted once per round, and restored after each human's turn so the next human decides on the same clean state. The restore shall preserve `current_player`, the standing-order configuration and the collected order queues, and shall refresh fog of war and the UI. Deserialisation updates system nodes in place rather than destroying them. | ✅ Done |
+| TR-13 | When the **last** human of the round ends their turn, the round shall be resolved on the restored start-of-round state: every human's collected manual orders, then their standing orders, then the AI slots apply their round-start decisions through the normal turn flow, then the turn is processed. The queue is cleared. | ✅ Done |
+| TR-14 | **Diplomacy stays real-time** in hotseat: negotiations and alliance actions are applied immediately, are not part of the frozen queue, and survive the restore (the serializer does not touch `alliances`). This matches MP and reflects that negotiations are far less peek-sensitive than military orders. | ✅ Done |
+
+### Validation
+
+| ID    | Requirement | Status |
+|-------|-------------|--------|
+| TR-20 | The change shifts the AI's information situation, so simulation baselines had to be re-measured. Result over 640 games with paired seeds (sequential → simultaneous): Balanced 26.4 → 26.1, Rush 29.2 → 30.2, Economy 24.5 → 24.2, Fortress 19.1 → **17.7**; timeouts 0.8 → 1.9 %. Maximum shift 1.4 pp, slightly in favour of aggression — **no retuning applied**. | ✅ Done |
+| TR-21 | Three verifications remain outstanding because they cannot be run headless: the MP smoke test (server + clients), the single-player playtest of round-start AI decisions, and the hotseat playtest (restore fidelity across the human handover, transition screens, gift fleet). | 📝 Open |
+
+---
+
 ## LLM AI Player (FUT-37 / FUT-40 D / FUT-47)
 
 > An AI player whose decisions come from a local language model instead of the heuristic `AiController`.
@@ -1313,6 +1398,8 @@
 | FUT-42 | Fleet **Raid** mode: a fleet fights one round then survivors retreat to source; never conquers. Raids-first resolution, full battery salvo, bomber production-sabotage/battery-snipe synergy. Human-only in v1 (AI deferred). See RD-01–RD-09, `FUT-42-RAID-PLANUNG.md`. | ✅ Done |
 | FUT-41 | Fortress AI passivity — **investigated, no fix.** Tried a "sortie from strength" relief (lower the coordinated-attack ratio when fortified / holding a clear advantage / large surplus). Result: duel win rate barely moved (4.7%→7.0%), while FFA timeouts spiked 19%→41% and the other tactics regressed. Conclusion: Fortress's 1:1 weakness is largely **inherent to the turtle archetype** (slow start, non-decisive sorties, hard-countered by bombers); forcing aggression turns it into a bad Balanced and breaks its FFA role. Fortress is left as-is — a defensive specialist, strong in its FFA survival niche, weak 1:1 by design. | ✅ Investigated |
 | FUT-44 | **Allied Victory** — optional game rule (default off) letting an active alliance win jointly (last two allied survivors / combined production reaches the dominance threshold); a solo win is always checked first and ranks higher. SP+MP toggle, sim switch (`--allied-victory`), shared-win logging. The AI is told the real victory condition and whether a shared win is possible, and the heuristic betrays a spent alliance rather than deadlock. See V-05/V-06, GS-19, AL-69/AL-70. | ✅ Done |
+| FUT-45 | **Modular ruleset** — twelve optional modules (FoW, rebellion, marauders, contested, diplomacy, allied victory, stations, shields, raid mode, patrols, intercept, carriers) toggleable per game, with a normalised dependency graph, three presets (Full / AI-friendly / Classic), SP setup UI, MP lobby + settings sync, order-path gating and a module-conditional LLM prompt. Default FULL = unchanged behaviour. Faction renamed Raider → Marauders; "Raid" remains the fleet order. See RS-01 – RS-20 and `FUT-45-RULESET-PLANUNG.md`. | ✅ Done |
+| FUT-46 | **Simultaneous turn resolution** — one model for SP, hotseat, MP and the simulation: everyone decides against the start-of-round state, then all orders are applied and the turn is processed. Gather/apply split in one shared helper; MP resolution reordered; SP AI decisions prefetched at round start; hotseat via optimistic apply + order collection + snapshot/restore. Balance re-measured over 640 paired games (max shift 1.4 pp, no retuning). See TR-01 – TR-21 and `FUT-46-SIMULTAN-PLANUNG.md`. | ✅ Done |
 | FUT-47 | **LLM long-term memory (relationship ledger), Option A.** The prompt asked for grudges but its only source was a 12-message chat window, so a turn-15 betrayal was forgotten by turn 40. An engine-tracked `_relations[actor][victim]` ledger (attacks, systems_taken, betrayals[turns], gifts, last_turn) is updated at the existing resolution points — combat (every attacker scores an attack; the final owner of a conquest scores that too), alliance terminate (betrayal, both the hotseat and the MP server path), and an ally's fleet landing as your garrison (gift). Surfaced each turn as a RELATIONS section listing what OTHERS did TO you, worst actor first, capped; perspectiving to the viewer IS the FoW filter, so foreign pair-relations never leak. Persisted in the SP save envelope. Verified end-to-end (47 RELATIONS blocks in a seed-42 LLM game, betrayal from turn 19 still present at turn 45) and cross-checked against the `game_logger` events: attack counts and betrayal turns agree. Note: `systems_taken` may differ from the log on **combined** attacks — the log credits the stage's attacker, the ledger the final owner (FUT-31 top-contributor), which is the more meaningful attribution for a grudge. Specified in LM-60 – LM-66; see `FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md`. **Option B (LLM-subjective notes)** ships on top: Stage 1 may emit `notes` — one read per player on a GBNF-fixed trust axis (`hostile`/`wary`/`neutral`/`reliable`, no "betrayer" level because a broken pact is a FACT the ledger already records) plus a short `why` naming the CONDUCT that earned it. A note REPLACES the previous one for that player (kept current, not appended), capped at `LLM_NOTES_MAX` and shown back beside the ledger facts, on every DIPLOMACY OPTION line and to the prose model that authors a chat message. Two gates, enforced in the prompt AND at merge time: a read is possible only about a player one has actually DEALT with (direct address, negotiation or alliance — a broadcast merely overheard does not count), and only when something SOCIAL has happened since the last read (message, offer, alliance formed/terminated, gift — attacks deliberately excluded, since a running attack tally is engine-tracked and needs no re-judgement). Measured over 4 seeds: 67% of notes cite conduct, 6% restate the ledger. | ✅ Done (A+B) |
 
 ---
@@ -1485,6 +1572,17 @@
 | SLOW_MIN_DEADLINE_LEAD_SEC | 3600 s (1 h) | Minimum lead time before the next deadline; if the configured hour would be sooner, the deadline is pushed 24 h forward |
 | LOBBY_TIMEOUT_PUBLIC_SEC | 1800 s (30 min) | Default timeout for public real-time lobbies; overridable via `--lobby-timeout-public=<s>` |
 | LOBBY_TIMEOUT_PUBLIC_SLOW_SEC | 604800 s (7 days) | Default timeout for public slow-mode lobbies; overridable via `--lobby-timeout-public-slow=<s>` |
+
+### Ruleset modules (FUT-45) — ruleset.gd
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| Module defaults | all `true` | Every one of the twelve toggles defaults to on; a missing key in a save/config/snapshot also reads as `true` (RS-03/RS-06) |
+| `Ruleset.KEYS` | `fow, rebellion, marauders, contested, diplomacy, allied_victory, stations, shields, raid_mode, patrols, intercept, carriers` | Canonical key order for (de)serialisation and iteration (RS-05) |
+| Preset FULL | all on | Shipped default — identical to pre-FUT-45 behaviour |
+| Preset AI_FRIENDLY | off: `stations`, `shields`, `patrols`, `intercept`, `carriers` | Drops what the AI does not use well; keeps diplomacy and the engine-driven modules (RS-07) |
+| Preset CLASSIC | off: `contested`, `stations`, `shields`, `raid_mode`, `patrols`, `intercept`, `carriers` | Lean game: base + FoW + rebellion + marauders + diplomacy |
+| Dependencies | `diplomacy → allied_victory`, `stations → carriers` | Enforced by `normalize()`; `carriers` deliberately does NOT force `intercept` (RS-04) |
 
 ### LLM AI player (FUT-37) — ship_types.gd / llm_config.gd
 

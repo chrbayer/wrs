@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#44`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#45`** (bei Vergabe hier hochzählen).
 
 # Offene Tests (brauchen Deine Hand — headless nicht ausführbar)
 
@@ -106,11 +106,6 @@
 
 > Systematisch erhoben 2026-07-22 (nach dem LLM-Kapitel LM-01–LM-84). Sortiert nach Codeumfang × Lücke.
 
-- **#34** **FUT-45 (Ruleset) und FUT-46 (simultane Auflösung) fehlen in REQUIREMENTS.md komplett** — kein
-  Kapitel, keine FUT-Registry-Zeile, obwohl beide ausgeliefert sind. FUT-45: 12 Modul-Toggles,
-  Abhängigkeitsgraph in `Ruleset.normalize()`, 3 Presets, Setup-UI + MP-Lobby, Persistenz/Migration.
-  FUT-46: Gather/Apply-Trennung, umgeordnetes MP-`_resolve_turn`, KI entscheidet am Runden-Anfang.
-  Vorschlag: Präfix `RS-` bzw. `TR-`. **Höchste Priorität** — beides ändert sichtbar die Spielregeln.
 - **#35** **Heuristische KI ohne eigenes Kapitel** (`ai_controller.gd`, 3366 Zeilen — größte Datei nach
   main.gd). Nur Streuverweise aus fremden Kapiteln. Unspezifiziert: die 3-Phasen-Zustandsmaschine, die
   6 Taktiken je für sich, Force-Ratios, `ai_state`-Gedächtnis (Nemesis/Buildup/adaptive Ratios),
@@ -142,6 +137,15 @@
 - **#43** **`game_logger`-Eventkatalog unspezifiziert**: 14 `log_*`-Funktionen + JSONL-Feldschema nur
   erzählend in Update-Notes. Vorschlag: Präfix `LOG-`. Niedrige Priorität, aber die Sim-Auswertung
   hängt daran.
+
+- **#44** **Save/Load stellt die Modul-Toggles NICHT wieder her** (RS-18, gefunden beim Requirements-Schreiben
+  2026-07-22): Das Save-Envelope sichert unter `game_settings` nur `galaxy_size`/`defender_bonus`/`fow`/
+  `victory`. `_start_game_from_state` übernimmt zwar `state["ruleset"]`, aber das abschließende
+  `_finalize_ruleset()` baut `game_ruleset` neu aus den `game_*_enabled`-Bools — also aus dem, was der
+  Setup-Screen gerade zeigt. Ein unter CLASSIC gespeichertes Spiel läuft nach dem Laden mit FULL weiter.
+  Fix-Optionen: (a) die 11 Bools mit ins `game_settings`-Envelope und beim Laden zurückschreiben (dann
+  bleibt `_finalize_ruleset` korrekt), oder (b) beim Ladepfad `_finalize_ruleset()` überspringen und das
+  bereits übernommene `state["ruleset"]` stehen lassen. (a) ist konsistenter, weil die Bools der Lese-Pfad sind.
 
 # Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
 
@@ -344,6 +348,11 @@
 
 ## FUT-45: Modulares Ruleset
 
+- ~~Requirements-Kapitel fehlt komplett~~ 2026-07-22: **RS-01–RS-20** („Ruleset — Optional Modules") +
+  FUT-45-Registry-Zeile + Parameter-Unterkapitel (Modul-Defaults, `KEYS`, die drei Preset-Zusammensetzungen,
+  Abhängigkeiten). Gleichzeitig **TR-01–TR-21** für FUT-46 (siehe dort). Dabei gefunden: **RS-18 = Bug**,
+  Save/Load stellt die Modul-Toggles nicht wieder her → als #44 aufgenommen.
+
 - ~~P0 Fundament~~ (96bf1b9): `Ruleset`-Klasse (Presets/Deps/Migration) + `main.game_ruleset` via `_finalize_ruleset()` an allen Start/Load-Pfaden, verhaltensneutral.
 - ~~P1 Rename Marauders~~ (91d9040): Konstanten+Var+Ruleset-Feld+alle user/AI-Texte; Compat-Keys behalten; 14 Raid-Events/0 Fehler.
 - ~~P2 bedingter LLM-Prompt~~ (0532800): Prompt+Schema+Grammatik+Apply bedingt, −64% Prompt, verifiziert.
@@ -363,6 +372,11 @@
   Rate-Limit-Fehler, Timeout-Start im Log). ToDo-Eintrag stand bis dahin fälschlich als „komplett offen".
 
 ## FUT-46: Simultane Rundenauflösung + Hotseat
+
+- ~~Requirements-Kapitel fehlt komplett~~ 2026-07-22: **TR-01–TR-21** („Simultaneous Turn Resolution"):
+  Auflösungsmodell + mechanische Neutralität, Gather/Apply-Helfer, Sim-Zwei-Phasen, MP-Reihenfolge,
+  Daueraufträge nach den manuellen Zügen, SP-Prefetch, Hotseat H1–H4, Diplomatie als Echtzeit-Ausnahme,
+  die 640-Spiele-Re-Validierung (max 1,4 pp) und die drei offenen Tests (#3/#4/#8).
 
 - ~~Alle entscheiden auf den Runden-Anfang (SP/MP/Sim einheitlich)~~ (2e8692e, Fix 21cf3e7): gather↔apply-
   Split (`compute_ai_decisions` + `apply_decisions`), Sim zweiphasig, MP `_resolve_turn` umsortiert
