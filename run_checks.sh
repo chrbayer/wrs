@@ -4,9 +4,10 @@
 #   1. parse    every scripts/*.gd and tools/*.gd is parseable
 #   2. sim      a short headless simulation actually plays games to a winner
 #   3. save     save/load restores the module set a game was played with (RS-18)
-#   4. mp       the MP integration test (FUT-45 toggles, FUT-46 ordering, protocol handshake)
+#   4. al69    persona-gated alliance betrayal decided correctly (AL-69 pure-function unit test)
+#   5. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]        (default: all four; steps: parse sim save mp)
+# Usage: ./run_checks.sh [step ...]        (default: all five; steps: parse sim save al69 mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -18,7 +19,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save mp)
+    STEPS=(parse sim save al69 mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -70,13 +71,22 @@ run_save() {
     verdict "$rc" "save" "module toggles survive save/load"
 }
 
+run_al69() {
+    step_header "al69"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/al69_test.gd 2>&1 | grep -E "^\[al69\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "al69" "persona-gated betrayal (FORTRESS loyal, BALANCED/ECONOMY gated)"
+}
+
 run_mp() {
     step_header "mp"
     local out rc
     out=$(./run_mp_test.sh 2>&1)
     rc=$?
-    echo "$out" | grep -E "^\[mp\] RESULT" | sed 's/^/   /'
-    verdict "$rc" "mp" "server-side scenarios"
+    echo "$out" | grep -E "^\[(mp|multi)\] RESULT" | sed 's/^/   /'
+    verdict "$rc" "mp" "toggles, ordering, protocol, AI diplomacy, two human clients"
 }
 
 for step in "${STEPS[@]}"; do
@@ -84,8 +94,9 @@ for step in "${STEPS[@]}"; do
         parse) run_parse ;;
         sim)   run_sim ;;
         save)  run_save ;;
+        al69)  run_al69 ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|mp)" >&2; FAILED=1 ;;
     esac
 done
 

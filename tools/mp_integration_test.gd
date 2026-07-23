@@ -21,6 +21,15 @@ var _my_id := -1
 var _home_id := -1
 var _sent_orders := false
 var _t0: int = Time.get_ticks_msec()
+var _game_code := ""
+var _turns_played := 0
+var _alliance_turn := -1
+var _approved := false
+var _eliminated := false
+var _game_over := false
+const DIPLO_SEED := 424242    # pinned so the offer outcome is reproducible
+const DIPLO_TURNS := 12       # hard cap; the offer is answered within a couple of rounds
+const FORTRESS_SLOT := 3      # the AI the human offers to
 var _log: Array[String] = []
 const MANUAL_FIGHTERS := 12
 
@@ -46,24 +55,42 @@ func _process(_d: float) -> bool:
 		_send({
 			"type": "create_game", "protocol": ShipTypes.PROTOCOL_VERSION,
 			"player_name": "IntegrationTest",
-			"settings": {
-				"max_players": 2,
-				"slots": [{"type": "human"}, {"type": "ai", "tactic": Player.AiTactic.BALANCED}],
-				"galaxy_size": "small", "victory": "dom60", "public": false,
-				"stations": modules_on, "patrols": modules_on,
-				# keep the rest at their defaults so only the tested modules differ
-			},
+			"settings": _settings(modules_on),
 		})
 		print("[mp] create_game sent (stations/patrols = %s)" % modules_on)
 	while _ws.get_available_packet_count() > 0:
 		var msg = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
 		if typeof(msg) == TYPE_DICTIONARY:
 			_handle(msg)
-	if Time.get_ticks_msec() - _t0 > 90000:
+	# The diplomacy scenario plays DIPLO_TURNS four-player rounds, so it needs a longer leash.
+	var deadline_ms: int = 240000 if _scenario == "diplomacy" else 90000
+	if Time.get_ticks_msec() - _t0 > deadline_ms:
 		print("[mp] TIMEOUT in phase ", _phase)
 		_report(false, "timed out")
 		return true
 	return _phase == "done"
+
+## Per-scenario lobby settings. diplomacy needs several AI players and the diplomacy module; the rest
+## run the minimal 1-human + 1-AI game.
+func _settings(modules_on: bool) -> Dictionary:
+	if _scenario == "diplomacy":
+		return {
+			"max_players": 4,
+			"slots": [{"type": "human"},
+				{"type": "ai", "tactic": Player.AiTactic.BALANCED},
+				{"type": "ai", "tactic": Player.AiTactic.ECONOMY},
+				{"type": "ai", "tactic": Player.AiTactic.FORTRESS}],
+			"galaxy_size": "small", "victory": "dom60", "public": false,
+			"diplomacy": true, "seed": DIPLO_SEED,
+		}
+	return {
+		"max_players": 2,
+		"slots": [{"type": "human"}, {"type": "ai", "tactic": Player.AiTactic.BALANCED}],
+		"galaxy_size": "small", "victory": "dom60", "public": false,
+		"stations": modules_on, "patrols": modules_on,
+		# keep the rest at their defaults so only the tested modules differ
+	}
+
 
 func _send(d: Dictionary) -> void:
 	_ws.send_text(JSON.stringify(d))
@@ -72,6 +99,7 @@ func _handle(msg: Dictionary) -> void:
 	match str(msg.get("type", "")):
 		"game_joined":
 			_my_id = int(msg.get("player_id", -1))
+			_game_code = str(msg.get("game_code", ""))
 			_send({"type": "start_game"})
 		"error":
 			var text := str(msg.get("message", ""))
@@ -95,7 +123,13 @@ func _handle(msg: Dictionary) -> void:
 			_on_started()
 		"turn_resolved":
 			_state = msg.get("state", {})
+			if bool(msg.get("eliminated", false)):
+				_eliminated = true
 			_on_resolved()
+		"game_over":
+			_game_over = true
+			if _scenario == "diplomacy":
+				_evaluate_diplomacy()
 
 func _on_started() -> void:
 	_phase = "playing"
@@ -107,6 +141,15 @@ func _on_started() -> void:
 		_report(false, "no owned system in the initial state")
 		return
 	print("[mp] game started, my home system = S%d" % _home_id)
+	if _scenario == "diplomacy":
+		# Offer the FORTRESS AI a bare alliance (no ship terms → no logistics to settle). Its reply is
+		# produced by _evaluate_incoming_offer on the SERVER — the very heuristic path the sim harness
+		# never runs. A fresh, payment-free offer from a non-hostile neighbour is accepted.
+		_send({"type": "alliance_negotiate", "target_id": FORTRESS_SLOT, "terms": {"notice_rounds": 1}})
+		print("[mp] human offered FORTRESS (p%d) a bare alliance" % FORTRESS_SLOT)
+		_sent_orders = true
+		_send({"type": "end_turn"})
+		return
 	if _scenario == "standing":
 		_orders_standing()
 	else:
@@ -148,6 +191,29 @@ func _orders_standing() -> void:
 func _on_resolved() -> void:
 	if not _sent_orders:
 		return
+	if _scenario == "diplomacy":
+		_turns_played += 1
+		# Approve our OWN offer once it appears in our state — an alliance needs BOTH parties in
+		# approved_by, and the proposer is not auto-approved. With empty terms there is no logistics to
+		# settle first. FORTRESS approves on its side via _evaluate_incoming_offer (the tested path); the
+		# alliance forms once both are in.
+		if not _approved:
+			for neg in _state.get("negotiations", []):
+				if int(neg.get("partner_id", -1)) == FORTRESS_SLOT:
+					_send({"type": "alliance_approve", "negotiation_id": str(neg.get("negotiation_id", ""))})
+					_approved = true
+					print("[mp] human approved its own offer to FORTRESS")
+					break
+		# The claim is settled the instant the alliance is active: FORTRESS ran _evaluate_incoming_offer
+		# on the server and accepted. Stop there rather than play a degenerating game further.
+		if _human_fortress_alliance_active():
+			_alliance_turn = _turns_played
+			_evaluate_diplomacy()
+		elif _turns_played < DIPLO_TURNS:
+			_send({"type": "end_turn"})
+		else:
+			_evaluate_diplomacy()
+		return
 	if _scenario == "standing":
 		var manual_ok := false
 		var standing_ok := false
@@ -184,6 +250,32 @@ func _on_resolved() -> void:
 			"station suppressed: %s, patrol suppressed: %s, ruleset reports off: %s"
 			% [my_stations == 0, my_patrols == 0,
 			   rs.get("stations", true) == false and rs.get("patrols", true) == false])
+
+## Is the human↔FORTRESS alliance active in OUR personalised state? (AL-28: we are a party, so we see it.)
+func _human_fortress_alliance_active() -> bool:
+	for al in _state.get("alliances", []):
+		if int(al.get("partner_id", -1)) == FORTRESS_SLOT and str(al.get("status", "")) == "active":
+			return true
+	return false
+
+
+var _evaluated := false
+## AI-80 — the sole claim: the FORTRESS AI ACCEPTED the human offer on the server (the alliance went
+## active, i.e. its approval ran through the heuristic _evaluate_incoming_offer). Loyalty is al69_test.gd.
+func _evaluate_diplomacy() -> void:
+	if _evaluated:
+		return
+	_evaluated = true
+	var accepted: bool = _alliance_turn >= 0
+	if accepted:
+		_log.append("FORTRESS accepted the human offer — alliance active at turn %d" % _alliance_turn)
+	else:
+		_log.append("FORTRESS did not accept within %d turns (game over=%s, human eliminated=%s)"
+			% [_turns_played, _game_over, _eliminated])
+	_report(accepted,
+		"heuristic FORTRESS accepted a human alliance offer on the server path: %s (%d turns)"
+		% [accepted, _turns_played])
+
 
 func _report(ok: bool, detail: String) -> void:
 	for l in _log:

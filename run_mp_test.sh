@@ -6,8 +6,10 @@
 #   modules_off  FUT-45: with them DISABLED the same orders are dropped AND the state reports them off
 #   standing     FUT-46: standing orders run AFTER the manual orders (TR-06)
 #   protocol     NET-13/14: a mismatched protocol version is rejected, the matching one accepted
+#   diplomacy    AL-69/AI-80: heuristic AI diplomacy runs on the MP server; FORTRESS keeps its pacts
+#   multiclient  two human clients + an AI: 1:1 chat routing, alliance visible to both, several rounds
 #
-# Usage: ./run_mp_test.sh [scenario ...]      (default: all four)
+# Usage: ./run_mp_test.sh [scenario ...]      (default: all six)
 # Exits non-zero if any scenario fails.
 
 set -uo pipefail
@@ -17,7 +19,7 @@ GODOT="${GODOT:-godot}"
 PORT=7778
 SCENARIOS=("$@")
 if [ ${#SCENARIOS[@]} -eq 0 ]; then
-    SCENARIOS=(modules_on modules_off standing protocol)
+    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient)
 fi
 
 LOG_DIR="$(mktemp -d)"
@@ -45,8 +47,13 @@ FAILED=0
 for scenario in "${SCENARIOS[@]}"; do
     echo
     echo "── $scenario ─────────────────────────────────────────────"
-    OUT=$("$GODOT" --headless --script res://tools/mp_integration_test.gd -- --scenario="$scenario" 2>&1 \
-          | grep -E "^\[mp\]")
+    if [ "$scenario" = "multiclient" ]; then
+        # Two human clients in one process — its own script (ToDo #5).
+        OUT=$("$GODOT" --headless --script res://tools/mp_multiclient_test.gd 2>&1 | grep -E "^\[multi\]")
+    else
+        OUT=$("$GODOT" --headless --script res://tools/mp_integration_test.gd -- --scenario="$scenario" 2>&1 \
+              | grep -E "^\[mp\]")
+    fi
     echo "$OUT"
     echo "$OUT" | grep -q "RESULT PASS" || FAILED=1
 done
@@ -62,7 +69,7 @@ fi
 SAVE_DIR="$HOME/.local/share/godot/app_userdata/Weltraumschlacht/mp_saves"
 if [ -d "$SAVE_DIR" ]; then
     # shellcheck disable=SC2046
-    rm -f $(grep -l "IntegrationTest" "$SAVE_DIR"/*.json 2>/dev/null) 2>/dev/null || true
+    rm -f $(grep -l "IntegrationTest\|ClientA" "$SAVE_DIR"/*.json 2>/dev/null) 2>/dev/null || true
 fi
 
 exit "$FAILED"

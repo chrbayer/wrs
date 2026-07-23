@@ -6,24 +6,29 @@
 
 > Stand 2026-07-22: alles, was über die Leitung oder headless erreichbar ist, deckt inzwischen
 > `./run_checks.sh` ab. Was hier steht, ist entweder **UI-gebunden** (#1, #4, #8) oder **skriptbar,
-> aber noch nicht gebaut** (#5, #7) — die Unterscheidung steht am jeweiligen Punkt.
+> aber noch nicht gebaut** (nur noch der LLM-Langlauf aus #5) — die Unterscheidung steht am jeweiligen Punkt.
 
 - **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
 - **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
-- **#5** MP + LLM Ende-zu-Ende: **erstmals live gelaufen 2026-07-22** (headless Server + echte Inferenz:
-  Lobby-LLM-Slot mit Persona `warden` → Spielstart → `end_turn` → Runde aufgelöst; Stage 1 4,7 s /
-  Stage 2 4,7 s, `fallback: false`, 1 Angriff + 1 Produktionsorder übernommen). Offen bleibt der
-  **Mehr-Runden-/Mehr-Spieler-Lauf**: Verhalten über viele Runden, zwei menschliche Clients, Chat und
-  Diplomatie im MP-Kontext. Ebenfalls **skriptbar** über die MP-Harness (zweiter Client = zweite
-  Skript-Instanz), nur noch nicht gebaut — gehört damit nicht mehr unter „braucht Deine Hand".
+- **#5** MP + LLM Ende-zu-Ende: **erstmals live gelaufen 2026-07-22** (headless Server + echte Inferenz).
+  **Mehr-Runden/Zwei-Client-Fall automatisiert 2026-07-23** (`tools/mp_multiclient_test.gd`, im
+  `multiclient`-Szenario von `run_mp_test.sh`): zwei menschliche Clients + eine KI, mehrere Runden;
+  verifiziert 1:1-Chat-Routing (CH-21), Verhandlung für beide sichtbar + Bündnisbildung (AL-27/28),
+  Rundenauflösung mit >1 menschlichem Submitter (FUT-46). Der KI-Slot ist standardmäßig Heuristik;
+  `WRS_MP_TEST_LLM=1` macht ihn zum LLM-Slot (braucht Server-Endpunkt, sonst Heuristik-Fallback).
+  **Restlicher offener Punkt:** ein Langlauf mit LLM-Slot über viele Runden mit Chat/Diplomatie unter
+  echter Inferenz — inhaltliche Beobachtung, kein Pass/Fail (Persona-Verhalten im MP-Kontext).
 - **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
-- **#7** AL-69 prüfen: kündigt FORTRESS nie opportunistisch, BALANCED/ECONOMY gestaffelt, löst 1v1-Endspiel auf?
-  ⚠ **Prämisse korrigiert 2026-07-22:** „nur per Playtest prüfbar" stimmt so nicht. Richtig ist: der
-  **Sim-Harness** wendet Heuristik-Diplomatie nicht an — der **MP-Server** aber schon
-  (`_apply_gathered_ai_orders` → `_apply_mp_diplomacy`, ausdrücklich „shared by the heuristic and LLM
-  paths"). Damit ist AL-69 über die MP-Harness (`tools/mp_integration_test.gd`) **automatisierbar**:
-  Spiel mit 2-3 Heuristik-KIs über N Runden laufen lassen und die entstehenden/gekündigten Bündnisse
-  im Zustand auswerten. Als Szenario noch nicht gebaut.
+- ~~**#7** AL-69 prüfen~~ **automatisiert 2026-07-23.** In zwei Teile zerlegt: (a) *dass* der
+  Heuristik-Diplomatiepfad im MP läuft — `diplomacy`-Szenario in `run_mp_test.sh`: eine Heuristik-FORTRESS
+  nimmt ein Menschen-Bündnisangebot auf dem Server an (`_evaluate_incoming_offer`); auf Diskriminierung
+  geprüft (mit gestubbtem `_apply_mp_diplomacy` schlägt es fehl). (b) *dass die Persona-Entscheidung
+  stimmt* — `tools/al69_test.gd`, reiner Unit-Test von `_evaluate_terminate_alliance`: FORTRESS bleibt
+  genau dort loyal, wo BALANCED verrät; ECONOMY braucht 1,6× statt 1,3×; das ≤3-Lebende-Gate hält;
+  Deadlock-Ausnahme (≤2) greift für alle. Mutations-verifiziert. **Lektion:** ein skriptbares Spiel
+  degeneriert (passiver Mensch → Terminal-1v1, wo jede Persona legitim bricht) — die opportunistisch-vs-
+  loyal-Unterscheidung ist NICHT im Live-Spiel prüfbar, nur an der reinen Funktion. Das 1v1-Endspiel selbst
+  (löst sich auf) fällt unter den Deadlock-Zweig und ist im Unit-Test abgedeckt.
 - **#8** Hotseat-Playtest FUT-46 H5: Restore-Fidelity über den Menschenwechsel, Übergangsschirme, Gift-Fleet
   (FUT-46-SIMULTAN-PLANUNG.md §9).
 
@@ -157,6 +162,17 @@
 # Erledigt
 
 ## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~Die zwei skriptbaren Tests automatisiert (2026-07-23)~~: **#7** (AL-69) und der Zwei-Client-Teil von
+  **#5**. Neu: `tools/al69_test.gd` (Unit-Test der Verrats-Persona-Logik, 9 Fälle, mutations-verifiziert),
+  `tools/mp_multiclient_test.gd` (2 Menschen + KI über die Leitung) und die Szenarien `diplomacy` +
+  `multiclient` in `run_mp_test.sh`; AL-69 als `al69`-Schritt in `run_checks.sh`. Ganze Suite grün in 22 s.
+  **Zwei Testdesign-Befunde unterwegs:** (1) die Heuristik-Bündnisbildung ist seed-abhängig — ein erster
+  „warte auf ein Bündnis"-Ansatz war nicht-deterministisch (ein Seed bildete in 35 Runden keins); Fix =
+  fester Seed + Mensch-bietet-KI-an statt auf Zufall warten. (2) `alliance_negotiate` will `target_id`
+  (nicht `partner_id`) und `notice_rounds` INNERHALB von `terms` — mit dem falschen Feld wurde das Angebot
+  stumm verworfen; der Diplomatie-Test „bestand" zunächst nur, weil die KI von sich aus anbot. Der
+  Multiclient-Test hat das falsche Feld korrekt als FAIL gefangen.
 
 - ~~ToDo-Prüfung 2026-07-22~~: Datei gegen den Code durchgesehen. Zwei Defekte gefunden und behoben —
   (1) **#14 verwies auf `scratchpad/aggregate_notes.py`**, das nicht im Projekt lag, sondern nur in einem
