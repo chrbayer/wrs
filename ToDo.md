@@ -1,34 +1,16 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#45`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#46`** (bei Vergabe hier hochzählen).
 
 # Offene Tests
 
-> Stand 2026-07-22: alles, was über die Leitung oder headless erreichbar ist, deckt inzwischen
-> `./run_checks.sh` ab. Was hier steht, ist entweder **UI-gebunden** (#1, #4, #8) oder **skriptbar,
-> aber noch nicht gebaut** (nur noch der LLM-Langlauf aus #5) — die Unterscheidung steht am jeweiligen Punkt.
+> Stand 2026-07-23: alles, was über die Leitung oder headless erreichbar ist, deckt inzwischen
+> `./run_checks.sh` ab (inkl. MP-Diplomatie + Zwei-Client). Was hier bleibt, ist **UI-gebunden** (#1, #4,
+> #6, #8). Der LLM-Langlauf aus #5 ist erledigt (`tools/mp_llm_observe.gd`).
 
 - **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
 - **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
-- **#5** MP + LLM Ende-zu-Ende: **erstmals live gelaufen 2026-07-22** (headless Server + echte Inferenz).
-  **Mehr-Runden/Zwei-Client-Fall automatisiert 2026-07-23** (`tools/mp_multiclient_test.gd`, im
-  `multiclient`-Szenario von `run_mp_test.sh`): zwei menschliche Clients + eine KI, mehrere Runden;
-  verifiziert 1:1-Chat-Routing (CH-21), Verhandlung für beide sichtbar + Bündnisbildung (AL-27/28),
-  Rundenauflösung mit >1 menschlichem Submitter (FUT-46). Der KI-Slot ist standardmäßig Heuristik;
-  `WRS_MP_TEST_LLM=1` macht ihn zum LLM-Slot (braucht Server-Endpunkt, sonst Heuristik-Fallback).
-  **Restlicher offener Punkt:** ein Langlauf mit LLM-Slot über viele Runden mit Chat/Diplomatie unter
-  echter Inferenz — inhaltliche Beobachtung, kein Pass/Fail (Persona-Verhalten im MP-Kontext).
 - **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
-- ~~**#7** AL-69 prüfen~~ **automatisiert 2026-07-23.** In zwei Teile zerlegt: (a) *dass* der
-  Heuristik-Diplomatiepfad im MP läuft — `diplomacy`-Szenario in `run_mp_test.sh`: eine Heuristik-FORTRESS
-  nimmt ein Menschen-Bündnisangebot auf dem Server an (`_evaluate_incoming_offer`); auf Diskriminierung
-  geprüft (mit gestubbtem `_apply_mp_diplomacy` schlägt es fehl). (b) *dass die Persona-Entscheidung
-  stimmt* — `tools/al69_test.gd`, reiner Unit-Test von `_evaluate_terminate_alliance`: FORTRESS bleibt
-  genau dort loyal, wo BALANCED verrät; ECONOMY braucht 1,6× statt 1,3×; das ≤3-Lebende-Gate hält;
-  Deadlock-Ausnahme (≤2) greift für alle. Mutations-verifiziert. **Lektion:** ein skriptbares Spiel
-  degeneriert (passiver Mensch → Terminal-1v1, wo jede Persona legitim bricht) — die opportunistisch-vs-
-  loyal-Unterscheidung ist NICHT im Live-Spiel prüfbar, nur an der reinen Funktion. Das 1v1-Endspiel selbst
-  (löst sich auf) fällt unter den Deadlock-Zweig und ist im Unit-Test abgedeckt.
 - **#8** Hotseat-Playtest FUT-46 H5: Restore-Fidelity über den Menschenwechsel, Übergangsschirme, Gift-Fleet
   (FUT-46-SIMULTAN-PLANUNG.md §9).
 
@@ -84,6 +66,13 @@
   `expand`-Skew (kosmetisch, posture inert). Echte Steuerung bräuchte posture-gewichtete Stage-2-Optionen.
 
 # LLM-KI — Verhalten verbessern
+
+- **#45** **KI-Bündnisse konvergieren im MP nicht** (beobachtet 2026-07-23, MP-Langlauf 1 Mensch + 3 LLM,
+  18 Runden): 20 Diplomatie-Aktionen, aber **0 geformte Bündnisse**. Vorschläge kamen (Warlord 12, Merchant
+  7), landeten aber nie in einem beidseitig genehmigten Pakt. Mögliche Ursachen (noch nicht getrennt):
+  Angebote an den passiven Menschen (der nie zustimmt), Gegenangebots-Churn, Eröffnungs-Gate, oder Personas
+  einigen sich nicht auf Terms. Niedrige Prio, aber auffällig — ein reines KI-Feld sollte gelegentlich einen
+  Pakt bilden. Serverseitig auswertbar (Save `alliances`/`alliance_negotiations` + `llm_eval.jsonl`).
 
 - **#19** **Schiffshandel wird nicht genutzt:** 0 Deals mit offer/demand-Konditionen trotz Aufforderung. Nudge landet
   nicht → konkreter, evtl. eine engine-vorgeschlagene Beispiel-Kondition direkt in den DIPLOMACY OPTIONS
@@ -162,6 +151,23 @@
 # Erledigt
 
 ## Requirements-Nachdokumentation (2026-07-22)
+
+- ~~**#5** MP + LLM Ende-zu-Ende, Langlauf (2026-07-23)~~ — durchgeführt: 1 Mensch + 3 LLM-Personas
+  (Warlord/Merchant/Opportunist), 18 Runden unter echter Inferenz (`tools/mp_llm_observe.gd`). **Befund:
+  MP+LLM ist gesund** — serverseitig **0 Fallbacks über 60 LLM-Züge** (jede Runde echte Inferenz), 20
+  Diplomatie-Aktionen, echte charaktervolle Chat-Prosa (Warlord: „I'll spare your systems S9 and S23 for
+  now, p2, if you grant me the neutrals…"). **⚠ Testdesign-Lektion (wieder):** ein menschlicher
+  Nicht-Teilnehmer-Client sieht KI↔KI-Privatchat und -Bündnisse NICHT (CH-21/AL-28) — die erste
+  Harness-Version meldete fälschlich „0 Chat/0 Allianzen, Wiring prüfen". Behoben: das Tool liest jetzt
+  serverseitig (Save + `llm_eval.jsonl`). Offener Nebenbefund als **#45** (Bündnisse konvergieren nicht).
+
+- ~~**#7** AL-69 automatisiert (2026-07-23)~~ — nach Erledigt verschoben. Zwei Teile: (a) *Pfad läuft* —
+  `diplomacy`-Szenario in `run_mp_test.sh` (Heuristik-FORTRESS nimmt ein Menschen-Angebot auf dem Server
+  an, `_evaluate_incoming_offer`; mutations-verifiziert). (b) *Entscheidung stimmt* — `tools/al69_test.gd`,
+  reiner Unit-Test von `_evaluate_terminate_alliance` (FORTRESS loyal genau dort, wo BALANCED verrät;
+  ECONOMY erst 1,6×; ≤3-Gate; Deadlock ≤2 für alle; mutations-verifiziert). **Lektion:** die
+  opportunistisch-vs-loyal-Unterscheidung ist NICHT im Live-Spiel isolierbar (passiver Mensch → Terminal-1v1,
+  wo jede Persona legitim bricht) — sie gehört an die reine Funktion.
 
 - ~~Die zwei skriptbaren Tests automatisiert (2026-07-23)~~: **#7** (AL-69) und der Zwei-Client-Teil von
   **#5**. Neu: `tools/al69_test.gd` (Unit-Test der Verrats-Persona-Logik, 9 Fälle, mutations-verifiziert),

@@ -6,7 +6,7 @@
 #   modules_off  FUT-45: with them DISABLED the same orders are dropped AND the state reports them off
 #   standing     FUT-46: standing orders run AFTER the manual orders (TR-06)
 #   protocol     NET-13/14: a mismatched protocol version is rejected, the matching one accepted
-#   diplomacy    AL-69/AI-80: heuristic AI diplomacy runs on the MP server; FORTRESS keeps its pacts
+#   diplomacy    AI-80: heuristic AI diplomacy runs on the MP server (FORTRESS accepts a human offer)
 #   multiclient  two human clients + an AI: 1:1 chat routing, alliance visible to both, several rounds
 #
 # Usage: ./run_mp_test.sh [scenario ...]      (default: all six)

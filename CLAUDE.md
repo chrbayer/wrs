@@ -40,6 +40,7 @@ tools/save_load_test.gd    — Save/Load-Regression: Modul-Toggles überleben de
 tools/analyze_notes.py     — FUT-47-B-Notizqualität über mehrere Seeds (Konduktanteil, Trust-Verteilung)
 tools/al69_test.gd         — Unit-Test: persona-gesteuerter Bündnisverrat (AL-69), reine Funktion
 tools/mp_multiclient_test.gd — zwei menschliche Clients + KI über die Leitung (Chat, Allianz, FUT-46)
+tools/mp_llm_observe.gd    — MP-Langlauf-Beobachtung: 1 Mensch + 3 LLM-Personas, Chat/Diplomatie live (kein Pass/Fail)
 export_presets.cfg         — Godot-Exportpresets: Linux Server, Linux Client, Android (FUT-23)
 ```
 
