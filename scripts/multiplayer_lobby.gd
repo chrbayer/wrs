@@ -554,6 +554,11 @@ func _on_use_public_server_pressed() -> void:
 	server_ip_input.text = "%s%s:%d" % [scheme, ServerConfig.PUBLIC_SERVER_HOST,
 			ServerConfig.PUBLIC_SERVER_PORT]
 	_opt_btn(secure_checkbox, ServerConfig.PUBLIC_SERVER_TLS)
+	_refresh_server_dependent_lists()
+	# Setting .text via property assignment does NOT emit text_changed in Godot (only real user
+	# keystrokes do), so _on_server_ip_changed never runs here — persist explicitly, same fix as
+	# _on_secure_toggled.
+	_save_mp_settings()
 
 
 func _on_back_pressed() -> void:
@@ -797,8 +802,7 @@ func _on_secure_toggled(pressed: bool) -> void:
 	server_ip_input.text_changed.disconnect(_on_server_ip_changed)
 	server_ip_input.text = ("wss://" if pressed else "ws://") + raw
 	server_ip_input.text_changed.connect(_on_server_ip_changed)
-	if _state == LobbyState.CONNECT:
-		_populate_saved_games_list()
+	_refresh_server_dependent_lists()
 	_save_mp_settings()  # remember the address (with its new scheme) across screen switches
 
 
@@ -809,8 +813,7 @@ func _on_server_ip_changed(text: String) -> void:
 		_opt_btn(secure_checkbox, true)
 	elif t.begins_with("ws://"):
 		_opt_btn(secure_checkbox, false)
-	if _state == LobbyState.CONNECT:
-		_populate_saved_games_list()
+	_refresh_server_dependent_lists()
 	_save_mp_settings()  # remember the address across screen switches (#lost-server-address)
 
 
@@ -947,6 +950,17 @@ func _on_game_loaded(game_code: String) -> void:
 	_client.server_error.connect(_on_rejoin_server_error)
 	_try_next_rejoin_token()
 	# Server will respond with game_started (first reconnect to resumed session)
+
+
+## Both server-dependent lists need refreshing on any address/scheme change (typing, the Secure
+## toggle, or "Use Public Server") — the saved-games list is filtered by the current server, and an
+## already-open Browse panel would otherwise keep showing results from the address it was opened
+## against instead of the new one.
+func _refresh_server_dependent_lists() -> void:
+	if _state == LobbyState.CONNECT:
+		_populate_saved_games_list()
+	if browse_content.visible:
+		_request_game_list()
 
 
 # ── Saved games list ───────────────────────────────────────────────────────────

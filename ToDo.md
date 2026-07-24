@@ -5,8 +5,6 @@
 # Findings aktuelle Testrunde
 
 - **#55** Fleetdisplay im Bündnisfall nicht nachvollziehbar, wie soll es denn sein?
-- Desktop App: Fenster schließen soll auch App schließen.
-- beenden und rotes Kreuz: Dialoge sauber trennen, hilft auch bei web Anwendung.
 
 # Offene Tests
 
@@ -155,6 +153,29 @@
 ---
 
 # Erledigt
+
+## Follow-up nach dem Findings-Batch (2026-07-24)
+
+- ~~Desktop App: Fenster schließen soll auch App schließen~~ — behoben: `_show_exit_dialog()` bekommt
+  einen `for_quit`-Kontext. Fensterschließen (`_on_quit_requested`) zeigt nur noch die
+  beenden-gebundenen Zeilen (*Speichern & Beenden*/*Beenden*) — landet nie mehr stillschweigend nur
+  im Hauptmenü mit weiterhin laufender App.
+- ~~beenden und rotes Kreuz: Dialoge sauber trennen, hilft auch bei web Anwendung~~ — behoben: HUD-„X"
+  / Transition-„X" / ESC zeigen jetzt nur noch die menü-gebundenen Zeilen (*Speichern & Hauptmenü*/
+  *Hauptmenü*) — auf JEDER Plattform, nicht mehr nur im Web (Desktop bot vorher zusätzlich die
+  Beenden-Zeilen an). Trennung ist jetzt kontextbasiert statt plattformbasiert (`UI-39`/`UI-39a`
+  aktualisiert). Dabei auch: der „Beenden"-Knopf sagte im MP „(ohne Speichern)", obwohl MP serverseitig
+  automatisch speichert — bekommt jetzt einen eigenen MP-Text (`exit_leave_quit`) ohne die
+  irreführende Klammer.
+- ~~Gestrichelter Kasten auch bei allen, auch Desktop App~~ — behoben: `_draw_universe_border()` lief
+  vorher nur unter Touch-Modus/Web, jetzt auf jeder Plattform (`AN-31` aktualisiert).
+- ~~Server im MP verloren, wenn ich vor und zurück wechsel~~ — behoben: Serveradresse wird jetzt in
+  `user://settings.cfg [mp]` persistiert (neues `GS-20`) und bei jeder Änderung sofort gespeichert
+  (Tippen, Secure-Toggle, „Use Public Server"). Zwei Nachfolgefehler beim Verifizieren gefunden und
+  behoben: (1) `LineEdit.text`-Zuweisung per Skript feuert in Godot KEIN `text_changed` — „Use Public
+  Server" landete dadurch nie im Speicherpfad, per Empirie bestätigt und explizit nachgezogen.
+  (2) Dieselbe Adressänderung aktualisierte auch die „Verfügbare Spiele"-Liste (Browse) nicht, nur die
+  Saved-Games-Liste — neuer gemeinsamer `_refresh_server_dependent_lists()`-Helfer für beide.
 
 ## Findings aktuelle Testrunde behoben (2026-07-24)
 

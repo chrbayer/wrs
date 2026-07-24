@@ -11628,7 +11628,8 @@ func _quit_app() -> void:
 
 ## Intercept window close (desktop only — the browser never sends WM_CLOSE_REQUEST).
 ## Outside a running game there is nothing to lose, so this quits straight away; inside one it
-## opens the shared exit dialog (UI-39) rather than a quit-only variant.
+## opens the shared exit dialog (UI-39) in its quit-only variant — closing the window must always
+## end up quitting the app, with or without saving first, never just back at the main menu.
 func _on_quit_requested() -> void:
 	if server_mode:
 		_quit_app()
@@ -11637,7 +11638,7 @@ func _on_quit_requested() -> void:
 		_stop_network_backend()
 		_quit_app()
 		return
-	_show_exit_dialog()
+	_show_exit_dialog(true)
 
 
 ## HUD "X" / transition "X" / ESC on the bare map — leave the running game (UI-39).
@@ -11648,20 +11649,28 @@ func _on_abort_game_pressed() -> void:
 	_show_exit_dialog()
 
 
-## UI-39: the single exit dialog. Every way out of a running game lands here; the entry point no
-## longer decides the destination. Rows are filtered by context: saving needs a local (SP/hotseat)
-## game — the server owns MP state — and quitting is meaningless on web, where the app cannot close
-## its own tab, so there the main menu is the terminal destination.
-func _show_exit_dialog() -> void:
+## UI-39: the single exit dialog, shown in one of two contexts that never mix:
+## for_quit=false — HUD "X" / transition "X" / ESC: LEAVING the running game. Only menu-bound rows
+##   (Save & main menu / Main menu) are offered, on every platform — identical to web, where the app
+##   can't close its own tab anyway, so the main menu was always the only sensible destination there.
+## for_quit=true — OS window close (_on_quit_requested; the browser never sends this, so this branch
+##   is desktop-only by construction): QUITTING the whole app. Only quit-bound rows (Save & quit /
+##   Quit) are offered — closing the window must never silently leave you back at the main menu with
+##   the app still running.
+## Saving itself still needs a local (SP/hotseat) game — the server owns MP state.
+func _show_exit_dialog(for_quit: bool = false) -> void:
 	if _exit_panel == null or _exit_panel.visible:
 		return
 	var can_save: bool = _network_backend == null and game_started and not game_ended
-	var can_quit: bool = not OS.has_feature("web")
-	_exit_save_menu_btn.visible = can_save
-	_exit_save_quit_btn.visible = can_save and can_quit
-	_exit_quit_btn.visible = can_quit
+	_exit_save_menu_btn.visible = can_save and not for_quit
+	_exit_menu_btn.visible = not for_quit
+	_exit_save_quit_btn.visible = can_save and for_quit
+	_exit_quit_btn.visible = for_quit
 	# In MP leaving also disconnects, so the label says so instead of implying a local abort.
 	_exit_menu_btn.text = _t("exit_leave_menu") if _network_backend != null else _t("exit_menu")
+	# In MP there is no local save to decline — the server persists automatically — so "(no save)"
+	# on the sole quit option would be misleading; only SP/hotseat contrasts it against "Save & quit".
+	_exit_quit_btn.text = _t("exit_leave_quit") if _network_backend != null else _t("exit_quit")
 	_exit_panel.visible = true
 
 
