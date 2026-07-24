@@ -152,6 +152,25 @@
 
 # Erledigt
 
+## Nachtrag: Host nach AI-Übernahme dauerhaft ausgesperrt (2026-07-24)
+
+- ~~"No open slots" trotz freiem Slot — Server-Log zeigt AI-Übernahme für Spieler 0~~ — Live-Log auf
+  dem Produktivserver hat den Bug endlich eindeutig belegt: Heartbeat hat korrekt erkannt, dass Peer 3
+  (Spieler 0 = "Spieler 1" in der UI) tot ist ("no pong for 45s — dropping"), danach lief das
+  Reconnect-Fenster ab: `GameSession DPEF: reconnect timeout for player 0 — AI permanent takeover`.
+  Ab da kam niemand mehr rein: `reconnect_player()` weist einen `ai_permanent`-Slot für JEDEN Spieler
+  pauschal ab (Token ist tot), und `join_player()`s Slot-Suche für laufende Spiele startet bewusst bei
+  Slot 1 (damit kein Fremder dem Host die Identität klaut, solange der noch regulär reconnecten
+  könnte) — das machte aber auch den Ai_permanent-Reclaim-Zweig für Slot 0 unerreichbar, den Slot 1+
+  längst hatten. Der Host war bis zum manuellen Server-Neustart ausgesperrt (der Neustart „behebt" es
+  nur, weil `ai_permanent` nicht Teil des Resume-Rebuilds ist und damit stillschweigend verschwindet).
+  Fix in `join_player()` (`game_session.gd`): derselbe Ai_permanent-Reclaim-Check, den Slot 1+ schon
+  hatte, jetzt auch für Slot 0. Neuer permanenter Test `tools/host_ai_takeover_test.gd` +
+  `host_takeover`-Szenario in `run_mp_test.sh` (eigener dedizierter Server mit schnellem
+  `--reconnect-timeout`, drei Verbindungen: Host A, Zweitspieler C hält das Spiel „lebendig" fürs
+  Reconnect-Fenster, B reklamiert danach Slot 0 frisch) — gegen und mit Fix verifiziert (schlägt exakt
+  mit „no open slots" fehl ohne den Fix). `MP-70` in REQUIREMENTS.md präzisiert.
+
 ## Nachtrag: Heartbeat-Defaults verschärft + Protokoll-Fehlermeldung (2026-07-24)
 
 - ~~"No open Slots" trotz Server-Neustart mit Heartbeat-Fix~~ — Live-Fall auf dem produktiven Server:

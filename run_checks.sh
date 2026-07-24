@@ -95,8 +95,8 @@ run_mp() {
     local out rc
     out=$(./run_mp_test.sh 2>&1)
     rc=$?
-    echo "$out" | grep -E "^\[(mp|multi|hb)\] RESULT" | sed 's/^/   /'
-    verdict "$rc" "mp" "toggles, ordering, protocol, AI diplomacy, two human clients, heartbeat"
+    echo "$out" | grep -E "^\[(mp|multi|hb|hat)\] RESULT" | sed 's/^/   /'
+    verdict "$rc" "mp" "toggles, ordering, protocol, AI diplomacy, two human clients, heartbeat, host takeover reclaim"
 }
 
 for step in "${STEPS[@]}"; do

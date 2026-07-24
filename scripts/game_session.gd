@@ -323,6 +323,20 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 				target_slot = i
 				break
 
+	# The loop above starts at slot 1 for IN_PROGRESS on purpose (a stranger shouldn't be able to
+	# grab the host identity out from under a genuinely-still-reconnectable host), but that also
+	# means slot 0 was never reachable through the ai_permanent-reclaim branch either — and
+	# reconnect_player() flatly refuses an ai_permanent slot for ANY player (its token is dead by
+	# then), so the host had no way back in at all once AI took over permanently, short of a full
+	# server restart (which silently drops ai_permanent since resume_from_save() doesn't persist
+	# it). Once ai_permanent is true there's no more "protect the still-reconnectable host" reason
+	# left to keep excluding slot 0, so extend the exact same reclaim check to it.
+	if state == SessionState.IN_PROGRESS and target_slot == -1 and _slot_configs.size() > 0 \
+			and _slot_configs[0]["type"] == "human":
+		var host_entry: Dictionary = _find_player(0) as Dictionary
+		if host_entry != null and host_entry.get("ai_permanent", false):
+			target_slot = 0
+
 	if state == SessionState.LOBBY:
 		if target_slot == -1:
 			return {"error": "no open slots"}

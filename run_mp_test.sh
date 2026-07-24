@@ -10,8 +10,10 @@
 #   multiclient  two human clients + an AI: 1:1 chat routing, alliance visible to both, several rounds
 #   heartbeat    a peer that stops replying to pings is dropped within the heartbeat timeout, and the
 #                drop reaches on_player_disconnected() (reconnect/AI-takeover engages normally)
+#   host_takeover  the HOST (slot 0) can reclaim their own seat via a fresh join after AI took it
+#                over permanently — join_player() used to exclude slot 0 from that reclaim path
 #
-# Usage: ./run_mp_test.sh [scenario ...]      (default: all seven)
+# Usage: ./run_mp_test.sh [scenario ...]      (default: all eight)
 # Exits non-zero if any scenario fails.
 
 set -uo pipefail
@@ -20,14 +22,16 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 PORT=7778
 HB_PORT=7779  # heartbeat gets its own server (needs a fast, non-default heartbeat timeout)
+HAT_PORT=7780  # host_takeover gets its own server too (needs a fast --reconnect-timeout)
 SCENARIOS=("$@")
 if [ ${#SCENARIOS[@]} -eq 0 ]; then
-    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient heartbeat)
+    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient heartbeat host_takeover)
 fi
 
 LOG_DIR="$(mktemp -d)"
 SERVER_LOG="$LOG_DIR/server.log"
 HB_SERVER_LOG="$LOG_DIR/hb_server.log"
+HAT_SERVER_LOG="$LOG_DIR/hat_server.log"
 
 if lsof -i ":$PORT" >/dev/null 2>&1; then
     echo "ERROR: port $PORT is already in use — stop the running server first." >&2
@@ -38,10 +42,13 @@ echo "Starting headless server (log: $SERVER_LOG)…"
 "$GODOT" --headless scenes/server.tscn >"$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
 HB_SERVER_PID=""
+HAT_SERVER_PID=""
 # Kill only OUR server(s) — never `pkill -f`, which also matches the shell running this script.
 trap 'kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; \
       [ -n "$HB_SERVER_PID" ] && kill "$HB_SERVER_PID" 2>/dev/null; \
-      [ -n "$HB_SERVER_PID" ] && wait "$HB_SERVER_PID" 2>/dev/null; true' EXIT
+      [ -n "$HB_SERVER_PID" ] && wait "$HB_SERVER_PID" 2>/dev/null; \
+      [ -n "$HAT_SERVER_PID" ] && kill "$HAT_SERVER_PID" 2>/dev/null; \
+      [ -n "$HAT_SERVER_PID" ] && wait "$HAT_SERVER_PID" 2>/dev/null; true' EXIT
 
 for _ in $(seq 1 30); do
     grep -q "listening on port" "$SERVER_LOG" 2>/dev/null && break
@@ -76,6 +83,25 @@ for scenario in "${SCENARIOS[@]}"; do
             kill "$HB_SERVER_PID" 2>/dev/null; wait "$HB_SERVER_PID" 2>/dev/null
             HB_SERVER_PID=""
         fi
+    elif [ "$scenario" = "host_takeover" ]; then
+        # Own dedicated server: needs a fast --reconnect-timeout, unlike the shared server above
+        # (production default 60s — the other scenarios don't touch reconnect/AI-takeover timing).
+        if lsof -i ":$HAT_PORT" >/dev/null 2>&1; then
+            OUT="ERROR: port $HAT_PORT is already in use"
+        else
+            "$GODOT" --headless scenes/server.tscn -- --port=$HAT_PORT --reconnect-timeout=1 --abandon-timeout=60 \
+                >"$HAT_SERVER_LOG" 2>&1 &
+            HAT_SERVER_PID=$!
+            for _ in $(seq 1 30); do
+                grep -q "listening on port" "$HAT_SERVER_LOG" 2>/dev/null && break
+                kill -0 "$HAT_SERVER_PID" 2>/dev/null || break
+                sleep 0.5
+            done
+            OUT=$("$GODOT" --headless --script res://tools/host_ai_takeover_test.gd -- --port=$HAT_PORT --reconnect-timeout=1 2>&1 \
+                  | grep -E "^\[hat\]")
+            kill "$HAT_SERVER_PID" 2>/dev/null; wait "$HAT_SERVER_PID" 2>/dev/null
+            HAT_SERVER_PID=""
+        fi
     else
         OUT=$("$GODOT" --headless --script res://tools/mp_integration_test.gd -- --scenario="$scenario" 2>&1 \
               | grep -E "^\[mp\]")
@@ -88,7 +114,7 @@ echo
 if [ "$FAILED" -eq 0 ]; then
     echo "ALL SCENARIOS PASSED"
 else
-    echo "FAILURES — see above (server log: $SERVER_LOG, heartbeat server log: $HB_SERVER_LOG)"
+    echo "FAILURES — see above (server log: $SERVER_LOG, heartbeat server log: $HB_SERVER_LOG, host_takeover server log: $HAT_SERVER_LOG)"
 fi
 
 # The test creates one saved session per scenario; drop them so they don't pile up on the server.
