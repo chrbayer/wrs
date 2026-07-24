@@ -4,6 +4,9 @@
 
 # Findings aktuelle Testrunde
 
+- Verbündete Flotten werden doch nicht dargestellt.
+- Abbruch Senden Menü durch Klick links oder rechts: Wenn der Zeiger dabei auf einem Ziel ist, bei links die Auswahl und bei rechts das neue Ziel selektieren direkt durch
+
 # Offene Tests
 
 > Stand 2026-07-23: alles, was über die Leitung oder headless erreichbar ist, deckt inzwischen
@@ -151,6 +154,25 @@
 ---
 
 # Erledigt
+
+## MP-Heartbeat: verwaiste Verbindungen erkennen (2026-07-24)
+
+- ~~Web-Client konnte DPEF nicht mehr betreten: "No open Slots" trotz freiem Slot~~ — Ursache
+  gefunden und behoben: die einzige Möglichkeit, wie der Server einen getrennten Peer bisher
+  erkannte, war `WebSocketPeer.STATE_CLOSED` — ein sauberer Close oder TCP-Reset. Ein Socket, der
+  still stirbt (Browser-Tab im Hintergrund/gekillt, Netzwerk ohne sauberen Close), bleibt für den
+  Server für immer „verbunden" — keiner der Reconnect-/KI-Übernahme-/Abandon-Timer startet je,
+  weil `on_player_disconnected()` nie aufgerufen wird; der Slot bleibt belegt. Fix: Anwendungsebene-
+  Heartbeat — Server sendet periodisch `{"type":"ping"}`, Client antwortet sofort mit
+  `{"type":"pong"}`; bleibt die Antwort `--heartbeat-timeout` (Default 45s) lang aus, schließt der
+  Server den Peer aktiv und behandelt es exakt wie einen normalen Disconnect — die komplette
+  bestehende Reconnect-/KI-Übernahme-Logik greift dadurch unverändert. `PROTOCOL_VERSION` 1→2
+  (neue Nachrichtentypen). Server: `--heartbeat-interval=`/`--heartbeat-timeout=` CLI-Flags,
+  Default 15s/45s (`ship_types.gd`). Neuer permanenter Test `tools/heartbeat_test.gd` +
+  `heartbeat`-Szenario in `run_mp_test.sh` (eigener dedizierter Server mit schnellem Timeout,
+  1s/3s) — End-to-End gegen einen echten headless Server verifiziert (Peer antwortet bewusst nie
+  auf Pings, Server schließt ihn exakt nach dem konfigurierten Timeout, `on_player_disconnected`
+  feuert korrekt). `NET-15` + Parameter-Kapitel in REQUIREMENTS.md ergänzt.
 
 ## #55 Fleetdisplay im Bündnisfall (2026-07-24)
 

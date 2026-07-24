@@ -202,6 +202,11 @@ const SLOW_MIN_DEADLINE_LEAD_SEC: float = 3600.0 # Minimum lead time before dead
 const ABANDON_TIMEOUT_SEC_DEFAULT: float = 300.0  # Session keep-alive after all players disconnect
 const LOBBY_TIMEOUT_PUBLIC_SEC: float = 1800.0    # Max lobby age for public games (30 min)
 const LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = 604800.0  # Max lobby age for slow-mode public games (7 days)
+# Heartbeat: a peer whose socket never reaches STATE_CLOSED (browser tab backgrounded/killed, network
+# black-holed without a clean close/RST) would otherwise sit in _peers as "open" forever — none of the
+# reconnect/abandon timers above ever start, since on_player_disconnected() is never called for it.
+const HEARTBEAT_INTERVAL_SEC_DEFAULT: float = 15.0  # How often the server pings each connected peer
+const HEARTBEAT_TIMEOUT_SEC_DEFAULT: float = 45.0   # No pong for this long — treat the peer as dead
 
 # UI layout
 const CHAT_PANEL_WIDTH: float = 330.0  # Width of the collapsible chat/diplomacy side panel
@@ -219,7 +224,7 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # or removed one, a new required field, or a changed field meaning. There is deliberately NO backward
 # compatibility: an old client talking to a new server is rejected, which is the honest outcome, since
 # nothing in the protocol is negotiated per-feature.
-const PROTOCOL_VERSION: int = 1
+const PROTOCOL_VERSION: int = 2  # v2: added ping/pong heartbeat messages
 
 
 ## Get the travel speed for a fleet based on composition.

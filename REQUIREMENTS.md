@@ -717,6 +717,7 @@
 | NET-12 | The client shall expose each server message as a typed signal rather than requiring consumers to parse `type` themselves; the raw `message_received` signal remains available for the untyped path. | ✅ Done |
 | NET-13 | Every session-layer message (`list_games`, `create_game`, `join_game`, `reconnect`, `load_game`) shall carry `protocol: PROTOCOL_VERSION`, and the server shall reject any mismatch **before routing** with `{"type":"error","message":"protocol version mismatch: server N, client M — update the client"}`. A missing field counts as version 0, so a build predating the handshake is rejected too. Checking these five types covers every entry path: an in-session message can only arrive after one of them was accepted. | ✅ Done |
 | NET-14 | `PROTOCOL_VERSION` **must be incremented on any change to the message catalogue** — a new, renamed or removed message type, a new required field, or a changed field meaning. There is deliberately **no backward compatibility** and no per-feature negotiation: an outdated client is rejected at connect time, which is the honest outcome and keeps the catalogue (NET-03 – NET-10) a single-version contract. | ✅ Done |
+| NET-15 | **Heartbeat:** the server sends every connected peer `{"type":"ping"}` (server → client) every `--heartbeat-interval` seconds (default `HEARTBEAT_INTERVAL_SEC_DEFAULT`); the client replies `{"type":"pong"}` (client → server) immediately on receipt. A peer with no pong for `--heartbeat-timeout` seconds (default `HEARTBEAT_TIMEOUT_SEC_DEFAULT`) is closed and treated exactly as a normal disconnect (`on_player_disconnected`), so the existing reconnect-window / AI-takeover / abandon-timer machinery (MP-26 – MP-34) engages the same way it would for a clean close. Without this, a connection that never reaches `WebSocketPeer.STATE_CLOSED` on its own — a backgrounded or killed browser tab, or a network path that silently drops packets without a clean close frame or TCP reset — leaves its game slot "connected" forever, since none of those timers ever start. Added in `PROTOCOL_VERSION` 2 (NET-14): an older client would never reply to a ping it doesn't recognise and would be silently timed out instead of cleanly rejected at connect. | ✅ Done |
 
 ---
 
@@ -1698,11 +1699,13 @@
 
 | Parameter | Value | Description |
 |-----------|-------|-------------|
-| PROTOCOL_VERSION | 1 | Wire-protocol version exchanged in the session handshake (NET-13). MUST be incremented on ANY change to the message catalogue; there is no backward compatibility — a mismatched client is rejected at connect time (NET-14) |
+| PROTOCOL_VERSION | 2 | Wire-protocol version exchanged in the session handshake (NET-13). MUST be incremented on ANY change to the message catalogue; there is no backward compatibility — a mismatched client is rejected at connect time (NET-14) |
 | SERVER_PORT | 7778 (default) | WebSocket server port; configurable via `--port=<n>` |
 | GAME_CODE_LENGTH | 4 letters | Length of the human-readable join code (uppercase, no I/O) |
 | SESSION_TOKEN_BYTES | 16 bytes | Random session token for reconnect authentication (hex-encoded) |
 | ABANDON_TIMEOUT_SEC | 300 s (default) | Seconds to keep a session alive after all human players disconnect; configurable via `--abandon-timeout=<s>` |
+| HEARTBEAT_INTERVAL_SEC | 15 s (default) | Seconds between server pings to each connected peer (NET-15); configurable via `--heartbeat-interval=<s>` |
+| HEARTBEAT_TIMEOUT_SEC | 45 s (default) | Seconds without a pong before a peer is treated as disconnected (NET-15); configurable via `--heartbeat-timeout=<s>` |
 
 ### Slow Mode / Play-by-Mail (FUT-28) — game_session.gd / multiplayer_lobby.gd
 

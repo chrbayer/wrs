@@ -321,6 +321,11 @@ func _dispatch(data: Dictionary) -> void:
 			chat_history_received.emit(data.get("messages", []))
 		"alliance_event":
 			alliance_event_received.emit(data)
+		"ping":
+			# Heartbeat: reply immediately so the server can tell this connection is still alive even
+			# through a silent network drop it would otherwise never detect (STATE_CLOSED only fires on
+			# a clean close or a TCP reset, which a backgrounded/killed browser tab may never send).
+			_send({"type": "pong"})
 
 
 # ── Internal ───────────────────────────────────────────────────────────────────

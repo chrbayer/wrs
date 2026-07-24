@@ -8,8 +8,10 @@
 #   protocol     NET-13/14: a mismatched protocol version is rejected, the matching one accepted
 #   diplomacy    AI-80: heuristic AI diplomacy runs on the MP server (FORTRESS accepts a human offer)
 #   multiclient  two human clients + an AI: 1:1 chat routing, alliance visible to both, several rounds
+#   heartbeat    a peer that stops replying to pings is dropped within the heartbeat timeout, and the
+#                drop reaches on_player_disconnected() (reconnect/AI-takeover engages normally)
 #
-# Usage: ./run_mp_test.sh [scenario ...]      (default: all six)
+# Usage: ./run_mp_test.sh [scenario ...]      (default: all seven)
 # Exits non-zero if any scenario fails.
 
 set -uo pipefail
@@ -17,13 +19,15 @@ cd "$(dirname "$0")"
 
 GODOT="${GODOT:-godot}"
 PORT=7778
+HB_PORT=7779  # heartbeat gets its own server (needs a fast, non-default heartbeat timeout)
 SCENARIOS=("$@")
 if [ ${#SCENARIOS[@]} -eq 0 ]; then
-    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient)
+    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient heartbeat)
 fi
 
 LOG_DIR="$(mktemp -d)"
 SERVER_LOG="$LOG_DIR/server.log"
+HB_SERVER_LOG="$LOG_DIR/hb_server.log"
 
 if lsof -i ":$PORT" >/dev/null 2>&1; then
     echo "ERROR: port $PORT is already in use — stop the running server first." >&2
@@ -33,8 +37,11 @@ fi
 echo "Starting headless server (log: $SERVER_LOG)…"
 "$GODOT" --headless scenes/server.tscn >"$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
-# Kill only OUR server — never `pkill -f`, which also matches the shell running this script.
-trap 'kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null' EXIT
+HB_SERVER_PID=""
+# Kill only OUR server(s) — never `pkill -f`, which also matches the shell running this script.
+trap 'kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; \
+      [ -n "$HB_SERVER_PID" ] && kill "$HB_SERVER_PID" 2>/dev/null; \
+      [ -n "$HB_SERVER_PID" ] && wait "$HB_SERVER_PID" 2>/dev/null; true' EXIT
 
 for _ in $(seq 1 30); do
     grep -q "listening on port" "$SERVER_LOG" 2>/dev/null && break
@@ -50,6 +57,25 @@ for scenario in "${SCENARIOS[@]}"; do
     if [ "$scenario" = "multiclient" ]; then
         # Two human clients in one process — its own script (ToDo #5).
         OUT=$("$GODOT" --headless --script res://tools/mp_multiclient_test.gd 2>&1 | grep -E "^\[multi\]")
+    elif [ "$scenario" = "heartbeat" ]; then
+        # Own dedicated server: needs a fast heartbeat window, unlike the shared server above
+        # (which intentionally runs production defaults for every other scenario).
+        if lsof -i ":$HB_PORT" >/dev/null 2>&1; then
+            OUT="ERROR: port $HB_PORT is already in use"
+        else
+            "$GODOT" --headless scenes/server.tscn -- --port=$HB_PORT --heartbeat-interval=1 --heartbeat-timeout=3 \
+                >"$HB_SERVER_LOG" 2>&1 &
+            HB_SERVER_PID=$!
+            for _ in $(seq 1 30); do
+                grep -q "listening on port" "$HB_SERVER_LOG" 2>/dev/null && break
+                kill -0 "$HB_SERVER_PID" 2>/dev/null || break
+                sleep 0.5
+            done
+            OUT=$("$GODOT" --headless --script res://tools/heartbeat_test.gd -- --port=$HB_PORT --timeout=3 2>&1 \
+                  | grep -E "^\[hb\]")
+            kill "$HB_SERVER_PID" 2>/dev/null; wait "$HB_SERVER_PID" 2>/dev/null
+            HB_SERVER_PID=""
+        fi
     else
         OUT=$("$GODOT" --headless --script res://tools/mp_integration_test.gd -- --scenario="$scenario" 2>&1 \
               | grep -E "^\[mp\]")
@@ -62,7 +88,7 @@ echo
 if [ "$FAILED" -eq 0 ]; then
     echo "ALL SCENARIOS PASSED"
 else
-    echo "FAILURES — see above (server log: $SERVER_LOG)"
+    echo "FAILURES — see above (server log: $SERVER_LOG, heartbeat server log: $HB_SERVER_LOG)"
 fi
 
 # The test creates one saved session per scenario; drop them so they don't pile up on the server.

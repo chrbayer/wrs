@@ -20,6 +20,8 @@ const DEFAULT_LOBBY_TIMEOUT_PUBLIC_SEC: float = ShipTypes.LOBBY_TIMEOUT_PUBLIC_S
 const DEFAULT_LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = ShipTypes.LOBBY_TIMEOUT_PUBLIC_SLOW_SEC
 const MAX_FAILED_ATTEMPTS: int = 10
 const ATTEMPT_WINDOW_SEC: float = 60.0
+const DEFAULT_HEARTBEAT_INTERVAL_SEC: float = ShipTypes.HEARTBEAT_INTERVAL_SEC_DEFAULT
+const DEFAULT_HEARTBEAT_TIMEOUT_SEC: float = ShipTypes.HEARTBEAT_TIMEOUT_SEC_DEFAULT
 
 var _tcp_server: TCPServer = TCPServer.new()
 var _next_peer_id: int = 1
@@ -30,6 +32,8 @@ var _inactivity_timeout_sec: float = DEFAULT_INACTIVITY_TIMEOUT_SEC
 var _token_expiry_sec: float = DEFAULT_TOKEN_EXPIRY_SEC
 var _lobby_timeout_public_sec: float = DEFAULT_LOBBY_TIMEOUT_PUBLIC_SEC
 var _lobby_timeout_public_slow_sec: float = DEFAULT_LOBBY_TIMEOUT_PUBLIC_SLOW_SEC
+var _heartbeat_interval_sec: float = DEFAULT_HEARTBEAT_INTERVAL_SEC
+var _heartbeat_timeout_sec: float = DEFAULT_HEARTBEAT_TIMEOUT_SEC
 var _tls_cert_path: String = ""
 var _tls_key_path: String = ""
 var _tls_options: TLSOptions = null
@@ -43,6 +47,13 @@ var _peer_states: Dictionary = {}
 # Only populated when _tls_options != null. Plain-WS clients fail here and are dropped.
 var _pending_tls: Dictionary = {}
 const TLS_HANDSHAKE_TIMEOUT_FRAMES: int = 300  # ~5 s at 60 fps
+
+# Heartbeat: a socket that never reaches STATE_CLOSED (backgrounded/killed browser tab, network
+# black-holed with no clean close/RST) would otherwise sit in _peers as "open" forever — none of the
+# reconnect/abandon timers in game_session.gd ever start, since on_player_disconnected() is only ever
+# called from the STATE_CLOSED path. peer_id -> Unix timestamp.
+var _peer_last_ping_sent: Dictionary = {}
+var _peer_last_pong: Dictionary = {}
 
 # game_code -> GameSession
 var _sessions: Dictionary = {}
@@ -84,6 +95,14 @@ func _ready() -> void:
 			_inactivity_timeout_sec = float(args[i].split("=")[1])
 		elif args[i] == "--inactivity-timeout" and i + 1 < args.size():
 			_inactivity_timeout_sec = float(args[i + 1])
+		elif args[i].begins_with("--heartbeat-interval="):
+			_heartbeat_interval_sec = float(args[i].split("=")[1])
+		elif args[i] == "--heartbeat-interval" and i + 1 < args.size():
+			_heartbeat_interval_sec = float(args[i + 1])
+		elif args[i].begins_with("--heartbeat-timeout="):
+			_heartbeat_timeout_sec = float(args[i].split("=")[1])
+		elif args[i] == "--heartbeat-timeout" and i + 1 < args.size():
+			_heartbeat_timeout_sec = float(args[i + 1])
 		elif args[i].begins_with("--tls-cert="):
 			_tls_cert_path = args[i].substr(11)
 		elif args[i] == "--tls-cert" and i + 1 < args.size():
@@ -138,7 +157,7 @@ func _ready() -> void:
 		return
 	var expiry_str = "disabled" if _token_expiry_sec <= 0.0 else "%.0fs" % _token_expiry_sec
 	var max_sessions_str = "unlimited" if _max_sessions <= 0 else str(_max_sessions)
-	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs, inactivity-timeout: %.0fs, token-expiry: %s, max-sessions: %s, lobby-timeout-public: %.0fs/%.0fs)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, expiry_str, max_sessions_str, _lobby_timeout_public_sec, _lobby_timeout_public_slow_sec])
+	print("Server: listening on port %d (abandon-timeout: %.0fs, reconnect-timeout: %.0fs, inactivity-timeout: %.0fs, heartbeat: %.0fs/%.0fs, token-expiry: %s, max-sessions: %s, lobby-timeout-public: %.0fs/%.0fs)" % [_port, _abandon_timeout_sec, _reconnect_timeout_sec, _inactivity_timeout_sec, _heartbeat_interval_sec, _heartbeat_timeout_sec, expiry_str, max_sessions_str, _lobby_timeout_public_sec, _lobby_timeout_public_slow_sec])
 	_restore_sessions()
 
 
@@ -204,6 +223,7 @@ func _process(_delta: float) -> void:
 
 	# Poll all open peers
 	var to_remove: Array = []
+	var now := Time.get_unix_time_from_system()
 	for peer_id in _peers:
 		var ws: WebSocketPeer = _peers[peer_id]
 		ws.poll()
@@ -213,6 +233,7 @@ func _process(_delta: float) -> void:
 			WebSocketPeer.STATE_OPEN:
 				if _peer_states[peer_id] == "connecting":
 					_peer_states[peer_id] = "open"
+					_peer_last_pong[peer_id] = now  # baseline so a fresh peer isn't instantly "stale"
 					_on_peer_connected(peer_id)
 				while ws.get_available_packet_count() > 0:
 					var packet = ws.get_packet()
@@ -222,6 +243,18 @@ func _process(_delta: float) -> void:
 						_dispatch(peer_id, data)
 					else:
 						push_warning("Server: invalid JSON from peer %d: %s" % [peer_id, text])
+				# Heartbeat: ping periodically; a peer that stops answering is dropped explicitly.
+				# STATE_CLOSED below only catches a clean close/RST — a silently-dropped connection
+				# (backgrounded/killed browser tab, black-holed network) may never reach it on its own,
+				# leaving the peer (and its game slot) stuck "connected" forever otherwise.
+				if now - _peer_last_pong.get(peer_id, now) >= _heartbeat_timeout_sec:
+					push_warning("Server: peer %d timed out (no pong for %.0fs) — dropping" % [
+						peer_id, _heartbeat_timeout_sec])
+					ws.close()
+					to_remove.append(peer_id)
+				elif now - _peer_last_ping_sent.get(peer_id, 0.0) >= _heartbeat_interval_sec:
+					_peer_last_ping_sent[peer_id] = now
+					send_to_peer(peer_id, {"type": "ping"})
 			WebSocketPeer.STATE_CLOSING:
 				pass  # Let the close handshake finish
 			WebSocketPeer.STATE_CLOSED:
@@ -231,6 +264,8 @@ func _process(_delta: float) -> void:
 		_on_peer_disconnected(peer_id)
 		_peers.erase(peer_id)
 		_peer_states.erase(peer_id)
+		_peer_last_ping_sent.erase(peer_id)
+		_peer_last_pong.erase(peer_id)
 
 
 # ── Peer lifecycle ─────────────────────────────────────────────────────────────
@@ -300,6 +335,11 @@ func _dispatch(peer_id: int, data: Dictionary) -> void:
 			_handle_reconnect(peer_id, data)
 		"load_game":
 			_handle_load_game(peer_id, data)
+		"pong":
+			# Heartbeat reply — applies to every connected peer, not just ones already in a game
+			# (a peer still sitting in the lobby screen gets pinged too), so it's handled here rather
+			# than falling through to the "not in a game" default below.
+			_peer_last_pong[peer_id] = Time.get_unix_time_from_system()
 		_:
 			if _peer_map.has(peer_id):
 				var code = _peer_map[peer_id]["game_code"]
