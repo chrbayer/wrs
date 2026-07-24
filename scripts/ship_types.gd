@@ -205,8 +205,8 @@ const LOBBY_TIMEOUT_PUBLIC_SLOW_SEC: float = 604800.0  # Max lobby age for slow-
 # Heartbeat: a peer whose socket never reaches STATE_CLOSED (browser tab backgrounded/killed, network
 # black-holed without a clean close/RST) would otherwise sit in _peers as "open" forever — none of the
 # reconnect/abandon timers above ever start, since on_player_disconnected() is never called for it.
-const HEARTBEAT_INTERVAL_SEC_DEFAULT: float = 15.0  # How often the server pings each connected peer
-const HEARTBEAT_TIMEOUT_SEC_DEFAULT: float = 45.0   # No pong for this long — treat the peer as dead
+const HEARTBEAT_INTERVAL_SEC_DEFAULT: float = 5.0   # How often the server pings each connected peer
+const HEARTBEAT_TIMEOUT_SEC_DEFAULT: float = 15.0   # No pong for this long — treat the peer as dead
 
 # UI layout
 const CHAT_PANEL_WIDTH: float = 330.0  # Width of the collapsible chat/diplomacy side panel

@@ -152,6 +152,27 @@
 
 # Erledigt
 
+## Nachtrag: Heartbeat-Defaults verschärft + Protokoll-Fehlermeldung (2026-07-24)
+
+- ~~"No open Slots" trotz Server-Neustart mit Heartbeat-Fix~~ — Live-Fall auf dem produktiven Server:
+  nach dem Update auf `PROTOCOL_VERSION` 2 (Linux-Client verbindet sich problemlos) blieb Spieler 1
+  über die Web-Version trotzdem ausgesperrt; erst ein zweiter, manueller Server-Neustart half. Ursache
+  nicht im Reconnect-Code selbst — `_restore_sessions()` setzt beim Start ausnahmslos jeden Spieler
+  auf `disconnected` — sondern Timing: der Heartbeat braucht bis zu `interval + timeout` (bisher
+  15s+45s ≈ 60s), um eine neu verwaiste Verbindung zu erkennen und den Slot freizugeben; ein manueller
+  Neustart ist sofort, das ist schneller als abzuwarten, sieht dadurch aber wie ein Heartbeat-Fehlschlag
+  aus. Defaults verschärft: `HEARTBEAT_INTERVAL_SEC_DEFAULT` 15s→**5s**, `HEARTBEAT_TIMEOUT_SEC_DEFAULT`
+  45s→**15s** (Erkennungsfenster jetzt ≤20s), Verhältnis 3:1 wie vorher beibehalten. `ship_types.gd` +
+  Parameter-Kapitel in REQUIREMENTS.md aktualisiert; `multiclient`/`protocol`/`standing`-Szenarien
+  manuell gegen die neuen Defaults nachgefahren (kein `run_mp_test.sh`-Schritt dafür geändert, da der
+  `heartbeat`-Test ohnehin eigene, noch schnellere Werte per CLI-Flag setzt).
+- ~~Protokoll-Fehlermeldung mischte Sprachen und beschuldigte immer den Client~~ — Web-UI (Deutsch)
+  zeigte "Fehler: protocol version mismatch: server 1, client 2 — update the client", obwohl in dem
+  Fall der SERVER veraltet war (server 1 < client 2). Server meldet jetzt nur noch die nackten
+  Versionsnummern ohne Verdikt; `_localize_server_error()` (`multiplayer_lobby.gd`) entscheidet
+  client- und sprachseitig korrekt, wer wirklich veraltet ist (`mp_err_protocol_client_outdated`/
+  `mp_err_protocol_server_outdated`, DE+EN). NET-13 in REQUIREMENTS.md entsprechend angepasst.
+
 ## Nachtrag: Bündnis-Flotten-Pfeile & Send-Dialog-Klick (2026-07-24)
 
 - ~~Verbündete Flotten werden doch nicht dargestellt~~ — #55 war korrekt implementiert, griff im MP

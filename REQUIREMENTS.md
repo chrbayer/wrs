@@ -1704,8 +1704,8 @@
 | GAME_CODE_LENGTH | 4 letters | Length of the human-readable join code (uppercase, no I/O) |
 | SESSION_TOKEN_BYTES | 16 bytes | Random session token for reconnect authentication (hex-encoded) |
 | ABANDON_TIMEOUT_SEC | 300 s (default) | Seconds to keep a session alive after all human players disconnect; configurable via `--abandon-timeout=<s>` |
-| HEARTBEAT_INTERVAL_SEC | 15 s (default) | Seconds between server pings to each connected peer (NET-15); configurable via `--heartbeat-interval=<s>` |
-| HEARTBEAT_TIMEOUT_SEC | 45 s (default) | Seconds without a pong before a peer is treated as disconnected (NET-15); configurable via `--heartbeat-timeout=<s>` |
+| HEARTBEAT_INTERVAL_SEC | 5 s (default) | Seconds between server pings to each connected peer (NET-15); configurable via `--heartbeat-interval=<s>` |
+| HEARTBEAT_TIMEOUT_SEC | 15 s (default) | Seconds without a pong before a peer is treated as disconnected (NET-15); configurable via `--heartbeat-timeout=<s>` |
 
 ### Slow Mode / Play-by-Mail (FUT-28) — game_session.gd / multiplayer_lobby.gd
 
