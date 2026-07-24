@@ -186,7 +186,7 @@ const DE: Dictionary = {
 	"exit_leave_menu": "Spiel verlassen",
 	"exit_save_quit": "Speichern & Beenden",
 	"exit_quit": "Beenden (ohne Speichern)",
-	"exit_leave_quit": "Spiel beenden",
+	"exit_leave_quit": "Anwendung beenden",
 	"main_menu": "Hauptmenü",
 	"tt_main_menu": "Zurück zum Hauptmenü",
 	"tt_exit_game": "Spiel verlassen — Hauptmenü oder Anwendung beenden",
@@ -465,6 +465,7 @@ const DE: Dictionary = {
 	"fleet_info_prefix": "Flotten: %d (%d Jäger",
 	"fleet_info_bombers": ", %d Bomber",
 	"fleet_info_carriers": ", %d Träger",
+	"fleet_info_allied_prefix": " | Verbündete Flotten: %d (%d Jäger",
 	# Patrol status inline strings
 	"patrol_mode_continuous": "Dauerpatrouille",
 	"patrol_mode_finishing": "Route beenden",
@@ -726,7 +727,7 @@ const EN: Dictionary = {
 	"exit_leave_menu": "Leave game",
 	"exit_save_quit": "Save & quit",
 	"exit_quit": "Quit (no save)",
-	"exit_leave_quit": "Quit game",
+	"exit_leave_quit": "Quit application",
 	"main_menu": "Main menu",
 	"tt_main_menu": "Return to the main menu",
 	"tt_exit_game": "Leave game — main menu or quit the application",
@@ -1005,6 +1006,7 @@ const EN: Dictionary = {
 	"fleet_info_prefix": "Fleets: %d (%d fighters",
 	"fleet_info_bombers": ", %d bombers",
 	"fleet_info_carriers": ", %d carriers",
+	"fleet_info_allied_prefix": " | Allied fleets: %d (%d fighters",
 	# Patrol status inline strings
 	"patrol_mode_continuous": "continuous",
 	"patrol_mode_finishing": "finishing route",

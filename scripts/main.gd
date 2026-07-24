@@ -1753,9 +1753,10 @@ func _update_fog_of_war() -> void:
 	_update_visibility_texture(combined_visible_systems)
 
 	# Radar-Blips: scan for enemy fleets within sensor range of own systems/stations
+	# #55: own AND allied fleets are excluded here — they get full-parity arrows instead of blips.
 	var sources = _get_sensor_sources()
 	for fleet in fleets_in_transit:
-		if fleet.owner_id == current_player:
+		if fleet.owner_id == current_player or fleet.owner_id in ally_ids:
 			continue
 		var seg = _get_fleet_segment(fleet)
 		if seg.is_empty():
@@ -1788,29 +1789,8 @@ func _update_fog_of_war() -> void:
 					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
 					"size_hint": best_hint, "owner_id": fleet.owner_id,
 				}
-	# Phase 3 — Allied fleets always visible as blips (no sensor range check)
-	for fleet in fleets_in_transit:
-		if not (fleet.owner_id in ally_ids):
-			continue
-		var seg = _get_fleet_segment(fleet)
-		if seg.is_empty():
-			continue
-		var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
-		var key := _fleet_key(fleet)
-		_fleet_blip_memory[key] = {
-			"pos": seg["end"], "turn": current_turn,
-			"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
-		}
-		var total_tt := fleet.arrival_turn - fleet.departure_turn
-		if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
-			var _leg := _fleet_leg(fleet)
-			var trail_src_a: Vector2 = _leg["src"]
-			var trail_tgt_a: Vector2 = _leg["tgt"]
-			var p_prev_a := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
-			_fleet_blip_memory["dim_" + key] = {
-				"pos": trail_src_a.lerp(trail_tgt_a, p_prev_a), "turn": current_turn - 1,
-				"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
-			}
+	# #55: allied fleets no longer get a blip entry here — _draw_fleet_arrows() now renders them as
+	# full-parity arrows instead (exact counts, ETA, in the ally's color), same as own fleets.
 	# Phase 4 — Share ally's radar detections (enemy fleets detected by allied sensors)
 	for ally_id in ally_ids:
 		var ally_sources := _get_sensor_sources_for_player(ally_id)
@@ -2012,29 +1992,9 @@ func update_blip_memory_for_player(player_id: int) -> void:
 					"size_hint": best_hint, "owner_id": fleet.owner_id,
 				}
 
-	# Phase 3 — Allied fleets always visible as blips (no sensor range check)
-	for fleet in fleets_in_transit:
-		if not (fleet.owner_id in allied_ids_b):
-			continue
-		var seg = _get_fleet_segment(fleet)
-		if seg.is_empty():
-			continue
-		var sig := fleet.fighter_count + fleet.bomber_count * 1.5 + fleet.carrier_count * ShipTypes.CARRIER_SIGNATURE_WEIGHT
-		var key := _fleet_key(fleet)
-		_mp_blip_memory[player_id][key] = {
-			"pos": seg["end"], "turn": current_turn,
-			"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
-		}
-		var total_tt_a := fleet.arrival_turn - fleet.departure_turn
-		if total_tt_a > 1 and current_turn - 1 > fleet.departure_turn:
-			var _leg := _fleet_leg(fleet)
-			var trail_src_b: Vector2 = _leg["src"]
-			var trail_tgt_b: Vector2 = _leg["tgt"]
-			var p_prev_b := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt_a), 0.0, 1.0)
-			_mp_blip_memory[player_id]["dim_" + key] = {
-				"pos": trail_src_b.lerp(trail_tgt_b, p_prev_b), "turn": current_turn - 1,
-				"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
-			}
+	# #55: allied fleets no longer get a blip entry here — the client renders them as full-parity
+	# arrows instead (exact counts, ETA, in the ally's color), same as own fleets. The full Fleet
+	# dict is already unconditionally included for allied owners in game_state_serializer.gd.
 
 	# Phase 4 — Share ally's radar detections (enemy fleets detected by allied sensors)
 	for ally_id in allied_ids_b:
@@ -2401,6 +2361,7 @@ func _update_ui() -> void:
 
 	# Update fleet info
 	var my_fleets = fleets_in_transit.filter(func(f): return f.owner_id == current_player)
+	var fleet_text := ""
 	if my_fleets.size() > 0:
 		var total_fighters = 0
 		var total_bombers = 0
@@ -2409,15 +2370,33 @@ func _update_ui() -> void:
 			total_fighters += fleet.fighter_count
 			total_bombers += fleet.bomber_count
 			total_carriers += fleet.carrier_count
-		var fleet_text = _t("fleet_info_prefix") % [my_fleets.size(), total_fighters]
+		fleet_text = _t("fleet_info_prefix") % [my_fleets.size(), total_fighters]
 		if total_bombers > 0:
 			fleet_text += _t("fleet_info_bombers") % total_bombers
 		if total_carriers > 0:  # FUT-38: carriers in transit
 			fleet_text += _t("fleet_info_carriers") % total_carriers
 		fleet_text += ")"
-		fleet_info_label.text = fleet_text
 	else:
-		fleet_info_label.text = _t("no_fleets")
+		fleet_text = _t("no_fleets")
+	# #55: allied fleets get full parity with own fleets — summarize them too, as a separate clause
+	# (not merged into the own-fleet count) so it reads as "additional info", not "your fleet size".
+	var ally_ids := _get_ally_ids(current_player)
+	var allied_fleets = fleets_in_transit.filter(func(f): return f.owner_id in ally_ids)
+	if allied_fleets.size() > 0:
+		var allied_fighters = 0
+		var allied_bombers = 0
+		var allied_carriers = 0
+		for fleet in allied_fleets:
+			allied_fighters += fleet.fighter_count
+			allied_bombers += fleet.bomber_count
+			allied_carriers += fleet.carrier_count
+		fleet_text += _t("fleet_info_allied_prefix") % [allied_fleets.size(), allied_fighters]
+		if allied_bombers > 0:
+			fleet_text += _t("fleet_info_bombers") % allied_bombers
+		if allied_carriers > 0:
+			fleet_text += _t("fleet_info_carriers") % allied_carriers
+		fleet_text += ")"
+	fleet_info_label.text = fleet_text
 
 	system_info_label.text = ""
 
@@ -9004,10 +8983,14 @@ func _process_station_fleet_arrivals(arriving_at_stations: Dictionary) -> void:
 
 # ── Fleet arrows, blips, order arrows, standing orders ──────────────────────
 
-## Draw arrows for own fleets in transit at their interpolated positions
+## Draw arrows for own AND allied fleets in transit at their interpolated positions (#55)
 func _draw_fleet_arrows() -> void:
+	# #55: allied fleets get full parity with own fleets — extends AL-48a's "full data, no range
+	# check" trust already granted for allied systems to fleets in transit too.
+	var ally_ids := _get_ally_ids(current_player)
 	for fleet in fleets_in_transit:
-		if fleet.owner_id != current_player:
+		var is_own := fleet.owner_id == current_player
+		if not is_own and not (fleet.owner_id in ally_ids):
 			continue
 		var source_pos = _get_entity_position(fleet.source_system_id)
 		if source_pos == Vector2.ZERO and fleet.spawn_position != Vector2.ZERO:
@@ -9033,9 +9016,16 @@ func _draw_fleet_arrows() -> void:
 		if current_pos.distance_to(arrow_end) < FLEET_ARROW_HEAD_SIZE * 2:
 			continue
 
-		var turns_remaining = fleet.get_turns_remaining(current_turn)
-		var color_index = clampi(turns_remaining - 1, 0, ARROW_COLORS.size() - 1)
-		var arrow_color = Color(ARROW_COLORS[color_index], ARROW_COLORS[color_index].a * FLEET_ARROW_ALPHA)
+		# #55: own fleets keep the ETA-urgency color scheme; an allied fleet uses the ally's own
+		# assigned color instead, so "my color vs their color" is the primary "whose fleet" cue.
+		var arrow_color: Color
+		if is_own:
+			var turns_remaining = fleet.get_turns_remaining(current_turn)
+			var color_index = clampi(turns_remaining - 1, 0, ARROW_COLORS.size() - 1)
+			arrow_color = Color(ARROW_COLORS[color_index], ARROW_COLORS[color_index].a * FLEET_ARROW_ALPHA)
+		else:
+			var ally_color: Color = players[fleet.owner_id].color
+			arrow_color = Color(ally_color.r, ally_color.g, ally_color.b, FLEET_ARROW_ALPHA)
 
 		draw_line(current_pos, arrow_end, arrow_color, FLEET_ARROW_WIDTH)
 		var arrow_dir = (arrow_end - current_pos).normalized()
@@ -11670,6 +11660,9 @@ func _show_exit_dialog(for_quit: bool = false) -> void:
 	_exit_menu_btn.text = _t("exit_leave_menu") if _network_backend != null else _t("exit_menu")
 	# In MP there is no local save to decline — the server persists automatically — so "(no save)"
 	# on the sole quit option would be misleading; only SP/hotseat contrasts it against "Save & quit".
+	# Also: in MP the game itself doesn't end here (it keeps running for the other players) — only
+	# this client quits — so the label names the app closing, not "Spiel verlassen" (already used
+	# for the menu-leave button) and not "end the game" (which it doesn't, for anyone but you).
 	_exit_quit_btn.text = _t("exit_leave_quit") if _network_backend != null else _t("exit_quit")
 	_exit_panel.visible = true
 

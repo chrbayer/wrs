@@ -4,8 +4,6 @@
 
 # Findings aktuelle Testrunde
 
-- **#55** Fleetdisplay im Bündnisfall nicht nachvollziehbar, wie soll es denn sein?
-
 # Offene Tests
 
 > Stand 2026-07-23: alles, was über die Leitung oder headless erreichbar ist, deckt inzwischen
@@ -153,6 +151,20 @@
 ---
 
 # Erledigt
+
+## #55 Fleetdisplay im Bündnisfall (2026-07-24)
+
+- ~~**#55** Fleetdisplay im Bündnisfall nicht nachvollziehbar, wie soll es denn sein?~~ — geklärt und
+  behoben: verbündete Flotten bekamen bislang Gegner-Behandlung (unscharfer Blip, keine exakten
+  Zahlen, kein Ziel/ETA, nicht mal in der Flottenzusammenfassung) — obwohl das Bündnis für Sterne
+  bereits volle Sensordaten gewährt (AL-48a). Jetzt volle Parität mit eigenen Flotten: echter Pfeil
+  mit exakten Jäger/Bomber/Träger-Zahlen und ETA-Position, aber in der Farbe des Verbündeten statt
+  der ETA-Dringlichkeits-Farbskala eigener Flotten — so bleibt „meine Flotte vs. die des
+  Verbündeten" auf einen Blick unterscheidbar. Server (`game_state_serializer.gd`) sendet
+  Flottendaten für verbündete Besitzer jetzt bedingungslos voll (wie eigene), Client
+  (`_draw_fleet_arrows()`) rendert beide; die Blip-Erzeugung für verbündete Flotten entfällt
+  komplett (`_update_fog_of_war()`, `update_blip_memory_for_player()`). Flottenleiste unten zeigt
+  jetzt zusätzlich eine eigene Zeile für verbündete Flotten. `AL-48(b)` entsprechend umformuliert.
 
 ## Follow-up nach dem Findings-Batch (2026-07-24)
 

@@ -141,11 +141,13 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 	for sid in player_memory:
 		known_ids[sid] = true
 
-	# Fleets: own fleets always visible; enemy/marauder fleets only if source or target system is visible.
-	# Marauders have source_system_id = -1 so they appear when the target system is in scan range.
+	# Fleets: own AND allied fleets always fully visible (#55 — matches AL-48a's "no range check" for
+	# allied systems, extended to fleets in transit instead of leaving them at enemy-grade blip-only).
+	# Enemy/marauder fleets only if source or target system is visible. Marauders have
+	# source_system_id = -1 so they appear when the target system is in scan range.
 	var fleets_out: Array = []
 	for f in game.fleets_in_transit:
-		if f.owner_id == player_id:
+		if f.owner_id == player_id or allied_ids.has(f.owner_id):
 			fleets_out.append(f.to_dict())
 		elif visible_ids.has(f.target_system_id) or visible_ids.has(f.source_system_id):
 			fleets_out.append(f.to_dict())
