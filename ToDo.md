@@ -4,9 +4,6 @@
 
 # Findings aktuelle Testrunde
 
-- Verbündete Flotten werden doch nicht dargestellt.
-- Abbruch Senden Menü durch Klick links oder rechts: Wenn der Zeiger dabei auf einem Ziel ist, bei links die Auswahl und bei rechts das neue Ziel selektieren direkt durch
-
 # Offene Tests
 
 > Stand 2026-07-23: alles, was über die Leitung oder headless erreichbar ist, deckt inzwischen
@@ -154,6 +151,30 @@
 ---
 
 # Erledigt
+
+## Nachtrag: Bündnis-Flotten-Pfeile & Send-Dialog-Klick (2026-07-24)
+
+- ~~Verbündete Flotten werden doch nicht dargestellt~~ — #55 war korrekt implementiert, griff im MP
+  aber nie: `state.get("alliances", [])` kommt nach dem WebSocket-JSON-Roundtrip mit `player_a`/
+  `player_b` als **float** an (gleiche Falle wie beim serverseitigen `resume_from_save()`-Fix aus dem
+  Findings-Batch), `_get_ally_ids()` reichte diese Floats unverändert durch, und
+  `fleet.owner_id in ally_ids` (`owner_id` ist `int`) lieferte deshalb still `false` — Pfeile wurden
+  nie gezeichnet, obwohl der Server längst die vollen Flottendaten schickte (das galt vermutlich
+  schon für die alte Blip-Variante vor #55, nur fiel ein fehlender Blip kaum auf). Fix:
+  `_normalize_alliances()`/`_normalize_negotiations()` (main.gd) casten die ID-Felder beim Empfang
+  auf `int` — an beiden Client-Einstiegspunkten (MP-State-Apply UND `load_game()`, wo derselbe
+  Roundtrip-Fehler beim Speicherstand-Laden auftrat). Neuer permanenter Test
+  `tools/alliance_json_hazard_test.gd` (+ `alhaz`-Schritt in `run_checks.sh`) reproduziert den
+  Roundtrip und hätte den Bug gefangen.
+- ~~Abbruch Senden-Menü durch Klick links/rechts: Aktion auf dem Ziel unter dem Zeiger fehlt~~ — der
+  Klick brach das Menü korrekt ab, aber die eigentlich vorgesehene Folgeaktion (links = Ziel
+  auswählen, rechts = neu anvisieren, UI-01c/UI-01d) lief nie: `_unhandled_input()`s Abbruch-Zweig
+  feuert vor der Area2D-Physik-Picking-Signalkette und verschluckt den Klick per
+  `set_input_as_handled()`, bevor `_on_system_clicked`/`_on_system_right_clicked` je aufgerufen
+  werden — der Stern-Fallthrough dort war totes Codeziel. Fix: `_unhandled_input()` macht jetzt selbst
+  den Stern-Hittest (`_system_at_world()`, dieselbe Funktion wie beim Rechts-Doppelklick in
+  `_input()`) und ruft bei Treffer direkt `_on_system_clicked`/`_on_system_right_clicked` auf, sonst
+  nur `_on_send_cancelled()`.
 
 ## MP-Heartbeat: verwaiste Verbindungen erkennen (2026-07-24)
 

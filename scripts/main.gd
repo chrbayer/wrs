@@ -3212,20 +3212,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-	# UI-01c: a right-click while the send dialog is open cancels it. Clicks that land on a
-	# star are already handled (and consumed) by _on_system_right_clicked; this catches
-	# right-clicks on empty space / the panel area.
-	if send_panel.visible and event is InputEventMouseButton \
-			and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		_on_send_cancelled()
-		get_viewport().set_input_as_handled()
-		return
-
-	# #51: a left-click on empty space also closes the send dialog (a left-click landing on a star
-	# is handled by _on_system_clicked instead, which closes it and then selects that star).
-	if send_panel.visible and event is InputEventMouseButton \
-			and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		_on_send_cancelled()
+	# UI-01c/#51: left or right click while the send dialog is open cancels it. If the pointer is
+	# over a star at that moment, the SAME click also acts on it immediately — left selects it,
+	# right retargets the dialog there — via the same handlers Area2D physics picking would call.
+	# Picking never gets a chance to fire here, though: this handler runs first and, being the one
+	# that calls set_input_as_handled(), swallows the click before picking sees it — so without this
+	# inline hit-test (same _system_at_world() used for right-double-click detection in _input()),
+	# the star action was silently dropped and needed a second click. Empty space just cancels.
+	if send_panel.visible and event is InputEventMouseButton and event.pressed \
+			and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT):
+		var clicked_sys := _system_at_world(_map_to_world(event.position))
+		if clicked_sys == null:
+			_on_send_cancelled()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_on_system_clicked(clicked_sys)
+		else:
+			_on_system_right_clicked(clicked_sys)
 		get_viewport().set_input_as_handled()
 		return
 
@@ -10066,9 +10068,11 @@ func _apply_network_state(state: Dictionary) -> void:
 	# FoW visual state is already applied per-system above from server flags.
 	# _update_fog_of_war() is only for the local single-player path.
 
-	# FUT-29: read alliance / negotiation data from server snapshot
-	alliance_negotiations = state.get("negotiations", [])
-	alliances = state.get("alliances", [])
+	# FUT-29: read alliance / negotiation data from server snapshot. Normalise — JSON.parse_string
+	# turned every number into a float, which breaks `in`/`.has()` checks downstream (see the
+	# _normalize_alliances/_normalize_negotiations doc comment).
+	alliance_negotiations = _normalize_negotiations(state.get("negotiations", []))
+	alliances = _normalize_alliances(state.get("alliances", []))
 	# FUT-34: restore marauder state from server snapshot
 	_next_marauder_turn = int(state.get("next_marauder_turn", state.get("next_raid_turn", _next_marauder_turn)))
 	_marauder_held_systems = state.get("marauder_held_systems", state.get("raider_held_systems", _marauder_held_systems))
@@ -10978,6 +10982,51 @@ func _hotseat_alliance_cancel(neg_id: String) -> void:
 		func(n): return n["negotiation_id"] != neg_id)
 
 
+## Same JSON float/int hazard as game_session.gd's _normalized_neg()/resume_from_save(): numbers
+## round-tripped through JSON (MP state snapshots, save-file load) come back as float, which
+## silently breaks `in`/`.has()` checks against them (e.g. fleet.owner_id in _get_ally_ids(...))
+## even though `==` comparisons still work — masking the bug until something like #55's allied
+## fleet arrows made the missing result visible. Normalise on ingestion, not at every use site.
+func _normalize_alliances(arr: Array) -> Array:
+	var out: Array = []
+	for al in arr:
+		if not (al is Dictionary):
+			continue
+		var a: Dictionary = (al as Dictionary).duplicate(true)
+		for k in ["player_a", "player_b", "formed_turn", "notice_rounds", "terminated_by", "termination_turn"]:
+			if a.has(k):
+				a[k] = int(a[k])
+		out.append(a)
+	return out
+
+
+func _normalize_negotiations(arr: Array) -> Array:
+	var out: Array = []
+	for neg in arr:
+		if not (neg is Dictionary):
+			continue
+		var n: Dictionary = (neg as Dictionary).duplicate(true)
+		for k in ["player_a", "player_b", "created_turn", "expires_turn", "pay_a_target", "pay_b_target",
+				"last_modified_by"]:
+			if n.has(k):
+				n[k] = int(n[k])
+		if n.get("approved_by") is Array:
+			n["approved_by"] = (n["approved_by"] as Array).map(func(x): return int(x))
+		for src_key in ["pay_a_sources", "pay_b_sources"]:
+			if n.get(src_key) is Array:
+				var fixed: Array = []
+				for src in n[src_key]:
+					if src is Dictionary and src.has("system_id"):
+						var s: Dictionary = (src as Dictionary).duplicate()
+						s["system_id"] = int(s["system_id"])
+						fixed.append(s)
+					else:
+						fixed.append(src)
+				n[src_key] = fixed
+		out.append(n)
+	return out
+
+
 ## Returns an Array of player IDs that are actively allied with player_id.
 func _get_ally_ids(player_id: int) -> Array:
 	var ids: Array = []
@@ -11331,8 +11380,9 @@ func load_game(slot_name: String) -> bool:
 	game_intercept_enabled = mod.call("intercept", true)
 	game_carriers_enabled  = mod.call("carriers", true)
 	_start_game_from_state(migrated["state"])
-	alliances = migrated.get("alliances", [])
-	alliance_negotiations = migrated.get("alliance_negotiations", [])
+	# JSON numbers come back as floats (same hazard as the chat_messages re-cast below) — normalise.
+	alliances = _normalize_alliances(migrated.get("alliances", []))
+	alliance_negotiations = _normalize_negotiations(migrated.get("alliance_negotiations", []))
 	_next_neg_seq = int(migrated.get("alliance_next_neg_seq", 0))
 	_next_alliance_seq = int(migrated.get("alliance_next_seq", 0))
 
