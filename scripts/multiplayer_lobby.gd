@@ -91,30 +91,30 @@ var _lobby_chat_lines: Array[String] = []
 @onready var mp_combat_a_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatABtn
 @onready var mp_combat_s_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatSBtn
 @onready var mp_combat_d_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CombatRow/CombatDBtn
-@onready var mp_fow_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOnBtn
-@onready var mp_fow_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/FowRow/FowOffBtn
-@onready var mp_rebels_on_btn:    Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RebelsRow/RebelsOnBtn
-@onready var mp_rebels_off_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RebelsRow/RebelsOffBtn
-@onready var mp_marauders_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/MaraudersRow/MaraudersOnBtn
-@onready var mp_marauders_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/MaraudersRow/MaraudersOffBtn
-@onready var mp_contested_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ContestedRow/ContestedOnBtn
-@onready var mp_contested_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ContestedRow/ContestedOffBtn
-@onready var mp_allied_victory_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/AlliedVictoryRow/AlliedVictoryOnBtn
-@onready var mp_allied_victory_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/AlliedVictoryRow/AlliedVictoryOffBtn
-@onready var mp_diplomacy_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiplomacyRow/DiplomacyOnBtn
-@onready var mp_diplomacy_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiplomacyRow/DiplomacyOffBtn
-@onready var mp_stations_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/StationsRow/StationsOnBtn
-@onready var mp_stations_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/StationsRow/StationsOffBtn
-@onready var mp_shields_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ShieldsRow/ShieldsOnBtn
-@onready var mp_shields_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/ShieldsRow/ShieldsOffBtn
-@onready var mp_raid_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidRow/RaidOnBtn
-@onready var mp_raid_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/RaidRow/RaidOffBtn
-@onready var mp_patrols_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PatrolsRow/PatrolsOnBtn
-@onready var mp_patrols_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PatrolsRow/PatrolsOffBtn
-@onready var mp_intercept_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/InterceptRow/InterceptOnBtn
-@onready var mp_intercept_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/InterceptRow/InterceptOffBtn
-@onready var mp_carriers_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow/CarriersOnBtn
-@onready var mp_carriers_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/CarriersRow/CarriersOffBtn
+@onready var mp_fow_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/WorldGrid/FowRow/FowOnBtn
+@onready var mp_fow_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/WorldGrid/FowRow/FowOffBtn
+@onready var mp_rebels_on_btn:    Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/WorldGrid/RebelsRow/RebelsOnBtn
+@onready var mp_rebels_off_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/WorldGrid/RebelsRow/RebelsOffBtn
+@onready var mp_marauders_on_btn:   Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/WorldGrid/MaraudersRow/MaraudersOnBtn
+@onready var mp_marauders_off_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/WorldGrid/MaraudersRow/MaraudersOffBtn
+@onready var mp_contested_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/WorldGrid/ContestedRow/ContestedOnBtn
+@onready var mp_contested_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/WorldGrid/ContestedRow/ContestedOffBtn
+@onready var mp_allied_victory_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiploGrid/AlliedVictoryRow/AlliedVictoryOnBtn
+@onready var mp_allied_victory_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiploGrid/AlliedVictoryRow/AlliedVictoryOffBtn
+@onready var mp_diplomacy_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiploGrid/DiplomacyRow/DiplomacyOnBtn
+@onready var mp_diplomacy_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/DiploGrid/DiplomacyRow/DiplomacyOffBtn
+@onready var mp_stations_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/StationsRow/StationsOnBtn
+@onready var mp_stations_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/StationsRow/StationsOffBtn
+@onready var mp_shields_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/ShieldsRow/ShieldsOnBtn
+@onready var mp_shields_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/ShieldsRow/ShieldsOffBtn
+@onready var mp_raid_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/RaidRow/RaidOnBtn
+@onready var mp_raid_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/RaidRow/RaidOffBtn
+@onready var mp_patrols_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/PatrolsRow/PatrolsOnBtn
+@onready var mp_patrols_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/PatrolsRow/PatrolsOffBtn
+@onready var mp_intercept_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/InterceptRow/InterceptOnBtn
+@onready var mp_intercept_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/InterceptRow/InterceptOffBtn
+@onready var mp_carriers_on_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/CarriersRow/CarriersOnBtn
+@onready var mp_carriers_off_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/TacticalGrid/CarriersRow/CarriersOffBtn
 @onready var mp_preset_option: OptionButton = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/PresetRow/PresetOption
 @onready var mp_victory_conq_btn: Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryConqBtn
 @onready var mp_victory_d75_btn:  Button = $Background/Center/Panel/Scroll/MarginContainer/VBox/ConnectPanel/MPGameOptions/VictoryRow/VictoryD75Btn
@@ -163,6 +163,10 @@ const TACTIC_NAMES: Dictionary = {
 	Player.AiTactic.LLM: "llm",
 }
 
+# Fallback host:port when the address field is empty — used at first-run init and as the
+# one-off refill when the Secure toggle is pressed on an emptied field.
+const _DEFAULT_SERVER_ADDR := "127.0.0.1:7778"
+
 
 func _ready() -> void:
 	var has_cert := false
@@ -171,7 +175,8 @@ func _ready() -> void:
 			has_cert = true
 			break
 	_opt_btn(secure_checkbox, has_cert)
-	server_ip_input.text = ("wss://" if has_cert else "ws://") + "127.0.0.1:7778"
+	server_ip_input.text = ("wss://" if has_cert else "ws://") + _DEFAULT_SERVER_ADDR
+	server_ip_input.placeholder_text = ("wss://" if has_cert else "ws://") + _DEFAULT_SERVER_ADDR
 	secure_checkbox.toggled.connect(_on_secure_toggled)
 	server_ip_input.text_changed.connect(_on_server_ip_changed)
 	public_server_btn.visible = ServerConfig.PUBLIC_SERVER_HOST != ""
@@ -311,31 +316,35 @@ func _refresh_texts() -> void:
 	mp_combat_s_btn.tooltip_text = _t("tt_standard")
 	mp_combat_d_btn.text = _t("defensive")
 	mp_combat_d_btn.tooltip_text = _t("tt_defensive")
-	get_node(opts + "/FowRow/FowLbl").text = _t("fow_label")
+	get_node(opts + "/WorldGrid/FowRow/FowLbl").text = _t("fow_label")
 	mp_fow_on_btn.text = _t("fow_on")
 	mp_fow_on_btn.tooltip_text = _t("mp_tt_fow_on")
 	mp_fow_off_btn.text = _t("fow_off")
 	mp_fow_off_btn.tooltip_text = _t("mp_tt_fow_off")
-	get_node(opts + "/RebelsRow/RebelsLbl").text = _t("rebels_label")
+	get_node(opts + "/WorldGrid/RebelsRow/RebelsLbl").text = _t("rebels_label")
 	mp_rebels_on_btn.text = _t("on")
 	mp_rebels_on_btn.tooltip_text = _t("tt_rebels_on")
 	mp_rebels_off_btn.text = _t("off")
 	mp_rebels_off_btn.tooltip_text = _t("tt_rebels_off")
-	get_node(opts + "/MaraudersRow/MaraudersLbl").text = _t("marauders_label")
+	get_node(opts + "/WorldGrid/MaraudersRow/MaraudersLbl").text = _t("marauders_label")
 	mp_marauders_on_btn.text = _t("on")
 	mp_marauders_on_btn.tooltip_text = _t("tt_marauders_on")
 	mp_marauders_off_btn.text = _t("off")
 	mp_marauders_off_btn.tooltip_text = _t("tt_marauders_off")
-	get_node(opts + "/ContestedRow/ContestedLbl").text = _t("contested_label")
-	get_node(opts + "/DiplomacyRow/DiplomacyLbl").text = _t("diplomacy_label")
-	get_node(opts + "/StationsRow/StationsLbl").text = _t("stations_label")
-	get_node(opts + "/ShieldsRow/ShieldsLbl").text = _t("shields_label")
-	get_node(opts + "/RaidRow/RaidLbl").text = _t("raid_mode_label")
-	get_node(opts + "/PatrolsRow/PatrolsLbl").text = _t("patrols_label")
-	get_node(opts + "/InterceptRow/InterceptLbl").text = _t("intercept_label")
-	get_node(opts + "/CarriersRow/CarriersLbl").text = _t("carriers_label")
+	get_node(opts + "/WorldGrid/ContestedRow/ContestedLbl").text = _t("contested_label")
+	get_node(opts + "/DiploGrid/DiplomacyRow/DiplomacyLbl").text = _t("diplomacy_label")
+	get_node(opts + "/TacticalGrid/StationsRow/StationsLbl").text = _t("stations_label")
+	get_node(opts + "/TacticalGrid/ShieldsRow/ShieldsLbl").text = _t("shields_label")
+	get_node(opts + "/TacticalGrid/RaidRow/RaidLbl").text = _t("raid_mode_label")
+	get_node(opts + "/TacticalGrid/PatrolsRow/PatrolsLbl").text = _t("patrols_label")
+	get_node(opts + "/TacticalGrid/InterceptRow/InterceptLbl").text = _t("intercept_label")
+	get_node(opts + "/TacticalGrid/CarriersRow/CarriersLbl").text = _t("carriers_label")
 	get_node(opts + "/PresetRow/PresetLbl").text = _t("preset_label")
 	_mp_refresh_preset_labels()
+	get_node(opts + "/MatchHeading").text = _t("sect_match")  # #49: mirrors the SP setup screen headings
+	get_node(opts + "/WorldHeading").text = _t("sect_world")
+	get_node(opts + "/DiploHeading").text = _t("sect_diplomacy")
+	get_node(opts + "/TacticalHeading").text = _t("sect_tactical")
 	mp_contested_on_btn.text = _t("on")
 	mp_contested_on_btn.tooltip_text = _t("tt_contested_on")
 	mp_contested_off_btn.text = _t("off")
@@ -776,17 +785,21 @@ func _try_next_rejoin_token() -> void:
 ## Checkbox toggled by the user → rewrite the URL field with the matching scheme.
 func _on_secure_toggled(pressed: bool) -> void:
 	_opt_btn(secure_checkbox, pressed)
+	server_ip_input.placeholder_text = ("wss://" if pressed else "ws://") + _DEFAULT_SERVER_ADDR
 	var raw = server_ip_input.text.strip_edges()
 	if raw.begins_with("wss://"):
 		raw = raw.substr(6)
 	elif raw.begins_with("ws://"):
 		raw = raw.substr(5)
+	if raw.is_empty():
+		raw = _DEFAULT_SERVER_ADDR  # one-off refill — toggling a blank field shouldn't leave a bare scheme
 	# Temporarily disconnect to avoid re-triggering _on_server_ip_changed → toggled loop
 	server_ip_input.text_changed.disconnect(_on_server_ip_changed)
 	server_ip_input.text = ("wss://" if pressed else "ws://") + raw
 	server_ip_input.text_changed.connect(_on_server_ip_changed)
 	if _state == LobbyState.CONNECT:
 		_populate_saved_games_list()
+	_save_mp_settings()  # remember the address (with its new scheme) across screen switches
 
 
 ## URL field edited by the user → sync button color and refresh saved games list.
@@ -798,6 +811,7 @@ func _on_server_ip_changed(text: String) -> void:
 		_opt_btn(secure_checkbox, false)
 	if _state == LobbyState.CONNECT:
 		_populate_saved_games_list()
+	_save_mp_settings()  # remember the address across screen switches (#lost-server-address)
 
 
 func _build_server_url() -> String:
@@ -1207,6 +1221,7 @@ func _save_mp_settings() -> void:
 	cfg.set_value("mp", "slow_ai_takeover_hours", _mp_slow_ai_takeover_hours)
 	cfg.set_value("mp", "public",                _mp_public)
 	cfg.set_value("mp", "seed", _mp_seed_input.text.strip_edges() if _mp_seed_input else "")
+	cfg.set_value("mp", "server_address", server_ip_input.text.strip_edges())
 	cfg.save(_SETTINGS_FILE)
 
 
@@ -1244,6 +1259,12 @@ func _load_mp_settings() -> void:
 		mp_slow_takeover_opt.selected = idx_t
 	if _mp_seed_input:
 		_mp_seed_input.text = str(cfg.get_value("mp", "seed", ""))
+	# Remember the last-used server address across screen switches / restarts (falls back to the
+	# _ready() default of ws(s)://127.0.0.1:7778 the first time, when nothing is saved yet).
+	var saved_addr: String = str(cfg.get_value("mp", "server_address", ""))
+	if not saved_addr.is_empty():
+		server_ip_input.text = saved_addr
+		_on_server_ip_changed(saved_addr)  # sync the secure checkbox to the restored scheme
 
 
 # ── FUT-25: Game browser ───────────────────────────────────────────────────────

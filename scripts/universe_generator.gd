@@ -7,6 +7,7 @@ const MIN_SYSTEM_DISTANCE: float = 120.0
 const MAX_SYSTEM_DISTANCE: float = 250.0  # Max distance for visibility/connectivity
 const MAP_EDGE_MARGIN: float = 100.0  # Minimum distance from viewport edges
 const MAX_PLACEMENT_ATTEMPTS: int = 100
+const BOTTOM_HUD_MARGIN: float = 100.0  # Extra margin for the bottom HUD bar
 
 # FUT-23 start fairness: brute-force the max-min-dispersion start selection when the combination count
 # is at or below this; larger maps fall back to the greedy pick.
@@ -16,6 +17,18 @@ const MAX_START_COMBINATIONS: int = 1000000
 const STAR_PREFIXES = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta",
 					   "Nova", "Proxima", "Sirius", "Vega", "Rigel", "Altair"]
 const STAR_SUFFIXES = ["Prime", "Major", "Minor", "I", "II", "III", "IV", "V"]
+
+
+## The world-space rect systems are placed within, derived from the project's design resolution
+## (identical on server and client, see main._generate_universe()) rather than any live viewport —
+## so it can also be recomputed client-side for #48's universe border without needing systems data.
+static func generation_bounds() -> Rect2:
+	var viewport_size = Vector2(
+		ProjectSettings.get_setting("display/window/size/viewport_width"),
+		ProjectSettings.get_setting("display/window/size/viewport_height")
+	)
+	var edge = MAP_EDGE_MARGIN
+	return Rect2(edge, edge, viewport_size.x - edge * 2, viewport_size.y - edge * 2 - BOTTOM_HUD_MARGIN)
 
 
 ## Generate star system positions
@@ -158,12 +171,20 @@ static func _greedy_starts(positions: Array[Vector2], player_count: int) -> Arra
 	return selected
 
 
-## Generate a random star name
-static func generate_star_name() -> String:
-	var prefix = STAR_PREFIXES.pick_random()
-	if randf() > 0.5:
-		return prefix + " " + STAR_SUFFIXES.pick_random()
-	return prefix
+## Generate a random star name. `used` collects names already given out this universe (system_name ->
+## true) so callers can avoid duplicates (#52: bare prefixes only have 12 possible values, so without
+## rejection sampling a ~20-system map collides quickly, e.g. two "Altair"). Falls back to a numbered
+## name once the ~108-combination pool is exhausted (large maps) — still deterministic under the seeded RNG.
+static func generate_star_name(used: Dictionary = {}) -> String:
+	for _attempt in range(50):
+		var prefix = STAR_PREFIXES.pick_random()
+		var name = prefix + " " + STAR_SUFFIXES.pick_random() if randf() > 0.5 else prefix
+		if not used.has(name):
+			return name
+	var n = 1
+	while used.has("Star %d" % n):
+		n += 1
+	return "Star %d" % n
 
 
 ## Generate random production rate

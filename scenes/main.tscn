@@ -608,7 +608,7 @@ theme_override_constants/separation = 6
 [node name="GameOptionsLabel" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "--- Game Options ---"
+text = "— Game Options —"
 horizontal_alignment = 1
 
 [node name="PresetRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
@@ -628,7 +628,7 @@ theme_override_font_sizes/font_size = 20
 [node name="MatchHeading" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "-- Match --"
+text = "— Match —"
 horizontal_alignment = 1
 
 [node name="GalaxyRow" type="HBoxContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
@@ -727,7 +727,7 @@ tooltip_text = "Win by controlling 60% of all star systems"
 [node name="WorldHeading" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "-- World --"
+text = "— World —"
 horizontal_alignment = 1
 
 [node name="WorldGrid" type="GridContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
@@ -835,7 +835,7 @@ tooltip_text = "Contested Systems disabled: no contested objectives"
 [node name="DiploHeading" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "-- Diplomacy --"
+text = "— Diplomacy —"
 horizontal_alignment = 1
 
 [node name="DiploGrid" type="GridContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
@@ -893,7 +893,7 @@ tooltip_text = "Allied victory disabled: only a single player can win (classic)"
 [node name="TacticalHeading" type="Label" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "-- Tactical modules --"
+text = "— Tactical modules —"
 horizontal_alignment = 1
 
 [node name="TacticalGrid" type="GridContainer" parent="HUD/SetupScreen/Scroll/VBox/GameOptions"]

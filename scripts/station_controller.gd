@@ -321,47 +321,51 @@ static func on_station_clicked(main: Node, station_idx: int) -> void:
 
 	var station = main.stations[station_idx]
 
-	# Order mode: source/target selection (stations)
-	if main.order_mode:
-		if main.order_mode_phase == 0:
-			if station["owner_id"] != main.current_player:
-				main.system_info_label.text = main._t("only_owned")
+	# #54: while MP wait-locked, a station click is read-only (select/info) only — none of the
+	# mutating continuations below (order mode, shield pairing, send-fleet-from-selected-source)
+	# run, matching how a plain left-click on a star already behaves.
+	if not main._mp_waiting_lock:
+		# Order mode: source/target selection (stations)
+		if main.order_mode:
+			if main.order_mode_phase == 0:
+				if station["owner_id"] != main.current_player:
+					main.system_info_label.text = main._t("only_owned")
+					return
+				main.order_pending_source_id = station["id"] + ShipTypes.STATION_ID_OFFSET
+				# Mark source station as selected
+				if main.selected_system:
+					main.selected_system.set_selected(false)
+					main.selected_system = null
+				main.selected_station_idx = station_idx
+				main.order_mode_phase = 1
+				main.system_info_label.text = main._t("click_target")
 				return
-			main.order_pending_source_id = station["id"] + ShipTypes.STATION_ID_OFFSET
-			# Mark source station as selected
-			if main.selected_system:
-				main.selected_system.set_selected(false)
-				main.selected_system = null
-			main.selected_station_idx = station_idx
-			main.order_mode_phase = 1
-			main.system_info_label.text = main._t("click_target")
-			return
-		elif main.order_mode_phase == 1:
-			main._open_order_config(main.order_pending_source_id, station["id"] + ShipTypes.STATION_ID_OFFSET)
+			elif main.order_mode_phase == 1:
+				main._open_order_config(main.order_pending_source_id, station["id"] + ShipTypes.STATION_ID_OFFSET)
+				return
+
+		# Shield partner selection mode (source is a star system, target is a station)
+		if main.shield_select_source:
+			try_activate_shield_mixed_system_to_station(main, main.shield_select_source, station_idx)
+			main.shield_select_source = null
 			return
 
-	# Shield partner selection mode (source is a star system, target is a station)
-	if main.shield_select_source:
-		try_activate_shield_mixed_system_to_station(main, main.shield_select_source, station_idx)
-		main.shield_select_source = null
-		return
-
-	# Shield partner selection mode (source is a station, target is a station)
-	if main._station_shield_source_idx >= 0:
-		try_activate_shield_mixed_station_to_station(main, main._station_shield_source_idx, station_idx)
-		main._station_shield_source_idx = -1
-		return
-
-	# If we have a selected source (system or station) with ships, start send fleet
-	if main.selected_system and main.selected_system != null:
-		if main.selected_system.owner_id == main.current_player and main.selected_system.get_total_ships() > 0:
-			start_send_fleet_to_station(main, main.selected_system, station_idx)
+		# Shield partner selection mode (source is a station, target is a station)
+		if main._station_shield_source_idx >= 0:
+			try_activate_shield_mixed_station_to_station(main, main._station_shield_source_idx, station_idx)
+			main._station_shield_source_idx = -1
 			return
-	if main.selected_station_idx >= 0 and main.selected_station_idx != station_idx:
-		var src = main.stations[main.selected_station_idx]
-		if src["owner_id"] == main.current_player and (src["fighter_count"] + src["bomber_count"]) > 0:
-			start_send_fleet_station_to_station(main, main.selected_station_idx, station_idx)
-			return
+
+		# If we have a selected source (system or station) with ships, start send fleet
+		if main.selected_system and main.selected_system != null:
+			if main.selected_system.owner_id == main.current_player and main.selected_system.get_total_ships() > 0:
+				start_send_fleet_to_station(main, main.selected_system, station_idx)
+				return
+		if main.selected_station_idx >= 0 and main.selected_station_idx != station_idx:
+			var src = main.stations[main.selected_station_idx]
+			if src["owner_id"] == main.current_player and (src["fighter_count"] + src["bomber_count"]) > 0:
+				start_send_fleet_station_to_station(main, main.selected_station_idx, station_idx)
+				return
 
 	# Toggle selection on same station
 	if main.selected_station_idx == station_idx:
@@ -388,7 +392,7 @@ static func on_station_clicked(main: Node, station_idx: int) -> void:
 
 ## Handle station double-click
 static func on_station_double_clicked(main: Node, station_idx: int) -> void:
-	if main.game_ended or main.transition_screen.visible or main.combat_report_screen.visible:
+	if main.game_ended or main._map_actions_blocked() or main.combat_report_screen.visible:
 		return
 	if main.send_panel.visible:
 		if main.send_target_station_idx == station_idx:
@@ -522,6 +526,8 @@ static func on_build_station_pressed(main: Node) -> void:
 		main._set_button_highlighted(main.build_station_btn, false)
 		main.system_info_label.text = ""
 		main.queue_redraw()
+		return
+	if main._mp_waiting_lock:  # #54: entering placement mode is a mutating flow, toggling off is not
 		return
 	if count_player_stations(main, main.current_player) >= ShipTypes.MAX_STATIONS_PER_PLAYER:
 		main.system_info_label.text = main._t("station_max") % [count_player_stations(main, main.current_player), ShipTypes.MAX_STATIONS_PER_PLAYER]

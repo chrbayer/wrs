@@ -26,6 +26,12 @@ var _players: Array = []
 var _pending_orders: Dictionary = {}
 var _resolving: bool = false  # FUT-37: guard against re-entrant resolution while an async LLM turn is in flight
 
+# #46: AI/LLM decisions for the CURRENT round, gathered as soon as the round starts (in parallel with
+# the human(s) still deciding) rather than only once all humans have submitted. See _start_ai_gathering.
+var _prefetch_gathered: Dictionary = {}  # pid -> decisions, filled in as _run_ai_gathering progresses
+var _prefetch_active: bool = false       # a prefetch was started for the round currently in progress
+var _prefetch_done: bool = false         # the sequential gather loop below has finished
+
 # The instantiated main.gd game node (added as child when game starts)
 var _game: Node = null
 
@@ -1259,6 +1265,10 @@ func _handle_start_game(player_id: int, data: Dictionary) -> void:
 		_turn_deadline_unix = _calculate_next_deadline()
 	_broadcast_turn_status()
 
+	# #46: turn 1 is the first round-start — kick off AI/LLM gathering right away instead of waiting
+	# for the human(s) to submit.
+	_start_ai_gathering()
+
 	if DEBUG_SESSION:
 		print("[Session %s] started with %d players, state sent per-player" % [game_code, player_configs.size()])
 	print("GameSession %s: started with %d players" % [game_code, player_configs.size()])
@@ -1370,6 +1380,37 @@ func _broadcast_turn_status() -> void:
 
 # ── Turn resolution ────────────────────────────────────────────────────────────
 
+## #46: kick off this round's AI/LLM gathering AS SOON AS the round starts, instead of only once
+## every human has submitted. The game state is frozen at start-of-round until _resolve_turn applies
+## everything (human orders only ever accumulate in _pending_orders), so gathering here or later reads
+## the exact same state — the only thing that changes is WHEN in wall-clock time the (potentially slow)
+## LLM HTTP call happens, letting it overlap the human(s)' own decision time instead of only starting
+## after they're done. Call at every round-start point: first turn (_start_game), a resumed session,
+## and the end of each _resolve_turn (for the NEXT round).
+func _start_ai_gathering() -> void:
+	if _game == null or _game.game_ended:
+		return
+	_prefetch_gathered = {}
+	_prefetch_done = false
+	_prefetch_active = true
+	_run_ai_gathering()  # not awaited — runs in the background; _resolve_turn polls _prefetch_done
+
+
+## Sequential gather loop (mirrors the old inline loop in _resolve_turn). Kept sequential among AI/LLM
+## slots on purpose — the local LLM server is single-slot/GPU-bound, so concurrent requests would add
+## contention rather than save time (see memory reference_llm_single_slot). Only the START time moved
+## earlier; per-slot latency and ordering are unchanged.
+func _run_ai_gathering() -> void:
+	for pid in range(_game.players.size()):
+		if _game.players[pid].is_eliminated:
+			continue
+		var entry = _find_player(pid)
+		var is_disconnected = entry != null and entry["disconnected"]
+		if _game.players[pid].is_ai or is_disconnected:
+			_prefetch_gathered[pid] = await _gather_ai_orders(pid, is_disconnected)
+	_prefetch_done = true
+
+
 func _try_resolve_turn() -> void:
 	# FUT-28: In slow mode the turn only resolves at the wall-clock deadline.
 	# Even if all players have submitted, we never resolve early.
@@ -1402,14 +1443,24 @@ func _resolve_turn() -> void:
 	# player can always manually redirect ships this turn before their standing orders sweep up the rest.
 	# 1. Gather every AI / disconnected-human decision on the start-of-round state (nothing applied yet).
 	# _players only holds connected/disconnected humans — AI slots have no entry, so iterate _game.players.
-	var _gathered: Dictionary = {}  # pid -> decisions
-	for pid in range(_game.players.size()):
-		if _game.players[pid].is_eliminated:
-			continue
-		var entry = _find_player(pid)
-		var is_disconnected = entry != null and entry["disconnected"]
-		if _game.players[pid].is_ai or is_disconnected:
-			_gathered[pid] = await _gather_ai_orders(pid, is_disconnected)  # await: LLM resolves async
+	# #46: normally this was already started at round-begin (_start_ai_gathering) and has been running in
+	# the background while the human(s) decided — just wait for it to finish (often already done by now).
+	var _gathered: Dictionary
+	if _prefetch_active:
+		while not _prefetch_done:
+			await get_tree().process_frame
+		_gathered = _prefetch_gathered
+		_prefetch_active = false
+	else:
+		# Safety net — should not normally happen (every round-start path calls _start_ai_gathering).
+		_gathered = {}
+		for pid in range(_game.players.size()):
+			if _game.players[pid].is_eliminated:
+				continue
+			var entry = _find_player(pid)
+			var is_disconnected = entry != null and entry["disconnected"]
+			if _game.players[pid].is_ai or is_disconnected:
+				_gathered[pid] = await _gather_ai_orders(pid, is_disconnected)
 
 	# 2. Apply human MANUAL orders (before standing, so manual redirection always wins).
 	for entry in _players:
@@ -1423,7 +1474,16 @@ func _resolve_turn() -> void:
 		_game._execute_standing_orders(entry["player_id"])
 
 	# 4. Apply the gathered AI decisions (order is mechanically neutral — combat/movement run in process).
+	# #46 safety: a human counted as "disconnected" when their decision was gathered (possibly at
+	# round-start, well before resolution) may have reconnected and submitted real orders since —
+	# already applied in step 2. Re-check current connection status here so their stale fallback
+	# decision (which can include diplomacy actions like an unwanted alliance termination) isn't
+	# ALSO applied on top of their real one. True AI slots are never affected (they don't reconnect).
 	for _apid in _gathered:
+		if _apid < _game.players.size() and not _game.players[_apid].is_ai:
+			var _apid_entry = _find_player(_apid)
+			if _apid_entry != null and not _apid_entry["disconnected"]:
+				continue  # reconnected since gather started — real orders already applied in step 2
 		_apply_gathered_ai_orders(_apid, _gathered[_apid])
 
 	# 5. Process the turn (production, rebellion, fleet movement, combat)
@@ -1457,6 +1517,11 @@ func _resolve_turn() -> void:
 	_pending_orders.clear()
 	# FUT-28: calculate next wall-clock deadline for the new turn
 	_turn_deadline_unix = _calculate_next_deadline() if _slow_mode else 0.0
+
+	# #46: the NEXT round now starts — kick off its AI/LLM gathering right away (no-ops if the game
+	# just ended). Placed after the reset above so is_eliminated/current_turn/pending state all match
+	# what the new round will actually look like when humans start submitting against it.
+	_start_ai_gathering()
 
 	# 6. Auto-save after each resolved turn
 	_save_mp_game()
@@ -2522,6 +2587,32 @@ func _save_mp_game() -> void:
 		print("[Session %s] saved to %s (turn %d)" % [game_code, path, _game.current_turn])
 
 
+## Same JSON float/int hazard as the alliances restore: `player_a`/`player_b`/`approved_by` etc.
+## come back as floats after a save round-trip, which silently breaks `in`/`.has()` checks against
+## them even though `==` comparisons still work (see resume_from_save's alliances loop for the
+## measured evidence). Normalises every id-typed field a negotiation dict carries.
+func _normalized_neg(neg: Dictionary) -> Dictionary:
+	var n: Dictionary = (neg as Dictionary).duplicate(true)
+	for k in ["player_a", "player_b", "created_turn", "expires_turn", "pay_a_target", "pay_b_target",
+			"last_modified_by"]:
+		if n.has(k):
+			n[k] = int(n[k])
+	if n.get("approved_by") is Array:
+		n["approved_by"] = (n["approved_by"] as Array).map(func(x): return int(x))
+	for src_key in ["pay_a_sources", "pay_b_sources"]:
+		if n.get(src_key) is Array:
+			var fixed: Array = []
+			for src in n[src_key]:
+				if src is Dictionary and src.has("system_id"):
+					var s: Dictionary = (src as Dictionary).duplicate()
+					s["system_id"] = int(s["system_id"])
+					fixed.append(s)
+				else:
+					fixed.append(src)
+			n[src_key] = fixed
+	return n
+
+
 ## Restore a session from a save envelope (already version-checked by ServerMain).
 ## Populates _game, _players (all disconnected), _slot_configs, and _max_players.
 ## Returns true on success.
@@ -2568,7 +2659,7 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	# Restore alliance state (FUT-29)
 	_alliance_negotiations.clear()
 	for neg_id in envelope.get("alliance_negotiations", {}):
-		_alliance_negotiations[neg_id] = envelope["alliance_negotiations"][neg_id]
+		_alliance_negotiations[neg_id] = _normalized_neg(envelope["alliance_negotiations"][neg_id])
 	_next_neg_seq = int(envelope.get("alliance_next_neg_seq", 0))
 	_next_alliance_seq = int(envelope.get("alliance_next_seq", 0))
 	# If the deadline passed during a server restart, recalculate for the next slot
@@ -2636,10 +2727,23 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_game.alliances.clear()
 	for al in envelope.get("alliances", []):
 		if al is Dictionary:
-			_game.alliances.append(al)
+			var _al: Dictionary = (al as Dictionary).duplicate()
+			# JSON.parse_string turns every number into a float. Dictionary key lookups (e.g.
+			# allied_ids.has(sys.owner_id) in game_state_serializer/update_system_memory_for_player)
+			# treat int and float as DIFFERENT keys even when numerically equal — {1.0:true}.has(1) is
+			# false — so an un-normalised player_a/player_b silently breaks shared vision after a
+			# resume (the == comparisons used elsewhere still work fine, masking this for a long time).
+			for _k in ["player_a", "player_b", "formed_turn", "notice_rounds", "terminated_by", "termination_turn"]:
+				if _al.has(_k):
+					_al[_k] = int(_al[_k])
+			_game.alliances.append(_al)
 
 	state = SessionState.IN_PROGRESS
 	_resumed_from_save = true
+
+	# #46: a save is always written right after a round fully resolved (_save_mp_game in
+	# _resolve_turn), so resuming lands exactly at a round-start boundary — kick off gathering here too.
+	_start_ai_gathering()
 
 	# Start abandon timer immediately — players must reconnect within the window
 	_check_abandon()

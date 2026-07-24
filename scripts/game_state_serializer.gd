@@ -57,18 +57,20 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		elif al.get("player_b") == player_id:
 			allied_ids[al["player_a"]] = true
 
-	# Build point scan sources (owned stars + stations)
+	# Build point scan sources (owned stars + stations). #53: an ally's scan sources count too — shared
+	# vision should extend to whatever the ally can see, not just the ally's own systems (which are
+	# already unconditionally visible below via allied_ids on visible_ids).
 	var scan_sources: Array = []
 	for sys in game.systems:
-		if sys.owner_id == player_id:
+		if sys.owner_id == player_id or allied_ids.has(sys.owner_id):
 			scan_sources.append({"pos": sys.position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in game.stations:
-		if station["owner_id"] == player_id and station["operative"]:
+		if (station["owner_id"] == player_id or allied_ids.has(station["owner_id"])) and station["operative"]:
 			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	# Patrol fleets scan the already-traveled portion of their path.
 	var patrol_corridors: Array = []
 	for f in game.fleets_in_transit:
-		if f.is_patrol and f.owner_id == player_id:
+		if f.is_patrol and (f.owner_id == player_id or allied_ids.has(f.owner_id)):
 			var home_id: int = f.source_system_id if f.outbound else f.target_system_id
 			var home_pos: Vector2 = game._get_entity_position(home_id)
 			if home_pos == Vector2.ZERO:

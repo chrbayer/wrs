@@ -69,6 +69,10 @@ var _mp_slow_mode: bool = false
 var _mp_orders_submitted: bool = false  # true after local player submitted in slow mode
 var _mp_deadline_unix: float = 0.0      # Unix timestamp of turn deadline (0 = not set)
 var _mp_deadline_tick: float = 0.0      # countdown timer for turn_label deadline display
+## #54: true from the moment the local player submits in NORMAL (non-slow) MP mode until the new
+## round's state arrives. Unlike the old full-screen transition_screen wait, the board stays visible
+## and read-only interactions (select/info, chat, diplomacy) keep working — see _map_actions_blocked().
+var _mp_waiting_lock: bool = false
 
 ## FUT-32: game logging (SP only; default off; enabled via settings)
 var _game_seed: int = 0
@@ -596,8 +600,8 @@ func _draw() -> void:
 		draw_texture_rect(visibility_texture,
 			Rect2(tex_offset, visibility_texture.get_size() * tex_zoom), false)
 
-	# Universe boundary marker (touch + web only)
-	if (_touch_mode or OS.has_feature("web")) and game_started and not setup_screen.visible:
+	# Universe boundary marker — orientation aid, shown on every platform
+	if game_started and not setup_screen.visible:
 		_draw_universe_border()
 
 	# Draw shield lines after visibility overlay, before fleet arrow
@@ -1498,13 +1502,7 @@ func _generate_universe() -> void:
 	# get_viewport().get_visible_rect() differs between server (headless, may have
 	# a larger display) and client (windowed), causing systems to be placed
 	# outside the client's visible area. ProjectSettings is identical on both.
-	var viewport_size = Vector2(
-		ProjectSettings.get_setting("display/window/size/viewport_width"),
-		ProjectSettings.get_setting("display/window/size/viewport_height")
-	)
-	var edge = UniverseGenerator.MAP_EDGE_MARGIN
-	var bottom_hud = 100  # Extra margin for bottom HUD bar
-	var bounds = Rect2(edge, edge, viewport_size.x - edge * 2, viewport_size.y - edge * 2 - bottom_hud)
+	var bounds = UniverseGenerator.generation_bounds()
 
 	var gen_result = UniverseGenerator.generate_system_positions(
 		system_count, bounds, player_count
@@ -1527,10 +1525,12 @@ func _generate_universe() -> void:
 		positions, player_starts, production_rates)
 
 	# Create systems
+	var _used_star_names: Dictionary = {}  # #52: reject duplicate names within this universe
 	for i in range(positions.size()):
 		var system = star_system_scene.instantiate() as StarSystem
 		system.system_id = i
-		system.system_name = UniverseGenerator.generate_star_name()
+		system.system_name = UniverseGenerator.generate_star_name(_used_star_names)
+		_used_star_names[system.system_name] = true
 		system.position = positions[i]
 		system.production_rate = production_rates[i]
 
@@ -1637,17 +1637,21 @@ func _update_fog_of_war() -> void:
 
 	# Collect scan sources: {pos, radius} — owned systems/stations use MAX_SYSTEM_DISTANCE,
 	# patrol fleets use their actual sensor radius (SENSOR_BASE_PATROL + ships * PER_SHIP).
+	# #53: an ally's scan sources count too — shared vision extends to whatever the ally can see,
+	# not just the ally's own systems (already unconditionally visible above via allied_systems).
 	var scan_sources: Array = []
 	for sys in owned_systems:
 		scan_sources.append({"pos": sys.position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
+	for sys in allied_systems:
+		scan_sources.append({"pos": sys.position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in stations:
-		if station["owner_id"] == current_player and station["operative"]:
+		if (station["owner_id"] == current_player or station["owner_id"] in ally_ids) and station["operative"]:
 			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	# Patrol fleets scan the already-traveled portion of their path this turn.
 	# Scan only the delta segment flown this turn: prev_pos -> current_pos.
 	var patrol_corridors: Array = []  # {start, end, radius}
 	for fleet in fleets_in_transit:
-		if fleet.is_patrol and fleet.owner_id == current_player:
+		if fleet.is_patrol and (fleet.owner_id == current_player or fleet.owner_id in ally_ids):
 			var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
 			var home_pos := _get_entity_world_pos(home_id)
 			if home_pos == Vector2.ZERO:
@@ -1848,16 +1852,21 @@ func update_system_memory_for_player(player_id: int) -> void:
 	if not system_memory.has(player_id):
 		system_memory[player_id] = {}
 
+	# Phase 3 — Shared vision: allied player IDs (computed first so scan sources can use it, #53)
+	var allied_ids_m := _get_ally_ids(player_id)
+
+	# #53: an ally's scan sources count too — shared vision extends to whatever the ally can see,
+	# not just the ally's own systems (already unconditionally visible below via allied_ids_m).
 	var scan_sources: Array = []
 	for sys in systems:
-		if sys.owner_id == player_id:
+		if sys.owner_id == player_id or sys.owner_id in allied_ids_m:
 			scan_sources.append({"pos": sys.position, "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	for station in stations:
-		if station["owner_id"] == player_id and station["operative"]:
+		if (station["owner_id"] == player_id or station["owner_id"] in allied_ids_m) and station["operative"]:
 			scan_sources.append({"pos": station["position"], "radius": UniverseGenerator.MAX_SYSTEM_DISTANCE})
 	var patrol_corridors_m: Array = []
 	for fleet in fleets_in_transit:
-		if fleet.is_patrol and fleet.owner_id == player_id:
+		if fleet.is_patrol and (fleet.owner_id == player_id or fleet.owner_id in allied_ids_m):
 			var home_id := fleet.source_system_id if fleet.outbound else fleet.target_system_id
 			var home_pos := _get_entity_world_pos(home_id)
 			if home_pos == Vector2.ZERO:
@@ -1877,9 +1886,6 @@ func update_system_memory_for_player(player_id: int) -> void:
 				seg_s = fleet.waypoint.lerp(home_pos, pp)
 				seg_e = fleet.waypoint.lerp(home_pos, pc)
 			patrol_corridors_m.append({"start": seg_s, "end": seg_e, "radius": r})
-
-	# Phase 3 — Shared vision: allied player IDs
-	var allied_ids_m := _get_ally_ids(player_id)
 
 	for system in systems:
 		var visible = system.owner_id == player_id or system.owner_id in allied_ids_m
@@ -2494,13 +2500,52 @@ func _get_player_dominance(player_id: int) -> float:
 	return power_scores.get(player_id, 0.0) / avg_power
 
 
+## #54: true while state-changing map actions must be blocked — SP hotseat's other-player
+## transition / the brief MP turn-resolution moment (transition_screen), or normal-mode MP's
+## "my orders are in, waiting on others" period (_mp_waiting_lock, which deliberately does NOT
+## raise transition_screen so chat/diplomacy and read-only selection stay usable). Gates only
+## MUTATING entry points (double-click action panels, right-click send, mode-entry toolbar
+## buttons) — plain single-click select/info is intentionally exempt, see _on_system_clicked.
+func _map_actions_blocked() -> bool:
+	return transition_screen.visible or _mp_waiting_lock
+
+
+## #54: called right as the read-only MP wait period begins (local player just submitted in
+## normal mode). Any mode the player was still mid-flow in gets force-cancelled so no half-open
+## mutating flow (whose target clicks would otherwise silently no-op under the new lock) survives
+## into the wait period.
+func _cancel_all_action_modes() -> void:
+	if order_mode:
+		_exit_order_mode()
+	if patrol_mode:
+		patrol_mode = false
+		patrol_source_system = null
+	if intercept_mode:
+		intercept_mode = false
+		intercept_source_system = null
+	gift_fleet_mode = false
+	shield_select_source = null
+	_station_shield_source_idx = -1
+	if station_placement_mode:
+		station_placement_mode = false
+		_set_button_highlighted(build_station_btn, false)
+	carrier_dispatch_mode = 0
+	if park_mode:
+		park_mode = false
+		park_source_system = null
+		park_retask_fleet = null
+	queue_redraw()
+
+
 func _on_system_clicked(system: StarSystem) -> void:
 	if game_ended or transition_screen.visible or combat_report_screen.visible:
 		return
 	if order_config_panel.visible:
 		return
 	if send_panel.visible:
-		return
+		# #51: close the dialog and fall through — the click then selects this star normally,
+		# same as if the dialog hadn't been open (source selection is untouched by the cancel).
+		_on_send_cancelled()
 
 	# FUT-38: dispatching a selected parked carrier to a target system
 	if carrier_dispatch_mode > 0 and selected_parked_carrier != null:
@@ -2611,13 +2656,14 @@ func _on_system_clicked(system: StarSystem) -> void:
 
 ## UI-01a: Right-click on a target system dispatches a fleet from the currently selected
 ## source (owned system OR station). Desktop-only — left-click always just selects now.
-## UI-01c: a single right-click while the send dialog is already open cancels it. Modal
-## target-selection flows (order/gift/shield/carrier/patrol/intercept/park) keep their own
-## left-click handling, so we ignore right-click there and fall through WITHOUT consuming so
-## _unhandled_input can cancel those modes.
+## UI-01c: right-click on the dialog's current target cancels it; #51: right-click on a
+## DIFFERENT star while the dialog is open re-targets it there instead. Modal target-selection
+## flows (order/gift/shield/carrier/patrol/intercept/park) keep their own left-click handling, so
+## we ignore right-click there and fall through WITHOUT consuming so _unhandled_input can cancel
+## those modes.
 ## The right DOUBLE-click (Send Max, UI-01b) is detected earlier in _input() — see there.
 func _on_system_right_clicked(system: StarSystem) -> void:
-	if game_ended or transition_screen.visible or combat_report_screen.visible:
+	if game_ended or _map_actions_blocked() or combat_report_screen.visible:
 		return
 	if order_config_panel.visible:
 		return
@@ -2626,13 +2672,17 @@ func _on_system_right_clicked(system: StarSystem) -> void:
 			or patrol_mode or intercept_mode or park_mode or station_placement_mode:
 		return
 
-	# UI-01c: single right-click cancels an already-open send dialog
+	# UI-01c: right-click on the dialog's current target cancels it. #51: right-click on a
+	# DIFFERENT star re-targets the dialog there instead of cancelling. Park/reload sends have
+	# fixed target semantics (carrier hold point / reload source), so those still just cancel.
 	if send_panel.visible:
-		_on_send_cancelled()
-		get_viewport().set_input_as_handled()
-		return
+		if system == send_target_system or send_is_park or send_is_reload:
+			_on_send_cancelled()
+			get_viewport().set_input_as_handled()
+			return
+		# else: fall through to retarget via _right_dispatch_from_source below
 
-	# Single right-click: open the send dialog from the selected source
+	# Single right-click: open the send dialog from the selected source (or re-target it, #51)
 	if _right_dispatch_from_source(system, false):
 		get_viewport().set_input_as_handled()
 
@@ -2658,7 +2708,7 @@ func _right_dispatch_from_source(target: StarSystem, send_max: bool) -> bool:
 
 
 func _on_system_double_clicked(system: StarSystem) -> void:
-	if game_ended or transition_screen.visible or combat_report_screen.visible:
+	if game_ended or _map_actions_blocked() or combat_report_screen.visible:
 		return
 	if send_panel.visible:
 		if system == send_target_system:
@@ -3192,6 +3242,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
+	# #51: a left-click on empty space also closes the send dialog (a left-click landing on a star
+	# is handled by _on_system_clicked instead, which closes it and then selects that star).
+	if send_panel.visible and event is InputEventMouseButton \
+			and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_on_send_cancelled()
+		get_viewport().set_input_as_handled()
+		return
+
 	# Station placement mode: click to place
 	if station_placement_mode and event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -3351,14 +3409,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			var mouse_pos := _map_to_world(get_viewport().get_mouse_position())
 			var hit := _get_patrol_at_waypoint(mouse_pos)
 			if hit != null:
-				if event.double_click:
+				if event.double_click and not _mp_waiting_lock:  # #54: toggling return is mutating
 					if hit.cyclic:
 						hit.cyclic = false
 						system_info_label.text = _t("patrol_return")
 					else:
 						system_info_label.text = _t("patrol_returning")
 					queue_redraw()
-				else:
+				elif not event.double_click:
 					# Single click: select/deselect
 					if selected_patrol_fleet == hit:
 						selected_patrol_fleet = null
@@ -3381,7 +3439,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			var carrier_hit := _get_parked_carrier_at(_map_to_world(get_viewport().get_mouse_position()))
 			if carrier_hit != null:
 				# With a fighter-bearing owned system selected, a click reloads the carrier; else select it.
-				if selected_system != null and selected_system.owner_id == current_player \
+				# #54: reloading is mutating, so locked clicks always fall back to the read-only info panel.
+				if not _mp_waiting_lock and selected_system != null and selected_system.owner_id == current_player \
 						and selected_system.fighter_count > 0:
 					_open_reload_send(selected_system, carrier_hit)
 				else:
@@ -3397,12 +3456,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			var mouse_pos = _map_to_world(get_viewport().get_mouse_position())
 			var order_idx = _get_order_at_position(mouse_pos)
 			if order_idx >= 0:
-				if event.double_click:
+				if event.double_click and not _mp_waiting_lock:  # #54: opening the editor is mutating
 					# Double-click on order arrow = edit
 					var order = standing_orders[current_player][order_idx]
 					selected_order_idx = order_idx
 					_open_order_config(order["source_id"], order["target_id"], order_idx)
-				else:
+				elif not event.double_click:
 					# Single click = select/deselect
 					if selected_order_idx == order_idx:
 						selected_order_idx = -1
@@ -3508,14 +3567,16 @@ func _map_to_world(screen_pos: Vector2) -> Vector2:
 func _world_to_screen(world_pos: Vector2) -> Vector2:
 	return world_pos * _map_zoom + _map_offset
 
-## Draw a dashed border around the universe AABB (touch mode + web only).
+## Draw a dashed border around the whole universe — shown on every platform (desktop, touch, web) as
+## an orientation aid. #48: uses the deterministic generation bounds rather than _systems_aabb() —
+## under MP+FoW, `systems` only holds currently visible/remembered systems, so the AABB would shrink
+## to whatever's been scouted so far instead of showing the true map extent needed for orientation.
 func _draw_universe_border() -> void:
 	if systems.is_empty():
 		return
-	var aabb := _systems_aabb()
-	var pad  := UniverseGenerator.MAP_EDGE_MARGIN
-	var bpos := (aabb.position - Vector2(pad, pad)) * _map_zoom + _map_offset
-	var bsize := (aabb.size + Vector2(pad, pad) * 2.0) * _map_zoom
+	var aabb := UniverseGenerator.generation_bounds()
+	var bpos := aabb.position * _map_zoom + _map_offset
+	var bsize := aabb.size * _map_zoom
 	var col  := Color(0.5, 0.5, 0.8, 0.35)
 	var w    := 1.5
 	var d    := 12.0
@@ -4408,7 +4469,7 @@ func _on_carrier_close_pressed() -> void:
 
 ## Re-park: move this held carrier to a new free-space point (reuses park placement mode).
 func _on_carrier_repark_pressed() -> void:
-	if selected_parked_carrier == null:
+	if selected_parked_carrier == null or _mp_waiting_lock:  # #54: carrier_panel itself stays open (read-only) while locked, but its actions don't
 		return
 	park_retask_fleet = selected_parked_carrier
 	park_source_system = null
@@ -4421,7 +4482,7 @@ func _on_carrier_repark_pressed() -> void:
 
 ## Send the whole carrier (with its cargo) to a target system — pick the system next.
 func _on_carrier_send_pressed() -> void:
-	if selected_parked_carrier == null:
+	if selected_parked_carrier == null or _mp_waiting_lock:  # #54
 		return
 	carrier_dispatch_mode = 1
 	carrier_panel.visible = false
@@ -4431,7 +4492,7 @@ func _on_carrier_send_pressed() -> void:
 
 ## Launch only the cargo fighters at a target system (carrier stays) — pick the system next.
 func _on_carrier_launch_pressed() -> void:
-	if selected_parked_carrier == null or selected_parked_carrier.fighter_count <= 0:
+	if selected_parked_carrier == null or selected_parked_carrier.fighter_count <= 0 or _mp_waiting_lock:  # #54
 		return
 	carrier_dispatch_mode = 2
 	carrier_panel.visible = false
@@ -5088,6 +5149,10 @@ func _on_end_turn_pressed() -> void:
 		else:
 			end_turn_button.disabled = true
 			end_turn_button.text = _t("waiting")
+			# #54: read-only wait starts now (optimistic — _on_network_waiting confirms it once the
+			# server's broadcast comes back). Force-cancel any mode so nothing mutating lingers.
+			_mp_waiting_lock = true
+			_cancel_all_action_modes()
 		return
 
 	# FUT-46 hotseat (H3/H4): this human's optimistic moves are already recorded (H2). Revert them to the
@@ -6526,6 +6591,8 @@ func _on_orders_pressed() -> void:
 		return
 	if order_mode:
 		_exit_order_mode()
+		return
+	if _mp_waiting_lock:  # #54: entering order mode is a mutating flow, closing it is not
 		return
 	# Close other panels
 	send_panel.visible = false
@@ -10079,6 +10146,7 @@ func _on_network_state_updated() -> void:
 	else:
 		end_turn_button.text = _t("end_turn")
 	transition_screen.visible = false
+	_mp_waiting_lock = false  # #54: new round's data is here, actions unblock again
 	_waiting_missing_ids.clear()
 
 	# Combat-report suspense (C-24, MP): the star state the client currently shows IS this round's
@@ -10119,6 +10187,7 @@ func _on_network_waiting(ready: Array, missing: Array, slow_mode: bool, deadline
 	var local_id = _network_backend.get_local_player_id()
 	# If local player is still in the missing list, keep game UI active
 	if local_id in missing_ids:
+		_mp_waiting_lock = false  # #54: (re)confirm — covers a slow-mode retract landing here too
 		# FUT-28: update button label when server confirms retract or new turn starts
 		if _mp_slow_mode:
 			_mp_orders_submitted = false
@@ -10136,13 +10205,20 @@ func _on_network_waiting(ready: Array, missing: Array, slow_mode: bool, deadline
 		_waiting_missing_ids = missing_ids
 		_update_slow_mode_deadline_label()
 		return
-	# Normal mode: show waiting overlay
 	_waiting_missing_ids = missing_ids
-	transition_screen.visible = true
-	# Hide the Continue button — only the server advances the turn
-	if continue_button:
-		continue_button.visible = false
-	_update_waiting_label()
+	if not _reconnect_countdowns.is_empty():
+		# A genuine disconnect is in play — keep the more disruptive full-screen overlay for that;
+		# #54 only lightens the common "still waiting on other humans" case.
+		transition_screen.visible = true
+		if continue_button:
+			continue_button.visible = false
+		_update_waiting_label()
+		return
+	# #54: normal-mode wait — board stays visible/interactive (chat/diplomacy/select-info keep
+	# working); confirm the lock (already set optimistically in _on_end_turn_pressed) and show
+	# status in turn_label instead of a blocking overlay.
+	_mp_waiting_lock = true
+	_update_mp_waiting_label()
 
 
 ## FUT-28: Update the turn_label with remaining deadline time (slow mode).
@@ -10174,6 +10250,7 @@ func _on_network_game_over(winner_id: int, ally_id: int = -1) -> void:
 	_mp_slow_mode = false
 	_mp_orders_submitted = false
 	_mp_deadline_unix = 0.0
+	_mp_waiting_lock = false
 	_show_game_over(winner_id, ally_id)
 
 
@@ -11078,13 +11155,11 @@ func _get_player_name(player_id: int) -> String:
 
 
 ## Build the waiting-screen label text from missing players + reconnect countdowns.
-func _update_waiting_label() -> void:
-	if not transition_screen.visible:
-		return
+## Shared line-builder for both waiting displays: transition_screen's full block (SP hotseat
+## transitions, and the reconnect-countdown case, which stays on the more disruptive full-screen
+## overlay) and #54's compact turn_label line for the normal-mode MP wait.
+func _build_waiting_lines() -> Array[String]:
 	var lines: Array[String] = []
-	if _waiting_missing_ids.is_empty() and _reconnect_countdowns.is_empty():
-		transition_label.text = _t("processing_turn")
-		return
 	if not _waiting_missing_ids.is_empty():
 		var names: Array[String] = []
 		for pid in _waiting_missing_ids:
@@ -11099,7 +11174,23 @@ func _update_waiting_label() -> void:
 		if pid < players.size():
 			pname = players[pid].player_name
 		lines.append(_t("reconnect_window") % [pname, secs])
-	transition_label.text = "\n\n".join(lines)
+	return lines
+
+
+func _update_waiting_label() -> void:
+	if not transition_screen.visible:
+		return
+	var lines := _build_waiting_lines()
+	transition_label.text = "\n\n".join(lines) if not lines.is_empty() else _t("processing_turn")
+
+
+## #54: compact one-line status for the non-blocking MP wait — written to turn_label instead of
+## the full-screen transition overlay, since the board stays visible/interactive during this wait.
+func _update_mp_waiting_label() -> void:
+	if not _mp_waiting_lock:
+		return
+	var lines := _build_waiting_lines()
+	turn_label.text = " | ".join(lines) if not lines.is_empty() else _t("processing_turn")
 
 
 func _process(delta: float) -> void:
@@ -11138,6 +11229,8 @@ func _process(delta: float) -> void:
 			_reconnect_countdowns[pid] = 0.0
 	if transition_screen.visible:
 		_update_waiting_label()
+	elif _mp_waiting_lock:
+		_update_mp_waiting_label()
 
 
 # ── FUT-01: Save / Load ────────────────────────────────────────────────────────
@@ -11586,6 +11679,7 @@ func _abort_game_to_setup() -> void:
 	_mp_slow_mode = false
 	_mp_orders_submitted = false
 	_mp_deadline_unix = 0.0
+	_mp_waiting_lock = false
 	chat_panel.visible = false
 	_chat_messages.clear()
 	_relations.clear()  # FUT-47

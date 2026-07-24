@@ -1,6 +1,12 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#46`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#56`** (bei Vergabe hier hochzählen).
+
+# Findings aktuelle Testrunde
+
+- **#55** Fleetdisplay im Bündnisfall nicht nachvollziehbar, wie soll es denn sein?
+- Desktop App: Fenster schließen soll auch App schließen.
+- beenden und rotes Kreuz: Dialoge sauber trennen, hilft auch bei web Anwendung.
 
 # Offene Tests
 
@@ -149,6 +155,75 @@
 ---
 
 # Erledigt
+
+## Findings aktuelle Testrunde behoben (2026-07-24)
+
+- ~~**#46** MP: LLM-Spieler starten erst nach allen Menschen~~ — behoben: `game_session.gd` gathert
+  KI-/LLM-Entscheidungen (inkl. dem langsamen LLM-HTTP-Call) jetzt bereits bei Rundenbeginn
+  (`_start_ai_gathering`/`_run_ai_gathering`, ausgelöst bei Spielstart, `resume_from_save` und am Ende
+  von `_resolve_turn` für die Folgerunde) statt erst wenn `_try_resolve_turn` alle Menschen abgehakt hat.
+  `_resolve_turn` wartet nur noch auf das (oft schon fertige) Ergebnis. Unter den KIs bewusst weiter
+  sequentiell (Single-Slot-LLM-Server, siehe `reference_llm_single_slot` — Parallelität würde nur
+  GPU-Kontention erzeugen, keine Zeit sparen). Spielzustand ist zwischen Rundenbeginn und
+  Vollständigkeits-Check unverändert (menschliche Orders landen nur in `_pending_orders`), daher
+  funktional identisches Ergebnis, nur früherer Start. Verifiziert: `run_checks.sh` + `run_mp_test.sh`
+  (je 5× `modules_on`/`standing` wiederholt) durchgehend grün. Der tatsächliche Latenzgewinn bei echter
+  LLM-Inferenz wurde nicht separat gemessen (bräuchte einen laufenden Modellserver).
+- ~~**#47** Web: Überschriften-Trenner falsch dargestellt (Font)~~ — behoben: die Unicode-Box-Zeichen
+  „── X ──" in `ui_strings.gd` (DE+EN, `sect_match`/`sect_world`/`sect_diplomacy`/`sect_tactical`) durch
+  ASCII „-- X --" ersetzt; vermeidet fehlende Glyphen in der Web-Export-Schriftart ohne Font-Bundling.
+- ~~**#48** Web: gestrichelte Box nur um sichtbare statt ums ganze Universum~~ — behoben:
+  `_draw_universe_border()` nutzt jetzt `UniverseGenerator.generation_bounds()` (deterministisch aus
+  ProjectSettings-Viewportgröße + `MAP_EDGE_MARGIN`, identisch zur tatsächlichen Kartengenerierung in
+  `_generate_universe()`) statt der AABB des `systems`-Arrays. Unter MP+FoW enthält `systems` nur
+  sichtbare/erinnerte Systeme (siehe `game_state_serializer`: „Completely unknown systems are not sent
+  at all") — der Rahmen schrumpfte dadurch auf den gescouteten Bereich statt das ganze Universum zur
+  Orientierung zu zeigen. Kein Netzwerk-Overhead nötig, da beide Seiten dieselben ProjectSettings lesen.
+- ~~**#49** MP: Options-Layout anders als im SP-Screen~~ — behoben: `multiplayer_lobby.tscn`s
+  `MPGameOptions` (vorher eine flache Liste von Rows) in dieselbe Struktur wie der SP-Setup-Screen
+  überführt — Überschriften „Match/World/Diplomacy/Tactical" + `GridContainer` (2-spaltig, gleiche
+  `h_separation`/`v_separation`) um World-/Diplomacy-/Tactical-Optionen. Bestehende Buttons/Labels nur
+  umgehängt (keine Werte/Tooltips geändert), `get_node`-Pfade in `multiplayer_lobby.gd` entsprechend
+  angepasst. Visuell vom Nutzer im laufenden Client geprüft.
+- ~~**#50** Linux-Export: „Attempt to disconnect a nonexistent connection ... tree_exited"~~ — geklärt,
+  **kein WRS-Codefehler**: bekannte Klasse von Godot-Engine-Regressionen, die NUR in exportierten
+  Release-Builds auftritt (nie im Editor/Debug) — siehe godotengine/godot#89657 (OptionButton,
+  `focus_entered`/`tree_exited`), #87626 (PopupMenu), #95512 (Release-Build-only, Compiler-Optimierung).
+  Reproduktion durch bloßes Mausbewegen ohne Klick passt zu Godots eingebautem Tooltip-Popup (WRS hat
+  ~20 Buttons mit `tooltip_text` im HUD) — dieselbe Popup/Window-Lebenszyklus-Klasse wie die verlinkten
+  Issues. Nicht von unserer Seite patchbar; Workaround (Tooltips opfern) gegen harmlose Log-Zeile
+  abgewogen und verworfen. Nutzerentscheidung: als bekanntes Engine-Problem akzeptieren, kein Codefix.
+- ~~**#51** Flottenmenü: Klick-Verhalten während es offen ist~~ — behoben (`_on_system_clicked`,
+  `_on_system_right_clicked`, `_unhandled_input`): Linksklick auf leere Fläche schließt den Sendedialog
+  (vorher ein No-op); Linksklick auf einen Stern schließt ihn und selektiert danach normal weiter (vorher
+  brach die Funktion komplett ab); Rechtsklick auf einen ANDEREN Stern verschiebt das Sendefenster
+  dorthin statt es abzubrechen (nur Rechtsklick auf denselben Stern oder leere Fläche bricht noch ab;
+  Park-/Reload-Sends behalten ihr festes Ziel, da sie andere Zielsemantik haben).
+- ~~**#52** Doppelte Sternnamen (2× Altair, 2× Sirius)~~ — behoben: `UniverseGenerator.generate_star_name`
+  lehnt jetzt Duplikate innerhalb eines Universums ab (Rejection-Sampling gegen ein `used`-Dictionary,
+  Fallback auf durchnummerierten Namen bei erschöpftem ~108-Kombinationen-Pool). Vorher rein zufällig —
+  bei ~20 Systemen und nur 12 bloßen Präfixen (50 % Chance auf keinen Suffix) kollidierte das leicht.
+- ~~**#53** Bündnis-Sichtbarkeit unvollständig (nur des Verbündeten Sterne, nicht dessen Scan-Reichweite)~~
+  — behoben an allen DREI Stellen, die dieselbe Sichtbarkeitslogik unabhängig implementieren:
+  `game_state_serializer.serialize_for_player` (MP-Netzwerkzustand), `main.update_system_memory_for_player`
+  (MP-Gedächtnis-Refresh für Menschen+KI), `main._update_fog_of_war` (SP/Hotseat). Bisher zählten für
+  `scan_sources`/Patrouillenkorridore nur die EIGENEN Sterne/Stationen/Patrouillen — der Verbündete war
+  zwar selbst immer sichtbar (Phase 3), aber was DER zusätzlich aufgedeckt hat (eigene Scan-Reichweite
+  über seinen Besitz hinaus) floss nirgends ein. Jetzt fließen die Scan-Quellen aller aktiven Verbündeten
+  mit ein.
+- ~~**#54** Im Bündnis: Runde Beenden zeigt nur „Warten" statt Transition Screen~~ — kein Bug (Nutzer
+  bestätigt: die Runde ging nach kurzem „Warten" normal weiter), warf aber die Designfrage auf, ob der
+  Vollbild-Transition-Screen beim normalen MP-Warten überhaupt nötig ist — sein eigentlicher Zweck (den
+  Zug vor Hotseat-Mitspielern verstecken) entfällt im MP komplett. Umgesetzt: neue `_mp_waiting_lock`
+  ersetzt den Blockschirm für den Normalfall (Board bleibt sichtbar, Status läuft über `turn_label` statt
+  Vollbild-Overlay — der `TransitionLayer` liegt auf CanvasLayer 10 über Chat-/Diplomatie-Panel und hatte
+  sie bisher mitblockiert). Lesend weiterhin erlaubt: Einzelklick-Auswahl/Info auf Sternen/Stationen,
+  Hover, Pan/Zoom, Chat, Diplomatie, Abort-Button. Blockiert: Doppelklick-Aktionspanels, Rechtsklick-Senden,
+  Bau-Station-/Daueraufträge-Umschalter, Patrouille-/Auftragspfeil-Doppelklick, Carrier-Panel-Aktionen
+  (das Panel selbst bleibt lesbar). Offene Modi werden beim Einloggen in den Wartezustand zwangsweise
+  geschlossen. Ein echter Reconnect-Fall (Verbindungsabbruch) behält bewusst den alten Vollbild-Overlay.
+  SP-Hotseat unverändert. Automatisiert nicht abdeckbar (kein GUI-Client in `run_mp_test.sh`) — Playtest
+  empfohlen.
 
 ## Requirements-Nachdokumentation (2026-07-22)
 
