@@ -318,8 +318,12 @@ func _dispatch(peer_id: int, data: Dictionary) -> void:
 	if msg_type in _HANDSHAKE_TYPES:
 		var client_proto: int = int(data.get("protocol", 0))
 		if client_proto != ShipTypes.PROTOCOL_VERSION:
+			# Deliberately no "update the client/server" verdict here — whichever side is BEHIND
+			# depends on which number is smaller, which the server can't know for a version it has
+			# never seen (a newer client could mean the server itself is the one that's outdated).
+			# The client localizes + adds the correct direction (_localize_server_error()).
 			send_to_peer(peer_id, {"type": "error", "message":
-				"protocol version mismatch: server %d, client %d — update the client" % [
+				"protocol version mismatch: server %d, client %d" % [
 					ShipTypes.PROTOCOL_VERSION, client_proto]})
 			print("Server: peer %d rejected — protocol %d (server %d)" % [
 				peer_id, client_proto, ShipTypes.PROTOCOL_VERSION])

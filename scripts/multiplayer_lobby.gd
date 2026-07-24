@@ -743,6 +743,20 @@ func _localize_server_error(message: String) -> String:
 		"token expired": "mp_err_token_expired",
 		"already in a game": "mp_err_already_in_game",
 	}
+	# NET-13: the server reports the raw numbers only (which side is outdated depends on which is
+	# smaller — the server can't know that for a version it has never seen), so the direction-aware
+	# verdict is decided here, fully localized instead of wrapping the server's raw English text.
+	if "protocol version mismatch" in message:
+		var re := RegEx.new()
+		re.compile("server (\\d+), client (\\d+)")
+		var m := re.search(message)
+		if m:
+			var server_v := int(m.get_string(1))
+			var client_v := int(m.get_string(2))
+			if client_v < server_v:
+				return _t("mp_err_protocol_client_outdated") % [client_v, server_v]
+			else:
+				return _t("mp_err_protocol_server_outdated") % [server_v, client_v]
 	for raw in ERROR_KEYS:
 		if raw in message:
 			return _t(ERROR_KEYS[raw])
