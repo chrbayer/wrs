@@ -1250,6 +1250,10 @@ func _save_mp_settings() -> void:
 	cfg.set_value("mp", "public",                _mp_public)
 	cfg.set_value("mp", "seed", _mp_seed_input.text.strip_edges() if _mp_seed_input else "")
 	cfg.set_value("mp", "server_address", server_ip_input.text.strip_edges())
+	# #59: the player name was the one connect field that did NOT survive a restart, so every
+	# reconnect came back under the generic default ("Player 2") instead of the name the slot
+	# already had, silently renaming that player mid-game.
+	cfg.set_value("mp", "player_name", player_name_input.text.strip_edges())
 	cfg.save(_SETTINGS_FILE)
 
 
@@ -1293,6 +1297,9 @@ func _load_mp_settings() -> void:
 	if not saved_addr.is_empty():
 		server_ip_input.text = saved_addr
 		_on_server_ip_changed(saved_addr)  # sync the secure checkbox to the restored scheme
+	var saved_name: String = str(cfg.get_value("mp", "player_name", ""))
+	if not saved_name.is_empty() and player_name_input.text.strip_edges().is_empty():
+		player_name_input.text = saved_name
 
 
 # ── FUT-25: Game browser ───────────────────────────────────────────────────────

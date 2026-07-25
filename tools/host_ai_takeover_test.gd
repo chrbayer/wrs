@@ -33,6 +33,7 @@ var _wait_until_ms: int = 0
 var _a_open := false
 var _c_open := false
 var _a_started := false
+var _reclaim_pid := -1
 
 
 func _init() -> void:
@@ -95,7 +96,10 @@ func _process(_d: float) -> bool:
 			_phase = "joining_b"
 			_b.send_text(JSON.stringify({
 				"type": "join_game", "protocol": ShipTypes.PROTOCOL_VERSION,
-				"game_code": _game_code, "player_name": "HostB_Reclaim",
+				# #59: reclaim under the SAME name the slot already carries. The uniqueness check used
+				# to compare against a list that still held this very slot's name, so rejoining as
+				# yourself collided with yourself and came back as "HostA 2".
+				"game_code": _game_code, "player_name": "HostA",
 			}))
 		if _drain(_b, "b"):
 			return true
@@ -131,8 +135,20 @@ func _handle_msg(who: String, msg: Dictionary) -> bool:
 		_phase = "closing"
 		_a.close()
 	elif who == "b" and mtype == "game_joined":
-		var pid: int = int(msg.get("player_id", -1))
-		_report(pid == 0, "reclaim join_game returned player_id=%d (expected 0, the host slot)" % pid)
+		_reclaim_pid = int(msg.get("player_id", -1))
+		if _reclaim_pid != 0:
+			_report(false, "reclaim join_game returned player_id=%d (expected 0, the host slot)" % _reclaim_pid)
+			return true
+		return false  # wait for game_started to see the name the slot actually ended up with
+	elif who == "b" and mtype == "game_started":
+		var pname := ""
+		for p in (msg.get("state", {}) as Dictionary).get("players", []):
+			if int((p as Dictionary).get("id", -1)) == 0:
+				pname = str((p as Dictionary).get("player_name", ""))
+				break
+		_report(_reclaim_pid == 0 and pname == "HostA",
+			"reclaimed slot %d, name '%s' (expected slot 0 as 'HostA', not a self-collision suffix)"
+				% [_reclaim_pid, pname])
 		return true
 	elif mtype == "error":
 		_report(false, "server error to %s in phase %s: %s" % [who, _phase, msg.get("message", "")])

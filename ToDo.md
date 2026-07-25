@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#59`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#60`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -151,6 +151,26 @@
 ---
 
 # Erledigt
+
+## #59 Spieler heißt plötzlich „Player 2 2" (2026-07-25)
+
+- ~~**#59** Zweiter Spieler heißt jetzt „Player 2 2", hieß am Anfang „WebUser" — ist das so gewollt?~~
+  Nein, zwei Fehler, die sich gegenseitig hochschaukeln:
+  1. **Selbstkollision beim Reclaim.** `join_player()` hat auf dem IN_PROGRESS-Pfad
+     `_unique_player_name()` gegen eine Liste geprüft, die den zu übernehmenden Slot **selbst** noch
+     enthielt. Wer sich unter seinem eigenen Namen zurückholt, kollidiert also mit sich selbst und
+     bekommt einen Suffix — „Player 2" → „Player 2 2". Bei jeder weiteren Übernahme/Reclaim-Runde
+     kann eine weitere Stufe dazukommen. Fix: `_unique_player_name(name, target_slot)` schließt den
+     Slot aus, dessen Name gerade ersetzt wird.
+  2. **Name überlebt keinen Neustart.** Der Spielername war das einzige Verbindungsfeld, das nicht in
+     `user://settings.cfg` gespeichert wurde (die Serveradresse schon, GS-20). Nach jedem Neustart kam
+     der Client deshalb mit dem generischen Default „Player 2" statt „WebUser" zurück — und benannte
+     den Slot damit still um. Genau das ist der Weg von „WebUser" zu „Player 2", bevor (1) daraus
+     „Player 2 2" machte. Wird nur in ein **leeres** Feld zurückgeschrieben, überschreibt also nie
+     etwas Frischgetipptes.
+- `tools/host_ai_takeover_test.gd` erweitert: B reklamiert jetzt unter **A's eigenem Namen** und der
+  Test liest den Namen aus dem `game_started`-State. Ohne den Fix schlägt er mit `name 'HostA 2'` fehl.
+  MP-70 und GS-20 in REQUIREMENTS.md präzisiert.
 
 ## #58 Raid-Dialog überarbeitet (2026-07-25)
 

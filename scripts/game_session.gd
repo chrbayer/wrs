@@ -365,7 +365,7 @@ func join_player(peer_id: int, player_name: String, password: String = "") -> Di
 			var has_disconnected := _players.any(func(e): return not e["is_ai"] \
 				and not e.get("ai_permanent", false) and e["disconnected"])
 			return {"error": "game already started" if has_disconnected else "no open slots"}
-		var unique_name = _unique_player_name(player_name)
+		var unique_name = _unique_player_name(player_name, target_slot)
 		var token = _generate_token()
 		var existing_entry: Dictionary = _find_player(target_slot) as Dictionary
 		if existing_entry != null:
@@ -2466,9 +2466,15 @@ func _generate_token() -> String:
 
 
 ## Returns player_name unchanged if unique, otherwise appends " 2", " 3", … until unique.
-func _unique_player_name(base_name: String) -> String:
+## #59: `exclude_player_id` is the slot whose name is about to be REPLACED. Without it, reclaiming a
+## slot compared the incoming name against a list that still contained that very slot's current name,
+## so rejoining under the name you already had collided with yourself and came back suffixed —
+## "Player 2" turned into "Player 2 2", and each further round of takeover/reclaim could add another.
+func _unique_player_name(base_name: String, exclude_player_id: int = -1) -> String:
 	var existing: Array = []
 	for e in _players:
+		if e["player_id"] == exclude_player_id:
+			continue
 		existing.append(e["player_name"])
 	if not (base_name in existing):
 		return base_name
