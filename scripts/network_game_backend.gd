@@ -29,6 +29,7 @@ func _init(client: NetworkClient, player_id: int) -> void:
 	_client.chat_message_received.connect(func(msg): chat_message_received.emit(msg))
 	_client.chat_history_received.connect(func(msgs): chat_history_received.emit(msgs))
 	_client.alliance_event_received.connect(func(d): alliance_event.emit(d))
+	_client.order_rejected.connect(func(reason, order): order_rejected.emit(reason, order))  # #57
 
 
 # ── GameBackend overrides ──────────────────────────────────────────────────────

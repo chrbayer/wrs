@@ -2461,6 +2461,28 @@ func _map_actions_blocked() -> bool:
 	return transition_screen.visible or _mp_waiting_lock
 
 
+## #57: guard for every entry point that ISSUES an order, checked in the handler itself rather than
+## only where a flow is entered.
+##
+## Gating entry points alone left two ways through. A panel opened BEFORE "End Turn" stays on
+## screen afterwards, so its buttons (send confirm, production, station build) were still live; and
+## touch tap-to-send needs no mode at all, only a selected source — and selection is read-only, so
+## it is deliberately still allowed under the lock. Both mattered because an order does not simply
+## no-op: main.gd mutates the local board optimistically BEFORE calling the backend, while the
+## server rejects the order outright (orders_submitted). The result was a fleet that existed only on
+## the sender's screen — invisible to everyone else, including an ally — until the next state
+## snapshot silently reverted it.
+##
+## Returns true (and says so in the info label) when the order must not be issued. Safe on the
+## server and in simulation: neither raises transition_screen nor the wait lock.
+func _orders_locked() -> bool:
+	if not _map_actions_blocked():
+		return false
+	if _mp_waiting_lock:
+		system_info_label.text = _t("orders_locked_wait")
+	return true
+
+
 ## #54: called right as the read-only MP wait period begins (local player just submitted in
 ## normal mode). Any mode the player was still mid-flow in gets force-cancelled so no half-open
 ## mutating flow (whose target clicks would otherwise silently no-op under the new lock) survives
@@ -2485,6 +2507,20 @@ func _cancel_all_action_modes() -> void:
 		park_mode = false
 		park_source_system = null
 		park_retask_fleet = null
+	# #57: a panel opened BEFORE the lock stays on screen and keeps its buttons clickable, so
+	# cancelling the MODES was never enough — close every panel that can issue an order too. The
+	# read-only ones (chat, diplomacy, combat reports, help) deliberately stay open, that is the
+	# whole point of the non-blocking wait (#54).
+	if send_panel.visible:
+		_on_send_cancelled()
+	action_panel.visible = false
+	station_action_panel.visible = false
+	patrol_panel.visible = false
+	order_config_panel.visible = false
+	if carrier_panel:
+		carrier_panel.visible = false
+	selected_parked_carrier = null
+	show_fleet_arrow = false
 	queue_redraw()
 
 
@@ -2558,7 +2594,10 @@ func _on_system_clicked(system: StarSystem) -> void:
 
 	# UI-01a: Tap-to-send is TOUCH-ONLY (no right button). On desktop, sending moved to the
 	# RIGHT mouse button (_on_system_right_clicked) so a left-click always just selects a star.
-	if _touch_mode:
+	# #57: this is the one MUTATING path reachable from a plain single click — it needs no mode,
+	# only a selected source, and selection stays allowed under the wait lock on purpose. Skip
+	# straight to selection while locked instead of opening a send dialog the server would reject.
+	if _touch_mode and not _map_actions_blocked():
 		# If a station is selected as source and we tap a system, send fleet from station
 		if selected_station_idx >= 0:
 			var src = stations[selected_station_idx]
@@ -2830,6 +2869,8 @@ func _position_action_panel() -> void:
 
 
 func _on_produce_fighters_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
 		_game_logger.log_production_change(current_turn, current_player, false,
@@ -2843,6 +2884,8 @@ func _on_produce_fighters_pressed() -> void:
 
 
 func _on_produce_bombers_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.BOMBERS)
 		_game_logger.log_production_change(current_turn, current_player, false,
@@ -2856,6 +2899,8 @@ func _on_produce_bombers_pressed() -> void:
 
 
 func _on_upgrade_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.UPGRADE)
 		_game_logger.log_production_change(current_turn, current_player, false,
@@ -2869,6 +2914,8 @@ func _on_upgrade_pressed() -> void:
 
 
 func _on_build_battery_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_system and selected_system.owner_id == current_player:
 		selected_system.set_production_mode(StarSystem.ProductionMode.BATTERY_BUILD)
 		_game_logger.log_production_change(current_turn, current_player, false,
@@ -2883,6 +2930,8 @@ func _on_build_battery_pressed() -> void:
 
 
 func _on_activate_shield_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if not game_ruleset.shields:
 		return  # FUT-45 P3: shields module off
 	if selected_system and selected_system.owner_id == current_player:
@@ -4053,6 +4102,8 @@ func _handle_touch_long_press(screen_pos: Vector2) -> void:
 
 ## Phase 5 — Gift Fleet: enter mode where the next allied star click opens the send panel.
 func _on_gift_fleet_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if _get_ally_ids(current_player).is_empty():
 		system_info_label.text = _t("gift_fleet_no_ally")
 		return
@@ -4102,6 +4153,8 @@ func _on_patrol_slider_changed(_value: float) -> void:
 	PatrolController.on_patrol_slider_changed(self, _value)
 
 func _on_patrol_confirm_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	PatrolController.on_patrol_confirm_pressed(self)
 
 func _on_patrol_cancel_pressed() -> void:
@@ -4120,6 +4173,8 @@ func _on_intercept_slider_changed(_value: float) -> void:
 	PatrolController.on_intercept_slider_changed(self, _value)
 
 func _on_intercept_confirm_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	PatrolController.on_intercept_confirm_pressed(self)
 
 func _on_intercept_cancel_pressed() -> void:
@@ -4263,6 +4318,8 @@ func _update_carrier_send_labels() -> void:
 
 ## FUT-38: "Park Carrier" pressed — enter park placement mode (player clicks a free-space point).
 func _on_park_carrier_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if _is_all_ai():
 		return
 	if not selected_system or selected_system.owner_id != current_player:
@@ -4422,6 +4479,8 @@ func _on_carrier_close_pressed() -> void:
 
 ## Re-park: move this held carrier to a new free-space point (reuses park placement mode).
 func _on_carrier_repark_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_parked_carrier == null or _mp_waiting_lock:  # #54: carrier_panel itself stays open (read-only) while locked, but its actions don't
 		return
 	park_retask_fleet = selected_parked_carrier
@@ -4435,6 +4494,8 @@ func _on_carrier_repark_pressed() -> void:
 
 ## Send the whole carrier (with its cargo) to a target system — pick the system next.
 func _on_carrier_send_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_parked_carrier == null or _mp_waiting_lock:  # #54
 		return
 	carrier_dispatch_mode = 1
@@ -4445,6 +4506,8 @@ func _on_carrier_send_pressed() -> void:
 
 ## Launch only the cargo fighters at a target system (carrier stays) — pick the system next.
 func _on_carrier_launch_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_parked_carrier == null or selected_parked_carrier.fighter_count <= 0 or _mp_waiting_lock:  # #54
 		return
 	carrier_dispatch_mode = 2
@@ -4563,6 +4626,8 @@ func _open_reload_send(sys: StarSystem, carrier: Fleet) -> void:
 
 
 func _start_send_fleet(source: StarSystem, target: StarSystem) -> void:
+	if _orders_locked():  # #57
+		return
 	if _is_all_ai():
 		return  # spectator/simulation: no player actions
 	send_source_system = source
@@ -4783,6 +4848,8 @@ func _get_shield_crossings(source_pos: Vector2, target_pos: Vector2,
 
 
 func _on_send_max_confirmed() -> void:
+	if _orders_locked():  # #57
+		return
 	var max_total: int = ShipTypes.MAX_FLEET_SIZE
 	var available_f: int = int(fighter_slider.max_value)
 	var available_b: int = int(bomber_slider.max_value) if bomber_slider.visible else 0
@@ -4817,6 +4884,8 @@ func _on_send_max_confirmed() -> void:
 
 
 func _on_send_all_confirmed() -> void:
+	if _orders_locked():  # #57
+		return
 	var available_f: int = int(fighter_slider.max_value)
 	var available_b: int = int(bomber_slider.max_value) if bomber_slider.visible else 0
 	var total: int = available_f + available_b
@@ -4918,6 +4987,8 @@ func _on_send_all_confirmed() -> void:
 
 
 func _on_send_confirmed() -> void:
+	if _orders_locked():  # #57
+		return
 	var fighters = int(fighter_slider.value)
 	var bombers = int(bomber_slider.value) if bomber_slider.visible else 0
 	# FUT-38: carrier + escort from the (optional) carrier controls
@@ -6658,6 +6729,8 @@ func _on_order_slider_changed(_value: float) -> void:
 
 
 func _on_save_order_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	var source_id: int = order_config_panel.get_meta("source_id")
 	var target_id: int = order_config_panel.get_meta("target_id")
 	if not standing_orders.has(current_player):
@@ -6688,6 +6761,8 @@ func _on_save_order_pressed() -> void:
 
 
 func _on_delete_order_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if order_editing_idx >= 0 and standing_orders.has(current_player):
 		if order_editing_idx < standing_orders[current_player].size():
 			standing_orders[current_player].remove_at(order_editing_idx)
@@ -8805,6 +8880,8 @@ func _show_station_action_panel(station_idx: int) -> void:
 	StationController.show_station_action_panel(self, station_idx)
 
 func _on_station_carrier_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_station_idx < 0:
 		return
 	StationController.on_station_carrier_pressed(self)
@@ -8815,6 +8892,8 @@ func _on_station_carrier_pressed() -> void:
 
 
 func _on_station_battery_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if selected_station_idx < 0:
 		return
 	StationController.on_station_battery_pressed(self)
@@ -8824,6 +8903,8 @@ func _on_station_battery_pressed() -> void:
 		_queue_hotseat_order({"type": "build_station_battery", "station_id": stations[selected_station_idx]["id"]})
 
 func _on_station_shield_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	StationController.on_station_shield_pressed(self)
 
 var _station_shield_source_idx: int = -1
@@ -8832,6 +8913,8 @@ func _on_station_close_pressed() -> void:
 	StationController.on_station_close_pressed(self)
 
 func _on_build_station_pressed() -> void:
+	if _orders_locked():  # #57
+		return
 	if _is_all_ai():
 		return  # spectator/simulation: no player actions
 	StationController.on_build_station_pressed(self)
@@ -8888,6 +8971,8 @@ func _start_send_fleet_station_to_station(src_idx: int, tgt_idx: int) -> void:
 	StationController.start_send_fleet_station_to_station(self, src_idx, tgt_idx)
 
 func _start_send_fleet_from_station(src_idx: int, target: StarSystem) -> void:
+	if _orders_locked():  # #57
+		return
 	if _is_all_ai():
 		return  # spectator/simulation: no player actions
 	StationController.start_send_fleet_from_station(self, src_idx, target)
@@ -9790,6 +9875,7 @@ func _start_multiplayer_game(backend: NetworkGameBackend, player_id: int) -> voi
 	_network_backend.chat_message_received.connect(_on_network_chat_message)
 	_network_backend.chat_history_received.connect(_on_network_chat_history)
 	_network_backend.alliance_event.connect(_on_network_alliance_event)
+	_network_backend.order_rejected.connect(_on_network_order_rejected)  # #57
 
 	var initial_state = _network_backend.get_game_state()
 	if not initial_state.is_empty():
@@ -10082,6 +10168,20 @@ func _apply_network_state(state: Dictionary) -> void:
 
 
 ## Called when the server sends a new game state (initial or after turn resolution).
+## #57: the server refused an order this client had already applied to its own board.
+## With the wait lock in place (see _orders_locked) the "turn already submitted" case should no
+## longer be reachable, so this is the safety net that makes a slip visible instead of leaving a
+## fleet on screen that nobody else can see. Validation rejections land here too — those were
+## equally silent before. The optimistic local change is NOT rolled back here (that would need a
+## per-order inverse); it disappears with the next authoritative snapshot at turn resolution.
+func _on_network_order_rejected(reason: String, _order: Dictionary) -> void:
+	if reason == "turn already submitted":
+		system_info_label.text = _t("orders_locked_wait")
+	else:
+		system_info_label.text = _t("order_rejected_reason") % reason
+	print("[MP] order rejected by server: %s" % reason)
+
+
 func _on_network_state_updated() -> void:
 	var state = _network_backend.get_game_state()
 	if state.is_empty():
@@ -10186,6 +10286,7 @@ func _on_network_waiting(ready: Array, missing: Array, slow_mode: bool, deadline
 	# working); confirm the lock (already set optimistically in _on_end_turn_pressed) and show
 	# status in turn_label instead of a blocking overlay.
 	_mp_waiting_lock = true
+	_cancel_all_action_modes()  # #57: the lock is only real once nothing mutating is still open
 	_update_mp_waiting_label()
 
 

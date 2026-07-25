@@ -20,6 +20,7 @@ signal player_self_eliminated()
 signal chat_message_received(msg: Dictionary)
 signal chat_history_received(messages: Array)
 signal alliance_event(data: Dictionary)
+signal order_rejected(reason: String, order: Dictionary)  # #57 (network backend only)
 
 
 # ── Game lifecycle ─────────────────────────────────────────────────────────────

@@ -23,6 +23,7 @@ signal combat_reports_received(reports: Array)
 signal waiting_for_players(ready: Array, missing: Array, slow_mode: bool, deadline_unix: float)
 signal game_over(winner_id: int, ally_id: int)  # FUT-44: ally_id = shared-victory partner or -1
 signal server_error(message: String)
+signal order_rejected(reason: String, order: Dictionary)  # #57
 signal player_disconnected(player_id: int, reconnect_timeout: float)
 signal player_reconnected(player_id: int)
 signal player_ai_takeover(player_id: int)
@@ -311,6 +312,12 @@ func _dispatch(data: Dictionary) -> void:
 			game_list_received.emit(data.get("games", []))
 		"lobby_closed":
 			lobby_closed.emit(data.get("reason", ""))
+		"order_rejected":
+			# #57: the server refused an order it had already been sent. Nothing handled this before,
+			# so both a validation failure and a post-submit order vanished without a trace.
+			if DEBUG_NET:
+				print("[Net] order rejected: %s" % data.get("reason", ""))
+			order_rejected.emit(str(data.get("reason", "")), data.get("order", {}))
 		"error":
 			if DEBUG_NET:
 				print("[Net] server error: %s" % data.get("message", ""))

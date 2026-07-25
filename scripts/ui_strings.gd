@@ -18,6 +18,9 @@ const DE: Dictionary = {
 	"dominance_none": "Dominanz: -",
 	"dominance": "Dominanz: %d%%",
 	"no_fleets": "Keine Flotten unterwegs",
+	# #57: shown when an order is refused because this player has already submitted the turn
+	"orders_locked_wait": "Zug bereits abgegeben — warte auf die anderen Spieler.",
+	"order_rejected_reason": "Befehl vom Server abgelehnt: %s",
 	"sys_rebel": "%s — Rebell (+%d/Runde, -%d/Runde)",
 	"sys_rebel_detail": "%s — Rebell (+%d/Runde, -%d/Runde | Rückeroberung: -2 Prod.)",
 	"sys_neutral": "%s — Neutral (pot. +%d/Runde)",
@@ -561,6 +564,9 @@ const EN: Dictionary = {
 	"dominance_none": "Dominance: -",
 	"dominance": "Dominance: %d%%",
 	"no_fleets": "No fleets in transit",
+	# #57: shown when an order is refused because this player has already submitted the turn
+	"orders_locked_wait": "Turn already submitted — waiting for the other players.",
+	"order_rejected_reason": "Order rejected by the server: %s",
 	"sys_rebel": "%s — Rebel (+%d/turn, -%d/turn)",
 	"sys_rebel_detail": "%s — Rebel (+%d/turn, -%d/turn | reconquer costs -2 prod)",
 	"sys_neutral": "%s — Neutral (potential: +%d/turn)",

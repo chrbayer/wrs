@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#57`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#58`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -151,6 +151,35 @@
 ---
 
 # Erledigt
+
+## #57 Sperre nach „End Turn" greift nicht (2026-07-25)
+
+- ~~**#57** Obwohl ich gewartet habe, konnte ich Flotten losschicken. Diese Flotten sieht mein
+  Bündnispartner dann nicht~~ — die #54-Sperre gatete nur die **Einstiegspunkte** (Doppelklick,
+  Rechtsklick-Send, Modus-Buttons). Zwei Wege blieben offen: ein Panel, das **vor** „End Turn"
+  geöffnet war, bleibt stehen und behält klickbare Buttons (Send-Bestätigen, Produktion,
+  Stationsbau); und Tap-to-Send auf Touch braucht gar keinen Modus, nur eine ausgewählte Quelle —
+  und Auswahl ist unter der Sperre absichtlich weiter erlaubt. Der Schaden war größer als „passiert
+  nichts": main.gd mutiert das lokale Brett **optimistisch vor** dem Backend-Aufruf, der Server
+  weist den Befehl ab → eine Flotte, die nur auf dem eigenen Schirm existiert, für niemanden sonst
+  sichtbar (daher „der Bündnispartner sieht sie nicht"), bis der nächste Snapshot sie stillschweigend
+  wieder wegräumt. Fix: (a) neuer `_orders_locked()`-Check in **jedem** Order-Handler (23 Stellen),
+  (b) `_cancel_all_action_modes()` schließt jetzt auch alle Order-Panels, nicht nur die Modi,
+  (c) Touch-Tap-to-Send fällt unter Sperre auf reine Auswahl durch. SM-25 in REQUIREMENTS.md
+  präzisiert.
+- Zweite Hälfte serverseitig: `_queue_order()` hat einen Befehl nach der Abgabe **kommentarlos**
+  verworfen — deshalb gab es überhaupt keine Rückmeldung. Jetzt antwortet der Server mit
+  `order_rejected` (`reason: "turn already submitted"`). Passend dazu: **`order_rejected` wurde
+  clientseitig nie behandelt**, auch Validierungsfehler verschwanden also spurlos — jetzt Signal
+  durch `network_client` → `game_backend` → `main.gd` mit Meldung im Info-Label. Kein
+  PROTOCOL_VERSION-Bump nötig: die Nachricht existierte im Katalog bereits (NET-08), sie wurde nur
+  nie gesendet bzw. gelesen. NET-08 präzisiert.
+- Neuer Test `tools/post_submit_test.gd` + Szenario `postsubmit` in `run_mp_test.sh`: zwei
+  Menschen, A gibt ab, B lässt sich Zeit (dadurch deterministisch), A schickt trotzdem eine Flotte →
+  muss `order_rejected` bekommen **und** die Flotte darf im aufgelösten Zustand nicht existieren.
+  Ohne den Fix schlägt er mit „swallowed WITHOUT an order_rejected reply" fehl.
+- Nicht automatisiert (UI-gebunden, bleibt Playtest): dass die Panels beim Abgeben wirklich
+  zugehen, und der Touch-Pfad.
 
 ## Nachtrag zu #56: dim-Spur auch für geteilte Bündnis-Blips (2026-07-25)
 

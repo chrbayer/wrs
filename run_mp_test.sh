@@ -12,8 +12,10 @@
 #                drop reaches on_player_disconnected() (reconnect/AI-takeover engages normally)
 #   host_takeover  the HOST (slot 0) can reclaim their own seat via a fresh join after AI took it
 #                over permanently — join_player() used to exclude slot 0 from that reclaim path
+#   postsubmit   an order sent AFTER end_turn is refused with order_rejected and has no effect —
+#                it used to be dropped in silence while the sender's own board already showed it
 #
-# Usage: ./run_mp_test.sh [scenario ...]      (default: all eight)
+# Usage: ./run_mp_test.sh [scenario ...]      (default: all nine)
 # Exits non-zero if any scenario fails.
 
 set -uo pipefail
@@ -25,7 +27,7 @@ HB_PORT=7779  # heartbeat gets its own server (needs a fast, non-default heartbe
 HAT_PORT=7780  # host_takeover gets its own server too (needs a fast --reconnect-timeout)
 SCENARIOS=("$@")
 if [ ${#SCENARIOS[@]} -eq 0 ]; then
-    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient heartbeat host_takeover)
+    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient heartbeat host_takeover postsubmit)
 fi
 
 LOG_DIR="$(mktemp -d)"
@@ -64,7 +66,11 @@ FAILED=0
 for scenario in "${SCENARIOS[@]}"; do
     echo
     echo "── $scenario ─────────────────────────────────────────────"
-    if [ "$scenario" = "multiclient" ]; then
+    if [ "$scenario" = "postsubmit" ]; then
+        # Two clients on the shared server: A submits, B stalls, so A stays submitted long enough
+        # for the refused order to be answered deterministically.
+        OUT=$("$GODOT" --headless --script res://tools/post_submit_test.gd 2>&1 | grep -E "^\[psub\]")
+    elif [ "$scenario" = "multiclient" ]; then
         # Two human clients in one process — its own script (ToDo #5).
         OUT=$("$GODOT" --headless --script res://tools/mp_multiclient_test.gd 2>&1 | grep -E "^\[multi\]")
     elif [ "$scenario" = "heartbeat" ]; then
@@ -124,7 +130,7 @@ fi
 SAVE_DIR="$HOME/.local/share/godot/app_userdata/Weltraumschlacht/mp_saves"
 if [ -d "$SAVE_DIR" ]; then
     # shellcheck disable=SC2046
-    rm -f $(grep -l "IntegrationTest\|ClientA" "$SAVE_DIR"/*.json 2>/dev/null) 2>/dev/null || true
+    rm -f $(grep -l "IntegrationTest\|ClientA\|PostSubmitA" "$SAVE_DIR"/*.json 2>/dev/null) 2>/dev/null || true
 fi
 
 exit "$FAILED"

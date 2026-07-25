@@ -1321,7 +1321,14 @@ func _queue_order(player_id: int, order: Dictionary) -> void:
 	if state != SessionState.IN_PROGRESS:
 		return
 	var entry = _find_player(player_id)
-	if entry == null or entry["orders_submitted"]:
+	if entry == null:
+		return
+	# #57: an order arriving after this player submitted used to be dropped WITHOUT a word back.
+	# The client has already mutated its own board optimistically by then, so silence left it
+	# showing a fleet nobody else could see until the next snapshot quietly undid it. Say no.
+	if entry["orders_submitted"]:
+		_send_to_player(player_id, {"type": "order_rejected",
+			"reason": "turn already submitted", "order": order})
 		return
 
 	var err = _validate_order(player_id, order)
