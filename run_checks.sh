@@ -8,9 +8,10 @@
 #   5. alhaz   client-side alliance ingestion: JSON float/int hazard + the MP personalised shape
 #   6. blip    allied sensors share BOTH blips of a contact, bright + dim trail (AL-49a)
 #   7. raid    the raid combat report renders localized, drops zero components, names both forces
-#   8. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
+#   8. notice  the alliance notice period binds both sides; vision ends only for the terminator
+#   9. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (default: all eight; steps: parse sim save al69 alhaz blip raid mp)
+# Usage: ./run_checks.sh [step ...]  (default: all nine; parse sim save al69 alhaz blip raid notice mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -22,7 +23,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -110,6 +111,15 @@ run_raid() {
     verdict "$rc" "raid" "DE+EN, no zero components, both forces named, wiped/stranded cases"
 }
 
+run_notice() {
+    step_header "notice"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/alliance_notice_test.gd 2>&1 | grep -E "^\[notice\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "notice" "AL-23a binds through the notice period, AL-23b vision asymmetry"
+}
+
 run_mp() {
     step_header "mp"
     local out rc
@@ -128,8 +138,9 @@ for step in "${STEPS[@]}"; do
         alhaz) run_alhaz ;;
         blip)  run_blip ;;
         raid)  run_raid ;;
+        notice) run_notice ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|mp)" >&2; FAILED=1 ;;
     esac
 done
 

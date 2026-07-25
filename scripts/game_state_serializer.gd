@@ -47,10 +47,17 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		var s := serialize(game)
 		s["fow_enabled"] = false
 		return s
-	# Phase 3 — Shared vision: collect allied player IDs
+	# Phase 3 — Shared vision: collect allied player IDs.
+	# AL-23a/AL-23b (#60): an alliance under notice still binds, so it still shares vision — but NOT
+	# for the side that gave the notice. They chose the moment; letting them keep sight through the
+	# notice period would hand the party walking out a free reconnaissance window against a partner
+	# who by then knows an attack is coming.
 	var allied_ids: Dictionary = {}  # player_id -> true (for O(1) lookup)
 	for al in game.alliances:
-		if al.get("status") != "active":
+		var st: String = str(al.get("status", ""))
+		if st != "active" and st != "terminating":
+			continue
+		if st == "terminating" and int(al.get("terminated_by", -1)) == player_id:
 			continue
 		if al.get("player_a") == player_id:
 			allied_ids[al["player_b"]] = true

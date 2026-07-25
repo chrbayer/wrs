@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#60`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#61`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -151,6 +151,41 @@
 ---
 
 # Erledigt
+
+## #60 Kündigungsfrist bindet wieder — Sicht asymmetrisch (2026-07-26)
+
+- ~~**#60** Wie ist die Bündnis-Sichtbarkeit nach Kündigung bis zum Auslaufen? Asymmetrisch sinnvoll?~~
+  Ausgangsbefund: **die Frist band gar nichts.** Jeder Konsument verlangte `status == "active"`, also
+  endeten mit der Kündigung schlagartig Kampfschutz, geteilte Sicht, kombinierte Wellen, Garnison und
+  Geschenke — die beiden konnten sich in der Folgerunde sofort beschießen. `notice_rounds` war nur noch
+  eine Sperrfrist für ein neues Bündnis plus die Panel-Anzeige. Neu geregelt in zwei Hälften, die
+  bewusst gegeneinander laufen:
+  - **AL-23a — die Frist bindet wieder, symmetrisch:** kein Kampf gegeneinander, Garnison,
+    kombinierter Angriff/Verteidigung, Geschenke. Über `_alliance_binds()` (`active` **oder**
+    `terminating`) in `_are_allied()`, `_get_ally_ids()`, `_are_allied_gs()`. **Ausnahme gemeinsamer
+    Sieg:** der verlangt weiter `active` — sonst könnte ein Paar kündigen, alle Schlachtfeldvorteile
+    behalten und trotzdem zusammen gewinnen.
+  - **AL-23b — die Sicht endet asymmetrisch und sofort:** wer kündigt, verliert sie im selben Moment;
+    der Gekündigte behält sie bis zur Auflösung. Begründung: der Kündigende bestimmt den Zeitpunkt —
+    symmetrisches Behalten wäre ein freies Aufklärungsfenster für den, der aussteigt; symmetrischer
+    Verlust (der alte Zustand) macht die Frist leer. Über neues `_get_vision_ally_ids()` (FoW,
+    System-Memory, Blips, Flottenpfeile, Flotten-Zusammenfassung) und dieselbe Regel in
+    `serialize_for_player()` — das ist der autoritative Filter, der Client-Teil allein wäre Deko.
+- KI-Inkonsistenz mit erledigt: `AiController._get_ally_ids()` zählte seit jeher alles, was **nicht**
+  `dissolved` ist — die KI plante also während der ganzen Frist als Verbündete, während die Engine die
+  beiden schon als Fremde behandelte (die KI griff einen Partner nicht an, den ein Mensch längst
+  angreifen durfte). AL-23a entscheidet den Widerspruch zugunsten der KI-Seite; die Funktion schreibt
+  die Regel jetzt explizit hin statt sie als „nicht dissolved" zu implizieren.
+- MP-Detail: die personalisierte Bündnisform trägt kein `player_a`/`player_b` (#56), der Client kann
+  also gar nicht wissen, wer gekündigt hat. `_alliances_for()` liefert dafür ein per-Empfänger
+  abgeleitetes `i_terminated` mit (AL-30 ergänzt).
+- Neuer Test `tools/alliance_notice_test.gd` + Schritt `notice` in `run_checks.sh`: beide Bündnisformen
+  und der Serializer, mit Positivkontrolle (aktives Bündnis unverändert) und Negativkontrolle
+  (aufgelöstes zählt nicht). Ohne den Fix schlägt er mit 4 Checks fehl. Hilfetexte DE+EN und AL-23a/b,
+  AL-30, AL-59 in REQUIREMENTS.md ergänzt.
+- ⚠ **Balance ungemessen.** Die Heuristik-Diplomatie läuft in der Sim-Harness nicht (nur der
+  LLM-Zweig wendet `diplomacy_actions` an), der grüne `sim`-Schritt sagt darüber also nichts. Ob die
+  Kündigung dadurch zu teuer wird, müsste über die MP-Harness oder einen LLM-Lauf gemessen werden.
 
 ## #59 Spieler heißt plötzlich „Player 2 2" (2026-07-25)
 

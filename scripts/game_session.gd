@@ -1125,6 +1125,9 @@ func _alliances_for(pid: int) -> Array:
 			"status": al["status"],
 			"termination_turn": al["termination_turn"],
 			"formed_turn": al["formed_turn"],
+			# AL-23b (#60): personalised — "did I give the notice?". The raw terminated_by would be
+			# meaningless here since this shape drops player_a/player_b (#56).
+			"i_terminated": int(al.get("terminated_by", -1)) == pid,
 		})
 	return result
 
@@ -2440,7 +2443,10 @@ func _are_allied_gs(pid_a: int, pid_b: int) -> bool:
 	if _game == null:
 		return false
 	for al in _game.alliances:
-		if al.get("status") != "active":
+		# AL-23a (#60): an alliance under notice still binds — no combat between the two, allied
+		# garrison keeps landing — until it actually dissolves.
+		var st: String = str(al.get("status", ""))
+		if st != "active" and st != "terminating":
 			continue
 		var a: int = al.get("player_a", -1)
 		var b: int = al.get("player_b", -1)

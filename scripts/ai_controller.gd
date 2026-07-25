@@ -3068,11 +3068,20 @@ static func _get_known_enemies_filtered(state: Dictionary) -> Array:
 	return enemies.keys()
 
 
-## Returns IDs of all alliance partners of player_id from the raw alliances array.
+## Returns IDs of all alliance partners of player_id from the raw alliances array — active OR under
+## notice, matching AL-23a's binding rule (main.gd `_alliance_binds`).
+##
+## #60: this list was already "everything not dissolved" while the ENGINE demanded status ==
+## "active" everywhere, so for the length of a notice period the AI planned as if the alliance held
+## while the engine treated the two as strangers — the AI would not target a partner a human could
+## already attack. The engine now binds through the notice period too, which settles the
+## disagreement in this side's favour. Stated as the binding rule rather than left as a
+## "not dissolved" proxy so the next reader can see it is deliberate.
 static func _get_ally_ids(player_id: int, alliances: Array) -> Array:
 	var ids: Array = []
 	for al in alliances:
-		if al.get("status", "") == "dissolved":
+		var st: String = str(al.get("status", ""))
+		if st != "active" and st != "terminating":
 			continue
 		if al.get("player_a") == player_id:
 			ids.append(al["player_b"])

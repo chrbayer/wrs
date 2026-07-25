@@ -1614,7 +1614,7 @@ func _update_fog_of_war() -> void:
 		system_memory[current_player] = {}
 
 	# Phase 3 — Shared vision: ally IDs for current player
-	var ally_ids := _get_ally_ids(current_player)
+	var ally_ids := _get_vision_ally_ids(current_player)
 
 	# First, determine which systems are visible to current player
 	var owned_systems: Array[StarSystem] = []
@@ -1814,7 +1814,7 @@ func update_system_memory_for_player(player_id: int) -> void:
 		system_memory[player_id] = {}
 
 	# Phase 3 — Shared vision: allied player IDs (computed first so scan sources can use it, #53)
-	var allied_ids_m := _get_ally_ids(player_id)
+	var allied_ids_m := _get_vision_ally_ids(player_id)
 
 	# #53: an ally's scan sources count too — shared vision extends to whatever the ally can see,
 	# not just the ally's own systems (already unconditionally visible below via allied_ids_m).
@@ -1933,7 +1933,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 				})
 
 	# Phase 3 — Shared vision: allied player IDs
-	var allied_ids_b := _get_ally_ids(player_id)
+	var allied_ids_b := _get_vision_ally_ids(player_id)
 
 	# Scan all non-own non-allied transit fleets (sensor range check)
 	for fleet in fleets_in_transit:
@@ -2352,7 +2352,7 @@ func _update_ui() -> void:
 		fleet_text = _t("no_fleets")
 	# #55: allied fleets get full parity with own fleets — summarize them too, as a separate clause
 	# (not merged into the own-fleet count) so it reads as "additional info", not "your fleet size".
-	var ally_ids := _get_ally_ids(current_player)
+	var ally_ids := _get_vision_ally_ids(current_player)
 	var allied_fleets = fleets_in_transit.filter(func(f): return f.owner_id in ally_ids)
 	if allied_fleets.size() > 0:
 		var allied_fighters = 0
@@ -8448,6 +8448,10 @@ func _check_victory() -> bool:
 	# threshold. Solo is checked first (above), so a solo win always ranks higher than a shared one.
 	if game_allied_victory:
 		for al in alliances:
+			# AL-23a deliberately does NOT extend here: an alliance under notice still binds
+			# militarily, but a SHARED WIN requires an intact one. Otherwise a pair could give
+			# notice, keep every battlefield benefit, and still collect the joint victory —
+			# and termination is supposed to cost something.
 			if al.get("status", "") != "active":
 				continue
 			var a: int = int(al.get("player_a", -1))
@@ -9094,7 +9098,7 @@ func _process_station_fleet_arrivals(arriving_at_stations: Dictionary) -> void:
 func _draw_fleet_arrows() -> void:
 	# #55: allied fleets get full parity with own fleets — extends AL-48a's "full data, no range
 	# check" trust already granted for allied systems to fleets in transit too.
-	var ally_ids := _get_ally_ids(current_player)
+	var ally_ids := _get_vision_ally_ids(current_player)
 	for fleet in fleets_in_transit:
 		var is_own := fleet.owner_id == current_player
 		if not is_own and not (fleet.owner_id in ally_ids):
@@ -11152,9 +11156,9 @@ func _normalize_negotiations(arr: Array) -> Array:
 	return out
 
 
-## Returns an Array of player IDs that are actively allied with player_id.
+## Returns the partner id in `al` for `player_id`, or -1 if the alliance does not involve them.
 ##
-## #56: `alliances` can hold TWO different shapes, and this used to understand only one.
+## #56: `alliances` can hold TWO different shapes, and the helpers below used to understand only one.
 ##   * engine shape      — {player_a, player_b, …}: SP, hotseat, savegames, and the server's own
 ##                         game copy (server_mode main.gd), where every player's alliances live
 ##                         in one list.
@@ -11162,31 +11166,79 @@ func _normalize_negotiations(arr: Array) -> Array:
 ##                         game_session._alliances_for(pid) rewrites the list per recipient and
 ##                         drops player_a/player_b entirely (only alliances that pid is part of
 ##                         survive the filter, so the partner alone is enough to describe them).
-## Reading only player_a/player_b therefore returned [] on EVERY MP client — allied fleet arrows
-## and client-side shared vision were dead in multiplayer while the diplomacy panel still showed
-## the alliance as active, since that panel reads partner_id.
+## Reading only player_a/player_b returned [] on EVERY MP client — allied fleet arrows and
+## client-side shared vision were dead in multiplayer while the diplomacy panel still showed the
+## alliance as active, since that panel reads partner_id.
+func _alliance_partner(al: Dictionary, player_id: int) -> int:
+	if al.has("player_a") or al.has("player_b"):
+		if al.get("player_a") == player_id:
+			return int(al["player_b"])
+		if al.get("player_b") == player_id:
+			return int(al["player_a"])
+		return -1
+	if al.has("partner_id") and player_id == current_player:
+		# Personalised list — it only ever describes the receiving client's own alliances, so it can
+		# answer for current_player and for nobody else.
+		return int(al["partner_id"])
+	return -1
+
+
+## AL-23a (#60): true while the alliance still BINDS the two players — which includes the notice
+## period. Before this, every consumer demanded status == "active", so giving notice ended the
+## alliance outright in every respect that mattered (combat protection, combined waves, allied
+## garrison, gifts) and `notice_rounds` was left as a pure lockout on taking a new partner. A notice
+## period that binds nothing is not a notice period.
+func _alliance_binds(al: Dictionary) -> bool:
+	var st := str(al.get("status", ""))
+	return st == "active" or st == "terminating"
+
+
+## AL-23b (#60): did `player_id` give the notice on this alliance? The terminator picks the moment,
+## so letting them keep shared vision through the notice period would hand the side that walks out a
+## free reconnaissance window against a partner who now knows an attack is coming. They lose sight at
+## once; the other side keeps it until dissolution. `terminated_by` is the engine shape's field;
+## `i_terminated` is the per-recipient boolean the MP server derives from it (_alliances_for).
+func _alliance_terminated_by(al: Dictionary, player_id: int) -> bool:
+	if str(al.get("status", "")) != "terminating":
+		return false
+	if al.has("terminated_by"):
+		return int(al["terminated_by"]) == player_id
+	return player_id == current_player and bool(al.get("i_terminated", false))
+
+
+## Player IDs bound to player_id by an alliance — active OR under notice (AL-23a). This is the list
+## for GAME MECHANICS: no combat between them, allied garrison, battery support, fleet gifts.
+## For anything to do with what a player can SEE, use _get_vision_ally_ids() instead.
 func _get_ally_ids(player_id: int) -> Array:
 	var ids: Array = []
 	for al in alliances:
-		if al.get("status", "") != "active":
+		if not _alliance_binds(al):
 			continue
-		if al.has("player_a") or al.has("player_b"):
-			if al.get("player_a") == player_id:
-				ids.append(int(al["player_b"]))
-			elif al.get("player_b") == player_id:
-				ids.append(int(al["player_a"]))
-		elif al.has("partner_id") and player_id == current_player:
-			# Personalised list — it only ever describes the receiving client's own alliances,
-			# so it can answer for current_player and for nobody else.
-			ids.append(int(al["partner_id"]))
+		var partner := _alliance_partner(al, player_id)
+		if partner >= 0:
+			ids.append(partner)
 	return ids
 
 
-## Returns true if pid_a and pid_b are currently in an active alliance.
-## Understands both alliance shapes — see _get_ally_ids() for why there are two (#56).
+## Player IDs whose territory, fleets and sensor net player_id shares (AL-48/AL-49) — the same list
+## as _get_ally_ids() except that the side which GAVE NOTICE is dropped immediately (AL-23b).
+func _get_vision_ally_ids(player_id: int) -> Array:
+	var ids: Array = []
+	for al in alliances:
+		if not _alliance_binds(al):
+			continue
+		if _alliance_terminated_by(al, player_id):
+			continue
+		var partner := _alliance_partner(al, player_id)
+		if partner >= 0:
+			ids.append(partner)
+	return ids
+
+
+## Returns true if pid_a and pid_b are bound by an alliance (active or under notice, AL-23a).
 func _are_allied(pid_a: int, pid_b: int) -> bool:
 	for al in alliances:
-		if al.get("status", "") != "active":
+		if not _alliance_binds(al):
 			continue
 		if al.has("player_a") or al.has("player_b"):
 			var a: int = int(al.get("player_a", -1))

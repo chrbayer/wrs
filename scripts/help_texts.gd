@@ -344,7 +344,7 @@ Allianz bilden:
 
 Allianz-Effekte:
 • Kein Angriff auf verbündete Systeme/Stationen möglich
-• Geteilte Sicht: verbündete Systeme und Blips sind immer sichtbar (unabhängig von Sensorbereich)
+• Geteilte Sicht: verbündete Systeme und Blips sind immer sichtbar (unabhängig von Sensorbereich) — endet für den Kündigenden sofort, siehe \"Allianz kündigen\"
 • Verbündete Sensoren decken auch Feinde auf (gemeinsames Radarnetz)
 • Eigene Flotten landen in verbündeten Systemen als Garnison statt zu kämpfen
 • Kombinierter Angriff: Verbündete Flotten, die im gleichen Zug am selben Feindsystem ankommen, kämpfen als eine gemeinsame Kraft. Verluste werden proportional zum Beitrag aufgeteilt. Das eroberte System geht an den Spieler mit dem größten Flottenanteil (Jäger + Bomber×1,5; bei Gleichstand: niedrigere Spieler-ID). Der Kampfbericht zeigt die Verluste jedes Beteiligten.
@@ -363,6 +363,9 @@ Bündnis-Sieg (optional):
 Allianz kündigen:
 • "Terminate Alliance" im Panel starten; Allianz wechselt in Status "Terminating"
 • Nach Ablauf der vereinbarten Kündigungsfrist wird die Allianz aufgelöst
+• Während der Kündigungsfrist gilt die Allianz WEITER: kein Kampf gegeneinander, Garnison, kombinierte Wellen und Geschenke bleiben. Keiner von beiden kann vorher ein neues Bündnis eingehen.
+• ABER: Wer kündigt, verliert die geteilte Sicht SOFORT. Der Gekündigte behält sie bis zur Auflösung — er soll den Aufmarsch sehen können, den er nicht kommen sah.
+• Ein gemeinsamer Sieg ist ab der Kündigung nicht mehr möglich (dafür braucht es eine intakte Allianz)
 • Bereits unterwegs befindliche Zahlungsflotten verbleiben beim Empfänger
 
 KI-Diplomatie:
@@ -719,7 +722,7 @@ Forming an alliance:
 
 Alliance effects:
 - Sending fleets to allied systems/stations is blocked
-- Shared vision: allied systems and blips are always visible regardless of sensor range
+- Shared vision: allied systems and blips are always visible regardless of sensor range — ends at once for whoever gives notice, see \"Terminating an alliance\"
 - Allied sensor networks also reveal enemies (shared radar)
 - Your fleets land as garrison on allied systems instead of fighting
 - Combined attack: allied fleets arriving at the same enemy system in the same turn fight as a single combined force. Losses are split proportionally by contribution. The conquered system goes to the player with the largest share (fighters + bombers×1.5; ties broken by lower player ID). The combat report shows each participant's losses individually.
@@ -738,6 +741,9 @@ Allied Victory (optional):
 Terminating an alliance:
 - Click "Terminate Alliance"; status changes to "Terminating"
 - After the agreed notice period the alliance is dissolved
+- Through the notice period the alliance STILL HOLDS: no combat between you, garrison, combined waves and gifts all continue. Neither side may take a new partner before it expires.
+- BUT: whoever gives notice loses shared vision IMMEDIATELY. The other side keeps it until dissolution — they should get to watch the build-up they did not see coming.
+- A shared victory is off the table from the moment notice is given (that needs an intact alliance)
 - Payment fleets already in transit remain with the recipient
 
 AI diplomacy:
