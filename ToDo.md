@@ -152,6 +152,22 @@
 
 # Erledigt
 
+## Nachtrag zu #56: dim-Spur auch für geteilte Bündnis-Blips (2026-07-25)
+
+- ~~Bündnis-Blips ohne Richtung~~ — die Phase-4-Zweige („Kontakte teilen, die nur der Partner
+  erfasst", AL-49a) schrieben nur den hellen Aktuell-Blip, nicht den gedimmten Vorrunden-Blip. Erst
+  das Paar macht Kurs und Geschwindigkeit lesbar und ist Voraussetzung fürs Abfangen (EF-20) — ein
+  geliehener Kontakt war also ein Punkt ohne Richtung. Ursache war schlicht Copy-Paste: der
+  Spur-Block stand viermal im Code, die Phase-4-Zweige hatten ihn nie mitbekommen. Jetzt ein einziger
+  Helfer `_write_blip_trail()` mit sechs Aufrufstellen (SP FoW-Off, SP eigene Sensoren, SP Phase 4,
+  MP eigene Sensoren, MP Phase 4, MP-Client FoW-Off).
+- Nebenbefund dabei behoben: die FoW-Off-Stelle im MP-Client trug eine handgeschriebene Kopie der
+  Leg-Geometrie, die älter als `_fleet_leg()` ist und die reload-/parked-/Marodeur-Fälle nie bekam —
+  ein Marodeur (`source_system_id = -1`) bekam seine Spur vom Kartenursprung (0,0) gezeichnet.
+- Neuer Test `tools/ally_blip_test.gd` + Schritt `blip` in `run_checks.sh`: Kontakt, den nur der
+  Partner erfassen kann, muss beide Blips liefern (mit Negativkontrolle ohne Bündnis). Ohne den Fix
+  schlägt er mit „shared blip has no dim trail" fehl. AL-49(a) in REQUIREMENTS.md präzisiert.
+
 ## #56 Bündnisflotten im MP unsichtbar — zwei Bündnis-Datenformen (2026-07-25)
 
 - ~~**#56** Überall neueste Versionen, Flotten des Bündnispartners trotzdem überhaupt nicht sichtbar~~

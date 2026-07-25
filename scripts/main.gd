@@ -1605,17 +1605,7 @@ func _update_fog_of_war() -> void:
 					"pos": seg["end"], "turn": current_turn,
 					"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
 				}
-				# Trail: dim blip at previous turn's position
-				var total := fleet.arrival_turn - fleet.departure_turn
-				if total > 1 and current_turn - 1 > fleet.departure_turn:
-					var _leg := _fleet_leg(fleet)
-					var trail_src: Vector2 = _leg["src"]
-					var trail_tgt: Vector2 = _leg["tgt"]
-					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
-					_fleet_blip_memory["dim_" + key] = {
-						"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
-						"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
-					}
+				_write_blip_trail(_fleet_blip_memory, fleet, key, _fleet_size_hint(sig))
 		_purge_blip_memory()
 		return
 
@@ -1778,17 +1768,7 @@ func _update_fog_of_war() -> void:
 			_fleet_blip_memory[_fleet_key(fleet)] = {
 				"pos": best_blip_pos, "turn": current_turn, "size_hint": best_hint, "owner_id": fleet.owner_id
 			}
-			# Trail: dim blip at previous turn's position (mirrors FoW-Off path)
-			var total_tt := fleet.arrival_turn - fleet.departure_turn
-			if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
-				var _leg := _fleet_leg(fleet)
-				var trail_src: Vector2 = _leg["src"]
-				var trail_tgt: Vector2 = _leg["tgt"]
-				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
-				_fleet_blip_memory["dim_" + _fleet_key(fleet)] = {
-					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
-					"size_hint": best_hint, "owner_id": fleet.owner_id,
-				}
+			_write_blip_trail(_fleet_blip_memory, fleet, _fleet_key(fleet), best_hint)
 	# #55: allied fleets no longer get a blip entry here — _draw_fleet_arrows() now renders them as
 	# full-parity arrows instead (exact counts, ETA, in the ally's color), same as own fleets.
 	# Phase 4 — Share ally's radar detections (enemy fleets detected by allied sensors)
@@ -1823,6 +1803,7 @@ func _update_fog_of_war() -> void:
 					"pos": best_blip_pos, "turn": current_turn,
 					"size_hint": best_hint, "owner_id": fleet.owner_id,
 				}
+				_write_blip_trail(_fleet_blip_memory, fleet, fkey, best_hint)
 	_purge_blip_memory()
 
 
@@ -1980,17 +1961,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 			_mp_blip_memory[player_id][_fleet_key(fleet)] = {
 				"pos": best_blip_pos, "turn": current_turn, "size_hint": best_hint, "owner_id": fleet.owner_id
 			}
-			# Trail: dim blip at previous turn's position (mirrors SP fix)
-			var total_tt := fleet.arrival_turn - fleet.departure_turn
-			if total_tt > 1 and current_turn - 1 > fleet.departure_turn:
-				var _leg := _fleet_leg(fleet)
-				var trail_src: Vector2 = _leg["src"]
-				var trail_tgt: Vector2 = _leg["tgt"]
-				var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
-				_mp_blip_memory[player_id]["dim_" + _fleet_key(fleet)] = {
-					"pos": trail_src.lerp(trail_tgt, p_prev), "turn": current_turn - 1,
-					"size_hint": best_hint, "owner_id": fleet.owner_id,
-				}
+			_write_blip_trail(_mp_blip_memory[player_id], fleet, _fleet_key(fleet), best_hint)
 
 	# #55: allied fleets no longer get a blip entry here — the client renders them as full-parity
 	# arrows instead (exact counts, ETA, in the ally's color), same as own fleets. The full Fleet
@@ -2028,6 +1999,7 @@ func update_blip_memory_for_player(player_id: int) -> void:
 					"pos": best_blip_pos, "turn": current_turn,
 					"size_hint": best_hint, "owner_id": fleet.owner_id,
 				}
+				_write_blip_trail(_mp_blip_memory[player_id], fleet, fkey, best_hint)
 
 	# Purge entries older than previous turn for this player
 	var to_erase: Array = []
@@ -9529,6 +9501,27 @@ func _get_sensor_sources() -> Array:
 	return _get_sensor_sources_for_player(current_player)
 
 
+## Writes the dim previous-turn companion blip for a detection already recorded under `key`.
+##
+## Two blips one turn apart are what makes a contact's heading and speed readable at all — and
+## therefore what makes interception (EF-20) possible — so every detection path has to produce one,
+## own sensors and a partner's shared sensors alike (AL-49a). This used to be copy-pasted into the
+## own-sensor branches only, which is exactly how the Phase 4 shared-detection branches ended up
+## without it: an ally-provided contact showed a position but never a direction.
+## `mem` is the blip dictionary to write into (`_fleet_blip_memory` locally, the per-player slice of
+## `_mp_blip_memory` on the server) — Dictionary is a reference type, so this mutates the caller's.
+func _write_blip_trail(mem: Dictionary, fleet: Fleet, key: String, hint: String) -> void:
+	var total_tt: int = fleet.arrival_turn - fleet.departure_turn
+	if total_tt <= 1 or current_turn - 1 <= fleet.departure_turn:
+		return  # One-turn hop, or it only departed last turn: no earlier position to show
+	var leg := _fleet_leg(fleet)
+	var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total_tt), 0.0, 1.0)
+	mem["dim_" + key] = {
+		"pos": (leg["src"] as Vector2).lerp(leg["tgt"], p_prev), "turn": current_turn - 1,
+		"size_hint": hint, "owner_id": fleet.owner_id,
+	}
+
+
 ## Removes blip memory entries older than the previous turn.
 func _purge_blip_memory() -> void:
 	var to_erase: Array = []
@@ -10017,30 +10010,11 @@ func _apply_network_state(state: Dictionary) -> void:
 					"pos": seg["end"], "turn": current_turn,
 					"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
 				}
-				# Trail: dim blip at previous turn's position (if fleet was already in transit last turn)
-				var total := fleet.arrival_turn - fleet.departure_turn
-				if total > 1 and current_turn - 1 > fleet.departure_turn:
-					var trail_src: Vector2
-					var trail_tgt: Vector2
-					if fleet.is_patrol:
-						if fleet.outbound:
-							trail_src = _get_entity_world_pos(fleet.source_system_id)
-							trail_tgt = fleet.waypoint
-						else:
-							trail_src = fleet.waypoint
-							trail_tgt = _get_entity_world_pos(fleet.target_system_id)
-					elif fleet.is_intercept:
-						trail_src = _get_entity_world_pos(fleet.source_system_id)
-						trail_tgt = fleet.intercept_point
-					else:
-						trail_src = _get_entity_world_pos(fleet.source_system_id)
-						trail_tgt = _get_entity_world_pos(fleet.target_system_id)
-					var p_prev := clampf(float(current_turn - 1 - fleet.departure_turn) / float(total), 0.0, 1.0)
-					var dim_pos := trail_src.lerp(trail_tgt, p_prev)
-					_fleet_blip_memory["dim_" + key] = {
-						"pos": dim_pos, "turn": current_turn - 1,
-						"size_hint": _fleet_size_hint(sig), "owner_id": fleet.owner_id,
-					}
+				# This used to carry its own hand-rolled copy of the leg geometry that predated
+				# _fleet_leg() and never grew the reload/parked/marauder cases — a marauder
+				# (source_system_id = -1) got its trail drawn from the map origin. The helper
+				# handles all of them.
+				_write_blip_trail(_fleet_blip_memory, fleet, key, _fleet_size_hint(sig))
 
 	# FoW-Off in MP: promote previous-turn active blip to dim for any fleet that is no
 	# longer in transit (arrived). Runs after the active loop so _fleet_blip_memory.has(key)

@@ -6,9 +6,10 @@
 #   3. save     save/load restores the module set a game was played with (RS-18)
 #   4. al69    persona-gated alliance betrayal decided correctly (AL-69 pure-function unit test)
 #   5. alhaz   client-side alliance ingestion: JSON float/int hazard + the MP personalised shape
-#   6. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
+#   6. blip    allied sensors share BOTH blips of a contact, bright + dim trail (AL-49a)
+#   7. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]        (default: all six; steps: parse sim save al69 alhaz mp)
+# Usage: ./run_checks.sh [step ...]   (default: all seven; steps: parse sim save al69 alhaz blip mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -20,7 +21,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz mp)
+    STEPS=(parse sim save al69 alhaz blip mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -90,6 +91,15 @@ run_alhaz() {
     verdict "$rc" "alhaz" "ally lookup works for both alliance shapes after a JSON round-trip"
 }
 
+run_blip() {
+    step_header "blip"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/ally_blip_test.gd 2>&1 | grep -E "^\[blip\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT" | sed 's/^/   /'
+    verdict "$rc" "blip" "an ally-detected contact arrives with its direction trail"
+}
+
 run_mp() {
     step_header "mp"
     local out rc
@@ -106,8 +116,9 @@ for step in "${STEPS[@]}"; do
         save)  run_save ;;
         al69)  run_al69 ;;
         alhaz) run_alhaz ;;
+        blip)  run_blip ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|mp)" >&2; FAILED=1 ;;
     esac
 done
 
