@@ -5916,6 +5916,10 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 			Combat.calculate_attack_power(b.fighter_count, b.bomber_count, b.get_fighter_morale()))
 	for rf in raid_fleets:
 		var owner_before: int = system.owner_id
+		# #58: the garrison as it stood BEFORE this raid — the report used to show losses only, with
+		# nothing to measure them against, and never named the incoming force at all.
+		var def_f_before: int = system.fighter_count
+		var def_b_before: int = system.bomber_count
 		var raid_force := {"fighters": rf.fighter_count, "bombers": rf.bomber_count,
 			"fighter_morale": rf.get_fighter_morale()}
 		var eff_bat := _get_effective_battery_count(system)
@@ -5934,7 +5938,8 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 		var surv_f: int = rr["survivor_fighters"]
 		var surv_b: int = rr["survivor_bombers"]
 		var src_pos: Vector2 = _get_entity_world_pos(rf.source_system_id) if rf.source_system_id >= 0 else Vector2.ZERO
-		if surv_f + surv_b > 0 and src_pos != Vector2.ZERO:
+		var return_ok: bool = surv_f + surv_b > 0 and src_pos != Vector2.ZERO
+		if return_ok:
 			var dist: float = system.position.distance_to(src_pos)
 			# FUT-38: a carrier accompanying a raid returns home with the surviving force.
 			fleets_in_transit.append(Fleet.new(rf.owner_id, surv_f, system.system_id,
@@ -5960,6 +5965,18 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 			"raid_production_damage": rr["production_damage"],
 			"raid_survivor_f": surv_f,
 			"raid_survivor_b": surv_b,
+			# #58: the two forces as they met, so the losses below have something to be measured
+			# against — the standard report has always shown this, the raid report never did.
+			"raid_att_f": rf.fighter_count,
+			"raid_att_b": rf.bomber_count,
+			"raid_att_morale": rf.get_fighter_morale(),
+			"raid_att_carriers": rf.carrier_count,
+			"raid_def_f": def_f_before,
+			"raid_def_b": def_b_before,
+			"raid_def_left_f": system.fighter_count,
+			"raid_def_left_b": system.bomber_count,
+			# Survivors with no home left to fly to are NOT returning — saying so would be a lie.
+			"raid_return_ok": return_ok,
 		}
 		var recipients: Array = []
 		if rf.owner_id >= 0:
@@ -5970,6 +5987,57 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 			if not pending_combat_reports.has(pid):
 				pending_combat_reports[pid] = []
 			pending_combat_reports[pid].append(report)
+
+
+## #58: raid report body, split out of _show_combat_report so it can be exercised headlessly —
+## the report is pure text assembly, but it used to sit inside a function that needs the whole HUD.
+func _build_raid_report_text(report_data: Dictionary) -> String:
+	var report_text := _t("cr_raid_intro") % [report_data["attacker_name"],
+		report_data["system_name"], report_data["defender_name"]] + "\n\n"
+
+	report_text += _t("cr_defender") + "\n"
+	report_text += "%s  •  %s\n\n" % [report_data["defender_name"],
+		_format_fb(int(report_data.get("raid_def_f", 0)), int(report_data.get("raid_def_b", 0)))]
+
+	report_text += _t("cr_raid_force") + "\n"
+	var raid_morale: float = float(report_data.get("raid_att_morale", 1.0))
+	var raid_f: int = int(report_data.get("raid_att_f", 0))
+	var raid_b: int = int(report_data.get("raid_att_b", 0))
+	if raid_morale < 1.0 and raid_f > 0:
+		var rparts: Array[String] = [_t("cr_morale_fighter") % [raid_f, int(raid_morale * 100)]]
+		if raid_b > 0:
+			rparts.append("%d B" % raid_b)
+		report_text += "%s  •  %s\n\n" % [report_data["attacker_name"], " / ".join(rparts)]
+	else:
+		report_text += "%s  •  %s\n\n" % [report_data["attacker_name"], _format_fb(raid_f, raid_b)]
+
+	report_text += _t("cr_losses") + "\n"
+	report_text += _t("cr_raid_att_line") % _format_fb(
+		int(report_data["raid_att_f_losses"]), int(report_data["raid_att_b_losses"])) + "\n"
+	report_text += _t("cr_defender_line") % _format_fb(
+		int(report_data["raid_def_f_losses"]), int(report_data["raid_def_b_losses"])) + "\n"
+	if int(report_data["raid_batteries_destroyed"]) > 0:
+		report_text += _t("cr_battery_n_destroyed") % int(report_data["raid_batteries_destroyed"]) + "\n"
+	if int(report_data["raid_production_damage"]) > 0:
+		report_text += _t("cr_prod_reduced") % int(report_data["raid_production_damage"]) + "\n"
+	report_text += "\n"
+
+	report_text += _t("cr_outcome") + "\n"
+	var surv_f := int(report_data["raid_survivor_f"])
+	var surv_b := int(report_data["raid_survivor_b"])
+	var surv := _format_fb(surv_f, surv_b)
+	if surv_f + surv_b <= 0:
+		report_text += _t("cr_raid_wiped") + "\n"
+	elif not report_data.get("raid_return_ok", true):
+		# Survivors with no home base left to fly back to — the old text promised a return anyway.
+		report_text += _t("cr_raid_stranded") % surv + "\n"
+	else:
+		report_text += _t("cr_raid_returning") % surv + "\n"
+	report_text += _t("cr_raid_garrison_left") % _format_fb(
+		int(report_data.get("raid_def_left_f", 0)), int(report_data.get("raid_def_left_b", 0)))
+	if int(report_data.get("raid_att_carriers", 0)) > 0:
+		report_text += "\n" + _t("cr_raid_carrier") % int(report_data["raid_att_carriers"])
+	return report_text
 
 
 func _show_combat_report() -> void:
@@ -5991,41 +6059,21 @@ func _show_combat_report() -> void:
 	var report_text = ""
 
 	if report_data.get("is_raid", false):
-		# FUT-42: raid report — name-based so it reads correctly for marauder and defender.
-		combat_report_title.text = "=== RAID: %s ===" % report_data["system_name"]
-		report_text = "%s raided %s (%s).\n\n" % [
-			report_data["attacker_name"], report_data["system_name"], report_data["defender_name"]]
-		report_text += "%s losses: %d F, %d B\n" % [
-			report_data["defender_name"], report_data["raid_def_f_losses"], report_data["raid_def_b_losses"]]
-		if report_data["raid_batteries_destroyed"] > 0:
-			report_text += "Batteries destroyed: %d\n" % report_data["raid_batteries_destroyed"]
-		if report_data["raid_production_damage"] > 0:
-			report_text += "Production damage: %d\n" % report_data["raid_production_damage"]
-		report_text += "\n%s losses: %d F, %d B\n" % [
-			report_data["attacker_name"], report_data["raid_att_f_losses"], report_data["raid_att_b_losses"]]
-		report_text += "Survivors returning to base: %d F, %d B" % [
-			report_data["raid_survivor_f"], report_data["raid_survivor_b"]]
-		report_label.text = report_text
-		var _rsys := _find_system_node(report_data.get("system_id", -1))
-		if _rsys:
-			combat_report_system = _rsys
-			# Panel lives on the HUD (screen space) → anchor on the star's screen position (global_position),
-			# not its world .position; otherwise map pan/zoom drops the panel onto the star (FUT-23).
-			combat_report_position = _rsys.global_position
-		else:
-			combat_report_position = Vector2.ZERO
-		_position_combat_report_panel()
-		combat_report_screen.visible = true
-		end_turn_button.disabled = true
-		return
+		# FUT-42 raid report, rebuilt for #58. It used to be the odd one out in every respect: hard-coded
+		# English next to a localized Close button, raw "%d F, %d B" where every other report omits a zero
+		# via _format_fb(), no mention of either force that actually met, and its own copy of the panel
+		# anchoring that forgot to highlight the star (and to clear the previous report's highlight).
+		# It now reads like a standard combat report and falls through to the shared tail below.
+		combat_report_title.text = _t("cr_raid_title") % report_data["system_name"]
+		report_text = _build_raid_report_text(report_data)
 
-	if report_data.get("is_contested_notice", false):
+	elif report_data.get("is_contested_notice", false):
 		# FUT-35: advance notice of upcoming contested rotation
-		combat_report_title.text = "=== Contested System Rotation ==="
-		report_text = "CONTESTED SYSTEM ROTATION IN %d TURNS\n\n" % report_data["turns_until"]
-		report_text += "%s will lose contested status.\n" % report_data["system_name"]
+		combat_report_title.text = _t("cr_cont_rot_title")
+		report_text = _t("cr_cont_rot_body") % report_data["turns_until"] + "\n\n"
+		report_text += _t("cr_cont_rot_loses") % report_data["system_name"] + "\n"
 		if report_data.get("new_system_name", "") != "":
-			report_text += "%s will become contested." % report_data["new_system_name"]
+			report_text += _t("cr_cont_rot_gains") % report_data["new_system_name"]
 		report_label.text = report_text
 		if combat_report_system:
 			combat_report_system.set_selected(false)
@@ -6038,8 +6086,8 @@ func _show_combat_report() -> void:
 
 	elif report_data.get("is_contested_rotated", false):
 		# FUT-35: rotation completed
-		combat_report_title.text = "=== Contested Systems Updated ==="
-		report_text = "CONTESTED SYSTEMS HAVE ROTATED\n\nCurrent contested systems:\n"
+		combat_report_title.text = _t("cr_cont_done_title")
+		report_text = _t("cr_cont_done_body") + "\n"
 		for sid in report_data["system_ids"]:
 			var s := _find_system_node(sid)
 			report_text += "• %s\n" % (s.system_name if s else "?")
@@ -6055,19 +6103,19 @@ func _show_combat_report() -> void:
 
 	elif report_data.get("is_contested_bounty", false):
 		# FUT-35: rotation bounty awarded
-		combat_report_title.text = "=== Contested Bounty: %s ===" % report_data["system_name"]
-		report_text = "CONTESTED BOUNTY AWARDED\n\n"
-		report_text += "%s held %s through rotation.\n\n" % [
-			report_data["winner_name"], report_data["system_name"]]
-		report_text += "Reward:\n"
+		combat_report_title.text = _t("cr_cont_bounty_title") % report_data["system_name"]
+		report_text = _t("cr_cont_bounty_head") + "\n\n"
+		report_text += _t("cr_cont_bounty_held") % [
+			report_data["winner_name"], report_data["system_name"]] + "\n\n"
+		report_text += _t("cr_cont_bounty_reward") + "\n"
 		if report_data.get("fighters", 0) > 0:
-			report_text += "+%d Fighters\n" % report_data["fighters"]
+			report_text += _t("cr_cont_bounty_f") % report_data["fighters"] + "\n"
 		if report_data.get("bombers", 0) > 0:
-			report_text += "+%d Bombers\n" % report_data["bombers"]
+			report_text += _t("cr_cont_bounty_b") % report_data["bombers"] + "\n"
 		if report_data.get("batteries", 0) > 0:
-			report_text += "+%d Battery\n" % report_data["batteries"]
+			report_text += _t("cr_cont_bounty_bat") % report_data["batteries"] + "\n"
 		if report_data.get("double_prod_turns", 0) > 0:
-			report_text += "+%d turns double production\n" % report_data["double_prod_turns"]
+			report_text += _t("cr_cont_bounty_prod") % report_data["double_prod_turns"] + "\n"
 		report_label.text = report_text
 		var _bounty_sys := _find_system_node(report_data.get("system_id", -1))
 		if _bounty_sys:
@@ -6218,8 +6266,8 @@ func _show_combat_report() -> void:
 		# FUT-35: immediate contested bounty
 		var _imm_b: int = report_data.get("contested_imm_bounty_fighters", 0)
 		if _imm_b > 0:
-			report_text += "--- CONTESTED BOUNTY ---\n"
-			report_text += "+%d fighters (conquest bonus)\n\n" % _imm_b
+			report_text += _t("cr_cont_imm_head") + "\n"
+			report_text += _t("cr_cont_imm_f") % _imm_b + "\n\n"
 
 		report_text += _t("cr_outcome") + "\n"
 		report_text += _t("cr_wins") % [

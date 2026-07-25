@@ -7,9 +7,10 @@
 #   4. al69    persona-gated alliance betrayal decided correctly (AL-69 pure-function unit test)
 #   5. alhaz   client-side alliance ingestion: JSON float/int hazard + the MP personalised shape
 #   6. blip    allied sensors share BOTH blips of a contact, bright + dim trail (AL-49a)
-#   7. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
+#   7. raid    the raid combat report renders localized, drops zero components, names both forces
+#   8. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]   (default: all seven; steps: parse sim save al69 alhaz blip mp)
+# Usage: ./run_checks.sh [step ...]  (default: all eight; steps: parse sim save al69 alhaz blip raid mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -21,7 +22,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip mp)
+    STEPS=(parse sim save al69 alhaz blip raid mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -100,6 +101,15 @@ run_blip() {
     verdict "$rc" "blip" "an ally-detected contact arrives with its direction trail"
 }
 
+run_raid() {
+    step_header "raid"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/raid_report_test.gd 2>&1 | grep -E "^\[raid\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "raid" "DE+EN, no zero components, both forces named, wiped/stranded cases"
+}
+
 run_mp() {
     step_header "mp"
     local out rc
@@ -117,8 +127,9 @@ for step in "${STEPS[@]}"; do
         al69)  run_al69 ;;
         alhaz) run_alhaz ;;
         blip)  run_blip ;;
+        raid)  run_raid ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|mp)" >&2; FAILED=1 ;;
     esac
 done
 

@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#58`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#59`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -151,6 +151,34 @@
 ---
 
 # Erledigt
+
+## #58 Raid-Dialog überarbeitet (2026-07-25)
+
+- ~~**#58** Raid-Dialog: Texte nicht lokalisiert, Stern nicht markiert, ankommende Flotte fehlt,
+  „0 B" überflüssig, bei null Überlebenden lieber „Flotte vollständig zerstört"~~ — alle fünf
+  behoben. Der Raid-Zweig in `_show_combat_report()` war in jeder Hinsicht der Ausreißer: fest
+  verdrahtetes Englisch neben einem lokalisierten „Schließen"-Button, rohes `%d F, %d B` statt
+  `_format_fb()` (das die Null überall sonst weglässt), und eine **eigene Kopie** der
+  Panel-Verankerung — die genau deshalb das `set_selected(true)` vergaß (und das
+  `set_selected(false)` des vorherigen Berichts, also blieb eine alte Markierung stehen). Der Zweig
+  baut jetzt nur noch den Text und fällt in den gemeinsamen Schluss durch; damit ist die
+  Sternmarkierung automatisch korrekt und kann nicht wieder auseinanderlaufen.
+- Zusätzlich gefunden, ohne dass es gemeldet war:
+  - **Beide Streitkräfte fehlten.** Der Bericht zeigte nur Verluste, ohne Bezugsgröße — jetzt
+    Garnison-vorher und Raid-Flotte mit Stärke (inkl. Moral-Anzeige wie im Standardbericht).
+  - **Verbleibende Garnison** als Ergebnis: ein Raid ändert nie den Besitzer, das *ist* das Ergebnis
+    für den Verteidiger.
+  - **Gestrandete Überlebende.** Existiert die Heimatbasis nicht mehr, entsteht **keine**
+    Rückflug-Flotte — der alte Text versprach trotzdem „Survivors returning to base". Eigene Zeile.
+  - **Träger im Verband** wurde nie erwähnt, obwohl er mit zurückfliegt.
+- Gleiche Krankheit, gleich mitbehandelt: die drei **FUT-35-Contested-Berichte** (Rotationsankündigung,
+  Rotation erfolgt, Prämie) und die Sofort-Prämie im Standardbericht waren ebenfalls hart auf Englisch
+  verdrahtet — jetzt über `ui_strings.gd`.
+- Neuer Test `tools/raid_report_test.gd` + Schritt `raid` in `run_checks.sh`: prüft DE und EN, dass
+  keine Null-Komponente gedruckt wird, dass beide Streitkräfte benannt sind, und die beiden leicht
+  wieder kaputtgehenden Fälle (vollständig zerstört / gestrandet). Dafür wurde der Textaufbau als
+  `_build_raid_report_text()` herausgezogen — vorher steckte er in einer Funktion, die das ganze HUD
+  braucht. RD-07 in REQUIREMENTS.md präzisiert.
 
 ## #57 Sperre nach „End Turn" greift nicht (2026-07-25)
 
