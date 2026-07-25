@@ -33,7 +33,10 @@ SERVER_LOG="$LOG_DIR/server.log"
 HB_SERVER_LOG="$LOG_DIR/hb_server.log"
 HAT_SERVER_LOG="$LOG_DIR/hat_server.log"
 
-if lsof -i ":$PORT" >/dev/null 2>&1; then
+# -sTCP:LISTEN matters: a plain `lsof -i :7778` also matches an OUTBOUND connection that merely
+# uses this port number at the remote end — e.g. your own game client talking to the public server
+# — and would abort the whole suite even though nothing is listening locally.
+if lsof -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
     echo "ERROR: port $PORT is already in use — stop the running server first." >&2
     exit 2
 fi
@@ -67,7 +70,7 @@ for scenario in "${SCENARIOS[@]}"; do
     elif [ "$scenario" = "heartbeat" ]; then
         # Own dedicated server: needs a fast heartbeat window, unlike the shared server above
         # (which intentionally runs production defaults for every other scenario).
-        if lsof -i ":$HB_PORT" >/dev/null 2>&1; then
+        if lsof -iTCP:"$HB_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
             OUT="ERROR: port $HB_PORT is already in use"
         else
             "$GODOT" --headless scenes/server.tscn -- --port=$HB_PORT --heartbeat-interval=1 --heartbeat-timeout=3 \
@@ -86,7 +89,7 @@ for scenario in "${SCENARIOS[@]}"; do
     elif [ "$scenario" = "host_takeover" ]; then
         # Own dedicated server: needs a fast --reconnect-timeout, unlike the shared server above
         # (production default 60s — the other scenarios don't touch reconnect/AI-takeover timing).
-        if lsof -i ":$HAT_PORT" >/dev/null 2>&1; then
+        if lsof -iTCP:"$HAT_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
             OUT="ERROR: port $HAT_PORT is already in use"
         else
             "$GODOT" --headless scenes/server.tscn -- --port=$HAT_PORT --reconnect-timeout=1 --abandon-timeout=60 \

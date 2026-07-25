@@ -5,7 +5,7 @@
 #   2. sim      a short headless simulation actually plays games to a winner
 #   3. save     save/load restores the module set a game was played with (RS-18)
 #   4. al69    persona-gated alliance betrayal decided correctly (AL-69 pure-function unit test)
-#   5. alhaz   client-side alliance/negotiation ingestion survives the JSON float/int hazard
+#   5. alhaz   client-side alliance ingestion: JSON float/int hazard + the MP personalised shape
 #   6. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
 # Usage: ./run_checks.sh [step ...]        (default: all six; steps: parse sim save al69 alhaz mp)
@@ -87,7 +87,7 @@ run_alhaz() {
     out=$("$GODOT" --headless --script res://tools/alliance_json_hazard_test.gd 2>&1 | grep -E "^\[alhaz\]")
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT" | sed 's/^/   /'
-    verdict "$rc" "alhaz" "alliances/negotiations stay int-keyed after a JSON round-trip"
+    verdict "$rc" "alhaz" "ally lookup works for both alliance shapes after a JSON round-trip"
 }
 
 run_mp() {

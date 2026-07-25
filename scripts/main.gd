@@ -10993,7 +10993,9 @@ func _normalize_alliances(arr: Array) -> Array:
 		if not (al is Dictionary):
 			continue
 		var a: Dictionary = (al as Dictionary).duplicate(true)
-		for k in ["player_a", "player_b", "formed_turn", "notice_rounds", "terminated_by", "termination_turn"]:
+		# partner_id belongs to the PERSONALISED shape the MP server sends (see _get_ally_ids).
+		for k in ["player_a", "player_b", "partner_id", "formed_turn", "notice_rounds",
+				"terminated_by", "termination_turn"]:
 			if a.has(k):
 				a[k] = int(a[k])
 		out.append(a)
@@ -11028,27 +11030,51 @@ func _normalize_negotiations(arr: Array) -> Array:
 
 
 ## Returns an Array of player IDs that are actively allied with player_id.
+##
+## #56: `alliances` can hold TWO different shapes, and this used to understand only one.
+##   * engine shape      — {player_a, player_b, …}: SP, hotseat, savegames, and the server's own
+##                         game copy (server_mode main.gd), where every player's alliances live
+##                         in one list.
+##   * personalised shape — {partner_id, …}: what an MP client receives, because
+##                         game_session._alliances_for(pid) rewrites the list per recipient and
+##                         drops player_a/player_b entirely (only alliances that pid is part of
+##                         survive the filter, so the partner alone is enough to describe them).
+## Reading only player_a/player_b therefore returned [] on EVERY MP client — allied fleet arrows
+## and client-side shared vision were dead in multiplayer while the diplomacy panel still showed
+## the alliance as active, since that panel reads partner_id.
 func _get_ally_ids(player_id: int) -> Array:
 	var ids: Array = []
 	for al in alliances:
-		if al["status"] != "active":
+		if al.get("status", "") != "active":
 			continue
-		if al.get("player_a") == player_id:
-			ids.append(al["player_b"])
-		elif al.get("player_b") == player_id:
-			ids.append(al["player_a"])
+		if al.has("player_a") or al.has("player_b"):
+			if al.get("player_a") == player_id:
+				ids.append(int(al["player_b"]))
+			elif al.get("player_b") == player_id:
+				ids.append(int(al["player_a"]))
+		elif al.has("partner_id") and player_id == current_player:
+			# Personalised list — it only ever describes the receiving client's own alliances,
+			# so it can answer for current_player and for nobody else.
+			ids.append(int(al["partner_id"]))
 	return ids
 
 
 ## Returns true if pid_a and pid_b are currently in an active alliance.
+## Understands both alliance shapes — see _get_ally_ids() for why there are two (#56).
 func _are_allied(pid_a: int, pid_b: int) -> bool:
 	for al in alliances:
-		if al["status"] != "active":
+		if al.get("status", "") != "active":
 			continue
-		var a: int = al.get("player_a", -1)
-		var b: int = al.get("player_b", -1)
-		if (a == pid_a and b == pid_b) or (a == pid_b and b == pid_a):
-			return true
+		if al.has("player_a") or al.has("player_b"):
+			var a: int = int(al.get("player_a", -1))
+			var b: int = int(al.get("player_b", -1))
+			if (a == pid_a and b == pid_b) or (a == pid_b and b == pid_a):
+				return true
+		elif al.has("partner_id"):
+			var partner: int = int(al["partner_id"])
+			if (pid_a == current_player and pid_b == partner) \
+					or (pid_b == current_player and pid_a == partner):
+				return true
 	return false
 
 

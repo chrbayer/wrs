@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#56`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#57`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -151,6 +151,27 @@
 ---
 
 # Erledigt
+
+## #56 Bündnisflotten im MP unsichtbar — zwei Bündnis-Datenformen (2026-07-25)
+
+- ~~**#56** Überall neueste Versionen, Flotten des Bündnispartners trotzdem überhaupt nicht sichtbar~~
+  — der Float/Int-Fix von #55 (Commit 95c4478) war nötig, aber nicht hinreichend: er hat die *falsche*
+  Datenform abgesichert. `alliances` kann auf dem Client **zwei** Formen enthalten. Die Engine-Form
+  (`player_a`/`player_b`) gilt in SP, Hotseat, Spielständen und in der Server-eigenen Spielkopie; ein
+  **MP-Client bekommt dagegen die personalisierte Form** aus `game_session._alliances_for(pid)`, die pro
+  Empfänger umgeschrieben wird und nur noch `partner_id` trägt — `player_a`/`player_b` fehlen komplett.
+  `_get_ally_ids()`/`_are_allied()` lasen ausschließlich `player_a`/`player_b` und lieferten im MP
+  deshalb **immer** eine leere Bündnisliste: keine Bündnisflotten-Pfeile (#55/AL-48b), keine
+  client-seitige geteilte Sicht, `_are_allied()` überall falsch. Unauffällig blieb das, weil das
+  Diplomatie-Panel über `_personalized_alliances()` direkt `partner_id` liest und das Bündnis brav als
+  „aktiv" anzeigt. Fix in `main.gd`: beide Helfer verstehen jetzt beide Formen (die personalisierte
+  Liste kann naturgemäß nur für `current_player` antworten), `_normalize_alliances()` castet
+  `partner_id` mit. `tools/alliance_json_hazard_test.gd` um einen zweiten Teil erweitert, der die
+  **echte** `_alliances_for()` fährt statt einer handgeschriebenen Kopie ihrer Ausgabe — schlägt ohne
+  den Fix exakt mit `_get_ally_ids(1)=[]` fehl. AL-48(b) in REQUIREMENTS.md präzisiert.
+- Nebenbefund: `run_mp_test.sh` brach die gesamte Suite mit „port 7778 already in use" ab, sobald ein
+  eigener Client am öffentlichen Server hing — `lsof -i :PORT` matcht auch *ausgehende* Verbindungen mit
+  dieser Portnummer am Gegenende. Jetzt `lsof -iTCP:PORT -sTCP:LISTEN` an allen drei Stellen.
 
 ## Nachtrag: Host nach AI-Übernahme dauerhaft ausgesperrt (2026-07-24)
 
