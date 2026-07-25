@@ -53,17 +53,26 @@ func _test_engine_shape() -> void:
 	if not (0 in m._get_vision_ally_ids(1)):
 		_fail("engine: the side that RECEIVED notice lost vision too")
 
+	# AL-23a exception: a SHARED WIN needs an intact alliance. Both victory forms must agree —
+	# the conquest one (last two survivors, _alliance_intact) and the dominance one (combined
+	# production). The conquest branch ran on _are_allied() at first and so would still have fired
+	# during the notice period, contradicting the dominance branch two screens below it.
+	if m._alliance_intact(0, 1) or m._alliance_intact(1, 0):
+		_fail("engine: a shared victory is still possible after notice was given")
+
 	# An active alliance must be unaffected in every respect (positive control).
 	m.alliances = [{"id": "al_1", "player_a": 0, "player_b": 1, "status": "active",
 		"terminated_by": -1, "termination_turn": -1, "notice_rounds": 2, "formed_turn": 1}]
 	if not (1 in m._get_vision_ally_ids(0)) or not (0 in m._get_vision_ally_ids(1)):
 		_fail("engine: an ACTIVE alliance lost shared vision")
+	if not m._alliance_intact(0, 1):
+		_fail("engine: an ACTIVE alliance no longer qualifies for a shared victory")
 
 	# A dissolved one binds nothing and shares nothing.
 	m.alliances = [{"id": "al_1", "player_a": 0, "player_b": 1, "status": "dissolved",
 		"terminated_by": 0, "termination_turn": 5, "notice_rounds": 2, "formed_turn": 1}]
 	if m._are_allied(0, 1) or not m._get_ally_ids(0).is_empty() \
-			or not m._get_vision_ally_ids(0).is_empty():
+			or not m._get_vision_ally_ids(0).is_empty() or m._alliance_intact(0, 1):
 		_fail("engine: a DISSOLVED alliance still counts")
 	m.free()
 

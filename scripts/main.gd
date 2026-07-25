@@ -8422,7 +8422,7 @@ func _check_victory() -> bool:
 			return true
 		# FUT-44: allied victory — the last two survivors, if allied, win together.
 		if game_allied_victory and players_with_systems.size() == 2 \
-				and _are_allied(players_with_systems[0], players_with_systems[1]):
+				and _alliance_intact(players_with_systems[0], players_with_systems[1]):
 			_show_game_over(players_with_systems[0], players_with_systems[1])
 			return true
 		return false
@@ -8448,12 +8448,8 @@ func _check_victory() -> bool:
 	# threshold. Solo is checked first (above), so a solo win always ranks higher than a shared one.
 	if game_allied_victory:
 		for al in alliances:
-			# AL-23a deliberately does NOT extend here: an alliance under notice still binds
-			# militarily, but a SHARED WIN requires an intact one. Otherwise a pair could give
-			# notice, keep every battlefield benefit, and still collect the joint victory —
-			# and termination is supposed to cost something.
 			if al.get("status", "") != "active":
-				continue
+				continue  # AL-23a exception, same rule as _alliance_intact() above
 			var a: int = int(al.get("player_a", -1))
 			var b: int = int(al.get("player_b", -1))
 			if a < 0 or b < 0:
@@ -11233,6 +11229,27 @@ func _get_vision_ally_ids(player_id: int) -> Array:
 		if partner >= 0:
 			ids.append(partner)
 	return ids
+
+
+## AL-23a exception: true only while the alliance is INTACT — `active`, never under notice.
+## A shared victory (FUT-44, both forms) requires this rather than _are_allied(): the notice period
+## keeps every battlefield benefit, so if a joint win survived it too, giving notice would cost
+## nothing at all and the whole point of AL-23b would be undone.
+func _alliance_intact(pid_a: int, pid_b: int) -> bool:
+	for al in alliances:
+		if str(al.get("status", "")) != "active":
+			continue
+		if al.has("player_a") or al.has("player_b"):
+			var a: int = int(al.get("player_a", -1))
+			var b: int = int(al.get("player_b", -1))
+			if (a == pid_a and b == pid_b) or (a == pid_b and b == pid_a):
+				return true
+		elif al.has("partner_id"):
+			var partner: int = int(al["partner_id"])
+			if (pid_a == current_player and pid_b == partner) \
+					or (pid_b == current_player and pid_a == partner):
+				return true
+	return false
 
 
 ## Returns true if pid_a and pid_b are bound by an alliance (active or under notice, AL-23a).

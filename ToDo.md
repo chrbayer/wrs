@@ -164,7 +164,10 @@
     kombinierter Angriff/Verteidigung, Geschenke. Über `_alliance_binds()` (`active` **oder**
     `terminating`) in `_are_allied()`, `_get_ally_ids()`, `_are_allied_gs()`. **Ausnahme gemeinsamer
     Sieg:** der verlangt weiter `active` — sonst könnte ein Paar kündigen, alle Schlachtfeldvorteile
-    behalten und trotzdem zusammen gewinnen.
+    behalten und trotzdem zusammen gewinnen. Gilt für **beide** Siegformen über das eigene Prädikat
+    `_alliance_intact()`; die Eroberungs-Variante (letzte zwei Überlebende) hing zunächst noch an
+    `_are_allied()` und hätte damit während der Frist ausgelöst — also genau das Gegenteil des
+    Dominanz-Zweigs zwei Bildschirme darunter. Auf Nachfrage gefunden, der Test deckt jetzt beide ab.
   - **AL-23b — die Sicht endet asymmetrisch und sofort:** wer kündigt, verliert sie im selben Moment;
     der Gekündigte behält sie bis zur Auflösung. Begründung: der Kündigende bestimmt den Zeitpunkt —
     symmetrisches Behalten wäre ein freies Aufklärungsfenster für den, der aussteigt; symmetrischer

@@ -253,7 +253,8 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 				winner_id = alive[0]
 				break
 			# FUT-44: allied victory — last two survivors, if allied, win together (solo checked first).
-			if allied_victory and alive.size() == 2 and game._are_allied(alive[0], alive[1]):
+			# AL-23a exception (#60): a shared win needs an INTACT alliance, not one under notice.
+			if allied_victory and alive.size() == 2 and game._alliance_intact(alive[0], alive[1]):
 				winner_id = alive[0]
 				ally_id = alive[1]
 				break
