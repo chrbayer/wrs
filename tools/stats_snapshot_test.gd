@@ -363,6 +363,43 @@ func _init() -> void:
 			_fail("lossless crossing not reported as unscathed to the crosser: %s" % vt)
 		if not (UiStrings.t("cr_shield_x_none") in ot2):
 			_fail("lossless crossing not reported as a failure to the line owner: %s" % ot2)
+	# ── 12. Intercept fleets. EF-20 expends them whatever the outcome, so an interceptor that WINS
+	#       still loses everything — but attacker_*_losses only covers the fight. Those survivors
+	#       used to vanish uncounted.
+	g4._stats_combat.clear()
+	g4._stats_combat_done.clear()
+	g4.current_turn = 16
+	var won_intercept := {"is_intercept_report": true, "intercept_owner_id": 0,
+		"attacker_id": 0, "defender_id": 1,
+		"attacker_fighters": 20, "attacker_bombers": 0,
+		"attacker_fighter_losses": 12, "attacker_bomber_losses": 0,
+		"defender_fighter_losses": 9, "defender_bomber_losses": 0,
+		"survivors_lost_fighters": 8, "survivors_lost_bombers": 0}
+	g4._accumulate_combat_stats(0, [won_intercept], 16)
+	var it: Dictionary = g4._stats_combat[0]
+	if int(it["losses_f"]) != 20:
+		_fail("a won intercept lost %d of 20 fighters on the books — the fleet is expended whole" % it["losses_f"])
+	if int(it["kills_f"]) != 9:
+		_fail("intercept kills wrong: %s" % it)
+	# The intercepted player books the mirror image, and never the interceptor's expended fleet.
+	g4._accumulate_combat_stats(1, [won_intercept], 16)
+	var dt: Dictionary = g4._stats_combat[1]
+	if int(dt["losses_f"]) != 9 or int(dt["kills_f"]) != 12:
+		_fail("the intercepted side booked the wrong numbers: %s" % dt)
+	if int(dt["losses_f"]) > 9:
+		_fail("the interceptor's expended survivors were charged to the intercepted player: %s" % dt)
+	# An intercept that found nothing is a total loss and no kill at all.
+	g4.current_turn = 17
+	g4._accumulate_combat_stats(0, [{"is_no_contact": true, "intercept_owner_id": 0,
+		"attacker_fighters": 7, "attacker_bombers": 2}], 17)
+	if int(g4._stats_combat[0]["losses_f"]) != 27 or int(g4._stats_combat[0]["kills_f"]) != 9:
+		_fail("no-contact intercept mis-booked: %s" % g4._stats_combat[0])
+	# Wording: an expended intercept fleet must not be described as lost with a station.
+	UiStrings.lang = "de"
+	g4.ui_language = "de"
+	if UiStrings.t("cr_lost_with_intercept") == UiStrings.t("cr_lost_with_station"):
+		_fail("intercept and station survivors share one wording")
+
 	g4.free()
 	g3.free()
 

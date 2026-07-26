@@ -6399,7 +6399,12 @@ func _show_combat_report() -> void:
 		var surv_b = report_data.get("survivors_lost_bombers", 0)
 		if surv_f > 0 or surv_b > 0:
 			report_text += "\n\n" + _t("cr_survivors_lost") + "\n"
-			report_text += _t("cr_lost_with_station") % _format_fb(surv_f, surv_b)
+			# Same field, two different reasons: a station takes its conquerors' survivors down with
+			# it (SS-38), an intercept fleet is simply expended (EF-20).
+			if report_data.get("is_intercept_report", false):
+				report_text += _t("cr_lost_with_intercept") % _format_fb(surv_f, surv_b)
+			else:
+				report_text += _t("cr_lost_with_station") % _format_fb(surv_f, surv_b)
 
 	report_label.text = report_text
 
@@ -8057,6 +8062,13 @@ func _resolve_intercept_combat(intercept: Fleet, all_fleets: Array[Fleet]) -> vo
 			"carrier_cargo_f": killed_cargo_f,
 			"carrier_cargo_b": killed_cargo_b,
 			"carriers_destroyed": killed_carriers,
+			# EF-20: the intercept fleet is expended whatever the outcome. Whatever survived the
+			# fight dies with it, and `attacker_*_losses` only covers the fight — so an interceptor
+			# who WON with survivors had those ships disappear uncounted and unmentioned. Same shape
+			# as SS-38's survivors lost with a destroyed station, so the balance already knows how to
+			# read it (SC-17).
+			"survivors_lost_fighters": maxi(0, intercept.fighter_count - result.attacker_fighter_losses),
+			"survivors_lost_bombers": maxi(0, intercept.bomber_count - result.attacker_bomber_losses),
 		}
 		for pid in [intercept.owner_id, target.owner_id]:
 			if pid < 0:

@@ -194,6 +194,11 @@
 - Zählt in der FUT-48-Bilanz als reiner Verlust (SC-18 aktualisiert). Textaufbau als
   `_build_shield_loss_text()` herausgezogen, damit er headless prüfbar ist (#58-Muster); Test fährt
   das echte `_apply_shield_attrition()`, nicht ein Fixture.
+- Auf Nachfrage geprüft: **Abfangflotten**. Der Weg dorthin (Schildlinie), das Gefecht selbst und
+  der Fall „nichts gefunden" waren abgedeckt — aber **nicht**, dass EF-20 die Abfangflotte
+  *unabhängig vom Ausgang* auflöst. `attacker_*_losses` deckt nur das Gefecht; wer mit Überlebenden
+  gewann, verlor sie trotzdem, und sie tauchten weder im Bericht noch in der Bilanz auf. Jetzt über
+  `survivors_lost_*` (wie SS-38) mit eigener Formulierung statt „mit Station verloren" (SC-17a).
 - **Symmetrisch nachgezogen (SL-17b):** der Besitzer der Linie bekommt eine eigene Meldung
   (`is_shield_crossing`) und die Abschüsse in seiner Bilanz. Werden Linien **zweier** Spieler auf
   einer Etappe gekreuzt, wird pro Linienbesitzer getrennt gezählt — sonst bekämen beide die volle
