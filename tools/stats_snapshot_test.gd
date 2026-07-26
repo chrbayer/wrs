@@ -111,10 +111,44 @@ func _init() -> void:
 	if not ("turn 4" in stale_txt and "16 turns ago" in stale_txt):
 		_fail("stale intel does not show its age: %s" % stale_txt.replace("\n", " | "))
 
+	# ── 7. History: idempotent per (player, turn), and gaps must be reported as gaps.
+	UiStrings.lang = "en"
+	g.ui_language = "en"
+	g.server_mode = false          # the recorder is a client-side path
+	g.game_started = true
+	g.current_player = 0
+	g.current_turn = 1
+	g._record_stats_history()
+	g._record_stats_history()      # same round again — must not add a second point
+	g._record_stats_history()
+	if g._stats_history[0].size() != 1:
+		_fail("recording the same round repeatedly produced %d points" % g._stats_history[0].size())
+	g.current_turn = 2
+	g._record_stats_history()
+	g.current_turn = 6             # rounds 3-5 missed (reconnect / AI takeover)
+	g._record_stats_history()
+	if g._stats_history[0].size() != 3:
+		_fail("expected 3 recorded points, got %d" % g._stats_history[0].size())
+	var hist_txt: String = g._build_stats_text(g._build_stats_snapshot(0), "history")
+	if not ("gap" in hist_txt):
+		_fail("a 3-round gap is not reported: %s" % hist_txt.strip_edges())
+	# The series must stay per player — player 1's curve is not player 0's.
+	if g._stats_history.has(1) and not (g._stats_history[1] as Array).is_empty():
+		_fail("history leaked into another player's series")
+	# And it must survive a JSON round-trip with `turn` still an int, or the gap check breaks.
+	var wire = JSON.parse_string(JSON.stringify(
+		GameStateSerializer._serialize_stats_history(g._stats_history)))
+	var back: Dictionary = GameStateSerializer._deserialize_stats_history(wire)
+	if not back.has(0) or (back[0] as Array).size() != 3:
+		_fail("history did not survive the save round-trip")
+	elif typeof((back[0] as Array)[0]["turn"]) != TYPE_INT:
+		_fail("turn came back as %s, not int — gap detection would break" % \
+			type_string(typeof((back[0] as Array)[0]["turn"])))
+
 	g.free()
 	g2.free()
 	var ok := _fails.is_empty()
-	print("[stats] RESULT %s — snapshot reads memory only, unknown stays unknown, age visible%s" % [
+	print("[stats] RESULT %s — memory-only snapshot, unknown stays unknown, history keeps its gaps%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
 

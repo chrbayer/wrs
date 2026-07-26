@@ -34,6 +34,9 @@ static func serialize(game: Node) -> Dictionary:
 		"shield_activations": game.shield_activations.duplicate(true),
 		"standing_orders": _serialize_standing_orders(game.standing_orders),
 		"system_memory": _serialize_system_memory(game.system_memory),
+		# FUT-48: per-player statistics history. Additive optional key — an older save simply has
+		# none and starts its curve from the load point, so no SAVE_VERSION bump is needed.
+		"stats_history": _serialize_stats_history(game._stats_history),
 		"fleet_blip_memory": _serialize_fleet_blip_memory(game._fleet_blip_memory),
 	}
 
@@ -300,6 +303,7 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 
 	# System memory
 	game.system_memory = _deserialize_system_memory(data["system_memory"])
+	game._stats_history = _deserialize_stats_history(data.get("stats_history", {}))
 
 	# Fleet blip memory (FUT-05 Phase 2)
 	var min_turn: int = int(data["turn"]) - 1
@@ -416,6 +420,28 @@ static func _deserialize_standing_orders(d: Dictionary) -> Dictionary:
 # ── System Memory ──────────────────────────────────────────────────────────────
 # Structure: { player_id (int) : { system_id (int) : { memory dict } } }
 # Both int keys must be stringified for JSON.
+
+## FUT-48: {player_id: [entry, ...]} with string keys, like system_memory (JSON has no int keys).
+static func _serialize_stats_history(hist: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pid in hist:
+		out[str(pid)] = (hist[pid] as Array).duplicate(true)
+	return out
+
+
+static func _deserialize_stats_history(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pkey in d:
+		var series: Array = []
+		for e in d[pkey]:
+			var entry: Dictionary = (e as Dictionary).duplicate(true)
+			# JSON turns every number into a float; `turn` is compared for gaps and equality, so it
+			# has to come back as an int (see the float/int hazard in main._normalize_alliances).
+			entry["turn"] = int(entry.get("turn", -1))
+			series.append(entry)
+		out[int(pkey)] = series
+	return out
+
 
 static func _serialize_system_memory(system_memory: Dictionary) -> Dictionary:
 	var out: Dictionary = {}

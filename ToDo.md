@@ -121,8 +121,12 @@
   Gegner), read-only und deshalb auch während der MP-Wartesperre nutzbar, `seen_turn` in der
   FoW-Erinnerung macht das Alter der Aufklärung sichtbar. Test `stats` in `run_checks.sh` — gegen
   ein absichtlich eingebautes Leck verifiziert. Am echten Spiel gegengeprüft (Screenshot).
-  **Offen: Stufe 2** (Historie + Kurven) und **Stufe 3** (Endstand-Vollansicht auch serverseitig
-  für ausgeschiedene MP-Spieler — heute greift `full_reveal` nur lokal, der Server filtert weiter).
+  **Stufe 2 erledigt** (SC-10–SC-13): clientseitige Historie pro Spieler, idempotent über
+  (Spieler, Runde), additiv im Save ohne `SAVE_VERSION`-Bump, drei Kurven mit gemeinsamer
+  Rundenachse. Lücken werden als Unterbrechung gezeichnet **und** im Text beziffert.
+  **Offen: Stufe 3** (Endstand-Vollansicht serverseitig für ausgeschiedene MP-Spieler — heute greift
+  `full_reveal` nur lokal, der Server filtert weiter) und die Verluste/Abschüsse aus Konzept §4.4
+  (die Zahlen stehen in den Kampfberichten, werden aber nirgends aufsummiert; zwei Pfade, SP und MP).
 
 # Dokumentation — Requirements-Lücken
 

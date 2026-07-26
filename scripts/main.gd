@@ -247,11 +247,16 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 
 # Help screen
 # FUT-48: statistics screen, built in code on first use (see _ensure_stats_screen)
+## FUT-48 stage 2: per-player series of what THIS player knew, one entry per round.
+## Client-local by design — never sent, so reconnect gaps stay gaps (see _record_stats_history).
+var _stats_history: Dictionary = {}
+const STATS_HISTORY_MAX := 500
 var _stats_button: Button = null
 var _stats_screen: Panel = null
 var _stats_title_label: Label = null
 var _stats_chapter_list: VBoxContainer = null
 var _stats_text_label: Label = null
+var _stats_chart: Control = null
 var _stats_close_btn: Button = null
 var _stats_selected_chapter: String = "victory"
 @onready var help_screen: Panel = $HUD/HelpScreen
@@ -1403,6 +1408,7 @@ func _start_game(player_configs: Array = []) -> void:
 	fleets_in_transit.clear()
 	players.clear()
 	system_memory.clear()
+	_stats_history.clear()  # FUT-48
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
@@ -1836,6 +1842,7 @@ func _update_fog_of_war() -> void:
 				}
 				_write_blip_trail(_fleet_blip_memory, fleet, fkey, best_hint)
 	_purge_blip_memory()
+	_record_stats_history()  # FUT-48: idempotent per (player, turn)
 
 
 ## Data-only equivalent of _update_fog_of_war() for server-side use (no UI/visual calls).
@@ -6513,6 +6520,7 @@ func _capture_star_snapshots_for_suspense() -> void:
 ## the tab label; the key itself is what _build_stats_text() switches on.
 const STATS_CHAPTERS := {
 	"victory": "stats_chapter_victory",
+	"history": "stats_chapter_history",
 	"economy": "stats_chapter_economy",
 	"opponents": "stats_chapter_opponents",
 }
@@ -6571,11 +6579,22 @@ func _ensure_stats_screen() -> void:
 	text_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	content.add_child(text_scroll)
+	var right_box := VBoxContainer.new()
+	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_scroll.add_child(right_box)
+	# FUT-48 stage 2: the curves. main.gd owns the drawing (same arrangement as the map overlays),
+	# so the Control itself needs no script of its own.
+	_stats_chart = Control.new()
+	_stats_chart.custom_minimum_size = Vector2(0, 300)
+	_stats_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stats_chart.visible = false
+	_stats_chart.draw.connect(_draw_stats_history.bind(_stats_chart))
+	right_box.add_child(_stats_chart)
 	_stats_text_label = Label.new()
 	_stats_text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats_text_label.add_theme_font_size_override("font_size", 17)
 	_stats_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_scroll.add_child(_stats_text_label)
+	right_box.add_child(_stats_text_label)
 
 	var close_btn := Button.new()
 	close_btn.text = _t("close")
@@ -6617,6 +6636,10 @@ func _on_stats_chapter_pressed(chapter_key: String) -> void:
 	var reveal: bool = game_ended or _is_player_eliminated(current_player)
 	var snapshot := _build_stats_snapshot(current_player, reveal)
 	_stats_text_label.text = _build_stats_text(snapshot, chapter_key)
+	if _stats_chart:
+		_stats_chart.visible = chapter_key == "history"
+		if _stats_chart.visible:
+			_stats_chart.queue_redraw()
 	var keys := STATS_CHAPTERS.keys()
 	for i in _stats_chapter_list.get_child_count():
 		var btn := _stats_chapter_list.get_child(i) as Button
@@ -8675,6 +8698,139 @@ func _build_stats_opponents(player_id: int, full_reveal: bool) -> Array:
 	return rows
 
 
+## FUT-48 Stufe 2 — Historie.
+##
+## Entsteht rein clientseitig aus den Zuständen, die der Client ohnehin hat: kein Protokoll-Bump,
+## keine Serverarbeit. Pro Spieler getrennt (`_stats_history[player_id]`), weil im Hotseat sonst
+## Spieler 2 die Kurve von Spieler 1 sähe — dieselbe Klasse Problem wie der Hotseat-Snapshot.
+##
+## Idempotent über (Spieler, Runde): die Funktion darf aus mehreren Pfaden aufgerufen werden
+## (SP-FoW-Update, MP-State-Apply), ohne dass eine Runde doppelt in der Reihe landet.
+##
+## ⚠️ Lücken bleiben Lücken. Wer drei Runden nicht verbunden war — oder dessen Slot von der KI
+## gespielt wurde — hat diese Runden nicht gesehen; die Reihe speichert deshalb Rundennummern und
+## wird beim Zeichnen UNTERBROCHEN, nie interpoliert. Sonst behauptet der Screen Wissen, das der
+## Spieler nie hatte.
+func _record_stats_history() -> void:
+	if server_mode or not game_started or game_ended:
+		return
+	if current_player < 0 or current_player >= player_count:
+		return
+	if not _stats_history.has(current_player):
+		_stats_history[current_player] = []
+	var series: Array = _stats_history[current_player]
+	if not series.is_empty() and int(series[-1].get("turn", -1)) >= current_turn:
+		return  # already recorded (or the turn went backwards on a restore) — never overwrite
+	var snap := _build_stats_snapshot(current_player)
+	var o: Dictionary = snap["own"]
+	var t: Dictionary = snap["transit"]
+	series.append({
+		"turn": current_turn,
+		"systems": o["systems"],
+		"production": o["production"],
+		"map_production": snap["map_production"],
+		"share": float(snap["victory"]["share"]),
+		"garrison_f": o["fighters"], "garrison_b": o["bombers"], "garrison_c": o["carriers"],
+		"transit_f": t["fighters"], "transit_b": t["bombers"], "transit_c": t["carriers"],
+		"batteries": o["batteries"], "stations": o["stations"], "shield_lines": o["shield_lines"],
+		"dominance": float(snap["dominance"]),
+	})
+	if series.size() > STATS_HISTORY_MAX:
+		series.remove_at(0)
+
+
+## Draws the history chapter: three stacked mini-charts sharing one turn axis.
+## Connected to the chart Control's `draw` signal — main.gd owns the drawing, like the map overlays.
+func _draw_stats_history(c: Control) -> void:
+	var series: Array = _stats_history.get(current_player, [])
+	var font := ThemeDB.fallback_font
+	if series.size() < 2:
+		c.draw_string(font, Vector2(4, 20), _t("stats_history_empty"),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.7, 0.7, 0.7))
+		return
+	var w := c.size.x
+	var h := c.size.y
+	var pad_l := 4.0
+	var pad_r := 44.0          # room for the right-hand max label
+	var pad_t := 14.0          # the first chart's title sits ABOVE its frame and would be clipped
+	var gap := 20.0            # vertical room for the next chart's title
+	var plot_w := maxf(10.0, w - pad_l - pad_r)
+	var plot_h := maxf(10.0, (h - pad_t - 14.0 - 2.0 * gap) / 3.0)
+	var t_first := int(series[0]["turn"])
+	var t_last := int(series[-1]["turn"])
+	var span := maxi(1, t_last - t_first)
+
+	var col := players[current_player].color if current_player < players.size() else Color(0.6, 0.8, 1.0)
+	_draw_stats_series(c, series, "share", Rect2(pad_l, pad_t, plot_w, plot_h),
+		t_first, span, col, _t("stats_chart_share"), true,
+		float(_stats_victory_threshold()), font)
+	_draw_stats_series(c, series, "production", Rect2(pad_l, pad_t + plot_h + gap, plot_w, plot_h),
+		t_first, span, col, _t("stats_chart_production"), false, -1.0, font)
+	var last_top := pad_t + 2.0 * (plot_h + gap)
+	_draw_stats_series(c, series, "garrison_f", Rect2(pad_l, last_top, plot_w, plot_h),
+		t_first, span, col, _t("stats_chart_forces"), false, -1.0, font)
+	# Turn axis, once, under the bottom chart — all three share it.
+	var axis_col := Color(0.6, 0.6, 0.65)
+	c.draw_string(font, Vector2(pad_l, last_top + plot_h + 12.0), _t("stats_turn") % t_first,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, axis_col)
+	var last_txt := _t("stats_turn") % t_last
+	c.draw_string(font, Vector2(pad_l + plot_w - font.get_string_size(last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x,
+		last_top + plot_h + 12.0), last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, axis_col)
+
+
+## One mini-chart. `marker` >= 0 draws a horizontal reference line (victory / rebellion threshold).
+func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
+		t_first: int, span: int, col: Color, title: String, as_percent: bool,
+		marker: float, font: Font) -> void:
+	var vmax := 0.0
+	for e in series:
+		vmax = maxf(vmax, float(e[key]))
+	if marker > 0.0:
+		vmax = maxf(vmax, marker)
+	if vmax <= 0.0:
+		vmax = 1.0
+	# The dialog stylebox is semi-transparent (same look as the help screen), so the star map shows
+	# through and competes with the curves. A dark plate behind each plot keeps them readable.
+	c.draw_rect(rect, Color(0.06, 0.07, 0.10, 0.85), true)
+	var frame := Color(0.45, 0.45, 0.55, 0.5)
+	c.draw_line(rect.position + Vector2(0, rect.size.y), rect.position + rect.size, frame, 1.0)
+	c.draw_line(rect.position, rect.position + Vector2(0, rect.size.y), frame, 1.0)
+	c.draw_string(font, rect.position + Vector2(2, -3), title,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.75, 0.8))
+	c.draw_string(font, rect.position + Vector2(rect.size.x + 4, rect.size.y * 0.35),
+		("%.0f%%" % (vmax * 100.0)) if as_percent else ("%d" % int(vmax)),
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.6, 0.65))
+	if marker > 0.0:
+		var my := rect.position.y + rect.size.y * (1.0 - marker / vmax)
+		c.draw_line(Vector2(rect.position.x, my), Vector2(rect.position.x + rect.size.x, my),
+			Color(1.0, 0.55, 0.2, 0.55), 1.0)
+
+	var prev_pt := Vector2.INF
+	var prev_turn := -99
+	for e in series:
+		var turn := int(e["turn"])
+		var x := rect.position.x + rect.size.x * (float(turn - t_first) / float(span))
+		var y := rect.position.y + rect.size.y * (1.0 - clampf(float(e[key]) / vmax, 0.0, 1.0))
+		var pt := Vector2(x, y)
+		# A gap in the recorded turns is drawn as a BREAK, never bridged — the player did not see
+		# those rounds, and a connecting line would claim otherwise.
+		if prev_pt != Vector2.INF and turn - prev_turn == 1:
+			c.draw_line(prev_pt, pt, col, 2.0)
+		else:
+			c.draw_circle(pt, 2.0, col)
+		prev_pt = pt
+		prev_turn = turn
+
+
+## Victory threshold as a fraction, or -1 when the mode has none (conquest).
+func _stats_victory_threshold() -> float:
+	if game_victory_condition == "dom75":
+		return 0.75
+	if game_victory_condition == "dom60":
+		return 0.60
+	return -1.0
+
+
 ## Renders one chapter of the statistics screen as text. Pure function over a snapshot, so the
 ## wording is checkable headlessly (#58's lesson: keep assembly out of the function that needs the
 ## whole HUD). `chapter` is one of the STATS_CHAPTERS keys.
@@ -8686,7 +8842,26 @@ func _build_stats_text(snapshot: Dictionary, chapter: String) -> String:
 			return _stats_text_economy(snapshot)
 		"opponents":
 			return _stats_text_opponents(snapshot)
+		"history":
+			return _stats_text_history()
 	return ""
+
+
+## Legend for the curves, plus an explicit word about gaps — a broken line is easy to misread as
+## noise, and the whole point is that those rounds were never seen.
+func _stats_text_history() -> String:
+	var series: Array = _stats_history.get(current_player, [])
+	if series.size() < 2:
+		return _t("stats_history_hint")
+	var gaps := 0
+	for i in range(1, series.size()):
+		if int(series[i]["turn"]) - int(series[i - 1]["turn"]) != 1:
+			gaps += 1
+	var out := _t("stats_history_range") % [int(series[0]["turn"]), int(series[-1]["turn"]),
+		series.size()] + "\n"
+	if gaps > 0:
+		out += _t("stats_history_gaps") % gaps + "\n"
+	return out
 
 
 func _stats_text_victory(s: Dictionary) -> String:
@@ -10354,6 +10529,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	fleets_in_transit.clear()
 	players.clear()
 	system_memory.clear()
+	_stats_history.clear()  # FUT-48: a new game must not inherit the old curve
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
@@ -10624,6 +10800,7 @@ func _apply_network_state(state: Dictionary) -> void:
 	if _diplomacy_panel_open:
 		_refresh_diplomacy_panel()
 
+	_record_stats_history()  # FUT-48: one entry per received round; missed rounds stay missing
 	_update_ui()
 	queue_redraw()
 
@@ -12045,6 +12222,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	fleets_in_transit.clear()
 	players.clear()
 	system_memory.clear()
+	_stats_history.clear()  # FUT-48: a new game must not inherit the old curve
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false

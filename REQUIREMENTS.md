@@ -546,8 +546,9 @@
 
 ## Statistics Screen (FUT-48)
 
-> Concept: `FUT-48-STATISTIK-PLANUNG.md`. Stage 1 (current standing, no history) is implemented;
-> stages 2 (history + charts) and 3 (endgame full reveal for everyone) are open.
+> Concept: `FUT-48-STATISTIK-PLANUNG.md`. Stages 1 (current standing) and 2 (history + charts) are
+> implemented; stage 3 (server-side full reveal for eliminated MP players) is open, as is the
+> losses/kills accumulation the concept lists in §4.4.
 
 | ID | Requirement | Status |
 |----|-------------|--------|
@@ -560,6 +561,10 @@
 | SC-07 | The combined allied-victory bar shall only be shown while the alliance is **intact** (`_alliance_intact`, AL-23a exception) — during a notice period a shared win can no longer happen, so promising one would mislead. | ✅ Stage 1 |
 | SC-08 | The fog shall lift (`full_reveal`) once the game is over, and for a player who is already eliminated — they can no longer act on the information, and the review is the point of the screen for them. `full_reveal` shall never be the default and shall not be sticky. | ✅ Stage 1 (local); MP server-side reveal open |
 | SC-09 | Data assembly (`_build_stats_snapshot`) and rendering (`_build_stats_text`) shall stay separate from the screen itself so both are checkable headlessly (`run_checks.sh` step `stats`), following the `_build_raid_report_text` precedent (#58). | ✅ Stage 1 |
+| SC-10 | **History** shall be built purely client-side (`_stats_history[player_id]`, one entry per round) from the states the client already has — no protocol change, no server work. Kept **per player**, because in hotseat a single global series would show player 2 the curve of player 1 (the same class of problem as the hotseat snapshot). Recorded by `_record_stats_history()`, which is **idempotent over (player, turn)** so it can be called from both the SP fog update and the MP state apply without double-counting. Capped at `STATS_HISTORY_MAX` entries. | ✅ Stage 2 |
+| SC-11 | **Gaps stay gaps.** A player who was disconnected — or whose slot was played by AI — did not see those rounds, so the series stores turn numbers and the chart draws a **break** wherever consecutive entries are more than one turn apart, never a connecting line. The History chapter additionally states in words how many gaps the series has, since a broken line alone is easy to misread as noise. | ✅ Stage 2 |
+| SC-12 | History is serialized with the single-player save as an **optional additive key** (`stats_history`); an older save simply has none and starts its curve at the load point, so no `SAVE_VERSION` bump. `turn` shall be restored as `int` — JSON returns floats, and the gap detection compares turn numbers. Multiplayer clients do not save; the server never holds a client history. | ✅ Stage 2 |
+| SC-13 | The History chapter shall draw three charts sharing one turn axis — production share (with the victory threshold as a reference line), production, and garrison fighters — in the player's own colour, on an opaque plate (the dialog stylebox is semi-transparent and the star map would otherwise compete with the curves). | ✅ Stage 2 |
 
 ---
 

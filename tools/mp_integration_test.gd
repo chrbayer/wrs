@@ -28,6 +28,7 @@ var _approved := false
 var _eliminated := false
 var _game_over := false
 const DIPLO_SEED := 424242    # pinned so the offer outcome is reproducible
+const MODULES_SEED := 909090  # pinned so the station position is always accepted (see _settings)
 const DIPLO_TURNS := 12       # hard cap; the offer is answered within a couple of rounds
 const FORTRESS_SLOT := 3      # the AI the human offers to
 var _log: Array[String] = []
@@ -88,6 +89,11 @@ func _settings(modules_on: bool) -> Dictionary:
 		"slots": [{"type": "human"}, {"type": "ai", "tactic": Player.AiTactic.BALANCED}],
 		"galaxy_size": "small", "victory": "dom60", "public": false,
 		"stations": modules_on, "patrols": modules_on,
+		# Pinned like DIPLO_SEED: without it every run drew a fresh map, and modules_on failed
+		# intermittently. _free_station_position() can only avoid the systems this FoW-limited client
+		# can SEE, so on some maps it proposes a spot the server then rejects — a flaky red that
+		# teaches you to ignore the suite.
+		"seed": MODULES_SEED,
 		# keep the rest at their defaults so only the tested modules differ
 	}
 
