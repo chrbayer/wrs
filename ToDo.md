@@ -1,8 +1,14 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#61`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#62`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
+
+- **#61** Schild-Attrition vernichtet Flotten **ohne jede Meldung**: `_apply_shield_attrition()`
+  reduziert die Flotte, und ist sie leer, wird sie kommentarlos aus `fleets_in_transit` entfernt —
+  kein Kampfbericht, kein Hinweis. Der Spieler sieht nur, dass seine Flotte nie ankommt. Aufgefallen
+  bei FUT-48 §4.4 (deshalb taucht dieser Verlust auch in der Bilanz nicht auf, SC-18). Vorschlag:
+  ein eigener Bericht analog `is_station_loss` — dann ist es zugleich sichtbar und zählbar.
 
 # Offene Tests
 
@@ -129,6 +135,10 @@
   `defender_id` in den Raid-Bericht und `defender_id` in den Rebellionsbericht ergänzt); bei
   verbündeten Wellen zählt der eigene Anteil, nicht die Gruppensumme. Anzeige als Bilanz mit
   Austauschrate.
+  Nachgezogen auf Nachfrage: **Stationskämpfe** zählten gar nicht (ihre Berichte trugen nur Namen,
+  keine IDs), Träger + deren Fracht und die mit der zerstörten Station untergehenden Überlebenden
+  (SS-38) fehlten ebenfalls. Der Test fährt dafür jetzt den **echten** `StationController` statt
+  eines Fixtures — die IDs testweise wieder zu entfernen lässt ihn fallen.
   **Offen: Stufe 3** (Endstand-Vollansicht serverseitig für ausgeschiedene MP-Spieler — heute greift
   `full_reveal` nur lokal, der Server filtert weiter).
 

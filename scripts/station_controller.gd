@@ -1463,6 +1463,10 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 					"system_name": station.get("name", "Station"),
 					"system_id": -1,
 					"report_position": station["position"],
+					# FUT-48 §4.4: this report goes to BOTH sides, so attributing losses needs ids.
+					# Without them a whole class of battle — every station fight — was counted as zero.
+					"defender_id": old_owner,
+					"attacker_id": all_attacker_ids[0] if not all_attacker_ids.is_empty() else -1,
 					"defender_name": main._get_owner_name(old_owner),
 					"defender_fighters": station["fighter_count"],
 					"defender_bombers": station["bomber_count"],
@@ -1523,6 +1527,10 @@ static func process_station_fleet_arrivals(main: Node, arriving_at_stations: Dic
 					"system_name": station.get("name", "Station"),
 					"system_id": -1,
 					"report_position": station["position"],
+					# FUT-48 §4.4: this report goes to BOTH sides, so attributing losses needs ids.
+					# Without them a whole class of battle — every station fight — was counted as zero.
+					"defender_id": old_owner,
+					"attacker_id": all_attacker_ids[0] if not all_attacker_ids.is_empty() else -1,
 					"defender_name": main._get_owner_name(old_owner),
 					"defender_fighters": station["fighter_count"] + result["defender_fighter_losses"],
 					"defender_bombers": station["bomber_count"] + result["defender_bomber_losses"],

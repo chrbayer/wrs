@@ -8638,7 +8638,8 @@ func _build_stats_snapshot(player_id: int, full_reveal: bool = false) -> Diction
 		"victory": _build_stats_victory(player_id, own["production"], map_production),
 		"opponents": _build_stats_opponents(player_id, full_reveal),
 		"combat": _stats_combat.get(player_id,
-			{"losses_f": 0, "losses_b": 0, "kills_f": 0, "kills_b": 0}).duplicate(),
+			{"losses_f": 0, "losses_b": 0, "losses_c": 0,
+			"kills_f": 0, "kills_b": 0, "kills_c": 0}).duplicate(),
 	}
 
 
@@ -8773,30 +8774,28 @@ func _accumulate_combat_stats(player_id: int, reports: Array, turn: int) -> void
 		return
 	_stats_combat_done[player_id] = turn
 	if not _stats_combat.has(player_id):
-		_stats_combat[player_id] = {"losses_f": 0, "losses_b": 0, "kills_f": 0, "kills_b": 0}
+		_stats_combat[player_id] = {"losses_f": 0, "losses_b": 0, "losses_c": 0,
+			"kills_f": 0, "kills_b": 0, "kills_c": 0}
 	var tot: Dictionary = _stats_combat[player_id]
 	for r in reports:
 		var rep: Dictionary = r
 		var d := _combat_stats_from_report(rep, player_id)
-		tot["losses_f"] += d["losses_f"]
-		tot["losses_b"] += d["losses_b"]
-		tot["kills_f"] += d["kills_f"]
-		tot["kills_b"] += d["kills_b"]
+		for k in d:
+			tot[k] = int(tot.get(k, 0)) + int(d[k])
 	# The history entry for this turn was written when the state arrived, i.e. BEFORE the reports
 	# were delivered. Patch it so the recorded totals match the turn they belong to.
 	var series: Array = _stats_history.get(player_id, [])
 	if not series.is_empty() and int(series[-1].get("turn", -1)) == turn:
 		var e: Dictionary = series[-1]
-		e["losses_f"] = tot["losses_f"]
-		e["losses_b"] = tot["losses_b"]
-		e["kills_f"] = tot["kills_f"]
-		e["kills_b"] = tot["kills_b"]
+		for k in tot:
+			e[k] = tot[k]
 
 
 ## One report's contribution for `player_id`. Every number is cast through int(): reports travel as
 ## JSON in multiplayer, which turns them all into floats.
 func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
-	var out := {"losses_f": 0, "losses_b": 0, "kills_f": 0, "kills_b": 0}
+	var out := {"losses_f": 0, "losses_b": 0, "losses_c": 0,
+		"kills_f": 0, "kills_b": 0, "kills_c": 0}
 	# Pure losses — these reports are only ever delivered to the player who lost the ships.
 	if rep.get("is_station_loss", false):
 		out["losses_f"] = int(rep.get("lost_fighters", 0))
@@ -8842,14 +8841,31 @@ func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 	var theirs := _report_share(rep, "combined_defenders", player_id)
 	if my_side == "" and mine.is_empty() and theirs.is_empty():
 		return out  # not a participant (e.g. an ally's copy of a battle it only watched)
+	# Carrier casualties are reported SEPARATELY from the fighter/bomber losses and always belong to
+	# the defending side: `carriers_lost` are parked carriers wiped when their system falls, and
+	# `carrier_killed` is an intercepted carrier whose escort was breached — its cargo (CR-05) never
+	# fought, so it is not part of defender_*_losses either and has to be added here.
+	var def_c := int(rep.get("carriers_lost", 0))
+	var def_cargo_f := 0
+	var def_cargo_b := 0
+	if rep.get("carrier_killed", false):
+		def_c += maxi(1, int(rep.get("carriers_destroyed", 1)))
+		def_cargo_f = int(rep.get("carrier_cargo_f", 0))
+		def_cargo_b = int(rep.get("carrier_cargo_b", 0))
 	if not mine.is_empty() or my_side == "attacker":
 		out["losses_f"] = mine.get("f", int(rep.get("attacker_fighter_losses", 0)))
 		out["losses_b"] = mine.get("b", int(rep.get("attacker_bomber_losses", 0)))
-		out["kills_f"] = int(rep.get("defender_fighter_losses", 0))
-		out["kills_b"] = int(rep.get("defender_bomber_losses", 0))
+		# SS-38: taking a station destroys it, and the attacker's surviving ships go down with it.
+		# Those are real losses that no *_losses field covers.
+		out["losses_f"] += int(rep.get("survivors_lost_fighters", 0))
+		out["losses_b"] += int(rep.get("survivors_lost_bombers", 0))
+		out["kills_f"] = int(rep.get("defender_fighter_losses", 0)) + def_cargo_f
+		out["kills_b"] = int(rep.get("defender_bomber_losses", 0)) + def_cargo_b
+		out["kills_c"] = def_c
 	else:
-		out["losses_f"] = theirs.get("f", int(rep.get("defender_fighter_losses", 0)))
-		out["losses_b"] = theirs.get("b", int(rep.get("defender_bomber_losses", 0)))
+		out["losses_f"] = theirs.get("f", int(rep.get("defender_fighter_losses", 0))) + def_cargo_f
+		out["losses_b"] = theirs.get("b", int(rep.get("defender_bomber_losses", 0))) + def_cargo_b
+		out["losses_c"] = def_c
 		out["kills_f"] = int(rep.get("attacker_fighter_losses", 0))
 		out["kills_b"] = int(rep.get("attacker_bomber_losses", 0))
 	return out
@@ -9046,8 +9062,10 @@ func _stats_text_economy(s: Dictionary) -> String:
 	if lost == 0 and killed == 0:
 		out += _t("stats_combat_none") + "\n"
 	else:
-		out += _t("stats_combat_lost") % _format_fb(int(cb["losses_f"]), int(cb["losses_b"])) + "\n"
-		out += _t("stats_combat_killed") % _format_fb(int(cb["kills_f"]), int(cb["kills_b"])) + "\n"
+		out += _t("stats_combat_lost") % _format_fbc(int(cb["losses_f"]), int(cb["losses_b"]),
+			int(cb.get("losses_c", 0))) + "\n"
+		out += _t("stats_combat_killed") % _format_fbc(int(cb["kills_f"]), int(cb["kills_b"]),
+			int(cb.get("kills_c", 0))) + "\n"
 		if lost > 0:
 			out += _t("stats_combat_ratio") % (float(killed) / float(lost)) + "\n"
 		elif killed > 0:

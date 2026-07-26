@@ -195,6 +195,59 @@ func _init() -> void:
 	if g._stats_combat[0] != before:
 		_fail("a battle between two other players was counted: %s" % g._stats_combat[0])
 
+	# ── 9. A station battle must count. Its report historically carried no *_id fields, which made
+	#      every station fight tally as ZERO — a whole class of battle missing from the balance.
+	#      Driven through the REAL producer (StationController), not a hand-written dict: a fixture
+	#      would only prove that the accumulator can read ids, not that the report still has them.
+	g.current_turn = 11
+	var station := {
+		"id": 0, "name": "S-1", "position": Vector2(500, 0), "owner_id": 1, "operative": true,
+		"build_progress": 3, "material": 0, "fighter_count": 8, "bomber_count": 0,
+		"battery_count": 0, "carrier_count": 0, "building_battery": false,
+		"battery_build_progress": 0, "battery_material": 0, "building_carrier": false,
+		"carrier_build_progress": 0, "carrier_material": 0, "discovered_by": [1], "node": null,
+	}
+	g.stations = [station]
+	var attacker := Fleet.new(0, 40, 0, 1, 10, 100.0)   # overwhelming, so the station falls
+	StationController.process_station_fleet_arrivals(g, {0: [attacker]})
+	var st_reports: Array = g.pending_combat_reports.get(0, [])
+	if st_reports.is_empty():
+		_fail("the station battle produced no report for the attacker at all")
+	else:
+		var rep: Dictionary = st_reports[-1]
+		if not (rep.has("attacker_id") and rep.has("defender_id")):
+			_fail("the station report carries no attacker_id/defender_id — losses cannot be attributed")
+		var before_st: int = int(g._stats_combat[0]["kills_f"])
+		g._accumulate_combat_stats(0, st_reports, 11)
+		if int(g._stats_combat[0]["kills_f"]) <= before_st:
+			_fail("station battle counted nothing: %s" % g._stats_combat[0])
+	g.pending_combat_reports.clear()
+	g.stations = []
+
+	# Taking a station destroys it and the attacker's survivors go down with it (SS-38) — those are
+	# losses no *_losses field covers.
+	g.current_turn = 12
+	var lost_before: int = int(g._stats_combat[0]["losses_f"])
+	g._accumulate_combat_stats(0, [{"system_id": -1, "attacker_id": 0, "defender_id": 1,
+		"attacker_fighter_losses": 1, "defender_fighter_losses": 0,
+		"survivors_lost_fighters": 5, "survivors_lost_bombers": 2}], 12)
+	if int(g._stats_combat[0]["losses_f"]) != lost_before + 1 + 5:
+		_fail("survivors lost with the destroyed station not counted: %s" % g._stats_combat[0])
+
+	# Carriers are reported separately and always belong to the defender; an intercepted carrier
+	# also takes its cargo down, and that cargo never appears in defender_*_losses.
+	g.current_turn = 13
+	var kills_before_carrier: int = int(g._stats_combat[0]["kills_f"])
+	g._accumulate_combat_stats(0, [{"attacker_id": 0, "defender_id": 1,
+		"attacker_fighter_losses": 0, "defender_fighter_losses": 3,
+		"carrier_killed": true, "carriers_destroyed": 1,
+		"carrier_cargo_f": 10, "carrier_cargo_b": 4}], 13)
+	var kc: Dictionary = g._stats_combat[0]
+	if int(kc["kills_c"]) != 1:
+		_fail("destroyed carrier not counted: %s" % kc)
+	if int(kc["kills_f"]) != kills_before_carrier + 3 + 10:
+		_fail("carrier cargo not counted as kills: %s" % kc)
+
 	g.free()
 	g2.free()
 	var ok := _fails.is_empty()
