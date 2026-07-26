@@ -4,11 +4,6 @@
 
 # Findings aktuelle Testrunde
 
-- **#62** `max_players: 1` + Siegbedingung „conquest": der Sieg feuert **nicht**. Aufgefallen beim
-  Bau des `reveal`-Szenarios: eine 1-Spieler-Partie lief 896 Runden weiter, obwohl
-  `_check_victory()`s Eroberungszweig bei `players_with_systems.size() == 1` sofort greifen müsste.
-  Nicht weiter verfolgt (die Testabkürzung wurde verworfen), aber entweder ist die Einzelspieler-
-  Lobby gar nicht vorgesehen oder der Zweig wird serverseitig nicht erreicht.
 
 
 # Offene Tests
@@ -147,8 +142,8 @@
   einem Lebenden reden. Beim Spielende schickt der Server jedem verbundenen Menschen einen letzten
   ungefilterten Zustand **vor** der `game_over`-Nachricht, sonst hätte die Vollansicht keine Daten.
   Neues MP-Szenario `reveal` als Positivkontrolle: im **laufenden** Spiel bleibt gefiltert.
-  ⚠ Nicht automatisiert: dass der Endstand-Broadcast in `_on_game_over` tatsächlich rausgeht — die
-  Harness bekommt kein Spielende zu vertretbaren Kosten hin (Eroberung/Sieger nötig).
+  Der Endstand-Broadcast aus `_on_game_over` ist seit dem #62-Fix mit abgedeckt (Phase B des
+  `reveal`-Szenarios fährt eine 1-Spieler-Partie bis zum Sieg).
 
 # Dokumentation — Requirements-Lücken
 
@@ -188,6 +183,21 @@
 ---
 
 # Erledigt
+
+## #62 1-Spieler-Partie endete nie (2026-07-26)
+
+- ~~**#62** `max_players: 1` + „conquest": der Sieg feuert nicht~~ — nicht der Siegcheck war schuld.
+  `UniverseGenerator._select_player_starts()` baute im Zweig `player_count <= 1` per Ternär ein
+  **untypisiertes** `Array` und wollte es als `Array[int]` zurückgeben. Das schlägt zur Laufzeit fehl,
+  der Aufrufer bekam nichts — die einzige Partei startete **ohne System**, wurde in Runde 1 als
+  ausgeschieden markiert, und der Eroberungszweig (der genau EINEN Überlebenden braucht) konnte
+  danach nie mehr greifen: die Session löste Runde um Runde auf, in meinem Testlauf 896 Stück.
+  Nur bei genau einem Spieler erreichbar, deshalb bis jetzt unentdeckt. `U-13` ergänzt.
+- Praktischer Nebeneffekt: eine 1-Spieler-Eroberungspartie endet jetzt sofort — und ist damit genau
+  das billige Spielende, das dem `reveal`-Szenario vorher fehlte. Die dort dokumentierte Lücke
+  („Endstand-Broadcast nicht automatisiert") ist damit geschlossen: Phase B des Tests fährt eine
+  Solopartie bis `game_over` und prüft den ungefilterten Zustand. Gegen den alten Zustand
+  verifiziert — der Test meldet dann namentlich `#62`.
 
 ## #61 Schildverluste sichtbar und zählbar (2026-07-26)
 

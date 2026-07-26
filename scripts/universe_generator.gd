@@ -88,7 +88,16 @@ static func _select_player_starts(positions: Array[Vector2], player_count: int) 
 		push_error("Not enough systems for players!")
 		return []
 	if player_count <= 1:
-		return [0] if player_count == 1 else []
+		# #62: the ternary built an UNTYPED Array, which cannot be returned as Array[int] — the call
+		# failed at runtime and the caller got nothing. A one-player game therefore started with no
+		# owned system at all, its only player was marked eliminated on the first resolution, and the
+		# conquest check (which needs exactly ONE surviving player) could never fire again, so the
+		# session resolved rounds forever. Only ever reachable with player_count == 1, which is why
+		# it went unnoticed.
+		var single: Array[int] = []
+		if player_count == 1:
+			single.append(0)
+		return single
 	var result: Array[int]
 	if _n_choose_k(positions.size(), player_count) <= MAX_START_COMBINATIONS:
 		result = _best_dispersed_set(positions, player_count)
