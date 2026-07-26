@@ -6045,6 +6045,25 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 			pending_combat_reports[pid].append(report)
 
 
+## #61: shield-attrition report body. Split out of _show_combat_report for the same reason as the
+## raid text (#58) — the wording is checkable headlessly, while _show_combat_report needs the HUD.
+func _build_shield_loss_text(report_data: Dictionary) -> String:
+	var out := _t("cr_shield_line") % report_data.get("shield_owner_name", "?") + "\n\n"
+	out += _t("cr_losses") + "\n"
+	out += _t("cr_shield_lost") % _format_fbc(
+		int(report_data.get("lost_fighters", 0)), int(report_data.get("lost_bombers", 0)),
+		int(report_data.get("lost_carriers", 0))) + "\n\n"
+	out += _t("cr_outcome") + "\n"
+	if report_data.get("fleet_destroyed", false):
+		out += _t("cr_shield_destroyed")
+	else:
+		out += _t("cr_shield_through") % [_format_fb(
+			int(report_data.get("survivor_fighters", 0)),
+			int(report_data.get("survivor_bombers", 0))),
+			report_data.get("system_name", "?")]
+	return out
+
+
 ## #58: raid report body, split out of _show_combat_report so it can be exercised headlessly —
 ## the report is pure text assembly, but it used to sit inside a function that needs the whole HUD.
 func _build_raid_report_text(report_data: Dictionary) -> String:
@@ -6214,6 +6233,10 @@ func _show_combat_report() -> void:
 		]
 		report_text += _t("cr_no_contact")
 
+	elif report_data.get("is_shield_loss", false):
+		combat_report_title.text = _t("cr_shield_loss_title")
+		report_text += _build_shield_loss_text(report_data)
+
 	elif report_data.get("is_station_loss", false):
 		# Station loss report (SS-39): fleet arrived at destroyed station
 		report_text += _t("cr_fleet_lost") + "\n"
@@ -6358,6 +6381,11 @@ func _show_combat_report() -> void:
 		if combat_report_system:
 			combat_report_system.set_selected(true)
 			combat_report_position = combat_report_system.global_position
+	elif report_data.has("report_pos_x"):
+		# #61: scalar coords survive the MP JSON hop, unlike a Vector2 — and the panel lives on the
+		# HUD, so the world position has to be projected through the map transform (FUT-23).
+		combat_report_position = _world_to_screen(Vector2(
+			float(report_data["report_pos_x"]), float(report_data["report_pos_y"])))
 	elif report_data.has("report_position"):
 		combat_report_position = report_data["report_position"]
 
@@ -8049,6 +8077,13 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 		source_pos = _get_entity_world_pos(fleet.source_system_id)
 		target_pos = _get_entity_world_pos(fleet.target_system_id)
 
+	# #61: a fleet can cross several lines in one leg — accumulate and emit ONE report at the end,
+	# rather than one per line.
+	var tot_lost_f := 0
+	var tot_lost_b := 0
+	var line_owners: Array[int] = []
+	var cross_pos := Vector2.ZERO
+
 	for line in shield_lines:
 		if line["owner_id"] == fleet.owner_id:
 			continue  # Own shields don't affect own fleets
@@ -8094,9 +8129,53 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 				fleet.is_intercept
 			)
 
+			tot_lost_f += f_before - fleet.fighter_count
+			tot_lost_b += b_before - fleet.bomber_count
+			if not (line["owner_id"] in line_owners):
+				line_owners.append(line["owner_id"])
+			if cross_pos == Vector2.ZERO:
+				cross_pos = (pos_a + pos_b) * 0.5
+
 			# Fleet destroyed - will be dropped when checking total ships
 			if fleet.fighter_count <= 0 and fleet.bomber_count <= 0:
 				break
+
+	if tot_lost_f + tot_lost_b > 0:
+		_create_shield_loss_report(fleet, tot_lost_f, tot_lost_b, line_owners, cross_pos)
+
+
+## #61: a fleet wiped out by a shield line used to vanish without a word — no report, no hint; the
+## player only ever noticed that it never arrived. Every caller drops the fleet once fighters and
+## bombers are both gone, so a carrier riding along is lost with it and has to be named too.
+## Delivered to the fleet's owner (the shield's owner is deliberately NOT told — see SC-19).
+func _create_shield_loss_report(fleet: Fleet, lost_f: int, lost_b: int,
+		line_owners: Array[int], cross_pos: Vector2) -> void:
+	if fleet.owner_id < 0:
+		return  # marauders have no inbox
+	var destroyed: bool = fleet.fighter_count <= 0 and fleet.bomber_count <= 0
+	var owner_names: Array[String] = []
+	for oid in line_owners:
+		owner_names.append(_get_owner_name(oid))
+	var report := {
+		"is_shield_loss": true,
+		"system_name": _get_entity_display_name(fleet.target_system_id),
+		"system_id": -1,
+		# Scalar coordinates, not a Vector2: reports travel as JSON in multiplayer, where a Vector2
+		# survives only as a string.
+		"report_pos_x": cross_pos.x,
+		"report_pos_y": cross_pos.y,
+		"fleet_owner_id": fleet.owner_id,
+		"shield_owner_name": " + ".join(owner_names) if not owner_names.is_empty() else "?",
+		"lost_fighters": lost_f,
+		"lost_bombers": lost_b,
+		"lost_carriers": fleet.carrier_count if destroyed else 0,
+		"fleet_destroyed": destroyed,
+		"survivor_fighters": fleet.fighter_count,
+		"survivor_bombers": fleet.bomber_count,
+	}
+	if not pending_combat_reports.has(fleet.owner_id):
+		pending_combat_reports[fleet.owner_id] = []
+	pending_combat_reports[fleet.owner_id].append(report)
 
 
 func _process_rebellions() -> void:
@@ -8800,6 +8879,12 @@ func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 	if rep.get("is_station_loss", false):
 		out["losses_f"] = int(rep.get("lost_fighters", 0))
 		out["losses_b"] = int(rep.get("lost_bombers", 0))
+		return out
+	if rep.get("is_shield_loss", false):
+		if int(rep.get("fleet_owner_id", -1)) == player_id:
+			out["losses_f"] = int(rep.get("lost_fighters", 0))
+			out["losses_b"] = int(rep.get("lost_bombers", 0))
+			out["losses_c"] = int(rep.get("lost_carriers", 0))
 		return out
 	if rep.get("is_no_contact", false):
 		if int(rep.get("intercept_owner_id", -1)) == player_id:

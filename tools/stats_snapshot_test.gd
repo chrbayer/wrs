@@ -248,6 +248,68 @@ func _init() -> void:
 	if int(kc["kills_f"]) != kills_before_carrier + 3 + 10:
 		_fail("carrier cargo not counted as kills: %s" % kc)
 
+	# ── 10. #61: a fleet wiped out by a shield line used to vanish without a word. Driven through
+	#       the REAL _apply_shield_attrition(), so the test breaks if the report is dropped again.
+	var g3 = _board()
+	g3.server_mode = false   # the accumulator is a client-side path; the REPORT is made server-side
+	g3.current_turn = 14
+	# Two heavily-fortified enemy stars form a line across the middle; p0's fleet flies through it.
+	var a := StarSystem.new()
+	a.system_id = 10
+	a.owner_id = 1
+	a.position = Vector2(500, -70)   # 140px apart: within MAX_SYSTEM_DISTANCE, so the line has bite
+	a.battery_count = 5
+	var b := StarSystem.new()
+	b.system_id = 11
+	b.owner_id = 1
+	b.position = Vector2(500, 70)
+	b.battery_count = 5
+	var s_list: Array[StarSystem] = [g3.systems[0], g3.systems[1], a, b]
+	g3.systems = s_list
+	g3.shield_lines = [{"system_a": 10, "system_b": 11, "owner_id": 1}]
+	var crosser := Fleet.new(0, 20, 0, 1, 14, 3000.0)   # star 0 (x=0) -> star 1 (x=3000)
+	g3._apply_shield_attrition(crosser)
+	var sl_reports: Array = g3.pending_combat_reports.get(0, [])
+	if sl_reports.is_empty():
+		_fail("shield attrition produced no report — the fleet still dies silently")
+	else:
+		var sr: Dictionary = sl_reports[-1]
+		if not sr.get("is_shield_loss", false):
+			_fail("the report is not marked as a shield loss: %s" % sr)
+		if int(sr.get("lost_fighters", 0)) <= 0:
+			_fail("the shield report claims no losses although the fleet was hit: %s" % sr)
+		if int(sr.get("fleet_owner_id", -1)) != 0:
+			_fail("shield report not attributed to the fleet owner: %s" % sr)
+		# Vector2 does not survive the MP JSON hop — the position must be scalar.
+		if not (sr.has("report_pos_x") and sr.has("report_pos_y")):
+			_fail("shield report has no scalar position; it would not survive multiplayer")
+		# And it must land in the balance as a pure loss, never as a kill.
+		g3._accumulate_combat_stats(0, sl_reports, 14)
+		var st: Dictionary = g3._stats_combat[0]
+		if int(st["losses_f"]) != int(sr["lost_fighters"]):
+			_fail("shield losses not counted: %s" % st)
+		if int(st["kills_f"]) != 0 or int(st["kills_b"]) != 0:
+			_fail("shield losses were credited as kills: %s" % st)
+		# It renders in both languages, names the shield owner, and says the fleet is gone rather
+		# than printing a zero survivor count (the #58 lesson applied up front).
+		for lang in ["de", "en"]:
+			UiStrings.lang = lang
+			g3.ui_language = lang
+			var txt: String = g3._build_shield_loss_text(sr)
+			if txt.strip_edges().is_empty():
+				_fail("%s: shield report renders empty" % lang)
+			if not (str(sr.get("shield_owner_name", "")) in txt):
+				_fail("%s: shield report does not name whose line it was: %s" % [lang, txt])
+			if bool(sr.get("fleet_destroyed", false)):
+				if not (UiStrings.t("cr_shield_destroyed") in txt):
+					_fail("%s: a wiped-out fleet is not reported as destroyed: %s" % [lang, txt])
+				# Assert the PHRASE, never digits: "0 F" is a substring of "20 F" and would
+				# fire on a perfectly correct loss line.
+				var through_prefix: String = UiStrings.t("cr_shield_through").split("%")[0]
+				if not through_prefix.is_empty() and through_prefix in txt:
+					_fail("%s: a destroyed fleet still reports survivors getting through: %s" % [lang, txt])
+	g3.free()
+
 	g.free()
 	g2.free()
 	var ok := _fails.is_empty()

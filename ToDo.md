@@ -4,11 +4,6 @@
 
 # Findings aktuelle Testrunde
 
-- **#61** Schild-Attrition vernichtet Flotten **ohne jede Meldung**: `_apply_shield_attrition()`
-  reduziert die Flotte, und ist sie leer, wird sie kommentarlos aus `fleets_in_transit` entfernt —
-  kein Kampfbericht, kein Hinweis. Der Spieler sieht nur, dass seine Flotte nie ankommt. Aufgefallen
-  bei FUT-48 §4.4 (deshalb taucht dieser Verlust auch in der Bilanz nicht auf, SC-18). Vorschlag:
-  ein eigener Bericht analog `is_station_loss` — dann ist es zugleich sichtbar und zählbar.
 
 # Offene Tests
 
@@ -180,6 +175,25 @@
 ---
 
 # Erledigt
+
+## #61 Schildverluste sichtbar und zählbar (2026-07-26)
+
+- ~~**#61** Schild-Attrition vernichtet Flotten ohne jede Meldung~~ — `_apply_shield_attrition()`
+  reduzierte die Flotte, und war sie leer, verschwand sie kommentarlos aus `fleets_in_transit`. Kein
+  Bericht, kein Hinweis: die Flotte kam einfach nie an. `SL-17` hat dieses Schweigen sogar als
+  gewolltes Verhalten festgeschrieben — jetzt durch **SL-17a** ersetzt.
+- Neuer Berichtstyp `is_shield_loss`, erzeugt **innerhalb** von `_apply_shield_attrition()` — damit
+  sind alle sechs Aufrufstellen auf einen Schlag abgedeckt. Ein Bericht pro Flotte und Etappe, auch
+  wenn mehrere Linien gekreuzt werden (SL-16); nennt Besitzer der Linie, Verluste, und entweder
+  „vollständig vernichtet" oder was durchkam und wohin es weiterfliegt. Ein mitfliegender Träger wird
+  mitgenannt: jede Aufrufstelle verwirft die Flotte, sobald Jäger und Bomber weg sind, der Träger geht
+  also mit unter.
+- Position als skalare `report_pos_x`/`report_pos_y` statt `Vector2` — letzteres überlebt den
+  JSON-Sprung im MP nicht. Der gemeinsame Berichtsschluss versteht die Skalarform jetzt und
+  projiziert sie korrekt durch die Kartentransformation (FUT-23).
+- Zählt in der FUT-48-Bilanz als reiner Verlust (SC-18 aktualisiert). Textaufbau als
+  `_build_shield_loss_text()` herausgezogen, damit er headless prüfbar ist (#58-Muster); Test fährt
+  das echte `_apply_shield_attrition()`, nicht ein Fixture.
 
 ## #60 Kündigungsfrist bindet wieder — Sicht asymmetrisch (2026-07-26)
 
