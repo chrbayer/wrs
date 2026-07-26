@@ -31,6 +31,10 @@ var _resolving: bool = false  # FUT-37: guard against re-entrant resolution whil
 var _prefetch_gathered: Dictionary = {}  # pid -> decisions, filled in as _run_ai_gathering progresses
 var _prefetch_active: bool = false       # a prefetch was started for the round currently in progress
 var _prefetch_done: bool = false         # the sequential gather loop below has finished
+# A round-start gathering was SKIPPED because no human was connected (typically: sessions restored at
+# server startup, which would otherwise fire an LLM call per restored game against an idle server).
+# Set by _start_ai_gathering, consumed by reconnect_player once a human is actually there.
+var _gathering_deferred: bool = false
 
 # The instantiated main.gd game node (added as child when game starts)
 var _game: Node = null
@@ -541,6 +545,12 @@ func reconnect_player(peer_id: int, token: String) -> Dictionary:
 						all_reports.append_array(turn_reports)
 					if not all_reports.is_empty():
 						_send_to_player(pending_pid, {"type": "combat_reports", "reports": all_reports})
+			# MP-77a: a human is (back) at the table — run the round-start gathering that was skipped
+			# while the session sat unattended (server-startup restore, or everyone offline). It reads
+			# the same start-of-round state, so this is the identical work, just no longer wasted.
+			if _gathering_deferred and state == SessionState.IN_PROGRESS:
+				print("GameSession %s: player connected, starting deferred AI gathering" % game_code)
+				_start_ai_gathering()
 			return {"player_id": entry["player_id"]}
 	return {}
 
@@ -1411,9 +1421,19 @@ func _broadcast_turn_status() -> void:
 ## LLM HTTP call happens, letting it overlap the human(s)' own decision time instead of only starting
 ## after they're done. Call at every round-start point: first turn (_start_game), a resumed session,
 ## and the end of each _resolve_turn (for the NEXT round).
+## MP-77a: gathering also costs real work — an LLM slot fires an HTTP call per player against the local
+## model server. With NOBODY connected there is nothing to overlap with and no round can resolve, so the
+## whole prefetch is pure waste; a server restart that restores N saved games would fire N of them at once
+## on startup. Defer instead: remember it and start on the first reconnect (reconnect_player). Skipping is
+## always safe — _resolve_turn's safety net gathers inline if it ever resolves without a prefetch, and the
+## state is frozen at the round boundary either way, so the later gather reads exactly the same world.
 func _start_ai_gathering() -> void:
 	if _game == null or _game.game_ended:
 		return
+	if not _any_human_connected():
+		_gathering_deferred = true
+		return
+	_gathering_deferred = false
 	_prefetch_gathered = {}
 	_prefetch_done = false
 	_prefetch_active = true
@@ -2556,6 +2576,14 @@ func _start_inactivity_timers() -> void:
 			_inactivity_timers[entry["player_id"]] = _inactivity_timeout_sec
 
 
+## True while at least one human slot holds a live connection. A slot the AI took over permanently is
+## not a human any more. Shared by _check_abandon and the round-start AI gathering gate (MP-77a).
+func _any_human_connected() -> bool:
+	return _players.any(func(e):
+		return not e["is_ai"] and not e.get("ai_permanent", false) and not e["disconnected"]
+	)
+
+
 ## Start the abandon timer if no human player is currently connected.
 ## Disconnected players do not count — the game freezes and waits for reconnect.
 ## FUT-28: In slow mode the game never abandons — it continues indefinitely with AI.
@@ -2564,10 +2592,7 @@ func _check_abandon() -> void:
 		return
 	if _abandon_timer >= 0.0:
 		return  # already counting down
-	var any_connected = _players.any(func(e):
-		return not e["is_ai"] and not e.get("ai_permanent", false) and not e["disconnected"]
-	)
-	if not any_connected:
+	if not _any_human_connected():
 		_abandon_timer = _abandon_timeout_sec
 		print("GameSession %s: no humans connected, abandon timer started (%.0fs)" % [game_code, _abandon_timeout_sec])
 
@@ -2783,6 +2808,10 @@ func resume_from_save(envelope: Dictionary) -> bool:
 
 	# #46: a save is always written right after a round fully resolved (_save_mp_game in
 	# _resolve_turn), so resuming lands exactly at a round-start boundary — kick off gathering here too.
+	# MP-77a: at this point NO human has reconnected yet (both callers — the startup restore and
+	# _handle_load_game — resume first and let the client reconnect after), so this call only ARMS the
+	# gathering; it actually starts on the first reconnect. Without that, restoring N saved games at
+	# server startup fired N LLM turns at once for games nobody was playing.
 	_start_ai_gathering()
 
 	# Start abandon timer immediately — players must reconnect within the window

@@ -10,9 +10,11 @@
 #   7. raid    the raid combat report renders localized, drops zero components, names both forces
 #   8. notice  the alliance notice period binds both sides; vision ends only for the terminator
 #   9. stats   the statistics snapshot reads memory only — unknown stays unknown, intel shows its age
-#  10. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
+#  10. defer   a session restored with nobody connected defers its AI/LLM gathering (MP-47)
+#  11. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (all ten: parse sim save al69 alhaz blip raid notice stats mp)
+# Usage: ./run_checks.sh [step ...]  (all eleven: parse sim save al69 alhaz blip raid notice stats
+# defer mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -24,7 +26,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -130,6 +132,15 @@ run_stats() {
     verdict "$rc" "stats" "no FoW leak, unscouted stays unknown, stale intel keeps its age"
 }
 
+run_defer() {
+    step_header "defer"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/deferred_gather_test.gd 2>&1 | grep -E "^\[defer\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "defer" "an unattended restored session waits for a human before gathering AI turns"
+}
+
 run_mp() {
     step_header "mp"
     local out rc
@@ -150,8 +161,9 @@ for step in "${STEPS[@]}"; do
         raid)  run_raid ;;
         notice) run_notice ;;
         stats) run_stats ;;
+        defer) run_defer ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|mp)" >&2; FAILED=1 ;;
     esac
 done
 

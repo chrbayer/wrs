@@ -37,6 +37,7 @@ run_checks.sh              — Sanity-Pass: parse + sim + save/load + MP (~20 s,
 run_mp_test.sh             — MP-Integrationstest gegen echten headless Server (Toggles, Reihenfolge, Protokoll)
 tools/mp_integration_test.gd — skriptgesteuerter WebSocket-Client dafür (Szenarien via --scenario=)
 tools/save_load_test.gd    — Save/Load-Regression: Modul-Toggles überleben den Round-Trip (RS-18)
+tools/deferred_gather_test.gd — beim Serverstart wiederhergestellte Partie sammelt KI-Züge erst beim Reconnect (MP-77a)
 tools/analyze_notes.py     — FUT-47-B-Notizqualität über mehrere Seeds (Konduktanteil, Trust-Verteilung)
 tools/al69_test.gd         — Unit-Test: persona-gesteuerter Bündnisverrat (AL-69), reine Funktion
 tools/mp_multiclient_test.gd — zwei menschliche Clients + KI über die Leitung (Chat, Allianz, FUT-46)
@@ -117,7 +118,7 @@ godot scenes/main.tscn
 
 # Sanity-Pass vor dem Commit (~20 s): parse + sim + save/load + MP
 ./run_checks.sh                     # alles; Exit != 0 bei Fehlschlag
-./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|al69|mp)
+./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|mp)
 
 # MP-Integrationstest einzeln (startet eigenen headless Server, räumt auf)
 ./run_mp_test.sh                    # modules_on/off, standing, protocol, diplomacy, multiclient

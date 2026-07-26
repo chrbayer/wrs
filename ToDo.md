@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#63`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#64`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,25 @@
 ---
 
 # Erledigt
+
+## #63 Server-Start zog LLM-Züge für unbesetzte Partien (2026-07-26)
+
+- ~~**#63** Beim Serverstart geladene Partien sollen erst „ziehen", wenn sich ein Mensch anmeldet~~ —
+  `server_main._restore_sessions()` stellt beim Start **jede** gespeicherte Partie wieder her, und
+  `resume_from_save()` endete mit `_start_ai_gathering()`. Zu diesem Zeitpunkt ist per Konstruktion
+  **niemand** verbunden (beide Aufrufer stellen zuerst wieder her und lassen den Client danach
+  reconnecten) — jede wiederhergestellte Partie hat also sofort eine volle Runde KI-Entscheidungen
+  geholt, bei einem LLM-Slot heißt das ein Modellaufruf pro Spieler, für Partien, die niemand spielt,
+  und womöglich bevor der Modellserver überhaupt läuft.
+- Fix (MP-77a): `_start_ai_gathering()` prüft `_any_human_connected()` (das Prädikat aus
+  `_check_abandon`, jetzt geteilt) und **merkt sich** die ausgelassene Sammlung in
+  `_gathering_deferred`; `reconnect_player()` startet sie beim ersten Verbinden nach. Unbedenklich:
+  ohne Menschen löst ohnehin keine Runde auf, `_resolve_turn()` sammelt notfalls inline nach, und der
+  Weltzustand steht bis zur Auflösung still — die spätere Sammlung liest exakt denselben Rundenanfang.
+- Regressionstest `tools/deferred_gather_test.gd` (Schritt `defer` in `run_checks.sh`): echte Kette
+  (echte Session startet + speichert, zweite stellt wieder her), nur der WebSocket-Transport ist tot.
+  Gegen den Vorzustand verifiziert — dort sammelte die unbesetzte Partie 2 Entscheidungen in 30 Frames
+  (KI-Slot **und** der abwesende Mensch, für den die KI einspringt), jetzt 0.
 
 ## #62 1-Spieler-Partie endete nie (2026-07-26)
 
