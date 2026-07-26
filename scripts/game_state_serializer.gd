@@ -37,6 +37,7 @@ static func serialize(game: Node) -> Dictionary:
 		# FUT-48: per-player statistics history. Additive optional key — an older save simply has
 		# none and starts its curve from the load point, so no SAVE_VERSION bump is needed.
 		"stats_history": _serialize_stats_history(game._stats_history),
+		"stats_combat": _serialize_stats_combat(game._stats_combat),
 		"fleet_blip_memory": _serialize_fleet_blip_memory(game._fleet_blip_memory),
 	}
 
@@ -304,6 +305,7 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 	# System memory
 	game.system_memory = _deserialize_system_memory(data["system_memory"])
 	game._stats_history = _deserialize_stats_history(data.get("stats_history", {}))
+	game._stats_combat = _deserialize_stats_combat(data.get("stats_combat", {}))
 
 	# Fleet blip memory (FUT-05 Phase 2)
 	var min_turn: int = int(data["turn"]) - 1
@@ -420,6 +422,24 @@ static func _deserialize_standing_orders(d: Dictionary) -> Dictionary:
 # ── System Memory ──────────────────────────────────────────────────────────────
 # Structure: { player_id (int) : { system_id (int) : { memory dict } } }
 # Both int keys must be stringified for JSON.
+
+## FUT-48 §4.4: {player_id: {losses_f, losses_b, kills_f, kills_b}}, string keys for JSON.
+static func _serialize_stats_combat(tally: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pid in tally:
+		out[str(pid)] = (tally[pid] as Dictionary).duplicate()
+	return out
+
+
+static func _deserialize_stats_combat(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pkey in d:
+		var entry: Dictionary = {}
+		for k in d[pkey]:
+			entry[k] = int(d[pkey][k])   # JSON floats — these are counters
+		out[int(pkey)] = entry
+	return out
+
 
 ## FUT-48: {player_id: [entry, ...]} with string keys, like system_memory (JSON has no int keys).
 static func _serialize_stats_history(hist: Dictionary) -> Dictionary:

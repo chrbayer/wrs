@@ -124,9 +124,13 @@
   **Stufe 2 erledigt** (SC-10–SC-13): clientseitige Historie pro Spieler, idempotent über
   (Spieler, Runde), additiv im Save ohne `SAVE_VERSION`-Bump, drei Kurven mit gemeinsamer
   Rundenachse. Lücken werden als Unterbrechung gezeichnet **und** im Text beziffert.
+  **Verluste/Abschüsse erledigt** (SC-14–SC-16): aus den Kampfberichten zugeordnet, die der Spieler
+  selbst bekommt — dadurch auch nebelehrlich. Zuordnung über IDs statt Namen (dafür `attacker_id`/
+  `defender_id` in den Raid-Bericht und `defender_id` in den Rebellionsbericht ergänzt); bei
+  verbündeten Wellen zählt der eigene Anteil, nicht die Gruppensumme. Anzeige als Bilanz mit
+  Austauschrate.
   **Offen: Stufe 3** (Endstand-Vollansicht serverseitig für ausgeschiedene MP-Spieler — heute greift
-  `full_reveal` nur lokal, der Server filtert weiter) und die Verluste/Abschüsse aus Konzept §4.4
-  (die Zahlen stehen in den Kampfberichten, werden aber nirgends aufsummiert; zwei Pfade, SP und MP).
+  `full_reveal` nur lokal, der Server filtert weiter).
 
 # Dokumentation — Requirements-Lücken
 

@@ -145,10 +145,60 @@ func _init() -> void:
 		_fail("turn came back as %s, not int — gap detection would break" % \
 			type_string(typeof((back[0] as Array)[0]["turn"])))
 
+	# ── 8. Losses/kills attribution (§4.4). The reports carry the numbers; nothing summed them.
+	g._stats_combat.clear()
+	g._stats_combat_done.clear()
+	g.current_turn = 7
+	# I attacked p1 and lost 3 F while killing 5 F / 2 B.
+	var as_attacker := {"attacker_id": 0, "defender_id": 1,
+		"attacker_fighter_losses": 3, "attacker_bomber_losses": 0,
+		"defender_fighter_losses": 5, "defender_bomber_losses": 2}
+	# The same battle as seen by p1: identical dict, opposite roles.
+	g._accumulate_combat_stats(0, [as_attacker], 7)
+	var t0: Dictionary = g._stats_combat[0]
+	if t0["losses_f"] != 3 or t0["kills_f"] != 5 or t0["kills_b"] != 2:
+		_fail("attacker attribution wrong: %s" % t0)
+	g._accumulate_combat_stats(1, [as_attacker], 7)
+	var t1: Dictionary = g._stats_combat[1]
+	if t1["losses_f"] != 5 or t1["losses_b"] != 2 or t1["kills_f"] != 3:
+		_fail("defender attribution wrong (same report, other side): %s" % t1)
+
+	# Same turn again must not double-count.
+	g._accumulate_combat_stats(0, [as_attacker], 7)
+	if g._stats_combat[0]["losses_f"] != 3:
+		_fail("the same round was counted twice: %s" % g._stats_combat[0])
+
+	# Allied attack (AL-57): the group lost 10 F, but only 4 of them were mine. Using the group
+	# total here would credit me with my ally's dead.
+	g.current_turn = 8
+	var allied := {"attacker_id": 0, "defender_id": 2,
+		"attacker_fighter_losses": 10, "attacker_bomber_losses": 0,
+		"defender_fighter_losses": 1, "defender_bomber_losses": 0,
+		"combined_attackers": [
+			{"player_id": 0, "fighter_losses": 4, "bomber_losses": 0},
+			{"player_id": 1, "fighter_losses": 6, "bomber_losses": 0}]}
+	g._accumulate_combat_stats(0, [allied], 8)
+	if g._stats_combat[0]["losses_f"] != 3 + 4:
+		_fail("allied share ignored — got %d, expected 7" % g._stats_combat[0]["losses_f"])
+
+	# A pure-loss report (fleet arrived at a destroyed station) counts as losses, never as kills.
+	g.current_turn = 9
+	g._accumulate_combat_stats(0, [{"is_station_loss": true, "lost_fighters": 6, "lost_bombers": 1}], 9)
+	if g._stats_combat[0]["losses_f"] != 13 or g._stats_combat[0]["kills_f"] != 5 + 1:
+		_fail("station-loss report mis-attributed: %s" % g._stats_combat[0])
+
+	# A battle I was not part of must contribute nothing, even if the report reaches me.
+	g.current_turn = 10
+	var before: Dictionary = (g._stats_combat[0] as Dictionary).duplicate()
+	g._accumulate_combat_stats(0, [{"attacker_id": 1, "defender_id": 2,
+		"attacker_fighter_losses": 9, "defender_fighter_losses": 9}], 10)
+	if g._stats_combat[0] != before:
+		_fail("a battle between two other players was counted: %s" % g._stats_combat[0])
+
 	g.free()
 	g2.free()
 	var ok := _fails.is_empty()
-	print("[stats] RESULT %s — memory-only snapshot, unknown stays unknown, history keeps its gaps%s" % [
+	print("[stats] RESULT %s — memory-only, unknown stays unknown, gaps kept, losses attributed%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
 

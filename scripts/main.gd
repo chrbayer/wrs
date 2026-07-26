@@ -251,6 +251,9 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 ## Client-local by design — never sent, so reconnect gaps stay gaps (see _record_stats_history).
 var _stats_history: Dictionary = {}
 const STATS_HISTORY_MAX := 500
+## FUT-48 §4.4: cumulative losses/kills per player, attributed from the reports they receive.
+var _stats_combat: Dictionary = {}
+var _stats_combat_done: Dictionary = {}   # player_id -> last turn already counted
 var _stats_button: Button = null
 var _stats_screen: Panel = null
 var _stats_title_label: Label = null
@@ -1409,6 +1412,8 @@ func _start_game(player_configs: Array = []) -> void:
 	players.clear()
 	system_memory.clear()
 	_stats_history.clear()  # FUT-48
+	_stats_combat.clear()
+	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
@@ -6005,6 +6010,9 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 			"system_id": system.system_id,
 			"attacker_name": _get_owner_name(rf.owner_id),
 			"defender_name": _get_owner_name(owner_before, system.is_rebel),
+			# FUT-48 §4.4: both sides receive this report, so attributing losses needs ids, not names.
+			"attacker_id": rf.owner_id,
+			"defender_id": owner_before,
 			"raid_def_f_losses": rr["def_fighter_losses"],
 			"raid_def_b_losses": rr["def_bomber_losses"],
 			"raid_att_f_losses": rf.fighter_count - surv_f,
@@ -7713,6 +7721,12 @@ func _process_turn_end() -> void:
 	# 5. Check shield breaks after combat
 	_check_shield_breaks()
 
+	# FUT-48 §4.4: this round's reports are complete — tally losses/kills for every human whose
+	# reports were just built (hotseat has more than one). Idempotent per (player, turn).
+	if not server_mode:
+		for _pid in pending_combat_reports:
+			_accumulate_combat_stats(int(_pid), pending_combat_reports[_pid], current_turn)
+
 
 ## Process shield activation progress. Called at start of _process_turn_end.
 func _process_shield_activations() -> void:
@@ -8214,6 +8228,7 @@ func _process_rebellions() -> void:
 					"system_name": system.system_name,
 					"system_id": system.system_id,
 					"is_rebellion": true,
+					"defender_id": player_id,   # FUT-48 §4.4
 					"defender_name": players[player_id].player_name,
 					"defender_fighters": garrison_f,
 					"defender_bombers": garrison_b,
@@ -8622,6 +8637,8 @@ func _build_stats_snapshot(player_id: int, full_reveal: bool = false) -> Diction
 			else _get_player_dominance(player_id),
 		"victory": _build_stats_victory(player_id, own["production"], map_production),
 		"opponents": _build_stats_opponents(player_id, full_reveal),
+		"combat": _stats_combat.get(player_id,
+			{"losses_f": 0, "losses_b": 0, "kills_f": 0, "kills_b": 0}).duplicate(),
 	}
 
 
@@ -8737,6 +8754,115 @@ func _record_stats_history() -> void:
 	})
 	if series.size() > STATS_HISTORY_MAX:
 		series.remove_at(0)
+
+
+## FUT-48 §4.4 — cumulative losses and kills.
+##
+## The numbers exist in the combat reports but were never summed anywhere. They are attributed from
+## the reports THIS player receives, which is also what keeps the tally honest under fog: you only
+## ever count battles you were part of, and both sides' losses are already visible in the report you
+## are shown. Nothing new is revealed.
+##
+## Idempotent over (player, turn), like _record_stats_history — SP builds reports inside
+## _process_turn_end while MP receives them in a separate message, and neither path should have to
+## know whether the other already ran.
+func _accumulate_combat_stats(player_id: int, reports: Array, turn: int) -> void:
+	if server_mode or player_id < 0:
+		return
+	if int(_stats_combat_done.get(player_id, -1)) >= turn:
+		return
+	_stats_combat_done[player_id] = turn
+	if not _stats_combat.has(player_id):
+		_stats_combat[player_id] = {"losses_f": 0, "losses_b": 0, "kills_f": 0, "kills_b": 0}
+	var tot: Dictionary = _stats_combat[player_id]
+	for r in reports:
+		var rep: Dictionary = r
+		var d := _combat_stats_from_report(rep, player_id)
+		tot["losses_f"] += d["losses_f"]
+		tot["losses_b"] += d["losses_b"]
+		tot["kills_f"] += d["kills_f"]
+		tot["kills_b"] += d["kills_b"]
+	# The history entry for this turn was written when the state arrived, i.e. BEFORE the reports
+	# were delivered. Patch it so the recorded totals match the turn they belong to.
+	var series: Array = _stats_history.get(player_id, [])
+	if not series.is_empty() and int(series[-1].get("turn", -1)) == turn:
+		var e: Dictionary = series[-1]
+		e["losses_f"] = tot["losses_f"]
+		e["losses_b"] = tot["losses_b"]
+		e["kills_f"] = tot["kills_f"]
+		e["kills_b"] = tot["kills_b"]
+
+
+## One report's contribution for `player_id`. Every number is cast through int(): reports travel as
+## JSON in multiplayer, which turns them all into floats.
+func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
+	var out := {"losses_f": 0, "losses_b": 0, "kills_f": 0, "kills_b": 0}
+	# Pure losses — these reports are only ever delivered to the player who lost the ships.
+	if rep.get("is_station_loss", false):
+		out["losses_f"] = int(rep.get("lost_fighters", 0))
+		out["losses_b"] = int(rep.get("lost_bombers", 0))
+		return out
+	if rep.get("is_no_contact", false):
+		if int(rep.get("intercept_owner_id", -1)) == player_id:
+			out["losses_f"] = int(rep.get("attacker_fighters", 0))
+			out["losses_b"] = int(rep.get("attacker_bombers", 0))
+		return out
+	# Rebellion: the garrison owner is the defender, the rebels are the attacker.
+	if rep.get("is_rebellion", false):
+		if int(rep.get("defender_id", -1)) == player_id:
+			out["losses_f"] = int(rep.get("defender_fighter_losses", 0))
+			out["losses_b"] = int(rep.get("defender_bomber_losses", 0))
+			out["kills_f"] = int(rep.get("attacker_fighter_losses", 0))
+			out["kills_b"] = int(rep.get("attacker_bomber_losses", 0))
+		return out
+	if rep.get("is_raid", false):
+		if int(rep.get("attacker_id", -1)) == player_id:
+			out["losses_f"] = int(rep.get("raid_att_f_losses", 0))
+			out["losses_b"] = int(rep.get("raid_att_b_losses", 0))
+			out["kills_f"] = int(rep.get("raid_def_f_losses", 0))
+			out["kills_b"] = int(rep.get("raid_def_b_losses", 0))
+		elif int(rep.get("defender_id", -1)) == player_id:
+			out["losses_f"] = int(rep.get("raid_def_f_losses", 0))
+			out["losses_b"] = int(rep.get("raid_def_b_losses", 0))
+			out["kills_f"] = int(rep.get("raid_att_f_losses", 0))
+			out["kills_b"] = int(rep.get("raid_att_b_losses", 0))
+		return out
+	# Notices carry no combat at all.
+	if rep.get("is_marauder_news", false) or rep.get("is_contested_notice", false) \
+			or rep.get("is_contested_rotated", false) or rep.get("is_contested_bounty", false):
+		return out
+	# Standard battle. With allied forces (AL-57/AL-58) the report carries a per-player breakdown —
+	# using the group total there would credit one player with their ally's losses.
+	var my_side := ""
+	if int(rep.get("attacker_id", -2)) == player_id:
+		my_side = "attacker"
+	elif int(rep.get("defender_id", -2)) == player_id:
+		my_side = "defender"
+	var mine := _report_share(rep, "combined_attackers", player_id)
+	var theirs := _report_share(rep, "combined_defenders", player_id)
+	if my_side == "" and mine.is_empty() and theirs.is_empty():
+		return out  # not a participant (e.g. an ally's copy of a battle it only watched)
+	if not mine.is_empty() or my_side == "attacker":
+		out["losses_f"] = mine.get("f", int(rep.get("attacker_fighter_losses", 0)))
+		out["losses_b"] = mine.get("b", int(rep.get("attacker_bomber_losses", 0)))
+		out["kills_f"] = int(rep.get("defender_fighter_losses", 0))
+		out["kills_b"] = int(rep.get("defender_bomber_losses", 0))
+	else:
+		out["losses_f"] = theirs.get("f", int(rep.get("defender_fighter_losses", 0)))
+		out["losses_b"] = theirs.get("b", int(rep.get("defender_bomber_losses", 0)))
+		out["kills_f"] = int(rep.get("attacker_fighter_losses", 0))
+		out["kills_b"] = int(rep.get("attacker_bomber_losses", 0))
+	return out
+
+
+## This player's own row out of a FUT-31 per-player breakdown, or {} when there is none.
+func _report_share(rep: Dictionary, key: String, player_id: int) -> Dictionary:
+	if not rep.has(key):
+		return {}
+	for entry in rep[key]:
+		if int((entry as Dictionary).get("player_id", -1)) == player_id:
+			return {"f": int(entry.get("fighter_losses", 0)), "b": int(entry.get("bomber_losses", 0))}
+	return {}
 
 
 ## Draws the history chapter: three stacked mini-charts sharing one turn axis.
@@ -8910,6 +9036,22 @@ func _stats_text_economy(s: Dictionary) -> String:
 			_format_fbc(t["fighters"], t["bombers"], t["carriers"])] + "\n"
 	else:
 		out += _t("stats_transit_none") + "\n"
+
+	# FUT-48 §4.4: cumulative losses and kills, plus the exchange rate — more telling than the raw
+	# totals, since it says whether the attacking has been paying for itself.
+	var cb: Dictionary = s["combat"]
+	var lost := int(cb["losses_f"]) + int(cb["losses_b"])
+	var killed := int(cb["kills_f"]) + int(cb["kills_b"])
+	out += "\n" + _t("stats_combat_head") + "\n"
+	if lost == 0 and killed == 0:
+		out += _t("stats_combat_none") + "\n"
+	else:
+		out += _t("stats_combat_lost") % _format_fb(int(cb["losses_f"]), int(cb["losses_b"])) + "\n"
+		out += _t("stats_combat_killed") % _format_fb(int(cb["kills_f"]), int(cb["kills_b"])) + "\n"
+		if lost > 0:
+			out += _t("stats_combat_ratio") % (float(killed) / float(lost)) + "\n"
+		elif killed > 0:
+			out += _t("stats_combat_ratio_perfect") + "\n"
 	return out
 
 
@@ -10530,6 +10672,8 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	players.clear()
 	system_memory.clear()
 	_stats_history.clear()  # FUT-48: a new game must not inherit the old curve
+	_stats_combat.clear()
+	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
@@ -10870,6 +11014,7 @@ func _on_network_combat_reports(reports: Array) -> void:
 	if reports.is_empty():
 		return
 	pending_combat_reports[current_player] = reports
+	_accumulate_combat_stats(current_player, reports, current_turn)  # FUT-48 §4.4
 	# Populate persistent intercept markers from JSON-safe fields in the received reports
 	_pending_intercept_markers.clear()
 	for rpt in reports:
@@ -12223,6 +12368,8 @@ func _start_game_from_state(state: Dictionary) -> void:
 	players.clear()
 	system_memory.clear()
 	_stats_history.clear()  # FUT-48: a new game must not inherit the old curve
+	_stats_combat.clear()
+	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
 	_report_suspense_active = false
