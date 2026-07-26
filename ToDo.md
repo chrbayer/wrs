@@ -111,7 +111,14 @@
 
 # UI & Darstellung
 
-- **#30** Statistik-Screen — oder verrät das zu viel (wer ist schwach)? Designfrage offen.
+- **#30** Statistik-Screen — Designfrage **geklärt**, Konzept in `FUT-48-STATISTIK-PLANUNG.md`.
+  „Verrät das zu viel" war berechtigt und hat den Entwurf bestimmt: eine öffentliche Rangliste ist
+  **gestrichen**, der Screen zeigt eigene Daten exakt und Gegner nur aus `system_memory` mit
+  sichtbarem „Stand Runde N". Damit entsteht kein neuer Informationskanal. Historie entsteht rein
+  clientseitig (kein Protokoll-Bump), im Hotseat pro Spieler getrennt; ausgeschiedene MP-Spieler
+  sehen sofort die Vollansicht (Ausnahme in `serialize_for_player()`, testpflichtig).
+  Stufe 1 (aktueller Stand, keine Historie) → **in Arbeit**; Stufe 2 (Historie + Kurven) und
+  Stufe 3 (Endstand-Vollansicht) danach.
 
 # Dokumentation — Requirements-Lücken
 

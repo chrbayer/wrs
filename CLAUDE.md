@@ -85,6 +85,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 | `FUT-42-RAID-PLANUNG.md` | Flottenmodus Raid (eine Runde, dann Rückkehr; erobert nie) |
 | `FUT-45-RULESET-PLANUNG.md` | Modulares Ruleset: Zusatzmechaniken pro Spiel an/aus, bedingt auch KI-Regeln; Fraktion „Raider"→„Marauders" umbenannt |
 | `FUT-46-SIMULTAN-PLANUNG.md` | Simultane Rundenauflösung (alle entscheiden auf Runden-Anfang, Ergebnis nach Runde); SP/MP/Sim einheitlich |
+| `FUT-48-STATISTIK-PLANUNG.md` | Statistik-Screen: FoW-treue Kennzahlen, clientseitige Historie, Endstand-Vollansicht |
 | `Spezifikation.md` | Original-Spezifikation (historisch) |
 | `ToDo.md` | Aufgabenliste — **lebendes Dokument, wird mitcommittet** (zentral für die Weiterentwicklung) |
 
