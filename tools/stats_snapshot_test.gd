@@ -308,6 +308,62 @@ func _init() -> void:
 				var through_prefix: String = UiStrings.t("cr_shield_through").split("%")[0]
 				if not through_prefix.is_empty() and through_prefix in txt:
 					_fail("%s: a destroyed fleet still reports survivors getting through: %s" % [lang, txt])
+	# ── 11. Symmetry: the shield's owner is told too, and both sides hear about a crossing that
+	#       cost nothing. Same real producer.
+	var sl_owner_reports: Array = g3.pending_combat_reports.get(1, [])
+	if sl_owner_reports.is_empty():
+		_fail("the shield owner was not told their line intercepted anything")
+	else:
+		var xr: Dictionary = sl_owner_reports[-1]
+		if not xr.get("is_shield_crossing", false):
+			_fail("the owner's report is not a shield crossing: %s" % xr)
+		if int(xr.get("killed_fighters", 0)) != int(sl_reports[-1].get("lost_fighters", 0)):
+			_fail("the two sides disagree about the damage: %s vs %s" % [xr, sl_reports[-1]])
+		# The owner learns THAT something crossed, not WHERE it was going — a line detects a
+		# crossing, not a flight plan.
+		if xr.has("system_name") and str(xr["system_name"]) != "":
+			_fail("the shield owner is told the crosser's destination: %s" % xr)
+		# It lands as kills, and never as losses.
+		g3._accumulate_combat_stats(1, sl_owner_reports, 14)
+		var ot: Dictionary = g3._stats_combat[1]
+		if int(ot["kills_f"]) != int(xr["killed_fighters"]) or int(ot["losses_f"]) != 0:
+			_fail("shield kills not credited to the line owner: %s" % ot)
+
+	# A crossing with NO losses must still reach both sides.
+	var g4 = _board()
+	g4.server_mode = false
+	g4.current_turn = 15
+	var wa := StarSystem.new()
+	wa.system_id = 10
+	wa.owner_id = 1
+	wa.position = Vector2(500, -110)
+	wa.battery_count = 1            # weak line: it stings at most, it does not stop anything
+	var wb := StarSystem.new()
+	wb.system_id = 11
+	wb.owner_id = 1
+	wb.position = Vector2(500, 110)
+	wb.battery_count = 1
+	var w_list: Array[StarSystem] = [g4.systems[0], g4.systems[1], wa, wb]
+	g4.systems = w_list
+	g4.shield_lines = [{"system_a": 10, "system_b": 11, "owner_id": 1}]
+	var lucky := Fleet.new(0, 3, 0, 1, 15, 3000.0)
+	g4._apply_shield_attrition(lucky)
+	var v_rep: Array = g4.pending_combat_reports.get(0, [])
+	var o_rep: Array = g4.pending_combat_reports.get(1, [])
+	if v_rep.is_empty() or o_rep.is_empty():
+		_fail("a lossless crossing told nobody (crosser %d reports, owner %d)" % [v_rep.size(), o_rep.size()])
+	elif int(v_rep[-1].get("lost_fighters", 0)) != 0:
+		_fail("the 'lossless' setup did lose ships — the test proves nothing: %s" % v_rep[-1])
+	else:
+		UiStrings.lang = "en"
+		g4.ui_language = "en"
+		var vt: String = g4._build_shield_loss_text(v_rep[-1])
+		var ot2: String = g4._build_shield_crossing_text(o_rep[-1])
+		if not (UiStrings.t("cr_shield_unscathed").split("%")[0] in vt):
+			_fail("lossless crossing not reported as unscathed to the crosser: %s" % vt)
+		if not (UiStrings.t("cr_shield_x_none") in ot2):
+			_fail("lossless crossing not reported as a failure to the line owner: %s" % ot2)
+	g4.free()
 	g3.free()
 
 	g.free()

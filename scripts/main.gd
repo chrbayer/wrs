@@ -6045,14 +6045,43 @@ func _resolve_raids_at_system(system: StarSystem, raid_fleets: Array) -> void:
 			pending_combat_reports[pid].append(report)
 
 
+## #61: the shield owner's view of a crossing — the symmetric counterpart of
+## _build_shield_loss_text(). Pure function for the same reason.
+func _build_shield_crossing_text(report_data: Dictionary) -> String:
+	var kf := int(report_data.get("killed_fighters", 0))
+	var kb := int(report_data.get("killed_bombers", 0))
+	var kc := int(report_data.get("killed_carriers", 0))
+	var who: String = str(report_data.get("crosser_name", "?"))
+	var out := _t("cr_shield_x_intro") % who + "\n\n"
+	if kf + kb + kc <= 0:
+		out += _t("cr_shield_x_none")
+		return out
+	out += _t("cr_shield_x_head") + "\n"
+	out += _t("cr_shield_x_killed") % _format_fbc(kf, kb, kc) + "\n\n"
+	out += _t("cr_outcome") + "\n"
+	if report_data.get("crosser_destroyed", false):
+		out += _t("cr_shield_x_wiped") % who
+	else:
+		out += _t("cr_shield_x_through") % _format_fb(
+			int(report_data.get("survivor_fighters", 0)),
+			int(report_data.get("survivor_bombers", 0)))
+	return out
+
+
 ## #61: shield-attrition report body. Split out of _show_combat_report for the same reason as the
 ## raid text (#58) — the wording is checkable headlessly, while _show_combat_report needs the HUD.
 func _build_shield_loss_text(report_data: Dictionary) -> String:
+	var lost_f := int(report_data.get("lost_fighters", 0))
+	var lost_b := int(report_data.get("lost_bombers", 0))
+	var lost_c := int(report_data.get("lost_carriers", 0))
 	var out := _t("cr_shield_line") % report_data.get("shield_owner_name", "?") + "\n\n"
+	if lost_f + lost_b + lost_c <= 0:
+		# Crossing a line and coming through untouched is worth knowing too — it tells you the line
+		# is weak, which is actionable in a way that silence never was.
+		out += _t("cr_shield_unscathed") % report_data.get("system_name", "?")
+		return out
 	out += _t("cr_losses") + "\n"
-	out += _t("cr_shield_lost") % _format_fbc(
-		int(report_data.get("lost_fighters", 0)), int(report_data.get("lost_bombers", 0)),
-		int(report_data.get("lost_carriers", 0))) + "\n\n"
+	out += _t("cr_shield_lost") % _format_fbc(lost_f, lost_b, lost_c) + "\n\n"
 	out += _t("cr_outcome") + "\n"
 	if report_data.get("fleet_destroyed", false):
 		out += _t("cr_shield_destroyed")
@@ -6236,6 +6265,10 @@ func _show_combat_report() -> void:
 	elif report_data.get("is_shield_loss", false):
 		combat_report_title.text = _t("cr_shield_loss_title")
 		report_text += _build_shield_loss_text(report_data)
+
+	elif report_data.get("is_shield_crossing", false):
+		combat_report_title.text = _t("cr_shield_x_title")
+		report_text += _build_shield_crossing_text(report_data)
 
 	elif report_data.get("is_station_loss", false):
 		# Station loss report (SS-39): fleet arrived at destroyed station
@@ -8077,10 +8110,12 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 		source_pos = _get_entity_world_pos(fleet.source_system_id)
 		target_pos = _get_entity_world_pos(fleet.target_system_id)
 
-	# #61: a fleet can cross several lines in one leg — accumulate and emit ONE report at the end,
-	# rather than one per line.
+	# #61: a fleet can cross several lines in one leg — accumulate and emit ONE report per side at
+	# the end, rather than one per line. Losses are tracked PER LINE OWNER as well: crediting every
+	# owner with the whole total would count the same kills twice when two players' lines are crossed.
 	var tot_lost_f := 0
 	var tot_lost_b := 0
+	var per_owner: Dictionary = {}   # owner_id -> {f, b, pos}
 	var line_owners: Array[int] = []
 	var cross_pos := Vector2.ZERO
 
@@ -8129,10 +8164,16 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 				fleet.is_intercept
 			)
 
-			tot_lost_f += f_before - fleet.fighter_count
-			tot_lost_b += b_before - fleet.bomber_count
-			if not (line["owner_id"] in line_owners):
-				line_owners.append(line["owner_id"])
+			var line_lost_f := f_before - fleet.fighter_count
+			var line_lost_b := b_before - fleet.bomber_count
+			tot_lost_f += line_lost_f
+			tot_lost_b += line_lost_b
+			var lo: int = line["owner_id"]
+			if not (lo in line_owners):
+				line_owners.append(lo)
+				per_owner[lo] = {"f": 0, "b": 0, "pos": (pos_a + pos_b) * 0.5}
+			per_owner[lo]["f"] += line_lost_f
+			per_owner[lo]["b"] += line_lost_b
 			if cross_pos == Vector2.ZERO:
 				cross_pos = (pos_a + pos_b) * 0.5
 
@@ -8140,8 +8181,12 @@ func _apply_shield_attrition(fleet: Fleet) -> void:
 			if fleet.fighter_count <= 0 and fleet.bomber_count <= 0:
 				break
 
-	if tot_lost_f + tot_lost_b > 0:
+	# A crossing is worth reporting even when it cost nothing: "they came through untouched" is
+	# exactly as informative as a kill, to both sides.
+	if not line_owners.is_empty():
 		_create_shield_loss_report(fleet, tot_lost_f, tot_lost_b, line_owners, cross_pos)
+		for lo in line_owners:
+			_create_shield_crossing_report(fleet, lo, per_owner[lo])
 
 
 ## #61: a fleet wiped out by a shield line used to vanish without a word — no report, no hint; the
@@ -8176,6 +8221,35 @@ func _create_shield_loss_report(fleet: Fleet, lost_f: int, lost_b: int,
 	if not pending_combat_reports.has(fleet.owner_id):
 		pending_combat_reports[fleet.owner_id] = []
 	pending_combat_reports[fleet.owner_id].append(report)
+
+
+## #61: the shield owner's side of the same event. A line is a barrier AND a sensor, so its owner
+## learns that something crossed and what it cost the crosser — that is what makes the report
+## symmetric. Deliberately WITHOUT the crosser's destination: you detect a crossing, not a flight
+## plan, and handing over the target would turn every shield into a forward-looking spy network.
+func _create_shield_crossing_report(fleet: Fleet, owner_id: int, tally: Dictionary) -> void:
+	if owner_id < 0:
+		return
+	var report := {
+		"is_shield_crossing": true,
+		"system_name": "",
+		"system_id": -1,
+		"report_pos_x": (tally["pos"] as Vector2).x,
+		"report_pos_y": (tally["pos"] as Vector2).y,
+		"shield_owner_id": owner_id,
+		"crosser_name": _get_owner_name(fleet.owner_id),
+		"killed_fighters": int(tally["f"]),
+		"killed_bombers": int(tally["b"]),
+		# A carrier only dies with the fleet, so it is a kill for this line exactly when the fleet
+		# did not survive the crossing at all.
+		"killed_carriers": fleet.carrier_count if (fleet.fighter_count <= 0 and fleet.bomber_count <= 0) else 0,
+		"crosser_destroyed": fleet.fighter_count <= 0 and fleet.bomber_count <= 0,
+		"survivor_fighters": fleet.fighter_count,
+		"survivor_bombers": fleet.bomber_count,
+	}
+	if not pending_combat_reports.has(owner_id):
+		pending_combat_reports[owner_id] = []
+	pending_combat_reports[owner_id].append(report)
 
 
 func _process_rebellions() -> void:
@@ -8879,6 +8953,12 @@ func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 	if rep.get("is_station_loss", false):
 		out["losses_f"] = int(rep.get("lost_fighters", 0))
 		out["losses_b"] = int(rep.get("lost_bombers", 0))
+		return out
+	if rep.get("is_shield_crossing", false):
+		if int(rep.get("shield_owner_id", -1)) == player_id:
+			out["kills_f"] = int(rep.get("killed_fighters", 0))
+			out["kills_b"] = int(rep.get("killed_bombers", 0))
+			out["kills_c"] = int(rep.get("killed_carriers", 0))
 		return out
 	if rep.get("is_shield_loss", false):
 		if int(rep.get("fleet_owner_id", -1)) == player_id:

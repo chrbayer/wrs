@@ -194,6 +194,12 @@
 - Zählt in der FUT-48-Bilanz als reiner Verlust (SC-18 aktualisiert). Textaufbau als
   `_build_shield_loss_text()` herausgezogen, damit er headless prüfbar ist (#58-Muster); Test fährt
   das echte `_apply_shield_attrition()`, nicht ein Fixture.
+- **Symmetrisch nachgezogen (SL-17b):** der Besitzer der Linie bekommt eine eigene Meldung
+  (`is_shield_crossing`) und die Abschüsse in seiner Bilanz. Werden Linien **zweier** Spieler auf
+  einer Etappe gekreuzt, wird pro Linienbesitzer getrennt gezählt — sonst bekämen beide die volle
+  Summe gutgeschrieben. Bewusst **ohne das Ziel** des Durchfliegenden: eine Linie registriert einen
+  Durchflug, keinen Flugplan. Und **beide** Seiten hören auch von einem Durchflug **ohne Verluste** —
+  „ungeschoren durch" sagt dem einen, dass die Linie zu schwach ist, und dem anderen dasselbe.
 
 ## #60 Kündigungsfrist bindet wieder — Sicht asymmetrisch (2026-07-26)
 
