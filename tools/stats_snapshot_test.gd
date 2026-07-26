@@ -403,6 +403,53 @@ func _init() -> void:
 	g4.free()
 	g3.free()
 
+	# ── 13. Stage 3: the server-side reveal. This is an exception carved into the function whose
+	#       entire job is to filter, so the POSITIVE CONTROL is the real test — a still-living
+	#       player in the same game must NOT get the revealed state. Without it this only proves
+	#       that something arrives.
+	var g5 = _board()
+	g5.server_mode = true
+	g5.current_turn = 20
+	g5.standing_orders = {0: [{"source_id": 0, "target_id": 1}], 1: [{"source_id": 1, "target_id": 0}]}
+	g5.system_memory = {0: {}, 1: {}}
+	# p0 has nothing left: no systems, no fleets, no stations.
+	g5.systems[0].owner_id = 1
+	var no_fleets: Array[Fleet] = []
+	g5.fleets_in_transit = no_fleets
+	g5.players[0].is_eliminated = true
+
+	var dead_view: Dictionary = GameStateSerializer.serialize_for_player(g5, 0, true)
+	var live_view: Dictionary = GameStateSerializer.serialize_for_player(g5, 1, true)
+	if not bool(dead_view.get("full_reveal", false)):
+		_fail("an eliminated player did not get the revealed state")
+	if bool(live_view.get("full_reveal", false)):
+		_fail("a LIVING player got the revealed state — the exception is too wide")
+	if int((dead_view.get("systems", []) as Array).size()) != g5.systems.size():
+		_fail("the reveal does not contain the whole map: %d of %d systems" % [
+			(dead_view.get("systems", []) as Array).size(), g5.systems.size()])
+	# "The fog lifts" means the map — not everything the server holds.
+	var so: Dictionary = dead_view.get("standing_orders", {})
+	if so.has("1"):
+		_fail("the reveal leaks a living player's standing orders")
+	var mem: Dictionary = dead_view.get("system_memory", {})
+	if mem.has("1"):
+		_fail("the reveal leaks a living player's fog-of-war memory")
+	for pd in dead_view.get("players", []):
+		if int((pd as Dictionary).get("id", -1)) != 0 \
+				and int((pd as Dictionary).get("ai_tactic", -1)) != int(Player.AiTactic.NONE):
+			_fail("the reveal leaks another player's AI tactic")
+	if dead_view.has("stats_history") or dead_view.has("stats_combat"):
+		_fail("the reveal ships the server's own statistics series, overwriting the client's")
+
+	# And at game over everyone gets it, winner and loser alike.
+	g5.players[0].is_eliminated = false
+	if bool(GameStateSerializer.serialize_for_player(g5, 1, true).get("full_reveal", false)):
+		_fail("still revealing although nobody is eliminated and the game runs")
+	g5.game_ended = true
+	if not bool(GameStateSerializer.serialize_for_player(g5, 1, true).get("full_reveal", false)):
+		_fail("the fog did not lift after the game ended")
+	g5.free()
+
 	g.free()
 	g2.free()
 	var ok := _fails.is_empty()

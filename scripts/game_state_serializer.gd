@@ -42,6 +42,43 @@ static func serialize(game: Node) -> Dictionary:
 	}
 
 
+## FUT-48 stage 3: the full board for a player who may legitimately see it (eliminated, or the game
+## is over). Deliberately NOT plain serialize(): "the fog lifts" means the MAP, not everything the
+## server happens to hold. Three things stay private even here, because they are not board state and
+## an eliminated player can still talk to a living one:
+##   * standing orders  — other players' future intentions
+##   * ai_tactic        — masked exactly as the fog-of-war path masks it
+##   * system_memory    — each player's own slice only; the client applies this wholesale
+## The client-local statistics series are dropped too: the server's copies belong to its own game
+## instance, and sending them would overwrite what the client has recorded for itself.
+static func serialize_reveal_for_player(game: Node, player_id: int) -> Dictionary:
+	var s := serialize(game)
+	s["fow_enabled"] = false
+	s["full_reveal"] = true
+	var players_out: Array = []
+	for p in game.players:
+		var pd = p.to_dict()
+		if p.id != player_id:
+			pd["ai_tactic"] = int(Player.AiTactic.NONE)
+		players_out.append(pd)
+	s["players"] = players_out
+	var standing_out: Dictionary = {}
+	if game.standing_orders.has(player_id):
+		standing_out[str(player_id)] = game.standing_orders[player_id].duplicate(true)
+	s["standing_orders"] = standing_out
+	var memory_out: Dictionary = {}
+	var own_memory: Dictionary = game.system_memory.get(player_id, {})
+	if not own_memory.is_empty():
+		var inner: Dictionary = {}
+		for sid in own_memory:
+			inner[str(sid)] = own_memory[sid].duplicate(true)
+		memory_out[str(player_id)] = inner
+	s["system_memory"] = memory_out
+	s.erase("stats_history")
+	s.erase("stats_combat")
+	return s
+
+
 ## Serialize game state filtered for a specific player (Fog of War).
 ## Each player only receives data about systems/fleets/stations within their scan range
 ## or previously seen (system_memory). This prevents network-inspection cheating.
@@ -51,6 +88,15 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 		var s := serialize(game)
 		s["fow_enabled"] = false
 		return s
+	# FUT-48 SC-08 / stage 3: the fog lifts once the game is over, and for a player who is already
+	# out — they cannot act on it any more, and the review is the point of the statistics screen for
+	# them. This is a deliberate exception inside the function whose whole job is to filter, so it is
+	# narrow by construction: `is_eliminated` and `game_ended` are the only two doors, and what goes
+	# through is built by serialize_reveal_for_player(), NOT by handing over serialize() wholesale.
+	if game.game_ended:
+		return serialize_reveal_for_player(game, player_id)
+	if player_id >= 0 and player_id < game.players.size() and game.players[player_id].is_eliminated:
+		return serialize_reveal_for_player(game, player_id)
 	# Phase 3 — Shared vision: collect allied player IDs.
 	# AL-23a/AL-23b (#60): an alliance under notice still binds, so it still shares vision — but NOT
 	# for the side that gave the notice. They chose the moment; letting them keep sight through the

@@ -1,8 +1,14 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#62`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#63`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
+
+- **#62** `max_players: 1` + Siegbedingung „conquest": der Sieg feuert **nicht**. Aufgefallen beim
+  Bau des `reveal`-Szenarios: eine 1-Spieler-Partie lief 896 Runden weiter, obwohl
+  `_check_victory()`s Eroberungszweig bei `players_with_systems.size() == 1` sofort greifen müsste.
+  Nicht weiter verfolgt (die Testabkürzung wurde verworfen), aber entweder ist die Einzelspieler-
+  Lobby gar nicht vorgesehen oder der Zweig wird serverseitig nicht erreicht.
 
 
 # Offene Tests
@@ -134,8 +140,15 @@
   keine IDs), Träger + deren Fracht und die mit der zerstörten Station untergehenden Überlebenden
   (SS-38) fehlten ebenfalls. Der Test fährt dafür jetzt den **echten** `StationController` statt
   eines Fixtures — die IDs testweise wieder zu entfernen lässt ihn fallen.
-  **Offen: Stufe 3** (Endstand-Vollansicht serverseitig für ausgeschiedene MP-Spieler — heute greift
-  `full_reveal` nur lokal, der Server filtert weiter).
+  **Stufe 3 erledigt** (SC-19/SC-20): die Ausnahme sitzt in `serialize_for_player()` mit genau zwei
+  Türen (`game_ended`, `is_eliminated`) und liefert **nicht** `serialize()` durch, sondern ein eigenes
+  `serialize_reveal_for_player()` — „der Nebel hebt sich" heißt die **Karte**. Fremde Daueraufträge,
+  KI-Taktiken und FoW-Erinnerungen bleiben auch dann privat, denn ein Ausgeschiedener kann noch mit
+  einem Lebenden reden. Beim Spielende schickt der Server jedem verbundenen Menschen einen letzten
+  ungefilterten Zustand **vor** der `game_over`-Nachricht, sonst hätte die Vollansicht keine Daten.
+  Neues MP-Szenario `reveal` als Positivkontrolle: im **laufenden** Spiel bleibt gefiltert.
+  ⚠ Nicht automatisiert: dass der Endstand-Broadcast in `_on_game_over` tatsächlich rausgeht — die
+  Harness bekommt kein Spielende zu vertretbaren Kosten hin (Eroberung/Sieger nötig).
 
 # Dokumentation — Requirements-Lücken
 

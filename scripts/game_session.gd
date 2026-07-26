@@ -1595,6 +1595,13 @@ func _on_game_over(winner_id: int, ally_id: int = -1) -> void:
 	var winner_name = ""
 	if winner_id >= 0 and winner_id < _game.players.size():
 		winner_name = _game.players[winner_id].player_name
+	# FUT-48 stage 3: send one last state BEFORE the game_over message. Until now the clients' most
+	# recent snapshot was the fog-filtered one from the final turn, so "the fog lifts at the end" had
+	# no data behind it — the endgame review showed the same holes the game did.
+	for _e in _players:
+		if not _e["disconnected"] and not _e["is_ai"]:
+			_send_to_player(_e["player_id"], {"type": "game_state_update",
+				"state": GameStateSerializer.serialize_reveal_for_player(_game, _e["player_id"])})
 	# FUT-44: include the shared-victory partner (or -1) so clients can announce a shared win.
 	var co_winner: int = _game.game_over_ally_id
 	_broadcast({"type": "game_over", "winner_id": winner_id, "winner_name": winner_name, "co_winner": co_winner})

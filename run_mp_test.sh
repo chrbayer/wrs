@@ -14,8 +14,10 @@
 #                over permanently — join_player() used to exclude slot 0 from that reclaim path
 #   postsubmit   an order sent AFTER end_turn is refused with order_rejected and has no effect —
 #                it used to be dropped in silence while the sender's own board already showed it
+#   reveal       FUT-48 stage 3: a RUNNING game still hands out fog-filtered states (the positive
+#                control for the endgame/elimination reveal exception)
 #
-# Usage: ./run_mp_test.sh [scenario ...]      (default: all nine)
+# Usage: ./run_mp_test.sh [scenario ...]      (default: all ten)
 # Exits non-zero if any scenario fails.
 
 set -uo pipefail
@@ -27,10 +29,16 @@ HB_PORT=7779  # heartbeat gets its own server (needs a fast, non-default heartbe
 HAT_PORT=7780  # host_takeover gets its own server too (needs a fast --reconnect-timeout)
 SCENARIOS=("$@")
 if [ ${#SCENARIOS[@]} -eq 0 ]; then
-    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient heartbeat host_takeover postsubmit)
+    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient heartbeat host_takeover postsubmit reveal)
 fi
 
 LOG_DIR="$(mktemp -d)"
+# The server restores EVERY session in its user:// mp_saves on startup. Run the test servers with
+# their own HOME so they never resurrect the developer's saved games — 13 stale sessions (some with
+# LLM players hammering an endpoint that is not there) made runs slow and non-deterministic, and one
+# runaway session is enough to starve a scenario of its response.
+export HOME="$LOG_DIR/serverhome"
+mkdir -p "$HOME"
 SERVER_LOG="$LOG_DIR/server.log"
 HB_SERVER_LOG="$LOG_DIR/hb_server.log"
 HAT_SERVER_LOG="$LOG_DIR/hat_server.log"
@@ -66,7 +74,9 @@ FAILED=0
 for scenario in "${SCENARIOS[@]}"; do
     echo
     echo "── $scenario ─────────────────────────────────────────────"
-    if [ "$scenario" = "postsubmit" ]; then
+    if [ "$scenario" = "reveal" ]; then
+        OUT=$("$GODOT" --headless --script res://tools/reveal_test.gd 2>&1 | grep -E "^\[rev\]")
+    elif [ "$scenario" = "postsubmit" ]; then
         # Two clients on the shared server: A submits, B stalls, so A stays submitted long enough
         # for the refused order to be answered deterministically.
         OUT=$("$GODOT" --headless --script res://tools/post_submit_test.gd 2>&1 | grep -E "^\[psub\]")
@@ -126,11 +136,7 @@ else
     echo "FAILURES — see above (server log: $SERVER_LOG, heartbeat server log: $HB_SERVER_LOG, host_takeover server log: $HAT_SERVER_LOG)"
 fi
 
-# The test creates one saved session per scenario; drop them so they don't pile up on the server.
-SAVE_DIR="$HOME/.local/share/godot/app_userdata/Weltraumschlacht/mp_saves"
-if [ -d "$SAVE_DIR" ]; then
-    # shellcheck disable=SC2046
-    rm -f $(grep -l "IntegrationTest\|ClientA\|PostSubmitA" "$SAVE_DIR"/*.json 2>/dev/null) 2>/dev/null || true
-fi
+# No save cleanup needed any more: HOME is redirected above, so every session this run creates lives
+# in the throwaway directory and never reaches the developer's mp_saves.
 
 exit "$FAILED"
