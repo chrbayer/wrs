@@ -117,8 +117,12 @@
   sichtbarem „Stand Runde N". Damit entsteht kein neuer Informationskanal. Historie entsteht rein
   clientseitig (kein Protokoll-Bump), im Hotseat pro Spieler getrennt; ausgeschiedene MP-Spieler
   sehen sofort die Vollansicht (Ausnahme in `serialize_for_player()`, testpflichtig).
-  Stufe 1 (aktueller Stand, keine Historie) → **in Arbeit**; Stufe 2 (Historie + Kurven) und
-  Stufe 3 (Endstand-Vollansicht) danach.
+  **Stufe 1 erledigt** (SC-01–SC-09): S-Button `S C D ? X`, drei Kapitel (Lage / Wirtschaft /
+  Gegner), read-only und deshalb auch während der MP-Wartesperre nutzbar, `seen_turn` in der
+  FoW-Erinnerung macht das Alter der Aufklärung sichtbar. Test `stats` in `run_checks.sh` — gegen
+  ein absichtlich eingebautes Leck verifiziert. Am echten Spiel gegengeprüft (Screenshot).
+  **Offen: Stufe 2** (Historie + Kurven) und **Stufe 3** (Endstand-Vollansicht auch serverseitig
+  für ausgeschiedene MP-Spieler — heute greift `full_reveal` nur lokal, der Server filtert weiter).
 
 # Dokumentation — Requirements-Lücken
 

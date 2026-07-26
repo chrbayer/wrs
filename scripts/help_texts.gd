@@ -318,6 +318,25 @@ Zeichenlimit: 300 Zeichen; ein Live-Zähler zeigt den Verbrauch. Leere Nachricht
 
 Chat-History: Beim Wiederverbinden (Mehrspieler) werden alle verpassten Nachrichten automatisch nachgeliefert.""",
 
+	"Statistik": """Der S-Button (Topzeile, links neben dem C) öffnet den Statistik-Bildschirm. Er ist reine Anzeige — er lässt sich auch öffnen, während du im Mehrspieler auf die anderen wartest.
+
+Wichtig: Der Bildschirm zeigt dir NICHTS, was du nicht ohnehin weißt. Über andere Spieler stammt jede Zahl aus deiner eigenen Aufklärung.
+
+Lage:
+- Siegfortschritt: Dein Anteil an der Kartenproduktion gegenüber der Siegschwelle (bei Eroberung stattdessen die Zahl verbleibender Spieler)
+- Bei aktivem Bündnis-Sieg zusätzlich der gemeinsame Balken — nur solange das Bündnis intakt ist; nach einer Kündigung ist ein gemeinsamer Sieg nicht mehr möglich
+- Machtlage: deine Dominanz gegenüber der Aufstandsschwelle (130%). Darüber drohen Rebellionen.
+
+Wirtschaft:
+- Systeme, Produktion, Stationen, Batterien, Schildlinien
+- Streitkräfte getrennt nach Garnison und unterwegs — so siehst du, wie viel gerade gebunden ist und nicht verteidigen kann
+
+Gegner:
+- Eine Zeile je Spieler, ausschließlich aus deiner Erinnerung
+- „Nichts bekannt" heißt wirklich nichts bekannt — nicht „hat nichts"
+- Bei bekannten Zahlen steht dabei, aus welcher Runde sie stammen und wie alt sie sind. Alte Aufklärung ist damit als alt erkennbar.
+- Nach Spielende, und für ausgeschiedene Spieler sofort, fällt der Nebel und die echten Zahlen erscheinen.""",
+
 	"Diplomatik": """Der D-Button (Topzeile) öffnet/schließt das Diplomatik-Panel. Der Button leuchtet cyan, wenn neue Ereignisse vorliegen (neues Angebot, geänderte Bedingungen, Zustimmung, Kündigung).
 
 Sichtbar nur wenn mind. 2 menschliche Spieler aktiv sind.
@@ -695,6 +714,25 @@ In Hotseat, messages are sealed -- the recipient sees them only at the start of 
 Character limit: 300 characters; a live counter shows usage. Empty messages are not sent.
 
 Chat history: On reconnect (multiplayer), all messages sent while you were offline are delivered automatically.""",
+
+	"Statistics": """The S-button (top bar, left of C) opens the statistics screen. It is read-only — you can open it while waiting for the other players in multiplayer.
+
+Important: the screen shows you NOTHING you do not already know. Every figure about another player comes from your own reconnaissance.
+
+Standing:
+- Victory progress: your share of map production against the victory threshold (for conquest, the number of players remaining instead)
+- With Allied Victory enabled, the combined bar as well — only while the alliance is intact; once notice has been given a shared win is no longer possible
+- Power: your dominance against the rebellion threshold (130%). Above it, rebellions become likely.
+
+Economy:
+- Systems, production, stations, batteries, shield lines
+- Forces split into garrison and in transit, so you can see how much is currently tied up and cannot defend
+
+Opponents:
+- One row per player, purely from memory
+- "Nothing known" means exactly that — not "they have nothing"
+- Known figures carry the turn they were observed and how old they are, so stale reconnaissance is recognisable as stale
+- After the game ends, and immediately for eliminated players, the fog lifts and the real figures appear.""",
 
 	"Diplomacy": """The D-button (top bar) opens/closes the Diplomacy panel. The button glows cyan when new events are pending (new offer, changed terms, partner approval, termination notice).
 

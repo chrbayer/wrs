@@ -544,6 +544,25 @@
 
 ---
 
+## Statistics Screen (FUT-48)
+
+> Concept: `FUT-48-STATISTIK-PLANUNG.md`. Stage 1 (current standing, no history) is implemented;
+> stages 2 (history + charts) and 3 (endgame full reveal for everyone) are open.
+
+| ID | Requirement | Status |
+|----|-------------|--------|
+| SC-01 | The statistics screen shall open from a `S` button in the TopBar's right-hand button group, placed **before** the chat button (order `S C D ? X`). The right-hand group is the game's established row of single glyphs for screens, while the left side spells actions out in words; `S` joins the glyph group. It goes ahead of `C` rather than between `C` and `D`, which belong together (both are panels about other players, and `D` hides itself when the diplomacy module is off). Visible in any live game, single- or multiplayer. | ✅ Stage 1 |
+| SC-02 | The screen shall be **read-only** and therefore usable while waiting for other players in MP — it is not gated by `_orders_locked()` (#57), like chat and diplomacy. ESC closes it, ahead of the help screen in the ESC chain. | ✅ Stage 1 |
+| SC-03 | **No new information channel.** About OTHER players the screen shall read `system_memory[player_id]` and nothing else — never the live `StarSystem` nodes, never `GameLogger` (which is omniscient and would leak everything behind the fog). The only aggregate that depends on hidden state is the player's own dominance, which the game already publishes because the rebellion risk has to be judgeable. | ✅ Stage 1 |
+| SC-04 | An opponent whose garrison was never observed shall be reported as **unknown**, not as zero: `system_memory` uses `"?"` for an unseen fighter count and `-1` for an unseen battery count, and rendering those as 0 would read as "they have nothing". Known figures shall carry the turn they were observed (`seen_turn`) and their age in turns, so old reconnaissance is visibly old. | ✅ Stage 1 |
+| SC-05 | `seen_turn` is written into every `system_memory` entry at the moment the counts are captured, and **preserved** where the counts themselves are preserved (the branch that keeps combat intel for a star that is visible but not scouted). Stamping it with the current turn there would hide the age of the numbers. Serialized wholesale with the memory dict — additive, no `SAVE_VERSION` bump, no protocol change. | ✅ Stage 1 |
+| SC-06 | The screen shall show, per chapter: **Standing** — victory progress (own share of map production against the `dom60`/`dom75` threshold, or players remaining for conquest) plus dominance against the rebellion threshold, formatted as a percentage to match the TopBar; **Economy** — systems, production, stations, batteries, shield lines, garrison and in-transit forces kept apart; **Opponents** — one row per player from memory. | ✅ Stage 1 |
+| SC-07 | The combined allied-victory bar shall only be shown while the alliance is **intact** (`_alliance_intact`, AL-23a exception) — during a notice period a shared win can no longer happen, so promising one would mislead. | ✅ Stage 1 |
+| SC-08 | The fog shall lift (`full_reveal`) once the game is over, and for a player who is already eliminated — they can no longer act on the information, and the review is the point of the screen for them. `full_reveal` shall never be the default and shall not be sticky. | ✅ Stage 1 (local); MP server-side reveal open |
+| SC-09 | Data assembly (`_build_stats_snapshot`) and rendering (`_build_stats_text`) shall stay separate from the screen itself so both are checkable headlessly (`run_checks.sh` step `stats`), following the `_build_raid_report_text` precedent (#58). | ✅ Stage 1 |
+
+---
+
 ## Multiplayer / Networking (FUT-22)
 
 > Architecture: Godot Headless server + Godot clients; WebSocket + JSON; authoritative server.

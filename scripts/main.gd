@@ -246,6 +246,14 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 @onready var quit_button: Button = $HUD/GameOverScreen/VBox/QuitButton
 
 # Help screen
+# FUT-48: statistics screen, built in code on first use (see _ensure_stats_screen)
+var _stats_button: Button = null
+var _stats_screen: Panel = null
+var _stats_title_label: Label = null
+var _stats_chapter_list: VBoxContainer = null
+var _stats_text_label: Label = null
+var _stats_close_btn: Button = null
+var _stats_selected_chapter: String = "victory"
 @onready var help_screen: Panel = $HUD/HelpScreen
 @onready var help_title_label: Label = $HUD/HelpScreen/VBox/TitleLabel
 @onready var help_chapter_list: VBoxContainer = $HUD/HelpScreen/VBox/ContentHBox/ChapterScroll/ChapterList
@@ -831,6 +839,21 @@ func _setup_ui_connections() -> void:
 	bomber_garrison_slider.value_changed.connect(_on_order_slider_changed)
 	split_send_button.pressed.connect(_on_split_send_toggled)
 
+	# FUT-48: statistics button, created in code and placed BEFORE the chat button. The right-hand
+	# TopBar group is a row of single glyphs for screens (C, D, ?, X) while the left side spells out
+	# actions in words; "S" joins the glyph group. It goes ahead of C rather than between C and D,
+	# which belong together (both are panels about the other players, and D hides itself when the
+	# diplomacy module is off).
+	_stats_button = Button.new()
+	_stats_button.name = "StatsButton"
+	_stats_button.text = _t("stats_btn")
+	_stats_button.tooltip_text = _t("stats_tt")
+	_stats_button.add_theme_font_size_override("font_size", 24)
+	_stats_button.pressed.connect(_on_stats_pressed)
+	var _rb := chat_button.get_parent()
+	_rb.add_child(_stats_button)
+	_rb.move_child(_stats_button, 0)
+
 	# Chat connections (FUT-27)
 	chat_button.pressed.connect(_toggle_chat_panel)
 	close_chat_button.pressed.connect(_toggle_chat_panel)
@@ -1047,6 +1070,9 @@ func _refresh_ingame_texts() -> void:
 	end_turn_button.text = _t("end_turn")
 	end_turn_button.tooltip_text = _t("tt_end_turn")
 	help_button.tooltip_text = _t("tt_help")
+	if _stats_button:
+		_stats_button.text = _t("stats_btn")
+		_stats_button.tooltip_text = _t("stats_tt")
 	quit_game_button.tooltip_text = _t("tt_exit_game")
 	# SendPanel
 	$HUD/SendPanel/VBox/TitleLabel.text = _t("send_fleet_title")
@@ -1575,6 +1601,7 @@ func _update_fog_of_war() -> void:
 					"bomber_count":  sys.bomber_count,
 					"battery_count": sys.battery_count,
 					"has_batteries": sys.battery_count > 0,
+					"seen_turn": current_turn,
 				}
 		return
 	# FoW disabled (FUT-06b): show all systems fully, populate memory with real data
@@ -1590,6 +1617,7 @@ func _update_fog_of_war() -> void:
 				"bomber_count":  system.bomber_count,
 				"battery_count": system.battery_count,
 				"has_batteries": system.battery_count > 0,
+				"seen_turn": current_turn,
 			}
 		# FoW-Off: blips for all enemy fleets with size hint
 		for fleet in fleets_in_transit:
@@ -1699,7 +1727,8 @@ func _update_fog_of_war() -> void:
 					"fighter_count": system.fighter_count,
 					"bomber_count": system.bomber_count,
 					"battery_count": system.battery_count,
-					"has_batteries": system.battery_count > 0
+					"has_batteries": system.battery_count > 0,
+					"seen_turn": current_turn,
 				}
 			else:
 				if patrol_detail:
@@ -1709,7 +1738,8 @@ func _update_fog_of_war() -> void:
 						"fighter_count": system.fighter_count,
 						"bomber_count": system.bomber_count,
 						"battery_count": system.battery_count,
-						"has_batteries": system.battery_count > 0
+						"has_batteries": system.battery_count > 0,
+						"seen_turn": current_turn,
 					}
 				else:
 					# Preserve known ship/battery counts from combat intel
@@ -1723,7 +1753,8 @@ func _update_fog_of_war() -> void:
 						# In multiplayer the node's battery_count is -1 (FoW-filtered by server).
 						# Preserve has_batteries from existing memory (set by server) so the
 						# [] indicator displays correctly even when the exact count is hidden.
-						"has_batteries": (false if owner_changed else existing.get("has_batteries", system.battery_count > 0))
+						"has_batteries": (false if owner_changed else existing.get("has_batteries", system.battery_count > 0)),
+						"seen_turn": current_turn if owner_changed else int(existing.get("seen_turn", -1)),
 					}
 				var mem = system_memory[current_player][system.system_id]
 				system.show_hidden_info(mem)
@@ -1873,6 +1904,7 @@ func update_system_memory_for_player(player_id: int) -> void:
 					"bomber_count": system.bomber_count,
 					"battery_count": system.battery_count,
 					"has_batteries": system.battery_count > 0,
+					"seen_turn": current_turn,
 				}
 			elif patrol_detail_m:
 				# Inner patrol zone: exact reconnaissance
@@ -1882,6 +1914,7 @@ func update_system_memory_for_player(player_id: int) -> void:
 					"bomber_count": system.bomber_count,
 					"battery_count": system.battery_count,
 					"has_batteries": system.battery_count > 0,
+					"seen_turn": current_turn,
 				}
 			else:
 				var existing = system_memory[player_id].get(system.system_id, {})
@@ -1892,6 +1925,7 @@ func update_system_memory_for_player(player_id: int) -> void:
 					"bomber_count": 0 if owner_changed else existing.get("bomber_count", 0),
 					"battery_count": -1 if owner_changed else existing.get("battery_count", -1),
 					"has_batteries": system.battery_count > 0,
+					"seen_turn": current_turn if owner_changed else int(existing.get("seen_turn", -1)),
 				}
 
 
@@ -2379,6 +2413,11 @@ func _update_ui() -> void:
 	chat_button.visible = in_live_game
 	if not in_live_game:
 		chat_panel.visible = false
+	# FUT-48: statistics button follows the same rule — a live game, any mode.
+	if _stats_button:
+		_stats_button.visible = in_live_game
+		if not in_live_game and _stats_screen:
+			_stats_screen.visible = false
 	var show_diplo := in_live_game and game_ruleset != null and game_ruleset.diplomacy
 	diplomacy_button.visible = show_diplo
 	if not show_diplo:
@@ -3491,6 +3530,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			queue_redraw()
 		elif combat_report_screen.visible:
 			_on_close_report_pressed()
+		elif _stats_screen and _stats_screen.visible:
+			_on_close_stats_pressed()
 		elif help_screen.visible:
 			_on_close_help_pressed()
 		elif _station_shield_source_idx >= 0:
@@ -6468,6 +6509,126 @@ func _capture_star_snapshots_for_suspense() -> void:
 			"owner": s.owner_id, "fighters": s.fighter_count, "bombers": s.bomber_count, "is_rebel": s.is_rebel}
 
 
+## Chapter keys of the statistics screen, in display order. The value is the ui_strings key for
+## the tab label; the key itself is what _build_stats_text() switches on.
+const STATS_CHAPTERS := {
+	"victory": "stats_chapter_victory",
+	"economy": "stats_chapter_economy",
+	"opponents": "stats_chapter_opponents",
+}
+
+
+## Builds the statistics screen once, on first use — same visual shape as HelpScreen (title,
+## chapter list left, scrolling content right, close button) but assembled in code rather than in
+## main.tscn, like the diplomacy panel and the FUT-38 carrier controls. Keeps the scene file small.
+func _ensure_stats_screen() -> void:
+	if _stats_screen != null:
+		return
+	var src: Panel = help_screen
+	_stats_screen = Panel.new()
+	_stats_screen.name = "StatsScreen"
+	_stats_screen.visible = false
+	# Inherit the dialog look and geometry from the help screen instead of re-deriving it.
+	var sb := src.get_theme_stylebox("panel")
+	if sb:
+		_stats_screen.add_theme_stylebox_override("panel", sb)
+	_stats_screen.set_anchors_preset(Control.PRESET_CENTER)
+	_stats_screen.offset_left = src.offset_left
+	_stats_screen.offset_top = src.offset_top
+	_stats_screen.offset_right = src.offset_right
+	_stats_screen.offset_bottom = src.offset_bottom
+	src.get_parent().add_child(_stats_screen)
+
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.offset_left = 20
+	vbox.offset_top = 15
+	vbox.offset_right = -20
+	vbox.offset_bottom = -15
+	vbox.add_theme_constant_override("separation", 10)
+	_stats_screen.add_child(vbox)
+
+	_stats_title_label = Label.new()
+	_stats_title_label.add_theme_font_size_override("font_size", 28)
+	_stats_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(_stats_title_label)
+
+	var content := HBoxContainer.new()
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 8)
+	vbox.add_child(content)
+
+	var chapter_scroll := ScrollContainer.new()
+	chapter_scroll.custom_minimum_size = Vector2(158, 0)
+	chapter_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(chapter_scroll)
+	_stats_chapter_list = VBoxContainer.new()
+	_stats_chapter_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stats_chapter_list.add_theme_constant_override("separation", 3)
+	chapter_scroll.add_child(_stats_chapter_list)
+
+	var text_scroll := ScrollContainer.new()
+	text_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(text_scroll)
+	_stats_text_label = Label.new()
+	_stats_text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stats_text_label.add_theme_font_size_override("font_size", 17)
+	_stats_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_scroll.add_child(_stats_text_label)
+
+	var close_btn := Button.new()
+	close_btn.text = _t("close")
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_btn.add_theme_font_size_override("font_size", 22)
+	close_btn.pressed.connect(_on_close_stats_pressed)
+	vbox.add_child(close_btn)
+	_stats_close_btn = close_btn
+
+
+## Opens the statistics screen. Read-only by construction, so it is deliberately NOT gated by
+## _orders_locked() (#57) — like chat and diplomacy it stays usable while waiting for other players.
+func _on_stats_pressed() -> void:
+	if not game_started:
+		return
+	_ensure_stats_screen()
+	_stats_title_label.text = _t("stats_title")
+	_stats_close_btn.text = _t("close")
+	for child in _stats_chapter_list.get_children():
+		child.queue_free()
+	for key: String in STATS_CHAPTERS:
+		var btn := Button.new()
+		btn.text = _t(STATS_CHAPTERS[key])
+		btn.add_theme_font_size_override("font_size", 15)
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.size_flags_horizontal = Control.SIZE_FILL
+		btn.pressed.connect(_on_stats_chapter_pressed.bind(key))
+		_stats_chapter_list.add_child(btn)
+	if not STATS_CHAPTERS.has(_stats_selected_chapter):
+		_stats_selected_chapter = STATS_CHAPTERS.keys()[0]
+	_on_stats_chapter_pressed(_stats_selected_chapter)
+	_stats_screen.visible = true
+
+
+func _on_stats_chapter_pressed(chapter_key: String) -> void:
+	_stats_selected_chapter = chapter_key
+	# FUT-48 §10.3: the fog lifts once the game is over, and for a player who is already out —
+	# they can no longer act on it, and the review is the point of the screen for them.
+	var reveal: bool = game_ended or _is_player_eliminated(current_player)
+	var snapshot := _build_stats_snapshot(current_player, reveal)
+	_stats_text_label.text = _build_stats_text(snapshot, chapter_key)
+	var keys := STATS_CHAPTERS.keys()
+	for i in _stats_chapter_list.get_child_count():
+		var btn := _stats_chapter_list.get_child(i) as Button
+		if btn:
+			btn.modulate = BTN_ACTIVE if keys[i] == chapter_key else BTN_AVAILABLE
+
+
+func _on_close_stats_pressed() -> void:
+	if _stats_screen:
+		_stats_screen.visible = false
+
+
 func _on_help_pressed() -> void:
 	var chapters: Dictionary = HelpTexts.CHAPTERS_DE if help_language == "de" else HelpTexts.CHAPTERS_EN
 	help_title_label.text = _t("help_title")
@@ -7522,7 +7683,8 @@ func _process_turn_end() -> void:
 				"fighter_count": system.fighter_count,
 				"bomber_count": system.bomber_count,
 				"battery_count": system.battery_count,
-				"has_batteries": system.battery_count > 0
+				"has_batteries": system.battery_count > 0,
+				"seen_turn": current_turn,
 			}
 
 	# 5. Check shield breaks after combat
@@ -8020,7 +8182,8 @@ func _process_rebellions() -> void:
 					"fighter_count": combat_result.remaining_fighters,
 					"bomber_count": combat_result.remaining_bombers,
 					"battery_count": system.battery_count,
-					"has_batteries": system.battery_count > 0
+					"has_batteries": system.battery_count > 0,
+					"seen_turn": current_turn,
 				}
 
 				# Build rebellion report (garrison_f/b already reflect post-defection numbers)
@@ -8377,6 +8540,256 @@ func _pick_contested_replacement(exclude_ids: Array[int]) -> int:
 	scored.sort_custom(func(a, b): return a["avg"] < b["avg"])
 	var pool_size: int = maxi(1, scored.size() / 3)
 	return scored[randi() % pool_size]["sid"]
+
+
+# ── FUT-48: Statistik-Screen ───────────────────────────────────────────────────
+#
+# Stufe 1: aktueller Stand, keine Historie. Die Aufbereitung ist bewusst von der Darstellung
+# getrennt (Muster _build_raid_report_text, #58) — _build_stats_snapshot() ist eine reine
+# Funktion über den Spielzustand und deshalb headless prüfbar.
+#
+# ⚠️ Die einzige ernste Gefahr an diesem Screen ist ein FoW-Leck. Deshalb gilt hier eine harte
+# Regel: über FREMDE Spieler wird ausschließlich `system_memory[player_id]` gelesen — nie die
+# echten StarSystem-Knoten, nie der GameLogger. Alles, was der Screen über einen Gegner sagt,
+# muss der Spieler selbst gesehen haben. `seen_turn` macht das Alter der Zahlen sichtbar,
+# statt eine 20 Runden alte Aufklärung wie frische Information aussehen zu lassen.
+
+## Baut die Kennzahlen für einen Spieler zusammen. Reine Datenfunktion, keine UI.
+## `full_reveal` hebt den Nebel auf (Spielende / ausgeschiedener Spieler, FUT-48 §10.3) — dann
+## dürfen die echten Werte fremder Spieler gelesen werden, vorher NIEMALS.
+func _build_stats_snapshot(player_id: int, full_reveal: bool = false) -> Dictionary:
+	var own := {"systems": 0, "production": 0, "fighters": 0, "bombers": 0, "carriers": 0,
+		"batteries": 0, "stations": 0, "shield_lines": 0}
+	var map_production := 0
+	for sys in systems:
+		map_production += sys.production_rate
+		if sys.owner_id == player_id:
+			own["systems"] += 1
+			own["production"] += sys.production_rate
+			own["fighters"] += sys.fighter_count
+			own["bombers"] += sys.bomber_count
+			own["carriers"] += sys.carrier_count
+			own["batteries"] += sys.battery_count
+	for st in stations:
+		if st["owner_id"] == player_id and st["operative"]:
+			own["stations"] += 1
+			own["fighters"] += st["fighter_count"]
+			own["bombers"] += st["bomber_count"]
+	for line in shield_lines:
+		if _get_entity_owner(line["system_a"]) == player_id:
+			own["shield_lines"] += 1
+
+	var transit := {"fleets": 0, "fighters": 0, "bombers": 0, "carriers": 0}
+	for f in fleets_in_transit:
+		if f.owner_id != player_id:
+			continue
+		transit["fleets"] += 1
+		transit["fighters"] += f.fighter_count + f.escort_fighter_count
+		transit["bombers"] += f.bomber_count
+		transit["carriers"] += f.carrier_count
+
+	return {
+		"turn": current_turn,
+		"player_id": player_id,
+		"full_reveal": full_reveal,
+		"own": own,
+		"transit": transit,
+		"map_production": map_production,
+		"dominance": _server_dominance if (_network_backend != null and _server_dominance > -2.0) \
+			else _get_player_dominance(player_id),
+		"victory": _build_stats_victory(player_id, own["production"], map_production),
+		"opponents": _build_stats_opponents(player_id, full_reveal),
+	}
+
+
+## Siegfortschritt. Bei dom60/dom75 ist der Sieg eine einzige Zahl — der eigene Produktionsanteil.
+func _build_stats_victory(player_id: int, own_production: int, map_production: int) -> Dictionary:
+	var out := {"mode": game_victory_condition, "threshold": 0.0, "share": 0.0,
+		"allied_share": -1.0, "ally_id": -1, "players_left": 0}
+	for pid in range(player_count):
+		if not _is_player_eliminated(pid):
+			out["players_left"] += 1
+	if game_victory_condition == "conquest":
+		return out
+	out["threshold"] = 0.75 if game_victory_condition == "dom75" else 0.60
+	if map_production > 0:
+		out["share"] = float(own_production) / float(map_production)
+	# FUT-44: the combined bar only counts while the alliance is INTACT (AL-23a exception) — showing
+	# it during a notice period would promise a win that can no longer happen.
+	if game_allied_victory:
+		for pid in range(player_count):
+			if pid != player_id and _alliance_intact(player_id, pid):
+				var ally_prod := 0
+				for sys in systems:
+					if sys.owner_id == pid:
+						ally_prod += sys.production_rate
+				out["ally_id"] = pid
+				if map_production > 0:
+					out["allied_share"] = float(own_production + ally_prod) / float(map_production)
+				break
+	return out
+
+
+## What this player legitimately knows about the others. Reads `system_memory` ONLY — see the
+## header note. Entries whose counts were never observed stay `counts_known = false` instead of
+## silently reporting 0, which would read as "they have nothing".
+func _build_stats_opponents(player_id: int, full_reveal: bool) -> Array:
+	var rows: Array = []
+	var memory: Dictionary = system_memory.get(player_id, {})
+	for pid in range(player_count):
+		if pid == player_id:
+			continue
+		var row := {"player_id": pid, "name": _get_owner_name(pid), "eliminated": false,
+			"systems": 0, "fighters": 0, "bombers": 0, "batteries": 0,
+			"counts_known": false, "seen_turn": -1, "ally": _are_allied(player_id, pid)}
+		if full_reveal:
+			# Fog lifted (game over / eliminated viewer): the real values are legitimate now.
+			row["eliminated"] = _is_player_eliminated(pid)
+			row["counts_known"] = true
+			row["seen_turn"] = current_turn
+			for sys in systems:
+				if sys.owner_id == pid:
+					row["systems"] += 1
+					row["fighters"] += sys.fighter_count
+					row["bombers"] += sys.bomber_count
+					row["batteries"] += sys.battery_count
+			rows.append(row)
+			continue
+		for sid in memory:
+			var mem: Dictionary = memory[sid]
+			if int(mem.get("owner_id", -1)) != pid:
+				continue
+			row["systems"] += 1
+			# fighter_count is the string "?" while a star's garrison has never been observed,
+			# and battery_count is -1 for the same reason (FoW placeholders, not zero).
+			var f = mem.get("fighter_count", "?")
+			if typeof(f) != TYPE_STRING:
+				row["counts_known"] = true
+				row["fighters"] += int(f)
+				row["bombers"] += int(mem.get("bomber_count", 0))
+				var bat := int(mem.get("battery_count", -1))
+				if bat > 0:
+					row["batteries"] += bat
+				row["seen_turn"] = maxi(row["seen_turn"], int(mem.get("seen_turn", -1)))
+		rows.append(row)
+	return rows
+
+
+## Renders one chapter of the statistics screen as text. Pure function over a snapshot, so the
+## wording is checkable headlessly (#58's lesson: keep assembly out of the function that needs the
+## whole HUD). `chapter` is one of the STATS_CHAPTERS keys.
+func _build_stats_text(snapshot: Dictionary, chapter: String) -> String:
+	match chapter:
+		"victory":
+			return _stats_text_victory(snapshot)
+		"economy":
+			return _stats_text_economy(snapshot)
+		"opponents":
+			return _stats_text_opponents(snapshot)
+	return ""
+
+
+func _stats_text_victory(s: Dictionary) -> String:
+	var v: Dictionary = s["victory"]
+	var out := _t("stats_turn") % s["turn"] + "\n\n"
+	if str(v["mode"]) == "conquest":
+		out += _t("stats_vic_conquest") + "\n"
+		out += _t("stats_players_left") % v["players_left"] + "\n"
+	else:
+		var thr := float(v["threshold"])
+		var share := float(v["share"])
+		out += _t("stats_vic_dominance") % int(thr * 100.0) + "\n"
+		out += _stats_bar(share, thr) + "  " + _t("stats_share") % [share * 100.0, thr * 100.0] + "\n"
+		if float(v["allied_share"]) >= 0.0:
+			out += "\n" + _t("stats_vic_allied") % _get_owner_name(int(v["ally_id"])) + "\n"
+			out += _stats_bar(float(v["allied_share"]), thr) + "  " \
+				+ _t("stats_share") % [float(v["allied_share"]) * 100.0, thr * 100.0] + "\n"
+	# Dominance is the one omniscient number the game already publishes (rebellion risk must be
+	# judgeable), so showing it here opens nothing new.
+	var dom := float(s["dominance"])
+	out += "\n" + _t("stats_power") + "\n"
+	if dom < 0.0:
+		out += _t("stats_power_na") + "\n"
+	else:
+		out += _t("stats_power_value") % [dom * 100.0, ShipTypes.REBELLION_DOMINANCE_FACTOR * 100.0] + "\n"
+		if dom >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
+			out += _t("stats_power_rebellion") + "\n"
+	return out
+
+
+func _stats_text_economy(s: Dictionary) -> String:
+	var o: Dictionary = s["own"]
+	var t: Dictionary = s["transit"]
+	var out := _t("stats_economy_head") + "\n"
+	out += _t("stats_systems") % [o["systems"], o["production"], s["map_production"]] + "\n"
+	if o["stations"] > 0:
+		out += _t("stats_stations") % o["stations"] + "\n"
+	if o["batteries"] > 0:
+		out += _t("stats_batteries") % o["batteries"] + "\n"
+	if o["shield_lines"] > 0:
+		out += _t("stats_shield_lines") % o["shield_lines"] + "\n"
+	out += "\n" + _t("stats_forces_head") + "\n"
+	out += _t("stats_garrison") % _format_fbc(o["fighters"], o["bombers"], o["carriers"]) + "\n"
+	if t["fleets"] > 0:
+		out += _t("stats_transit") % [t["fleets"],
+			_format_fbc(t["fighters"], t["bombers"], t["carriers"])] + "\n"
+	else:
+		out += _t("stats_transit_none") + "\n"
+	return out
+
+
+func _stats_text_opponents(s: Dictionary) -> String:
+	var rows: Array = s["opponents"]
+	if rows.is_empty():
+		return _t("stats_no_opponents")
+	var out := ""
+	if not bool(s["full_reveal"]):
+		out += _t("stats_intel_note") + "\n\n"
+	for r in rows:
+		var row: Dictionary = r
+		out += "%s%s\n" % [row["name"], "  " + _t("stats_ally_tag") if row["ally"] else ""]
+		if bool(row["eliminated"]):
+			out += "  " + _t("stats_eliminated") + "\n\n"
+			continue
+		if not bool(row["counts_known"]):
+			# Never observed. Saying "0" here would read as "they have nothing".
+			out += "  " + _t("stats_unknown") + "\n\n"
+			continue
+		out += "  " + _t("stats_known_systems") % row["systems"] + "\n"
+		out += "  " + _t("stats_known_forces") % _format_fb(row["fighters"], row["bombers"]) + "\n"
+		if int(row["batteries"]) > 0:
+			out += "  " + _t("stats_known_batteries") % row["batteries"] + "\n"
+		if not bool(s["full_reveal"]):
+			var age: int = int(s["turn"]) - int(row["seen_turn"])
+			out += "  " + (_t("stats_as_of_now") if age <= 0 else _t("stats_as_of") % [row["seen_turn"], age]) + "\n"
+		out += "\n"
+	return out
+
+
+## Text progress bar — no chart widget in stage 1, and it reads fine in a monospaced label.
+func _stats_bar(value: float, threshold: float) -> String:
+	var width := 20
+	var filled := clampi(int(round(value * width)), 0, width)
+	var mark := clampi(int(round(threshold * width)), 0, width - 1)
+	# Full-cell block glyphs (U+2588/U+2591) share one advance width; "#" and "." do not, which made
+	# the bar ragged in the proportional UI font. The threshold sits on top of the fill as a marker.
+	var out := ""
+	for i in range(width):
+		if i == mark:
+			out += "▓"
+		else:
+			out += "█" if i < filled else "░"
+	return out
+
+
+## Like _format_fb but with carriers — used where a carrier count is meaningful (FUT-38).
+func _format_fbc(fighters: int, bombers: int, carriers: int) -> String:
+	var base := _format_fb(fighters, bombers)
+	if carriers <= 0:
+		return base
+	if base == "-":
+		return "%d C" % carriers
+	return base + " / %d C" % carriers
 
 
 func _get_owner_name(owner_id: int, is_rebel: bool = false) -> String:
