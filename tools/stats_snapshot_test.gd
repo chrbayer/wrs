@@ -634,7 +634,7 @@ func _init() -> void:
 			UiStrings.lang = lang
 			g15.ui_language = lang
 			var dtxt: String = g15._build_rebellion_outcome_text(dr)
-			if UiStrings.t("cr_rebels_draw") not in dtxt:
+			if UiStrings.t("cr_battle_draw") not in dtxt:
 				_fail("%s: a drawn revolt is not reported as a draw: %s" % [lang, dtxt])
 			if UiStrings.t("cr_rebels_seize").split("%")[0] in dtxt:
 				_fail("%s: a drawn revolt still says the rebels seized control: %s" % [lang, dtxt])
@@ -657,6 +657,58 @@ func _init() -> void:
 		elif not g16.systems[1].is_rebel:
 			_fail("the rebels won but the star did not become rebel — rebel stars are gone")
 	g16.free()
+
+	# ── 12e. RB-21b: the same draw in a NORMAL battle. Here the star really does fall to nobody —
+	#        that is `resolve_combat`'s draw rule and, unlike the rebellion case, deliberate — but the
+	#        generic outcome line announced "Neutral wins with -", a victory for a party that never
+	#        fought. Seeded for the same reason as 12d: a mutual wipe is rare.
+	var g17 = _pvp_board(9)
+	seed(503)                                   # verified: 9 attackers vs 6 defenders, both wiped
+	g17._process_turn_end()
+	var preps: Array = g17.pending_combat_reports.get(0, [])
+	if preps.is_empty():
+		_fail("the seeded attack produced no report — the RB-21b draw was never exercised")
+	else:
+		var pr: Dictionary = preps[-1]
+		if int(pr["remaining_fighters"]) + int(pr["remaining_bombers"]) != 0:
+			_fail("seed 503 no longer produces a mutual annihilation (%d left) — re-pin the seed"
+				% int(pr["remaining_fighters"]))
+		else:
+			if g17.systems[1].owner_id != -1 or g17.systems[1].fighter_count != 0:
+				_fail("after a drawn battle the star is owner %d with %d fighters, expected neutral"
+					% [g17.systems[1].owner_id, g17.systems[1].fighter_count])
+			# Nobody conquered it, so no conquest penalty may be charged to the production rate.
+			if g17.systems[1].production_rate != 4:
+				_fail("a drawn battle charged a conquest penalty: production %d, expected 4"
+					% g17.systems[1].production_rate)
+			for lang in ["de", "en"]:
+				UiStrings.lang = lang
+				g17.ui_language = lang
+				var ptxt: String = g17._build_battle_outcome_text(pr)
+				if UiStrings.t("cr_battle_draw") not in ptxt:
+					_fail("%s: a drawn battle is not reported as a draw: %s" % [lang, ptxt])
+				if UiStrings.t("cr_wins").split("%")[0].strip_edges() != "" \
+						and ptxt.begins_with(UiStrings.t("cr_wins").split("%")[0]):
+					_fail("%s: a drawn battle still announces a winner: %s" % [lang, ptxt])
+	g17.free()
+
+	# Positive control: an ordinary won battle must still name its winner and what is left standing.
+	UiStrings.lang = "en"
+	var g18 = _pvp_board(9)
+	g18.ui_language = "en"
+	var won := {"winner_id": 0, "winner_name": "Attacker",
+		"remaining_fighters": 4, "remaining_bombers": 0}
+	var wtxt: String = g18._build_battle_outcome_text(won)
+	if "Attacker" not in wtxt or "4 F" not in wtxt:
+		_fail("a won battle no longer names winner and survivors: %s" % wtxt)
+	if UiStrings.t("cr_battle_draw") in wtxt:
+		_fail("a won battle is reported as a draw: %s" % wtxt)
+	# A defender that HOLDS with survivors is not a draw either, even when it is the neutral owner.
+	var held: String = g18._build_battle_outcome_text({"winner_id": -1, "winner_name": "Neutral",
+		"remaining_fighters": 3, "remaining_bombers": 0})
+	if UiStrings.t("cr_battle_draw") in held:
+		_fail("a neutral garrison that survived was reported as a draw: %s" % held)
+	g18.free()
 
 	# ── 13b. SC-21: the same tally, split by opponent. Rebels and marauders are NOT player ids —
 	#        a revolt has no owner at all and a marauder raid arrives as owner -2 — so a split that
@@ -854,6 +906,48 @@ func _init() -> void:
 	print("[stats] RESULT %s — memory-only, unknown stays unknown, gaps kept, losses attributed%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
+
+
+## RB-21b board: one attack, `att` fighters against a 6-fighter enemy star. 9 vs 6 puts the two
+## sides close enough (the defender bonus is on) that a mutual wipe is reachable at all.
+func _pvp_board(att: int):
+	var g = MainScript.new()
+	g.server_mode = false
+	g.game_started = true
+	g.current_turn = 5
+	g.player_count = 2
+	g.current_player = 0
+	g.game_rebels_enabled = false
+	g.game_marauders_enabled = false
+	g.game_contested_enabled = false
+	g.alliances = []
+	g.stations = []
+	g.shield_lines = []
+	g.system_memory = {0: {}, 1: {}}
+
+	var s0 := StarSystem.new()
+	s0.system_id = 0
+	s0.owner_id = 0
+	s0.position = Vector2(0, 0)
+	s0.fighter_count = 30
+	s0.production_rate = 3
+	var s1 := StarSystem.new()
+	s1.system_id = 1
+	s1.owner_id = 1
+	s1.position = Vector2(100, 0)
+	s1.fighter_count = 6
+	s1.production_rate = 4
+	var sl: Array[StarSystem] = [s0, s1]
+	g.systems = sl
+
+	var pl: Array[Player] = [Player.new(0, "Attacker"), Player.new(1, "Defender")]
+	g.players = pl
+	var f := Fleet.new(0, att, 0, 1, 5, 100.0)
+	f.source_system_id = 0
+	f.target_system_id = 1
+	var fl: Array[Fleet] = [f]
+	g.fleets_in_transit = fl
+	return g
 
 
 ## RB-21 board: p0 dominant (a big fortified home star that cannot revolt) plus one SMALL star whose

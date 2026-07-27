@@ -6106,6 +6106,24 @@ func _build_shield_loss_text(report_data: Dictionary) -> String:
 
 ## #58: raid report body, split out of _show_combat_report so it can be exercised headlessly —
 ## the report is pure text assembly, but it used to sit inside a function that needs the whole HUD.
+## The outcome line of a standard battle report. Pure function, same reason as the rebellion one
+## below: this is where wording rots unnoticed.
+##
+## RB-21b: mutual annihilation reaches this line as winner id -1 with nothing left, and the generic
+## "%s wins with %s" then rendered it as "Neutral wins with -" — a victory announced for a party
+## that never fought. The star DOES fall to nobody in that case (`resolve_combat`'s draw rule, and
+## unlike the rebellion case that is deliberate), but that is a draw, not a win by Neutral. A
+## defender that survives with an empty-looking force is a different thing and keeps its own line.
+func _build_battle_outcome_text(report_data: Dictionary) -> String:
+	var left := int(report_data.get("remaining_fighters", 0)) + int(report_data.get("remaining_bombers", 0))
+	if int(report_data.get("winner_id", -2)) == -1 and left <= 0:
+		return _t("cr_battle_draw")
+	return _t("cr_wins") % [
+		report_data["winner_name"],
+		_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
+	]
+
+
 ## The outcome line of a rebellion report. Pure function over the report, so the wording is checkable
 ## headlessly — the #58 pattern (`_build_raid_report_text`): assembly that needs the whole HUD is a
 ## place where wording quietly rots.
@@ -6114,7 +6132,7 @@ func _build_shield_loss_text(report_data: Dictionary) -> String:
 ## and announce a takeover by a force that no longer exists — "the rebels take control with -".
 func _build_rebellion_outcome_text(report_data: Dictionary) -> String:
 	if report_data.get("rebellion_draw", false):
-		return _t("cr_rebels_draw")
+		return _t("cr_battle_draw")
 	if report_data["winner_name"] == "Rebels":
 		return _t("cr_rebels_seize") % _format_fb(report_data["remaining_fighters"], 0)
 	return _t("cr_holds") % [
@@ -6402,10 +6420,7 @@ func _show_combat_report() -> void:
 			report_text += _t("cr_cont_imm_f") % _imm_b + "\n\n"
 
 		report_text += _t("cr_outcome") + "\n"
-		report_text += _t("cr_wins") % [
-			report_data["winner_name"],
-			_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
-		]
+		report_text += _build_battle_outcome_text(report_data)
 
 		# FUT-38 CR-05: carrier + cargo destroyed when its escort was breached in an intercept.
 		if report_data.get("carrier_killed", false):

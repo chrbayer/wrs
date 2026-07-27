@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#71`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#72`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,21 @@
 ---
 
 # Erledigt
+
+## #71 „Neutral gewinnt mit -" im normalen Kampfbericht (RB-21b, 2026-07-27)
+
+- Nachfrage zu #70: passiert dasselbe beim Angriff auf einen echten Gegner? Am echten Kampfloop
+  nachgestellt (Seed 503, 9 gegen 6): **ja, der Stern wird neutral** — Verteidiger verliert ihn,
+  Angreifer bekommt ihn nicht. Das ist hier die *beabsichtigte* Regel und bleibt: niemand hat
+  erobert, also wird auch keine Eroberungsstrafe fällig (Produktionsrate nachweislich unverändert).
+- Falsch war nur die Berichtszeile: das generische „%s gewinnt mit %s" machte daraus
+  **„Neutral gewinnt mit -"** — ein Sieg für eine Partei, die nie gekämpft hat. Jetzt derselbe
+  Satz wie bei der Rebellion; der Textschlüssel heißt entsprechend `cr_battle_draw` statt
+  `cr_rebels_draw`, weil er für jeden Kampf gilt.
+- `_build_battle_outcome_text()` als reine Funktion herausgezogen (Muster #58). Positivkontrollen:
+  ein gewonnener Kampf nennt weiter Sieger und Überlebende, und eine **neutrale Garnison, die
+  übersteht**, ist ein Sieg und kein Unentschieden — sonst hätte die Prüfung „winner_id == -1"
+  genau den falschen Fall miterwischt.
 
 ## #70 Aufstand mit beidseitiger Auslöschung galt als Rebellensieg (RB-21, 2026-07-27)
 
