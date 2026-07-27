@@ -346,6 +346,7 @@ Bilanz (im Kapitel Wirtschaft):
 - Ein Aufstand wird zum Teil gegen die eigenen Schiffe geführt: Übergelaufene zählen als eigener Verlust — sie sind weg, ob sie später fallen oder den Stern halten. Von den gefallenen Rebellen zählt nur der Anteil als Abschuss, der vor Ort aufgestanden ist und nie dir gehörte
 - Gezählt wird nur, was in deinen eigenen Kampfberichten steht — verschenkte Schiffe sind kein Verlust, sie wurden übergeben
 - Nicht jeder Verlust hat einen Gegner: Schiffe, die an einer zerstörten Station ankommen, und ein Abfangversuch, der niemanden trifft, stehen unter „Nicht zuzuordnen"
+- Territorium: darunter stehen eroberte und verlorene Sterne, ebenso nach Gegner aufgeschlüsselt. Gezählt wird jedes Ereignis: ein Stern, den du nimmst und wieder verlierst, steht in beiden Zeilen — der Nettostand ist die Systemzahl oben im Kapitel
 
 Gegner:
 - Eine Zeile je Spieler, ausschließlich aus deiner Erinnerung
@@ -759,6 +760,7 @@ Balance (inside the Economy chapter):
 - A revolt is fought partly against your own ships: deserters count as your loss — they are gone whether they later fall or hold the star. Of the fallen rebels only the share that rose up locally, and was never yours, counts as a kill
 - Only what your own combat reports say is counted — ships given away are not a loss, they were handed over
 - Not every loss has an opponent: ships arriving at a destroyed station, and an intercept that meets nobody, are listed as "Unattributed"
+- Territory: below it, stars taken and lost, split by opponent in the same way. Every event counts: a star you take and lose again appears in both rows — the net figure is the system count at the top of the chapter
 
 Opponents:
 - One row per player, purely from memory

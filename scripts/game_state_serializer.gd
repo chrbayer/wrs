@@ -39,6 +39,7 @@ static func serialize(game: Node) -> Dictionary:
 		"stats_history": _serialize_stats_history(game._stats_history),
 		"stats_combat": _serialize_stats_combat(game._stats_combat),
 		"stats_combat_foes": _serialize_stats_foes(game._stats_combat_foes),
+		"stats_territory": _serialize_stats_territory(game._stats_territory),
 		"fleet_blip_memory": _serialize_fleet_blip_memory(game._fleet_blip_memory),
 	}
 
@@ -78,6 +79,7 @@ static func serialize_reveal_for_player(game: Node, player_id: int) -> Dictionar
 	s.erase("stats_history")
 	s.erase("stats_combat")
 	s.erase("stats_combat_foes")
+	s.erase("stats_territory")
 	return s
 
 
@@ -355,6 +357,7 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 	game._stats_history = _deserialize_stats_history(data.get("stats_history", {}))
 	game._stats_combat = _deserialize_stats_combat(data.get("stats_combat", {}))
 	game._stats_combat_foes = _deserialize_stats_foes(data.get("stats_combat_foes", {}))
+	game._stats_territory = _deserialize_stats_territory(data.get("stats_territory", {}))
 
 	# Fleet blip memory (FUT-05 Phase 2)
 	var min_turn: int = int(data["turn"]) - 1
@@ -513,6 +516,35 @@ static func _deserialize_stats_foes(d: Dictionary) -> Dictionary:
 				entry[k] = int(d[pkey][fkey][k])   # JSON floats — these are counters
 			inner[int(fkey)] = entry
 		out[int(pkey)] = inner
+	return out
+
+
+## FUT-48 SC-24: {player_id: {"taken"|"lost": {foe_id: count}}}. The middle level is already a
+## string ("taken"/"lost"); the outer and inner ones are ints and have to be cast back, or a float
+## key silently misses every lookup.
+static func _serialize_stats_territory(terr: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pid in terr:
+		var side_out: Dictionary = {}
+		for side in terr[pid]:
+			var inner: Dictionary = {}
+			for foe in terr[pid][side]:
+				inner[str(foe)] = int(terr[pid][side][foe])
+			side_out[str(side)] = inner
+		out[str(pid)] = side_out
+	return out
+
+
+static func _deserialize_stats_territory(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pkey in d:
+		var side_out: Dictionary = {"taken": {}, "lost": {}}
+		for side in d[pkey]:
+			var inner: Dictionary = {}
+			for fkey in d[pkey][side]:
+				inner[int(fkey)] = int(d[pkey][side][fkey])
+			side_out[str(side)] = inner
+		out[int(pkey)] = side_out
 	return out
 
 

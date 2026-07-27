@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#73`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#74`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,27 @@
 ---
 
 # Erledigt
+
+## #73 Territorium-Block: eroberte und verlorene Sterne (SC-24, 2026-07-27)
+
+- Gegenstück zur Schiffsbilanz, im selben Kapitel und mit denselben Gegner-Kübeln: erobert/verloren
+  je Spieler, Neutrale, Rebellen, Plünderer, plus Nettozahl. **Brutto** gezählt — ein Stern, der
+  genommen und wieder verloren wird, ist zwei Ereignisse; der Nettostand steht ohnehin oben als
+  Systemzahl.
+- Eine einzige Regel trägt alles: der Stern hat den Besitzer gewechselt, wenn `new_owner_id` vom
+  `defender_id` der Stufe abweicht. Das deckt Eroberung, Mehrstufenkampf (mehrere Angreifer in einer
+  Runde, jede Stufe mit eigenem Vorher/Nachher), Plünderer-Raid (Id -2) und Aufstand ab. Reports
+  ohne das Feld — Stationskampf, Schildüberquerung, Meldungen — betreffen keinen Stern und fallen
+  per Konstruktion heraus, nicht über eine Ausnahmeliste, die gepflegt werden müsste.
+- Warum ein **eigenes Feld** und nicht `winner_id`: beim kombinierten Angriff (AL-57) geht der Stern
+  an den größten Beiträger, nicht an den Gruppenvertreter — und nur die letzte Stufe endet beim
+  echten Besitzer. Geprüft, dass `system.owner_id` beim Reportbau bereits final ist (Zeile 7568/7580
+  vor 7654). `PROTOCOL_VERSION` 4→5.
+- Ein an Rebellen verlorener Stern wird gegen die **Rebellen** gebucht, nicht gegen „Neutral" — sie
+  halten ihn, er ist nicht besitzlos.
+- Tests über den echten `_process_turn_end()`: Neutralen-Eroberung, Spiegelbild beim Verteidiger,
+  abgewehrter Angriff bewegt nichts (mit Positivkontrolle, dass der Kampf stattfand),
+  Rebellenverlust, DE+EN-Rendering, Schweigen des Blocks ohne Ereignis, JSON-Round-Trip.
 
 ## #72 Gegenseitige Auslöschung: Verteidiger behält den Stern (RB-22, 2026-07-27)
 

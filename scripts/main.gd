@@ -256,6 +256,10 @@ var _stats_combat: Dictionary = {}
 ## SC-21: the same tally split by opponent — {player_id: {foe_id: {losses_f, ...}}}. Foe ids are
 ## owner ids where one exists (players, -1 neutral, -2 marauders) plus STATS_FOE_REBELS/_UNKNOWN.
 var _stats_combat_foes: Dictionary = {}
+## SC-24: the TERRITORIAL counterpart — {player_id: {"taken": {foe_id: n}, "lost": {foe_id: n}}},
+## counting stars, not ships, in the same buckets. Gross, not net: a star taken and lost again shows
+## in both rows, which is the point — the net figure is the system count in the economy chapter.
+var _stats_territory: Dictionary = {}
 var _stats_combat_done: Dictionary = {}   # player_id -> last turn already counted
 var _stats_button: Button = null
 var _stats_screen: Panel = null
@@ -1424,6 +1428,7 @@ func _start_game(player_configs: Array = []) -> void:
 	_stats_history.clear()  # FUT-48
 	_stats_combat.clear()
 	_stats_combat_foes.clear()
+	_stats_territory.clear()
 	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
@@ -7675,6 +7680,12 @@ func _process_turn_end() -> void:
 				"attacker_id": stage["attacker_id"],
 				"defender_id": stage["defender_id"],
 				"winner_id": stage["stage_winner"],
+				# SC-24: who holds the star AFTER this stage. Not the same as `winner_id` in two cases,
+				# which is exactly why the territorial tally needs its own field: with a combined attack
+				# (AL-57) the star goes to the top CONTRIBUTOR rather than to the group's representative,
+				# and only the last stage ends at the star's real owner. Read here because ownership —
+				# including that reassignment — is already final by this point.
+				"new_owner_id": system.owner_id if is_last_stage else stage["stage_winner"],
 				"defender_name": _get_owner_name(stage["defender_id"], was_rebel),
 				# SC-21: a rebel garrison is neutral by owner id — the flag is what lets the balance
 				# tell a put-down revolt from the conquest of an unowned star.
@@ -8477,7 +8488,8 @@ func _process_rebellions() -> void:
 					"battery_fighter_kills": 0,
 					"battery_bomber_kills": 0,
 					"winner_name": "Rebels" if combat_result.winner_id != player_id else players[player_id].player_name,
-					"rebellion_draw": rebellion_draw,   # RB-21: nobody survived — the star falls to no one
+					"rebellion_draw": rebellion_draw,   # RB-22: nobody survived — the owner keeps it
+					"new_owner_id": system.owner_id,     # SC-24: -1 once the rebels hold the star
 					"remaining_fighters": combat_result.remaining_fighters,
 					"remaining_bombers": combat_result.remaining_bombers,
 					"carriers_lost": reb_carriers_lost,
@@ -8876,6 +8888,7 @@ func _build_stats_snapshot(player_id: int, full_reveal: bool = false) -> Diction
 			{"losses_f": 0, "losses_b": 0, "losses_c": 0,
 			"kills_f": 0, "kills_b": 0, "kills_c": 0}).duplicate(),
 		"combat_foes": _stats_combat_foes.get(player_id, {}).duplicate(true),  # SC-21
+		"territory": _stats_territory.get(player_id, {}).duplicate(true),      # SC-24
 	}
 
 
@@ -9017,6 +9030,7 @@ func _restore_stats_from_state(state: Dictionary) -> void:
 	_stats_history = GameStateSerializer._deserialize_stats_history(state.get("stats_history", {}))
 	_stats_combat = GameStateSerializer._deserialize_stats_combat(state.get("stats_combat", {}))
 	_stats_combat_foes = GameStateSerializer._deserialize_stats_foes(state.get("stats_combat_foes", {}))
+	_stats_territory = GameStateSerializer._deserialize_stats_territory(state.get("stats_territory", {}))
 	_fill_history_counters()
 	# _stats_combat_done stays empty on purpose: a save is written either mid-round (this round's
 	# battles have not been tallied yet) or after the round wrap with `turn` already advanced, so
@@ -9079,10 +9093,13 @@ func _accumulate_combat_stats(player_id: int, reports: Array, turn: int) -> void
 			"kills_f": 0, "kills_b": 0, "kills_c": 0}
 	if not _stats_combat_foes.has(player_id):
 		_stats_combat_foes[player_id] = {}
+	if not _stats_territory.has(player_id):
+		_stats_territory[player_id] = {"taken": {}, "lost": {}}
 	var tot: Dictionary = _stats_combat[player_id]
 	var per_foe: Dictionary = _stats_combat_foes[player_id]
 	for r in reports:
 		var rep: Dictionary = r
+		_accumulate_territory(rep, player_id)
 		var d := _combat_stats_from_report(rep, player_id)
 		var foe: int = int(d.get("foe", ShipTypes.STATS_FOE_UNKNOWN))
 		d.erase("foe")   # SC-21: a bucket id, not a counter — never sum it
@@ -9107,6 +9124,42 @@ func _accumulate_combat_stats(player_id: int, reports: Array, turn: int) -> void
 		var e: Dictionary = series[-1]
 		for k in tot:
 			e[k] = tot[k]
+
+
+## SC-24: the territorial side of one report — stars taken and stars lost, in the SC-21 buckets.
+##
+## One uniform rule: a star changed hands when `new_owner_id` differs from `defender_id`, the owner
+## it had going into this stage. That single comparison covers every shape the reports come in — a
+## conquest, a multi-stage battle where several attackers arrive in the same turn (each stage carries
+## its own before/after), a marauder raid (owner id -2), and a revolt (owner -1 once the rebels hold
+## it). Reports without the field — station fights, shield crossings, notices — are not about a star
+## and are skipped by construction rather than by a list of exceptions that would need maintaining.
+##
+## Fog-honest for the same reason as the ship balance: you were in every battle you are counting.
+func _accumulate_territory(rep: Dictionary, player_id: int) -> void:
+	if not rep.has("new_owner_id"):
+		return
+	var before := int(rep.get("defender_id", -99))
+	var after := int(rep["new_owner_id"])
+	if before == after:
+		return
+	var terr: Dictionary = _stats_territory[player_id]
+	if after == player_id:
+		# Taken FROM whoever held it. A rebel garrison is neutral by owner id, so the star's own flag
+		# decides whether this was a reconquest or the taking of an unowned star (SC-21's split).
+		var from_bucket := ShipTypes.STATS_FOE_REBELS if rep.get("defender_is_rebel", false) \
+			else before
+		_bump(terr["taken"], from_bucket)
+	elif before == player_id:
+		# Lost TO whoever holds it now. A revolt hands the star to no owner id at all, so name the
+		# rebels rather than "Neutral" — the star is in their hands, not simply unowned.
+		var to_bucket := ShipTypes.STATS_FOE_REBELS if rep.get("is_rebellion", false) else after
+		_bump(terr["lost"], to_bucket)
+
+
+## +1 in a bucket, creating it on first use.
+func _bump(counter: Dictionary, key: int) -> void:
+	counter[key] = int(counter.get(key, 0)) + 1
 
 
 ## One report's contribution for `player_id`. Every number is cast through int(): reports travel as
@@ -9508,6 +9561,40 @@ func _stats_text_economy(s: Dictionary) -> String:
 		elif killed > 0:
 			out += _t("stats_combat_ratio_perfect") + "\n"
 		out += _stats_text_foes(s)
+	out += _stats_text_territory(s)
+	return out
+
+
+## SC-24: stars taken and lost, in the same buckets as the ship balance above. Printed only once
+## something has actually changed hands — an empty block would state a war record that does not
+## exist yet. Gross counts on purpose: the NET figure is the system count at the top of this chapter,
+## and a star taken and lost again is two events, not zero.
+func _stats_text_territory(s: Dictionary) -> String:
+	var terr: Dictionary = s.get("territory", {})
+	var taken: Dictionary = terr.get("taken", {})
+	var lost: Dictionary = terr.get("lost", {})
+	var n_taken := 0
+	var n_lost := 0
+	for k in taken:
+		n_taken += int(taken[k])
+	for k in lost:
+		n_lost += int(lost[k])
+	if n_taken == 0 and n_lost == 0:
+		return ""
+	var net := n_taken - n_lost
+	var out := "\n" + _t("stats_territory_head") + "\n"
+	out += _t("stats_territory_summary") % [n_taken, n_lost,
+		("+%d" % net) if net > 0 else str(net)] + "\n"
+	for row in [{"d": taken, "key": "stats_territory_from"}, {"d": lost, "key": "stats_territory_to"}]:
+		var d: Dictionary = row["d"]
+		var keys: Array = d.keys()
+		# Biggest first, players (>= 0) ahead of the factions on a tie — same order as the balance.
+		keys.sort_custom(func(a, b):
+			if int(d[a]) == int(d[b]):
+				return int(a) > int(b)
+			return int(d[a]) > int(d[b]))
+		for k in keys:
+			out += _t(row["key"]) % [_stats_foe_name(int(k)), int(d[k])] + "\n"
 	return out
 
 
@@ -11171,6 +11258,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	_stats_history.clear()  # FUT-48: a new game must not inherit the old curve
 	_stats_combat.clear()
 	_stats_combat_foes.clear()
+	_stats_territory.clear()
 	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
@@ -12878,6 +12966,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	_stats_history.clear()  # FUT-48: a new game must not inherit the old curve
 	_stats_combat.clear()
 	_stats_combat_foes.clear()
+	_stats_territory.clear()
 	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()

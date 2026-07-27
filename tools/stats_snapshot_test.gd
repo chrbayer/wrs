@@ -725,6 +725,69 @@ func _init() -> void:
 		_fail("an attacker wiped over an empty star was reported as a mutual annihilation: %s" % batwipe)
 	g18.free()
 
+	# ── 12f. SC-24: the TERRITORIAL tally. Driven through the real turn resolution, because the
+	#        field it rests on (`new_owner_id`) is only correct where ownership is already final —
+	#        including the AL-57 reassignment to the top contributor, which `winner_id` does not see.
+	var g19 = _pvp_board(40)                    # overwhelming: the attack goes through
+	g19.systems[1].owner_id = -1                # ... against a NEUTRAL star
+	g19._process_turn_end()
+	var t19: Dictionary = g19._stats_territory.get(0, {})
+	if int((t19.get("taken", {}) as Dictionary).get(-1, 0)) != 1:
+		_fail("taking a neutral star was not counted as territory: %s" % t19)
+	if not (t19.get("lost", {}) as Dictionary).is_empty():
+		_fail("the attacker was charged with a loss: %s" % t19)
+	# The DEFENDER's own books must show the mirror image — and nothing else.
+	var g20 = _pvp_board(40)
+	g20._process_turn_end()                     # star 1 belongs to p1 here
+	var t20: Dictionary = g20._stats_territory.get(1, {})
+	if int((t20.get("lost", {}) as Dictionary).get(0, 0)) != 1:
+		_fail("the defender did not book the lost star against the attacker: %s" % t20)
+	if not (t20.get("taken", {}) as Dictionary).is_empty():
+		_fail("the defender was credited with taking something: %s" % t20)
+	var t20a: Dictionary = g20._stats_territory.get(0, {})
+	if int((t20a.get("taken", {}) as Dictionary).get(1, 0)) != 1:
+		_fail("the attacker did not book the conquered star against its owner: %s" % t20a)
+	# A battle that does NOT change hands must count nothing at all (positive control: it happened).
+	var g21 = _pvp_board(2)                     # far too weak, the garrison holds
+	g21._process_turn_end()
+	if g21.pending_combat_reports.get(0, []).is_empty():
+		_fail("the control attack produced no report — it never happened")
+	var t21: Dictionary = g21._stats_territory.get(0, {"taken": {}, "lost": {}})
+	if not ((t21.get("taken", {}) as Dictionary).is_empty() and (t21.get("lost", {}) as Dictionary).is_empty()):
+		_fail("a repelled attack moved the territory tally: %s" % t21)
+	# A revolt the rebels win is a star lost to REBELS, not to "Neutral" — they hold it.
+	var g22 = _draw_board()
+	seed(60)                                    # verified: the rebels win with survivors
+	g22._process_rebellions()
+	g22._accumulate_combat_stats(0, g22.pending_combat_reports.get(0, []), g22.current_turn)
+	var t22: Dictionary = g22._stats_territory.get(0, {})
+	if int((t22.get("lost", {}) as Dictionary).get(ShipTypes.STATS_FOE_REBELS, 0)) != 1:
+		_fail("a star lost to a revolt is not booked against the rebels: %s" % t22)
+	if (t22.get("lost", {}) as Dictionary).has(-1):
+		_fail("the star lost to rebels was booked as lost to 'Neutral': %s" % t22)
+	# Rendering, both languages, and the block must stay silent when nothing changed hands.
+	for lang in ["de", "en"]:
+		UiStrings.lang = lang
+		g20.ui_language = lang
+		var ttxt: String = g20._build_stats_text(g20._build_stats_snapshot(0), "economy")
+		if UiStrings.t("stats_territory_head") not in ttxt:
+			_fail("%s: the territory block is missing although a star was taken: %s"
+				% [lang, ttxt.replace("\n", " | ")])
+		g21.ui_language = lang
+		var qtxt: String = g21._build_stats_text(g21._build_stats_snapshot(0), "economy")
+		if UiStrings.t("stats_territory_head") in qtxt:
+			_fail("%s: the territory block appears although nothing changed hands" % lang)
+	# Save round-trip, int keys on the outer and inner level (the middle one is "taken"/"lost").
+	var t_wire = JSON.parse_string(JSON.stringify(
+		GameStateSerializer._serialize_stats_territory(g20._stats_territory)))
+	var t_back: Dictionary = GameStateSerializer._deserialize_stats_territory(t_wire)
+	if not t_back.has(0) or int(((t_back[0] as Dictionary)["taken"] as Dictionary).get(1, 0)) != 1:
+		_fail("the territory tally did not survive the save round-trip: %s" % t_back)
+	g19.free()
+	g20.free()
+	g21.free()
+	g22.free()
+
 	# ── 13b. SC-21: the same tally, split by opponent. Rebels and marauders are NOT player ids —
 	#        a revolt has no owner at all and a marauder raid arrives as owner -2 — so a split that
 	#        only knows player ids would silently drop exactly the fights the totals do count.
