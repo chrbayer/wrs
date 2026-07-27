@@ -587,6 +587,74 @@ func _init() -> void:
 			% g23._stats_series_title([{"turn": 1, "share": 0.42}], "share", Callable(), "Share", true))
 	g23.free()
 
+	# ── 12b3. SC-25: picking a round in the chart. The hit test and the draw pass must agree on the
+	#         geometry, and a pick must land on a RECORDED round — the series has gaps by design
+	#         (SC-11), and reading out a round the player never saw would be an invention.
+	var g24 = _board()
+	g24.server_mode = false
+	g24.game_started = true
+	g24.current_player = 0
+	g24._stats_history.clear()
+	g24._stats_combat.clear()
+	g24._stats_combat_done.clear()
+	for t in [1, 2, 3, 8, 9]:                   # rounds 4-7 missed: a real gap
+		g24.current_turn = t
+		g24._record_stats_history()
+	var ser24: Array = g24._stats_history[0]
+	var chart := Control.new()
+	chart.size = Vector2(700, 386)
+	var lay24: Dictionary = g24._stats_chart_layout(chart, ser24)
+	if int(lay24["t_first"]) != 1 or int(lay24["t_last"]) != 9:
+		_fail("chart axis wrong: %s..%s" % [lay24["t_first"], lay24["t_last"]])
+	var left: int = g24._stats_turn_at_x(ser24, float(lay24["pad_l"]), lay24)
+	var right: int = g24._stats_turn_at_x(ser24, float(lay24["pad_l"]) + float(lay24["plot_w"]), lay24)
+	if left != 1 or right != 9:
+		_fail("the edges do not pick the first/last round: %d / %d" % [left, right])
+	# Far outside the plot must clamp, not extrapolate into rounds that do not exist.
+	if g24._stats_turn_at_x(ser24, -500.0, lay24) != 1 \
+			or g24._stats_turn_at_x(ser24, 5000.0, lay24) != 9:
+		_fail("a click outside the plot was not clamped to the recorded range")
+	# A click inside the GAP snaps to a recorded round (3 or 8), never to 5, 6 or 7.
+	var mid_x: float = float(lay24["pad_l"]) + float(lay24["plot_w"]) * (5.5 - 1.0) / 8.0
+	var picked_gap: int = g24._stats_turn_at_x(ser24, mid_x, lay24)
+	if picked_gap not in [3, 8]:
+		_fail("a click inside a gap picked round %d, which was never recorded" % picked_gap)
+	# The handler toggles: same round again clears the selection.
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = Vector2(float(lay24["pad_l"]), 40.0)
+	g24._on_stats_chart_input(ev, chart)
+	if g24._stats_selected_turn != 1:
+		_fail("a click did not select the first round: %d" % g24._stats_selected_turn)
+	g24._on_stats_chart_input(ev, chart)
+	if g24._stats_selected_turn != -1:
+		_fail("clicking the same round again did not clear the selection: %d" % g24._stats_selected_turn)
+	# A release event must not select anything (or every click would fire twice).
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = ev.position
+	g24._on_stats_chart_input(ev, chart)
+	g24._on_stats_chart_input(up, chart)
+	if g24._stats_selected_turn != 1:
+		_fail("the button RELEASE toggled the selection off again: %d" % g24._stats_selected_turn)
+	# With a round picked, the heading reports THAT round and says which.
+	UiStrings.lang = "en"
+	g24.ui_language = "en"
+	g24._stats_selected_turn = 2
+	var head24: String = g24._stats_series_title(ser24, "production", Callable(), "Prod", false)
+	if UiStrings.t("stats_chart_turn_tag") % 2 not in head24:
+		_fail("the heading does not name the picked round: %s" % head24)
+	var picked_txt: String = g24._stats_text_history()
+	if ("%d" % 2) not in picked_txt or UiStrings.t("stats_history_pick_hint") in picked_txt:
+		_fail("the chapter text does not spell out the picked round: %s" % picked_txt.replace("\n", " | "))
+	g24._stats_selected_turn = -1
+	if UiStrings.t("stats_history_pick_hint") not in g24._stats_text_history():
+		_fail("without a selection the chapter does not mention that picking is possible")
+	chart.free()
+	g24.free()
+
 	# ── 12c. SC-23: a revolt is fought partly against one's OWN ships. Driven through the real
 	#        _process_rebellions(), because the two numbers the split needs (deserters, rebel
 	#        strength) are computed there and only there — a hand-written report would prove that the

@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#76`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#77`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,25 @@
 ---
 
 # Erledigt
+
+## #76 Verlaufskurven anklickbar: Werte einer Runde ablesen (SC-25, 2026-07-27)
+
+- Tipp/Klick auf die Kurven wählt eine Runde: senkrechte Linie durch **alle vier** Diagramme (sie
+  teilen sich die Rundenachse — eine Geste statt vier Tooltips), Rundennummer an der Linie, jede
+  Überschrift zeigt den Wert *dieser* Runde samt Rundenangabe, und der Kapiteltext schreibt ihn aus.
+  Nochmal dieselbe Runde antippen hebt die Auswahl auf — es gibt also immer einen Weg zurück zu
+  „jetzt", ohne leere Fläche suchen zu müssen.
+- Die Auswahl **rastet auf einen erfassten Eintrag** ein, nie auf die rohe Runde unter dem Finger:
+  die Reihe hat konstruktionsbedingt Lücken (SC-11), und eine Runde auszulesen, die der Spieler nie
+  gesehen hat, wäre erfunden. Klicks außerhalb klemmen auf den erfassten Bereich.
+- Geometrie liegt jetzt in **einer** Funktion (`_stats_chart_layout`), die Zeichnen und Trefferprüfung
+  gemeinsam nutzen — dieselben Zahlen zweimal herzuleiten ist der Weg, auf dem ein Ablesewert um eine
+  Runde danebenliegt.
+- Maus **und** Touch werden behandelt; auf Android ist die Mausemulation nicht garantiert, und der
+  Screen ist dort erreichbar. Die Auswahl ist rein clientseitig und wird nicht gespeichert.
+- Tests über die reinen Teile plus den echten Eingabe-Handler mit synthetischem Event: Ränder,
+  Klemmen, Lückenfall (darf nie 5/6/7 liefern, wenn nur 1-3 und 8-9 erfasst sind), Toggle, und dass
+  das Loslassen des Knopfes die Auswahl **nicht** wieder umschaltet.
 
 ## #75 Verlaufskurve schien der Wirtschaftsbilanz zu widersprechen (SC-22a, 2026-07-27)
 

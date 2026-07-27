@@ -260,6 +260,9 @@ var _stats_combat_foes: Dictionary = {}
 ## counting stars, not ships, in the same buckets. Gross, not net: a star taken and lost again shows
 ## in both rows, which is the point — the net figure is the system count in the economy chapter.
 var _stats_territory: Dictionary = {}
+## SC-25: the round picked in the history chart, as a TURN number (-1 = none). Client-local and not
+## saved: it is a reading aid for the open screen, not game state.
+var _stats_selected_turn: int = -1
 var _stats_combat_done: Dictionary = {}   # player_id -> last turn already counted
 var _stats_button: Button = null
 var _stats_screen: Panel = null
@@ -6738,6 +6741,7 @@ func _ensure_stats_screen() -> void:
 	_stats_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats_chart.visible = false
 	_stats_chart.draw.connect(_draw_stats_history.bind(_stats_chart))
+	_stats_chart.gui_input.connect(_on_stats_chart_input.bind(_stats_chart))  # SC-25
 	right_box.add_child(_stats_chart)
 	_stats_text_label = Label.new()
 	_stats_text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -6759,6 +6763,7 @@ func _ensure_stats_screen() -> void:
 func _on_stats_pressed() -> void:
 	if not game_started:
 		return
+	_stats_selected_turn = -1   # SC-25: a fresh look starts at "now", not at last session's pick
 	_ensure_stats_screen()
 	_stats_title_label.text = _t("stats_title")
 	_stats_close_btn.text = _t("close")
@@ -9339,17 +9344,15 @@ func _draw_stats_history(c: Control) -> void:
 		c.draw_string(font, Vector2(4, 20), _t("stats_history_empty"),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.7, 0.7, 0.7))
 		return
-	var w := c.size.x
-	var h := c.size.y
-	var pad_l := 4.0
-	var pad_r := 44.0          # room for the right-hand max label
-	var pad_t := 14.0          # the first chart's title sits ABOVE its frame and would be clipped
-	var gap := 20.0            # vertical room for the next chart's title
-	var plot_w := maxf(10.0, w - pad_l - pad_r)
-	var plot_h := maxf(10.0, (h - pad_t - 14.0 - 3.0 * gap) / 4.0)
-	var t_first := int(series[0]["turn"])
-	var t_last := int(series[-1]["turn"])
-	var span := maxi(1, t_last - t_first)
+	var lay := _stats_chart_layout(c, series)
+	var plot_w: float = lay["plot_w"]
+	var plot_h: float = lay["plot_h"]
+	var pad_l: float = lay["pad_l"]
+	var pad_t: float = lay["pad_t"]
+	var gap: float = lay["gap"]
+	var t_first: int = lay["t_first"]
+	var t_last: int = lay["t_last"]
+	var span: int = lay["span"]
 
 	var col := players[current_player].color if current_player < players.size() else Color(0.6, 0.8, 1.0)
 	_draw_stats_series(c, series, "share", Rect2(pad_l, pad_t, plot_w, plot_h),
@@ -9362,7 +9365,7 @@ func _draw_stats_history(c: Control) -> void:
 	# SC-22: the exchange rate is DERIVED from the two cumulative counters, not stored — one number
 	# that would have to be kept in step with them everywhere they are patched. The 1.0 marker is the
 	# whole point of the chart: above it the fighting is paying for itself, below it it is not.
-	var last_top := pad_t + 3.0 * (plot_h + gap)
+	var last_top: float = pad_t + 3.0 * (plot_h + gap)
 	_draw_stats_series(c, series, "", Rect2(pad_l, last_top, plot_w, plot_h),
 		t_first, span, col, _t("stats_chart_ratio"), false, 1.0, font,
 		func(e: Dictionary) -> float: return _stats_entry_ratio(e))
@@ -9373,6 +9376,95 @@ func _draw_stats_history(c: Control) -> void:
 	var last_txt := _t("stats_turn") % t_last
 	c.draw_string(font, Vector2(pad_l + plot_w - font.get_string_size(last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x,
 		last_top + plot_h + 12.0), last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, axis_col)
+
+	# SC-25: the read-out crosshair. Drawn LAST so it sits above the curves, and once for all four
+	# charts because they share the turn axis — picking a round is one gesture, not four.
+	var sel := _stats_chart_selection_index(series)
+	if sel >= 0:
+		var sx: float = pad_l + plot_w * (float(int(series[sel]["turn"]) - t_first) / float(span))
+		c.draw_line(Vector2(sx, pad_t), Vector2(sx, last_top + plot_h),
+			Color(1.0, 1.0, 1.0, 0.35), 1.0)
+		var tag := _t("stats_turn") % int(series[sel]["turn"])
+		var tag_w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		# Keep the label inside the plot when the pick sits at the right edge.
+		var tx := minf(sx + 3.0, pad_l + plot_w - tag_w)
+		c.draw_string(font, Vector2(tx, pad_t - 2.0), tag,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 1.0, 1.0, 0.75))
+
+
+## SC-25: chart geometry, computed in ONE place. The draw pass and the hit test have to agree on it
+## down to the pixel — deriving the same numbers twice is how a read-out ends up one round off.
+func _stats_chart_layout(c: Control, series: Array) -> Dictionary:
+	var pad_l := 4.0
+	var pad_r := 44.0          # room for the right-hand max label
+	var pad_t := 14.0          # the first chart's title sits ABOVE its frame and would be clipped
+	var gap := 20.0            # vertical room for the next chart's title
+	var t_first := int(series[0]["turn"]) if not series.is_empty() else 0
+	var t_last := int(series[-1]["turn"]) if not series.is_empty() else 0
+	return {
+		"pad_l": pad_l, "pad_r": pad_r, "pad_t": pad_t, "gap": gap,
+		"plot_w": maxf(10.0, c.size.x - pad_l - pad_r),
+		"plot_h": maxf(10.0, (c.size.y - pad_t - 14.0 - 3.0 * gap) / 4.0),
+		"t_first": t_first, "t_last": t_last, "span": maxi(1, t_last - t_first),
+	}
+
+
+## SC-25: index of the selected entry, or -1. Kept as a TURN rather than an index so it survives the
+## series growing by a round while the screen is open, and so it means the same thing after a load.
+func _stats_chart_selection_index(series: Array) -> int:
+	if _stats_selected_turn < 0:
+		return -1
+	for i in range(series.size()):
+		if int(series[i]["turn"]) == _stats_selected_turn:
+			return i
+	return -1
+
+
+## SC-25: the recorded entry nearest to a click at `x`, as a turn number, or -1 when the chart holds
+## nothing to pick. Snaps to an ENTRY, never to the raw turn under the cursor: rounds the player did
+## not see leave gaps (SC-11), and a read-out for a round with no data would be an invention.
+func _stats_turn_at_x(series: Array, x: float, lay: Dictionary) -> int:
+	if series.is_empty():
+		return -1
+	var span: int = int(lay["span"])
+	var rel: float = (x - float(lay["pad_l"])) / float(lay["plot_w"])
+	var want := float(lay["t_first"]) + clampf(rel, 0.0, 1.0) * float(span)
+	var best := -1
+	var best_d := INF
+	for e in series:
+		var d: float = absf(float(int(e["turn"])) - want)
+		if d < best_d:
+			best_d = d
+			best = int(e["turn"])
+	return best
+
+
+## SC-25: tap/click on the chart picks a round; tapping the same round again clears it. Handles the
+## touch event as well as the mouse one — on Android the mouse emulation is not guaranteed, and this
+## screen is reachable there.
+func _on_stats_chart_input(event: InputEvent, c: Control) -> void:
+	var pos: Vector2
+	if event is InputEventMouseButton and event.pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		pos = (event as InputEventMouseButton).position
+	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		pos = (event as InputEventScreenTouch).position
+	else:
+		return
+	var series: Array = _stats_history.get(current_player, [])
+	if series.size() < 2:
+		return
+	var picked := _stats_turn_at_x(series, pos.x, _stats_chart_layout(c, series))
+	# Same round again = clear it: the pick is a toggle, so there is always a way back to "now"
+	# without hunting for empty space.
+	_stats_selected_turn = -1 if picked == _stats_selected_turn else picked
+	if _stats_text_label == null:
+		c.queue_redraw()
+		return
+	_stats_text_label.text = _build_stats_text(
+		_build_stats_snapshot(current_player, game_ended or _is_player_eliminated(current_player)),
+		"history")
+	c.queue_redraw()
 
 
 ## One mini-chart. `marker` >= 0 draws a horizontal reference line (victory / rebellion threshold,
@@ -9456,7 +9548,14 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 ## trailing round with no rate must not blank the heading.
 func _stats_series_title(series: Array, key: String, value_fn: Callable, title: String,
 		as_percent: bool) -> String:
-	for i in range(series.size() - 1, -1, -1):
+	# SC-25: with a round picked, the heading reports THAT round — and says which, so the number can
+	# never be mistaken for the current one.
+	var sel := _stats_chart_selection_index(series)
+	var head := title if sel < 0 else "%s %s" % [title, _t("stats_chart_turn_tag") % _stats_selected_turn]
+	var start := series.size() - 1 if sel < 0 else sel
+	for i in range(start, -1, -1):
+		if sel >= 0 and i < sel:
+			return head          # the picked round has no value here — say nothing rather than drift
 		var v := _stats_series_value(series[i], key, value_fn)
 		if v < 0.0:
 			continue
@@ -9469,8 +9568,8 @@ func _stats_series_title(series: Array, key: String, value_fn: Callable, title: 
 			txt = "%.2f" % v          # same two decimals as the economy chapter's exchange rate
 		else:
 			txt = "%d" % int(v)
-		return "%s: %s" % [title, txt]
-	return title
+		return "%s: %s" % [head, txt]
+	return head
 
 
 ## One entry's plotted value: the derived one when a `value_fn` was supplied, otherwise the stored
@@ -9545,6 +9644,17 @@ func _stats_text_history() -> String:
 	# SC-22: the rate chart carries a second kind of break — rounds before the first battle have no
 	# rate at all. Saying so here is what keeps the SC-11 gap wording honest for the other charts.
 	out += "\n" + _t("stats_history_ratio_note") + "\n"
+	# SC-25: the pick is invisible until you try it, so the chapter says it is there — and, once a
+	# round IS picked, spells that round out in words rather than leaving it to four headings.
+	var sel := _stats_chart_selection_index(series)
+	if sel < 0:
+		out += "\n" + _t("stats_history_pick_hint") + "\n"
+	else:
+		var e: Dictionary = series[sel]
+		var r := _stats_entry_ratio(e)
+		var r_txt := "—" if r < 0.0 else ("∞" if is_inf(r) else "%.2f" % r)
+		out += "\n" + _t("stats_history_picked") % [int(e["turn"]),
+			float(e["share"]) * 100.0, int(e["production"]), int(e["garrison_f"]), r_txt] + "\n"
 	return out
 
 
