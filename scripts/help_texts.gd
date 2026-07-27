@@ -331,6 +331,13 @@ Wirtschaft:
 - Systeme, Produktion, Stationen, Batterien, Schildlinien
 - Streitkräfte getrennt nach Garnison und unterwegs — so siehst du, wie viel gerade gebunden ist und nicht verteidigen kann
 
+Bilanz (im Kapitel Wirtschaft):
+- Eigene und gegnerische Verluste, aufsummiert über das ganze Spiel, dazu die Austauschrate — sie sagt, ob sich dein Angreifen rechnet
+- Darunter dieselbe Bilanz nach Gegner aufgeteilt, die größte Auseinandersetzung zuerst: je Spieler, dazu Rebellen, Plünderer und Neutrale
+- Rebellionen zählen mit: die Niederschlagung eines Aufstands (und die Rückeroberung eines abgefallenen Sterns) steht unter „Rebellen", nicht unter „Neutral"
+- Gezählt wird nur, was in deinen eigenen Kampfberichten steht — verschenkte Schiffe sind kein Verlust, sie wurden übergeben
+- Nicht jeder Verlust hat einen Gegner: Schiffe, die an einer zerstörten Station ankommen, und ein Abfangversuch, der niemanden trifft, stehen unter „Nicht zuzuordnen"
+
 Gegner:
 - Eine Zeile je Spieler, ausschließlich aus deiner Erinnerung
 - „Nichts bekannt" heißt wirklich nichts bekannt — nicht „hat nichts"
@@ -727,6 +734,13 @@ Standing:
 Economy:
 - Systems, production, stations, batteries, shield lines
 - Forces split into garrison and in transit, so you can see how much is currently tied up and cannot defend
+
+Balance (inside the Economy chapter):
+- Your losses and the enemy's, accumulated over the whole game, plus the exchange rate — it tells you whether your attacking is paying for itself
+- Below it the same balance split by opponent, the biggest fight first: one row per player, plus rebels, marauders and neutrals
+- Rebellions count: putting down a revolt (and retaking a star that defected) is booked under "Rebels", not under "Neutral"
+- Only what your own combat reports say is counted — ships given away are not a loss, they were handed over
+- Not every loss has an opponent: ships arriving at a destroyed station, and an intercept that meets nobody, are listed as "Unattributed"
 
 Opponents:
 - One row per player, purely from memory

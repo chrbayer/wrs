@@ -38,6 +38,7 @@ static func serialize(game: Node) -> Dictionary:
 		# none and starts its curve from the load point, so no SAVE_VERSION bump is needed.
 		"stats_history": _serialize_stats_history(game._stats_history),
 		"stats_combat": _serialize_stats_combat(game._stats_combat),
+		"stats_combat_foes": _serialize_stats_foes(game._stats_combat_foes),
 		"fleet_blip_memory": _serialize_fleet_blip_memory(game._fleet_blip_memory),
 	}
 
@@ -76,6 +77,7 @@ static func serialize_reveal_for_player(game: Node, player_id: int) -> Dictionar
 	s["system_memory"] = memory_out
 	s.erase("stats_history")
 	s.erase("stats_combat")
+	s.erase("stats_combat_foes")
 	return s
 
 
@@ -352,6 +354,7 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 	game.system_memory = _deserialize_system_memory(data["system_memory"])
 	game._stats_history = _deserialize_stats_history(data.get("stats_history", {}))
 	game._stats_combat = _deserialize_stats_combat(data.get("stats_combat", {}))
+	game._stats_combat_foes = _deserialize_stats_foes(data.get("stats_combat_foes", {}))
 
 	# Fleet blip memory (FUT-05 Phase 2)
 	var min_turn: int = int(data["turn"]) - 1
@@ -484,6 +487,32 @@ static func _deserialize_stats_combat(d: Dictionary) -> Dictionary:
 		for k in d[pkey]:
 			entry[k] = int(d[pkey][k])   # JSON floats — these are counters
 		out[int(pkey)] = entry
+	return out
+
+
+## FUT-48 SC-21: {player_id: {foe_id: {counters}}}. TWO levels of int keys, both stringified for
+## JSON — and both cast back, because a float key does not match an int lookup even when `==` says
+## the numbers are equal (the hazard that already bit the alliance restore).
+static func _serialize_stats_foes(foes: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pid in foes:
+		var inner: Dictionary = {}
+		for foe in foes[pid]:
+			inner[str(foe)] = (foes[pid][foe] as Dictionary).duplicate()
+		out[str(pid)] = inner
+	return out
+
+
+static func _deserialize_stats_foes(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pkey in d:
+		var inner: Dictionary = {}
+		for fkey in d[pkey]:
+			var entry: Dictionary = {}
+			for k in d[pkey][fkey]:
+				entry[k] = int(d[pkey][fkey][k])   # JSON floats — these are counters
+			inner[int(fkey)] = entry
+		out[int(pkey)] = inner
 	return out
 
 

@@ -87,6 +87,12 @@ const CARRIER_CAPACITY: int = 30         # Cargo (bombers + carried fighters) li
 
 # Marauder faction (FUT-34)
 const MARAUDER_OWNER_ID: int = -2              # Distinguishes marauders from neutral (-1)
+
+# FUT-48 SC-21: bucket ids for the per-opponent balance. Player ids (>= 0), NEUTRAL (-1) and
+# MARAUDER_OWNER_ID (-2) are real owner ids and are reused as-is; these two are not owners and
+# therefore need ids of their own, chosen to continue the same negative sequence.
+const STATS_FOE_REBELS: int = -3               # Rebels have no owner id — a rebel star is neutral
+const STATS_FOE_UNKNOWN: int = -4              # No opponent identifiable (destroyed station, no-contact)
 const MARAUDER_FIRST_ATTACK_TURN: int = 50     # Earliest possible raid
 const MARAUDER_INTERVAL_BASE: int = 20         # Turns between raids (base, before variance)
 const MARAUDER_INTERVAL_MIN: int = 6           # Hard minimum interval
@@ -224,7 +230,9 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # or removed one, a new required field, or a changed field meaning. There is deliberately NO backward
 # compatibility: an old client talking to a new server is rejected, which is the honest outcome, since
 # nothing in the protocol is negotiated per-feature.
-const PROTOCOL_VERSION: int = 2  # v2: added ping/pong heartbeat messages
+const PROTOCOL_VERSION: int = 3  # v3: combat reports carry the opponent's id (shield_owner_ids,
+                                 #     crosser_id) for the per-opponent balance (SC-21)
+                                 # v2: added ping/pong heartbeat messages
 
 
 ## Get the travel speed for a fleet based on composition.

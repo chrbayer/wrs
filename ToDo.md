@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#65`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#66`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,28 @@
 ---
 
 # Erledigt
+
+## #65 Bilanz nach Gegner aufgeschlüsselt (SC-21, 2026-07-27)
+
+- Rebellionskämpfe **waren** schon erfasst (`is_rebellion`-Zweig, der Report trägt seit §4.4
+  `defender_id`) — sie verschwanden nur im Gesamttopf. Jetzt zusätzlich `_stats_combat_foes`:
+  je Spieler eine Zeile, dazu **Rebellen, Plünderer, Neutrale** und „Nicht zuzuordnen", sortiert
+  nach Größe der Auseinandersetzung, unter den Summen, auf die sie sich addieren.
+- Zwei Fallen, die es ohne echten Erzeuger nicht gegeben hätte: (a) **Rebellen haben keine
+  Owner-Id** — ein Rebellenstern ist neutral, die Niederschlagung wäre also unter „Neutral"
+  gelandet; deshalb trägt der Kampfreport jetzt `defender_is_rebel`. (b) Die Schild-Reports nannten
+  den Gegner nur **im Namen**, nicht als Id → `shield_owner_ids`/`crosser_id` ergänzt (deshalb
+  `PROTOCOL_VERSION` 2→3, NET-14). Bei mehreren Linienbesitzern in einem Leg (SL-16) bleibt es
+  bewusst unzugeordnet statt geraten.
+- Der Gegner wird **in `_combat_stats_from_report` selbst** bestimmt — die einzige Funktion, die
+  Reporttyp und eigene Seite ohnehin kennt; eine zweite Funktion über dieselben Zweige wäre
+  auseinandergelaufen.
+- Altstände: Summen ohne Aufschlüsselung wandern beim Laden **geschlossen** in „Nicht zuzuordnen",
+  sonst gingen die Zeilen sichtbar nicht auf die Summe auf.
+- Tests (Schritt `stats`): alle Buckets, Summenprobe, kein Leerzeile-Bucket, DE+EN-Rendering,
+  JSON-Round-Trip mit int-Keys auf **beiden** Ebenen — und `defender_is_rebel` + Plünderer-Raid
+  durch den **echten** `_process_turn_end()`. Negativkontrolle gefahren: ohne das Flag bucht der
+  niedergeschlagene Aufstand nachweislich auf `-1` (Neutral).
 
 ## #64 Statistik-Screen: Absturz beim zweiten Öffnen + Bilanz nach dem Laden leer (2026-07-27)
 

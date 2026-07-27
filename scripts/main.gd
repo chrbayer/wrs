@@ -253,6 +253,9 @@ var _stats_history: Dictionary = {}
 const STATS_HISTORY_MAX := 500
 ## FUT-48 §4.4: cumulative losses/kills per player, attributed from the reports they receive.
 var _stats_combat: Dictionary = {}
+## SC-21: the same tally split by opponent — {player_id: {foe_id: {losses_f, ...}}}. Foe ids are
+## owner ids where one exists (players, -1 neutral, -2 marauders) plus STATS_FOE_REBELS/_UNKNOWN.
+var _stats_combat_foes: Dictionary = {}
 var _stats_combat_done: Dictionary = {}   # player_id -> last turn already counted
 var _stats_button: Button = null
 var _stats_screen: Panel = null
@@ -1413,6 +1416,7 @@ func _start_game(player_configs: Array = []) -> void:
 	system_memory.clear()
 	_stats_history.clear()  # FUT-48
 	_stats_combat.clear()
+	_stats_combat_foes.clear()
 	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
@@ -7630,6 +7634,9 @@ func _process_turn_end() -> void:
 				"defender_id": stage["defender_id"],
 				"winner_id": stage["stage_winner"],
 				"defender_name": _get_owner_name(stage["defender_id"], was_rebel),
+				# SC-21: a rebel garrison is neutral by owner id — the flag is what lets the balance
+				# tell a put-down revolt from the conquest of an unowned star.
+				"defender_is_rebel": was_rebel,
 				"defender_fighters": def_fighters,
 				"defender_bombers": def_bombers,
 				"defender_fighter_losses": stage["defender_fighter_losses"],
@@ -8228,6 +8235,9 @@ func _create_shield_loss_report(fleet: Fleet, lost_f: int, lost_b: int,
 		"report_pos_y": cross_pos.y,
 		"fleet_owner_id": fleet.owner_id,
 		"shield_owner_name": " + ".join(owner_names) if not owner_names.is_empty() else "?",
+		# SC-21: the names alone cannot be attributed to an opponent. Adds nothing the report does
+		# not already say — it names these owners in words.
+		"shield_owner_ids": line_owners.duplicate(),
 		"lost_fighters": lost_f,
 		"lost_bombers": lost_b,
 		"lost_carriers": fleet.carrier_count if destroyed else 0,
@@ -8255,6 +8265,7 @@ func _create_shield_crossing_report(fleet: Fleet, owner_id: int, tally: Dictiona
 		"report_pos_y": (tally["pos"] as Vector2).y,
 		"shield_owner_id": owner_id,
 		"crosser_name": _get_owner_name(fleet.owner_id),
+		"crosser_id": fleet.owner_id,   # SC-21: same information as crosser_name, in attributable form
 		"killed_fighters": int(tally["f"]),
 		"killed_bombers": int(tally["b"]),
 		# A carrier only dies with the fleet, so it is a kill for this line exactly when the fleet
@@ -8810,6 +8821,7 @@ func _build_stats_snapshot(player_id: int, full_reveal: bool = false) -> Diction
 		"combat": _stats_combat.get(player_id,
 			{"losses_f": 0, "losses_b": 0, "losses_c": 0,
 			"kills_f": 0, "kills_b": 0, "kills_c": 0}).duplicate(),
+		"combat_foes": _stats_combat_foes.get(player_id, {}).duplicate(true),  # SC-21
 	}
 
 
@@ -8941,9 +8953,22 @@ func _record_stats_history() -> void:
 func _restore_stats_from_state(state: Dictionary) -> void:
 	_stats_history = GameStateSerializer._deserialize_stats_history(state.get("stats_history", {}))
 	_stats_combat = GameStateSerializer._deserialize_stats_combat(state.get("stats_combat", {}))
+	_stats_combat_foes = GameStateSerializer._deserialize_stats_foes(state.get("stats_combat_foes", {}))
 	# _stats_combat_done stays empty on purpose: a save is written either mid-round (this round's
 	# battles have not been tallied yet) or after the round wrap with `turn` already advanced, so
 	# there is nothing to guard against — and a stale guard would SKIP a real round.
+	#
+	# SC-21: a save written before the per-opponent split existed carries totals but no breakdown.
+	# Leaving it empty would print rows that visibly do not add up to the totals above them. Those
+	# battles happened against SOMEONE the game no longer knows, which is exactly what the
+	# unattributed bucket says — so the old total goes there in one piece.
+	for pid in _stats_combat:
+		var tot: Dictionary = _stats_combat[pid]
+		var any := false
+		for k in tot:
+			any = any or int(tot[k]) != 0
+		if any and (_stats_combat_foes.get(pid, {}) as Dictionary).is_empty():
+			_stats_combat_foes[pid] = {ShipTypes.STATS_FOE_UNKNOWN: tot.duplicate()}
 
 
 ## FUT-48 §4.4 — cumulative losses and kills.
@@ -8965,12 +8990,29 @@ func _accumulate_combat_stats(player_id: int, reports: Array, turn: int) -> void
 	if not _stats_combat.has(player_id):
 		_stats_combat[player_id] = {"losses_f": 0, "losses_b": 0, "losses_c": 0,
 			"kills_f": 0, "kills_b": 0, "kills_c": 0}
+	if not _stats_combat_foes.has(player_id):
+		_stats_combat_foes[player_id] = {}
 	var tot: Dictionary = _stats_combat[player_id]
+	var per_foe: Dictionary = _stats_combat_foes[player_id]
 	for r in reports:
 		var rep: Dictionary = r
 		var d := _combat_stats_from_report(rep, player_id)
+		var foe: int = int(d.get("foe", ShipTypes.STATS_FOE_UNKNOWN))
+		d.erase("foe")   # SC-21: a bucket id, not a counter — never sum it
+		var touched := false
 		for k in d:
 			tot[k] = int(tot.get(k, 0)) + int(d[k])
+			touched = touched or int(d[k]) != 0
+		# A report that cost nothing on either side (a crossing that missed, a notice) must not open
+		# an opponent row — an all-zero line reads as a claim that there was a fight.
+		if not touched:
+			continue
+		if not per_foe.has(foe):
+			per_foe[foe] = {"losses_f": 0, "losses_b": 0, "losses_c": 0,
+				"kills_f": 0, "kills_b": 0, "kills_c": 0}
+		var row: Dictionary = per_foe[foe]
+		for k in d:
+			row[k] = int(row.get(k, 0)) + int(d[k])
 	# The history entry for this turn was written when the state arrived, i.e. BEFORE the reports
 	# were delivered. Patch it so the recorded totals match the turn they belong to.
 	var series: Array = _stats_history.get(player_id, [])
@@ -8982,11 +9024,19 @@ func _accumulate_combat_stats(player_id: int, reports: Array, turn: int) -> void
 
 ## One report's contribution for `player_id`. Every number is cast through int(): reports travel as
 ## JSON in multiplayer, which turns them all into floats.
+##
+## SC-21: the returned dict also carries `foe` — the opponent this contribution is booked against.
+## It is derived HERE, in the one function that already knows what kind of report this is and which
+## side the player was on; a second function walking the same branches would drift from this one.
+## The accumulator strips the key before summing the counters.
 func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 	var out := {"losses_f": 0, "losses_b": 0, "losses_c": 0,
-		"kills_f": 0, "kills_b": 0, "kills_c": 0}
+		"kills_f": 0, "kills_b": 0, "kills_c": 0,
+		"foe": ShipTypes.STATS_FOE_UNKNOWN}
 	# Pure losses — these reports are only ever delivered to the player who lost the ships.
 	if rep.get("is_station_loss", false):
+		# Whoever destroyed that station is not in this report — the station was already gone when
+		# the fleet arrived. Stays UNKNOWN rather than being guessed at.
 		out["losses_f"] = int(rep.get("lost_fighters", 0))
 		out["losses_b"] = int(rep.get("lost_bombers", 0))
 		return out
@@ -8995,14 +9045,21 @@ func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 			out["kills_f"] = int(rep.get("killed_fighters", 0))
 			out["kills_b"] = int(rep.get("killed_bombers", 0))
 			out["kills_c"] = int(rep.get("killed_carriers", 0))
+			out["foe"] = int(rep.get("crosser_id", ShipTypes.STATS_FOE_UNKNOWN))
 		return out
 	if rep.get("is_shield_loss", false):
 		if int(rep.get("fleet_owner_id", -1)) == player_id:
 			out["losses_f"] = int(rep.get("lost_fighters", 0))
 			out["losses_b"] = int(rep.get("lost_bombers", 0))
 			out["losses_c"] = int(rep.get("lost_carriers", 0))
+			# SL-16: one report covers the whole leg, so several lines of DIFFERENT owners can be
+			# behind it. Only an unambiguous single owner is attributable.
+			var _sids: Array = rep.get("shield_owner_ids", [])
+			if _sids.size() == 1:
+				out["foe"] = int(_sids[0])
 		return out
 	if rep.get("is_no_contact", false):
+		# An intercept that met nobody has no opponent by definition.
 		if int(rep.get("intercept_owner_id", -1)) == player_id:
 			out["losses_f"] = int(rep.get("attacker_fighters", 0))
 			out["losses_b"] = int(rep.get("attacker_bombers", 0))
@@ -9014,6 +9071,7 @@ func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 			out["losses_b"] = int(rep.get("defender_bomber_losses", 0))
 			out["kills_f"] = int(rep.get("attacker_fighter_losses", 0))
 			out["kills_b"] = int(rep.get("attacker_bomber_losses", 0))
+			out["foe"] = ShipTypes.STATS_FOE_REBELS
 		return out
 	if rep.get("is_raid", false):
 		if int(rep.get("attacker_id", -1)) == player_id:
@@ -9021,11 +9079,13 @@ func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 			out["losses_b"] = int(rep.get("raid_att_b_losses", 0))
 			out["kills_f"] = int(rep.get("raid_def_f_losses", 0))
 			out["kills_b"] = int(rep.get("raid_def_b_losses", 0))
+			out["foe"] = int(rep.get("defender_id", ShipTypes.STATS_FOE_UNKNOWN))
 		elif int(rep.get("defender_id", -1)) == player_id:
 			out["losses_f"] = int(rep.get("raid_def_f_losses", 0))
 			out["losses_b"] = int(rep.get("raid_def_b_losses", 0))
 			out["kills_f"] = int(rep.get("raid_att_f_losses", 0))
 			out["kills_b"] = int(rep.get("raid_att_b_losses", 0))
+			out["foe"] = int(rep.get("attacker_id", ShipTypes.STATS_FOE_UNKNOWN))
 		return out
 	# Notices carry no combat at all.
 	if rep.get("is_marauder_news", false) or rep.get("is_contested_notice", false) \
@@ -9053,6 +9113,16 @@ func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 		def_c += maxi(1, int(rep.get("carriers_destroyed", 1)))
 		def_cargo_f = int(rep.get("carrier_cargo_f", 0))
 		def_cargo_b = int(rep.get("carrier_cargo_b", 0))
+	# SC-21: whoever stood on the other side. A rebel garrison is neutral by owner id, so without the
+	# report's own flag a put-down revolt would book against "Neutral" — the star's real defender was
+	# the revolt (the report says "Rebels" in words for the same reason).
+	if not mine.is_empty() or my_side == "attacker":
+		out["foe"] = ShipTypes.STATS_FOE_REBELS if rep.get("defender_is_rebel", false) \
+			else int(rep.get("defender_id", ShipTypes.STATS_FOE_UNKNOWN))
+	else:
+		# An allied attack books against the group's representative — the report attributes the
+		# attacking group to one id, and that is the id the defender was shown.
+		out["foe"] = int(rep.get("attacker_id", ShipTypes.STATS_FOE_UNKNOWN))
 	if not mine.is_empty() or my_side == "attacker":
 		out["losses_f"] = mine.get("f", int(rep.get("attacker_fighter_losses", 0)))
 		out["losses_b"] = mine.get("b", int(rep.get("attacker_bomber_losses", 0)))
@@ -9271,7 +9341,49 @@ func _stats_text_economy(s: Dictionary) -> String:
 			out += _t("stats_combat_ratio") % (float(killed) / float(lost)) + "\n"
 		elif killed > 0:
 			out += _t("stats_combat_ratio_perfect") + "\n"
+		out += _stats_text_foes(s)
 	return out
+
+
+## SC-21: the balance split by opponent, under the totals it adds up to. Every row comes from a
+## battle this player was IN, so it reveals nothing the reports did not already say — including the
+## names, which the reports print in words. Sorted by how much was at stake (own losses + kills),
+## so the war that actually mattered stands at the top rather than the lowest player id.
+func _stats_text_foes(s: Dictionary) -> String:
+	var foes: Dictionary = s.get("combat_foes", {})
+	if foes.is_empty():
+		return ""
+	var rows: Array = []
+	for foe_key in foes:
+		var row: Dictionary = foes[foe_key]
+		var f_lost := int(row.get("losses_f", 0)) + int(row.get("losses_b", 0))
+		var f_killed := int(row.get("kills_f", 0)) + int(row.get("kills_b", 0))
+		rows.append({"foe": int(foe_key), "row": row, "weight": f_lost + f_killed})
+	rows.sort_custom(func(a, b):
+		if a["weight"] == b["weight"]:
+			return a["foe"] > b["foe"]   # players (>= 0) before the factions (negative ids)
+		return a["weight"] > b["weight"])
+	var out := "\n" + _t("stats_combat_by_foe") + "\n"
+	for e in rows:
+		var row: Dictionary = e["row"]
+		out += _t("stats_combat_foe_row") % [_stats_foe_name(int(e["foe"])),
+			_format_fbc(int(row.get("losses_f", 0)), int(row.get("losses_b", 0)),
+				int(row.get("losses_c", 0))),
+			_format_fbc(int(row.get("kills_f", 0)), int(row.get("kills_b", 0)),
+				int(row.get("kills_c", 0)))] + "\n"
+	return out
+
+
+## Display name for a balance bucket. Players and the two owner-id factions go through the normal
+## naming function; rebels and the unattributable bucket have no owner and are named here.
+func _stats_foe_name(foe: int) -> String:
+	if foe == ShipTypes.STATS_FOE_REBELS:
+		return _t("stats_foe_rebels")
+	if foe == ShipTypes.STATS_FOE_UNKNOWN:
+		return _t("stats_foe_unknown")
+	if foe >= 0 and foe >= players.size():
+		return _t("stats_foe_unknown")   # a slot that no longer exists (loaded save, changed setup)
+	return _get_owner_name(foe)
 
 
 func _stats_text_opponents(s: Dictionary) -> String:
@@ -10892,6 +11004,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	system_memory.clear()
 	_stats_history.clear()  # FUT-48: a new game must not inherit the old curve
 	_stats_combat.clear()
+	_stats_combat_foes.clear()
 	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()
@@ -12588,6 +12701,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	system_memory.clear()
 	_stats_history.clear()  # FUT-48: a new game must not inherit the old curve
 	_stats_combat.clear()
+	_stats_combat_foes.clear()
 	_stats_combat_done.clear()
 	pending_combat_reports.clear()
 	_report_pre_snapshots.clear()

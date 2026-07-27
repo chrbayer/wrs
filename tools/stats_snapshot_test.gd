@@ -450,6 +450,133 @@ func _init() -> void:
 		_fail("the fog did not lift after the game ended")
 	g5.free()
 
+	# ── 13b. SC-21: the same tally, split by opponent. Rebels and marauders are NOT player ids —
+	#        a revolt has no owner at all and a marauder raid arrives as owner -2 — so a split that
+	#        only knows player ids would silently drop exactly the fights the totals do count.
+	var g8 = _board()
+	g8.server_mode = false
+	g8.player_count = 3
+	var p2 := Player.new(2, "P2")
+	g8.players.append(p2)
+	g8.current_turn = 30
+	# A rebellion in my own garrison (the report the real producer builds carries defender_id).
+	g8._accumulate_combat_stats(0, [{"is_rebellion": true, "defender_id": 0,
+		"defender_fighter_losses": 6, "defender_bomber_losses": 0,
+		"attacker_fighter_losses": 11, "attacker_bomber_losses": 0}], 30)
+	# A marauder raid on me (owner id -2), a neutral star I took, a rebel star I put down, and two
+	# different human opponents — each must land in its own bucket.
+	g8.current_turn = 31
+	g8._accumulate_combat_stats(0, [
+		{"attacker_id": ShipTypes.MARAUDER_OWNER_ID, "defender_id": 0,
+			"attacker_fighter_losses": 4, "defender_fighter_losses": 7},
+		{"attacker_id": 0, "defender_id": -1,
+			"attacker_fighter_losses": 1, "defender_fighter_losses": 9},
+		{"attacker_id": 0, "defender_id": -1, "defender_is_rebel": true,
+			"attacker_fighter_losses": 2, "defender_fighter_losses": 5},
+		{"attacker_id": 0, "defender_id": 1,
+			"attacker_fighter_losses": 3, "defender_fighter_losses": 8},
+		{"attacker_id": 2, "defender_id": 0,
+			"attacker_fighter_losses": 10, "defender_fighter_losses": 12},
+	], 31)
+	var foes: Dictionary = g8._stats_combat_foes[0]
+	var expect := {
+		ShipTypes.STATS_FOE_REBELS: {"losses_f": 6 + 2, "kills_f": 11 + 5},
+		ShipTypes.MARAUDER_OWNER_ID: {"losses_f": 7, "kills_f": 4},
+		-1: {"losses_f": 1, "kills_f": 9},
+		1: {"losses_f": 3, "kills_f": 8},
+		2: {"losses_f": 12, "kills_f": 10},
+	}
+	for key in expect:
+		if not foes.has(key):
+			_fail("opponent bucket %d missing entirely: %s" % [key, foes.keys()])
+			continue
+		for field in expect[key]:
+			if int(foes[key][field]) != int(expect[key][field]):
+				_fail("bucket %d %s = %d, expected %d" % [key, field, int(foes[key][field]),
+					int(expect[key][field])])
+	# A rebel star must NOT be booked as "Neutral" just because a rebel garrison has no owner id.
+	if foes.has(-1) and int(foes[-1]["kills_f"]) != 9:
+		_fail("the rebel star was counted as a neutral conquest: %s" % foes[-1])
+	# The split must add up to the total it is printed under — that is the whole claim it makes.
+	var sum_l := 0
+	var sum_k := 0
+	for key in foes:
+		sum_l += int(foes[key]["losses_f"])
+		sum_k += int(foes[key]["kills_f"])
+	if sum_l != int(g8._stats_combat[0]["losses_f"]) or sum_k != int(g8._stats_combat[0]["kills_f"]):
+		_fail("per-opponent rows do not add up to the total: %d/%d vs %s" % [
+			sum_l, sum_k, g8._stats_combat[0]])
+	# A lossless report must not open an empty opponent row (it would read as "we fought").
+	g8.current_turn = 32
+	var rows_before: int = foes.size()
+	g8._accumulate_combat_stats(0, [{"is_shield_crossing": true, "shield_owner_id": 0,
+		"crosser_id": 1, "killed_fighters": 0, "killed_bombers": 0}], 32)
+	if g8._stats_combat_foes[0].size() != rows_before:
+		_fail("a crossing that cost nothing opened an opponent row")
+	# Rendering: every bucket names itself, in both languages, and the factions are not printed as
+	# raw ids or as "Neutral".
+	for lang in ["de", "en"]:
+		UiStrings.lang = lang
+		g8.ui_language = lang
+		var foe_txt: String = g8._build_stats_text(g8._build_stats_snapshot(0), "economy")
+		for needed in [UiStrings.t("stats_foe_rebels"), UiStrings.t("marauders"), "P2"]:
+			if not (needed in foe_txt):
+				_fail("%s: opponent '%s' missing from the balance: %s" % [
+					lang, needed, foe_txt.replace("\n", " | ")])
+		if "-3" in foe_txt or "-2 " in foe_txt:
+			_fail("%s: a bucket id leaked into the text: %s" % [lang, foe_txt.replace("\n", " | ")])
+	# And it survives the save round-trip with int keys on BOTH levels — a float key silently
+	# misses every lookup even though `==` says the numbers are equal.
+	var foe_wire = JSON.parse_string(JSON.stringify(
+		GameStateSerializer._serialize_stats_foes(g8._stats_combat_foes)))
+	var foe_back: Dictionary = GameStateSerializer._deserialize_stats_foes(foe_wire)
+	if not foe_back.has(0) or not (foe_back[0] as Dictionary).has(ShipTypes.STATS_FOE_REBELS):
+		_fail("the per-opponent split did not survive the save round-trip: %s" % foe_back)
+	elif typeof((foe_back[0] as Dictionary).keys()[0]) != TYPE_INT:
+		_fail("opponent keys came back as %s, not int" % \
+			type_string(typeof((foe_back[0] as Dictionary).keys()[0])))
+	g8.free()
+
+	# ── 13c. The two fields the split leans on must come out of the REAL combat loop, not out of a
+	#        dict I typed myself: `defender_is_rebel` (a rebel garrison is neutral by owner id) and
+	#        the attacker id of a marauder raid. Driven through _process_turn_end().
+	var g9 = _real_board()
+	g9.systems[1].is_rebel = true          # star 1 is in revolt, not simply unowned
+	var reb_fleet := Fleet.new(0, 25, 0, 1, 5, 100.0)
+	reb_fleet.source_system_id = 0
+	reb_fleet.target_system_id = 1
+	var rf_list: Array[Fleet] = [reb_fleet]
+	g9.fleets_in_transit = rf_list
+	g9._process_turn_end()
+	var real_reports: Array = g9.pending_combat_reports.get(0, [])
+	if real_reports.is_empty():
+		_fail("retaking a rebel star produced no report at all")
+	elif not real_reports[-1].has("defender_is_rebel"):
+		_fail("the real combat report carries no defender_is_rebel — the split cannot tell a revolt "
+			+ "from an unowned star")
+	var real_foes: Dictionary = g9._stats_combat_foes.get(0, {})
+	if not real_foes.has(ShipTypes.STATS_FOE_REBELS):
+		_fail("putting down a revolt was booked as %s, not as rebels" % real_foes.keys())
+	elif real_foes.has(-1):
+		_fail("the same battle ALSO opened a neutral row: %s" % real_foes)
+	g9.free()
+
+	# Same for a marauder raid: it arrives as owner id -2 and must land in its own bucket.
+	var g10 = _real_board()
+	g10.systems[1].owner_id = 0            # my star …
+	g10.systems[1].fighter_count = 10
+	var raid := Fleet.new(ShipTypes.MARAUDER_OWNER_ID, 25, 1, 1, 5, 100.0)
+	raid.source_system_id = -1
+	raid.target_system_id = 1
+	raid.spawn_position = Vector2(0, 0)
+	var raid_list: Array[Fleet] = [raid]
+	g10.fleets_in_transit = raid_list
+	g10._process_turn_end()
+	var raid_foes: Dictionary = g10._stats_combat_foes.get(0, {})
+	if not raid_foes.has(ShipTypes.MARAUDER_OWNER_ID):
+		_fail("a marauder raid was not booked against the marauders: %s" % raid_foes.keys())
+	g10.free()
+
 	# ── 14. Save → load. Both series travel in the save (serialize writes them), but the SP load path
 	#       clears every per-game collection and restores through _apply_network_state(), which was
 	#       written for the multiplayer state and never carries them. The numbers were written and
@@ -492,12 +619,71 @@ func _init() -> void:
 		g7.free()
 	g6.free()
 
+	# A save from BEFORE the per-opponent split (totals, no breakdown) must not print rows that
+	# fail to add up to the totals above them — the old total belongs in the unattributed bucket.
+	var g11 = _board()
+	g11.current_turn = 21
+	g11._restore_stats_from_state({"stats_combat": {"0": {"losses_f": 44, "kills_f": 70}}})
+	var legacy: Dictionary = g11._stats_combat_foes.get(0, {})
+	if legacy.size() != 1 or not legacy.has(ShipTypes.STATS_FOE_UNKNOWN):
+		_fail("a pre-SC-21 save produced %s instead of one unattributed row" % legacy)
+	elif int(legacy[ShipTypes.STATS_FOE_UNKNOWN]["kills_f"]) != 70:
+		_fail("the old total was not carried over intact: %s" % legacy)
+	# But a save that HAS the breakdown must keep it, not be overwritten by the fallback.
+	g11._restore_stats_from_state({
+		"stats_combat": {"0": {"losses_f": 44, "kills_f": 70}},
+		"stats_combat_foes": {"0": {"1": {"losses_f": 44, "kills_f": 70}}}})
+	if not (g11._stats_combat_foes[0] as Dictionary).has(1):
+		_fail("the fallback overwrote a breakdown the save actually carried: %s" % g11._stats_combat_foes[0])
+	g11.free()
+
 	g.free()
 	g2.free()
 	var ok := _fails.is_empty()
 	print("[stats] RESULT %s — memory-only, unknown stays unknown, gaps kept, losses attributed%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
+
+
+## A board the real turn resolution can run on: two stars close enough for a one-turn flight, the
+## optional modules off so nothing but the arriving fleet moves, and server_mode false so the
+## client-side accumulation actually runs.
+func _real_board():
+	var g = MainScript.new()
+	g.server_mode = false
+	g.game_started = true
+	g.current_turn = 5
+	g.player_count = 2
+	g.current_player = 0
+	g.game_rebels_enabled = false      # no NEW revolts — this board tests the ones it stages itself
+	g.game_marauders_enabled = false   # no spawner; the raid fleet is placed by hand
+	g.game_contested_enabled = false
+	g.game_victory_condition = "dom60"
+	g.alliances = []
+	g.stations = []
+	g.shield_lines = []
+	g.system_memory = {0: {}, 1: {}}
+
+	var s0 := StarSystem.new()
+	s0.system_id = 0
+	s0.owner_id = 0
+	s0.position = Vector2(0, 0)
+	s0.fighter_count = 30
+	s0.production_rate = 3
+	var s1 := StarSystem.new()
+	s1.system_id = 1
+	s1.owner_id = -1
+	s1.position = Vector2(100, 0)
+	s1.fighter_count = 8
+	s1.production_rate = 4
+	var sys_list: Array[StarSystem] = [s0, s1]
+	g.systems = sys_list
+
+	var p0 := Player.new(0, "P0")
+	var p1 := Player.new(1, "P1")
+	var plist: Array[Player] = [p0, p1]
+	g.players = plist
+	return g
 
 
 ## Two stars, one each; p0 also has a fleet in transit. p1 knows nothing about p0 to begin with.

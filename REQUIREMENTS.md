@@ -575,6 +575,7 @@
 | SC-17 | Ship categories the `*_losses` fields do NOT cover shall be counted explicitly: **carriers** (`carriers_lost` = parked carriers wiped with their system, `carrier_killed`/`carriers_destroyed` = an intercepted carrier whose escort was breached) always belong to the defending side, the destroyed carrier's **cargo** (`carrier_cargo_f`/`_b`, CR-05) never fought and is therefore absent from `defender_*_losses`, and the attacker's **survivors lost with a destroyed station** (`survivors_lost_*`, SS-38). The tally carries a `losses_c`/`kills_c` dimension for carriers. | ✅ §4.4 |
 | SC-18 | **Not counted, by construction:** ships given away (a gift fleet, or an allied fleet landing as garrison, AL-49b) produce no combat report at all — they were transferred, not lost, and they simply leave the giver's garrison figures. Shield-attrition losses ARE counted since #61 gave that path a report (SL-17a), and shield kills reach the line's owner (SL-17b). | ✅ Done |
 | SC-16 | The Economy chapter shall show cumulative own losses, cumulative enemy losses, and the **exchange rate** (enemy ships per own ship lost) — more telling than the raw totals, since it says whether the attacking has been paying for itself. The tally is persisted with the save as an additive key (`stats_combat`) and mirrored into the history entry of the turn it belongs to, which is written before the reports arrive. | ✅ §4.4 |
+| SC-21 | The balance shall additionally be kept **per opponent** (`_stats_combat_foes[player_id][foe_id]`) and rendered under the totals it adds up to, biggest fight first (own losses + kills). Buckets reuse **owner ids** where one exists — players, `-1` neutral, `MARAUDER_OWNER_ID` marauders — plus `STATS_FOE_REBELS` (a revolt has no owner id at all: a rebel star is neutral, so a put-down revolt would otherwise book against "Neutral", which is why the combat report carries `defender_is_rebel`) and `STATS_FOE_UNKNOWN` for losses that genuinely have no opponent in the report (a fleet arriving at an already destroyed station, an intercept that meets nobody). The opponent is derived inside `_combat_stats_from_report`, the one function that already knows the report type and the player's side; a second function walking the same branches would drift. Reports that cost nothing on either side open no row — an all-zero line reads as a claim that there was a fight. Two report fields exist only for this attribution and add nothing the report does not already print in words: `shield_owner_ids` (SL-16 bundles a whole leg into one report, so only an unambiguous single owner is attributable) and `crosser_id`. **No new information channel** (SC-03): every row comes from a battle this player was in. Persisted with the save as `stats_combat_foes`, both key levels cast back to `int`. | ✅ Done |
 | SC-13 | The History chapter shall draw three charts sharing one turn axis — production share (with the victory threshold as a reference line), production, and garrison fighters — in the player's own colour, on an opaque plate (the dialog stylebox is semi-transparent and the star map would otherwise compete with the curves). | ✅ Stage 2 |
 
 ---
@@ -1678,6 +1679,8 @@
 | Parameter | Value | Description |
 |-----------|-------|-------------|
 | MARAUDER_OWNER_ID | -2 | Owner ID for the marauder faction (distinct from neutral -1 and all real players ≥ 0) |
+| STATS_FOE_REBELS | -3 | Bucket id for rebels in the per-opponent balance (SC-21). Rebels are not an owner: a rebel star is neutral, so they need an id of their own |
+| STATS_FOE_UNKNOWN | -4 | Bucket id for losses with no identifiable opponent in the report (SC-21) — a destroyed station, an intercept that met nobody |
 | MARAUDER_UNIVERSE_FRACTION | 0.025 | Raid strength as fraction of total universe ships (garrison + in-transit, excl. marauder fleets) |
 | MARAUDER_MIN_FIGHTERS | 10 | Minimum marauders per attack (floor for universe-fraction calculation) |
 | MARAUDER_FIRST_ATTACK_TURN | 50 | Turn at which the first marauder attack occurs |
@@ -1737,7 +1740,7 @@
 
 | Parameter | Value | Description |
 |-----------|-------|-------------|
-| PROTOCOL_VERSION | 2 | Wire-protocol version exchanged in the session handshake (NET-13). MUST be incremented on ANY change to the message catalogue; there is no backward compatibility — a mismatched client is rejected at connect time (NET-14) |
+| PROTOCOL_VERSION | 3 | Wire-protocol version exchanged in the session handshake (NET-13). MUST be incremented on ANY change to the message catalogue; there is no backward compatibility — a mismatched client is rejected at connect time (NET-14) |
 | SERVER_PORT | 7778 (default) | WebSocket server port; configurable via `--port=<n>` |
 | GAME_CODE_LENGTH | 4 letters | Length of the human-readable join code (uppercase, no I/O) |
 | SESSION_TOKEN_BYTES | 16 bytes | Random session token for reconnect authentication (hex-encoded) |
