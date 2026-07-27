@@ -11580,6 +11580,11 @@ func _personalized_negotiations() -> Array:
 		return alliance_negotiations
 	var result: Array = []
 	for neg in alliance_negotiations:
+		# AL-71: same as _personalized_alliances — two AI players negotiating with each other are in
+		# this list too, and without the filter their talks appeared as the viewer's own offer.
+		if int(neg.get("player_a", -1)) != current_player \
+				and int(neg.get("player_b", -1)) != current_player:
+			continue
 		var is_a: bool = neg.get("player_a") == current_player
 		var partner_id: int = neg["player_b"] if is_a else neg["player_a"]
 		var out_f: int = neg["terms"]["pay_a_fighters"] if is_a else neg["terms"]["pay_b_fighters"]
@@ -11617,8 +11622,13 @@ func _personalized_alliances() -> Array:
 	for al in alliances:
 		if al.get("status", "") == "dissolved":
 			continue
-		var is_a: bool = al.get("player_a") == current_player
-		var partner_id: int = al["player_b"] if is_a else al["player_a"]
+		# AL-71: MY alliances — `alliances` is the global list and holds every pair in the game,
+		# including two AI players allied with each other. Without this filter the panel derived a
+		# partner from the OTHER pair's ids and presented it as the viewer's own alliance, complete
+		# with a "terminate" button for a pact they were never part of.
+		var partner_id := _alliance_partner(al, current_player)
+		if partner_id < 0:
+			continue
 		result.append({
 			"alliance_id": al.get("id", ""),
 			"partner_id": partner_id,

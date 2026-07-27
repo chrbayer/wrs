@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#66`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#67`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,22 @@
 ---
 
 # Erledigt
+
+## #66 Fremdes Bündnis wurde als eigenes angezeigt (AL-71, 2026-07-27)
+
+- ~~**#66** Diplomatie-Panel zeigt ein Bündnis, das der Spieler nie geschlossen hat~~ —
+  `alliances` und `alliance_negotiations` sind **globale** Listen: bei drei KI-Gegnern steht dort
+  auch der Pakt zweier KIs miteinander. `_personalized_alliances()`/`_personalized_negotiations()`
+  prüften die Mitgliedschaft nicht, sondern leiteten aus `player_a == current_player` einfach
+  „dann ist der andere mein Partner" ab — bei einem fremden Paar kam so der falsche Partner heraus
+  und wurde als **eigenes** Bündnis samt „Kündigen"-Knopf präsentiert. Im Spielstand des Melders:
+  Bündnis Warlord(3)↔Opportunist(2), angezeigt beim Menschen (1) als „Warlord — aktiv".
+- Schaden blieb bei der Anzeige: `_hotseat_alliance_terminate` und `_hotseat_alliance_approve`
+  prüfen die Mitgliedschaft sehr wohl, der Knopf tat also nichts. Entschieden wird trotzdem auf der
+  Anzeige. MP war nie betroffen — dort personalisiert der Server pro Client (#56).
+- Regressionstest in `tools/alliance_notice_test.gd` (Schritt `notice`), mit Positivkontrolle: das
+  **eigene** Bündnis in derselben Liste muss weiter durchkommen. Gegen den Vorzustand verifiziert —
+  dort meldet der Test wörtlich „an uninvolved player is shown an alliance … partner_id: 3".
 
 ## #65 Bilanz nach Gegner aufgeschlüsselt (SC-21, 2026-07-27)
 

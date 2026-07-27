@@ -28,6 +28,7 @@ func _init() -> void:
 	_test_engine_shape()
 	_test_client_shape()
 	_test_serializer()
+	_test_personalization()
 
 	var ok := _fails.is_empty()
 	print("[notice] RESULT %s — notice period binds both sides, vision ends only for the terminator%s" % [
@@ -159,6 +160,57 @@ func m_has(ids: Array, wanted: int) -> bool:
 
 func _wire(arr: Array) -> Array:
 	return JSON.parse_string(JSON.stringify(arr)) as Array
+
+
+## AL-71: the diplomacy panel is built from `_personalized_alliances()` / `_personalized_negotiations()`,
+## and `alliances` / `alliance_negotiations` are GLOBAL lists — in a game with three AI opponents they
+## also hold pacts between two AIs. Neither builder checked membership: it derived a "partner" from the
+## other pair's ids and handed the viewer someone else's alliance as their own, with a terminate button
+## attached. The positive control is what makes this test worth anything: the viewer's OWN pact, sitting
+## in the same list, must still come through.
+func _test_personalization() -> void:
+	var m = MainScript.new()
+	m.current_player = 1
+	m.current_turn = 12
+	m.alliances = [
+		{"id": "al_ai", "player_a": 3, "player_b": 2, "status": "active",   # not mine
+			"terminated_by": -1, "termination_turn": -1, "notice_rounds": 5, "formed_turn": 9},
+		{"id": "al_mine", "player_a": 1, "player_b": 0, "status": "active",  # mine
+			"terminated_by": -1, "termination_turn": -1, "notice_rounds": 3, "formed_turn": 4},
+	]
+	var mine: Array = m._personalized_alliances()
+	if mine.size() != 1:
+		_fail("personalization: %d alliance rows for a player who is in exactly ONE (%s)" % [
+			mine.size(), mine.map(func(a): return a.get("alliance_id"))])
+	elif str(mine[0]["alliance_id"]) != "al_mine":
+		_fail("personalization: the panel shows '%s' — someone else's pact" % mine[0]["alliance_id"])
+	elif int(mine[0]["partner_id"]) != 0:
+		_fail("personalization: own alliance came back with partner %d, expected 0" % mine[0]["partner_id"])
+
+	# A player in NO alliance must get an empty list, not a partner invented from a foreign pair.
+	m.current_player = 1
+	m.alliances = [{"id": "al_ai", "player_a": 3, "player_b": 2, "status": "active",
+		"terminated_by": -1, "termination_turn": -1, "notice_rounds": 5, "formed_turn": 9}]
+	if not m._personalized_alliances().is_empty():
+		_fail("personalization: an uninvolved player is shown an alliance: %s" % m._personalized_alliances())
+
+	# Same defect, same shape, in the negotiation list.
+	var terms := {"notice_rounds": 5, "pay_a_fighters": 0, "pay_a_bombers": 0,
+		"pay_b_fighters": 0, "pay_b_bombers": 0}
+	m.alliance_negotiations = [
+		{"negotiation_id": "neg_ai", "player_a": 2, "player_b": 3, "terms": terms.duplicate(),
+			"approved_by": [], "created_turn": 10, "expires_turn": 20, "last_modified_by": 2,
+			"pay_a_sources": [], "pay_a_target": -1, "pay_b_sources": [], "pay_b_target": -1},
+		{"negotiation_id": "neg_mine", "player_a": 0, "player_b": 1, "terms": terms.duplicate(),
+			"approved_by": [], "created_turn": 11, "expires_turn": 21, "last_modified_by": 0,
+			"pay_a_sources": [], "pay_a_target": -1, "pay_b_sources": [], "pay_b_target": -1},
+	]
+	var my_negs: Array = m._personalized_negotiations()
+	if my_negs.size() != 1:
+		_fail("personalization: %d negotiation rows for a player involved in ONE" % my_negs.size())
+	elif str(my_negs[0]["negotiation_id"]) != "neg_mine":
+		_fail("personalization: a negotiation between two other players is shown as mine")
+	m.free()
 
 
 func _fail(msg: String) -> void:
