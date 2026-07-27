@@ -6687,7 +6687,10 @@ func _on_stats_pressed() -> void:
 	_ensure_stats_screen()
 	_stats_title_label.text = _t("stats_title")
 	_stats_close_btn.text = _t("close")
+	# remove_child before queue_free: freeing is deferred to the end of the frame, so the old
+	# buttons would otherwise still count as children while the new ones are added.
 	for child in _stats_chapter_list.get_children():
+		_stats_chapter_list.remove_child(child)
 		child.queue_free()
 	for key: String in STATS_CHAPTERS:
 		var btn := Button.new()
@@ -6695,6 +6698,7 @@ func _on_stats_pressed() -> void:
 		btn.add_theme_font_size_override("font_size", 15)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.size_flags_horizontal = Control.SIZE_FILL
+		btn.set_meta("chapter_key", key)
 		btn.pressed.connect(_on_stats_chapter_pressed.bind(key))
 		_stats_chapter_list.add_child(btn)
 	if not STATS_CHAPTERS.has(_stats_selected_chapter):
@@ -6714,11 +6718,12 @@ func _on_stats_chapter_pressed(chapter_key: String) -> void:
 		_stats_chart.visible = chapter_key == "history"
 		if _stats_chart.visible:
 			_stats_chart.queue_redraw()
-	var keys := STATS_CHAPTERS.keys()
-	for i in _stats_chapter_list.get_child_count():
-		var btn := _stats_chapter_list.get_child(i) as Button
+	# Match on the key stored on the button, not on the child index — the two only line up as long
+	# as the list holds exactly the current chapter buttons.
+	for child in _stats_chapter_list.get_children():
+		var btn := child as Button
 		if btn:
-			btn.modulate = BTN_ACTIVE if keys[i] == chapter_key else BTN_AVAILABLE
+			btn.modulate = BTN_ACTIVE if btn.get_meta("chapter_key", "") == chapter_key else BTN_AVAILABLE
 
 
 func _on_close_stats_pressed() -> void:
@@ -6731,6 +6736,7 @@ func _on_help_pressed() -> void:
 	help_title_label.text = _t("help_title")
 	# Rebuild chapter buttons
 	for child in help_chapter_list.get_children():
+		help_chapter_list.remove_child(child)  # freeing is deferred; drop it from the list now
 		child.queue_free()
 	var first_key := ""
 	for key: String in chapters:
@@ -6753,12 +6759,11 @@ func _on_help_chapter_pressed(chapter_key: String) -> void:
 	_help_selected_chapter = chapter_key
 	var chapters: Dictionary = HelpTexts.CHAPTERS_DE if help_language == "de" else HelpTexts.CHAPTERS_EN
 	help_text_label.text = chapters.get(chapter_key, "")
-	var keys := chapters.keys()
-	for i in help_chapter_list.get_child_count():
-		var btn := help_chapter_list.get_child(i) as Button
+	for child in help_chapter_list.get_children():
+		var btn := child as Button
 		if btn == null:
 			continue
-		btn.modulate = BTN_ACTIVE if keys[i] == chapter_key else BTN_AVAILABLE
+		btn.modulate = BTN_ACTIVE if btn.text == chapter_key else BTN_AVAILABLE
 
 
 func _on_close_help_pressed() -> void:

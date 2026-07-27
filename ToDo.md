@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#64`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#65`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -184,6 +184,16 @@
 
 # Erledigt
 
+## #64 Statistik-Screen: Absturz beim zweiten Öffnen (2026-07-27)
+
+- ~~**#64a** `Out of bounds get index '4' (on base: 'Array')` in `_on_stats_chapter_pressed`~~ —
+  `_on_stats_pressed()` baut die Kapitelliste bei jedem Öffnen neu und gibt die alten Buttons per
+  `queue_free()` frei. Das ist **aufgeschoben** bis zum Frame-Ende, die alten Knoten bleiben also
+  Kinder, während die neuen vier dazukommen: ab dem **zweiten** Öffnen lief die Highlight-Schleife
+  über 8 Kinder und indizierte damit in `STATS_CHAPTERS.keys()` (4) hinein. Fix: `remove_child()`
+  vor `queue_free()` (nebenbei verschwindet die kurz doppelte Liste), und das Highlight matcht den
+  auf dem Button hinterlegten `chapter_key` statt der Kindposition. **Der Hilfe-Screen hatte
+  denselben Defekt** (gleiches Muster, `_on_help_chapter_pressed`) und ist mitgefixt.
 ## #63 Server-Start zog LLM-Züge für unbesetzte Partien (2026-07-26)
 
 - ~~**#63** Beim Serverstart geladene Partien sollen erst „ziehen", wenn sich ein Mensch anmeldet~~ —
