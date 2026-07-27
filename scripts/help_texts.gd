@@ -90,6 +90,7 @@ Kampfmechaniken:
 • Verteidiger haben 1.5x Bonus
 • Batterien verursachen 3 Schaden pro Runde (halbe Wirkung gegen Bomber)
 • Flotten über 40 Schiffe kämpfen in Wellen
+• Werden beide Seiten restlos vernichtet, behält der Verteidiger das leere System — Besitz hängt nirgends an Schiffen. Der Angreifer gewinnt also nichts, auch die nächste Welle muss regulär erobern
 • Batterien nutzen sich gegen jede weitere Welle derselben Runde ab (−12% pro Welle, min. 40%) — massierte Großangriffe überwinden Festungen, einzelne kleine Wellen nicht
 • Pfeilfarben zeigen Reisezeit: Cyan=1, Grün=2, Gelb=3, Orange=4, Rot=5+ Runden
 • Eigene Flotten in Transit werden als Pfeile auf der Karte angezeigt
@@ -241,7 +242,8 @@ Je höher die Dominanz, desto gefährlicher die Rebellion:
 • Die Produktionsrate sinkt um 1 pro Runde (Untergrenze: 1) — handle schnell!
 • Rückeroberung kostet -2 Produktionspunkte (normal -1, plus -1 Kriegsschaden).
 • Batterien schützen vor Rebellion (voll ausgebaute Systeme sind immun).
-• Niedergeschlagene Rebellion: Schlägst du einen Aufstand nieder (Garnison siegt) oder eroberst du ein Rebellensystem zurück, ist dieses System 100 Runden lang immun — dasselbe System rebelliert nicht wieder und wieder. Wer die Rebellionswelle übersteht, festigt seine Herrschaft.""",
+• Niedergeschlagene Rebellion: Schlägst du einen Aufstand nieder (Garnison siegt) oder eroberst du ein Rebellensystem zurück, ist dieses System 100 Runden lang immun — dasselbe System rebelliert nicht wieder und wieder. Wer die Rebellionswelle übersteht, festigt seine Herrschaft.
+• Vernichten sich Garnison und Rebellen gegenseitig, gilt der Aufstand als niedergeschlagen: das System bleibt deins (leer) und ist ebenfalls geschützt.""",
 
 	"Fog of War": """Du siehst nur Systeme und Flotten in Sichtweite deiner eigenen Systeme und Stationen (250 Pixel).
 
@@ -501,6 +503,7 @@ Combat mechanics:
 - Defenders get 1.5x bonus
 - Batteries deal 3 damage per round (half effect vs bombers)
 - Fleets over 40 ships fight in waves
+- If both sides are wiped out completely, the defender keeps the emptied system — ownership never depends on having ships. The attacker gains nothing, and the next wave still has to conquer it properly
 - Batteries wear down against each successive wave in the same turn (−12% per wave, min. 40%) — massed assaults overcome fortresses, single small waves do not
 - Arrow colors show travel time: Cyan=1, Green=2, Yellow=3, Orange=4, Red=5+ turns
 - Your fleets in transit are shown as arrows on the map
@@ -652,7 +655,8 @@ The higher the dominance, the more dangerous the rebellion:
 - Their production rate drops by 1 per turn (floor: 1) -- act fast!
 - Reconquering costs -2 production (normal -1, plus -1 war damage).
 - Batteries protect against rebellion (fully upgraded systems are immune).
-- Putting a revolt down: if your garrison repels an uprising or you reconquer a rebel system, that system is immune to rebellion for 100 turns -- the same star won't revolt again and again. Ride out the rebellion wave and your rule becomes secure.""",
+- Putting a revolt down: if your garrison repels an uprising or you reconquer a rebel system, that system is immune to rebellion for 100 turns -- the same star won't revolt again and again. Ride out the rebellion wave and your rule becomes secure.
+- If garrison and rebels wipe each other out, the revolt counts as put down: the system stays yours (empty) and is protected as well.""",
 
 	"Fog of War": """You can only see systems and fleets within range of your own systems and stations (250 pixels).
 

@@ -907,3 +907,37 @@ es einen slot-rotierten Lauf (4 zyklische Reihenfolgen × N Spiele auf denselben
 
 **Diese Sektion ist die Referenz für künftige Vergleiche.** §16 (2026-07-12) misst den *sequenziellen* Stand
 und liegt zusätzlich vor der C-20a-Wellenänderung — beides ist überholt.
+
+## 19. Gegenseitige Auslöschung — zu selten zum Messen (RB-22, 2026-07-27)
+
+**Frage:** Bei beidseitiger Vernichtung fiel der umkämpfte Stern an *niemanden* (neutral). Soll
+stattdessen der Verteidiger ihn leer behalten — und gilt das auch für Aufstände?
+
+**Zuerst gemessen, wie oft der Fall überhaupt eintritt** (96 Spiele, 13.945 Runden, `--log-level=full`):
+
+| | Anzahl | Anteil |
+|---|---|---|
+| Kämpfe gesamt | 38.984 | |
+| davon beidseitige Auslöschung | 29 | **0,07 %** |
+| … davon an einem Spielerstern | 14 | 0,04 % |
+| Aufstände gesamt | 2.992 | |
+| davon beidseitig ausgelöscht | 6 | **0,20 %** |
+
+Rund **0,3 Vorkommen pro Spiel**, davon 0,15 an einem Spielerstern. **Damit ist die Frage nicht
+sim-entscheidbar:** eine feste Taktikreihenfolge erzeugt allein aus der Slot-Zuordnung ±6 pp
+Scheineffekt (§17a) — ein Effekt dieser Größe verschwindet darin restlos. Jeder A/B-Lauf hätte nur
+Rauschen geliefert, das sich als Befund lesen lässt. Entschieden wurde deshalb auf **Konsistenz**:
+nirgends sonst hängt Besitz an Schiffen (ein entblößter Stern bleibt deiner und produziert weiter),
+nur dieser Zweig ließ Besitz verdampfen — und schenkte der zweiten Angriffswelle einen Stern ohne
+Eroberungsstrafe.
+
+**Kontrolllauf über dieselben 96 Seeds nach der Änderung:** Siegverteilung **identisch**
+(Balanced 25, Economy 33, Fortress 8, Rush 27, 3 ohne Sieger), Runden 13.945 → 13.934,
+beidseitige Auslöschungen 29 → 28, Aufstands-Unentschieden 6 → 8 (regelunabhängig gezählt:
+niemand steht am Ende noch da). Wie vorhergesagt keine messbare Balance-Wirkung.
+
+⚠️ Methodenhinweis für später: der naive Detektor „`rebels_won` und 0 Überlebende" zählt nach der
+Änderung **null** Aufstands-Unentschieden — nicht weil sie aufhörten, sondern weil ein
+Unentschieden jetzt als niedergeschlagener Aufstand gilt. Regelabhängige Felder taugen nicht als
+Messgröße über eine Regeländerung hinweg.
+

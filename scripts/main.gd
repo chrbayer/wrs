@@ -6109,15 +6109,22 @@ func _build_shield_loss_text(report_data: Dictionary) -> String:
 ## The outcome line of a standard battle report. Pure function, same reason as the rebellion one
 ## below: this is where wording rots unnoticed.
 ##
-## RB-21b: mutual annihilation reaches this line as winner id -1 with nothing left, and the generic
-## "%s wins with %s" then rendered it as "Neutral wins with -" — a victory announced for a party
-## that never fought. The star DOES fall to nobody in that case (`resolve_combat`'s draw rule, and
-## unlike the rebellion case that is deliberate), but that is a draw, not a win by Neutral. A
-## defender that survives with an empty-looking force is a different thing and keeps its own line.
+## RB-22: mutual annihilation reaches this line as a winner with NOTHING left, which the generic
+## "%s wins with %s" rendered as "X wins with -". It is a draw, and since RB-22 the defender keeps
+## the emptied star, so the line says both — that nobody was left standing, and who still holds the
+## place. A neutral defender gets its own wording: there is no one to "keep" it.
+##
+## The check is deliberately "both sides brought ships and nothing is left", not "the winner has
+## nothing": an attacker wiped out by batteries over an EMPTY neutral star also ends with nothing on
+## the board, and that is not a mutual annihilation — the defender never had a ship to lose.
 func _build_battle_outcome_text(report_data: Dictionary) -> String:
 	var left := int(report_data.get("remaining_fighters", 0)) + int(report_data.get("remaining_bombers", 0))
-	if int(report_data.get("winner_id", -2)) == -1 and left <= 0:
-		return _t("cr_battle_draw")
+	var had_attackers := int(report_data.get("attacker_fighters", 0)) + int(report_data.get("attacker_bombers", 0)) > 0
+	var had_defenders := int(report_data.get("defender_fighters", 0)) + int(report_data.get("defender_bombers", 0)) > 0
+	if left <= 0 and had_attackers and had_defenders:
+		if int(report_data.get("winner_id", -2)) < 0:
+			return _t("cr_battle_draw_neutral")
+		return _t("cr_battle_draw_holds") % report_data["winner_name"]
 	return _t("cr_wins") % [
 		report_data["winner_name"],
 		_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
@@ -6128,11 +6135,13 @@ func _build_battle_outcome_text(report_data: Dictionary) -> String:
 ## headlessly — the #58 pattern (`_build_raid_report_text`): assembly that needs the whole HUD is a
 ## place where wording quietly rots.
 ##
-## RB-21: three outcomes, not two. A DRAW (both sides wiped out) used to fall into the rebel branch
-## and announce a takeover by a force that no longer exists — "the rebels take control with -".
+## RB-21/RB-22: three outcomes, not two. A DRAW (both sides wiped out) used to fall into the rebel
+## branch and announce a takeover by a force that no longer exists — "the rebels take control with -".
+## Since RB-22 the star stays with its owner in that case, so the line says what actually happened:
+## the revolt was put down, and it cost the whole garrison.
 func _build_rebellion_outcome_text(report_data: Dictionary) -> String:
 	if report_data.get("rebellion_draw", false):
-		return _t("cr_battle_draw")
+		return _t("cr_rebellion_draw")
 	if report_data["winner_name"] == "Rebels":
 		return _t("cr_rebels_seize") % _format_fb(report_data["remaining_fighters"], 0)
 	return _t("cr_holds") % [
@@ -8411,23 +8420,21 @@ func _process_rebellions() -> void:
 				system.bomber_count = combat_result.remaining_bombers
 				system.owner_id = combat_result.winner_id
 
-				# RB-21: mutual annihilation is a DRAW, not a rebel victory. `resolve_combat` reports a
-				# draw as winner -1 ("system becomes neutral") — and the rebels are passed as attacker
-				# id -1 as well, so the two are indistinguishable by winner id alone. Reading a draw as
-				# a rebel win handed the star the full rebel treatment: decaying rebel production, and
-				# the RB-14 reconquest penalty on top of the normal one, for a revolt nobody survived.
-				# It also produced the report line "the rebels take control with -", i.e. with nothing.
-				var rebellion_draw: bool = combat_result.winner_id == -1 \
+				# RB-22: mutual annihilation is a DRAW — the revolt was put down at the cost of the
+				# entire garrison. `resolve_combat` now returns the DEFENDER for a draw, so the star
+				# simply stays with its owner (empty) and falls into the "repelled" branch below,
+				# including its rebellion-protection window. The flag is only for the report, which
+				# must not call this a normal victory: nobody is left standing.
+				var rebellion_draw: bool = combat_result.winner_id == player_id \
 					and combat_result.remaining_fighters + combat_result.remaining_bombers == 0
 				var reb_carriers_lost := 0  # FUT-38
 				if combat_result.winner_id != player_id:
 					# Rebels won — system becomes neutral; its parked carriers are lost (defenceless, FUT-38)
 					reb_carriers_lost = system.carrier_count
 					system.carrier_count = 0
-					if not rebellion_draw:
-						system.is_rebel = true
-						system.rebel_production_decay = 0
-						system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
+					system.is_rebel = true
+					system.rebel_production_decay = 0
+					system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
 				else:
 					# Garrison repelled the revolt — shield it from another rebellion for a while
 					system.rebellion_protected_until_turn = current_turn + ShipTypes.REBELLION_PROTECTION_TURNS

@@ -626,15 +626,20 @@ func _init() -> void:
 		if g15.systems[1].is_rebel:
 			_fail("a drawn revolt still turned the star REBEL — decaying production and the RB-14 "
 				+ "reconquest penalty for a rebellion that nobody won")
-		if g15.systems[1].owner_id != -1 or g15.systems[1].fighter_count != 0:
-			_fail("after a drawn revolt the star is owner %d with %d fighters, expected neutral/empty"
+		# RB-22: the revolt was put down at the cost of the whole garrison — the star stays OWNED.
+		if g15.systems[1].owner_id != 0 or g15.systems[1].fighter_count != 0:
+			_fail("after a drawn revolt the star is owner %d with %d fighters, expected owner 0, empty"
 				% [g15.systems[1].owner_id, g15.systems[1].fighter_count])
-		# The wording must not announce a takeover by a force that no longer exists.
+		# A put-down revolt earns the RB-20 protection window, and a draw IS a put-down revolt.
+		if g15.systems[1].rebellion_protected_until_turn <= g15.current_turn:
+			_fail("a drawn revolt did not earn the RB-20 protection window (until %d, turn %d)"
+				% [g15.systems[1].rebellion_protected_until_turn, g15.current_turn])
+		# The wording must not announce a takeover by a force that no longer exists, nor a plain win.
 		for lang in ["de", "en"]:
 			UiStrings.lang = lang
 			g15.ui_language = lang
 			var dtxt: String = g15._build_rebellion_outcome_text(dr)
-			if UiStrings.t("cr_battle_draw") not in dtxt:
+			if UiStrings.t("cr_rebellion_draw") not in dtxt:
 				_fail("%s: a drawn revolt is not reported as a draw: %s" % [lang, dtxt])
 			if UiStrings.t("cr_rebels_seize").split("%")[0] in dtxt:
 				_fail("%s: a drawn revolt still says the rebels seized control: %s" % [lang, dtxt])
@@ -674,9 +679,11 @@ func _init() -> void:
 			_fail("seed 503 no longer produces a mutual annihilation (%d left) — re-pin the seed"
 				% int(pr["remaining_fighters"]))
 		else:
-			if g17.systems[1].owner_id != -1 or g17.systems[1].fighter_count != 0:
-				_fail("after a drawn battle the star is owner %d with %d fighters, expected neutral"
-					% [g17.systems[1].owner_id, g17.systems[1].fighter_count])
+			# RB-22: the defender keeps the emptied star — ownership does not hang on ships.
+			if g17.systems[1].owner_id != 1 or g17.systems[1].fighter_count != 0:
+				_fail("after a drawn battle the star is owner %d with %d fighters, expected the "
+					% [g17.systems[1].owner_id, g17.systems[1].fighter_count]
+					+ "DEFENDER (1) with an empty garrison")
 			# Nobody conquered it, so no conquest penalty may be charged to the production rate.
 			if g17.systems[1].production_rate != 4:
 				_fail("a drawn battle charged a conquest penalty: production %d, expected 4"
@@ -685,11 +692,10 @@ func _init() -> void:
 				UiStrings.lang = lang
 				g17.ui_language = lang
 				var ptxt: String = g17._build_battle_outcome_text(pr)
-				if UiStrings.t("cr_battle_draw") not in ptxt:
+				if UiStrings.t("cr_battle_draw_holds").split("%")[0] not in ptxt:
 					_fail("%s: a drawn battle is not reported as a draw: %s" % [lang, ptxt])
-				if UiStrings.t("cr_wins").split("%")[0].strip_edges() != "" \
-						and ptxt.begins_with(UiStrings.t("cr_wins").split("%")[0]):
-					_fail("%s: a drawn battle still announces a winner: %s" % [lang, ptxt])
+				if "Defender" not in ptxt:
+					_fail("%s: the draw line does not say who keeps the star: %s" % [lang, ptxt])
 	g17.free()
 
 	# Positive control: an ordinary won battle must still name its winner and what is left standing.
@@ -701,13 +707,22 @@ func _init() -> void:
 	var wtxt: String = g18._build_battle_outcome_text(won)
 	if "Attacker" not in wtxt or "4 F" not in wtxt:
 		_fail("a won battle no longer names winner and survivors: %s" % wtxt)
-	if UiStrings.t("cr_battle_draw") in wtxt:
+	if UiStrings.t("cr_battle_draw_holds").split("%")[0] in wtxt:
 		_fail("a won battle is reported as a draw: %s" % wtxt)
 	# A defender that HOLDS with survivors is not a draw either, even when it is the neutral owner.
 	var held: String = g18._build_battle_outcome_text({"winner_id": -1, "winner_name": "Neutral",
+		"attacker_fighters": 5, "attacker_bombers": 0, "defender_fighters": 4, "defender_bombers": 0,
 		"remaining_fighters": 3, "remaining_bombers": 0})
-	if UiStrings.t("cr_battle_draw") in held:
+	if UiStrings.t("cr_battle_draw_neutral") in held:
 		_fail("a neutral garrison that survived was reported as a draw: %s" % held)
+	# An attacker wiped out by batteries over an EMPTY neutral star is not a mutual annihilation
+	# either — the defender never had a ship to lose. This is what the "both brought ships" guard is
+	# for; without it the line would claim a draw for a fight only one side was in.
+	var batwipe: String = g18._build_battle_outcome_text({"winner_id": -1, "winner_name": "Neutral",
+		"attacker_fighters": 5, "attacker_bombers": 0, "defender_fighters": 0, "defender_bombers": 0,
+		"remaining_fighters": 0, "remaining_bombers": 0})
+	if UiStrings.t("cr_battle_draw_neutral") in batwipe or UiStrings.t("cr_battle_draw_holds").split("%")[0] in batwipe:
+		_fail("an attacker wiped over an empty star was reported as a mutual annihilation: %s" % batwipe)
 	g18.free()
 
 	# ── 13b. SC-21: the same tally, split by opponent. Rebels and marauders are NOT player ids —

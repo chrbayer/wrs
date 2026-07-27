@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#72`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#73`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,28 @@
 ---
 
 # Erledigt
+
+## #72 Gegenseitige Auslöschung: Verteidiger behält den Stern (RB-22, 2026-07-27)
+
+- Untersuchung wie gewünscht — und sie hat die Sim **abgewählt**, statt sie zu fahren: der Fall tritt
+  in 0,07 % aller Kämpfe und 0,2 % aller Aufstände auf (96 Spiele, 38.984 Kämpfe), also ~0,3 mal pro
+  Spiel. Das liegt weit unter den ±6 pp Slot-Rauschen aus §17a; ein A/B hätte nur Rauschen geliefert.
+  Details in BALANCE-ANALYSE §19.
+- Entschieden wurde deshalb auf **Konsistenz**: nirgends sonst im Spiel hängt Besitz an Schiffen —
+  ein entblößter Stern bleibt deiner und produziert weiter. Nur dieser Zweig ließ Besitz verdampfen,
+  *weil* die Schiffe weg waren, und schenkte der nächsten Angriffswelle einen Stern ohne
+  Eroberungsstrafe.
+- Eine Regel für beide Fälle, an der Wurzel (`resolve_combat` gibt beim Unentschieden die
+  **Verteidiger-Id** zurück). Alles andere fällt korrekt heraus: neutraler Verteidiger ist `-1`, der
+  Stern bleibt also unbesessen; im Aufstand ist es der Garnisonsbesitzer, der Aufstand gilt als
+  niedergeschlagen samt RB-20-Schutzfenster.
+- Drei Fremdaufrufer vorher geprüft: der Raid liest nur Verlustzahlen, die Station bleibt konsistent
+  leer beim Besitzer, der Abfang-Zweig ist durch sein `surviving > 0` abgesichert.
+- Kontrolllauf über dieselben 96 Seeds: Siegverteilung **identisch** (25/33/8/27). Wie vorhergesagt.
+- Berichtstexte sagen jetzt den Ausgang statt einen Sieger mit nichts: `cr_battle_draw_holds`,
+  `cr_battle_draw_neutral`, `cr_rebellion_draw`. Bedingung ist ausdrücklich „**beide** Seiten hatten
+  Schiffe" — ein von Batterien über einem leeren Neutralstern vernichteter Angreifer ist keine
+  gegenseitige Auslöschung.
 
 ## #71 „Neutral gewinnt mit -" im normalen Kampfbericht (RB-21b, 2026-07-27)
 

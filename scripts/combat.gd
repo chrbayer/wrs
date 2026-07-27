@@ -165,8 +165,13 @@ static func resolve_combat(att_fighters: int, att_bombers: int, attacker_id: int
 		rem_fighters = defenders_f
 		rem_bombers = defenders_b
 	else:
-		# Draw - defender wins with 0 ships (system becomes neutral)
-		winner = -1
+		# RB-22: mutual annihilation — the DEFENDER keeps the target, empty. Ownership does not hang
+		# on having ships anywhere else in this game (a star stripped of its garrison stays yours and
+		# keeps producing); only this branch used to hand the target to nobody, which also handed the
+		# attacker's next wave a free star with no conquest penalty. Returning the defender id makes
+		# the outcome fall out correctly everywhere: a NEUTRAL defender is `-1`, so an unowned star
+		# still stays unowned, and a revolt returns the garrison owner, i.e. the revolt was put down.
+		winner = defender_id
 		rem_fighters = 0
 		rem_bombers = 0
 
