@@ -450,6 +450,79 @@ func _init() -> void:
 		_fail("the fog did not lift after the game ended")
 	g5.free()
 
+	# ── 12b. SC-22: the exchange-rate curve. Two halves: the counters must be present in EVERY
+	#        recorded entry (a real save had 3 of 10 rounds without them — the rounds nobody fought,
+	#        which never get patched — and the chart reads them straight), and the derived rate has
+	#        to survive the cases a division cannot: nothing fought yet, and no losses at all.
+	var g12 = _board()
+	g12.server_mode = false
+	g12.game_started = true
+	g12.current_player = 0
+	g12._stats_history.clear()
+	g12._stats_combat.clear()
+	g12._stats_combat_done.clear()
+	g12.current_turn = 1
+	g12._record_stats_history()                     # round 1: nobody has fought yet
+	g12.current_turn = 2
+	g12._accumulate_combat_stats(0, [{"attacker_id": 0, "defender_id": 1,
+		"attacker_fighter_losses": 10, "defender_fighter_losses": 20}], 2)
+	g12._record_stats_history()                     # round 2: recorded AFTER the reports
+	g12.current_turn = 3
+	g12._record_stats_history()                     # round 3: no battles at all — the hole case
+	for e in g12._stats_history[0]:
+		for k in ["losses_f", "kills_f", "losses_c", "kills_c"]:
+			if not (e as Dictionary).has(k):
+				_fail("history entry for turn %d has no '%s' — the chart would read a missing key"
+					% [int(e["turn"]), k])
+	var r1: float = g12._stats_entry_ratio(g12._stats_history[0][0])
+	var r2: float = g12._stats_entry_ratio(g12._stats_history[0][1])
+	var r3: float = g12._stats_entry_ratio(g12._stats_history[0][2])
+	if r1 >= 0.0:
+		_fail("a round before the first battle reports a rate of %.2f instead of 'none'" % r1)
+	if absf(r2 - 2.0) > 0.001:
+		_fail("cumulative rate wrong: %.2f, expected 20/10 = 2.00" % r2)
+	if absf(r3 - 2.0) > 0.001:
+		_fail("a round without battles lost the running rate (%.2f) — it must carry forward" % r3)
+	# No losses of one's own is the best possible round, not an error: capped, never infinite.
+	if absf(g12._stats_entry_ratio({"kills_f": 9, "losses_f": 0}) - g12.STATS_RATIO_CAP) > 0.001:
+		_fail("a lossless record is not reported at the cap: %.2f"
+			% g12._stats_entry_ratio({"kills_f": 9, "losses_f": 0}))
+	if g12._stats_entry_ratio({}) >= 0.0:
+		_fail("an empty entry produces a rate instead of 'none'")
+	# Carriers count on both sides of the fraction (they are ships that were lost).
+	if absf(g12._stats_entry_ratio({"kills_f": 1, "kills_c": 1, "losses_f": 1}) - 2.0) > 0.001:
+		_fail("carrier kills are missing from the rate")
+	# A series recorded before the seeding (a real save had holes in 3 of 10 rounds) is repaired on
+	# load by carrying the totals forward. That is exact, not a guess: an entry lacks them precisely
+	# when no report arrived that round, i.e. when the tally did not move. The positive control is
+	# that a value which IS present must win over the carried one.
+	var g13 = _board()
+	g13._restore_stats_from_state({"stats_history": {"0": [
+		{"turn": 1, "losses_f": 10, "kills_f": 20},
+		{"turn": 2},                                    # no battles — must inherit 10/20
+		{"turn": 3, "losses_f": 15, "kills_f": 45},
+		{"turn": 4},
+	]}})
+	var rep: Array = g13._stats_history[0]
+	if int(rep[1].get("kills_f", -1)) != 20 or int(rep[1].get("losses_f", -1)) != 10:
+		_fail("a hole in an old series was not filled from the previous round: %s" % rep[1])
+	if int(rep[2]["kills_f"]) != 45:
+		_fail("the repair overwrote a value the entry actually had: %s" % rep[2])
+	if int(rep[3].get("kills_f", -1)) != 45:
+		_fail("the repair does not carry the LATEST value forward: %s" % rep[3])
+	if absf(g13._stats_entry_ratio(rep[1]) - 2.0) > 0.001:
+		_fail("the repaired round still has no rate: %.2f" % g13._stats_entry_ratio(rep[1]))
+	g13.free()
+
+	# The chapter text must explain the second meaning of a break in that chart.
+	for lang in ["de", "en"]:
+		UiStrings.lang = lang
+		g12.ui_language = lang
+		var htxt: String = g12._build_stats_text(g12._build_stats_snapshot(0), "history")
+		if UiStrings.t("stats_history_ratio_note").split("%")[0].strip_edges() not in htxt:
+			_fail("%s: the history chapter does not explain the rate curve: %s" % [lang, htxt])
+	g12.free()
+
 	# ── 13b. SC-21: the same tally, split by opponent. Rebels and marauders are NOT player ids —
 	#        a revolt has no owner at all and a marauder raid arrives as owner -2 — so a split that
 	#        only knows player ids would silently drop exactly the fights the totals do count.

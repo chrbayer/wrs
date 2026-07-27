@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#67`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#68`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,28 @@
 ---
 
 # Erledigt
+
+## #67 Austauschrate als vierte Kurve im Verlauf (SC-22, 2026-07-27)
+
+- Vierte Kurve im Kapitel Verlauf: **kumulative** Austauschrate mit Referenzlinie bei 1.0.
+  Bewusst nicht die Rundenrate — die ist in jeder kampflosen Runde undefiniert, und diese Lücken
+  hätten einer unterbrochenen Linie eine **zweite** Bedeutung gegeben, während sie in den übrigen
+  Diagrammen ausschließlich „diese Runde nicht gesehen" heißt (SC-11). Der Kapiteltext benennt die
+  Bedeutung im Ratendiagramm jetzt ausdrücklich.
+- Vorbedingung, die dabei auffiel: `_accumulate_combat_stats` patcht den Verlaufseintrag nur, wenn
+  es überhaupt Berichte gab — in Runden ohne Gefecht fehlten die Zähler also ganz. Im Spielstand des
+  Melders **3 von 10 Runden**; das Diagramm liest die Felder direkt. `_record_stats_history()` legt
+  sie jetzt beim Anlegen mit an, der Patch korrigiert nur noch die eigene Runde.
+- Altstände werden beim Laden repariert (`_fill_history_counters`): Zähler der Vorrunde übernehmen.
+  Das ist **exakt**, keine Schätzung — ein Eintrag hat die Felder genau dann nicht, wenn kein Bericht
+  ankam, also genau dann, wenn sich der Zähler nicht bewegt hat. Verifiziert am echten Spielstand:
+  Kurve läuft danach über alle 10 Runden durch.
+- Verlustfreie Runden sind unendlich, nicht falsch → gedeckelt bei `STATS_RATIO_CAP` (3.0), statt
+  die Kurve gegen die Achse zu drücken. Vor dem ersten Gefecht gibt es keine Rate, dort beginnt die
+  Kurve später.
+- Tests (Schritt `stats`): Zähler in **jedem** Eintrag, Rate für „noch nichts", Deckel, Träger,
+  Altstand-Reparatur mit Positivkontrolle, DE+EN-Kapiteltext. Negativkontrolle gefahren: ohne das
+  Seeding meldet der Test die fehlenden Felder Runde für Runde.
 
 ## #66 Fremdes Bündnis wurde als eigenes angezeigt (AL-71, 2026-07-27)
 

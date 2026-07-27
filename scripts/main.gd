@@ -251,6 +251,10 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 ## Client-local by design — never sent, so reconnect gaps stay gaps (see _record_stats_history).
 var _stats_history: Dictionary = {}
 const STATS_HISTORY_MAX := 500
+## SC-22: ceiling for the plotted exchange rate. A cumulative rate with no own losses at all is
+## unbounded, and one runaway point would flatten the whole curve against the axis. Capped rather
+## than dropped, because "better than 3:1" is still the honest reading of such a round.
+const STATS_RATIO_CAP := 3.0
 ## FUT-48 §4.4: cumulative losses/kills per player, attributed from the reports they receive.
 var _stats_combat: Dictionary = {}
 ## SC-21: the same tally split by opponent — {player_id: {foe_id: {losses_f, ...}}}. Foe ids are
@@ -6663,7 +6667,9 @@ func _ensure_stats_screen() -> void:
 	# FUT-48 stage 2: the curves. main.gd owns the drawing (same arrangement as the map overlays),
 	# so the Control itself needs no script of its own.
 	_stats_chart = Control.new()
-	_stats_chart.custom_minimum_size = Vector2(0, 300)
+	# SC-22: four charts now share the height (was three) — the right-hand side is a ScrollContainer,
+	# so growing it scrolls rather than pushing the dialog out of shape.
+	_stats_chart.custom_minimum_size = Vector2(0, 386)
 	_stats_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats_chart.visible = false
 	_stats_chart.draw.connect(_draw_stats_history.bind(_stats_chart))
@@ -8924,7 +8930,7 @@ func _record_stats_history() -> void:
 	var snap := _build_stats_snapshot(current_player)
 	var o: Dictionary = snap["own"]
 	var t: Dictionary = snap["transit"]
-	series.append({
+	var entry := {
 		"turn": current_turn,
 		"systems": o["systems"],
 		"production": o["production"],
@@ -8934,7 +8940,16 @@ func _record_stats_history() -> void:
 		"transit_f": t["fighters"], "transit_b": t["bombers"], "transit_c": t["carriers"],
 		"batteries": o["batteries"], "stations": o["stations"], "shield_lines": o["shield_lines"],
 		"dominance": float(snap["dominance"]),
-	})
+	}
+	# SC-22: seed the running tally into every entry. _accumulate_combat_stats patches this turn's
+	# entry afterwards, but ONLY when there were reports at all — so a round in which nobody fought
+	# used to leave an entry without these keys, a hole in the middle of the series that any chart
+	# reading them would fall into. Seeding makes them present by construction; the patch then just
+	# corrects the round the reports belong to.
+	var cb: Dictionary = snap["combat"]
+	for k in cb:
+		entry[k] = int(cb[k])
+	series.append(entry)
 	if series.size() > STATS_HISTORY_MAX:
 		series.remove_at(0)
 
@@ -8954,6 +8969,7 @@ func _restore_stats_from_state(state: Dictionary) -> void:
 	_stats_history = GameStateSerializer._deserialize_stats_history(state.get("stats_history", {}))
 	_stats_combat = GameStateSerializer._deserialize_stats_combat(state.get("stats_combat", {}))
 	_stats_combat_foes = GameStateSerializer._deserialize_stats_foes(state.get("stats_combat_foes", {}))
+	_fill_history_counters()
 	# _stats_combat_done stays empty on purpose: a save is written either mid-round (this round's
 	# battles have not been tallied yet) or after the round wrap with `turn` already advanced, so
 	# there is nothing to guard against — and a stale guard would SKIP a real round.
@@ -8969,6 +8985,29 @@ func _restore_stats_from_state(state: Dictionary) -> void:
 			any = any or int(tot[k]) != 0
 		if any and (_stats_combat_foes.get(pid, {}) as Dictionary).is_empty():
 			_stats_combat_foes[pid] = {ShipTypes.STATS_FOE_UNKNOWN: tot.duplicate()}
+
+
+## SC-22: repair a history series recorded before the counters were seeded into every entry.
+##
+## Carrying the previous entry's totals forward is EXACT here, not a guess: an entry is missing them
+## precisely when `_accumulate_combat_stats` never ran for that round, which happens precisely when
+## the player received no combat report at all — i.e. when the tally did not move. A round the player
+## missed entirely leaves no entry at all (an SC-11 turn gap), so it cannot be confused with this.
+## Without the repair those rounds break the rate curve, which in that chart is reserved for "no
+## battle fought yet" and would here be plain wrong.
+func _fill_history_counters() -> void:
+	var keys := ["losses_f", "losses_b", "losses_c", "kills_f", "kills_b", "kills_c"]
+	for pid in _stats_history:
+		var carried := {}
+		for k in keys:
+			carried[k] = 0
+		for e in _stats_history[pid]:
+			var entry: Dictionary = e
+			for k in keys:
+				if entry.has(k):
+					carried[k] = int(entry[k])
+				else:
+					entry[k] = carried[k]
 
 
 ## FUT-48 §4.4 — cumulative losses and kills.
@@ -9152,7 +9191,7 @@ func _report_share(rep: Dictionary, key: String, player_id: int) -> Dictionary:
 	return {}
 
 
-## Draws the history chapter: three stacked mini-charts sharing one turn axis.
+## Draws the history chapter: four stacked mini-charts sharing one turn axis.
 ## Connected to the chart Control's `draw` signal — main.gd owns the drawing, like the map overlays.
 func _draw_stats_history(c: Control) -> void:
 	var series: Array = _stats_history.get(current_player, [])
@@ -9168,7 +9207,7 @@ func _draw_stats_history(c: Control) -> void:
 	var pad_t := 14.0          # the first chart's title sits ABOVE its frame and would be clipped
 	var gap := 20.0            # vertical room for the next chart's title
 	var plot_w := maxf(10.0, w - pad_l - pad_r)
-	var plot_h := maxf(10.0, (h - pad_t - 14.0 - 2.0 * gap) / 3.0)
+	var plot_h := maxf(10.0, (h - pad_t - 14.0 - 3.0 * gap) / 4.0)
 	var t_first := int(series[0]["turn"])
 	var t_last := int(series[-1]["turn"])
 	var span := maxi(1, t_last - t_first)
@@ -9179,10 +9218,16 @@ func _draw_stats_history(c: Control) -> void:
 		float(_stats_victory_threshold()), font)
 	_draw_stats_series(c, series, "production", Rect2(pad_l, pad_t + plot_h + gap, plot_w, plot_h),
 		t_first, span, col, _t("stats_chart_production"), false, -1.0, font)
-	var last_top := pad_t + 2.0 * (plot_h + gap)
-	_draw_stats_series(c, series, "garrison_f", Rect2(pad_l, last_top, plot_w, plot_h),
+	_draw_stats_series(c, series, "garrison_f", Rect2(pad_l, pad_t + 2.0 * (plot_h + gap), plot_w, plot_h),
 		t_first, span, col, _t("stats_chart_forces"), false, -1.0, font)
-	# Turn axis, once, under the bottom chart — all three share it.
+	# SC-22: the exchange rate is DERIVED from the two cumulative counters, not stored — one number
+	# that would have to be kept in step with them everywhere they are patched. The 1.0 marker is the
+	# whole point of the chart: above it the fighting is paying for itself, below it it is not.
+	var last_top := pad_t + 3.0 * (plot_h + gap)
+	_draw_stats_series(c, series, "", Rect2(pad_l, last_top, plot_w, plot_h),
+		t_first, span, col, _t("stats_chart_ratio"), false, 1.0, font,
+		func(e: Dictionary) -> float: return _stats_entry_ratio(e))
+	# Turn axis, once, under the bottom chart — all four share it.
 	var axis_col := Color(0.6, 0.6, 0.65)
 	c.draw_string(font, Vector2(pad_l, last_top + plot_h + 12.0), _t("stats_turn") % t_first,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, axis_col)
@@ -9191,13 +9236,19 @@ func _draw_stats_history(c: Control) -> void:
 		last_top + plot_h + 12.0), last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, axis_col)
 
 
-## One mini-chart. `marker` >= 0 draws a horizontal reference line (victory / rebellion threshold).
+## One mini-chart. `marker` >= 0 draws a horizontal reference line (victory / rebellion threshold,
+## or the 1.0 break-even of the exchange rate).
+##
+## `value_fn` (SC-22) supplies a DERIVED value per entry instead of reading `key`, and may return a
+## negative number for "no value in this round" — those points are skipped and break the line, which
+## is why the chapter text has to say what a break means in that chart (there it is "no battles yet",
+## not the SC-11 "you did not see this round").
 func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 		t_first: int, span: int, col: Color, title: String, as_percent: bool,
-		marker: float, font: Font) -> void:
+		marker: float, font: Font, value_fn := Callable()) -> void:
 	var vmax := 0.0
 	for e in series:
-		vmax = maxf(vmax, float(e[key]))
+		vmax = maxf(vmax, _stats_series_value(e, key, value_fn))
 	if marker > 0.0:
 		vmax = maxf(vmax, marker)
 	if vmax <= 0.0:
@@ -9210,9 +9261,11 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 	c.draw_line(rect.position, rect.position + Vector2(0, rect.size.y), frame, 1.0)
 	c.draw_string(font, rect.position + Vector2(2, -3), title,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.75, 0.8))
+	# A rate needs its decimal — "2" for 2.4:1 would be a different statement.
+	var vmax_txt := ("%.0f%%" % (vmax * 100.0)) if as_percent else \
+		(("%.1f" % vmax) if value_fn.is_valid() else ("%d" % int(vmax)))
 	c.draw_string(font, rect.position + Vector2(rect.size.x + 4, rect.size.y * 0.35),
-		("%.0f%%" % (vmax * 100.0)) if as_percent else ("%d" % int(vmax)),
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.6, 0.65))
+		vmax_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.6, 0.65))
 	if marker > 0.0:
 		var my := rect.position.y + rect.size.y * (1.0 - marker / vmax)
 		c.draw_line(Vector2(rect.position.x, my), Vector2(rect.position.x + rect.size.x, my),
@@ -9222,8 +9275,13 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 	var prev_turn := -99
 	for e in series:
 		var turn := int(e["turn"])
+		var v := _stats_series_value(e, key, value_fn)
+		if v < 0.0:
+			prev_pt = Vector2.INF   # undefined this round — no point, and the line must not bridge it
+			prev_turn = -99
+			continue
 		var x := rect.position.x + rect.size.x * (float(turn - t_first) / float(span))
-		var y := rect.position.y + rect.size.y * (1.0 - clampf(float(e[key]) / vmax, 0.0, 1.0))
+		var y := rect.position.y + rect.size.y * (1.0 - clampf(v / vmax, 0.0, 1.0))
 		var pt := Vector2(x, y)
 		# A gap in the recorded turns is drawn as a BREAK, never bridged — the player did not see
 		# those rounds, and a connecting line would claim otherwise.
@@ -9233,6 +9291,30 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 			c.draw_circle(pt, 2.0, col)
 		prev_pt = pt
 		prev_turn = turn
+
+
+## One entry's plotted value: the derived one when a `value_fn` was supplied, otherwise the stored
+## key. Missing keys read as 0 rather than throwing — a series recorded before a key existed (an old
+## save) must not take the whole screen down with it.
+func _stats_series_value(e: Dictionary, key: String, value_fn: Callable) -> float:
+	if value_fn.is_valid():
+		return float(value_fn.call(e))
+	return float(e.get(key, 0))
+
+
+## SC-22: cumulative exchange rate of one history entry — enemy ships lost per own ship lost — or
+## -1.0 while there is nothing to divide yet (no battle fought by this turn). Losses of 0 with kills
+## on the board are not an error but the best possible round; they are reported at the cap instead of
+## as infinity. Derived on read, never stored: it would be a third number to keep in step with the
+## two counters everywhere they are written.
+func _stats_entry_ratio(e: Dictionary) -> float:
+	var lost := int(e.get("losses_f", 0)) + int(e.get("losses_b", 0)) + int(e.get("losses_c", 0))
+	var killed := int(e.get("kills_f", 0)) + int(e.get("kills_b", 0)) + int(e.get("kills_c", 0))
+	if lost == 0 and killed == 0:
+		return -1.0
+	if lost == 0:
+		return STATS_RATIO_CAP
+	return minf(float(killed) / float(lost), STATS_RATIO_CAP)
 
 
 ## Victory threshold as a fraction, or -1 when the mode has none (conquest).
@@ -9274,6 +9356,9 @@ func _stats_text_history() -> String:
 		series.size()] + "\n"
 	if gaps > 0:
 		out += _t("stats_history_gaps") % gaps + "\n"
+	# SC-22: the rate chart carries a second kind of break — rounds before the first battle have no
+	# rate at all. Saying so here is what keeps the SC-11 gap wording honest for the other charts.
+	out += "\n" + _t("stats_history_ratio_note") % STATS_RATIO_CAP + "\n"
 	return out
 
 
