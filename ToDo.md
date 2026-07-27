@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#70`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#71`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,26 @@
 ---
 
 # Erledigt
+
+## #70 Aufstand mit beidseitiger Auslöschung galt als Rebellensieg (RB-21, 2026-07-27)
+
+- Aus dem Playtest: Kampfbericht meldet „Rebellen: 6 F, Garnison: 9 F — Verluste Rebellen 6,
+  Garnison 9" und dann **„Rebellen übernehmen die Kontrolle mit -"**. Eine Übernahme durch eine
+  Streitmacht, die es nicht mehr gibt.
+- Ursache: `resolve_combat` meldet das Unentschieden als `winner = -1` mit dem Kommentar „system
+  becomes neutral" — und im Aufstand ist der **Angreifer ebenfalls -1**. Beide Fälle sind an der
+  Siegerkennung nicht unterscheidbar, also lief das Unentschieden in den Rebellen-Zweig.
+- Folgen waren nicht nur kosmetisch: der Stern wurde `is_rebel` — abklingende Rebellenproduktion,
+  und bei der Rückeroberung die RB-14-Strafe **zusätzlich** zur normalen. Für einen Aufstand, den
+  niemand überlebt hat. Jetzt bleibt er schlicht **neutral**, Rückeroberung ist eine gewöhnliche
+  Neutralen-Eroberung ohne Strafe (PR-11).
+- Ergebnistext als reine Funktion herausgezogen (`_build_rebellion_outcome_text`, Muster #58) —
+  drei Ausgänge statt zwei, headless prüfbar.
+- Test deterministisch über den echten `_process_rebellions()`: **Seed 28** erzeugt die beidseitige
+  Auslöschung (6 gegen 6), **Seed 60** den echten Rebellensieg als Positivkontrolle — ohne den
+  wäre nicht bewiesen, dass es Rebellensterne überhaupt noch gibt. Unentschieden sind selten:
+  auf einem ungleichen Brett kam in 521 Aufständen keines vor, deshalb der feste Seed.
+  Negativkontrolle liefert wörtlich den gemeldeten Satz.
 
 ## #69 Rebellionsverluste: eigene Überläufer zählten als Abschuss (SC-23, 2026-07-27)
 

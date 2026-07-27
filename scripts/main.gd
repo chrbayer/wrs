@@ -6106,6 +6106,23 @@ func _build_shield_loss_text(report_data: Dictionary) -> String:
 
 ## #58: raid report body, split out of _show_combat_report so it can be exercised headlessly —
 ## the report is pure text assembly, but it used to sit inside a function that needs the whole HUD.
+## The outcome line of a rebellion report. Pure function over the report, so the wording is checkable
+## headlessly — the #58 pattern (`_build_raid_report_text`): assembly that needs the whole HUD is a
+## place where wording quietly rots.
+##
+## RB-21: three outcomes, not two. A DRAW (both sides wiped out) used to fall into the rebel branch
+## and announce a takeover by a force that no longer exists — "the rebels take control with -".
+func _build_rebellion_outcome_text(report_data: Dictionary) -> String:
+	if report_data.get("rebellion_draw", false):
+		return _t("cr_rebels_draw")
+	if report_data["winner_name"] == "Rebels":
+		return _t("cr_rebels_seize") % _format_fb(report_data["remaining_fighters"], 0)
+	return _t("cr_holds") % [
+		report_data["winner_name"],
+		_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
+	]
+
+
 func _build_raid_report_text(report_data: Dictionary) -> String:
 	var report_text := _t("cr_raid_intro") % [report_data["attacker_name"],
 		report_data["system_name"], report_data["defender_name"]] + "\n\n"
@@ -6309,15 +6326,7 @@ func _show_combat_report() -> void:
 		) + "\n\n"
 
 		report_text += _t("cr_outcome") + "\n"
-		if report_data["winner_name"] == "Rebels":
-			report_text += _t("cr_rebels_seize") % _format_fb(
-				report_data["remaining_fighters"], 0
-			)
-		else:
-			report_text += _t("cr_holds") % [
-				report_data["winner_name"],
-				_format_fb(report_data["remaining_fighters"], report_data["remaining_bombers"])
-			]
+		report_text += _build_rebellion_outcome_text(report_data)
 		if report_data.get("carriers_lost", 0) > 0:
 			report_text += "\n" + _t("cr_carriers_lost") % report_data["carriers_lost"]
 	else:
@@ -8387,14 +8396,23 @@ func _process_rebellions() -> void:
 				system.bomber_count = combat_result.remaining_bombers
 				system.owner_id = combat_result.winner_id
 
+				# RB-21: mutual annihilation is a DRAW, not a rebel victory. `resolve_combat` reports a
+				# draw as winner -1 ("system becomes neutral") — and the rebels are passed as attacker
+				# id -1 as well, so the two are indistinguishable by winner id alone. Reading a draw as
+				# a rebel win handed the star the full rebel treatment: decaying rebel production, and
+				# the RB-14 reconquest penalty on top of the normal one, for a revolt nobody survived.
+				# It also produced the report line "the rebels take control with -", i.e. with nothing.
+				var rebellion_draw: bool = combat_result.winner_id == -1 \
+					and combat_result.remaining_fighters + combat_result.remaining_bombers == 0
 				var reb_carriers_lost := 0  # FUT-38
 				if combat_result.winner_id != player_id:
 					# Rebels won — system becomes neutral; its parked carriers are lost (defenceless, FUT-38)
 					reb_carriers_lost = system.carrier_count
 					system.carrier_count = 0
-					system.is_rebel = true
-					system.rebel_production_decay = 0
-					system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
+					if not rebellion_draw:
+						system.is_rebel = true
+						system.rebel_production_decay = 0
+						system.set_production_mode(StarSystem.ProductionMode.FIGHTERS)
 				else:
 					# Garrison repelled the revolt — shield it from another rebellion for a while
 					system.rebellion_protected_until_turn = current_turn + ShipTypes.REBELLION_PROTECTION_TURNS
@@ -8437,6 +8455,7 @@ func _process_rebellions() -> void:
 					"battery_fighter_kills": 0,
 					"battery_bomber_kills": 0,
 					"winner_name": "Rebels" if combat_result.winner_id != player_id else players[player_id].player_name,
+					"rebellion_draw": rebellion_draw,   # RB-21: nobody survived — the star falls to no one
 					"remaining_fighters": combat_result.remaining_fighters,
 					"remaining_bombers": combat_result.remaining_bombers,
 					"carriers_lost": reb_carriers_lost,

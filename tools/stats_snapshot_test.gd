@@ -602,6 +602,62 @@ func _init() -> void:
 		_fail("no rebellion fired in 200 attempts — the SC-23 split was never exercised")
 	g14.free()
 
+	# ── 12d. RB-21: mutual annihilation is a DRAW, not a rebel victory. `resolve_combat` reports a
+	#        draw as winner -1 ("the system becomes neutral") and the rebels are ALSO attacker id -1,
+	#        so the two cannot be told apart by winner id. A revolt nobody survived therefore handed
+	#        the star the full rebel treatment — decaying rebel production plus the RB-14 reconquest
+	#        penalty — and reported "the rebels take control with -", i.e. with nothing.
+	#        Lives here because it is the same producer run as SC-23 above and feeds the same balance.
+	#        Seeded: a draw needs both sides to hit zero in the SAME round, which is rare (none in 521
+	#        revolts on an unequal board), so the case is pinned to the seed that produces it.
+	var g15 = _draw_board()
+	seed(28)                                    # verified: rebels 6 vs garrison 6, both wiped
+	g15._process_rebellions()
+	var dreps: Array = g15.pending_combat_reports.get(0, [])
+	if dreps.is_empty() or not dreps[-1].get("is_rebellion", false):
+		_fail("the seeded revolt did not fire — the RB-21 draw case was never exercised")
+	else:
+		var dr: Dictionary = dreps[-1]
+		if int(dr["remaining_fighters"]) + int(dr["remaining_bombers"]) != 0:
+			_fail("seed 28 no longer produces a mutual annihilation (%d survivors) — this test is "
+				% int(dr["remaining_fighters"]) + "checking nothing; re-pin the seed")
+		elif not dr.get("rebellion_draw", false):
+			_fail("a revolt nobody survived is not marked as a draw: %s" % dr)
+		if g15.systems[1].is_rebel:
+			_fail("a drawn revolt still turned the star REBEL — decaying production and the RB-14 "
+				+ "reconquest penalty for a rebellion that nobody won")
+		if g15.systems[1].owner_id != -1 or g15.systems[1].fighter_count != 0:
+			_fail("after a drawn revolt the star is owner %d with %d fighters, expected neutral/empty"
+				% [g15.systems[1].owner_id, g15.systems[1].fighter_count])
+		# The wording must not announce a takeover by a force that no longer exists.
+		for lang in ["de", "en"]:
+			UiStrings.lang = lang
+			g15.ui_language = lang
+			var dtxt: String = g15._build_rebellion_outcome_text(dr)
+			if UiStrings.t("cr_rebels_draw") not in dtxt:
+				_fail("%s: a drawn revolt is not reported as a draw: %s" % [lang, dtxt])
+			if UiStrings.t("cr_rebels_seize").split("%")[0] in dtxt:
+				_fail("%s: a drawn revolt still says the rebels seized control: %s" % [lang, dtxt])
+	g15.free()
+
+	# Positive control: a revolt the rebels actually WIN must still turn the star rebel, or the fix
+	# above would have quietly disabled rebel stars altogether.
+	var g16 = _draw_board()
+	seed(60)                                    # verified: rebels win 6 vs 6 with survivors
+	g16._process_rebellions()
+	var wreps: Array = g16.pending_combat_reports.get(0, [])
+	if wreps.is_empty() or not wreps[-1].get("is_rebellion", false):
+		_fail("the seeded rebel victory did not fire — the positive control is missing")
+	else:
+		var wr: Dictionary = wreps[-1]
+		if int(wr["remaining_fighters"]) <= 0 or str(wr["winner_name"]) != "Rebels":
+			_fail("seed 60 no longer produces a rebel VICTORY — re-pin the seed")
+		elif wr.get("rebellion_draw", false):
+			_fail("a won revolt was marked as a draw: %s" % wr)
+		elif not g16.systems[1].is_rebel:
+			_fail("the rebels won but the star did not become rebel — rebel stars are gone")
+	g16.free()
+
 	# ── 13b. SC-21: the same tally, split by opponent. Rebels and marauders are NOT player ids —
 	#        a revolt has no owner at all and a marauder raid arrives as owner -2 — so a split that
 	#        only knows player ids would silently drop exactly the fights the totals do count.
@@ -798,6 +854,53 @@ func _init() -> void:
 	print("[stats] RESULT %s — memory-only, unknown stays unknown, gaps kept, losses attributed%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
+
+
+## RB-21 board: p0 dominant (a big fortified home star that cannot revolt) plus one SMALL star whose
+## garrison and rebel force come out even — a draw needs both sides to reach zero in the same round,
+## which effectively never happens on lopsided numbers. p1 stays alive because dominance is measured
+## against the average of the ACTIVE players: a lone survivor scores exactly 1.0 and never revolts.
+func _draw_board():
+	var g = MainScript.new()
+	g.server_mode = false
+	g.game_started = true
+	g.current_turn = 40
+	g.player_count = 2
+	g.current_player = 0
+	g.game_marauders_enabled = false
+	g.game_contested_enabled = false
+	g.alliances = []
+	g.stations = []
+	g.shield_lines = []
+	g.system_memory = {0: {}, 1: {}}
+
+	var s0 := StarSystem.new()
+	s0.system_id = 0
+	s0.owner_id = 0
+	s0.position = Vector2(0, 0)
+	s0.fighter_count = 30
+	s0.production_rate = 3
+	s0.battery_count = ShipTypes.MAX_BATTERIES   # immune, so only the small star can rise
+	var s1 := StarSystem.new()
+	s1.system_id = 1
+	s1.owner_id = 0
+	s1.position = Vector2(200, 0)
+	s1.fighter_count = 6
+	s1.production_rate = 2
+	var s2 := StarSystem.new()
+	s2.system_id = 2
+	s2.owner_id = 1
+	s2.position = Vector2(3000, 0)
+	s2.fighter_count = 1
+	s2.production_rate = 1
+	var sl: Array[StarSystem] = [s0, s1, s2]
+	g.systems = sl
+
+	var pl: Array[Player] = [Player.new(0, "P0"), Player.new(1, "P1")]
+	g.players = pl
+	var fl: Array[Fleet] = []
+	g.fleets_in_transit = fl
+	return g
 
 
 ## A board the real turn resolution can run on: two stars close enough for a one-turn flight, the
