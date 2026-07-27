@@ -8927,6 +8927,25 @@ func _record_stats_history() -> void:
 		series.remove_at(0)
 
 
+## FUT-48 — restore both statistics series from a SAVED state.
+##
+## They are client-local: `serialize()` writes them into the save, `serialize_for_player()` strips
+## them so no server ever overwrites a client's numbers. _start_game_from_state() clears them along
+## with every other per-game collection, and _apply_network_state() — written for the multiplayer
+## state, which never carries them — cannot put them back. Without this, loading a game reset the
+## whole balance to "no battles yet" and the history curve to a single point, although the numbers
+## were sitting in the save file all along.
+##
+## Missing keys (a save older than FUT-48) yield empty series, which is the honest answer: those
+## rounds were played before the statistics existed.
+func _restore_stats_from_state(state: Dictionary) -> void:
+	_stats_history = GameStateSerializer._deserialize_stats_history(state.get("stats_history", {}))
+	_stats_combat = GameStateSerializer._deserialize_stats_combat(state.get("stats_combat", {}))
+	# _stats_combat_done stays empty on purpose: a save is written either mid-round (this round's
+	# battles have not been tallied yet) or after the round wrap with `turn` already advanced, so
+	# there is nothing to guard against — and a stale guard would SKIP a real round.
+
+
 ## FUT-48 §4.4 — cumulative losses and kills.
 ##
 ## The numbers exist in the combat reports but were never summed anywhere. They are attributed from
@@ -12648,6 +12667,11 @@ func _start_game_from_state(state: Dictionary) -> void:
 
 	if _touch_mode:
 		_zoom_to_fit()
+
+	# FUT-48: put the statistics series back BEFORE _apply_network_state — it ends with
+	# _record_stats_history(), which must append this turn onto the restored curve rather than
+	# start a new one.
+	_restore_stats_from_state(state)
 
 	# Restore fleets, shields, stations, system memory, standing orders
 	_apply_network_state(state)

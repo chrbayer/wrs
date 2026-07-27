@@ -450,6 +450,48 @@ func _init() -> void:
 		_fail("the fog did not lift after the game ended")
 	g5.free()
 
+	# ── 14. Save → load. Both series travel in the save (serialize writes them), but the SP load path
+	#       clears every per-game collection and restores through _apply_network_state(), which was
+	#       written for the multiplayer state and never carries them. The numbers were written and
+	#       then dropped on load: "no battles yet" on a game with 70 kills in its own save file.
+	#       Driven through the REAL serializer + a JSON hop, since that is what a save file is.
+	var g6 = _board()
+	g6.server_mode = false
+	g6.game_started = true
+	g6.current_player = 0
+	g6.current_turn = 21
+	g6._record_stats_history()
+	g6._accumulate_combat_stats(0, [{"attacker_id": 0, "defender_id": -1,
+		"attacker_fighter_losses": 4, "defender_fighter_losses": 9}], 21)
+	var saved_tally: Dictionary = (g6._stats_combat[0] as Dictionary).duplicate()
+	var saved_points: int = (g6._stats_history[0] as Array).size()
+	if int(saved_tally["kills_f"]) != 9:
+		_fail("taking a NEUTRAL star was not counted at all: %s" % saved_tally)
+	var save_state = JSON.parse_string(JSON.stringify(GameStateSerializer.serialize(g6)))
+	if save_state == null:
+		_fail("the serialized game state is not JSON-round-trippable")
+	else:
+		var g7 = _board()
+		g7.current_turn = 21
+		g7._restore_stats_from_state(save_state)
+		if not g7._stats_combat.has(0):
+			_fail("the loaded game lost the combat tally although the save carries it")
+		elif g7._stats_combat[0] != saved_tally:
+			_fail("tally changed across save/load: %s vs %s" % [g7._stats_combat[0], saved_tally])
+		elif typeof(g7._stats_combat[0]["kills_f"]) != TYPE_INT:
+			_fail("counters came back as floats — JSON hazard, arithmetic on them would drift")
+		if (g7._stats_history.get(0, []) as Array).size() != saved_points:
+			_fail("the history curve did not survive the load: %d of %d points" % [
+				(g7._stats_history.get(0, []) as Array).size(), saved_points])
+		# And the restored numbers must actually reach the screen.
+		UiStrings.lang = "en"
+		g7.ui_language = "en"
+		var eco_txt: String = g7._build_stats_text(g7._build_stats_snapshot(0), "economy")
+		if UiStrings.t("stats_combat_none") in eco_txt:
+			_fail("a loaded game still reports 'no battles yet': %s" % eco_txt.replace("\n", " | "))
+		g7.free()
+	g6.free()
+
 	g.free()
 	g2.free()
 	var ok := _fails.is_empty()

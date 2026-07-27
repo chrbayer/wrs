@@ -184,7 +184,7 @@
 
 # Erledigt
 
-## #64 Statistik-Screen: Absturz beim zweiten Öffnen (2026-07-27)
+## #64 Statistik-Screen: Absturz beim zweiten Öffnen + Bilanz nach dem Laden leer (2026-07-27)
 
 - ~~**#64a** `Out of bounds get index '4' (on base: 'Array')` in `_on_stats_chapter_pressed`~~ —
   `_on_stats_pressed()` baut die Kapitelliste bei jedem Öffnen neu und gibt die alten Buttons per
@@ -194,6 +194,19 @@
   vor `queue_free()` (nebenbei verschwindet die kurz doppelte Liste), und das Highlight matcht den
   auf dem Button hinterlegten `chapter_key` statt der Kindposition. **Der Hilfe-Screen hatte
   denselben Defekt** (gleiches Muster, `_on_help_chapter_pressed`) und ist mitgefixt.
+- ~~**#64b** BILANZ meldet „Noch keine Gefechte", obwohl Sterne erobert wurden~~ — nicht die
+  Verbuchung: `save_game` schrieb im Autosave des Melders 70 Abschüsse / 44 Verluste für den
+  Menschen. Verloren ging es beim **Laden**. `_start_game_from_state()` leert `_stats_combat`/
+  `_stats_history` wie jede andere Partie-Sammlung und stellt danach über `_apply_network_state()`
+  wieder her — das ist der **MP**-Zustand, der beide Reihen per Konstruktion nicht trägt
+  (`serialize_for_player` streicht sie, SC-19). Geschrieben, aber nie zurückgelesen: `deserialize()`,
+  das genau das täte, benutzt nur der Hotseat-Snapshot. Fix `_restore_stats_from_state()` (SC-12a),
+  aufgerufen **vor** `_apply_network_state`, damit dessen abschließender `_record_stats_history()`
+  auf der wiederhergestellten Kurve landet statt eine neue zu beginnen.
+- Regressionstest in `tools/stats_snapshot_test.gd` (Schritt `stats`): echter Serializer + JSON-Hop,
+  danach Restore und Rendern. Gegen den Vorzustand verifiziert — mit ausgehängtem Restore meldet der
+  Wirtschaft-Text wörtlich „No battles yet." und die Kurve 0 von 1 Punkten.
+
 ## #63 Server-Start zog LLM-Züge für unbesetzte Partien (2026-07-26)
 
 - ~~**#63** Beim Serverstart geladene Partien sollen erst „ziehen", wenn sich ein Mensch anmeldet~~ —
