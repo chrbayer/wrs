@@ -9404,12 +9404,16 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 	var frame := Color(0.45, 0.45, 0.55, 0.5)
 	c.draw_line(rect.position + Vector2(0, rect.size.y), rect.position + rect.size, frame, 1.0)
 	c.draw_line(rect.position, rect.position + Vector2(0, rect.size.y), frame, 1.0)
-	c.draw_string(font, rect.position + Vector2(2, -3), title,
+	# SC-22a: the title carries the CURRENT value, and the scale maximum sits at the top edge where it
+	# reads as a ceiling. Before, the only number was the maximum, printed at 35% height next to the
+	# plot — which is read as "the value right now": a curve ending at 1.06 was reported as showing
+	# 1.7, the peak from twenty rounds earlier, and disagreeing with the economy chapter.
+	c.draw_string(font, rect.position + Vector2(2, -3), _stats_series_title(series, key, value_fn, title, as_percent),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.75, 0.8))
 	# A rate needs its decimal — "2" for 2.4:1 would be a different statement.
 	var vmax_txt := ("%.0f%%" % (vmax * 100.0)) if as_percent else \
 		(("%.1f" % vmax) if value_fn.is_valid() else ("%d" % int(vmax)))
-	c.draw_string(font, rect.position + Vector2(rect.size.x + 4, rect.size.y * 0.35),
+	c.draw_string(font, rect.position + Vector2(rect.size.x + 4, 10.0),
 		vmax_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.6, 0.65))
 	if marker > 0.0:
 		var my := rect.position.y + rect.size.y * (1.0 - marker / vmax)
@@ -9443,6 +9447,30 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 			c.draw_circle(pt, 2.0, col)
 		prev_pt = pt
 		prev_turn = turn
+
+
+## SC-22a: a chart's heading, with the value the curve currently stands at appended. Pure function so
+## the wording is checkable headlessly, and so the number is provably the SAME quantity the economy
+## chapter prints — the two disagreeing is exactly what the missing label caused people to believe.
+## The last entry with a defined value wins: for the rate the curve legitimately starts later, and a
+## trailing round with no rate must not blank the heading.
+func _stats_series_title(series: Array, key: String, value_fn: Callable, title: String,
+		as_percent: bool) -> String:
+	for i in range(series.size() - 1, -1, -1):
+		var v := _stats_series_value(series[i], key, value_fn)
+		if v < 0.0:
+			continue
+		var txt: String
+		if is_inf(v):
+			txt = "∞"
+		elif as_percent:
+			txt = "%.0f%%" % (v * 100.0)
+		elif value_fn.is_valid():
+			txt = "%.2f" % v          # same two decimals as the economy chapter's exchange rate
+		else:
+			txt = "%d" % int(v)
+		return "%s: %s" % [title, txt]
+	return title
 
 
 ## One entry's plotted value: the derived one when a `value_fn` was supplied, otherwise the stored

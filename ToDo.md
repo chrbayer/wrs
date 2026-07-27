@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#75`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#76`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,22 @@
 ---
 
 # Erledigt
+
+## #75 Verlaufskurve schien der Wirtschaftsbilanz zu widersprechen (SC-22a, 2026-07-27)
+
+- Meldung: Austauschrate im Verlauf „bei etwa 1.7", im Wirtschaftsteil 1.06.
+- Am Spielstand geprüft: die **Daten stimmen** — der letzte Verlaufspunkt (Runde 24) ist exakt
+  361 Verluste / 384 Abschüsse = 1.06, identisch zum Wirtschaftsteil. Die 1.7 war die
+  **Achsenbeschriftung**: das Maximum der Kurve aus Runde 6 (1.72), gezeichnet auf 35 % Höhe neben
+  dem Diagramm — an einer Stelle, an der man es als aktuellen Wert liest.
+- Fix: die Überschrift jedes Diagramms trägt jetzt den **aktuellen** Wert („Austauschrate (gesamt):
+  1.06"), das Skalenmaximum rückt an die Oberkante, wo es als Deckel lesbar ist. Gilt für alle vier
+  Kurven — dieselbe Verwechslung war überall möglich, bei monoton wachsenden Reihen nur weniger
+  auffällig.
+- Der Wert in der Überschrift ist per Konstruktion dieselbe Größe, die der Wirtschaftsteil druckt;
+  der Test prüft genau das (nicht bloß, dass irgendein Label da ist) und zusätzlich: Spitzenwert
+  darf nicht erscheinen, eine abschließende Runde ohne Rate blankt die Überschrift nicht,
+  unbegrenzt liest sich als ∞, Prozentformat bleibt Prozent.
 
 ## #74 Einfrieren nach „Zug beenden" — Fog-of-War pro Pixel (PERF-01, 2026-07-27)
 

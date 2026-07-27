@@ -531,6 +531,62 @@ func _init() -> void:
 			_fail("%s: the history chapter does not explain the rate curve: %s" % [lang, htxt])
 	g12.free()
 
+	# ── 12b2. SC-22a: the chart heading carries the CURRENT value. Without it the only number on a
+	#         mini-chart was the scale maximum, printed beside the plot — and a curve that had fallen
+	#         from a peak of 1.72 to 1.06 was read as "showing 1.7", in apparent contradiction to the
+	#         economy chapter. The heading number must therefore be the SAME quantity that chapter
+	#         prints, which is what this checks rather than the mere presence of a label.
+	var g23 = _board()
+	g23.server_mode = false
+	g23.game_started = true
+	g23.current_player = 0
+	g23._stats_history.clear()
+	g23._stats_combat.clear()
+	g23._stats_combat_done.clear()
+	g23.current_turn = 1
+	g23._accumulate_combat_stats(0, [{"attacker_id": 0, "defender_id": 1,
+		"attacker_fighter_losses": 10, "defender_fighter_losses": 17}], 1)   # peak: 1.70
+	g23._record_stats_history()
+	g23.current_turn = 2
+	g23._accumulate_combat_stats(0, [{"attacker_id": 0, "defender_id": 1,
+		"attacker_fighter_losses": 90, "defender_fighter_losses": 89}], 2)   # now: 106/100 = 1.06
+	g23._record_stats_history()
+	UiStrings.lang = "en"
+	g23.ui_language = "en"
+	var series23: Array = g23._stats_history[0]
+	var ratio_fn := func(e: Dictionary) -> float: return g23._stats_entry_ratio(e)
+	var title23: String = g23._stats_series_title(series23, "", ratio_fn, "Rate", false)
+	if "1.06" not in title23:
+		_fail("the chart heading does not show the CURRENT rate: %s (peak was 1.70)" % title23)
+	if "1.7" in title23:
+		_fail("the chart heading shows the peak instead of the current value: %s" % title23)
+	# The same number the economy chapter prints, from the same totals — that is the whole claim.
+	var eco23: String = g23._build_stats_text(g23._build_stats_snapshot(0), "economy")
+	if "1.06" not in eco23:
+		_fail("economy chapter and chart heading disagree: heading %s, chapter %s"
+			% [title23, eco23.replace("\n", " | ")])
+	# A trailing round with no rate at all must not blank the heading — the last DEFINED value wins.
+	g23.current_turn = 3
+	g23._record_stats_history()
+	g23._stats_history[0][-1]["losses_f"] = 0
+	g23._stats_history[0][-1]["kills_f"] = 0
+	g23._stats_history[0][-1]["losses_b"] = 0
+	g23._stats_history[0][-1]["kills_b"] = 0
+	g23._stats_history[0][-1]["losses_c"] = 0
+	g23._stats_history[0][-1]["kills_c"] = 0
+	if "1.06" not in g23._stats_series_title(g23._stats_history[0], "", ratio_fn, "Rate", false):
+		_fail("a trailing round without a rate blanked the heading: %s"
+			% g23._stats_series_title(g23._stats_history[0], "", ratio_fn, "Rate", false))
+	# Unbounded reads as such, and a plain series keeps its plain formatting.
+	var inf_series: Array = [{"turn": 1, "kills_f": 5, "losses_f": 0}]
+	if "∞" not in g23._stats_series_title(inf_series, "", ratio_fn, "Rate", false):
+		_fail("an unbounded rate is not shown as ∞ in the heading")
+	if g23._stats_series_title([{"turn": 1, "share": 0.42}], "share", Callable(), "Share", true) \
+			!= "Share: 42%":
+		_fail("percent heading formatted wrong: %s"
+			% g23._stats_series_title([{"turn": 1, "share": 0.42}], "share", Callable(), "Share", true))
+	g23.free()
+
 	# ── 12c. SC-23: a revolt is fought partly against one's OWN ships. Driven through the real
 	#        _process_rebellions(), because the two numbers the split needs (deserters, rebel
 	#        strength) are computed there and only there — a hand-written report would prove that the
