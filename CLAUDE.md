@@ -40,6 +40,7 @@ tools/save_load_test.gd    — Save/Load-Regression: Modul-Toggles überleben de
 tools/deferred_gather_test.gd — beim Serverstart wiederhergestellte Partie sammelt KI-Züge erst beim Reconnect (MP-77a)
 tools/analyze_notes.py     — FUT-47-B-Notizqualität über mehrere Seeds (Konduktanteil, Trust-Verteilung)
 tools/al69_test.gd         — Unit-Test: persona-gesteuerter Bündnisverrat (AL-69), reine Funktion
+tools/overlay_layer_test.gd — Overlay-Schichtung + Teardown (UI-40): fährt die ECHTE Szene headless
 tools/mp_multiclient_test.gd — zwei menschliche Clients + KI über die Leitung (Chat, Allianz, FUT-46)
 tools/mp_llm_observe.gd    — MP-Langlauf-Beobachtung: 1 Mensch + 3 LLM-Personas, Chat/Diplomatie live (kein Pass/Fail)
 export_presets.cfg         — Godot-Exportpresets: Linux Server, Linux Client, Android (FUT-23)
@@ -118,7 +119,7 @@ godot scenes/main.tscn
 
 # Sanity-Pass vor dem Commit (~20 s): parse + sim + save/load + MP
 ./run_checks.sh                     # alles; Exit != 0 bei Fehlschlag
-./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|mp)
+./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|mp)
 
 # MP-Integrationstest einzeln (startet eigenen headless Server, räumt auf)
 ./run_mp_test.sh                    # modules_on/off, standing, protocol, diplomacy, multiclient

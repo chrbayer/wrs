@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#68`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#69`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,25 @@
 ---
 
 # Erledigt
+
+## #68 Statistik-Screen lag über dem Speicherfenster (UI-40, 2026-07-27)
+
+- ~~**#68** „Beenden und Speichern" bei offenem Statistik-Screen: der Screen bleibt vorn~~ — der
+  Beenden-Dialog selbst war nie betroffen (er liegt auf `TransitionLayer`, eine CanvasLayer über dem
+  HUD). Das **Speicherfenster** liegt dagegen im HUD und wird in `_ready()` gebaut, der
+  Statistik-Screen dagegen **beim ersten Öffnen** — als späteres HUD-Kind stand er damit immer
+  darüber (gemessen: Index 18 gegen 16). Schichtung nach Bauzeitpunkt kann für ein spät gebautes
+  Overlay nicht gelten: der Modal holt sich die oberste Position jetzt beim **Anzeigen**
+  (`move_to_front()`).
+- Zweite Hälfte desselben Fehlers: `_show_setup_screen()` blendet die In-Game-Overlays einzeln aus,
+  Statistik-Screen und Diplomatie-Panel fehlten in der Liste — wer mit einem davon offen ins Menü
+  ging, hatte es über dem Hauptmenü stehen.
+- Neuer Testschritt `overlay` (`tools/overlay_layer_test.gd`): fährt die **echte Szene** headless,
+  weil Schichtung eine Eigenschaft des Knotenbaums ist und ein selbstgebautes Ersatzkonstrukt
+  darüber nichts beweisen würde. Prüft zusätzlich die Vorbedingung (Statistik startet oben) und die
+  CanvasLayer-Ausnahme des Beenden-Dialogs — beides trägt still, beides bricht sonst unbemerkt.
+  Gegen den Vorzustand verifiziert: 3 Fehlschläge, wörtlich „the save dialog is BEHIND the
+  statistics screen (save 16, stats 18)".
 
 ## #67 Austauschrate als vierte Kurve im Verlauf (SC-22, 2026-07-27)
 

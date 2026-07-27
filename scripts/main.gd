@@ -949,6 +949,13 @@ func _show_setup_screen() -> void:
 	station_action_panel.visible = false
 	help_screen.visible = false
 	order_config_panel.visible = false
+	# UI-40: every in-game overlay has to go with the game. The statistics screen and the diplomacy
+	# panel were missing here — leaving a running game with either one open left it floating over the
+	# main menu, since neither is a child of the map or of a screen that gets hidden.
+	if _stats_screen:
+		_stats_screen.visible = false
+	diplomacy_panel.visible = false
+	_diplomacy_panel_open = false
 	if _save_load_panel:
 		_save_load_panel.visible = false
 	# Hide game UI during setup
@@ -12998,6 +13005,13 @@ func _create_save_load_ui() -> void:
 
 ## Show the save/load panel in the given mode ("save" or "load").
 func _show_save_load_panel(mode: String) -> void:
+	# UI-40: it is built in _ready() and therefore sits BELOW anything added to the HUD later — the
+	# statistics screen is created lazily on first open and so always landed on top of it, hiding the
+	# save dialog behind an unrelated screen. Ordering by construction time cannot hold for a lazily
+	# built overlay, so the modal claims the top spot at the moment it is shown. (The exit dialog is
+	# unaffected: it lives on TransitionLayer, a whole CanvasLayer above the HUD.)
+	if _save_load_panel:
+		_save_load_panel.move_to_front()
 	_save_load_mode = mode
 	_save_load_title.text = _t("save_game_title") if mode == "save" else _t("load_game_title")
 	for i in range(SAVE_SLOTS.size()):
