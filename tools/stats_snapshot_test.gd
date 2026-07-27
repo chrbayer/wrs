@@ -483,10 +483,18 @@ func _init() -> void:
 		_fail("cumulative rate wrong: %.2f, expected 20/10 = 2.00" % r2)
 	if absf(r3 - 2.0) > 0.001:
 		_fail("a round without battles lost the running rate (%.2f) — it must carry forward" % r3)
-	# No losses of one's own is the best possible round, not an error: capped, never infinite.
-	if absf(g12._stats_entry_ratio({"kills_f": 9, "losses_f": 0}) - g12.STATS_RATIO_CAP) > 0.001:
-		_fail("a lossless record is not reported at the cap: %.2f"
+	# Kills without a single own loss is unbounded, and says so — it is an OPENING transient: from
+	# the first own loss on, a cumulative rate can never be unbounded again.
+	if not is_inf(g12._stats_entry_ratio({"kills_f": 9, "losses_f": 0})):
+		_fail("a lossless record is not reported as unbounded: %.2f"
 			% g12._stats_entry_ratio({"kills_f": 9, "losses_f": 0}))
+	if is_inf(g12._stats_entry_ratio({"kills_f": 9, "losses_f": 1})):
+		_fail("the rate stayed unbounded after the first own loss")
+	# And a genuinely good rate must be reported as it is. Clamping it to a display ceiling would
+	# understate exactly what the chart exists to show.
+	if absf(g12._stats_entry_ratio({"kills_f": 50, "losses_f": 10}) - 5.0) > 0.001:
+		_fail("a 5:1 rate was not returned as 5.0 but as %.2f"
+			% g12._stats_entry_ratio({"kills_f": 50, "losses_f": 10}))
 	if g12._stats_entry_ratio({}) >= 0.0:
 		_fail("an empty entry produces a rate instead of 'none'")
 	# Carriers count on both sides of the fraction (they are ships that were lost).

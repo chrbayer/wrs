@@ -251,10 +251,6 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 ## Client-local by design — never sent, so reconnect gaps stay gaps (see _record_stats_history).
 var _stats_history: Dictionary = {}
 const STATS_HISTORY_MAX := 500
-## SC-22: ceiling for the plotted exchange rate. A cumulative rate with no own losses at all is
-## unbounded, and one runaway point would flatten the whole curve against the axis. Capped rather
-## than dropped, because "better than 3:1" is still the honest reading of such a round.
-const STATS_RATIO_CAP := 3.0
 ## FUT-48 §4.4: cumulative losses/kills per player, attributed from the reports they receive.
 var _stats_combat: Dictionary = {}
 ## SC-21: the same tally split by opponent — {player_id: {foe_id: {losses_f, ...}}}. Foe ids are
@@ -9239,16 +9235,22 @@ func _draw_stats_history(c: Control) -> void:
 ## One mini-chart. `marker` >= 0 draws a horizontal reference line (victory / rebellion threshold,
 ## or the 1.0 break-even of the exchange rate).
 ##
-## `value_fn` (SC-22) supplies a DERIVED value per entry instead of reading `key`, and may return a
-## negative number for "no value in this round" — those points are skipped and break the line, which
-## is why the chapter text has to say what a break means in that chart (there it is "no battles yet",
-## not the SC-11 "you did not see this round").
+## `value_fn` (SC-22) supplies a DERIVED value per entry instead of reading `key`, and may return two
+## non-numbers: a NEGATIVE value for "no value in this round" (skipped, and the line breaks — which
+## is why the chapter text has to say what a break means in that chart: there it is "no battles yet",
+## not the SC-11 "you did not see this round"), and INF for "unbounded", drawn as a hollow ring on the
+## top edge. The ring is what keeps the axis honest: a filled point there would read as exactly the
+## scale maximum, and INF is deliberately kept OUT of that maximum so one opening round without
+## losses cannot squash the whole curve.
 func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 		t_first: int, span: int, col: Color, title: String, as_percent: bool,
 		marker: float, font: Font, value_fn := Callable()) -> void:
 	var vmax := 0.0
 	for e in series:
-		vmax = maxf(vmax, _stats_series_value(e, key, value_fn))
+		var ev := _stats_series_value(e, key, value_fn)
+		if is_inf(ev):
+			continue
+		vmax = maxf(vmax, ev)
 	if marker > 0.0:
 		vmax = maxf(vmax, marker)
 	if vmax <= 0.0:
@@ -9281,6 +9283,13 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 			prev_turn = -99
 			continue
 		var x := rect.position.x + rect.size.x * (float(turn - t_first) / float(span))
+		if is_inf(v):
+			# Off the scale upwards (no losses of one's own yet). Ring, never a line: a segment drawn
+			# to it would put a definite value on the axis where there is none.
+			c.draw_arc(Vector2(x, rect.position.y + 3.0), 3.0, 0.0, TAU, 12, col, 1.5)
+			prev_pt = Vector2.INF
+			prev_turn = -99
+			continue
 		var y := rect.position.y + rect.size.y * (1.0 - clampf(v / vmax, 0.0, 1.0))
 		var pt := Vector2(x, y)
 		# A gap in the recorded turns is drawn as a BREAK, never bridged — the player did not see
@@ -9302,19 +9311,25 @@ func _stats_series_value(e: Dictionary, key: String, value_fn: Callable) -> floa
 	return float(e.get(key, 0))
 
 
-## SC-22: cumulative exchange rate of one history entry — enemy ships lost per own ship lost — or
-## -1.0 while there is nothing to divide yet (no battle fought by this turn). Losses of 0 with kills
-## on the board are not an error but the best possible round; they are reported at the cap instead of
-## as infinity. Derived on read, never stored: it would be a third number to keep in step with the
-## two counters everywhere they are written.
+## SC-22: cumulative exchange rate of one history entry — enemy ships lost per own ship lost.
+## Two values that are not numbers, and are not pretended to be:
+##   -1.0  nothing to divide yet — no battle fought by this turn
+##   INF   kills but not a single loss of one's own. Unbounded ONLY until the first own loss lands;
+##         from then on the cumulative rate is finite forever, so this is an opening transient, not a
+##         case worth capping the whole scale for. The economy chapter states it in words for the
+##         same reason ("no losses of your own" rather than a number).
+## Everything in between is returned as it is. A cap would silently redraw a real 5:1 as 3:1 —
+## understating exactly the achievement the chart exists to show.
+## Derived on read, never stored: it would be a third number to keep in step with the two counters
+## everywhere they are written.
 func _stats_entry_ratio(e: Dictionary) -> float:
 	var lost := int(e.get("losses_f", 0)) + int(e.get("losses_b", 0)) + int(e.get("losses_c", 0))
 	var killed := int(e.get("kills_f", 0)) + int(e.get("kills_b", 0)) + int(e.get("kills_c", 0))
 	if lost == 0 and killed == 0:
 		return -1.0
 	if lost == 0:
-		return STATS_RATIO_CAP
-	return minf(float(killed) / float(lost), STATS_RATIO_CAP)
+		return INF
+	return float(killed) / float(lost)
 
 
 ## Victory threshold as a fraction, or -1 when the mode has none (conquest).
@@ -9358,7 +9373,7 @@ func _stats_text_history() -> String:
 		out += _t("stats_history_gaps") % gaps + "\n"
 	# SC-22: the rate chart carries a second kind of break — rounds before the first battle have no
 	# rate at all. Saying so here is what keeps the SC-11 gap wording honest for the other charts.
-	out += "\n" + _t("stats_history_ratio_note") % STATS_RATIO_CAP + "\n"
+	out += "\n" + _t("stats_history_ratio_note") + "\n"
 	return out
 
 

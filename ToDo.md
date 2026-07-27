@@ -199,9 +199,15 @@
   Das ist **exakt**, keine Schätzung — ein Eintrag hat die Felder genau dann nicht, wenn kein Bericht
   ankam, also genau dann, wenn sich der Zähler nicht bewegt hat. Verifiziert am echten Spielstand:
   Kurve läuft danach über alle 10 Runden durch.
-- Verlustfreie Runden sind unendlich, nicht falsch → gedeckelt bei `STATS_RATIO_CAP` (3.0), statt
-  die Kurve gegen die Achse zu drücken. Vor dem ersten Gefecht gibt es keine Rate, dort beginnt die
-  Kurve später.
+- Vor dem ersten Gefecht gibt es keine Rate, dort beginnt die Kurve später.
+- **Nachtrag (Deckel wieder entfernt):** der erste Wurf deckelte bei 3.0. Der Einwand war richtig —
+  unbegrenzt ist die kumulierte Rate **nur bis zum ersten eigenen Verlust**, danach nie wieder. Der
+  Deckel saß aber nicht nur im Sonderfall, sondern im `minf()` über *alle* Werte: eine echte 5:1
+  wäre als 3:1 gezeichnet worden, also genau die stille Falschaussage, die dieser Screen sonst
+  vermeidet. Jetzt wird die Rate gezeigt, wie sie ist; nur der wirklich unbegrenzte Fall (Abschüsse
+  ohne einen einzigen eigenen Verlust) steht als **offener Kreis am oberen Rand**, ohne Linie und
+  **außerhalb** des Achsenmaximums — sonst drückte eine verlustfreie Anfangsrunde die ganze Kurve
+  platt. Der gefüllte Punkt wäre dort gleichbedeutend mit „exakt Achsenmaximum" gewesen.
 - Tests (Schritt `stats`): Zähler in **jedem** Eintrag, Rate für „noch nichts", Deckel, Träger,
   Altstand-Reparatur mit Positivkontrolle, DE+EN-Kapiteltext. Negativkontrolle gefahren: ohne das
   Seeding meldet der Test die fehlenden Felder Runde für Runde.
