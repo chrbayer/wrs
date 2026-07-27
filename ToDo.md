@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#74`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#75`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,28 @@
 ---
 
 # Erledigt
+
+## #74 Einfrieren nach „Zug beenden" — Fog-of-War pro Pixel (PERF-01, 2026-07-27)
+
+- Meldung: SP-Partie, alle LLM haben schon gezogen, „Zug beenden" friert das Spiel sekundenlang ein,
+  ohne sichtbaren Grund. Frage war, ob dort ein Transition-Screen hingehört.
+- **Gemessen am echten Spielstand des Melders** (Szene headless geladen, 35 Sterne, Runde 20):
+  `_update_fog_of_war` **5151 ms**, `_process_turn_end` 22 ms, `save_game` 3 ms. Der Screen war also
+  nicht die Frage — die 5 Sekunden waren es.
+- Ursache: `_update_visibility_texture` testete **jeden Bildschirmpixel gegen jede Scanquelle**, bei
+  1080p über 30 Mio. Distanztests, zweimal (Sichtbarkeit + Feind-Scanzone). Und das pro
+  Spielerwechsel — auch für die 3 KI-Slots, deren Overlay niemand sieht.
+- Ein Kreis schneidet eine Bildzeile in **genau einem Intervall**. Zeilenweise gefüllt:
+  **5301 ms → 29 ms** (Faktor ~180), Ausgabe bitgleich gegen die alte Fassung geprüft
+  (678.895 bzw. 135.927 gesetzte Pixel, **0 Abweichungen**). Die Feind-Scanzone ist der Schnitt
+  zweier Intervalllisten, also ein Merge statt Pixelvergleich.
+- Antwort auf die Ausgangsfrage: **kein Transition-Screen.** Bei 29 ms gäbe es nichts zu überbrücken,
+  ein Aufblitzen wäre schlechter als nichts. Die bestehende Regel (P-04a) ist „Screen, wenn man auf
+  *jemand anderen* wartet" — die Rundenauflösung ist das nicht, sobald sie schnell ist.
+- Neuer Schritt `fow` (`tools/fow_texture_test.gd`) prüft beide Hälften: Exaktheit gegen eine
+  Brute-Force-Pro-Pixel-Referenz auf zufälligen Kreismengen, plus eine großzügige Zeitschranke, die
+  wieder anschlägt, sobald Pro-Pixel-Arbeit zurückkehrt. Eine schnellere Anzeige, die etwas anderes
+  malt, wäre keine Lösung.
 
 ## #73 Territorium-Block: eroberte und verlorene Sterne (SC-24, 2026-07-27)
 

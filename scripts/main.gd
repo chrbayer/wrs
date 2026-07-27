@@ -2095,17 +2095,14 @@ func _update_visibility_texture(owned_systems: Array[StarSystem]) -> void:
 			elif station["build_progress"] >= ShipTypes.STATION_PARTIAL_SCAN_MIN_PROGRESS:
 				scan_sources.append({"pos": station["position"], "radius_sq": partial_radius_sq})
 
-	# For each pixel, check if it's within range of any scan center
-	for x in range(img.get_width()):
-		for y in range(img.get_height()):
-			var pos = Vector2(x, y)
-			var in_range = false
-			for source in scan_sources:
-				if pos.distance_squared_to(source["pos"]) <= source["radius_sq"]:
-					in_range = true
-					break
-			if in_range:
-				img.set_pixel(x, y, VISIBILITY_COLOR)
+	# PERF-01: fill by row spans, not per pixel. A circle meets a scanline in exactly ONE interval
+	# (|dy| <= r -> dx = sqrt(r² - dy²)), so a row can be filled with a handful of fill_rect calls
+	# instead of testing every pixel against every source. Same output, and it is what turned a
+	# 5-second freeze on every fog update into milliseconds: the old loop ran width × height ×
+	# sources distance tests — over 30 million on a 1080p viewport with a mid-game empire.
+	for y in range(img.get_height()):
+		for span in _scan_row_spans(scan_sources, y, img.get_width()):
+			img.fill_rect(Rect2i(span.x, y, span.y - span.x + 1, 1), VISIBILITY_COLOR)
 
 	visibility_texture = ImageTexture.create_from_image(img)
 
@@ -2135,26 +2132,53 @@ func _update_visibility_texture(owned_systems: Array[StarSystem]) -> void:
 			if _is_station_visible_to(station, current_player):
 				enemy_scans.append({"pos": station["position"], "radius_sq": station_scan_sq})
 
+	# The enemy overlay is the INTERSECTION of two unions of circles. Per row both are interval
+	# lists, so intersecting them is a merge — no per-pixel test of one against the other.
 	if enemy_scans.size() > 0:
-		for x in range(scan_img.get_width()):
-			for y in range(scan_img.get_height()):
-				var pos = Vector2(x, y)
-				# Must be in own FoW visible area
-				var in_fow = false
-				for source in scan_sources:
-					if pos.distance_squared_to(source["pos"]) <= source["radius_sq"]:
-						in_fow = true
-						break
-				if not in_fow:
-					continue
-				# Check if in any enemy scan range
-				for enemy in enemy_scans:
-					if pos.distance_squared_to(enemy["pos"]) <= enemy["radius_sq"]:
-						scan_img.set_pixel(x, y, ENEMY_SCAN_COLOR)
-						break
+		for y in range(scan_img.get_height()):
+			var own_spans := _scan_row_spans(scan_sources, y, scan_img.get_width())
+			if own_spans.is_empty():
+				continue
+			for e_span in _scan_row_spans(enemy_scans, y, scan_img.get_width()):
+				for o_span in own_spans:
+					var x0: int = maxi(e_span.x, o_span.x)
+					var x1: int = mini(e_span.y, o_span.y)
+					if x0 <= x1:
+						scan_img.fill_rect(Rect2i(x0, y, x1 - x0 + 1, 1), ENEMY_SCAN_COLOR)
 
 	enemy_scan_texture = ImageTexture.create_from_image(scan_img)
 	queue_redraw()
+
+
+## PERF-01: the x-intervals a set of scan circles covers on one scanline, merged and clamped to the
+## image. A circle covers `|dy| <= r` exactly where `dx = sqrt(r² - dy²)`, so this is the same
+## inclusive test the per-pixel version did (`distance_squared <= radius_sq`), just solved for x.
+func _scan_row_spans(sources: Array, y: int, width: int) -> Array[Vector2i]:
+	var raw: Array[Vector2i] = []
+	for source in sources:
+		var pos: Vector2 = source["pos"]
+		var r_sq: float = source["radius_sq"]
+		var dy: float = float(y) - pos.y
+		var rest: float = r_sq - dy * dy
+		if rest < 0.0:
+			continue                      # this row misses the circle entirely
+		var dx: float = sqrt(rest)
+		var x0: int = maxi(0, int(ceil(pos.x - dx)))
+		var x1: int = mini(width - 1, int(floor(pos.x + dx)))
+		if x0 <= x1:
+			raw.append(Vector2i(x0, x1))
+	if raw.size() < 2:
+		return raw
+	raw.sort_custom(func(a, b): return a.x < b.x)
+	var merged: Array[Vector2i] = [raw[0]]
+	for i in range(1, raw.size()):
+		var cur: Vector2i = raw[i]
+		# +1: [0,4] and [5,9] are adjacent, not disjoint — merging them saves a fill_rect call.
+		if cur.x <= merged[-1].y + 1:
+			merged[-1] = Vector2i(merged[-1].x, maxi(merged[-1].y, cur.y))
+		else:
+			merged.append(cur)
+	return merged
 
 
 func _update_shield_line_memory(owned_systems: Array[StarSystem]) -> void:
