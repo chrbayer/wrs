@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#69`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#70`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,27 @@
 ---
 
 # Erledigt
+
+## #69 Rebellionsverluste: eigene Überläufer zählten als Abschuss (SC-23, 2026-07-27)
+
+- Einwand aus dem Playtest, und er stimmte: die Rebellenflotte ist im Code selbst eine **Summe aus
+  zwei Teilen** — `production_rate × REBELLION_STRENGTH_FACTOR` Einheimische plus die
+  übergelaufenen Garnisonsjäger. Gebucht wurden bisher **alle** gefallenen Rebellen als Abschuss.
+- Zweiter, schwererer Teil: der **Übertritt selbst** tauchte nirgends auf. `defender_fighters` im
+  Report ist bereits die Zahl *nach* dem Abzug, die Deserteure erschienen nur noch auf der
+  Gegenseite — sie verschwanden lautlos aus der Bilanz.
+- Beispiel (40 Garnison, 16 laufen über, Garnison gewinnt mit 8): vorher **16 Verluste / 31
+  Abschüsse**, Rate 1.94 — ein Aufstand las sich wie ein Sieg. Jetzt **32 / 15**, Rate 0.47.
+- Regel: jeder Überläufer ist ein eigener Verlust (er ist weg, ob er später fällt oder den Stern
+  hält); von den gefallenen Rebellen zählt nur der einheimische Anteil
+  (`1 − defectors / attacker_fighters`) als Abschuss. Exakt im **Erwartungswert**, nicht pro Schiff
+  — der Kampf hält nicht fest, aus welcher Hälfte einer gemischten Streitmacht ein Verlust stammt.
+- Braucht `rebellion_defectors` im Report → `PROTOCOL_VERSION` 3→4 (NET-14). Ein Report ohne das
+  Feld ergibt Anteil 1.0, also exakt das alte Verhalten.
+- Test über den **echten** `_process_rebellions()` (die beiden Zahlen entstehen nur dort), inklusive
+  Randfall „Aufstand ohne Überläufer bleibt voller Abschuss". Falle beim Bauen: bei nur einem
+  aktiven Spieler ist die Durchschnittsmacht die eigene → Verhältnis exakt 1.0, es kann nie ein
+  Aufstand feuern; der Test braucht einen lebenden Gegenspieler. Negativkontrolle gefahren.
 
 ## #68 Statistik-Screen lag über dem Speicherfenster (UI-40, 2026-07-27)
 

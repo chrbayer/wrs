@@ -531,6 +531,77 @@ func _init() -> void:
 			_fail("%s: the history chapter does not explain the rate curve: %s" % [lang, htxt])
 	g12.free()
 
+	# ── 12c. SC-23: a revolt is fought partly against one's OWN ships. Driven through the real
+	#        _process_rebellions(), because the two numbers the split needs (deserters, rebel
+	#        strength) are computed there and only there — a hand-written report would prove that the
+	#        accumulator can divide, not that the producer still supplies the divisor.
+	var g14 = _real_board()
+	g14.game_rebels_enabled = true
+	g14.current_turn = 40
+	# Dominance is measured against the AVERAGE of the active players, so a lone survivor scores
+	# exactly 1.0 and can never revolt. p1 has to stay on the map — small, but alive.
+	var weak := StarSystem.new()
+	weak.system_id = 2
+	weak.owner_id = 1
+	weak.position = Vector2(3000, 0)
+	weak.fighter_count = 1
+	weak.production_rate = 1
+	var three: Array[StarSystem] = [g14.systems[0], g14.systems[1], weak]
+	g14.systems = three
+	g14.systems[0].fighter_count = 60      # p0 heavy on both stars -> power ratio well past 1.3
+	g14.systems[1].owner_id = 0            # a second p0 star: the "last system" rule blocks the revolt
+	g14.systems[1].fighter_count = 60
+	g14.systems[1].production_rate = 6
+	g14.systems[1].battery_count = 0
+	var rebelled := false
+	for attempt in range(200):             # the revolt is a die roll; keep rolling until it lands
+		g14.pending_combat_reports.clear()
+		g14._stats_combat.clear()
+		g14._stats_combat_foes.clear()
+		g14._stats_combat_done.clear()
+		g14.systems[1].owner_id = 0
+		g14.systems[1].fighter_count = 60
+		g14.systems[1].is_rebel = false
+		g14.systems[1].rebellion_protected_until_turn = -1
+		g14.current_turn += 1
+		g14._process_rebellions()
+		var reps: Array = g14.pending_combat_reports.get(0, [])
+		if reps.is_empty():
+			continue
+		var rr: Dictionary = reps[-1]
+		if not rr.get("is_rebellion", false):
+			continue
+		rebelled = true
+		if not rr.has("rebellion_defectors"):
+			_fail("the real rebellion report has no rebellion_defectors — the split has no divisor")
+			break
+		var defectors: int = int(rr["rebellion_defectors"])
+		var rebels: int = int(rr["attacker_fighters"])
+		if defectors <= 0:
+			continue                       # need a revolt WITH deserters to test the split
+		g14._accumulate_combat_stats(0, [rr], g14.current_turn)
+		var tally: Dictionary = g14._stats_combat[0]
+		# Every deserter is an own loss on top of the garrison's dead.
+		var expect_lost: int = int(rr["defender_fighter_losses"]) + defectors
+		if int(tally["losses_f"]) != expect_lost:
+			_fail("deserters not counted as own losses: %d, expected %d (%d garrison + %d deserters)"
+				% [int(tally["losses_f"]), expect_lost, int(rr["defender_fighter_losses"]), defectors])
+		# Only the locally raised share of the fallen rebels is a kill.
+		var expect_kills: int = roundi(float(rr["attacker_fighter_losses"])
+			* (1.0 - float(defectors) / float(rebels)))
+		if int(tally["kills_f"]) != expect_kills:
+			_fail("own deserters were credited as kills: %d, expected %d of %d fallen rebels"
+				% [int(tally["kills_f"]), expect_kills, int(rr["attacker_fighter_losses"])])
+		if int(tally["kills_f"]) >= int(rr["attacker_fighter_losses"]) and defectors > 0:
+			_fail("the whole rebel force counted as kills although %d of them were mine" % defectors)
+		# The ships must not appear on both sides of the balance at once.
+		if int(tally["kills_f"]) + defectors > int(rr["attacker_fighter_losses"]) + 1:
+			_fail("the same ships are booked as kill AND as loss: %s" % tally)
+		break
+	if not rebelled:
+		_fail("no rebellion fired in 200 attempts — the SC-23 split was never exercised")
+	g14.free()
+
 	# ── 13b. SC-21: the same tally, split by opponent. Rebels and marauders are NOT player ids —
 	#        a revolt has no owner at all and a marauder raid arrives as owner -2 — so a split that
 	#        only knows player ids would silently drop exactly the fights the totals do count.
@@ -541,7 +612,10 @@ func _init() -> void:
 	g8.players.append(p2)
 	g8.current_turn = 30
 	# A rebellion in my own garrison (the report the real producer builds carries defender_id).
+	# SC-23: no deserters here, so the whole rebel force was locally raised and every fallen rebel
+	# is a real kill — the boundary case of the split checked in ── 12c.
 	g8._accumulate_combat_stats(0, [{"is_rebellion": true, "defender_id": 0,
+		"rebellion_defectors": 0, "attacker_fighters": 11,
 		"defender_fighter_losses": 6, "defender_bomber_losses": 0,
 		"attacker_fighter_losses": 11, "attacker_bomber_losses": 0}], 30)
 	# A marauder raid on me (owner id -2), a neutral star I took, a rebel star I put down, and two

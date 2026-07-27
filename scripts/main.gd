@@ -8426,6 +8426,10 @@ func _process_rebellions() -> void:
 					"defender_bomber_losses": garrison_b - (combat_result.remaining_bombers if combat_result.winner_id == player_id else 0),
 					"attacker_name": "Rebels",
 					"attacker_fighters": rebel_fighters,  # includes defectors
+					# SC-23: how many of those were the garrison's OWN fighters an instant earlier.
+					# Without it the balance cannot tell a revolt's two halves apart — the locals who
+					# rose up (never yours) from the deserters (yours until this turn).
+					"rebellion_defectors": defectors,
 					"attacker_bombers": 0,
 					"attacker_fighter_losses": rebel_fighters - (combat_result.remaining_fighters if combat_result.winner_id == -1 else 0),
 					"attacker_bomber_losses": 0,
@@ -9106,12 +9110,26 @@ func _combat_stats_from_report(rep: Dictionary, player_id: int) -> Dictionary:
 			out["losses_f"] = int(rep.get("attacker_fighters", 0))
 			out["losses_b"] = int(rep.get("attacker_bombers", 0))
 		return out
-	# Rebellion: the garrison owner is the defender, the rebels are the attacker.
+	# Rebellion: the garrison owner is the defender, the rebels are the attacker — but a revolt is not
+	# a battle against a foreign power. SC-23: the rebel force is a documented SUM of two parts,
+	# `production_rate * REBELLION_STRENGTH_FACTOR` locals plus the garrison's own deserters, and the
+	# books have to follow that split or a revolt reads as a victory.
+	#   * every deserter is an own loss the moment they change sides. They leave the empire whether
+	#     they later fall or hold the star, and nothing else counts them: `defender_fighters` in the
+	#     report is already the number AFTER the defection, so without this they vanish silently.
+	#   * of the fallen rebels only the locally raised share was ever an enemy. Shooting one's own
+	#     deserters is not a kill — it would put the same ships on BOTH sides of the balance.
+	# The share is exact in expectation, not per individual ship: combat does not record which half
+	# of a mixed force a casualty came from. An old report without the field yields share 1.0, i.e.
+	# exactly the previous behaviour.
 	if rep.get("is_rebellion", false):
 		if int(rep.get("defender_id", -1)) == player_id:
-			out["losses_f"] = int(rep.get("defender_fighter_losses", 0))
+			var defectors := int(rep.get("rebellion_defectors", 0))
+			var rebels := maxi(1, int(rep.get("attacker_fighters", 0)))
+			var locals_share := clampf(1.0 - float(defectors) / float(rebels), 0.0, 1.0)
+			out["losses_f"] = int(rep.get("defender_fighter_losses", 0)) + defectors
 			out["losses_b"] = int(rep.get("defender_bomber_losses", 0))
-			out["kills_f"] = int(rep.get("attacker_fighter_losses", 0))
+			out["kills_f"] = roundi(float(rep.get("attacker_fighter_losses", 0)) * locals_share)
 			out["kills_b"] = int(rep.get("attacker_bomber_losses", 0))
 			out["foe"] = ShipTypes.STATS_FOE_REBELS
 		return out
