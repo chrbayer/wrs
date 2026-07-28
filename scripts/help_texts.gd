@@ -338,7 +338,7 @@ Verlauf:
 - Die Austauschrate ist über das ganze Spiel gerechnet, die Linie bei 1.0 ist ausgeglichen — darüber zahlt sich das Kämpfen aus
 - Eine unterbrochene Kurve heißt: diese Runden hast du nicht gesehen. Sie wird nie durchgezogen, sonst würde der Bildschirm Wissen behaupten, das du nie hattest
 - Die Ratenkurve beginnt erst mit deinem ersten Gefecht — vorher gibt es keine Rate. Solange du noch keine eigenen Verluste hattest, ist sie unbegrenzt und steht als offener Kreis am oberen Rand
-- Tippen auf die Kurven wählt eine Runde: eine senkrechte Linie durch alle vier Diagramme, die Werte dieser Runde in den Überschriften und im Text darunter. Nochmal auf dieselbe Runde tippen hebt die Auswahl auf
+- Tippen auf die Kurven wählt eine Runde: eine senkrechte Linie durch alle vier Diagramme, die Werte dieser Runde in den Überschriften und im Text darunter. Ein Tipp direkt auf die Linie hebt die Auswahl auf
 
 Bilanz (im Kapitel Wirtschaft):
 - Eigene und gegnerische Verluste, aufsummiert über das ganze Spiel, dazu die Austauschrate — sie sagt, ob sich dein Angreifen rechnet
@@ -753,7 +753,7 @@ History:
 - The exchange rate is cumulative over the whole game; the line at 1.0 is break-even — above it the fighting pays for itself
 - A broken curve means you did not see those rounds. It is never drawn through, or the screen would claim knowledge you never had
 - The rate curve only starts at your first battle — before that there is no rate. While you have lost nothing at all it is unbounded and sits as a hollow ring on the top edge
-- Tapping the curves picks a round: a vertical line across all four charts, that round's values in the headings and spelled out in the text below. Tapping the same round again clears it
+- Tapping the curves picks a round: a vertical line across all four charts, that round's values in the headings and spelled out in the text below. Tapping the line itself clears it
 
 Balance (inside the Economy chapter):
 - Your losses and the enemy's, accumulated over the whole game, plus the exchange rate — it tells you whether your attacking is paying for itself

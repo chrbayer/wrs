@@ -263,6 +263,10 @@ const STATS_CHART_HEIGHT_FRACTION := 0.62
 ## Font sizes drawn inside the chart (the surrounding Controls carry theme overrides instead).
 const STATS_CHART_TITLE_FS := 15
 const STATS_CHART_AXIS_FS := 13
+## SC-25a: how close to the drawn crosshair a click has to be to CLEAR it. A round covers ~60 px on a
+## wide dialog, so "tap the same round again" cleared the selection on a click the player experienced
+## as a new spot. Clearing is now aimed at the line itself; everything else simply selects.
+const STATS_PICK_CLEAR_PX := 8.0
 ## FUT-48 §4.4: cumulative losses/kills per player, attributed from the reports they receive.
 var _stats_combat: Dictionary = {}
 ## SC-21: the same tally split by opponent — {player_id: {foe_id: {losses_f, ...}}}. Foe ids are
@@ -9442,9 +9446,11 @@ func _draw_stats_history(c: Control) -> void:
 	# charts because they share the turn axis — picking a round is one gesture, not four.
 	var sel := _stats_chart_selection_index(series)
 	if sel >= 0:
-		var sx: float = pad_l + plot_w * (float(int(series[sel]["turn"]) - t_first) / float(span))
+		var sx := _stats_x_for_turn(int(series[sel]["turn"]), lay)
+		# Bright enough to stand out where it lands ON a plot's own frame line — the first recorded
+		# round sits exactly on the left edge, and a faint hairline there reads as "not drawn".
 		c.draw_line(Vector2(sx, pad_t), Vector2(sx, last_top + plot_h),
-			Color(1.0, 1.0, 1.0, 0.35), 1.0)
+			Color(1.0, 1.0, 1.0, 0.55), 1.5)
 		var tag := _t("stats_turn") % int(series[sel]["turn"])
 		var tag_w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS)).x
 		# Keep the label inside the plot when the pick sits at the right edge.
@@ -9481,6 +9487,13 @@ func _stats_chart_selection_index(series: Array) -> int:
 	return -1
 
 
+## SC-25: x position of a turn on the shared axis. Used by the draw pass AND the hit test, for the
+## same reason the layout is: two derivations of one number drift apart.
+func _stats_x_for_turn(turn: int, lay: Dictionary) -> float:
+	return float(lay["pad_l"]) + float(lay["plot_w"]) \
+		* (float(turn - int(lay["t_first"])) / float(int(lay["span"])))
+
+
 ## SC-25: the recorded entry nearest to a click at `x`, as a turn number, or -1 when the chart holds
 ## nothing to pick. Snaps to an ENTRY, never to the raw turn under the cursor: rounds the player did
 ## not see leave gaps (SC-11), and a read-out for a round with no data would be an invention.
@@ -9515,10 +9528,16 @@ func _on_stats_chart_input(event: InputEvent, c: Control) -> void:
 	var series: Array = _stats_history.get(current_player, [])
 	if series.size() < 2:
 		return
-	var picked := _stats_turn_at_x(series, pos.x, _stats_chart_layout(c, series))
-	# Same round again = clear it: the pick is a toggle, so there is always a way back to "now"
-	# without hunting for empty space.
-	_stats_selected_turn = -1 if picked == _stats_selected_turn else picked
+	var lay := _stats_chart_layout(c, series)
+	# SC-25a: a click SELECTS — always. Only a click aimed at the crosshair itself clears it. The old
+	# rule ("the same round again clears") looked identical for a round that covers ~60 px: a click
+	# the player experienced as a new spot fell on the same round and made the line disappear.
+	var sel_idx := _stats_chart_selection_index(series)
+	if sel_idx >= 0 and absf(pos.x - _stats_x_for_turn(int(series[sel_idx]["turn"]), lay)) \
+			<= STATS_PICK_CLEAR_PX:
+		_stats_selected_turn = -1
+	else:
+		_stats_selected_turn = _stats_turn_at_x(series, pos.x, lay)
 	if _stats_text_label == null:
 		c.queue_redraw()
 		return

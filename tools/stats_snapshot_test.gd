@@ -619,7 +619,9 @@ func _init() -> void:
 	var picked_gap: int = g24._stats_turn_at_x(ser24, mid_x, lay24)
 	if picked_gap not in [3, 8]:
 		_fail("a click inside a gap picked round %d, which was never recorded" % picked_gap)
-	# The handler toggles: same round again clears the selection.
+	# SC-25a: a click SELECTS, always. The reported bug: a round covers ~60 px on a wide dialog, so a
+	# click the player experienced as a new spot fell on the round already selected and — under the
+	# old "same round again clears" rule — made the line vanish.
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = true
@@ -627,9 +629,21 @@ func _init() -> void:
 	g24._on_stats_chart_input(ev, chart)
 	if g24._stats_selected_turn != 1:
 		_fail("a click did not select the first round: %d" % g24._stats_selected_turn)
+	var same_round_elsewhere := InputEventMouseButton.new()
+	same_round_elsewhere.button_index = MOUSE_BUTTON_LEFT
+	same_round_elsewhere.pressed = true
+	# Well clear of the crosshair, but still nearest to the SAME round.
+	same_round_elsewhere.position = Vector2(float(lay24["pad_l"]) + 3.0 * MainScript.STATS_PICK_CLEAR_PX, 40.0)
+	if g24._stats_turn_at_x(ser24, same_round_elsewhere.position.x, lay24) != 1:
+		_fail("the test's second click no longer lands on the same round — it proves nothing")
+	g24._on_stats_chart_input(same_round_elsewhere, chart)
+	if g24._stats_selected_turn != 1:
+		_fail("a click %d px away on the SAME round cleared the line instead of keeping it (%d)"
+			% [int(3.0 * MainScript.STATS_PICK_CLEAR_PX), g24._stats_selected_turn])
+	# Aimed AT the line, it clears — that is the deliberate way back to "now".
 	g24._on_stats_chart_input(ev, chart)
 	if g24._stats_selected_turn != -1:
-		_fail("clicking the same round again did not clear the selection: %d" % g24._stats_selected_turn)
+		_fail("a click on the crosshair itself did not clear the selection: %d" % g24._stats_selected_turn)
 	# A release event must not select anything (or every click would fire twice).
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
@@ -638,7 +652,13 @@ func _init() -> void:
 	g24._on_stats_chart_input(ev, chart)
 	g24._on_stats_chart_input(up, chart)
 	if g24._stats_selected_turn != 1:
-		_fail("the button RELEASE toggled the selection off again: %d" % g24._stats_selected_turn)
+		_fail("the button RELEASE cleared the selection again: %d" % g24._stats_selected_turn)
+	# The line is drawn where the hit test thinks it is — one derivation, used by both.
+	if absf(g24._stats_x_for_turn(1, lay24) - float(lay24["pad_l"])) > 0.01:
+		_fail("the crosshair x for the first round is %.1f, expected the plot's left edge %.1f"
+			% [g24._stats_x_for_turn(1, lay24), float(lay24["pad_l"])])
+	if absf(g24._stats_x_for_turn(9, lay24) - (float(lay24["pad_l"]) + float(lay24["plot_w"]))) > 0.01:
+		_fail("the crosshair x for the last round misses the plot's right edge")
 	# With a round picked, the heading reports THAT round and says which.
 	UiStrings.lang = "en"
 	g24.ui_language = "en"

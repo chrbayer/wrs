@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#78`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#79`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,23 @@
 ---
 
 # Erledigt
+
+## #78 Fadenkreuz verschwand bei einem Klick „an neuer Stelle" (SC-25a, 2026-07-28)
+
+- Meldung: die weiße Linie wird teilweise nicht gezeichnet, obwohl an einer neuen Stelle geklickt
+  wurde. Am echten Layout nachgerechnet: **62 px pro Runde** (24 Punkte auf 1430 px). Ein Klick
+  20 px weiter ist damit dieselbe Runde — und die Regel „nochmal dieselbe Runde hebt auf" (#76) ließ
+  die Linie verschwinden. Für den Spieler ununterscheidbar von einem normalen Klick.
+- Jetzt: ein Klick **wählt immer**; nur ein Klick auf die Linie selbst (±8 px) hebt auf. Hinweistext
+  DE/EN und Hilfekapitel nachgezogen.
+- Zweiter, kleinerer Fall derselben Meldung: die erste erfasste Runde liegt exakt auf der linken
+  Rahmenlinie eines Diagramms — dort las sich die dünne, halbtransparente Linie ebenfalls als „nicht
+  gezeichnet". Fadenkreuz jetzt heller (Alpha 0.35→0.55) und 1,5 px breit.
+- `_stats_x_for_turn()` als einzige Quelle für Zeichnen **und** Trefferprüfung — dieselbe Regel wie
+  beim Layout: zwei Herleitungen derselben Zahl laufen auseinander.
+- Test bildet exakt die Meldung ab (Klick 24 px weiter auf derselben Runde muss die Linie behalten),
+  mit Kontrolle, dass dieser zweite Klick wirklich noch dieselbe Runde trifft — sonst prüfte er
+  nichts. Negativkontrolle gefahren.
 
 ## #77 Statistik-Screen: Fenstergröße, Schriften, Touch-Skalierung (SC-26, 2026-07-28)
 
