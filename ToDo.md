@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#86`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#87`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -148,28 +148,23 @@
 # Dokumentation — Requirements-Lücken
 
 > Systematisch erhoben 2026-07-22 (nach dem LLM-Kapitel LM-01–LM-84). Sortiert nach Codeumfang × Lücke.
+> **Sichtung 2026-07-28** (#86): #36, #37, #42, #43 umgesetzt; #38 und #41 bewusst offen, Begründung dort.
 
-- **#36** **Sim-Harness + Analyse-Tooling unspezifiziert** (`simulation_runner.gd` 512 Z., `tools/*.py`
-  583 Z., `run_sim*.sh`): dokumentiert sind nur `--rebels/--marauders/--contested` (GS-17) und
-  `--allied-victory` (GS-19). Es fehlen `--players/--tactics/--map/--seed/--out/--victory/--max-turns/
-  --log-level` und **alle** Ruleset-Override-Flags, dazu das Ausgabeformat der Analyse-Skripte.
-  Vorschlag: Präfix `SIM-`. Relevant, weil Balance-Aussagen an diesen Flags hängen.
-- **#37** **In-Game-Handbuch ohne jede Anforderung** (`help_texts.gd`, 753 Z., DE+EN): 0 Treffer für
-  „help" in REQUIREMENTS.md — weder „es soll eine Hilfe geben" noch eine Pflegeregel analog UI-38.
-  Vorschlag: Präfix `HLP-`.
 - **#38** **Build/Deploy nur für Android spezifiziert** (AN-20–AN-24). Keine Anforderung für
-  `build_server.sh`, `build_client.sh`, `build_sim.sh`, `build_web.sh`, `deploy_web.sh`, `build_docker.sh`,
+  `build_server.sh`, `build_client.sh`, `build_web.sh`, `deploy_web.sh`, `build_docker.sh`,
   `Dockerfile`, `export_presets.cfg`. Vorschlag: Präfix `BLD-`.
+  **Bewertung 2026-07-28:** niedrige Priorität — anders als die übrigen Lücken ist diese
+  **selbstmeldend** (ein kaputter Build fällt sofort und laut auf), und Anforderungen würden
+  überwiegend nacherzählen, was die Skripte tun. Der eine kritische Punkt, `build_sim.sh` — ein nicht
+  neu gebautes Binary misst stillschweigend alten Code — steht jetzt als **SIM-07** dort, wo er
+  gebraucht wird.
 - **#41** **Veralteter Status CH-32/CH-33 („❌ Planned")**: die mobile Chat-Eingabe ist implementiert
   (`main.gd`: `virtual_keyboard_show/hide` auf `focus_entered/exited`, HW-Tastatur-Erkennung in `_input`,
   VK-Erkennung mit Fallback in `_toggle_chat_panel`). FUT-27 steht folglich noch auf „Phase 4 done".
   Erst verifizieren (Gerät!), dann Status ziehen — siehe `feedback_verify_todo_claims`.
-- **#42** **Touch-Gesten-Konstanten fehlen im Parameter-Kapitel**: `LONG_PRESS_MS`, `TAP_MAX_MS`,
-  `TAP_MAX_MOVE_PX`, `DOUBLE_TAP_MS`, `DOUBLE_TAP_DIST_PX` (`touch_handler.gd`) — Verhalten ist über
-  AN-01–AN-09 spezifiziert, die Werte stehen nirgends. Kleinigkeit.
-- **#43** **`game_logger`-Eventkatalog unspezifiziert**: 14 `log_*`-Funktionen + JSONL-Feldschema nur
-  erzählend in Update-Notes. Vorschlag: Präfix `LOG-`. Niedrige Priorität, aber die Sim-Auswertung
-  hängt daran.
+  **Bewertung 2026-07-28:** Code am 28.07. erneut bestätigt vorhanden — Status trotzdem **nicht**
+  gezogen. „Code existiert" ist nicht „funktioniert auf dem Gerät"; genau diese Abkürzung ist die
+  Falle, die schon einmal vier veraltete Einträge erzeugt hat. Bleibt bis zum Android-Test offen.
 
 # Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
 
@@ -183,6 +178,30 @@
 ---
 
 # Erledigt
+
+## #86 Requirements-Lücken gesichtet und vier geschlossen (2026-07-28)
+
+Sichtung aller sechs Punkte aus „Dokumentation — Requirements-Lücken", jede Behauptung vorher am Code
+nachgeprüft. Vier umgesetzt, zwei begründet offen gelassen (siehe dort).
+
+- **#42 Touch-Konstanten** — bestätigt: fünf Konstanten in `touch_handler.gd`, **null** davon in der
+  Parametertabelle. Es sind Verhaltensgrößen (ob ein Halten Tap oder Long-Press ist, entscheidet
+  `LONG_PRESS_MS`). Nachgetragen.
+- **#37 Handbuch** — bestätigt und größer als notiert: 833 Zeilen, 26 Kapitel je Sprache, und **keine
+  einzige** Anforderung dazu. Neues Kapitel **HLP-01–HLP-05**. Der wichtigste Teil ist HLP-04, die
+  Pflegeregel: sie existierte nur in Betreuer-Notizen — für alle anderen also gar nicht.
+  Nebenbefund: das Handbuch ist **vollständig zweisprachig** (26/26); die Notiz „localization
+  ausstehend" war veraltet und ist korrigiert.
+- **#36 Sim-Harness** — bestätigt, Umfang unterschätzt: 13 Flags **plus** eine ganze verschwiegene
+  Familie (ein Override je Ruleset-Modul, erzeugt über `Ruleset.KEYS`). Neues Kapitel
+  **SIM-01–SIM-08**. Mit hinein kamen die zwei Methodenregeln, die bisher nur in BALANCE §17a bzw. im
+  Gedächtnis standen: Slot-Rotation ist Pflicht (feste `--tactics`-Reihenfolge erzeugt ±6 pp
+  Scheineffekt), und `build_sim.sh` vor jedem zitierfähigen Lauf.
+- **#43 Logger** — bestätigt (14 `log_*`, 0 Anforderungen), aber **Zuschnitt korrigiert**: statt eines
+  14-Funktionen-Katalogs eine einzige Anforderung **SIM-09**, die den Fehler von heute verhindert —
+  das JSONL-Schema ist die Schnittstelle der Auswertung, und ein Feld, das eine REGEL kodiert
+  (`rebels_won`), taugt nicht als Messgröße über eine Regeländerung hinweg. Genau daran hat meine
+  Auswertung nach RB-22 null statt acht gezählt: still und grün.
 
 ## #85 Hotseat endete nach einer Runde: Übergabeschirm ohne Ausweg (UI-43, 2026-07-28)
 

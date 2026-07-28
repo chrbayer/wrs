@@ -1542,6 +1542,42 @@
 
 ---
 
+## In-Game Manual (HLP)
+
+> `scripts/help_texts.gd` — 26 chapters, German and English. The manual had **no** requirement of any
+> kind until now: neither that it exists, nor that it is bilingual, nor the rule that kept it current.
+> That last one lived only in a maintainer's notes, which is the same as not existing.
+
+| ID | Requirement | Status |
+|----|-------------|--------|
+| HLP-01 | The game shall ship an in-game manual, opened from the `?` button in the TopBar's right-hand button group, with a chapter list on the left and the selected chapter's text on the right. Its window geometry and type sizes are the statistics screen's (UI-41). | ✅ Done |
+| HLP-02 | The manual shall be **fully bilingual**: `HelpTexts.CHAPTERS_DE` and `CHAPTERS_EN` carry the same chapters, and the in-game language switch re-renders it immediately. Neither dictionary may lag behind the other — a chapter that exists in only one language is a missing chapter for half the players. | ✅ Done |
+| HLP-03 | A chapter's dictionary KEY is its visible title, and the selection is remembered **by key** across a language switch (`_help_selected_chapter`, falling back to the first chapter when the key does not exist in the other language). Renaming a chapter therefore renames it in both dictionaries or the selection silently jumps. | ✅ Done |
+| HLP-04 | **Maintenance rule:** after every feature that changes what a player must know to play — a new mechanic, a changed rule, a new screen, a changed control — both chapter dictionaries shall be updated **in the same commit**. The feature is not done while the manual still describes the old game. This is the counterpart to UI-38 (all UI text localized) and to the Parameters-table rule, and it is stated here because a rule that only lives in a maintainer's head cannot be followed by anyone else. | ✅ Done |
+| HLP-05 | The manual describes the RULES, not the implementation: what a mechanic does, what it costs, what the player should watch out for. Requirement IDs, function names and file paths belong in this document, not in the manual. | ✅ Done |
+
+---
+
+## Simulation Harness (SIM)
+
+> `simulation_runner.gd` (CLI `--sim`), `run_sim.sh`, `run_sim_parallel.sh`, `build_sim.sh`,
+> `tools/analyze_sim.py`. Every balance statement in `BALANCE-ANALYSE.md` rests on these flags, and
+> only four of them were written down anywhere.
+
+| ID | Requirement | Status |
+|----|-------------|--------|
+| SIM-01 | The simulator shall run headless from the same codebase as the game (`--sim`, `server_mode = true`), so that what it measures is what the game does. | ✅ Done |
+| SIM-02 | **Flags** (`--name=value`, defaults in brackets): `--games` [100], `--players` [4], `--tactics` [RUSH,FORTRESS,BALANCED,ECONOMY] as a comma list of tactic names, padded or trimmed to `--players`, `--map` [medium], `--seed` [0] as the base seed (game *i* uses `seed + i`), `--out` [user://sim_results], `--victory` [dom60] ∈ {conquest, dom75, dom60}, `--max-turns` [`MAX_TURNS`], `--log-level` [full]. | ✅ Done |
+| SIM-03 | An LLM slot is written as `LLM:persona` inside `--tactics` (an empty persona means the `LlmConfig` default); `--llm-endpoint` / `--llm-chat-endpoint` point the run at a different inference server without environment variables. | ✅ Done |
+| SIM-04 | **Module flags:** `--rebels` [1], `--marauders` [1] (alias `--raiders`), `--contested` [0] and `--allied-victory` [0], plus one override per Ruleset field named exactly like it — `--fow`, `--rebellion`, `--diplomacy`, `--stations`, `--shields`, `--raid_mode`, `--patrols`, `--intercept`, `--carriers`, `--allied_victory` (`Ruleset.KEYS`, FUT-45 P2/P6). `0` disables, anything else enables. A run that does not name a module gets the FULL default, so an unnamed module is an ENABLED module. | ✅ Done |
+| SIM-05 | Output per run: `<out>/games.jsonl` (one line per finished game) and `<out>/summary.json` (aggregated win rates, average turns). `tools/analyze_sim.py` reads several `games.jsonl` at once, which is how parallel runs are evaluated together. | ✅ Done |
+| SIM-06 | **Balance statements shall be slot-rotated.** A fixed `--tactics` order produces effects of ±6 pp from the slot assignment ALONE — even with identical seeds in both arms and p < 0.05 (BALANCE §17a). A comparison therefore runs 4 cyclic tactic orders × N games on the same seeds, paired over (rotation, seed). `run_sim_parallel.sh` does NOT rotate by itself; whoever wants a balance claim arranges it. | ✅ Done |
+| SIM-07 | `run_sim.sh` / `run_sim_parallel.sh` prefer the exported binary `exports/wrs_sim`, which decouples a long run from live-edited `.gd` files. The flip side is a silent hazard: **a binary that was not rebuilt measures the old code.** `./build_sim.sh` before any run whose result will be quoted. | ✅ Done |
+| SIM-08 | A fresh git worktree needs `.godot/` copied from the main checkout before a SOURCE-mode run, or every `class_name` fails to resolve and the run produces zero games. Binaries are unaffected. | ✅ Done |
+| SIM-09 | The JSONL field schema is the **interface** of the analysis scripts, not an internal detail. A field that encodes a RULE must not be reused as a measurement across a change to that rule: when RB-22 made a drawn revolt count as a put-down revolt, `rebels_won` changed meaning, and a detector keyed on it counted **zero** drawn revolts where there were eight — silently, and green. Measurements that must survive a rule change are derived from the raw numbers (forces and losses), not from a flag that names an outcome. | ✅ Done |
+
+---
+
 ## Future Requirements (Not in Original Spec)
 
 | ID     | Requirement                                                                                        | Status            |
@@ -1699,6 +1735,11 @@
 | STATS_PICK_CLEAR_PX | 8 | How close to the crosshair a click must be to CLEAR the round selection (SC-25a) |
 | STATS_LINE_DEVICE_PX | 2 | Minimum real-pixel width for crosshair and curves (SC-25b) |
 | STATS_HAIRLINE_DEVICE_PX | 1 | Minimum real-pixel width for frames and reference lines (SC-25b) |
+| LONG_PRESS_MS | 500 | Hold duration that turns a touch into a long press — opens the system panel (AN-09) |
+| TAP_MAX_MS | 300 | Maximum finger-down time still counted as a tap rather than a hold |
+| TAP_MAX_MOVE_PX | 10 | Drift beyond which a tap becomes a drag and is cancelled |
+| DOUBLE_TAP_MS | 350 | Maximum gap between two taps for a double tap |
+| DOUBLE_TAP_DIST_PX | 40 | Maximum distance between two taps for a double tap |
 | HELP_CHAPTER_FS | 22 | Help chapter buttons, matching the statistics tabs (UI-41) |
 | HELP_TEXT_FS | 19 | Help body text (UI-41) |
 | HELP_CHAPTER_COL_W | 210 | Minimum width of the help chapter column (UI-41) |
