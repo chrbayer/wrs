@@ -12,6 +12,11 @@ extends SceneTree
 ##      statistics screen and the diplomacy panel were never added to that list, so leaving a game
 ##      with either open left it floating over the main menu.
 ##
+## A third one of the same family (SC-26): the statistics screen is built on FIRST OPEN, long after
+## `_ready()` ran `_apply_touch_ui_scaling()` over the HUD's children — so on a touch device it was
+## the one dialog that never scaled with the display's DPI. Lazily built UI misses one-time setup
+## passes, whatever the pass is for.
+##
 ## Unlike the other test tools this one instantiates the REAL scene — layering is a property of the
 ## node tree, and a hand-built stand-in would prove nothing about it. Headless is enough: node order
 ## and visibility do not need a rendering device.
@@ -72,8 +77,51 @@ func _init() -> void:
 	if not game.setup_screen.visible:
 		_fail("the setup screen is not up after _show_setup_screen()")
 
+	# ── 5. SC-26: the lazily built statistics screen picks up the touch scaling it used to miss.
+	#      The factor is forced: headless reports no usable DPI, so at the real 1.0 this check would
+	#      pass on a screen that scales and on one that does not, i.e. prove nothing.
+	var touch = load("res://scenes/main.tscn").instantiate()
+	root.add_child(touch)
+	await process_frame
+	touch._touch_mode = true
+	touch._touch_ui_scaled = true
+	touch._ui_scale_forced = 2.0
+	touch._ensure_stats_screen()
+	var txt_fs: int = touch._stats_text_label.get_theme_font_size("font_size")
+	if txt_fs < 30:
+		_fail("the statistics text did not scale for touch: font %d at scale 2.0 (unscaled is 19)"
+			% txt_fs)
+	if touch._stats_chart_fs(15) < 30:
+		_fail("the chart's own draw font ignores the touch scale: %d at scale 2.0"
+			% touch._stats_chart_fs(15))
+	touch.free()
+
+	# Positive control: on a desktop nothing is scaled, or every font would creep up over time.
+	var desk = load("res://scenes/main.tscn").instantiate()
+	root.add_child(desk)
+	await process_frame
+	desk._touch_mode = false
+	desk._ui_scale_forced = 2.0
+	desk._ensure_stats_screen()
+	if desk._stats_text_label.get_theme_font_size("font_size") != 19:
+		_fail("desktop font was scaled anyway: %d, expected the plain 19"
+			% desk._stats_text_label.get_theme_font_size("font_size"))
+	if desk._stats_chart_fs(15) != 15:
+		_fail("desktop chart font was scaled anyway: %d" % desk._stats_chart_fs(15))
+	# SC-26: the dialog is a fraction of the window, clamped at both ends.
+	if desk._stats_dialog_size(Vector2(1920, 1080)) != Vector2(1920 * 0.88, 1080 * 0.88):
+		_fail("dialog size on 1920x1080 is %s, expected 88%% of it"
+			% desk._stats_dialog_size(Vector2(1920, 1080)))
+	var huge: Vector2 = desk._stats_dialog_size(Vector2(3840, 2160))
+	if huge.x > 1700.0 or huge.y > 1000.0:
+		_fail("on a 4K display the dialog is not capped: %s" % huge)
+	var tiny: Vector2 = desk._stats_dialog_size(Vector2(640, 400))
+	if tiny.x > 640.0 or tiny.y > 400.0:
+		_fail("on a small window the dialog is LARGER than the window: %s" % tiny)
+	desk.free()
+
 	var ok := _fails.is_empty()
-	print("[overlay] RESULT %s — modals stay on top, in-game overlays do not outlive the game%s" % [
+	print("[overlay] RESULT %s — modals on top, no overlay outlives the game, lazy UI still scales%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
 

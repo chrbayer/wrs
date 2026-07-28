@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#77`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#78`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,30 @@
 ---
 
 # Erledigt
+
+## #77 Statistik-Screen: Fenstergröße, Schriften, Touch-Skalierung (SC-26, 2026-07-28)
+
+- Gemessen statt geschätzt: der Dialog übernahm unverändert die **festen** Offsets des Hilfe-Screens
+  (±460/±295) und blieb 920×590 — auf 1920×1080 also 48 % der Breite, egal wie viel Platz da war.
+  Vier Kurven teilten sich 386 px, macht **74 px pro Kurve**.
+- Jetzt Anteil des Fensters (88 %, gedeckelt), bei jedem Öffnen neu vermessen — der Dialog folgt
+  einem veränderten Fenster. Auf 1920×1080: **1690×950**, Textspalte 1463 px, **133 px pro Kurve**,
+  also rund die vierfache Diagrammfläche, bevor eine Schrift angefasst wird. Deckel in beide
+  Richtungen: 4K ergibt keine leere Fläche, ein kleines Fenster keinen Dialog größer als es selbst
+  (640×400 → 640×400).
+- Schriften eine Stufe größer: Text 17→19, Kapitelknöpfe 15→17, Diagrammtitel 13→15, Achsen 12→13.
+- **Echter Defekt dabei gefunden:** der Screen entsteht beim ersten Öffnen, lange nachdem `_ready()`
+  `_apply_touch_ui_scaling()` über die HUD-Kinder laufen ließ — auf Touch-Geräten war er der
+  **einzige** Dialog, der nie mit der DPI wuchs (Schrift 15/17, während alles andere bis 3× skaliert).
+  Dieselbe Familie wie #68: spät gebaute UI verpasst einmalige Einrichtungsläufe. Der Lauf wird jetzt
+  dort wiederholt, wo der Screen gebaut wird; `_stats_chart_fs()` zieht denselben Faktor für Text
+  nach, der per `draw_string` an jedem Theme vorbeigeht.
+- Test im `overlay`-Schritt (dritter Fall derselben Familie), mit **erzwungenem** DPI-Faktor: headless
+  meldet keine brauchbare DPI, bei 1.0 würde die Prüfung auf einem nicht skalierenden Screen genauso
+  bestehen — sie würde nichts beweisen. Dazu Positivkontrolle Desktop (nichts skaliert) und die
+  Klemmung des Dialogs. Negativkontrolle gefahren.
+- **Nicht umgesetzt** (bewusst offen): Kurven 2×2 statt untereinander. Bringt mehr Höhe je Kurve,
+  verlangt aber, dass gemeinsame Zeitachse und Fadenkreuz (SC-25) zwei Spalten bedienen.
 
 ## #76 Verlaufskurven anklickbar: Werte einer Runde ablesen (SC-25, 2026-07-27)
 

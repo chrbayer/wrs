@@ -251,6 +251,18 @@ var station_carrier_btn: Button = null  # FUT-38: "Build Carrier" button, create
 ## Client-local by design — never sent, so reconnect gaps stay gaps (see _record_stats_history).
 var _stats_history: Dictionary = {}
 const STATS_HISTORY_MAX := 500
+## SC-26: the statistics dialog is sized as a FRACTION of the window, not in fixed pixels — it used
+## to inherit the help screen's ±460/±295 offsets and stayed 920×590 however much room there was,
+## which left each of the four curves 74 px tall. The caps keep it from becoming a wall of empty
+## panel on a very large display.
+const STATS_DIALOG_FRACTION := 0.88
+const STATS_DIALOG_MAX := Vector2(1700.0, 1000.0)
+const STATS_DIALOG_MIN := Vector2(760.0, 520.0)
+## Share of the dialog height the curves get; the chapter text scrolls underneath them.
+const STATS_CHART_HEIGHT_FRACTION := 0.62
+## Font sizes drawn inside the chart (the surrounding Controls carry theme overrides instead).
+const STATS_CHART_TITLE_FS := 15
+const STATS_CHART_AXIS_FS := 13
 ## FUT-48 §4.4: cumulative losses/kills per player, attributed from the reports they receive.
 var _stats_combat: Dictionary = {}
 ## SC-21: the same tally split by opponent — {player_id: {foe_id: {losses_f, ...}}}. Foe ids are
@@ -511,6 +523,7 @@ var order_split_send: bool = true      # Split send toggle state (default: on)
 # ── Touch input (FUT-23) ────────────────────────────────────────────────────
 var _touch_mode: bool = false          # True when touchscreen detected
 var _touch_ui_scaled: bool = false     # True after _apply_touch_ui_scaling() ran once
+var _ui_scale_forced: float = -1.0     # test hook only, see _compute_ui_scale()
 var _name_dialog_target: LineEdit = null  # Target LineEdit for touch name-entry overlay
 var _touch_handler: TouchHandler = null  # Gesture state machine (Phase 2+)
 var _has_hw_keyboard: bool = false       # True after any real key event received
@@ -3825,7 +3838,13 @@ func _on_touch_drag_end() -> void:
 
 ## Compute UI scale factor from screen DPI.
 ## 160 dpi = 1.0x (mdpi baseline). Clamped to [1.0, 3.0].
+##
+## `_ui_scale_forced` exists for the tests: headless reports no usable DPI, so the scale is always
+## 1.0 there and a test could not tell a screen that scales from one that silently does not — which
+## is exactly the defect SC-26 fixes. Never set outside a test.
 func _compute_ui_scale() -> float:
+	if _ui_scale_forced > 0.0:
+		return _ui_scale_forced
 	var dpi: float = DisplayServer.screen_get_dpi()
 	return clampf(dpi / 160.0, 1.0, 3.0)
 
@@ -6691,11 +6710,8 @@ func _ensure_stats_screen() -> void:
 	if sb:
 		_stats_screen.add_theme_stylebox_override("panel", sb)
 	_stats_screen.set_anchors_preset(Control.PRESET_CENTER)
-	_stats_screen.offset_left = src.offset_left
-	_stats_screen.offset_top = src.offset_top
-	_stats_screen.offset_right = src.offset_right
-	_stats_screen.offset_bottom = src.offset_bottom
 	src.get_parent().add_child(_stats_screen)
+	_layout_stats_screen()   # SC-26: sized from the window, not from the help screen's fixed offsets
 
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -6717,7 +6733,7 @@ func _ensure_stats_screen() -> void:
 	vbox.add_child(content)
 
 	var chapter_scroll := ScrollContainer.new()
-	chapter_scroll.custom_minimum_size = Vector2(158, 0)
+	chapter_scroll.custom_minimum_size = Vector2(178, 0)   # SC-26: wider, for the larger button font
 	chapter_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	content.add_child(chapter_scroll)
 	_stats_chapter_list = VBoxContainer.new()
@@ -6735,9 +6751,9 @@ func _ensure_stats_screen() -> void:
 	# FUT-48 stage 2: the curves. main.gd owns the drawing (same arrangement as the map overlays),
 	# so the Control itself needs no script of its own.
 	_stats_chart = Control.new()
-	# SC-22: four charts now share the height (was three) — the right-hand side is a ScrollContainer,
-	# so growing it scrolls rather than pushing the dialog out of shape.
-	_stats_chart.custom_minimum_size = Vector2(0, 386)
+	# SC-22/SC-26: four charts share this height, and it follows the dialog — the right-hand side is a
+	# ScrollContainer, so a tall chart scrolls rather than pushing the dialog out of shape.
+	_stats_chart.custom_minimum_size = Vector2(0, 386)   # replaced by _layout_stats_screen()
 	_stats_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats_chart.visible = false
 	_stats_chart.draw.connect(_draw_stats_history.bind(_stats_chart))
@@ -6745,7 +6761,7 @@ func _ensure_stats_screen() -> void:
 	right_box.add_child(_stats_chart)
 	_stats_text_label = Label.new()
 	_stats_text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_stats_text_label.add_theme_font_size_override("font_size", 17)
+	_stats_text_label.add_theme_font_size_override("font_size", 19)
 	_stats_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right_box.add_child(_stats_text_label)
 
@@ -6757,6 +6773,46 @@ func _ensure_stats_screen() -> void:
 	vbox.add_child(close_btn)
 	_stats_close_btn = close_btn
 
+	# SC-26: this screen is built on FIRST OPEN, long after _ready() ran _apply_touch_ui_scaling()
+	# over the HUD's children — so on a touch device it was the one dialog that never scaled with the
+	# display's DPI, while every other one grew by up to 3×. Same class as UI-40: lazily built UI
+	# misses a one-time setup pass, and the pass has to be repeated where the UI is built.
+	if _touch_mode and _touch_ui_scaled:
+		var s_ui := _compute_ui_scale()
+		_scale_node_tree(_stats_screen, s_ui, 48.0 * s_ui)
+
+
+## SC-26: font size for text drawn INSIDE the chart. The surrounding Controls carry theme overrides
+## and are scaled by _scale_node_tree on touch devices; a draw_string does not go through a theme, so
+## the DPI factor has to be applied here or the curves stay tiny on a phone while their frame grows.
+func _stats_chart_fs(base: int) -> int:
+	if _touch_mode and _touch_ui_scaled:
+		return int(round(float(base) * _compute_ui_scale()))
+	return base
+
+
+## SC-26: dialog size for a given window size — a fraction of it, clamped. Pure so the clamping is
+## checkable: a 4K display must not produce a dialog of mostly empty panel, and a small window must
+## not produce one larger than itself.
+func _stats_dialog_size(viewport: Vector2) -> Vector2:
+	return Vector2(
+		clampf(viewport.x * STATS_DIALOG_FRACTION, minf(STATS_DIALOG_MIN.x, viewport.x), STATS_DIALOG_MAX.x),
+		clampf(viewport.y * STATS_DIALOG_FRACTION, minf(STATS_DIALOG_MIN.y, viewport.y), STATS_DIALOG_MAX.y))
+
+
+## SC-26: apply that size, and give the curves their share of it. Called on every open, so the
+## dialog follows a resized window instead of keeping the size it happened to be built at.
+func _layout_stats_screen() -> void:
+	if _stats_screen == null:
+		return
+	var size := _stats_dialog_size(get_viewport().get_visible_rect().size)
+	_stats_screen.offset_left = -size.x * 0.5
+	_stats_screen.offset_right = size.x * 0.5
+	_stats_screen.offset_top = -size.y * 0.5
+	_stats_screen.offset_bottom = size.y * 0.5
+	if _stats_chart:
+		_stats_chart.custom_minimum_size = Vector2(0, roundf(size.y * STATS_CHART_HEIGHT_FRACTION))
+
 
 ## Opens the statistics screen. Read-only by construction, so it is deliberately NOT gated by
 ## _orders_locked() (#57) — like chat and diplomacy it stays usable while waiting for other players.
@@ -6765,6 +6821,7 @@ func _on_stats_pressed() -> void:
 		return
 	_stats_selected_turn = -1   # SC-25: a fresh look starts at "now", not at last session's pick
 	_ensure_stats_screen()
+	_layout_stats_screen()      # SC-26: follow the window, which may have been resized since
 	_stats_title_label.text = _t("stats_title")
 	_stats_close_btn.text = _t("close")
 	# remove_child before queue_free: freeing is deferred to the end of the frame, so the old
@@ -6775,7 +6832,7 @@ func _on_stats_pressed() -> void:
 	for key: String in STATS_CHAPTERS:
 		var btn := Button.new()
 		btn.text = _t(STATS_CHAPTERS[key])
-		btn.add_theme_font_size_override("font_size", 15)
+		btn.add_theme_font_size_override("font_size", 17)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.size_flags_horizontal = Control.SIZE_FILL
 		btn.set_meta("chapter_key", key)
@@ -9342,7 +9399,7 @@ func _draw_stats_history(c: Control) -> void:
 	var font := ThemeDB.fallback_font
 	if series.size() < 2:
 		c.draw_string(font, Vector2(4, 20), _t("stats_history_empty"),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.7, 0.7, 0.7))
+			HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_TITLE_FS), Color(0.7, 0.7, 0.7))
 		return
 	var lay := _stats_chart_layout(c, series)
 	var plot_w: float = lay["plot_w"]
@@ -9372,10 +9429,11 @@ func _draw_stats_history(c: Control) -> void:
 	# Turn axis, once, under the bottom chart — all four share it.
 	var axis_col := Color(0.6, 0.6, 0.65)
 	c.draw_string(font, Vector2(pad_l, last_top + plot_h + 12.0), _t("stats_turn") % t_first,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, axis_col)
+		HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS), axis_col)
 	var last_txt := _t("stats_turn") % t_last
-	c.draw_string(font, Vector2(pad_l + plot_w - font.get_string_size(last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x,
-		last_top + plot_h + 12.0), last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, axis_col)
+	var last_w := font.get_string_size(last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS)).x
+	c.draw_string(font, Vector2(pad_l + plot_w - last_w, last_top + plot_h + 12.0),
+		last_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS), axis_col)
 
 	# SC-25: the read-out crosshair. Drawn LAST so it sits above the curves, and once for all four
 	# charts because they share the turn axis — picking a round is one gesture, not four.
@@ -9385,11 +9443,11 @@ func _draw_stats_history(c: Control) -> void:
 		c.draw_line(Vector2(sx, pad_t), Vector2(sx, last_top + plot_h),
 			Color(1.0, 1.0, 1.0, 0.35), 1.0)
 		var tag := _t("stats_turn") % int(series[sel]["turn"])
-		var tag_w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var tag_w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS)).x
 		# Keep the label inside the plot when the pick sits at the right edge.
 		var tx := minf(sx + 3.0, pad_l + plot_w - tag_w)
 		c.draw_string(font, Vector2(tx, pad_t - 2.0), tag,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 1.0, 1.0, 0.75))
+			HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS), Color(1.0, 1.0, 1.0, 0.75))
 
 
 ## SC-25: chart geometry, computed in ONE place. The draw pass and the hit test have to agree on it
@@ -9501,12 +9559,12 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 	# plot — which is read as "the value right now": a curve ending at 1.06 was reported as showing
 	# 1.7, the peak from twenty rounds earlier, and disagreeing with the economy chapter.
 	c.draw_string(font, rect.position + Vector2(2, -3), _stats_series_title(series, key, value_fn, title, as_percent),
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.75, 0.8))
+		HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_TITLE_FS), Color(0.75, 0.75, 0.8))
 	# A rate needs its decimal — "2" for 2.4:1 would be a different statement.
 	var vmax_txt := ("%.0f%%" % (vmax * 100.0)) if as_percent else \
 		(("%.1f" % vmax) if value_fn.is_valid() else ("%d" % int(vmax)))
 	c.draw_string(font, rect.position + Vector2(rect.size.x + 4, 10.0),
-		vmax_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.6, 0.65))
+		vmax_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS), Color(0.6, 0.6, 0.65))
 	if marker > 0.0:
 		var my := rect.position.y + rect.size.y * (1.0 - marker / vmax)
 		c.draw_line(Vector2(rect.position.x, my), Vector2(rect.position.x + rect.size.x, my),
