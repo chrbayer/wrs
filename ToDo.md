@@ -15,8 +15,11 @@
 - **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
 - **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
 - **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
-- **#8** Hotseat-Playtest FUT-46 H5: Restore-Fidelity über den Menschenwechsel, Übergangsschirme, Gift-Fleet
-  (FUT-46-SIMULTAN-PLANUNG.md §9).
+- **#8** Hotseat-Playtest FUT-46 H5 — **reduziert 2026-07-28**: Übergabeschirme und Rundenfortschritt
+  deckt jetzt der Schritt `hotseat` ab (zwei Menschen + KI über drei Runden, UI-43). Offen bleibt, was
+  dort nicht behauptet wird: **Restore-Treue** über den Menschenwechsel (sieht Spieler B wirklich den
+  Rundenanfang?) und die **Gift-Fleet** (FUT-46-SIMULTAN-PLANUNG.md §9). Beides ist automatisierbar —
+  die Szene lädt headless.
 
 # Balance — offene Entscheidungen
 
@@ -99,7 +102,6 @@
 
 # LLM-KI — Betrieb & Infrastruktur
 
-- **#23** Android/Touch-SP kann keine CLI-Flags nutzen → Endpunkte über env/Default, oder späteres UI-Feld.
 - **#24** Security/TLS/Auth bei *remote* Inferenz (heute localhost-Annahme) — bei Bedarf.
 - **#25** ~29% Verbatim-Echo des kleinen Modells beim :8001-Author (gibt qwens intent unverändert zurück) —
   inhaltlich unkritisch, mit llama weg. Ggf. Echo-Detektion + Retry bei höherer Temp; vermutlich nicht lohnend.
@@ -112,6 +114,53 @@
 - **#28** Verhältnis zu den deaktivierten Subsystemen Patrouille I1 / Intercept J1 — reaktivieren oder entfernen?
 
 # UI & Darstellung
+
+(keine offenen Punkte)
+
+# Dokumentation — Requirements-Lücken
+
+> Systematisch erhoben 2026-07-22 (nach dem LLM-Kapitel LM-01–LM-84). Sortiert nach Codeumfang × Lücke.
+> **Sichtung 2026-07-28** (#86): #36, #37, #42, #43 umgesetzt; #38 bleibt offen (Begründung dort).
+> #41 gestrichen — siehe die Touch-Entscheidung unten.
+
+- **#38** **Build/Deploy nur für Android spezifiziert** (AN-20–AN-24). Keine Anforderung für
+  `build_server.sh`, `build_client.sh`, `build_web.sh`, `deploy_web.sh`, `build_docker.sh`,
+  `Dockerfile`, `export_presets.cfg`. Vorschlag: Präfix `BLD-`.
+  **Bewertung 2026-07-28:** niedrige Priorität — anders als die übrigen Lücken ist diese
+  **selbstmeldend** (ein kaputter Build fällt sofort und laut auf), und Anforderungen würden
+  überwiegend nacherzählen, was die Skripte tun. Der eine kritische Punkt, `build_sim.sh` — ein nicht
+  neu gebautes Binary misst stillschweigend alten Code — steht jetzt als **SIM-07** dort, wo er
+  gebraucht wird.
+# Touch / Android — Neubau
+
+> **Entscheidung 2026-07-28:** Touch wird von Grund auf neu gebaut. Einzelne Detailpunkte
+> nachzuverfolgen lohnt sich bis dahin nicht, deshalb **gestrichen**: #23 (Endpunkt-Flags auf
+> Android/Touch-SP) und #41 (Status CH-32/CH-33, mobile Chat-Eingabe — Code vorhanden, nie auf einem
+> Gerät verifiziert). Die Nummern bleiben vergeben und werden nicht neu vergeben.
+>
+> Der ausgelieferte Stand ist weiterhin in REQUIREMENTS beschrieben (AN-01–AN-29, CH-32/CH-33,
+> Touch-Parameter) — beim Neubau ist das die Vorlage, gegen die entschieden wird, was bleibt.
+
+# Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
+
+- **#31** **Träger bei verlorenem Kampf erobern statt zerstören** — für v1 verworfen (KI kann Träger nicht nutzen →
+  totes Asset; bricht das „Verlust = Zerstörung"-Idiom; verstärkt Intercept-Konter; Snowball-Risiko).
+  Wiedervorlage erst, wenn (a) die KI Träger nutzt und (b) per Simulation gegen Snowball validiert.
+  (FUT-38-TRANSPORTER-PLANUNG.md)
+- **#32** **Träger-Tuning** (nur falls es sich in Playtests aufdrängt): Baukosten/Bauzeit an der Station,
+  Träger-Defense im Intercept (heute 0), ob der leere Rückflug abfangbar sein soll.
+
+---
+
+# Erledigt
+
+## #30 Statistik-Screen (FUT-48) — Stufen 1–3 und Ausbau (abgeschlossen 2026-07-28)
+
+Nachtrag zum Abschluss: über die drei Stufen hinaus kamen in dieser Sitzung dazu — Aufschlüsselung
+nach Gegner (SC-21), Rebellionsverluste inkl. Überläufer-Anteil (SC-23), Territorium-Block (SC-24),
+Austauschrate als vierte Kurve (SC-22/SC-22a), anklickbare Kurven mit Fadenkreuz (SC-25/SC-25a),
+geräte-pixel-treue Linien (SC-25b), fenstergroßer Dialog samt Touch-Skalierung (SC-26) sowie die
+Ladefähigkeit der Statistik (SC-12a). Details je Punkt in #64–#80.
 
 - **#30** Statistik-Screen — Designfrage **geklärt**, Konzept in `FUT-48-STATISTIK-PLANUNG.md`.
   „Verrät das zu viel" war berechtigt und hat den Entwurf bestimmt: eine öffentliche Rangliste ist
@@ -144,40 +193,6 @@
   Neues MP-Szenario `reveal` als Positivkontrolle: im **laufenden** Spiel bleibt gefiltert.
   Der Endstand-Broadcast aus `_on_game_over` ist seit dem #62-Fix mit abgedeckt (Phase B des
   `reveal`-Szenarios fährt eine 1-Spieler-Partie bis zum Sieg).
-
-# Dokumentation — Requirements-Lücken
-
-> Systematisch erhoben 2026-07-22 (nach dem LLM-Kapitel LM-01–LM-84). Sortiert nach Codeumfang × Lücke.
-> **Sichtung 2026-07-28** (#86): #36, #37, #42, #43 umgesetzt; #38 und #41 bewusst offen, Begründung dort.
-
-- **#38** **Build/Deploy nur für Android spezifiziert** (AN-20–AN-24). Keine Anforderung für
-  `build_server.sh`, `build_client.sh`, `build_web.sh`, `deploy_web.sh`, `build_docker.sh`,
-  `Dockerfile`, `export_presets.cfg`. Vorschlag: Präfix `BLD-`.
-  **Bewertung 2026-07-28:** niedrige Priorität — anders als die übrigen Lücken ist diese
-  **selbstmeldend** (ein kaputter Build fällt sofort und laut auf), und Anforderungen würden
-  überwiegend nacherzählen, was die Skripte tun. Der eine kritische Punkt, `build_sim.sh` — ein nicht
-  neu gebautes Binary misst stillschweigend alten Code — steht jetzt als **SIM-07** dort, wo er
-  gebraucht wird.
-- **#41** **Veralteter Status CH-32/CH-33 („❌ Planned")**: die mobile Chat-Eingabe ist implementiert
-  (`main.gd`: `virtual_keyboard_show/hide` auf `focus_entered/exited`, HW-Tastatur-Erkennung in `_input`,
-  VK-Erkennung mit Fallback in `_toggle_chat_panel`). FUT-27 steht folglich noch auf „Phase 4 done".
-  Erst verifizieren (Gerät!), dann Status ziehen — siehe `feedback_verify_todo_claims`.
-  **Bewertung 2026-07-28:** Code am 28.07. erneut bestätigt vorhanden — Status trotzdem **nicht**
-  gezogen. „Code existiert" ist nicht „funktioniert auf dem Gerät"; genau diese Abkürzung ist die
-  Falle, die schon einmal vier veraltete Einträge erzeugt hat. Bleibt bis zum Android-Test offen.
-
-# Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
-
-- **#31** **Träger bei verlorenem Kampf erobern statt zerstören** — für v1 verworfen (KI kann Träger nicht nutzen →
-  totes Asset; bricht das „Verlust = Zerstörung"-Idiom; verstärkt Intercept-Konter; Snowball-Risiko).
-  Wiedervorlage erst, wenn (a) die KI Träger nutzt und (b) per Simulation gegen Snowball validiert.
-  (FUT-38-TRANSPORTER-PLANUNG.md)
-- **#32** **Träger-Tuning** (nur falls es sich in Playtests aufdrängt): Baukosten/Bauzeit an der Station,
-  Träger-Defense im Intercept (heute 0), ob der leere Rückflug abfangbar sein soll.
-
----
-
-# Erledigt
 
 ## #86 Requirements-Lücken gesichtet und vier geschlossen (2026-07-28)
 
