@@ -15,10 +15,12 @@
 #              REAL scene headlessly, since layering is a property of the node tree
 #  12. fow     the fog overlay is filled by row spans, pixel-identical to the per-pixel reference and
 #              without its 5.3 s cost (PERF-01)
-#  13. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
+#  13. draw    every drawing call sizes its lines in DEVICE pixels, so nothing vanishes under the
+#              canvas scaling or the map zoom (SC-25b)
+#  14. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (all thirteen: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow mp)
+# Usage: ./run_checks.sh [step ...]  (all fourteen: parse sim save al69 alhaz blip raid notice stats
+# defer overlay fow draw mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -30,7 +32,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -136,6 +138,15 @@ run_stats() {
     verdict "$rc" "stats" "no FoW leak, unscouted stays unknown, stale intel keeps its age"
 }
 
+run_draw() {
+    step_header "draw"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/draw_scale_test.gd 2>&1 | grep -E "^\[draw\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL |swept" | sed 's/^/   /'
+    verdict "$rc" "draw" "line widths survive canvas scaling and map zoom"
+}
+
 run_fow() {
     step_header "fow"
     local out rc
@@ -186,8 +197,9 @@ for step in "${STEPS[@]}"; do
         defer) run_defer ;;
         overlay) run_overlay ;;
         fow)   run_fow ;;
+        draw)  run_draw ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|mp)" >&2; FAILED=1 ;;
     esac
 done
 

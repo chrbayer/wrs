@@ -1196,7 +1196,7 @@ static func draw_single_station(main: Node, station: Dictionary) -> void:
 	var outline_color = color.lightened(0.3)
 	outline_color.a = color.a
 	for i in range(4):
-		main.draw_line(diamond[i], diamond[(i + 1) % 4], outline_color, 1.5)
+		main.draw_line(diamond[i], diamond[(i + 1) % 4], outline_color, DrawScale.w(main, 1.5))
 
 	# Selection halo (pulsing cyan, same style as star selection)
 	var station_idx = main.stations.find(station)
@@ -1215,7 +1215,7 @@ static func draw_single_station(main: Node, station: Dictionary) -> void:
 			pos + Vector2(-(size + halo_offset), 0),
 		])
 		for i in range(4):
-			main.draw_line(halo_diamond[i], halo_diamond[(i + 1) % 4], sel_color, 4.0)
+			main.draw_line(halo_diamond[i], halo_diamond[(i + 1) % 4], sel_color, DrawScale.w(main, 4.0))
 
 		# Soft glow beyond outline
 		var glow_size = 10.0
@@ -1230,7 +1230,7 @@ static func draw_single_station(main: Node, station: Dictionary) -> void:
 				pos + Vector2(-(size + glow_offset), 0),
 			])
 			for i in range(4):
-				main.draw_line(glow_diamond[i], glow_diamond[(i + 1) % 4], glow_color, 1.5)
+				main.draw_line(glow_diamond[i], glow_diamond[(i + 1) % 4], glow_color, DrawScale.w(main, 1.5))
 		main.queue_redraw()  # Keep animating while selected
 
 	# Build progress indicator (ring around diamond)
@@ -1244,7 +1244,7 @@ static func draw_single_station(main: Node, station: Dictionary) -> void:
 				var angle = -PI / 2.0 + (float(i_step) / 32.0) * TAU
 				arc_points.append(pos + Vector2(cos(angle), sin(angle)) * arc_radius)
 			if arc_points.size() > 1:
-				main.draw_polyline(arc_points, Color(0, 1, 1, 0.7), 2.0)
+				main.draw_polyline(arc_points, Color(0, 1, 1, 0.7), DrawScale.w(main, 2.0))
 
 	# Battery build progress indicator (orange arc around operative station)
 	if station["operative"] and owned and station.get("building_battery", false):
@@ -1258,7 +1258,7 @@ static func draw_single_station(main: Node, station: Dictionary) -> void:
 				var angle = -PI / 2.0 + (float(i_step) / 32.0) * TAU
 				arc_points.append(pos + Vector2(cos(angle), sin(angle)) * arc_radius)
 			if arc_points.size() > 1:
-				main.draw_polyline(arc_points, Color(1.0, 0.7, 0.0, 0.7), 2.0)
+				main.draw_polyline(arc_points, Color(1.0, 0.7, 0.0, 0.7), DrawScale.w(main, 2.0))
 
 	# Ship count label (above diamond, font size 20, like star Label)
 	if owned:

@@ -272,8 +272,7 @@ const STATS_PICK_CLEAR_PX := 8.0
 ## and whether it survives rasterisation depends on where it falls in the pixel grid. That is fixed
 ## per x position, which is why single rounds appeared to have no crosshair at all, however often
 ## they were clicked. Line widths are therefore requested in DEVICE pixels.
-const STATS_LINE_DEVICE_PX := 2.0      # crosshair and curves: always at least this many real pixels
-const STATS_HAIRLINE_DEVICE_PX := 1.0  # frames and reference lines
+## Widths and dot sizes go through `DrawScale`, which turns them into real pixels (SC-25b).
 ## FUT-48 §4.4: cumulative losses/kills per player, attributed from the reports they receive.
 var _stats_combat: Dictionary = {}
 ## SC-21: the same tally split by opponent — {player_id: {foe_id: {losses_f, ...}}}. Foe ids are
@@ -676,7 +675,7 @@ func _draw() -> void:
 					if tgt_id < ShipTypes.STATION_ID_OFFSET and tgt_id < systems.size():
 						tr = systems[tgt_id]._get_radius() + 10
 					var aend = tgt_pos - dir * tr
-					draw_line(src_pos, aend, preview_color, FLEET_ARROW_WIDTH)
+					draw_line(src_pos, aend, preview_color, DrawScale.w(self, FLEET_ARROW_WIDTH))
 					var hb = aend - dir * FLEET_ARROW_HEAD_SIZE
 					draw_colored_polygon(PackedVector2Array([aend, hb + perp * FLEET_ARROW_HEAD_SIZE * 0.5, hb - perp * FLEET_ARROW_HEAD_SIZE * 0.5]), preview_color)
 		else:
@@ -717,7 +716,7 @@ func _draw() -> void:
 		var arrow_end = end_pos - direction * target_radius
 
 		# Draw line
-		draw_line(arrow_start, arrow_end, arrow_color, ARROW_WIDTH)
+		draw_line(arrow_start, arrow_end, arrow_color, DrawScale.w(self, ARROW_WIDTH))
 
 		# Draw arrow head
 		var arrow_dir = (arrow_end - arrow_start).normalized()
@@ -3702,10 +3701,11 @@ func _draw_universe_border() -> void:
 	var col  := Color(0.5, 0.5, 0.8, 0.35)
 	var w    := 1.5
 	var d    := 12.0
-	draw_dashed_line(bpos, bpos + Vector2(bsize.x, 0.0), col, w, d)
-	draw_dashed_line(bpos + Vector2(bsize.x, 0.0), bpos + bsize, col, w, d)
-	draw_dashed_line(bpos + bsize, bpos + Vector2(0.0, bsize.y), col, w, d)
-	draw_dashed_line(bpos + Vector2(0.0, bsize.y), bpos, col, w, d)
+	var bw := DrawScale.w(self, w)
+	draw_dashed_line(bpos, bpos + Vector2(bsize.x, 0.0), col, bw, d)
+	draw_dashed_line(bpos + Vector2(bsize.x, 0.0), bpos + bsize, col, bw, d)
+	draw_dashed_line(bpos + bsize, bpos + Vector2(0.0, bsize.y), col, bw, d)
+	draw_dashed_line(bpos + Vector2(0.0, bsize.y), bpos, col, bw, d)
 
 
 ## Axis-aligned bounding box of all system world positions.
@@ -9455,9 +9455,9 @@ func _draw_stats_history(c: Control) -> void:
 	if sel >= 0:
 		# Bright enough to stand out where it lands ON a plot's own frame line — the first recorded
 		# round sits exactly on the left edge — and wide enough to survive the canvas scaling (SC-25b).
-		var sx := _snap_to_device(c, _stats_x_for_turn(int(series[sel]["turn"]), lay))
+		var sx := DrawScale.snap(c, _stats_x_for_turn(int(series[sel]["turn"]), lay))
 		c.draw_line(Vector2(sx, pad_t), Vector2(sx, last_top + plot_h),
-			Color(1.0, 1.0, 1.0, 0.55), _device_line_w(c, 1.5, STATS_LINE_DEVICE_PX))
+			Color(1.0, 1.0, 1.0, 0.55), DrawScale.w(c, 1.5))
 		var tag := _t("stats_turn") % int(series[sel]["turn"])
 		var tag_w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS)).x
 		# Keep the label inside the plot when the pick sits at the right edge.
@@ -9492,28 +9492,6 @@ func _stats_chart_selection_index(series: Array) -> int:
 		if int(series[i]["turn"]) == _stats_selected_turn:
 			return i
 	return -1
-
-
-## SC-25b: canvas-space width that comes out as at least `min_device_px` real pixels, never thinner
-## than the design width. Pure in its arithmetic (see `_line_w_for_scale`) so the scaling rule itself
-## is checkable without a rendering device.
-func _device_line_w(c: CanvasItem, design_w: float, min_device_px: float) -> float:
-	return _line_w_for_scale(design_w, min_device_px, c.get_viewport_transform().get_scale().x)
-
-
-func _line_w_for_scale(design_w: float, min_device_px: float, scale: float) -> float:
-	if scale <= 0.0:
-		return design_w          # degenerate transform: fall back rather than divide by it
-	return maxf(design_w, min_device_px / scale)
-
-
-## SC-25b: snap a canvas x to the device pixel grid, so a thin line sits ON a pixel instead of
-## straddling two and being rendered at half intensity in each.
-func _snap_to_device(c: CanvasItem, x: float) -> float:
-	var scale: float = c.get_viewport_transform().get_scale().x
-	if scale <= 0.0:
-		return x
-	return round(x * scale) / scale
 
 
 ## SC-25: x position of a turn on the shared axis. Used by the draw pass AND the hit test, for the
@@ -9603,7 +9581,7 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 	# through and competes with the curves. A dark plate behind each plot keeps them readable.
 	c.draw_rect(rect, Color(0.06, 0.07, 0.10, 0.85), true)
 	var frame := Color(0.45, 0.45, 0.55, 0.5)
-	var hair := _device_line_w(c, 1.0, STATS_HAIRLINE_DEVICE_PX)   # SC-25b
+	var hair := DrawScale.hair(c, 1.0)   # SC-25b
 	c.draw_line(rect.position + Vector2(0, rect.size.y), rect.position + rect.size, frame, hair)
 	c.draw_line(rect.position, rect.position + Vector2(0, rect.size.y), frame, hair)
 	# SC-22a: the title carries the CURRENT value, and the scale maximum sits at the top edge where it
@@ -9620,7 +9598,7 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 	if marker > 0.0:
 		var my := rect.position.y + rect.size.y * (1.0 - marker / vmax)
 		c.draw_line(Vector2(rect.position.x, my), Vector2(rect.position.x + rect.size.x, my),
-			Color(1.0, 0.55, 0.2, 0.55), _device_line_w(c, 1.0, STATS_HAIRLINE_DEVICE_PX))
+			Color(1.0, 0.55, 0.2, 0.55), DrawScale.hair(c, 1.0))
 
 	var prev_pt := Vector2.INF
 	var prev_turn := -99
@@ -9636,7 +9614,7 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 			# Off the scale upwards (no losses of one's own yet). Ring, never a line: a segment drawn
 			# to it would put a definite value on the axis where there is none.
 			c.draw_arc(Vector2(x, rect.position.y + 3.0), 3.0, 0.0, TAU, 12, col,
-				_device_line_w(c, 1.5, STATS_LINE_DEVICE_PX))
+				DrawScale.w(c, 1.5))
 			prev_pt = Vector2.INF
 			prev_turn = -99
 			continue
@@ -9645,9 +9623,9 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 		# A gap in the recorded turns is drawn as a BREAK, never bridged — the player did not see
 		# those rounds, and a connecting line would claim otherwise.
 		if prev_pt != Vector2.INF and turn - prev_turn == 1:
-			c.draw_line(prev_pt, pt, col, _device_line_w(c, 2.0, STATS_LINE_DEVICE_PX))
+			c.draw_line(prev_pt, pt, col, DrawScale.w(c, 2.0))
 		else:
-			c.draw_circle(pt, maxf(2.0, _device_line_w(c, 2.0, STATS_LINE_DEVICE_PX)), col)
+			c.draw_circle(pt, DrawScale.r(c, 2.0), col)
 		prev_pt = pt
 		prev_turn = turn
 
@@ -10111,7 +10089,7 @@ func _draw_shield_lines() -> void:
 					var r_b = STATION_DIAMOND_SIZE + 4 if _is_station_id(sid_b) else (sys_b._get_radius() if sys_b else 10.0)
 					var start_pos = pos_a + dir * r_a
 					var end_pos = pos_b - dir * r_b
-					draw_line(start_pos, end_pos, Color(0.5, 0.5, 0.5, 0.3), 1.5)
+					draw_line(start_pos, end_pos, Color(0.5, 0.5, 0.5, 0.3), DrawScale.w(self, 1.5))
 
 
 func _draw_single_shield_line(line: Dictionary, is_activating: bool) -> void:
@@ -10161,7 +10139,7 @@ func _draw_single_shield_line(line: Dictionary, is_activating: bool) -> void:
 	var start_pos = pos_a + dir * radius_a
 	var end_pos = pos_b - dir * radius_b
 
-	draw_line(start_pos, end_pos, base_color, width)
+	draw_line(start_pos, end_pos, base_color, DrawScale.w(self, width))
 
 
 ## Check if a shield endpoint (system or station) is visible
@@ -10721,7 +10699,7 @@ func _draw_fleet_arrows() -> void:
 			var ally_color: Color = players[fleet.owner_id].color
 			arrow_color = Color(ally_color.r, ally_color.g, ally_color.b, FLEET_ARROW_ALPHA)
 
-		draw_line(current_pos, arrow_end, arrow_color, FLEET_ARROW_WIDTH)
+		draw_line(current_pos, arrow_end, arrow_color, DrawScale.w(self, FLEET_ARROW_WIDTH))
 		var arrow_dir = (arrow_end - current_pos).normalized()
 		var perpendicular = Vector2(-arrow_dir.y, arrow_dir.x)
 		var head_base = arrow_end - arrow_dir * FLEET_ARROW_HEAD_SIZE
@@ -10769,10 +10747,10 @@ func _draw_fleet_blips_on(c: Node2D) -> void:
 				continue
 			var base_color: Color = Player.get_player_color(owner_id) if owner_id >= 0 or owner_id == ShipTypes.MARAUDER_OWNER_ID else Color(1, 1, 1)
 			if pass_turn == current_turn:
-				c.draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS,
+				c.draw_circle(entry["pos"], DrawScale.r(c, ShipTypes.FLEET_BLIP_RADIUS),
 							Color(base_color.r, base_color.g, base_color.b, pulse))
 			else:
-				c.draw_circle(entry["pos"], ShipTypes.FLEET_BLIP_RADIUS * 0.8,
+				c.draw_circle(entry["pos"], DrawScale.r(c, ShipTypes.FLEET_BLIP_RADIUS * 0.8),
 							Color(base_color.r, base_color.g, base_color.b, 0.45))
 
 
@@ -10993,13 +10971,13 @@ func _draw_contested_markers() -> void:
 		if sys == null: continue
 		var sp := _world_to_screen(sys.position)
 		var r := (sys._get_radius() + 9.0) * _map_zoom
-		draw_arc(sp, r, 0.0, TAU, _CONTESTED_SEGMENTS, _CONTESTED_COLOR, _CONTESTED_RING_W)
+		draw_arc(sp, r, 0.0, TAU, _CONTESTED_SEGMENTS, _CONTESTED_COLOR, DrawScale.w(self, _CONTESTED_RING_W))
 		# 4 rotating tick marks
 		for i in range(4):
 			var angle := t * 0.6 + i * PI * 0.5
 			var inner := sp + Vector2(cos(angle), sin(angle)) * (r + 1.0)
 			var outer := sp + Vector2(cos(angle), sin(angle)) * (r + 6.0)
-			draw_line(inner, outer, _CONTESTED_COLOR, 2.0)
+			draw_line(inner, outer, _CONTESTED_COLOR, DrawScale.w(self, 2.0))
 	# Faded ring for system about to lose contested status
 	if _contested_pending_remove >= 0:
 		var sys := _find_system_node(_contested_pending_remove)
@@ -11007,7 +10985,7 @@ func _draw_contested_markers() -> void:
 			var sp := _world_to_screen(sys.position)
 			var r := (sys._get_radius() + 9.0) * _map_zoom
 			draw_arc(sp, r, 0.0, TAU, _CONTESTED_SEGMENTS,
-				Color(1.0, 0.82, 0.0, 0.3), _CONTESTED_RING_W)
+				Color(1.0, 0.82, 0.0, 0.3), DrawScale.w(self, _CONTESTED_RING_W))
 	# Pulsing ring for incoming contested system
 	if _contested_pending_add >= 0:
 		var sys := _find_system_node(_contested_pending_add)
@@ -11016,7 +10994,7 @@ func _draw_contested_markers() -> void:
 			var r := (sys._get_radius() + 9.0) * _map_zoom
 			var alpha := 0.35 + 0.35 * sin(t * 3.0)
 			draw_arc(sp, r, 0.0, TAU, _CONTESTED_SEGMENTS,
-				Color(1.0, 0.82, 0.0, alpha), _CONTESTED_RING_W)
+				Color(1.0, 0.82, 0.0, alpha), DrawScale.w(self, _CONTESTED_RING_W))
 
 
 ## Draw standing order arrows in order mode.
@@ -11056,7 +11034,7 @@ func _draw_standing_order_arrows() -> void:
 			target_radius = systems[order["target_id"]]._get_radius() + 10
 		var arrow_end = target_pos - direction * target_radius
 
-		draw_line(source_pos, arrow_end, arrow_color, width)
+		draw_line(source_pos, arrow_end, arrow_color, DrawScale.w(self, width))
 		var head_base = arrow_end - direction * ARROW_HEAD_SIZE
 		var head_left = head_base + perpendicular * ARROW_HEAD_SIZE * 0.5
 		var head_right = head_base - perpendicular * ARROW_HEAD_SIZE * 0.5
@@ -11068,7 +11046,7 @@ func _draw_standing_order_arrows() -> void:
 				var gw = width + 2.0 + g * 2.0
 				var ga = 0.15 * (1.0 - float(g) / 4.0)
 				var gc = Color(glow_color.r, glow_color.g, glow_color.b, ga)
-				draw_line(source_pos, arrow_end, gc, gw)
+				draw_line(source_pos, arrow_end, gc, DrawScale.w(self, gw))
 			var glow_head_color = Color(glow_color.r, glow_color.g, glow_color.b, 0.2)
 			var glow_head_base = arrow_end - direction * (ARROW_HEAD_SIZE + 3)
 			var glow_head_left = glow_head_base + perpendicular * (ARROW_HEAD_SIZE * 0.5 + 3)

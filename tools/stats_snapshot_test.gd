@@ -675,35 +675,6 @@ func _init() -> void:
 	chart.free()
 	g24.free()
 
-	# ── 12b4. SC-25b: line widths in DEVICE pixels. The canvas is scaled (design 1920×1080), so on a
-	#         smaller window a 1.0-wide line is thinner than a real pixel — 0.67 of one at 1280×720 —
-	#         and survives rasterisation only depending on where it falls in the grid. That is fixed
-	#         per x position, which is why single rounds had no crosshair AT ALL, however often they
-	#         were clicked. The arithmetic is checked here; a rendering device is not needed for it.
-	var g25 = _board()
-	for case in [
-		{"scale": 0.667, "design": 1.5, "min": 2.0, "want_device": 2.0},   # 1280x720
-		{"scale": 0.711, "design": 1.5, "min": 2.0, "want_device": 2.0},   # 1366x768
-		{"scale": 1.0,   "design": 1.5, "min": 2.0, "want_device": 2.0},
-		{"scale": 1.333, "design": 1.5, "min": 2.0, "want_device": 2.0},   # 2560x1440
-	]:
-		var w: float = g25._line_w_for_scale(float(case["design"]), float(case["min"]), float(case["scale"]))
-		var device: float = w * float(case["scale"])
-		if device < float(case["want_device"]) - 0.001:
-			_fail("at canvas scale %.3f a %.1f px line comes out as %.2f device pixels, wanted %.1f"
-				% [case["scale"], case["design"], device, case["want_device"]])
-		if w < float(case["design"]) - 0.001:
-			_fail("at canvas scale %.3f the line got THINNER than its design width: %.2f < %.1f"
-				% [case["scale"], w, case["design"]])
-	# The old fixed widths are exactly what this prevents — 1.0 canvas px at 0.667 was 0.67 device px.
-	if 1.0 * 0.667 >= 1.0:
-		_fail("the premise of this test is wrong: a 1.0 px line at scale 0.667 would be fine")
-	# A degenerate transform must not divide by zero, and must not return 0 either.
-	if g25._line_w_for_scale(1.5, 2.0, 0.0) != 1.5:
-		_fail("a zero scale did not fall back to the design width: %.2f"
-			% g25._line_w_for_scale(1.5, 2.0, 0.0))
-	g25.free()
-
 	# ── 12c. SC-23: a revolt is fought partly against one's OWN ships. Driven through the real
 	#        _process_rebellions(), because the two numbers the split needs (deserters, rebel
 	#        strength) are computed there and only there — a hand-written report would prove that the

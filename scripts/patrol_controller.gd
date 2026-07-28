@@ -375,11 +375,11 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 			wp_fill_alpha = 1.0
 		var wp_fill  := Color(pcolor.r, pcolor.g, pcolor.b, wp_fill_alpha)
 		var wp_rim   := Color(1.0, 1.0, 1.0, 0.9 if is_hovered else 0.6)
-		c.draw_circle(wp, PATROL_WP_RADIUS + 2.0, wp_rim)
-		c.draw_circle(wp, PATROL_WP_RADIUS, wp_fill)
+		c.draw_circle(wp, DrawScale.r(c, PATROL_WP_RADIUS + 2.0), wp_rim)
+		c.draw_circle(wp, DrawScale.r(c, PATROL_WP_RADIUS), wp_fill)
 		if not fleet.cyclic:
 			# Hollow centre for one-shot: cut out with background color approximation
-			c.draw_circle(wp, PATROL_WP_RADIUS * 0.5, Color(0.08, 0.08, 0.12, 1.0))
+			c.draw_circle(wp, DrawScale.r(c, PATROL_WP_RADIUS * 0.5), Color(0.08, 0.08, 0.12, 1.0))
 
 		# ── Current fleet position marker ──────────────────────────────────
 		var seg: Dictionary = main._get_fleet_segment(fleet)
@@ -397,7 +397,7 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 			var bl   := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) + perp * (PATROL_SHIP_SIZE * 0.55)
 			var br   := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) - perp * (PATROL_SHIP_SIZE * 0.55)
 			c.draw_colored_polygon(PackedVector2Array([tip, bl, br]), Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
-			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), 1.0)
+			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), DrawScale.w(c, 1.0))
 
 			# Sensor range circles — only when this patrol is selected
 			if main.selected_patrol_fleet == fleet:
@@ -406,11 +406,11 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 									  ShipTypes.SENSOR_BASE_PATROL + total_ships * ShipTypes.SENSOR_PER_SHIP_PATROL)
 				c.draw_circle(fleet_pos, sensor_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
 				c.draw_arc(fleet_pos, sensor_r, 0.0, TAU, 48,
-						   Color(pcolor.r, pcolor.g, pcolor.b, 0.25), 1.5)
+						   Color(pcolor.r, pcolor.g, pcolor.b, 0.25), DrawScale.w(c, 1.5))
 				# Inner detail zone: exact enemy counts visible within this radius
 				var detail_r: float = sensor_r * ShipTypes.PATROL_DETAIL_RATIO
 				c.draw_arc(fleet_pos, detail_r, 0.0, TAU, 32,
-						   Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 1.5)
+						   Color(pcolor.r, pcolor.g, pcolor.b, 0.6), DrawScale.w(c, 1.5))
 
 	# Draw persistent intercept markers (remain until combat report is dismissed)
 	for m in main._pending_intercept_markers:
@@ -418,10 +418,10 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		var pid: int = m["owner_id"]
 		var pcolor: Color = main.players[pid].color if pid >= 0 and pid < main.players.size() else Color(1, 1, 1)
 		c.draw_circle(ip, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.08))
-		c.draw_arc(ip, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 2.0)
+		c.draw_arc(ip, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), DrawScale.w(c, 2.0))
 		var r2m := ShipTypes.INTERCEPT_RADIUS * 0.45
-		c.draw_line(ip + Vector2(-r2m, -r2m), ip + Vector2(r2m, r2m), Color(pcolor.r, pcolor.g, pcolor.b, 0.8), 2.5)
-		c.draw_line(ip + Vector2(r2m, -r2m), ip + Vector2(-r2m, r2m), Color(pcolor.r, pcolor.g, pcolor.b, 0.8), 2.5)
+		c.draw_line(ip + Vector2(-r2m, -r2m), ip + Vector2(r2m, r2m), Color(pcolor.r, pcolor.g, pcolor.b, 0.8), DrawScale.w(c, 2.5))
+		c.draw_line(ip + Vector2(r2m, -r2m), ip + Vector2(-r2m, r2m), Color(pcolor.r, pcolor.g, pcolor.b, 0.8), DrawScale.w(c, 2.5))
 
 	# Draw dispatched intercept fleet routes
 	for fleet: Fleet in main.fleets_in_transit:
@@ -435,10 +435,10 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		_draw_dashed_line_on(c, home_pos, ip, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
 		# Intercept radius circle + X marker
 		c.draw_circle(ip, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.06))
-		c.draw_arc(ip, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.4), 1.5)
+		c.draw_arc(ip, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.4), DrawScale.w(c, 1.5))
 		var r2 := ShipTypes.INTERCEPT_RADIUS * 0.45
-		c.draw_line(ip + Vector2(-r2, -r2), ip + Vector2(r2, r2), Color(pcolor.r, pcolor.g, pcolor.b, 0.75), 2.0)
-		c.draw_line(ip + Vector2(r2, -r2), ip + Vector2(-r2, r2), Color(pcolor.r, pcolor.g, pcolor.b, 0.75), 2.0)
+		c.draw_line(ip + Vector2(-r2, -r2), ip + Vector2(r2, r2), Color(pcolor.r, pcolor.g, pcolor.b, 0.75), DrawScale.w(c, 2.0))
+		c.draw_line(ip + Vector2(r2, -r2), ip + Vector2(-r2, r2), Color(pcolor.r, pcolor.g, pcolor.b, 0.75), DrawScale.w(c, 2.0))
 		# Arrival turn label
 		var font := ThemeDB.fallback_font
 		var font_size := 13
@@ -458,7 +458,7 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 			var bl  := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) + perp * (PATROL_SHIP_SIZE * 0.55)
 			var br  := fleet_pos - travel_dir * (PATROL_SHIP_SIZE * 0.4) - perp * (PATROL_SHIP_SIZE * 0.55)
 			c.draw_colored_polygon(PackedVector2Array([tip, bl, br]), Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
-			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), 1.0)
+			c.draw_polyline(PackedVector2Array([tip, bl, br, tip]), Color(1, 1, 1, 0.5), DrawScale.w(c, 1.0))
 
 	# Draw intercept placement preview
 	if (main.intercept_mode or main.intercept_panel.visible) and main.intercept_source_system:
@@ -467,9 +467,9 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		var pcolor: Color = main.players[main.current_player].color
 		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
 		c.draw_circle(dst, ShipTypes.INTERCEPT_RADIUS, Color(pcolor.r, pcolor.g, pcolor.b, 0.06))
-		c.draw_arc(dst, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.55), 2.0)
+		c.draw_arc(dst, ShipTypes.INTERCEPT_RADIUS, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.55), DrawScale.w(c, 2.0))
 		if main.intercept_mode:
-			c.draw_circle(dst, 4.0, Color(pcolor.r, pcolor.g, pcolor.b, 0.8))
+			c.draw_circle(dst, DrawScale.r(c, 4.0), Color(pcolor.r, pcolor.g, pcolor.b, 0.8))
 
 	# Draw placement preview line + scan circle
 	if (main.patrol_mode or main.patrol_panel.visible) and main.patrol_source_system:
@@ -478,7 +478,7 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		var pcolor: Color = main.players[main.current_player].color
 		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
 		if main.patrol_mode:
-			c.draw_arc(dst, PATROL_WP_RADIUS, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), 2.0)
+			c.draw_arc(dst, PATROL_WP_RADIUS, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.6), DrawScale.w(c, 2.0))
 		var total_prev: int
 		if main.patrol_mode:
 			total_prev = mini(main.patrol_source_system.fighter_count + main.patrol_source_system.bomber_count, ShipTypes.MAX_FLEET_SIZE)
@@ -489,10 +489,10 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		var scan_r: float = minf(ShipTypes.SENSOR_MAX_RADIUS,
 							     ShipTypes.SENSOR_BASE_PATROL + total_prev * ShipTypes.SENSOR_PER_SHIP_PATROL)
 		c.draw_circle(dst, scan_r, Color(pcolor.r, pcolor.g, pcolor.b, 0.07))
-		c.draw_arc(dst, scan_r, 0.0, TAU, 48, Color(pcolor.r, pcolor.g, pcolor.b, 0.3), 1.5)
+		c.draw_arc(dst, scan_r, 0.0, TAU, 48, Color(pcolor.r, pcolor.g, pcolor.b, 0.3), DrawScale.w(c, 1.5))
 		# Inner detail zone preview
 		var detail_r: float = scan_r * ShipTypes.PATROL_DETAIL_RATIO
-		c.draw_arc(dst, detail_r, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.55), 1.5)
+		c.draw_arc(dst, detail_r, 0.0, TAU, 32, Color(pcolor.r, pcolor.g, pcolor.b, 0.55), DrawScale.w(c, 1.5))
 
 	# Park-carrier placement preview (FUT-38): dashed route + double-ring hold marker.
 	# Source is the origin system (new park) or the carrier's current hold point (re-park).
@@ -501,9 +501,9 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		var dst: Vector2 = main.park_point_preview
 		var pcolor: Color = main.players[main.current_player].color
 		_draw_dashed_line_on(c, src, dst, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
-		c.draw_arc(dst, PATROL_WP_RADIUS + 3.0, 0, TAU, 28, Color(pcolor.r, pcolor.g, pcolor.b, 0.7), 2.0)
-		c.draw_arc(dst, PATROL_WP_RADIUS - 2.0, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), 1.5)
-		c.draw_circle(dst, 3.0, Color(pcolor.r, pcolor.g, pcolor.b, 0.9))
+		c.draw_arc(dst, PATROL_WP_RADIUS + 3.0, 0, TAU, 28, Color(pcolor.r, pcolor.g, pcolor.b, 0.7), DrawScale.w(c, 2.0))
+		c.draw_arc(dst, PATROL_WP_RADIUS - 2.0, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DrawScale.w(c, 1.5))
+		c.draw_circle(dst, DrawScale.r(c, 3.0), Color(pcolor.r, pcolor.g, pcolor.b, 0.9))
 
 	# ── Own parked carriers (FUT-38): dashed route while inbound, carrier hull glyph, hold ring ──
 	for fleet: Fleet in main.fleets_in_transit:
@@ -513,14 +513,14 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 		var pcolor: Color = main.players[fleet.owner_id].color
 		if fleet.is_holding(main.current_turn):
 			# Stationary forward base: hold ring + carrier glyph at the waypoint
-			c.draw_arc(wp, PATROL_WP_RADIUS + 4.0, 0, TAU, 28, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), 1.5)
+			c.draw_arc(wp, PATROL_WP_RADIUS + 4.0, 0, TAU, 28, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DrawScale.w(c, 1.5))
 			_draw_carrier_glyph(c, wp, pcolor)
 		else:
 			# Inbound: dashed route home -> waypoint, faint destination ring, glyph at current position
 			var home_pos: Vector2 = main._get_entity_position(fleet.source_system_id)
 			if home_pos != Vector2.ZERO:
 				_draw_dashed_line_on(c, home_pos, wp, Color(pcolor.r, pcolor.g, pcolor.b, 0.5), DASH_LEN, GAP_LEN, LINE_W)
-			c.draw_arc(wp, PATROL_WP_RADIUS, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.3), 1.5)
+			c.draw_arc(wp, PATROL_WP_RADIUS, 0, TAU, 24, Color(pcolor.r, pcolor.g, pcolor.b, 0.3), DrawScale.w(c, 1.5))
 			var seg: Dictionary = main._get_fleet_segment(fleet)
 			_draw_carrier_glyph(c, seg["end"] if not seg.is_empty() else wp, pcolor)
 
@@ -534,8 +534,8 @@ static func draw_patrol_routes(c: Node2D, main: Node) -> void:
 			_draw_dashed_line_on(c, home_pos, fleet.waypoint, Color(pcolor.r, pcolor.g, pcolor.b, 0.4), DASH_LEN, GAP_LEN, LINE_W)
 		var rseg: Dictionary = main._get_fleet_segment(fleet)
 		if not rseg.is_empty():
-			c.draw_circle(rseg["end"], 4.0, Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
-			c.draw_arc(rseg["end"], 5.5, 0, TAU, 16, Color(1, 1, 1, 0.5), 1.0)
+			c.draw_circle(rseg["end"], DrawScale.r(c, 4.0), Color(pcolor.r, pcolor.g, pcolor.b, 0.85))
+			c.draw_arc(rseg["end"], 5.5, 0, TAU, 16, Color(1, 1, 1, 0.5), DrawScale.w(c, 1.0))
 
 
 ## FUT-38: draw a carrier glyph — a rounded hull (ellipse) with a white deck stripe, in player color.
@@ -550,9 +550,9 @@ static func _draw_carrier_glyph(c: Node2D, pos: Vector2, pcolor: Color) -> void:
 	c.draw_colored_polygon(hull, Color(pcolor.r, pcolor.g, pcolor.b, 0.9))
 	var outline := hull.duplicate()
 	outline.append(hull[0])
-	c.draw_polyline(outline, Color(1, 1, 1, 0.7), 1.0)
+	c.draw_polyline(outline, Color(1, 1, 1, 0.7), DrawScale.w(c, 1.0))
 	# Flight-deck stripe
-	c.draw_line(pos + Vector2(-HULL_W * 0.7, 0), pos + Vector2(HULL_W * 0.7, 0), Color(1, 1, 1, 0.6), 1.0)
+	c.draw_line(pos + Vector2(-HULL_W * 0.7, 0), pos + Vector2(HULL_W * 0.7, 0), Color(1, 1, 1, 0.6), DrawScale.w(c, 1.0))
 
 
 ## Draw a dashed line on canvas node `c`.
@@ -567,5 +567,5 @@ static func _draw_dashed_line_on(c: Node2D, from: Vector2, to: Vector2, color: C
 	var pos := 0.0
 	while pos < total:
 		var dash_end: float = min(pos + dash_len, total)
-		c.draw_line(from + dir * pos, from + dir * dash_end, color, width)
+		c.draw_line(from + dir * pos, from + dir * dash_end, color, DrawScale.w(c, width))
 		pos += step

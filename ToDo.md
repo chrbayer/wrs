@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#80`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#81`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,24 @@
 ---
 
 # Erledigt
+
+## #80 Geräte-Pixel-Breiten überall (SC-25b, 2026-07-28)
+
+- Der Mechanismus aus #79 gilt jetzt für **jede** Zeichenoperation: `scripts/draw_scale.gd`
+  (`class_name DrawScale`, im Klassencache registriert) — `w()`, `hair()`, `r()`, `snap()`.
+- Umgestellt: Flottenpfeile und Vorschau, Schildlinien, Universumsgrenze, umkämpfte Ringe,
+  Flottenblips, Patrouillen- und Abfangdarstellung (Wegstriche, Wegpunkte, Sensorbögen, Kreuze,
+  Schiffsrümpfe), Stationsrauten samt Halo und Baubögen, alle Statistik-Diagramme. **48 Aufrufe.**
+- Wichtig dabei: der Helfer nutzt `get_global_transform_with_canvas()` — die Karten-Overlays hängen
+  unter `MapContainer` und werden **zusätzlich vom Zoom** skaliert. Beim Herauszoomen verschwanden
+  dünne Linien nach genau demselben Muster; das ist damit mit erledigt.
+- **Semantische Radien blieben unangetastet**: Sensorreichweite, Abfangradius, Scanzonen sind
+  Spielgrößen und keine Deko — dort wird nur die Umrisslinie behandelt. Ein Blanko-Ersetzen hätte
+  Reichweiten verändert.
+- Neuer Schritt `draw`: prüft die Arithmetik bei den Skalierungen echter Fenster **und** streift über
+  alle Zeichenaufrufe im Code und meldet rohe Breiten. Ein Helfer, den niemand aufruft, behebt
+  nichts — die nächste hinzugefügte Linie wäre die, die wieder verschwindet. Gegenprobe: eine
+  zurückgebaute Breite wird namentlich gemeldet.
 
 ## #79 Linien verschwinden durch die Canvas-Skalierung (SC-25b, 2026-07-28)
 
