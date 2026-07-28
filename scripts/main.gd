@@ -267,6 +267,13 @@ const STATS_CHART_AXIS_FS := 13
 ## wide dialog, so "tap the same round again" cleared the selection on a click the player experienced
 ## as a new spot. Clearing is now aimed at the line itself; everything else simply selects.
 const STATS_PICK_CLEAR_PX := 8.0
+## PERF-02 / SC-25b: the canvas is scaled (`stretch/mode = canvas_items`, design 1920×1080), so on
+## any smaller window a 1.0-wide line is THINNER THAN A DEVICE PIXEL — 0.67 of one at 1280×720 —
+## and whether it survives rasterisation depends on where it falls in the pixel grid. That is fixed
+## per x position, which is why single rounds appeared to have no crosshair at all, however often
+## they were clicked. Line widths are therefore requested in DEVICE pixels.
+const STATS_LINE_DEVICE_PX := 2.0      # crosshair and curves: always at least this many real pixels
+const STATS_HAIRLINE_DEVICE_PX := 1.0  # frames and reference lines
 ## FUT-48 §4.4: cumulative losses/kills per player, attributed from the reports they receive.
 var _stats_combat: Dictionary = {}
 ## SC-21: the same tally split by opponent — {player_id: {foe_id: {losses_f, ...}}}. Foe ids are
@@ -9446,11 +9453,11 @@ func _draw_stats_history(c: Control) -> void:
 	# charts because they share the turn axis — picking a round is one gesture, not four.
 	var sel := _stats_chart_selection_index(series)
 	if sel >= 0:
-		var sx := _stats_x_for_turn(int(series[sel]["turn"]), lay)
 		# Bright enough to stand out where it lands ON a plot's own frame line — the first recorded
-		# round sits exactly on the left edge, and a faint hairline there reads as "not drawn".
+		# round sits exactly on the left edge — and wide enough to survive the canvas scaling (SC-25b).
+		var sx := _snap_to_device(c, _stats_x_for_turn(int(series[sel]["turn"]), lay))
 		c.draw_line(Vector2(sx, pad_t), Vector2(sx, last_top + plot_h),
-			Color(1.0, 1.0, 1.0, 0.55), 1.5)
+			Color(1.0, 1.0, 1.0, 0.55), _device_line_w(c, 1.5, STATS_LINE_DEVICE_PX))
 		var tag := _t("stats_turn") % int(series[sel]["turn"])
 		var tag_w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, _stats_chart_fs(STATS_CHART_AXIS_FS)).x
 		# Keep the label inside the plot when the pick sits at the right edge.
@@ -9485,6 +9492,28 @@ func _stats_chart_selection_index(series: Array) -> int:
 		if int(series[i]["turn"]) == _stats_selected_turn:
 			return i
 	return -1
+
+
+## SC-25b: canvas-space width that comes out as at least `min_device_px` real pixels, never thinner
+## than the design width. Pure in its arithmetic (see `_line_w_for_scale`) so the scaling rule itself
+## is checkable without a rendering device.
+func _device_line_w(c: CanvasItem, design_w: float, min_device_px: float) -> float:
+	return _line_w_for_scale(design_w, min_device_px, c.get_viewport_transform().get_scale().x)
+
+
+func _line_w_for_scale(design_w: float, min_device_px: float, scale: float) -> float:
+	if scale <= 0.0:
+		return design_w          # degenerate transform: fall back rather than divide by it
+	return maxf(design_w, min_device_px / scale)
+
+
+## SC-25b: snap a canvas x to the device pixel grid, so a thin line sits ON a pixel instead of
+## straddling two and being rendered at half intensity in each.
+func _snap_to_device(c: CanvasItem, x: float) -> float:
+	var scale: float = c.get_viewport_transform().get_scale().x
+	if scale <= 0.0:
+		return x
+	return round(x * scale) / scale
 
 
 ## SC-25: x position of a turn on the shared axis. Used by the draw pass AND the hit test, for the
@@ -9574,8 +9603,9 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 	# through and competes with the curves. A dark plate behind each plot keeps them readable.
 	c.draw_rect(rect, Color(0.06, 0.07, 0.10, 0.85), true)
 	var frame := Color(0.45, 0.45, 0.55, 0.5)
-	c.draw_line(rect.position + Vector2(0, rect.size.y), rect.position + rect.size, frame, 1.0)
-	c.draw_line(rect.position, rect.position + Vector2(0, rect.size.y), frame, 1.0)
+	var hair := _device_line_w(c, 1.0, STATS_HAIRLINE_DEVICE_PX)   # SC-25b
+	c.draw_line(rect.position + Vector2(0, rect.size.y), rect.position + rect.size, frame, hair)
+	c.draw_line(rect.position, rect.position + Vector2(0, rect.size.y), frame, hair)
 	# SC-22a: the title carries the CURRENT value, and the scale maximum sits at the top edge where it
 	# reads as a ceiling. Before, the only number was the maximum, printed at 35% height next to the
 	# plot — which is read as "the value right now": a curve ending at 1.06 was reported as showing
@@ -9590,7 +9620,7 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 	if marker > 0.0:
 		var my := rect.position.y + rect.size.y * (1.0 - marker / vmax)
 		c.draw_line(Vector2(rect.position.x, my), Vector2(rect.position.x + rect.size.x, my),
-			Color(1.0, 0.55, 0.2, 0.55), 1.0)
+			Color(1.0, 0.55, 0.2, 0.55), _device_line_w(c, 1.0, STATS_HAIRLINE_DEVICE_PX))
 
 	var prev_pt := Vector2.INF
 	var prev_turn := -99
@@ -9605,7 +9635,8 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 		if is_inf(v):
 			# Off the scale upwards (no losses of one's own yet). Ring, never a line: a segment drawn
 			# to it would put a definite value on the axis where there is none.
-			c.draw_arc(Vector2(x, rect.position.y + 3.0), 3.0, 0.0, TAU, 12, col, 1.5)
+			c.draw_arc(Vector2(x, rect.position.y + 3.0), 3.0, 0.0, TAU, 12, col,
+				_device_line_w(c, 1.5, STATS_LINE_DEVICE_PX))
 			prev_pt = Vector2.INF
 			prev_turn = -99
 			continue
@@ -9614,9 +9645,9 @@ func _draw_stats_series(c: Control, series: Array, key: String, rect: Rect2,
 		# A gap in the recorded turns is drawn as a BREAK, never bridged — the player did not see
 		# those rounds, and a connecting line would claim otherwise.
 		if prev_pt != Vector2.INF and turn - prev_turn == 1:
-			c.draw_line(prev_pt, pt, col, 2.0)
+			c.draw_line(prev_pt, pt, col, _device_line_w(c, 2.0, STATS_LINE_DEVICE_PX))
 		else:
-			c.draw_circle(pt, 2.0, col)
+			c.draw_circle(pt, maxf(2.0, _device_line_w(c, 2.0, STATS_LINE_DEVICE_PX)), col)
 		prev_pt = pt
 		prev_turn = turn
 

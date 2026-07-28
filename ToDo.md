@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#79`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#80`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,23 @@
 ---
 
 # Erledigt
+
+## #79 Linien verschwinden durch die Canvas-Skalierung (SC-25b, 2026-07-28)
+
+- **Korrektur zu #78:** die Toggle-Regel war nicht die Ursache. Der Melder hatte recht — bei
+  *bestimmten* Runden wurde die Linie nie gezeichnet, egal wie oft man klickt.
+- Ursache: `stretch/mode = canvas_items` gegen ein Designviewport von 1920×1080. Jedes kleinere
+  Fenster skaliert den Canvas herunter — bei 1280×720 auf **0,667** — und eine 1,0 breite Linie ist
+  dann **dünner als ein echtes Bildschirmpixel**. Ob sie überlebt, entscheidet ihre Lage im
+  Pixelraster, und die ist pro x-Position fest: deshalb „diese Runden nie". Mein 1,5-px-Fadenkreuz
+  aus #78 war bei 1280×720 gerade 1,0 Geräte-Pixel — die Verbesserung reichte nicht.
+- Linienbreiten werden jetzt in **Geräte-Pixeln** angefordert (`_device_line_w`), nie dünner als die
+  Entwurfsbreite; das Fadenkreuz rastet zusätzlich aufs Pixelraster (`_snap_to_device`), damit es auf
+  einem Pixel sitzt statt zwischen zweien mit halber Deckung in jedem. Gilt für Fadenkreuz, Kurven,
+  Rahmen, Referenzlinien und den ∞-Ring.
+- Test rechnet die Skalierungen echter Fenster durch (0,667 / 0,711 / 1,0 / 1,333) und prüft beide
+  Richtungen: mindestens 2 Geräte-Pixel, aber nie dünner als der Entwurf. Negativkontrolle mit fester
+  Breite meldet exakt die 1,00 Geräte-Pixel des Vorzustands.
 
 ## #78 Fadenkreuz verschwand bei einem Klick „an neuer Stelle" (SC-25a, 2026-07-28)
 
