@@ -18,10 +18,12 @@
 #  13. draw    every drawing call sizes its lines in DEVICE pixels, so nothing vanishes under the
 #              canvas scaling or the map zoom (SC-25b)
 #  14. llmc    cancelling an in-flight LLM request is silent, a real failure still speaks (LM-86)
-#  15. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
+#  15. exit    quitting from a RUNNING game leaves nothing suspended — checked on the process OUTPUT,
+#              since Godot reports leaks after the last line of GDScript (UI-42)
+#  16. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (all fifteen: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow draw llmc mp)
+# Usage: ./run_checks.sh [step ...]  (all sixteen: parse sim save al69 alhaz blip raid notice stats
+# defer overlay fow draw llmc exit mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -33,7 +35,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw llmc mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw llmc exit mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -139,6 +141,33 @@ run_stats() {
     verdict "$rc" "stats" "no FoW leak, unscouted stays unknown, stale intel keeps its age"
 }
 
+run_exit() {
+    step_header "exit"
+    local out_app out_raw started_app started_raw leak_app leak_raw
+    out_app=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=app 2>&1)
+    out_raw=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=raw 2>&1)
+    started_app=$(echo "$out_app" | grep -c "^\[exit\] case=app")
+    started_raw=$(echo "$out_raw" | grep -c "^\[exit\] case=raw")
+    leak_app=$(echo "$out_app" | grep -cE "leaked|RID allocations")
+    leak_raw=$(echo "$out_raw" | grep -cE "leaked|RID allocations")
+    echo "$out_app" | grep "^\[exit\]" | sed 's/^/   /'
+    local rc=0
+    if [ "$started_app" -eq 0 ] || [ "$started_raw" -eq 0 ]; then
+        echo "   no game was started — the check would prove nothing" >&2; rc=1
+    fi
+    if [ "$leak_app" -ne 0 ]; then
+        echo "   quitting through _quit_app() still leaked:" >&2
+        echo "$out_app" | grep -E "leaked|RID allocations" | head -4 | sed 's/^/      /' >&2
+        rc=1
+    fi
+    if [ "$leak_raw" -eq 0 ]; then
+        echo "   the positive control did NOT leak — this engine no longer reports leaks, so a" >&2
+        echo "   clean run means nothing any more" >&2
+        rc=1
+    fi
+    verdict "$rc" "exit" "quitting a running game leaves nothing suspended"
+}
+
 run_llmc() {
     step_header "llmc"
     local out rc
@@ -209,8 +238,9 @@ for step in "${STEPS[@]}"; do
         fow)   run_fow ;;
         draw)  run_draw ;;
         llmc)  run_llmc ;;
+        exit)  run_exit ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|llmc|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|llmc|exit|mp)" >&2; FAILED=1 ;;
     esac
 done
 

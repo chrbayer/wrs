@@ -172,7 +172,12 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# Skip it when cancelled — a cancel wakes this coroutine with an empty response, and retrying would
 	# re-arm an await (timer / new request) and leave the controller _busy while the game is being freed.
 	if not _doctrine_ok(doctrine) and not _aborted:
-		await get_tree().create_timer(1.5).timeout
+		# UI-42: frame-based, so cancel_inflight()/quit can unpark it — a timer wait would leave this
+		# coroutine suspended for ever when the app closes mid-retry.
+		var _wait_left := 1.5
+		while _wait_left > 0.0 and not _aborted:
+			await get_tree().process_frame
+			_wait_left -= 0.016
 		doctrine_raw = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs, state),
 			LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 		doctrine = _parse_doctrine(doctrine_raw)

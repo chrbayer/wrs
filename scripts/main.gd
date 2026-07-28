@@ -538,6 +538,8 @@ var order_split_send: bool = true      # Split send toggle state (default: on)
 var _touch_mode: bool = false          # True when touchscreen detected
 var _touch_ui_scaled: bool = false     # True after _apply_touch_ui_scaling() ran once
 var _ui_scale_forced: float = -1.0     # test hook only, see _compute_ui_scale()
+## UI-42: set the moment quitting starts, so every parked wait can unwind instead of leaking.
+var _quitting: bool = false
 var _name_dialog_target: LineEdit = null  # Target LineEdit for touch name-entry overlay
 var _touch_handler: TouchHandler = null  # Gesture state machine (Phase 2+)
 var _has_hw_keyboard: bool = false       # True after any real key event received
@@ -2340,9 +2342,9 @@ func _show_player_transition() -> void:
 			if ai_paused:
 				turn_label.text = _t("turn_paused") % current_turn
 			queue_redraw()
-			await get_tree().create_timer(AI_TURN_DELAY).timeout
+			await _sleep(AI_TURN_DELAY)
 			while ai_paused:
-				await get_tree().create_timer(0.1).timeout
+				await _sleep(0.1)
 			if game_ended or not game_started:
 				return
 		else:
@@ -3850,6 +3852,23 @@ func _on_touch_drag_end() -> void:
 
 
 ## ── UI scaling for touch (FUT-23 Phase 5) ──────────────────────────────────
+
+## UI-42: wait `seconds`, but in a way that can be UNPARKED at quit.
+##
+## `await get_tree().create_timer(t).timeout` cannot: on quit the timer is torn down without firing,
+## the coroutine parked on it is never resumed, and everything its stack references stays alive —
+## which is why leaving the app from a running game reported leaked CanvasItems, font atlas pages and
+## shaped text, not just an orphaned coroutine. Waiting on `process_frame` instead means `_quit_app()`
+## can emit that signal once and let every waiter run to its end first (the same trick
+## `cancel_inflight()` uses on `request_completed`).
+func _sleep(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and not _quitting:
+		await get_tree().process_frame
+		if _quitting:
+			return
+		left -= get_process_delta_time()
+
 
 ## Compute UI scale factor from screen DPI.
 ## 160 dpi = 1.0x (mdpi baseline). Clamped to [1.0, 3.0].
@@ -13508,7 +13527,14 @@ func _notification(what: int) -> void:
 ## threaded HTTPRequest workers (which block on the slow llama socket) — the cause of the long exit +
 ## leaked-resource warnings when closing mid-simulation.
 func _quit_app() -> void:
+	# UI-42: let every parked wait finish BEFORE the tree comes down. `_quitting` makes each waiter
+	# return at its next resume, and emitting `process_frame` once provides that resume — otherwise
+	# they stay suspended for ever and hold on to whatever their stack references (Controls, and with
+	# them CanvasItem RIDs, shaped text and font atlas pages).
+	_quitting = true
 	_cancel_all_llm_inference()
+	if is_inside_tree():
+		get_tree().process_frame.emit()
 	get_tree().quit()
 
 
@@ -13714,7 +13740,7 @@ func _toggle_chat_panel() -> void:
 ## If it did, the input row stays visible. If it didn't (VK height = 0),
 ## hide it again — a custom keyboard fallback can be added in a future phase.
 func _check_vk_appeared() -> void:
-	await get_tree().create_timer(0.35).timeout
+	await _sleep(0.35)
 	var ir := get_node_or_null("HUD/ChatPanel/VBox/InputRow")
 	if ir == null or _has_hw_keyboard:
 		return

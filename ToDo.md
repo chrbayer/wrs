@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#83`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#84`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,26 @@
 ---
 
 # Erledigt
+
+## #83 Leaks beim Beenden: ein geparkter Coroutine-Zustand (UI-42, 2026-07-28)
+
+- Meldung: beim Beenden 6 CanvasItem-RIDs, 12 GL-Texturen, 14 ShapedText, 1 Font, dazu ObjectDB.
+- Eingegrenzt durch Nachfahren mit echtem Renderer: **Beenden aus der laufenden Partie leakt, über
+  das Hauptmenü nicht.** Verbose nennt genau einen Übeltäter: ein `GDScriptFunctionState` — ein auf
+  einem Timer **geparkter Coroutine-Zustand**. Die Texturen und CanvasItems sind kein eigenes Leck,
+  sondern das, was dieser Zustand noch festhielt.
+- Ursache: `await get_tree().create_timer(t).timeout` lässt sich nicht entparken — beim Beenden wird
+  der Timer abgebaut, ohne je zu feuern. Betroffen: die KI-Zugverzögerung, die Pause-Schleife, der
+  Tastatur-Check und die LLM-Wiederholung.
+- Fix: Warten läuft über `_sleep()` (parkt auf `process_frame`, steigt bei `_quitting` aus), und
+  `_quit_app()` setzt das Flag, bricht die LLM-Inferenz ab und **feuert `process_frame` einmal
+  selbst** — derselbe Kniff, den `cancel_inflight()` für `request_completed` benutzt (LM-86). Alle
+  Beenden-Wege laufen durch `_quit_app()`; das einzige `get_tree().quit()` steht darin.
+- Neuer Schritt `exit`. Die Prüfung muss **außerhalb** des Prozesses stattfinden — Godot meldet Leaks
+  erst nach der letzten GDScript-Zeile —, also greift `run_checks.sh` die Ausgabe zweier Läufe ab:
+  über `_quit_app()` (muss sauber sein) und daran vorbei (**muss** leaken). Ohne diese
+  Positivkontrolle würde eine Engine, die keine Leaks mehr meldet, jeden Lauf für immer grün färben.
+  Negativkontrolle gefahren.
 
 ## #82 Hilfe ließ sich nicht mehr öffnen + Größe wie der Statistik-Screen (UI-41, 2026-07-28)
 
