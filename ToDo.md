@@ -194,7 +194,10 @@
   also rund die vierfache Diagrammfläche, bevor eine Schrift angefasst wird. Deckel in beide
   Richtungen: 4K ergibt keine leere Fläche, ein kleines Fenster keinen Dialog größer als es selbst
   (640×400 → 640×400).
-- Schriften eine Stufe größer: Text 17→19, Kapitelknöpfe 15→17, Diagrammtitel 13→15, Achsen 12→13.
+- Schriften eine Stufe größer: Text 17→19, Diagrammtitel 13→15, Achsen 12→13.
+- Nachtrag: die **Kapitelknöpfe** (die Tabs des Screens) waren mit 17 weiter die kleinste Schrift
+  darauf → **22**, gleichauf mit dem Schließen-Knopf. Gemessen: das breiteste Label („Opponents")
+  braucht dabei 124 px, die Spalte geht auf 210 px — auf einem 1690 px breiten Dialog kostenlos.
 - **Echter Defekt dabei gefunden:** der Screen entsteht beim ersten Öffnen, lange nachdem `_ready()`
   `_apply_touch_ui_scaling()` über die HUD-Kinder laufen ließ — auf Touch-Geräten war er der
   **einzige** Dialog, der nie mit der DPI wuchs (Schrift 15/17, während alles andere bis 3× skaliert).

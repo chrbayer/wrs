@@ -6733,7 +6733,10 @@ func _ensure_stats_screen() -> void:
 	vbox.add_child(content)
 
 	var chapter_scroll := ScrollContainer.new()
-	chapter_scroll.custom_minimum_size = Vector2(178, 0)   # SC-26: wider, for the larger button font
+	# SC-26a: the chapter buttons ARE the tabs of this screen and were the smallest type on it. At
+	# font 22 the widest label ("Opponents") measures 124 px, so 210 leaves room for the button's own
+	# padding without crowding — and the column costs nothing on a dialog that is now 1690 px wide.
+	chapter_scroll.custom_minimum_size = Vector2(210, 0)
 	chapter_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	content.add_child(chapter_scroll)
 	_stats_chapter_list = VBoxContainer.new()
@@ -6832,7 +6835,7 @@ func _on_stats_pressed() -> void:
 	for key: String in STATS_CHAPTERS:
 		var btn := Button.new()
 		btn.text = _t(STATS_CHAPTERS[key])
-		btn.add_theme_font_size_override("font_size", 17)
+		btn.add_theme_font_size_override("font_size", 22)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.size_flags_horizontal = Control.SIZE_FILL
 		btn.set_meta("chapter_key", key)
