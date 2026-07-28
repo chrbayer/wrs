@@ -44,6 +44,7 @@ tools/al69_test.gd         — Unit-Test: persona-gesteuerter Bündnisverrat (AL
 tools/overlay_layer_test.gd — Overlay-Schichtung + Teardown (UI-40): fährt die ECHTE Szene headless
 tools/fow_texture_test.gd  — FoW-Overlay: Span-Füllung pixelgleich zur Pro-Pixel-Referenz, ohne deren 5,3 s (PERF-01)
 tools/draw_scale_test.gd   — Linienbreiten in Geräte-Pixeln + Streifzug über ALLE Zeichenaufrufe (SC-25b)
+tools/llm_cancel_test.gd   — Abbruch eines laufenden LLM-Requests bleibt still, echte Fehler nicht (LM-86)
 tools/mp_multiclient_test.gd — zwei menschliche Clients + KI über die Leitung (Chat, Allianz, FUT-46)
 tools/mp_llm_observe.gd    — MP-Langlauf-Beobachtung: 1 Mensch + 3 LLM-Personas, Chat/Diplomatie live (kein Pass/Fail)
 export_presets.cfg         — Godot-Exportpresets: Linux Server, Linux Client, Android (FUT-23)
@@ -122,7 +123,7 @@ godot scenes/main.tscn
 
 # Sanity-Pass vor dem Commit (~20 s): parse + sim + save/load + MP
 ./run_checks.sh                     # alles; Exit != 0 bei Fehlschlag
-./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|mp)
+./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|llmc|mp)
 
 # MP-Integrationstest einzeln (startet eigenen headless Server, räumt auf)
 ./run_mp_test.sh                    # modules_on/off, standing, protocol, diplomacy, multiclient

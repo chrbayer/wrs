@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#81`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#82`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,32 @@
 ---
 
 # Erledigt
+
+## #81 Spielabbruch meldete den eigenen LLM-Abbruch als Fehler (LM-86, 2026-07-28)
+
+- Meldung: beim Verlassen ins Hauptmenü erscheint `chat failed — HTTP 0 (result 6) [grammar]` als
+  WARNING samt `CHAT FAIL`-Logzeile. Stack: `_on_exit_menu_pressed` → `_abort_game_to_setup` →
+  `_reset_llm_state` → `cancel_inflight`.
+- Ursache: `HTTPRequest.cancel_request()` sendet **kein** Signal, deshalb feuert `cancel_inflight()`
+  selbst ein synthetisches `RESULT_NO_RESPONSE` (=6), um die auf `request_completed` geparkte
+  Coroutine zu wecken — sonst bliebe sie als Leiche hängen. Die geweckte Coroutine sah dann Status 0
+  und meldete brav einen Chat-Fehler. Eine Fehlermeldung für einen normalen Programmablauf ist
+  schlimmer als keine: sie erzieht zum Wegsehen bei den Meldungen, die etwas bedeuten.
+- Fix: nach dem `await` auf `_aborted` prüfen und still mit "" zurückkehren. `last_chat_error` bleibt
+  unangetastet, damit ein **echter** vorheriger Fehler nicht vom Herunterfahren überschrieben wird.
+- Die Ausnahme hängt am **Abbruch-Flag, nie am Symptom**: dasselbe `RESULT_NO_RESPONSE` ohne
+  vorherigen Abbruch bleibt ein Fehler und wird gemeldet. Nachgeprüft, dass das eng bleibt —
+  `_aborted` wird an genau einer Stelle gesetzt, und beide Aufrufer von `cancel_inflight()` verwerfen
+  den Controller sofort (`_reset_llm_state` gibt ihn frei; `_cancel_all_llm_inference` läuft nur beim
+  Beenden und im Sim-Teardown), `execute_turn_async` startet auf einem abgebrochenen Controller
+  ohnehin nicht mehr. Ein abgebrochener Controller kann also nie weiterleben und spätere echte Fehler
+  schlucken.
+- Der Abbruch hinterlässt eine informative `CANCELLED`-Zeile im LLM-Log — damit der Verlauf nicht
+  mitten im Zug einfach abreißt, aber ohne einen Fehler zu behaupten.
+- Neuer Schritt `llmc`: fährt **drei** Fälle gegen lokale Sockets, ganz ohne LLM-Server — abgebrochen
+  im Flug (still), dasselbe Ergebnis **ohne** Abbruch (gemeldet), und eine verweigerte Verbindung
+  (gemeldet); jeweils mit der Prüfung, dass das Abbruch-Flag nicht als Nebenwirkung gesetzt wurde.
+  Negativkontrolle reproduziert wörtlich `HTTP 0 (result 6)`.
 
 ## #80 Geräte-Pixel-Breiten überall (SC-25b, 2026-07-28)
 

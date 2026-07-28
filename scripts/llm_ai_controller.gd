@@ -352,6 +352,22 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 	if err != OK:
 		return _chat_fail("request() error %d (endpoint unreachable? %s)" % [err, endpoint])
 	var res: Array = await _http.request_completed  # [result, code, headers, body]
+	# LM-86: a DELIBERATE cancellation lands here too: cancel_inflight() emits a synthetic RESULT_NO_RESPONSE
+	# to unpark this coroutine (cancel_request() never emits the signal itself). Reporting that as a
+	# chat failure turned every "back to the main menu" during an in-flight turn into a warning plus a
+	# CHAT FAIL log line — an error message for a normal exit, which is worse than no message: it
+	# trains the reader to ignore the ones that mean something. Bail quietly, and leave
+	# `last_chat_error` alone so a REAL earlier error is not overwritten by the shutdown.
+	#
+	# The exception is bound to the deliberate abort, NEVER to the symptom: a RESULT_NO_RESPONSE that
+	# arrives on its own is a genuine failure and is reported like any other. `_aborted` is set in
+	# exactly one place (cancel_inflight), and both of its callers discard the controller right after
+	# — _reset_llm_state frees it, _cancel_all_llm_inference runs only when quitting or tearing down a
+	# simulation — so an aborted controller never lives on to swallow a later, real error.
+	if _aborted:
+		# Leave a trace so the log does not simply stop mid-turn — but as a fact, not as a failure.
+		_log("CANCELLED", [], "deliberate abort (game left / app quitting)")
+		return ""
 	var http_result: int = int(res[0])
 	var status: int = int(res[1])
 	var raw := (res[3] as PackedByteArray).get_string_from_utf8()
