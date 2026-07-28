@@ -2383,6 +2383,11 @@ func _show_player_transition() -> void:
 
 	# Multiple humans: show transition screen
 	transition_screen.visible = true
+	# UI-43: and give them something to press. The AI branch above hides this button while a turn
+	# resolves, and the MP wait overlay hides it too — nothing ever put it back, so it survived on the
+	# scene's initial state alone. In a hotseat game WITH an AI slot that state is gone after the first
+	# AI turn: from round two on, the transition screen came up with no way out of it at all.
+	continue_button.visible = true
 	transition_label.text = _t("player_turn") % [
 		current_player + 1,
 		players[current_player].player_name

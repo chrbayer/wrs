@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#85`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#86`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,25 @@
 ---
 
 # Erledigt
+
+## #85 Hotseat endete nach einer Runde: Übergabeschirm ohne Ausweg (UI-43, 2026-07-28)
+
+- Meldung: SP-Hotseat, nur eine Runde spielbar, in Runde 2 lässt sich der Übergangsschirm nicht mehr
+  verlassen. Reproduziert: **der Continue-Knopf ist ab Runde 2 unsichtbar.**
+- Ursache: zwei Stellen blenden den Knopf aus (KI-Zug-Overlay, MP-Warteschirm) — und **niemand**
+  blendet ihn je wieder ein. Er lebte allein vom Ausgangszustand der Szene. In einer Hotseat-Partie
+  **mit KI-Slot** ist dieser Zustand nach dem ersten KI-Zug verbraucht; ab da steht der Schirm ohne
+  Ausweg. Zwei Menschen ohne KI merken davon nichts — deshalb fiel es nie auf.
+- Fix: der Mensch-Zweig in `_show_player_transition()` setzt den Knopf sichtbar, direkt neben dem
+  Label, das er ohnehin setzt.
+- Neuer Schritt `hotseat`: drei Runden mit zwei Menschen **und** einer KI (die KI ist es, die den Fall
+  überhaupt auslöst) — prüft jede Übergabe auf Verlassbarkeit **und** dass die Runde wirklich
+  weiterzählt; eine in Runde 1 hängende Partie erfüllt sonst jede andere Prüfung, indem sie nirgends
+  hinkommt. Negativkontrolle meldet wörtlich beides: „no visible Continue button" und
+  „only reached rounds [1]".
+- Nebenbei ist damit die FUT-46-Hotseat-Kette (Snapshot/Restore über den Menschenwechsel) abgedeckt,
+  die in `CLAUDE.md` als playtest-only geführt war. „UI-gebunden" hieß dort lange nur „noch nicht
+  versucht" — die echte Szene lädt headless.
 
 ## #84 Sichtung nach gleichartigen Fällen (2026-07-28)
 
