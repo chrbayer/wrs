@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#89`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#90`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -100,7 +100,29 @@
 
 # LLM-KI — Betrieb & Infrastruktur
 
+- **#89** **LLM-Spieler funktionieren im Web-Build nicht, sobald die Inferenz nicht auf `localhost`
+  liegt.** Gemeldet 2026-07-29. Die Endpunkte sind auf die lokale Instanz vorbelegt
+  (`http://127.0.0.1:8001` / `:8002`, `llm_config.gd`) und lassen sich heute **nur** über
+  `WRS_LLM_ENDPOINT`/`WRS_LLM_CHAT_ENDPOINT` (Env) oder `--llm-endpoint`/`--llm-chat-endpoint` (CLI)
+  umbiegen — **im Browser gibt es weder das eine noch das andere.** Der Web-Build hat damit keinen
+  Weg, überhaupt einen anderen Endpunkt zu erfahren.
+  Drei getrennte Hürden, die nacheinander fallen müssen (die erste ist die kleinste):
+  1. **Konfigurierbarkeit** — ein Endpunkt-Feld im Setup (oder ein Wert, den der ausgelieferte
+     Web-Build mitbringt). Löst allein noch nichts, ist aber Voraussetzung für alles Weitere.
+  2. **Erreichbarkeit** — `127.0.0.1` ist im Browser der Rechner des *Spielers*, nicht der Server.
+     Die Inferenz müsste öffentlich im Netz stehen, und dann greifen **CORS** und
+     **Mixed-Content**: eine über `https://` ausgelieferte Seite darf keine `http://`-Anfragen
+     stellen, der Inferenzdienst braucht also TLS **und** passende CORS-Header.
+  3. **Zugangsschutz** — ein öffentlich erreichbarer llama.cpp ohne Auth ist offene Rechenzeit für
+     jeden. Damit fällt das mit **#24** zusammen (Security/TLS/Auth bei remoter Inferenz); #24 war
+     bisher „bei Bedarf" — der Bedarf ist hiermit da, sobald Web-LLM gewollt ist.
+  Aufwand entsprechend: **nicht klein.** Kein Godot-Problem, sondern Betriebsinfrastruktur
+  (Reverse-Proxy mit TLS + CORS + Token, Rate-Limit, Kostendeckel).
+  Bis dahin bleibt der Web-Build auf heuristische KI beschränkt — das sollte im Setup **sichtbar**
+  sein, statt dass LLM wählbar ist und dann stumm nichts tut.
+  (Verwandt: das gestrichene #23 nannte dieselbe Lücke für Android/Touch-SP.)
 - **#24** Security/TLS/Auth bei *remote* Inferenz (heute localhost-Annahme) — bei Bedarf.
+  **2026-07-29:** durch #89 nicht mehr „bei Bedarf", sondern Voraussetzung für LLM im Web-Build.
 - **#25** ~29% Verbatim-Echo des kleinen Modells beim :8001-Author (gibt qwens intent unverändert zurück) —
   inhaltlich unkritisch, mit llama weg. Ggf. Echo-Detektion + Retry bei höherer Temp; vermutlich nicht lohnend.
 
