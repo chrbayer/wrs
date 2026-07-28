@@ -258,6 +258,10 @@ const STATS_HISTORY_MAX := 500
 const STATS_DIALOG_FRACTION := 0.88
 const STATS_DIALOG_MAX := Vector2(1700.0, 1000.0)
 const STATS_DIALOG_MIN := Vector2(760.0, 520.0)
+## UI-41: the help screen uses the statistics screen's type sizes — same kind of screen, same needs.
+const HELP_CHAPTER_FS := 22
+const HELP_TEXT_FS := 19
+const HELP_CHAPTER_COL_W := 210
 ## Share of the dialog height the curves get; the chapter text scrolls underneath them.
 const STATS_CHART_HEIGHT_FRACTION := 0.62
 ## Font sizes drawn inside the chart (the surrounding Controls carry theme overrides instead).
@@ -6805,6 +6809,21 @@ func _stats_chart_fs(base: int) -> int:
 	return base
 
 
+## UI-41: give the help the same geometry and type sizes as the statistics screen. It carried the
+## fixed ±460/±295 offsets and 15/17 px type, which is where the statistics screen started too — and
+## it is the one screen a new player reads for minutes at a stretch.
+func _layout_help_screen() -> void:
+	var size := _stats_dialog_size(get_viewport().get_visible_rect().size)
+	help_screen.offset_left = -size.x * 0.5
+	help_screen.offset_right = size.x * 0.5
+	help_screen.offset_top = -size.y * 0.5
+	help_screen.offset_bottom = size.y * 0.5
+	help_text_label.add_theme_font_size_override("font_size", HELP_TEXT_FS)
+	var scroll := help_chapter_list.get_parent() as Control
+	if scroll:
+		scroll.custom_minimum_size = Vector2(HELP_CHAPTER_COL_W, 0)
+
+
 ## SC-26: dialog size for a given window size — a fraction of it, clamped. Pure so the clamping is
 ## checkable: a 4K display must not produce a dialog of mostly empty panel, and a small window must
 ## not produce one larger than itself.
@@ -6895,11 +6914,21 @@ func _on_help_pressed() -> void:
 			first_key = key
 		var btn := Button.new()
 		btn.text = key
-		btn.theme_override_font_sizes["font_size"] = 15
+		# UI-41: `theme_override_font_sizes` is an inspector property GROUP, not a writable dictionary —
+		# assigning into it raises "Invalid access to property or key", which aborted _on_help_pressed
+		# before it ever set `help_screen.visible`. The help was not merely mis-styled, it could not be
+		# opened at all. Same size as the statistics tabs; they are the same kind of control.
+		btn.add_theme_font_size_override("font_size", HELP_CHAPTER_FS)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.size_flags_horizontal = Control.SIZE_FILL
 		btn.pressed.connect(_on_help_chapter_pressed.bind(key))
 		help_chapter_list.add_child(btn)
+	# UI-41: the chapter buttons are rebuilt on every open, long after _ready() ran the touch scaling
+	# over the HUD — the same trap as SC-26's statistics screen. Repeat the pass where they are built.
+	if _touch_mode and _touch_ui_scaled:
+		var s_help := _compute_ui_scale()
+		_scale_node_tree(help_chapter_list, s_help, 48.0 * s_help)
+	_layout_help_screen()
 	# Preserve previously selected chapter across language switches
 	var select_key: String = _help_selected_chapter if chapters.has(_help_selected_chapter) else first_key
 	_on_help_chapter_pressed(select_key)

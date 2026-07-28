@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#82`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#83`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,23 @@
 ---
 
 # Erledigt
+
+## #82 Hilfe ließ sich nicht mehr öffnen + Größe wie der Statistik-Screen (UI-41, 2026-07-28)
+
+- ~~Hilfstexte lassen sich nicht mehr aufrufen~~ — `btn.theme_override_font_sizes["font_size"] = 15`
+  (aus `d70811f`, alt). Das ist eine **Inspector-Eigenschaftsgruppe, kein beschreibbares Dictionary**;
+  die Zuweisung wirft „Invalid access to property or key" und brach `_on_help_pressed()` ab —
+  **bevor** `help_screen.visible = true` erreicht wurde. Es war also nicht bloß falsch gestylt,
+  sondern gar nicht zu öffnen, und die Kapitelliste blieb leer. Fix: `add_theme_font_size_override`.
+- Zweiter Teil der Meldung: Größe und Schrift wie im Statistik-Screen. Die Hilfe trug noch die festen
+  ±460/±295 (920×590) und 15/17 px — genau der Stand, von dem der Statistik-Screen ausging. Jetzt
+  dieselbe fensterabhängige Größe (1690×950 auf 1920×1080), Kapitelknöpfe 22, Text 19, Spalte 210.
+  Sie ist der Bildschirm, den ein neuer Spieler minutenlang liest.
+- Auch hier werden die Kapitelknöpfe **bei jedem Öffnen neu gebaut** und verpassten den einmaligen
+  Touch-Skalierungslauf — derselbe Fall wie SC-26 und #68. Lauf wird an der Baustelle wiederholt.
+- Test im `overlay`-Schritt: dass sie überhaupt aufgeht, dass jeder Kapitelknopf einen Handler hat,
+  dass die Maße zum Statistik-Dialog passen, und dass die Touch-Skalierung die neu gebauten Knöpfe
+  erreicht. Negativkontrolle meldet wörtlich „the help screen did not open at all".
 
 ## #81 Spielabbruch meldete den eigenen LLM-Abbruch als Fehler (LM-86, 2026-07-28)
 
