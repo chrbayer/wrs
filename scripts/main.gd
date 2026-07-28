@@ -2368,7 +2368,7 @@ func _show_player_transition() -> void:
 				continue_button.visible = false
 				transition_label.text = (_t("ai_turn") % players[current_player].player_name) if _waiting else _t("resolving")
 				await get_tree().process_frame
-				if game_ended or not game_started:
+				if _stop_waiting():
 					return
 		await _execute_ai_turn()  # FUT-37: awaits the async LLM path; heuristic returns immediately
 		# Deliberately DO NOT hide the overlay here — the next human's _on_continue_pressed hides it only
@@ -3852,6 +3852,16 @@ func _on_touch_drag_end() -> void:
 
 
 ## ── UI scaling for touch (FUT-23 Phase 5) ──────────────────────────────────
+
+## UI-42: the bail condition for wait LOOPS. To be accurate about what this does and does not do —
+## measured, not assumed: it is NOT what prevents the exit leak. The `process_frame` emit in
+## `_quit_app()` is; with this guard removed the exit is still clean, because the resumed coroutine is
+## released either way. What the guard buys is that a loop woken during shutdown stops there instead
+## of running one more round against a tree that is being torn down. Quitting out of a RUNNING game
+## leaves `game_started`/`game_ended` unchanged, so those two alone never end such a loop.
+func _stop_waiting() -> bool:
+	return _quitting or game_ended or not game_started
+
 
 ## UI-42: wait `seconds`, but in a way that can be UNPARKED at quit.
 ##
@@ -5529,10 +5539,12 @@ func _llm_slot_for(pid: int) -> int:
 ## Acquire a slot's inference gate. Returns false if the game ended while waiting (caller aborts).
 func _llm_infer_acquire(slot: int) -> bool:
 	while _llm_slot_busy.get(slot, false):
-		if game_ended or not game_started:
+		if _stop_waiting():
 			return false
 		await get_tree().process_frame
-	if game_ended or not game_started:
+		if _stop_waiting():
+			return false
+	if _stop_waiting():
 		return false
 	_llm_slot_busy[slot] = true
 	return true
@@ -5657,7 +5669,7 @@ func _execute_ai_turn() -> void:
 			# throughout: a re-entrant advance could erase the entry mid-await (don't index a missing key).
 			while not _llm_prefetch.get(current_player, {}).get("done", false):
 				await get_tree().process_frame
-				if game_ended or not game_started or not _llm_prefetch.has(current_player):
+				if _stop_waiting() or not _llm_prefetch.has(current_player):
 					return
 			decisions = _llm_prefetch.get(current_player, {}).get("result", {})
 		else:

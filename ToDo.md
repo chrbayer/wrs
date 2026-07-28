@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#84`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#85`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -183,6 +183,27 @@
 ---
 
 # Erledigt
+
+## #84 Sichtung nach gleichartigen Fällen (2026-07-28)
+
+Nach #83 alle Fehlerklassen dieser Sitzung systematisch durchsucht:
+
+- **`theme_override_*` als Dictionary geschrieben** (Absturz wie #82): keine weitere Stelle.
+- **`await create_timer(...)`** (nicht entparkbar, #83): keine weitere Stelle; alle vier ersetzt.
+- **Warteschleifen auf `process_frame`, die sich neu parken**: drei in `main.gd`
+  (`_llm_infer_acquire`, das Prefetch-Warten, die KI-Übergangsschleife) prüften nur
+  `game_ended`/`game_started` — beim Beenden aus laufender Partie bleiben beide unverändert. Dazu
+  eine **ungeschützte** in `game_session.gd` (Prefetch-Warten des Servers), die gar keine
+  Abbruchbedingung hatte. Alle vier abgesichert (`_stop_waiting()` bzw. `is_inside_tree()`).
+- **Ehrliche Einordnung, gemessen statt behauptet:** diese Wächter sind **nicht** das, was den Leak
+  verhindert — das tut allein das `process_frame`-Emit in `_quit_app()`. Mit entferntem Wächter
+  bleibt der Ausstieg sauber, ohne das Emit leakt er. Der Wächter bewirkt, dass eine geweckte
+  Schleife stehenbleibt, statt noch eine Runde gegen einen abgebauten Baum zu laufen. Ich hatte das
+  zuerst umgekehrt dargestellt; die Kontrolle hat mich korrigiert.
+- **Falle im eigenen Test gefunden:** der `parked`-Fall druckte seinen Marker bedingungslos — die
+  Schleife konnte längst von selbst zu Ende gelaufen sein (der Slot wird im Spielablauf wieder
+  freigegeben). Der Test prüft jetzt, dass wirklich etwas geparkt ist, und bricht sonst mit
+  „proves nothing" ab.
 
 ## #83 Leaks beim Beenden: ein geparkter Coroutine-Zustand (UI-42, 2026-07-28)
 

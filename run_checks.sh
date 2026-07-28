@@ -144,16 +144,18 @@ run_stats() {
 run_exit() {
     step_header "exit"
     local out_app out_raw started_app started_raw leak_app leak_raw
-    out_app=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=app 2>&1)
-    out_raw=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=raw 2>&1)
-    started_app=$(echo "$out_app" | grep -c "^\[exit\] case=app")
-    started_raw=$(echo "$out_raw" | grep -c "^\[exit\] case=raw")
+    # Two pairs: quitting with nothing waiting, and quitting with a wait LOOP genuinely parked — the
+    # loops re-park themselves on resume, so the second pair is the one that exercises the guard.
+    out_app=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=parked_app 2>&1)
+    out_raw=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=parked_raw 2>&1)
+    started_app=$(echo "$out_app" | grep -c "a wait loop is parked")
+    started_raw=$(echo "$out_raw" | grep -c "a wait loop is parked")
     leak_app=$(echo "$out_app" | grep -cE "leaked|RID allocations")
     leak_raw=$(echo "$out_raw" | grep -cE "leaked|RID allocations")
     echo "$out_app" | grep "^\[exit\]" | sed 's/^/   /'
     local rc=0
     if [ "$started_app" -eq 0 ] || [ "$started_raw" -eq 0 ]; then
-        echo "   no game was started — the check would prove nothing" >&2; rc=1
+        echo "   no game ran with a parked waiter — the check would prove nothing" >&2; rc=1
     fi
     if [ "$leak_app" -ne 0 ]; then
         echo "   quitting through _quit_app() still leaked:" >&2

@@ -1491,7 +1491,10 @@ func _resolve_turn() -> void:
 	# the background while the human(s) decided — just wait for it to finish (often already done by now).
 	var _gathered: Dictionary
 	if _prefetch_active:
-		while not _prefetch_done:
+		# UI-42: an unguarded wait loop parks itself again on every resume, so it survives any attempt
+		# to unwind it at shutdown. The session is torn down with its node, so leaving the tree is the
+		# signal to stop waiting.
+		while not _prefetch_done and is_inside_tree():
 			await get_tree().process_frame
 		_gathered = _prefetch_gathered
 		_prefetch_active = false
