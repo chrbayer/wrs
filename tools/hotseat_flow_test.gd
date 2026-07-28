@@ -163,6 +163,25 @@ func _init() -> void:
 		if not gift_flying and gsrc.fighter_count >= gift_before:
 			_fail("the gift order was dropped at resolution — a gift to an ally is a legal order")
 
+	# ── 4. SC-27: BOTH humans keep a statistics history. The hotseat restore rewinds the world at
+	#      every handover, and the statistics series were being rewound with it — so the human whose
+	#      turn ends with a restore (everyone except the last) lost the point they had just recorded,
+	#      every single round. Reported from a round-6 game: the first player's history was empty
+	#      while the second player's was complete. The asymmetry IS the signature, so the check
+	#      compares the two rather than just asking for "some" history.
+	var hist: Dictionary = game._stats_history
+	var n0: int = (hist.get(0, []) as Array).size()
+	var n1: int = (hist.get(1, []) as Array).size()
+	if n1 == 0:
+		_fail("neither human recorded any history — this check proves nothing about the first one")
+	elif n0 == 0:
+		_fail("the FIRST human has no history at all after %d rounds while the second has %d points — "
+			% [game.current_turn, n1] + "the handover restore is throwing their record away")
+	elif n0 < n1 - 1:
+		_fail("history is lopsided: player 0 has %d points, player 1 has %d" % [n0, n1])
+	else:
+		print("[hot] history kept for both humans: %d and %d points" % [n0, n1])
+
 	var ok := _fails.is_empty()
 	print("[hot] RESULT %s — handover leavable, start-of-round restored, orders survive%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])

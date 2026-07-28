@@ -5349,9 +5349,23 @@ func _on_end_turn_pressed() -> void:
 	if _is_hotseat():
 		var _cp := current_player
 		var _so: Dictionary = standing_orders.duplicate(true)  # keep this-turn standing-order edits
+		# SC-27: the statistics series are a RECORD of what each player saw, not part of the world
+		# being rewound — and `deserialize` restores them along with everything else. Since the
+		# snapshot predates this human's turn, restoring it threw away the history point they had just
+		# recorded, at EVERY handover: the first human's curve never accumulated anything at all while
+		# the last human's (whose turn ends without a restore) filled up normally. Same reasoning as
+		# standing_orders above.
+		var _sh := _stats_history
+		var _sc := _stats_combat
+		var _sf := _stats_combat_foes
+		var _sterr := _stats_territory
 		GameStateSerializer.deserialize(_hotseat_snapshot, self)
 		current_player = _cp
 		standing_orders = _so
+		_stats_history = _sh
+		_stats_combat = _sc
+		_stats_combat_foes = _sf
+		_stats_territory = _sterr
 		_update_fog_of_war()
 		_update_ui()
 		queue_redraw()

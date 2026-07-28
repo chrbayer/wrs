@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#88`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#89`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -151,6 +151,22 @@
 ---
 
 # Erledigt
+
+## #88 Hotseat: erster Spieler ohne Verlauf im Statistik-Screen (SC-27, 2026-07-29)
+
+- Meldung: zwei Menschen + LLM, Runde 6 — der **erste** Spieler sieht keinen Verlauf, der zweite
+  problemlos. Reproduziert: Spieler 0 hatte **0** Verlaufspunkte, Spieler 1 vier.
+- Ursache: der Hotseat-Restore (`deserialize(_hotseat_snapshot)`) setzt **auch** die Statistik-Reihen
+  zurück. Der Schnappschuss stammt vom Rundenanfang, also *vor* dem Zug des handelnden Menschen —
+  dessen gerade erfasster Verlaufspunkt war damit bei jedem Wechsel wieder weg. Asymmetrisch und
+  deshalb leicht misszuverstehen: der **letzte** Mensch beendet seinen Zug ohne Restore, seine Kurve
+  füllt sich normal; alle davor bleiben dauerhaft leer.
+- Fix: die vier Reihen werden über den Restore getragen, genau wie `standing_orders` und
+  `current_player`. Sie sind ein **Protokoll dessen, was jemand gesehen hat**, kein Teil der Welt,
+  die zurückgespult wird.
+- Test im Schritt `hotseat` vergleicht die **beiden Menschen miteinander** — die Asymmetrie ist die
+  Signatur. Eine Prüfung, die nur „irgendein Verlauf vorhanden" verlangt, wäre auf dem kaputten Stand
+  grün gewesen (Spieler 1 hatte ja Daten). Negativkontrolle meldet wörtlich den gemeldeten Fall.
 
 ## #87 Hotseat-Restore automatisiert statt Playtest (TR-10a, 2026-07-29)
 
