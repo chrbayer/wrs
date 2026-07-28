@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#87`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#88`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -15,11 +15,9 @@
 - **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
 - **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
 - **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
-- **#8** Hotseat-Playtest FUT-46 H5 — **reduziert 2026-07-28**: Übergabeschirme und Rundenfortschritt
-  deckt jetzt der Schritt `hotseat` ab (zwei Menschen + KI über drei Runden, UI-43). Offen bleibt, was
-  dort nicht behauptet wird: **Restore-Treue** über den Menschenwechsel (sieht Spieler B wirklich den
-  Rundenanfang?) und die **Gift-Fleet** (FUT-46-SIMULTAN-PLANUNG.md §9). Beides ist automatisierbar —
-  die Szene lädt headless.
+- **#8** Hotseat-Playtest FUT-46 H5 — **automatisiert 2026-07-29**, siehe Erledigt #87. Offen bleibt
+  nur noch, was man ansehen muss: ob sich der Rundenwechsel am echten Gerät **stimmig anfühlt**
+  (Timing der Schirme, kein Durchblitzen der Karte). Alles Prüfbare steckt jetzt im Schritt `hotseat`.
 
 # Balance — offene Entscheidungen
 
@@ -153,6 +151,23 @@
 ---
 
 # Erledigt
+
+## #87 Hotseat-Restore automatisiert statt Playtest (TR-10a, 2026-07-29)
+
+- Von #8 ist alles Prüfbare jetzt im Schritt `hotseat`: **Restore-Treue** (der Zug des ersten
+  Menschen ist für den zweiten wieder weg — Garnison zurück auf Rundenanfang, keine Flotte unterwegs),
+  **Order-Überleben** (bei der Auflösung wird er wieder angewandt), **Daueraufträge** (bleiben, sind
+  Konfiguration und kein Zug) und die **Gift-Fleet** (Sendung an einen Verbündeten; sie läuft beim
+  Wiederanwenden durch `apply_human_orders`, das gegen den *wiederhergestellten* Zustand validiert).
+- Der Test nimmt den **echten** Weg (`_start_send_fleet` + `_on_send_all_confirmed`), nicht die
+  programmatische Abkürzung — die queued nämlich gar keine Order, der Test hätte einen Verlust
+  „nachgewiesen", den es nicht gibt.
+- Drei Negativkontrollen gefahren: Restore entfernt → 3 Fehlschläge; Order-Einsammeln entfernt →
+  2 Fehlschläge; Dauerauftrag-Erhalt entfernt → 1 Fehlschlag.
+- **Falle im ersten Wurf:** mein Test-Dauerauftrag lag auf **derselben** Quelle wie die Testsendung.
+  Seine Flotte erfüllte die Prüfung „wurde die Order wieder angewandt?" und verdeckte den Verlust —
+  Kontrolle (b) schlug nur beim Gift an. Der Dauerauftrag liegt jetzt auf einem anderen Stern, und die
+  Prüfung nennt zusätzlich das Ziel. Danach schlägt (b) in beiden Fällen an.
 
 ## #30 Statistik-Screen (FUT-48) — Stufen 1–3 und Ausbau (abgeschlossen 2026-07-28)
 
