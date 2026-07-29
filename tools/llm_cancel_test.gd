@@ -1,6 +1,12 @@
 extends SceneTree
 
-## Cancelling an in-flight LLM request is not a failure (LM-46).
+## LLM availability and cancellation (LM-86, LM-87).
+##
+## Part two (LM-87) checks that the setup screen only OFFERS LLM opponents where one can actually be
+## fielded: a reachable endpoint. Without that gate the screen listed them everywhere and picking
+## "LLM: Warlord" silently produced a heuristic opponent (LM-35) — playable, but a lie.
+##
+## Part one (LM-86): cancelling an in-flight request is not a failure.
 ##
 ## `cancel_inflight()` cannot rely on `HTTPRequest.cancel_request()` emitting anything, so it emits a
 ## synthetic `RESULT_NO_RESPONSE` itself to unpark the coroutine waiting on `request_completed`.
@@ -124,10 +130,88 @@ func _init() -> void:
 		print("[llmc]   real failure still reported: %s" % dead.last_chat_error.substr(0, 70))
 	dead.free()
 
+	# ── 4. LM-87: the probe itself, against real sockets — a server that answers, and a port where
+	#      nothing listens. "Reachable" means an HTTP response ARRIVED; the status does not matter.
+	var probe_srv := TCPServer.new()
+	var pport := 47810
+	while probe_srv.listen(pport, "127.0.0.1") != OK and pport < 47850:
+		pport += 1
+	var host := Node.new()
+	root.add_child(host)
+	await process_frame
+	var saved_endpoint: String = LlmConfig.ENDPOINT
+	LlmConfig.ENDPOINT = "http://127.0.0.1:%d/v1/chat/completions" % pport
+	var live := {"v": null}
+	_probe(host, live)
+	var conn: StreamPeerTCP = null
+	var answered := false
+	for i in range(300):
+		await process_frame
+		if conn == null and probe_srv.is_connection_available():
+			conn = probe_srv.take_connection()
+		if conn != null:
+			conn.poll()
+			if not answered and conn.get_available_bytes() > 0:
+				conn.put_data(("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}").to_utf8_buffer())
+				conn.poll()
+				answered = true
+		if live["v"] != null:
+			break
+	if live["v"] != true:
+		_fail("a reachable endpoint was reported as unavailable (%s)" % str(live["v"]))
+	probe_srv.stop()
+	LlmConfig.ENDPOINT = "http://127.0.0.1:47899/v1/chat/completions"
+	var dead_probe := {"v": null}
+	_probe(host, dead_probe)
+	for i in range(300):
+		await process_frame
+		if dead_probe["v"] != null:
+			break
+	if dead_probe["v"] != false:
+		_fail("a port with nothing behind it was reported as available (%s)" % str(dead_probe["v"]))
+
+	# ── 5. And the consequence: with no endpoint the setup screen offers no LLM slot, with one it
+	#      does. This is the part that matters to a player — the probe is only the means.
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game._llm_available = 0
+	game._rebuild_player_config(2)
+	await process_frame
+	if _has_llm_entry(game):
+		_fail("LLM opponents are offered although no endpoint answers")
+	game._llm_available = 1
+	game._rebuild_player_config(2)
+	await process_frame
+	if not _has_llm_entry(game):
+		_fail("LLM opponents are NOT offered although the endpoint answers — the gate is stuck shut")
+	else:
+		print("[llmc]   setup screen follows the probe: hidden without an endpoint, offered with one")
+	game.free()
+	host.free()
+	LlmConfig.ENDPOINT = saved_endpoint
+
 	var ok := _fails.is_empty()
-	print("[llmc] RESULT %s — cancelling is silent, a real failure still speaks%s" % [
+	print("[llmc] RESULT %s — cancel is silent, real failures speak, LLM offered only when reachable%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
+
+
+## Runs the probe and drops the answer where the caller can see it.
+func _probe(host: Node, out: Dictionary) -> void:
+	out["v"] = await LlmConfig.probe_primary(host)
+
+
+## Does any player row offer an LLM tactic?
+func _has_llm_entry(game) -> bool:
+	for row in game.player_config_container.get_children():
+		for child in row.get_children():
+			if child is OptionButton:
+				var opt := child as OptionButton
+				for i in range(opt.item_count):
+					if opt.get_item_id(i) == Player.AiTactic.LLM:
+						return true
+	return false
 
 
 ## Parks on the chat call so the test can cancel it mid-flight and still see what it returned.

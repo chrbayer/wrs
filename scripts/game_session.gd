@@ -2422,6 +2422,9 @@ func _broadcast_lobby_state() -> void:
 		"type": "lobby_state",
 		"slots": slots_out,
 		"game_code": game_code,
+		# LM-87: the SERVER is the only side that talks to the model, so only it can answer this. The
+		# client cannot probe for a multiplayer game — its own machine says nothing about the host's.
+		"llm_available": ServerLlmStatus.available,
 		"game_settings": {
 			"galaxy_size":    _galaxy_size,
 			"combat_balance": _combat_balance,

@@ -20,6 +20,9 @@ var _player_id: int = -1
 var _game_code: String = ""
 var _is_host: bool = false
 var _slots: Array = []   # [{slot, type, tactic, claimed, player_name?}]
+## LM-87: does the SERVER reach an inference endpoint? Comes with every lobby_state; false until one
+## arrives, and false on an older server that does not send the field — unknown is not "yes".
+var _server_llm_available: bool = false
 
 # Game settings (FUT-06)
 var _mp_seed_input: LineEdit = null  # FUT: optional host seed for the map/game
@@ -471,11 +474,14 @@ func _rebuild_slot_config_rows(count: int) -> void:
 		# heuristic (LM-35), so the game stays playable either way.
 		for _i in range(tactic_opt.item_count):
 			tactic_opt.set_item_metadata(_i, "")
-		tactic_opt.add_item("LLM: Auto", Player.AiTactic.LLM)
-		tactic_opt.set_item_metadata(tactic_opt.item_count - 1, "")
-		for _pk in LlmConfig.PERSONAS.keys():
-			tactic_opt.add_item("LLM: %s" % str(_pk).capitalize(), Player.AiTactic.LLM)
-			tactic_opt.set_item_metadata(tactic_opt.item_count - 1, str(_pk))
+		# LM-87: offered only when the SERVER reports a reachable endpoint. Without it every LLM turn
+		# falls back to the heuristic (LM-35) and the lobby would promise an opponent it cannot field.
+		if _server_llm_available:
+			tactic_opt.add_item("LLM: Auto", Player.AiTactic.LLM)
+			tactic_opt.set_item_metadata(tactic_opt.item_count - 1, "")
+			for _pk in LlmConfig.PERSONAS.keys():
+				tactic_opt.add_item("LLM: %s" % str(_pk).capitalize(), Player.AiTactic.LLM)
+				tactic_opt.set_item_metadata(tactic_opt.item_count - 1, str(_pk))
 		tactic_opt.select(tactic_opt.get_item_index(Player.AiTactic.BALANCED))
 		tactic_opt.custom_minimum_size = Vector2(120, 36)
 		tactic_opt.add_theme_font_size_override("font_size", 20)
@@ -633,7 +639,14 @@ func _on_game_joined(player_id: int, token: String, game_code: String) -> void:
 	_show_panel(LobbyState.WAITING)
 
 
-func _on_lobby_state_updated(slots: Array, _game_code: String) -> void:
+func _on_lobby_state_updated(slots: Array, _game_code: String, llm_available: bool = false) -> void:
+	# LM-87: the server answered whether it can reach a model. Rebuild the slot rows only when that
+	# changed, or every lobby broadcast would reset a dropdown under the host's hands.
+	if llm_available != _server_llm_available:
+		_server_llm_available = llm_available
+		# Only the host has the slot rows; a joiner has no dropdowns to rebuild.
+		if _is_host and player_count_option != null:
+			_rebuild_slot_config_rows(_get_selected_player_count())
 	_slots = slots
 	_refresh_player_list()
 

@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#90`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#91`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -118,8 +118,12 @@
      bisher „bei Bedarf" — der Bedarf ist hiermit da, sobald Web-LLM gewollt ist.
   Aufwand entsprechend: **nicht klein.** Kein Godot-Problem, sondern Betriebsinfrastruktur
   (Reverse-Proxy mit TLS + CORS + Token, Rate-Limit, Kostendeckel).
-  Bis dahin bleibt der Web-Build auf heuristische KI beschränkt — das sollte im Setup **sichtbar**
-  sein, statt dass LLM wählbar ist und dann stumm nichts tut.
+  **Teilweise entschärft 2026-07-29 (LM-87, siehe Erledigt #90):** LLM-Slots werden jetzt nur noch
+  angeboten, wo sie auch bedient werden können — im Browser gar nicht (mit Begründung im Setup), im
+  SP nach Sonde gegen den lokalen Endpunkt, im MP nach dem Befund des **Servers**. Damit ist der
+  stumme Fehlschlag weg. **Web-Spieler bekommen LLM-Gegner heute schon über MP**, weil die Inferenz
+  dort serverseitig läuft. Dieser Punkt bleibt als *Erweiterung* stehen: er wäre nötig, wenn LLM auch
+  im Browser-**Einzelspieler** laufen soll.
   (Verwandt: das gestrichene #23 nannte dieselbe Lücke für Android/Touch-SP.)
 - **#24** Security/TLS/Auth bei *remote* Inferenz (heute localhost-Annahme) — bei Bedarf.
   **2026-07-29:** durch #89 nicht mehr „bei Bedarf", sondern Voraussetzung für LLM im Web-Build.
@@ -173,6 +177,30 @@
 ---
 
 # Erledigt
+
+## #90 LLM-Slots nur anbieten, wo sie bedient werden können (LM-87, 2026-07-29)
+
+- Statt LLM im Web pauschal auszublenden: **dynamisch je Kontext**, wie besprochen.
+  **Browser** — nie, und ohne Sonde (die würde an CORS/Mixed-Content scheitern und den Grund
+  verschlucken; #89 bleibt als Erweiterung stehen). **SP** — Sonde gegen den konfigurierten Endpunkt,
+  **bei jedem Öffnen** des Setup-Schirms neu, weil man den Modellserver auch später startet.
+  **MP** — der **Server** entscheidet, denn nur er spricht mit dem Modell; er probt beim Start und
+  veröffentlicht `llm_available` in jedem `lobby_state` (`PROTOCOL_VERSION` 6). Fehlt das Feld
+  (älterer Server), gilt `false` — unbekannt ist nicht „ja".
+- **Beim Bauen eine eigene Doppelung entfernt:** ich hatte eine neue Sonde `llm_probe.gd` angelegt,
+  bevor mir auffiel, dass `LlmConfig._endpoint_alive()` (GET `/health`) längst existiert und in
+  `autodetect_endpoints` benutzt wird. Zwei Sonden mit verschiedenen Pfaden nebeneinander wären genau
+  die Drift, vor der ich sonst warne — die neue Datei ist wieder weg, `probe_primary()` sitzt jetzt
+  neben dem Endpunkt, den sie prüft.
+- Reihenfolge-Falle am Server: die Sonde muss **nach** `apply_cli_overrides` und `autodetect_endpoints`
+  laufen, sonst prüft sie den Default statt des tatsächlich gewählten Endpunkts.
+- Neuaufbau der Dropdowns nur bei **geändertem** Befund — sonst würde jede Lobby-Aktualisierung die
+  Auswahl unter der Hand zurücksetzen.
+- Fehlt LLM, sagt der Setup-Schirm **warum** (Browser vs. kein Modell unter Adresse X). Eine Option,
+  die einfach fehlt, liest sich als Fehler.
+- Tests im Schritt `llmc`: Sonde gegen echte Sockets (lebender Port → ja, toter → nein) **und** die
+  Wirkung, die den Spieler betrifft — das Dropdown folgt dem Befund. Negativkontrolle meldet
+  „LLM opponents are offered although no endpoint answers".
 
 ## #88 Hotseat: erster Spieler ohne Verlauf im Statistik-Screen (SC-27, 2026-07-29)
 

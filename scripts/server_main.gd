@@ -134,7 +134,11 @@ func _ready() -> void:
 	# the env-var defaults LlmConfig reads at load. Precedence: CLI > env > built-in default. Both order
 	# stages use the primary; --llm-chat-endpoint sets the prose chat-text author (default :8002).
 	LlmConfig.apply_cli_overrides(args)
+	# LM-87: probe AFTER the overrides — before them this would test the default endpoint and report
+	# on a host nobody asked about. Fire-and-forget: the answer lands long before the first lobby
+	# broadcast, and until it does the flag says "no", which is the honest state of an unchecked one.
 	await LlmConfig.autodetect_endpoints(self)  # probe localhost :8001/:8002; clear a dead chat endpoint
+	await ServerLlmStatus.refresh(self)         # LM-87: after autodetect, which may have changed it
 	print("Server: LLM endpoint = %s (chat = %s)" % [
 		LlmConfig.ENDPOINT,
 		LlmConfig.CHAT_ENDPOINT if LlmConfig.CHAT_ENDPOINT != "" else "(qwen self-author)"])

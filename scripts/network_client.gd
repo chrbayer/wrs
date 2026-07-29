@@ -16,7 +16,7 @@ signal message_received(data: Dictionary)
 # Emitted for specific message types (convenience shortcuts for the UI)
 signal game_joined(player_id: int, token: String, game_code: String)
 signal game_loaded(game_code: String)
-signal lobby_state_updated(slots: Array, game_code: String)
+signal lobby_state_updated(slots: Array, game_code: String, llm_available: bool)  # LM-87
 signal game_started()
 signal game_state_updated(state: Dictionary)
 signal combat_reports_received(reports: Array)
@@ -262,7 +262,10 @@ func _dispatch(data: Dictionary) -> void:
 				print("[Net] game_loaded code=%s" % data.get("game_code", ""))
 			game_loaded.emit(data.get("game_code", ""))
 		"lobby_state":
-			lobby_state_updated.emit(data.get("slots", []), data.get("game_code", ""))
+			# LM-87: whether the SERVER can reach a model. Absent on an older server → false, which is
+			# the honest reading: unknown is not "yes".
+			lobby_state_updated.emit(data.get("slots", []), data.get("game_code", ""),
+				bool(data.get("llm_available", false)))
 		"game_started":
 			if DEBUG_NET:
 				print("[Net] game_started received (has embedded state: %s)" % (not data.get("state", {}).is_empty()))

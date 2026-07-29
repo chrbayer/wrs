@@ -540,6 +540,10 @@ var _touch_ui_scaled: bool = false     # True after _apply_touch_ui_scaling() ra
 var _ui_scale_forced: float = -1.0     # test hook only, see _compute_ui_scale()
 ## UI-42: set the moment quitting starts, so every parked wait can unwind instead of leaking.
 var _quitting: bool = false
+## LM-87: is an inference endpoint reachable from HERE? -1 = not probed yet, 0 = no, 1 = yes. Drives
+## whether the setup screen offers LLM opponents at all; in the browser it stays 0 (ToDo #89).
+var _llm_available: int = -1
+var _llm_setup_hint: Label = null       # LM-87: says why LLM slots are missing
 var _name_dialog_target: LineEdit = null  # Target LineEdit for touch name-entry overlay
 var _touch_handler: TouchHandler = null  # Gesture state machine (Phase 2+)
 var _has_hw_keyboard: bool = false       # True after any real key event received
@@ -1018,6 +1022,7 @@ func _show_setup_screen() -> void:
 	# Set language button initial state
 	_update_language_buttons()
 	_refresh_setup_texts()
+	_probe_llm_availability()   # LM-87: re-checked on every visit to the setup screen
 
 
 func _refresh_setup_texts() -> void:
@@ -1267,6 +1272,16 @@ func _resize_setup_screen_after_scale() -> void:
 
 func _rebuild_player_config(count: int) -> void:
 	# Clear existing config rows (free immediately to avoid stale children)
+	if _llm_setup_hint == null:
+		# LM-87: created once, next to the rows it explains.
+		_llm_setup_hint = Label.new()
+		_llm_setup_hint.add_theme_font_size_override("font_size", 15)
+		_llm_setup_hint.add_theme_color_override("font_color", Color(0.75, 0.72, 0.55))
+		_llm_setup_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_llm_setup_hint.visible = false
+		player_config_container.get_parent().add_child(_llm_setup_hint)
+		player_config_container.get_parent().move_child(_llm_setup_hint,
+			player_config_container.get_index() + 1)
 	for child in player_config_container.get_children():
 		player_config_container.remove_child(child)
 		child.queue_free()
@@ -1318,11 +1333,14 @@ func _rebuild_player_config(count: int) -> void:
 		tactic_option.add_item(_t("bomber"), Player.AiTactic.BOMBER)
 		# FUT-37: local-model AI players. One entry per persona in this single list (the id stays LLM; the
 		# persona key rides along as item metadata). "Auto" leaves the persona empty → round-robin at start.
-		tactic_option.add_item("LLM: Auto", Player.AiTactic.LLM)
-		tactic_option.set_item_metadata(tactic_option.item_count - 1, "")
-		for _pk in LlmConfig.PERSONAS.keys():
-			tactic_option.add_item("LLM: %s" % str(_pk).capitalize(), Player.AiTactic.LLM)
-			tactic_option.set_item_metadata(tactic_option.item_count - 1, _pk)
+		# LM-87: offered only while an endpoint actually answers — otherwise picking "LLM: Warlord"
+		# silently yields a heuristic opponent (LM-35) and the screen has lied to the player.
+		if _llm_available == 1:
+			tactic_option.add_item("LLM: Auto", Player.AiTactic.LLM)
+			tactic_option.set_item_metadata(tactic_option.item_count - 1, "")
+			for _pk in LlmConfig.PERSONAS.keys():
+				tactic_option.add_item("LLM: %s" % str(_pk).capitalize(), Player.AiTactic.LLM)
+				tactic_option.set_item_metadata(tactic_option.item_count - 1, _pk)
 		tactic_option.name = "TacticOption_%d" % i
 		tactic_option.custom_minimum_size = Vector2(130, 0)
 		tactic_option.visible = false
@@ -3866,6 +3884,40 @@ func _on_touch_drag_end() -> void:
 ## leaves `game_started`/`game_ended` unchanged, so those two alone never end such a loop.
 func _stop_waiting() -> bool:
 	return _quitting or game_ended or not game_started
+
+
+## LM-87: ask whether an inference endpoint answers, then rebuild the player rows so the tactic list
+## matches the answer. Deliberately re-run on every visit to the setup screen rather than once at
+## boot: starting the model server after the game is a normal thing to do, and a one-shot probe would
+## keep saying no for the rest of the session.
+##
+## Non-blocking — the setup screen is usable while this runs; the rows are rebuilt when it returns.
+func _probe_llm_availability() -> void:
+	if OS.has_feature("web"):
+		_llm_available = 0      # ToDo #89: not reachable from a browser at all today
+		_update_llm_hint()
+		return
+	var ok: bool = await LlmConfig.probe_primary(self)
+	var was := _llm_available
+	_llm_available = 1 if ok else 0
+	_update_llm_hint()
+	# Only rebuild when the answer CHANGED — a rebuild resets the dropdowns, and doing that under the
+	# player's hands every time they open the screen would throw away a selection they just made.
+	if was != _llm_available and setup_screen.visible:
+		_rebuild_player_config(last_setup_player_count if last_setup_player_count > 0 else player_count)
+
+
+## LM-87: one line under the player rows saying WHY there are no LLM entries — an option that is
+## simply absent, with no explanation, reads as a bug.
+func _update_llm_hint() -> void:
+	if _llm_setup_hint == null:
+		return
+	if _llm_available == 1:
+		_llm_setup_hint.visible = false
+		return
+	_llm_setup_hint.visible = true
+	_llm_setup_hint.text = _t("llm_hint_web") if OS.has_feature("web") else \
+		(_t("llm_hint_unreachable") % LlmConfig.ENDPOINT)
 
 
 ## UI-42: wait `seconds`, but in a way that can be UNPARKED at quit.

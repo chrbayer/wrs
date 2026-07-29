@@ -230,7 +230,10 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # or removed one, a new required field, or a changed field meaning. There is deliberately NO backward
 # compatibility: an old client talking to a new server is rejected, which is the honest outcome, since
 # nothing in the protocol is negotiated per-feature.
-const PROTOCOL_VERSION: int = 5  # v5: combat and rebellion reports carry `new_owner_id`, the star's
+const PROTOCOL_VERSION: int = 6  # v6: lobby_state carries `llm_available` — the server says whether
+                                 #     it can reach a model, so the lobby only offers LLM slots that
+                                 #     will really be LLM slots (LM-87)
+                                 # v5: combat and rebellion reports carry `new_owner_id`, the star's
                                  #     owner AFTER the stage, for the territorial tally (SC-24)
                                  # v4: the rebellion report carries `rebellion_defectors`, without
                                  #     which a revolt's own deserters cannot be told from the

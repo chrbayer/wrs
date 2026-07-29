@@ -101,6 +101,24 @@ static func apply_cli_overrides(args: PackedStringArray) -> void:
 ## self-authors on the primary; a dead primary only flips PRIMARY_ALIVE (LlmAiController already degrades
 ## to the heuristic per turn). Explicitly-configured REMOTE endpoints are trusted and never probed — this
 ## touches only 127.0.0.1/localhost. Call once at startup with a Node that can host a temporary HTTPRequest.
+## LM-87: is the PRIMARY endpoint answering? Probes unconditionally (unlike `autodetect_endpoints`,
+## which only inspects localhost endpoints because its job is clearing a dead CHAT endpoint) and
+## caches the answer in `PRIMARY_ALIVE`, which the LLM controller already degrades on.
+##
+## Used to decide whether LLM opponents are OFFERED at all: without this the setup screen listed them
+## everywhere and picking one silently produced a heuristic opponent (LM-35).
+##
+## In a browser the answer is a flat no, without probing: `127.0.0.1` is the player's own machine
+## there, a public endpoint runs into CORS and mixed content, and no env var or CLI flag exists to
+## point it elsewhere (ToDo #89). Probing would fail for those reasons and lose the reason.
+static func probe_primary(host: Node) -> bool:
+	if OS.has_feature("web"):
+		PRIMARY_ALIVE = false
+		return false
+	PRIMARY_ALIVE = await _endpoint_alive(host, ENDPOINT)
+	return PRIMARY_ALIVE
+
+
 static func autodetect_endpoints(host: Node) -> void:
 	if _is_localhost(ENDPOINT):
 		PRIMARY_ALIVE = await _endpoint_alive(host, ENDPOINT)
