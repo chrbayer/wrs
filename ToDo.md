@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#91`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#92`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -8,16 +8,9 @@
 
 # Offene Tests
 
-> Stand 2026-07-23: alles, was über die Leitung oder headless erreichbar ist, deckt inzwischen
-> `./run_checks.sh` ab (inkl. MP-Diplomatie + Zwei-Client). Was hier bleibt, ist **UI-gebunden** (#1, #4,
-> #6, #8). Der LLM-Langlauf aus #5 ist erledigt (`tools/mp_llm_observe.gd`).
-
-- **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen müssen ausgeblendet sein) + MP-Pfad.
-- **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — fühlt sich die Runde stimmig an? (§7 S4)
-- **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft (Commit 89aae9e).
-- **#8** Hotseat-Playtest FUT-46 H5 — **automatisiert 2026-07-29**, siehe Erledigt #87. Offen bleibt
-  nur noch, was man ansehen muss: ob sich der Rundenwechsel am echten Gerät **stimmig anfühlt**
-  (Timing der Schirme, kein Durchblitzen der Karte). Alles Prüfbare steckt jetzt im Schritt `hotseat`.
+> Stand 2026-07-29: **keine offenen.** Alles über die Leitung oder headless Erreichbare deckt
+> `./run_checks.sh` ab (17 Schritte); die vier verbliebenen UI-gebundenen Prüfungen (#1, #4, #6, #8)
+> wurden am 29.07. manuell gefahren und sind positiv — siehe Erledigt #91.
 
 # Balance — offene Entscheidungen
 
@@ -177,6 +170,23 @@
 ---
 
 # Erledigt
+
+## #91 Die vier UI-gebundenen Prüfungen manuell bestätigt (2026-07-29)
+
+Alle vier positiv, damit ist „Offene Tests" leer. Was jeweils geprüft wurde:
+
+- **#1** UI-39 Exit-Dialog: Web-Build (Quit-Zeilen ausgeblendet) und MP-Pfad.
+- **#4** SP-Playtest FUT-46: alle KIs entscheiden auf Runden-Anfang — die Runde fühlt sich stimmig
+  an (§7 S4).
+- **#6** Blip-Fix visuell: gegnerische Flotte, deren Pfad hinter einem sichtbaren Stern verläuft
+  (Commit 89aae9e).
+- **#8** Hotseat FUT-46 H5: der Rest, der sich nicht automatisieren ließ — Timing der Übergangs-
+  schirme, kein Durchblitzen der Karte am Menschenwechsel. Alles Prüfbare daran steckt seit #87 im
+  Schritt `hotseat`, der Rest ist hiermit angesehen.
+
+⚠️ Diese vier hängen an der Anschauung und **nicht** an einem Test: sie schlagen nicht wieder an,
+wenn jemand sie bricht. Wer an Exit-Dialog, Rundenübergang oder Blip-Darstellung arbeitet, sieht sie
+am besten noch einmal an.
 
 ## #90 LLM-Slots nur anbieten, wo sie bedient werden können (LM-87, 2026-07-29)
 
