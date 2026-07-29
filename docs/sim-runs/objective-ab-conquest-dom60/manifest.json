@@ -1,0 +1,114 @@
+[
+ {
+  "tag": "s42-conquest",
+  "seed": 42,
+  "arm": "conquest",
+  "slot_persona": [
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "secs": 3659.2
+ },
+ {
+  "tag": "s42-dom60",
+  "seed": 42,
+  "arm": "dom60",
+  "slot_persona": [
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "secs": 2767.7
+ },
+ {
+  "tag": "s43-conquest",
+  "seed": 43,
+  "arm": "conquest",
+  "slot_persona": [
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "secs": 2509.1
+ },
+ {
+  "tag": "s43-dom60",
+  "seed": 43,
+  "arm": "dom60",
+  "slot_persona": [
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "secs": 2082.1
+ },
+ {
+  "tag": "s44-conquest",
+  "seed": 44,
+  "arm": "conquest",
+  "slot_persona": [
+   "warden",
+   "opportunist",
+   "warlord",
+   "merchant"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "secs": 2693.1
+ },
+ {
+  "tag": "s44-dom60",
+  "seed": 44,
+  "arm": "dom60",
+  "slot_persona": [
+   "warden",
+   "opportunist",
+   "warlord",
+   "merchant"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "secs": 2585.3
+ },
+ {
+  "tag": "s45-conquest",
+  "seed": 45,
+  "arm": "conquest",
+  "slot_persona": [
+   "opportunist",
+   "warlord",
+   "merchant",
+   "warden"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "secs": 2382.7
+ },
+ {
+  "tag": "s45-dom60",
+  "seed": 45,
+  "arm": "dom60",
+  "slot_persona": [
+   "opportunist",
+   "warlord",
+   "merchant",
+   "warden"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "secs": 2493.4
+ }
+]

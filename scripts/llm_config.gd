@@ -72,11 +72,20 @@ static func chat_authoring_enabled() -> bool:
 	return not CHAT_ENDPOINT.strip_edges().is_empty()
 
 
+# ToDo #17 — EXPERIMENT SWITCH, not a shipping feature. When true, doctrine and orders are produced by ONE
+# grammar-constrained call instead of the two staged ones, so the A/B can price what Stage 1 actually costs
+# (measured: 53% of the wall-clock per decision) against what it buys (two temperatures, persona expression
+# point, commitment, doctrine continuity, a readable `reason` in the eval log). Default false = shipped
+# two-stage behaviour. Set via WRS_LLM_SINGLE_CALL=1 or --llm-single-call.
+static var SINGLE_CALL: bool = OS.get_environment("WRS_LLM_SINGLE_CALL") == "1"
+
+
 ## Apply LLM endpoint overrides from command-line args — shared by SP (main), MP (server_main) and the sim
 ## runner so all three configure the model the SAME way, via PARAMETERS not only env vars. Precedence:
 ## CLI flag > env var > built-in default. Recognizes (both "--flag=value" and "--flag value" forms):
 ##   --llm-endpoint       primary inference endpoint, both GBNF-constrained order stages  e.g. http://HOST:8001/v1/chat/completions
 ##   --llm-chat-endpoint  prose model that authors chat text (default :8002); set EMPTY for qwen self-author
+##   --llm-single-call    ToDo #17 experiment: fuse Stage 1+2 into one call (no value; presence = on)
 ## Call ONCE at startup before any LlmAiController runs. `args` = OS.get_cmdline_args() + get_cmdline_user_args().
 static func apply_cli_overrides(args: PackedStringArray) -> void:
 	var i := 0
@@ -87,7 +96,9 @@ static func apply_cli_overrides(args: PackedStringArray) -> void:
 		var have_val := inline or i + 1 < args.size()
 		var consumed_next := false
 		# "--llm-chat-endpoint" does not begin with "--llm-endpoint", so a plain begins_with is unambiguous.
-		if a.begins_with("--llm-chat-endpoint") and have_val:
+		if a.begins_with("--llm-single-call"):
+			SINGLE_CALL = not inline or val != "0"  # ToDo #17 experiment switch (presence = on)
+		elif a.begins_with("--llm-chat-endpoint") and have_val:
 			CHAT_ENDPOINT = val; consumed_next = not inline
 		elif a.begins_with("--llm-endpoint") and have_val:
 			ENDPOINT = val; consumed_next = not inline

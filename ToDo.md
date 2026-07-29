@@ -1,8 +1,25 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#94`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#95`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
+
+- **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
+  dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also
+  keine Regression im Code:
+  1. **`run_checks.sh exit` schlägt fehl** (Schritt `exit`, UI-42). Nicht der Prüffall reißt, sondern
+     die **Positivkontrolle**: `--case=parked_raw` soll absichtlich lecken, und diese Engine gibt
+     keinen `leaked`/`RID allocations`-Bericht mehr aus. Der Test erkennt das und schlägt an, statt
+     still durchzuwinken — richtig so, aber der Nachweis fehlt jetzt. Braucht einen anderen Detektor
+     (z. B. `Performance.get_monitor(Performance.OBJECT_COUNT)` vor/nach dem Teardown), sonst ist
+     UI-42 unbewacht.
+  2. **`./build_sim.sh` baut nicht mehr**: Export-Templates liegen nur als `4.6.3.stable` vor,
+     die Engine verlangt `4.7.1.stable`. Umgehung für den Moment ist der Quellmodus
+     (`godot --headless --path <kopie> res://scenes/simulation.tscn -- --sim …`) auf einer
+     rsync-Kopie des Baums — so sind die #15/#17-Läufe gefahren. Dauerhaft: Templates für 4.7.1
+     nachziehen **oder** bewusst auf 4.6.3 zurück. Solange das offen ist, greift SIM-07 („ein nicht
+     neu gebautes Binary misst alten Code") doppelt.
+  Zusammen: **erst entscheiden, auf welcher Engine das Projekt fahren soll** — davon hängt beides ab.
 
 
 
@@ -35,14 +52,10 @@
 
 # LLM-KI — Verhalten messen
 
-- **#12** **Persona über Startslots rotieren, mehrere Seeds.** Alle bisherigen Läufe n=1, und der Ausgang ist stark
-  startpositions-getrieben (Startposition ≥ Persona, FUT-37 §16). Ohne Rotation ist keine Persona-Aussage
-  belastbar. Automatisierbar: `--sim --tactics=LLM:persona,...` (9d0d2a8), Auswertung über
-  `llm_eval.jsonl`/`games.jsonl`. Seriell (~10-20s/Spieler-Zug) → klein halten.
-  [24-Perm-Lauf Seed 42 archiviert: `docs/sim-runs/perm24-dom75-persona` — Befund MAP-abhängig, kein
-  universelles Persona-Ranking. Seed 7 (Run A) `sim-scratch/persona-seed7`.]
 - **#13** FUT-47 P3 — Verhaltenslauf: ändert das Beziehungs-Ledger messbar Zielwahl und persona-konsistenten Verrat?
-  Braucht dieselbe Persona-über-Slots-Rotation (FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md §4 P3).
+  Braucht die Persona-über-Slots-Rotation, die seit #12 als `tools/run_objective_ab.py` vorliegt (dort nur
+  `--victory` durch einen Ledger-Schalter ersetzen — den gibt es noch nicht).
+  (FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md §4 P3.)
 - **#14** **Notizqualität statistisch absichern (FUT-47 B).** Die gemessene Verbesserung (Konduktanteil 62→67%,
   Ledger-Echo 12→6%, gepaart über Seeds 42-45) beruht auf n=4 je Arm, und **ein Seed lief gegen den Trend**
   (44: 58→40%). Die dominierende Varianz ist der Spielverlauf, nicht der Code — gleicher Seed fixiert nur die
@@ -51,12 +64,23 @@
   `tools/analyze_notes.py` (lag bis 2026-07-22 nur in einem Session-Scratchpad unter `/tmp` — der
   ToDo-Verweis zeigte ins Leere; jetzt im Projekt). **Nur nötig, wenn die Zahl irgendwo als Beleg dienen soll** — für die
   Entscheidung „behalten" reichten Richtung und Größe.
-- **#15** AL-70-Sim (#Siegbedingung + Standings): differenziert die echte OBJECTIVE-Zeile Persona-Verrat und Zielwahl?
 - **#16** Zwei-Modell-Chat A/B: schlägt der geerdete llama-Chat den qwen-Fallback über mehrere Seeds messbar?
   (subjektiv im e2e klar besser, keine harte Metrik).
-- **#17** Zwei-Stufen vs. Ein-Aufruf A/B — verdient Stage 1 seine Extra-Latenz? `posture`/`target`/`production_stance`
-  sind mechanisch inert, Reasoning ist AUS (also kein verstecktes CoT-Budget), und der wirksame Hebel beim
-  upgrade-Fix war ein Stage-2-per-System-Tag, nicht die Doktrin. Was Stage 1 heute noch leistet: zwei
+- **#17** Zwei-Stufen vs. Ein-Aufruf A/B — verdient Stage 1 seine Extra-Latenz?
+  **Stand 2026-07-29: Arm B ist gebaut (`--llm-single-call`, Default aus), Arm A liegt als Baseline aus dem
+  #15-Lauf vor, der Vergleichslauf ist gestartet** (`tools/run_single_call_ab.py`, dieselben 4 Seeds und
+  Rotationen, dom60).
+  Zwei Prämissen dieses Eintrags sind dabei schon widerlegt bzw. beziffert:
+  ⚠ **„`posture` ist mechanisch inert" stimmt nicht.** Über 6 780 Entscheidungen trennt die Doktrin die
+  Orders deutlich: `attack` → 1,83 Angriffe/Zug, `defend` → 0,54. Für sich genommen ist das nur eine
+  *Korrelation* — die posture könnte die Lage bloß ablesen statt sie zu treiben. Den kausalen Beleg
+  liefert #15: dort ist die OBJECTIVE-Zeile eine echte Manipulation, und sie verschiebt posture **und**
+  Angriffe/Zug gemeinsam in dieselbe Richtung. Was Stage 1 entscheidet, kommt in den Orders an.
+  📏 **Der Preis ist beziffert:** Stage 1 kostet **53 % der Wandzeit** je Entscheidung (Median 6,8 s von
+  13,1 s) — das ist die Obergrenze der Ersparnis.
+  ⚠ **Legalität kauft Stage 1 nicht:** *mit* Stage 1 liegt der Ausschuss bei 8,2 % (Expansionen 50 %,
+  Reinforce 22 %) — das leistet die Grammatik.
+  Was Stage 1 sonst noch leistet und der Lauf prüfen muss: zwei
   Temperaturen (heiß 0.7 Persona / kalt 0.3 + Grammatik Legalität), Persona-Ausdruckspunkt, Commitment,
   Kontinuität (Doktrin persistiert), sichtbares `reason` fürs Log. Vergleichen: Latenz, Persona-
   Differenzierung, Legalität, Ausgang.
@@ -71,6 +95,10 @@
   Angebote an den passiven Menschen (der nie zustimmt), Gegenangebots-Churn, Eröffnungs-Gate, oder Personas
   einigen sich nicht auf Terms. Niedrige Prio, aber auffällig — ein reines KI-Feld sollte gelegentlich einen
   Pakt bilden. Serverseitig auswertbar (Save `alliances`/`alliance_negotiations` + `llm_eval.jsonl`).
+  **2026-07-29 im SP bestätigt und beziffert (#15-Lauf, 8 Spiele):** es liegt *nicht* am passiven Menschen —
+  auch im reinen KI-Feld stehen **534 Verhandlungen gegen 13 Zustimmungen** (~2,4 %). Angebote kommen also
+  reichlich, sie landen nur fast nie. **Prio gestiegen:** #15s Verrats-Hälfte ist daran blockiert (ohne Pakte
+  gibt es nichts zu brechen), und #13 hängt an derselben Stelle.
 
 - **#19** **Schiffshandel wird nicht genutzt:** 0 Deals mit offer/demand-Konditionen trotz Aufforderung. Nudge landet
   nicht → konkreter, evtl. eine engine-vorgeschlagene Beispiel-Kondition direkt in den DIPLOMACY OPTIONS
@@ -173,6 +201,85 @@
 ---
 
 # Erledigt
+
+## #15 OBJECTIVE-Zeile (AL-70): Doktrin ja, Verrat nicht messbar (2026-07-29)
+
+Gepaarter A/B `conquest` vs `dom60`, 8 Spiele / 1 160 Entscheidungen. Beide Arme eines Paares teilen
+**Seed und Persona→Slot-Belegung**, nur `--victory` unterscheidet sie — der Startpositions-Confound hebt
+sich damit *innerhalb* des Paares auf. Archiviert:
+`docs/sim-runs/objective-ab-conquest-dom60` (ANALYSIS.md, run_config.json, je Spiel `games.jsonl` +
+`llm_eval.jsonl`); Auswertung `python3 tools/analyze_objective_ab.py docs/sim-runs/objective-ab-conquest-dom60`.
+
+**Die OBJECTIVE-Zeile erreicht die Doktrin — belegt.** Schärfstes Signal ist `defend`, in **allen vier
+Paaren gleichgerichtet**:
+
+| Seed | conquest defend % | dom60 defend % |
+|---|---|---|
+| 42 | 4,8 | 18,1 |
+| 43 | 0,0 | 4,3 |
+| 44 | 0,0 | 6,0 |
+| 45 | 0,0 | 8,0 |
+
+Unter *conquest* verteidigt das Modell praktisch nie (3 von 4 Spielen exakt 0 %), unter *dom60* zu 4–18 %.
+Mechanisch stimmig: wer alle eliminieren muss, kommt mit Sitzenbleiben nicht ans Ziel. Gepoolt `attack`
+64 % / `defend` 1 % gegen 51 % / 9 %. Angriffe/Zug 1,55 vs. 1,40 zeigt dieselbe Richtung, aber **nur in
+3 von 4 Paaren** (Seed 44 dreht) → gestützt, nicht gesichert.
+
+**Der Verrats-Teil ist mit diesem Aufbau nicht messbar — und das liegt nicht am n.** Diplomatie-Volumen
+identisch (**267 zu 267** Verhandlungen), Bündnisse zu selten (7 vs. 6 Zustimmungen über je 4 Spiele),
+Verrat 8 vs. 6 Ereignisse. Entscheidend: **kein Spiel wurde entschieden** (alle 8 in die 40-Runden-Grenze,
+`winner=-1`), die Endspiel-Lage, in der AL-70 Verrat treiben *soll* — geteilten Sieg in einen Alleinsieg
+umwandeln —, trat nie ein. Ein längerer Lauf allein reicht nicht: solange so selten ein Pakt zustande
+kommt, gibt es nichts zu brechen. **Diese Hälfte hängt an #45** und wird erst danach sinnvoll messbar;
+sie ist dort vermerkt.
+
+Nebenertrag: die voll slot-rotierte Persona-Tabelle, auf der #12 geschlossen wurde, und die saubere
+Arm-A-Baseline für #17 (Stage 1 median 8,2 s, Stage 2 6,2 s, Ausschuss 8,5–8,9 %, 0 Fallbacks).
+
+## #12 Persona über Startslots — geschlossen, weil zweimal beantwortet (2026-07-29)
+
+Der Punkt verlangte einen slot-rotierten Mehr-Seed-Lauf, um Persona-Aussagen belastbar zu machen. Der
+liegt für den **Ausgang** längst zweifach vor, und die Antwort ist beide Male dieselbe:
+
+| Lauf | Ergebnis |
+|------|----------|
+| `docs/sim-runs/perm24-dom75-persona` (Seed 42, 24 Permutationen) | warlord am schwächsten (8 % Siege, 16 % Territorium) |
+| `docs/sim-runs/perm24-dom75-persona-seed7` (Seed 7, 24 Permutationen) | **warden** am schwächsten, warlord Mittelfeld — Ranking gekippt |
+
+Beide Läufe setzen jede Persona **6× in jeden Start-Slot**, die Startposition ist also perfekt
+kontrolliert. Der Befund: **kein universelles Persona-Ranking** — die Kartengeometrie bestimmt, wer oben
+landet. Seed 7 quantifiziert auch warum: der Slot-Effekt (Spread 11 Siege, Slot 2 gewinnt 50 %) ist etwa
+**3× so groß wie der Persona-Effekt** (Spread 4). Ein dritter Lauf würde eine dritte Karte messen, keine
+dritte Antwort. Die Siegrate ist für diese Frage schlicht das falsche Maß — genau die methodische
+Konsequenz, die schon in der Seed-7-Auswertung steht.
+
+**Was stattdessen messbar ist — und jetzt gemessen wurde:** Personas differenzieren sich im **Verhalten**,
+mit 274–320 Entscheidungen je Persona statt einem einzigen Siegbit pro Spiel. Erhoben aus dem #15-Lauf
+(8 Spiele, 4 zyklische Rotationen → **jede Persona in jedem der 4 Start-Slots**), aktueller Build **mit**
+Diplomatie:
+
+| Persona | n | posture-Mix | Angriffe/Zug |
+|---|---|---|---|
+| opportunist | 286 | attack 78 % / expand 22 % | 1,59 |
+| warlord | 320 | attack 72 % / expand 28 % | **1,64** |
+| merchant | 274 | **expand 56 %** / attack 43 % | 1,35 |
+| warden | 280 | expand 41 % / attack 35 % / **defend 22 %** | **1,30** |
+
+Die Personas sind also klar unterscheidbar (warden ist der einzige, der nennenswert `defend` wählt;
+Angriffsrate spannt 1,30–1,64) — nur schlägt das eben **nicht** auf die Siegrate durch, weil der
+Startslot dreimal stärker zieht.
+
+⚠ **Falle, in die ich zuerst gelaufen bin:** dieselbe Tabelle aus dem gepoolten `llm_eval.jsonl` sieht fast
+identisch aus, ist aber **wertlos** — dort sitzt jede Persona faktisch auf einem festen Slot (warlord p0
+96 %, warden p2 100 %, merchant p1 94 %, opportunist p3 98 %), Persona und Startposition sind also
+vollständig konfundiert. Dass die Zahlen die slot-rotierten replizieren, weiß man erst hinterher. Wer
+Persona-Zahlen aus dem Sammel-Log zieht, muss vorher die Slot-Verteilung prüfen (BALANCE §17a).
+
+- Werkzeuge: `tools/run_objective_ab.py` (rotierender Paar-Lauf), `tools/analyze_objective_ab.py`
+  (Abschnitt 6 = diese Tabelle), `tools/analyze_persona_perm.py` (die beiden archivierten Permutationsläufe).
+- **Wieder aufmachen** nur mit konkretem Anlass: wenn jemand eine Persona *ändert* und wissen will, ob die
+  Änderung greift — dann reicht der Verhaltensblock auf einer Karte. Für ein Ranking über Karten hinweg
+  nicht.
 
 ## #93 #38 (BLD-Anforderungen) als bewusstes Nein abgehakt (2026-07-29)
 

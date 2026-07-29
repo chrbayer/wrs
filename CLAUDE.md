@@ -40,6 +40,11 @@ tools/mp_integration_test.gd — skriptgesteuerter WebSocket-Client dafür (Szen
 tools/save_load_test.gd    — Save/Load-Regression: Modul-Toggles überleben den Round-Trip (RS-18)
 tools/deferred_gather_test.gd — beim Serverstart wiederhergestellte Partie sammelt KI-Züge erst beim Reconnect (MP-77a)
 tools/analyze_notes.py     — FUT-47-B-Notizqualität über mehrere Seeds (Konduktanteil, Trust-Verteilung)
+tools/run_objective_ab.py  — gepaarter LLM-Lauf: gleicher Seed + gleiche Persona→Slot-Belegung je Paar,
+                             nur --victory unterscheidet sich; 4 zyklische Rotationen (ToDo #15)
+tools/analyze_objective_ab.py — dessen Auswertung, alles PRO ENTSCHEIDUNG statt Siegrate; Abschnitt 6 ist
+                             die slot-rotierte Persona-Verhaltenstabelle (ToDo #12)
+tools/analyze_persona_perm.py — die beiden archivierten 24-Permutations-Persona-Läufe (docs/sim-runs/)
 tools/al69_test.gd         — Unit-Test: persona-gesteuerter Bündnisverrat (AL-69), reine Funktion
 tools/overlay_layer_test.gd — Overlay-Schichtung + Teardown (UI-40): fährt die ECHTE Szene headless
 tools/fow_texture_test.gd  — FoW-Overlay: Span-Füllung pixelgleich zur Pro-Pixel-Referenz, ohne deren 5,3 s (PERF-01)

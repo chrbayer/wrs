@@ -70,12 +70,13 @@ static func _rs(ruleset) -> Ruleset:
 ## Ordering matters for KV-cache reuse — the rules block is byte-identical across all LLM players/turns
 ## OF THE SAME GAME (cached); it now varies per RULESET (FUT-45 P2), which is fixed at game start, so the
 ## cache still holds within a game. Only the short persona tail differs per player (FUT-37 §10.2).
-static func system_prompt(persona_key: String = LlmConfig.DEFAULT_PERSONA, ruleset = null) -> String:
+static func system_prompt(persona_key: String = LlmConfig.DEFAULT_PERSONA, ruleset = null,
+		single_call: bool = false) -> String:
 	# Everything STATIC lives in this system message — the KV-cached prefix shared across all players and
 	# turns of the game: rules + schema + protocol. The ruleset gates which module blocks appear, so a
 	# reduced ruleset yields a shorter, honest prompt that never mentions a disabled mechanic.
 	var rs := _rs(ruleset)
-	var base := rules_digest(rs) + "\n\n" + output_schema(rs) + "\n\n" + answer_protocol(rs)
+	var base := rules_digest(rs) + "\n\n" + output_schema(rs) + "\n\n" + answer_protocol(rs, single_call)
 	var persona := LlmConfig.persona_text(persona_key)
 	if persona.is_empty():
 		return base
@@ -85,14 +86,25 @@ static func system_prompt(persona_key: String = LlmConfig.DEFAULT_PERSONA, rules
 ## Static protocol + option legends — part of the cached prefix. Previously these lines were emitted
 ## inside the per-turn STATE/OPTIONS (and as the Stage instructions), so they re-prefilled every call;
 ## hoisting them here lets the volatile section carry pure data.
-static func answer_protocol(ruleset = null) -> String:
+static func answer_protocol(ruleset = null, single_call: bool = false) -> String:
 	var rs := _rs(ruleset)
 	var parts: Array[String] = []
-	parts.append("""== HOW YOU ANSWER (two stages; each answered with ONLY the matching JSON from the schema above) ==
+	# ToDo #17 A/B: the one-call arm answers BOTH schemas in a single object. Only this block differs —
+	# every rule, legend and doctrine/diplomacy instruction below stays byte-identical, so the comparison
+	# isolates the staging itself and not a differently-worded prompt.
+	if single_call:
+		parts.append("""== HOW YOU ANSWER (ONE object containing BOTH parts of the schema above) ==
+Output ONLY {"doctrine": <the Stage 1 direction JSON>, "orders": <the Stage 2 orders JSON>}.
+doctrine (direction): weigh your persona, rebellion risk, threatened systems, contested bounties and the strongest rival. The STATE and OPTIONS in the next message are ALREADY computed — decide, don't re-derive them. Keep "reason" to AT MOST 3-4 short sentences.
+orders: concrete orders that execute the doctrine you just set in the SAME answer; pick only from the listed LEGAL OPTIONS; never target an ally.""")
+	else:
+		parts.append("""== HOW YOU ANSWER (two stages; each answered with ONLY the matching JSON from the schema above) ==
 STAGE 1 (direction): weigh your persona, rebellion risk, threatened systems, contested bounties and the strongest rival. The STATE and OPTIONS in the next message are ALREADY computed — decide, don't re-derive them. Reason in AT MOST 3-4 short sentences, then output ONLY the Stage 1 doctrine JSON.
-STAGE 2 (orders): choose concrete orders that execute the doctrine you just set; pick only from the listed LEGAL OPTIONS; never target an ally. Output ONLY the Stage 2 orders JSON.
-
-== CHOOSING YOUR DOCTRINE (Stage 1) — fit it to your situation and persona, do NOT default to attack ==
+STAGE 2 (orders): choose concrete orders that execute the doctrine you just set; pick only from the listed LEGAL OPTIONS; never target an ally. Output ONLY the Stage 2 orders JSON.""")
+	# Shared by both arms, byte-identical. The "(Stage 1)" / "(Stage 2)" labels below stay even in the
+	# one-call arm: the protocol block above maps them onto the "doctrine" / "orders" keys, and keeping
+	# this text unchanged is what makes the A/B a test of the STAGING rather than of two prompts.
+	parts.append("""== CHOOSING YOUR DOCTRINE (Stage 1) — fit it to your situation and persona, do NOT default to attack ==
 posture:
 - expand: neutrals are the cheapest growth — take them while you are not under threat.
 - attack: commit against ONE rival you can actually beat (usually the strongest, or the one pressing you). Needs a decisive wave, not nibbling.
@@ -366,6 +378,44 @@ static func diplomacy_options(state: Dictionary) -> String:
 static func stage2_instruction() -> String:
 	# Minimal trigger only — the full Stage-2 instructions live in the static answer_protocol() prefix.
 	return "== STAGE 2 — output ONLY the orders JSON that executes the doctrine you just set (pick only from the LEGAL OPTIONS above; never target an ally)."
+
+
+## ToDo #17 (A/B arm B): trigger for the fused one-call turn. Same role as the two stage instructions,
+## asking for both objects at once; the protocol prefix already describes the shape.
+static func single_call_instruction() -> String:
+	return "\n\n== ANSWER NOW — output ONLY {\"doctrine\": {...}, \"orders\": {...}}: set your direction and, in the SAME object, the orders that execute it (pick only from the LEGAL OPTIONS above; never target an ally)."
+
+
+## ToDo #17 (A/B arm B): one GBNF grammar producing {"doctrine": <stage1 object>, "orders": <stage2 object>}.
+## Built by MERGING the two shipped stage grammars rather than restating them, so the experiment can never
+## drift from what the two-stage arm actually constrains: each stage's `root` is renamed, the sub-rules are
+## concatenated, and rules defined in both (`int`, `ws` — identical text in each) are kept once. If a future
+## edit gives the two stages a same-named rule with DIFFERENT bodies, the first definition wins and the
+## grammar would silently constrain the second stage wrongly — hence the assert.
+## ⚠ The renamed roots use a DASH, not an underscore: llama.cpp's GBNF parser treats only [a-zA-Z0-9-] as
+## name characters, so an "orders_obj" rule makes the whole grammar fail to parse (HTTP 400 "failed to
+## parse grammar") — which the engine then reports as an empty response and silently falls back to the
+## heuristic AI for every turn.
+static func single_call_grammar(ruleset = null, state: Dictionary = {}) -> String:
+	var lines: Array[String] = []
+	var seen := {}
+	for pair in [[stage1_grammar(ruleset, state), "doctrine-obj"], [stage2_grammar(ruleset), "orders-obj"]]:
+		for raw in str(pair[0]).split("\n"):
+			var line := str(raw)
+			if line.strip_edges().is_empty() or not "::=" in line:
+				continue
+			var name := line.split("::=")[0].strip_edges()
+			var body := line.split("::=", true, 1)[1]
+			if name == "root":
+				name = str(pair[1])
+			elif seen.has(name):
+				assert(str(seen[name]).strip_edges() == body.strip_edges(),
+					"single_call_grammar: rule '%s' defined twice with different bodies" % name)
+				continue
+			seen[name] = body
+			lines.append("%s ::=%s" % [name, body])
+	lines.insert(0, "root    ::= \"{\" ws \"\\\"doctrine\\\"\" ws \":\" ws doctrine-obj ws \",\" ws \"\\\"orders\\\"\" ws \":\" ws orders-obj ws \"}\" ws")
+	return "\n".join(lines)
 
 
 ## GBNF grammar that forces a well-formed Stage 1 doctrine object. Matches output_schema()/_parse_doctrine

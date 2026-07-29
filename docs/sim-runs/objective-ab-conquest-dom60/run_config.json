@@ -1,0 +1,22 @@
+{
+  "run": "objective-ab-conquest-dom60",
+  "date": "2026-07-29",
+  "todo": "#15 — differenziert die echte OBJECTIVE-Zeile (AL-70) Persona-Verrat und Zielwahl?",
+  "design": "Gepaarter A/B. Beide Arme eines Paares teilen Seed UND Persona->Slot-Belegung; nur --victory unterscheidet sie. Das hebt den Startpositions-Confound innerhalb des Paares auf (BALANCE §17a); die 4 zyklischen Rotationen setzen jede Persona genau einmal in jeden der 4 Start-Slots.",
+  "arms": ["conquest", "dom60"],
+  "seeds": [42, 43, 44, 45],
+  "rotations": "seed 42 = [warlord, merchant, warden, opportunist], danach je um eins zyklisch weitergedreht",
+  "games": 8,
+  "decisions": 1160,
+  "players": 4,
+  "map": "small",
+  "max_turns": 40,
+  "note_outcome": "Alle 8 Spiele liefen in die Rundengrenze (winner = -1). Fuer die gemessenen Verhaltensgroessen unerheblich, fuer den Verrats-Teil entscheidend: die Endspiel-Lage, in der AL-70 Verrat treiben soll, trat nie ein.",
+  "ruleset": "voll (Diplomatie/Chat/Stationen/Schilde/Raid an) — Standard",
+  "binary": "KEIN Binary: Quellmodus (godot --headless --path <kopie> res://scenes/simulation.tscn) auf Stand b7e8e76. Export entfiel, weil die Godot-Installation auf 4.7.1 steht, die Export-Templates aber nur fuer 4.6.3 vorliegen (siehe SIM-07).",
+  "llm": "reasoning-freier llama.cpp (qwen-moe) auf :8001 fuer beide Grammatik-Stufen, llama-3.3 auf :8002 fuer die Chat-Prosa; single KV slot.",
+  "metric_choice": "Alles PRO ENTSCHEIDUNG, keine Siegrate — nach docs/sim-runs/perm24-dom75-persona-seed7 dominiert die Startposition den Ausgang (Slot-Spread 11 vs Persona-Spread 4), sodass die Siegrate bei erreichbarem n nichts aufloest.",
+  "result": "Doktrin-Haelfte BELEGT (defend: conquest 0-4.8% vs dom60 4.3-18.1%, alle 4 Paare gleichgerichtet). Verrats-Haelfte NICHT MESSBAR (Diplomatie-Volumen identisch 267:267, nur 6-7 Buendnisse und 8:6 Verratsereignisse je Arm, kein Spiel entschieden) -> haengt an ToDo #45.",
+  "tools": "tools/run_objective_ab.py erzeugt den Lauf, tools/analyze_objective_ab.py wertet ihn aus (laeuft direkt auf diesem Archivverzeichnis).",
+  "wall_clock_hours": 5.5
+}

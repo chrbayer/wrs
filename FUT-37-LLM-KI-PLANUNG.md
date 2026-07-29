@@ -426,6 +426,15 @@ Persona, Slot und Startposition seed-gleich fest gekoppelt waren. **Konsequenz f
 Effekte nur mit **kontrollierter Startposition** messen (Personas über Startslots rotieren, mehrere Layouts
 pro Persona) — „mehr Seeds" allein genügt nicht, es braucht „mehr Startpositionen".
 
+> **Nachtrag 2026-07-29 — die geforderte Messung ist gefahren und die Frage geschlossen (ToDo #12).** Zwei
+> 24-Permutations-Läufe (`docs/sim-runs/perm24-dom75-persona`, Seed 42, und `…-seed7`, Seed 7) setzen jede
+> Persona 6× in jeden Start-Slot. Ergebnis: **kein universelles Persona-Ranking** — die schwächste Persona
+> kippt zwischen den Karten (Seed 42 warlord, Seed 7 warden), und der Slot-Effekt ist ~3× so groß wie der
+> Persona-Effekt (Seed-7-Spread: 11 Siege vs. 4; Slot 2 gewinnt 50 %). Die **Siegrate** ist damit für
+> Persona-Fragen endgültig als Maß verworfen. Was trägt, ist das **Verhalten** pro Entscheidung: slot-rotiert
+> erhoben unterscheiden sich die Personas klar (warden als einziger mit `defend` 26 %, Angriffe/Zug 1,20
+> gegenüber 1,67 beim warlord) — siehe ToDo „Erledigt #12" und `tools/analyze_objective_ab.py` Abschnitt 6.
+
 **Zwei Bugs beim Nachforschen gefunden (beide gefixt):**
 1. **Controller-Persistenz über Spiele.** `_llm_controllers` (child nodes) wurde beim Spielstart nie
    zurückgesetzt; `_get_llm_controller` setzte die Persona nur bei Erzeugung. Ohne App-Neustart erbte ein

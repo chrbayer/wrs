@@ -145,15 +145,19 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 
 	# FUT-45 P2: the ruleset gates diplomacy/chat (and station/shield options inside tool_options).
 	var rs: Ruleset = state["ruleset"]
+	# ToDo #17 A/B: arm B fuses the two stages into one constrained call. The per-turn body below is
+	# identical in both arms — only the trailing instruction, the grammar and the number of calls differ.
+	var single: bool = LlmConfig.SINGLE_CALL
+	rec["single_call"] = single
 	# ── Stage 1: direction. World + options are the cacheable per-turn prefix shared with Stage 2.
 	var stage1_user: String = (LlmPromptBuilder.world_state(state) + "\n\n"
 		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.tool_options(state)
 		+ LlmPromptBuilder.diplomacy_options(state)
 		+ (LlmPromptBuilder.chat_digest(p_chat, player_id) if rs.diplomacy else "")
 		+ LlmPromptBuilder.relations_digest(state, player_id)  # FUT-47: persistent grudge/trust facts
-		+ LlmPromptBuilder.stage1_instruction())
+		+ (LlmPromptBuilder.single_call_instruction() if single else LlmPromptBuilder.stage1_instruction()))
 	var messages := [
-		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key, state["ruleset"])},
+		{"role": "system", "content": LlmPromptBuilder.system_prompt(persona_key, state["ruleset"], single)},
 		{"role": "user", "content": stage1_user},
 	]
 	# Track total prompt size — it grows with the empire and is the prime suspect for late-game
@@ -165,8 +169,18 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# GBNF-constrained on the (reasoning-free) grammar instance — the doctrine JSON is guaranteed
 	# well-formed, so no hollow/malformed doctrine and no <think> to strip.
 	rec["grammar_stage1"] = true
-	var doctrine_raw: String = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs, state),
-		LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
+	# Arm B answers both objects at once, at the ORDERS temperature — with one call there is only one
+	# temperature to pick, and legality is the half that a wrong choice would visibly break. Losing the hot
+	# 0.7 persona pass is exactly the cost this experiment is meant to price.
+	var single_grammar := LlmPromptBuilder.single_call_grammar(rs, state) if single else LlmPromptBuilder.stage1_grammar(rs, state)
+	var single_temp := LlmConfig.TEMPERATURE_ORDERS if single else LlmConfig.TEMPERATURE
+	var single_orders := ""  # arm B: the "orders" half, carried to where Stage 2 would have produced it
+	var doctrine_raw: String = await _chat(messages, single_grammar, single_temp,
+		_grammar_ep(), LlmConfig.GRAMMAR_MODEL)
+	if single:
+		var split := _split_single_call(doctrine_raw)
+		doctrine_raw = str(split.get("doctrine", ""))
+		single_orders = str(split.get("orders", ""))
 	var doctrine: Dictionary = _parse_doctrine(doctrine_raw)
 	# One cheap retry on a transient empty response before the turn falls back to the heuristic AI.
 	# Skip it when cancelled — a cancel wakes this coroutine with an empty response, and retrying would
@@ -178,8 +192,12 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		while _wait_left > 0.0 and not _aborted:
 			await get_tree().process_frame
 			_wait_left -= 0.016
-		doctrine_raw = await _chat(messages, LlmPromptBuilder.stage1_grammar(rs, state),
-			LlmConfig.TEMPERATURE, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
+		doctrine_raw = await _chat(messages, single_grammar, single_temp,
+			_grammar_ep(), LlmConfig.GRAMMAR_MODEL)
+		if single:
+			var retry_split := _split_single_call(doctrine_raw)
+			doctrine_raw = str(retry_split.get("doctrine", ""))
+			single_orders = str(retry_split.get("orders", ""))
 		doctrine = _parse_doctrine(doctrine_raw)
 	rec["stage1_ms"] = Time.get_ticks_msec() - t0
 	rec["stage1_len"] = doctrine_raw.length()
@@ -232,22 +250,33 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 
 	# ── Stage 2: orders. Append the doctrine the model committed to (cleaned: just the doctrine JSON,
 	# dropping any <think> reasoning — shorter context, and avoids re-templating a stale think block).
-	var doctrine_msg := _extract_json(doctrine_raw)
-	if doctrine_msg.is_empty():
-		doctrine_msg = doctrine_raw
-	messages.append({"role": "assistant", "content": doctrine_msg})
-	messages.append({"role": "user", "content": LlmPromptBuilder.stage2_instruction()})
-	# Log only the appended turns — system + Stage-1 user prompt are already above in the log.
-	_log("turn %d player %d STAGE2 REQUEST (appended)" % [p_current_turn, player_id],
-		[messages[messages.size() - 2], messages[messages.size() - 1]], "")
-	# Orders step: GBNF-constrained on the (reasoning-free) grammar instance — guaranteed well-formed JSON.
-	_stage_label = "stage2"
-	t0 = Time.get_ticks_msec()
-	rec["grammar"] = true
-	var content: String = await _chat(messages, LlmPromptBuilder.stage2_grammar(rs),
-		LlmConfig.TEMPERATURE_ORDERS, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
-	rec["stage2_ms"] = Time.get_ticks_msec() - t0
-	rec["stage2_len"] = content.length()
+	var content := ""
+	if single:
+		# Arm B already has the orders from the single call — no second request. stage2_ms stays 0, which
+		# is what the latency comparison reads.
+		content = single_orders
+		rec["grammar"] = true
+		rec["stage2_ms"] = 0
+		rec["stage2_len"] = content.length()
+		_log("turn %d player %d SINGLE-CALL ORDERS PART" % [p_current_turn, player_id], [],
+			content if not content.is_empty() else "(empty)")
+	else:
+		var doctrine_msg := _extract_json(doctrine_raw)
+		if doctrine_msg.is_empty():
+			doctrine_msg = doctrine_raw
+		messages.append({"role": "assistant", "content": doctrine_msg})
+		messages.append({"role": "user", "content": LlmPromptBuilder.stage2_instruction()})
+		# Log only the appended turns — system + Stage-1 user prompt are already above in the log.
+		_log("turn %d player %d STAGE2 REQUEST (appended)" % [p_current_turn, player_id],
+			[messages[messages.size() - 2], messages[messages.size() - 1]], "")
+		# Orders step: GBNF-constrained on the (reasoning-free) grammar instance — guaranteed well-formed JSON.
+		_stage_label = "stage2"
+		t0 = Time.get_ticks_msec()
+		rec["grammar"] = true
+		content = await _chat(messages, LlmPromptBuilder.stage2_grammar(rs),
+			LlmConfig.TEMPERATURE_ORDERS, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
+		rec["stage2_ms"] = Time.get_ticks_msec() - t0
+		rec["stage2_len"] = content.length()
 	_log("turn %d player %d STAGE2 RESPONSE" % [p_current_turn, player_id], [],
 		content if not content.is_empty() else "(empty / request failed)")
 	if content.is_empty():
@@ -697,6 +726,24 @@ func _extract_json(content: String) -> String:
 ## Best-effort parse of the Stage 1 doctrine. Advisory only (continuity + logging), so a malformed
 ## doctrine never aborts the turn — Stage 2 still runs with the raw text in the conversation. Returns
 ## an empty dict if nothing usable was found.
+## ToDo #17 (A/B arm B): take the fused {"doctrine": {...}, "orders": {...}} answer apart into the two JSON
+## strings the existing parsers expect, so arm B reuses _parse_doctrine / _parse_diplomacy / _parse_chat_message
+## / _map_orders unchanged and the two arms cannot diverge in how an answer is interpreted. Returns {} on a
+## malformed answer, which lands on the same empty-doctrine retry-then-fallback path as a bad Stage 1.
+func _split_single_call(raw: String) -> Dictionary:
+	var json_str := _extract_json(raw)
+	if json_str.is_empty():
+		return {}
+	var data = _json_parse_quiet(json_str)
+	if typeof(data) != TYPE_DICTIONARY:
+		return {}
+	var doc = data.get("doctrine", null)
+	var ord = data.get("orders", null)
+	if typeof(doc) != TYPE_DICTIONARY or typeof(ord) != TYPE_DICTIONARY:
+		return {}
+	return {"doctrine": JSON.stringify(doc), "orders": JSON.stringify(ord)}
+
+
 func _parse_doctrine(content: String) -> Dictionary:
 	var json_str := _extract_json(content)
 	if json_str.is_empty():
