@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#92`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#94`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -137,18 +137,21 @@
 # Dokumentation — Requirements-Lücken
 
 > Systematisch erhoben 2026-07-22 (nach dem LLM-Kapitel LM-01–LM-84). Sortiert nach Codeumfang × Lücke.
-> **Sichtung 2026-07-28** (#86): #36, #37, #42, #43 umgesetzt; #38 bleibt offen (Begründung dort).
-> #41 gestrichen — siehe die Touch-Entscheidung unten.
+> **Erledigt:** #36, #37, #42, #43 umgesetzt (#86), #38 als bewusstes Nein abgehakt (#93).
+> #41 gestrichen — siehe die Touch-Entscheidung unten. **Keine offenen Punkte mehr.**
 
-- **#38** **Build/Deploy nur für Android spezifiziert** (AN-20–AN-24). Keine Anforderung für
-  `build_server.sh`, `build_client.sh`, `build_web.sh`, `deploy_web.sh`, `build_docker.sh`,
-  `Dockerfile`, `export_presets.cfg`. Vorschlag: Präfix `BLD-`.
-  **Bewertung 2026-07-28:** niedrige Priorität — anders als die übrigen Lücken ist diese
-  **selbstmeldend** (ein kaputter Build fällt sofort und laut auf), und Anforderungen würden
-  überwiegend nacherzählen, was die Skripte tun. Der eine kritische Punkt, `build_sim.sh` — ein nicht
-  neu gebautes Binary misst stillschweigend alten Code — steht jetzt als **SIM-07** dort, wo er
-  gebraucht wird.
 # Touch / Android — Neubau
+
+- **#92** **Android-APK hat keine INTERNET-Berechtigung → Mehrspieler unmöglich.** Gefunden
+  2026-07-29 beim Prüfen von AN-24, belegt am Artefakt: `exports/wrs.apk` **und** `wrs_debug.apk`
+  (April-Build) deklarieren `android.permission.DUMP` und sonst nichts. In `export_presets.cfg`
+  stehen für das Android-Preset zwei widersprüchliche Schlüssel — `permissions/internet=false`
+  (der von Godot gelesene) neben `package/permissions/internet=true` (offenbar wirkungslos, evtl.
+  Rest einer älteren Godot-Version). Fix ist eine Zeile, aber **erst am neu gebauten APK
+  nachprüfen** (`unzip -p … AndroidManifest.xml | strings -el | grep permission`) — genau diese
+  Annahme ohne Prüfung stand seit Phase 6 als ✅ im Requirement. Gehört vor den nächsten APK-Build
+  bzw. in den Touch-Neubau.
+
 
 > **Entscheidung 2026-07-28:** Touch wird von Grund auf neu gebaut. Einzelne Detailpunkte
 > nachzuverfolgen lohnt sich bis dahin nicht, deshalb **gestrichen**: #23 (Endpunkt-Flags auf
@@ -170,6 +173,25 @@
 ---
 
 # Erledigt
+
+## #93 #38 (BLD-Anforderungen) als bewusstes Nein abgehakt (2026-07-29)
+
+- Frage war: Android-Anforderungen halten oder konsequent löschen? Antwort nach Prüfung: **halten,
+  aber differenziert.** Im AN-Kapitel stecken drei verschiedene Dinge.
+  **AN-20–AN-23 (Build-Pipeline)** bleiben — sie beschreiben, was existiert und was der Touch-Neubau
+  wiederverwendet; ein APK entsteht und wird signiert unabhängig davon, wie Toucheingabe funktioniert.
+  Löschen würde die Lücke aus #38 sogar *vergrößern*. Verifiziert: `min_sdk="24"`, `target_sdk="35"`,
+  Keystore per Env-Variablen — stimmt alles.
+  **AN-24** war **falsch** und steht jetzt auf ❌ mit Beleg → neuer Fehler #92.
+  **Touch-Teil (AN-01–19, 25–29)** bleibt als **Vorlage** für den Neubau, mit Statusnotiz am
+  Kapitelkopf: Protokoll des ausgelieferten Verhaltens, keine Designzusage.
+- **#38 selbst wird nicht umgesetzt:** ein BLD-Kapitel für `build_server/client/web/sim/docker` und
+  `deploy_web` bringt wenig, weil kaputte Builds sich sofort und laut selbst melden. Die einzige
+  stille Falle darin — ein nicht neu gebautes Sim-Binary misst alten Code — steht seit #86 als
+  **SIM-07** dort, wo sie gebraucht wird.
+- Ursprünglicher Wortlaut zur Nachvollziehbarkeit: *„Build/Deploy nur für Android spezifiziert
+  (AN-20–AN-24). Keine Anforderung für `build_server.sh`, `build_client.sh`, `build_web.sh`,
+  `deploy_web.sh`, `build_docker.sh`, `Dockerfile`, `export_presets.cfg`. Vorschlag: Präfix `BLD-`."*
 
 ## #91 Die vier UI-gebundenen Prüfungen manuell bestätigt (2026-07-29)
 

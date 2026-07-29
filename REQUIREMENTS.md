@@ -901,6 +901,13 @@
 
 ## Android Port (FUT-23)
 
+> **Status 2026-07-29 — the touch layer is to be REBUILT from scratch.** What follows is therefore a
+> record of the shipped behaviour, not a design commitment: it is the baseline the rebuild argues
+> against when deciding what to keep, change or drop. Requirements marked ✅ describe the build in
+> hand, and are not a promise that the new one will work the same way. The **build/export** part
+> (AN-20 – AN-24) is a different matter — an APK is produced and signed the same way regardless of
+> how touch input works, so that half carries over unchanged.
+
 ### Touch Controls
 
 | ID | Requirement | Status |
@@ -935,7 +942,7 @@
 | AN-21 | The Android export preset configures `min_sdk_version = 24`, `target_sdk_version = 35` | ✅ Phase 6 |
 | AN-22 | Release APK is signed with a release keystore (path/alias configurable via environment variables) | ✅ Phase 6 |
 | AN-23 | The APK includes only the client scene (`main.tscn`); the server binary is Linux-only | ✅ Phase 6 |
-| AN-24 | `AndroidManifest` declares `INTERNET` permission for multiplayer WebSocket connections | ✅ Phase 6 |
+| AN-24 | `AndroidManifest` declares `INTERNET` permission for multiplayer WebSocket connections | ❌ **NOT met** — verified 2026-07-29 against both built APKs (`exports/wrs.apk`, `wrs_debug.apk`, April build): the manifest declares `android.permission.DUMP` and nothing else. `export_presets.cfg` holds two contradictory keys for the Android preset — `permissions/internet=false` (the one Godot reads) beside `package/permissions/internet=true` (apparently ignored). Multiplayer therefore cannot open a socket on Android. See ToDo #92 |
 
 ### Map & Rendering Polish
 
