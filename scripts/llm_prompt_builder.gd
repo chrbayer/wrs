@@ -305,12 +305,36 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 		if (neg.get("player_a", -1) == pid or neg.get("player_b", -1) == pid) and neg.get("last_modified_by", -1) == pid:
 			has_pending_outgoing = true
 			break
-	if allow_new and not has_pending_outgoing:
+	# #45: ONE ACTIVE ALLIANCE PER PLAYER. The engine enforces this with a silent `return` in
+	# _hotseat_alliance_negotiate (main.gd, SP+sim) and twice in game_session.gd (MP) — a proposal from or
+	# to someone already allied is dropped without a log line, an error or any signal to the model. Until
+	# this filter existed the options still listed those partners, so the model proposed into a void for
+	# the rest of the game: 97% of 534 measured proposals were discarded this way (78% because the proposer
+	# was allied, 18% the partner), and the model never learned, because nothing ever came back.
+	# ⚠ Mirror the engine's condition EXACTLY: it blocks on `status != "dissolved"`, so an alliance still
+	# serving its notice period blocks too. Using "active" here would re-open a smaller version of the gap.
+	var i_am_allied := false
+	for al in alliances:
+		if str(al.get("status", "")) == "dissolved":
+			continue
+		if al.get("player_a", -1) == pid or al.get("player_b", -1) == pid:
+			i_am_allied = true
+			break
+	if allow_new and not has_pending_outgoing and not i_am_allied:
 		for i in range(players_info.size()):
 			var p = players_info[i]
 			if i == pid or p.is_eliminated:
 				continue
 			if i in ally_ids:
+				continue
+			var they_are_allied := false
+			for al in alliances:
+				if str(al.get("status", "")) == "dissolved":
+					continue
+				if al.get("player_a", -1) == i or al.get("player_b", -1) == i:
+					they_are_allied = true
+					break
+			if they_are_allied:
 				continue
 			if cooldowns.has(i) and int(cooldowns[i]) > turn:
 				continue

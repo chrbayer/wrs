@@ -17,14 +17,15 @@
 #              without its 5.3 s cost (PERF-01)
 #  13. draw    every drawing call sizes its lines in DEVICE pixels, so nothing vanishes under the
 #              canvas scaling or the map zoom (SC-25b)
-#  14. llmc    cancelling an in-flight LLM request is silent, a real failure still speaks (LM-86)
-#  15. exit    quitting from a RUNNING game leaves nothing suspended — checked on the process OUTPUT,
+#  14. alli    an allied player gets no new alliance partners in its options (#45)
+#  15. llmc   cancelling an in-flight LLM request is silent, a real failure still speaks (LM-86)
+#  16. exit   quitting from a RUNNING game leaves nothing suspended — checked on the process OUTPUT,
 #              since Godot reports leaks after the last line of GDScript (UI-42)
-#  16. hotseat two humans + an AI play three rounds; the handover screen stays leavable (UI-43)
-#  17. mp       MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
+#  17. hotseat two humans + an AI play three rounds; the handover screen stays leavable (UI-43)
+#  18. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (all seventeen: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow draw llmc exit hotseat mp)
+# Usage: ./run_checks.sh [step ...]  (all eighteen: parse sim save al69 alhaz blip raid notice stats
+# defer overlay fow draw alli llmc exit hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -36,7 +37,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw llmc exit hotseat mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -180,6 +181,15 @@ run_exit() {
     verdict "$rc" "exit" "quitting a running game leaves nothing suspended"
 }
 
+run_alli() {
+    step_header "alli"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/alliance_options_test.gd 2>&1 | grep -E "^\[alli\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "alli" "an allied player is offered no new alliance partners (#45)"
+}
+
 run_llmc() {
     step_header "llmc"
     local out rc
@@ -249,11 +259,12 @@ for step in "${STEPS[@]}"; do
         overlay) run_overlay ;;
         fow)   run_fow ;;
         draw)  run_draw ;;
+        alli)  run_alli ;;
         llmc)  run_llmc ;;
         exit)  run_exit ;;
         hotseat) run_hotseat ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
     esac
 done
 

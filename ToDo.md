@@ -13,13 +13,18 @@
      still durchzuwinken — richtig so, aber der Nachweis fehlt jetzt. Braucht einen anderen Detektor
      (z. B. `Performance.get_monitor(Performance.OBJECT_COUNT)` vor/nach dem Teardown), sonst ist
      UI-42 unbewacht.
-  2. **`./build_sim.sh` baut nicht mehr**: Export-Templates liegen nur als `4.6.3.stable` vor,
-     die Engine verlangt `4.7.1.stable`. Umgehung für den Moment ist der Quellmodus
-     (`godot --headless --path <kopie> res://scenes/simulation.tscn -- --sim …`) auf einer
-     rsync-Kopie des Baums — so sind die #15/#17-Läufe gefahren. Dauerhaft: Templates für 4.7.1
-     nachziehen **oder** bewusst auf 4.6.3 zurück. Solange das offen ist, greift SIM-07 („ein nicht
-     neu gebautes Binary misst alten Code") doppelt.
-  Zusammen: **erst entscheiden, auf welcher Engine das Projekt fahren soll** — davon hängt beides ab.
+  2. ~~**`./build_sim.sh` baut nicht mehr**~~ — **erledigt 2026-07-29:** die 4.7.1-Templates sind
+     nachinstalliert, `./build_sim.sh` läuft wieder durch, frisches `exports/wrs_sim` verifiziert
+     (2 Spiele bis zum Sieger). Die #15/#17-Läufe liefen noch im Quellmodus auf einer rsync-Kopie;
+     ab jetzt wieder das Binary bevorzugen (entkoppelt von live editierten `.gd`, SIM-07).
+  3. ⚠ **Die Engine migriert das Projekt still mit.** Der Editor schreibt `config/features` in
+     `project.godot` von `"4.6"` auf `"4.7"` um — ohne Nachfrage. Am 29.07. beim Stagen erwischt und
+     zurückgesetzt, weil die Engine-Frage da noch offen war; mit den installierten 4.7.1-Templates
+     ist sie faktisch entschieden, die Zeile darf also mit. **Sie steht noch auf `"4.6"`** — beim
+     nächsten Editor-Start kommt sie wieder und sollte dann *bewusst* mitcommittet werden, nicht
+     nebenbei in einem Commit über etwas anderes. Der Export funktioniert mit beiden Werten.
+  Damit bleibt von #94 nur noch **Punkt 1** offen: UI-42 ist unbewacht, bis der `exit`-Test einen
+  Detektor bekommt, der ohne den Leak-Bericht der Engine auskommt.
 
 
 
@@ -66,30 +71,32 @@
   Entscheidung „behalten" reichten Richtung und Größe.
 - **#16** Zwei-Modell-Chat A/B: schlägt der geerdete llama-Chat den qwen-Fallback über mehrere Seeds messbar?
   (subjektiv im e2e klar besser, keine harte Metrik).
-- **#17** Zwei-Stufen vs. Ein-Aufruf A/B — verdient Stage 1 seine Extra-Latenz?
-  **Stand 2026-07-29: Arm B ist gebaut (`--llm-single-call`, Default aus), Arm A liegt als Baseline aus dem
-  #15-Lauf vor, der Vergleichslauf ist gestartet** (`tools/run_single_call_ab.py`, dieselben 4 Seeds und
-  Rotationen, dom60).
-  Zwei Prämissen dieses Eintrags sind dabei schon widerlegt bzw. beziffert:
-  ⚠ **„`posture` ist mechanisch inert" stimmt nicht.** Über 6 780 Entscheidungen trennt die Doktrin die
-  Orders deutlich: `attack` → 1,83 Angriffe/Zug, `defend` → 0,54. Für sich genommen ist das nur eine
-  *Korrelation* — die posture könnte die Lage bloß ablesen statt sie zu treiben. Den kausalen Beleg
-  liefert #15: dort ist die OBJECTIVE-Zeile eine echte Manipulation, und sie verschiebt posture **und**
-  Angriffe/Zug gemeinsam in dieselbe Richtung. Was Stage 1 entscheidet, kommt in den Orders an.
-  📏 **Der Preis ist beziffert:** Stage 1 kostet **53 % der Wandzeit** je Entscheidung (Median 6,8 s von
-  13,1 s) — das ist die Obergrenze der Ersparnis.
-  ⚠ **Legalität kauft Stage 1 nicht:** *mit* Stage 1 liegt der Ausschuss bei 8,2 % (Expansionen 50 %,
-  Reinforce 22 %) — das leistet die Grammatik.
-  Was Stage 1 sonst noch leistet und der Lauf prüfen muss: zwei
-  Temperaturen (heiß 0.7 Persona / kalt 0.3 + Grammatik Legalität), Persona-Ausdruckspunkt, Commitment,
-  Kontinuität (Doktrin persistiert), sichtbares `reason` fürs Log. Vergleichen: Latenz, Persona-
-  Differenzierung, Legalität, Ausgang.
 - **#18** Doktrin-Vielfalt Rest (niedrig, kein klarer Defekt): `bombers` situativ selten (~0-1.6%); leichter
   `expand`-Skew (kosmetisch, posture inert). Echte Steuerung bräuchte posture-gewichtete Stage-2-Optionen.
 
 # LLM-KI — Verhalten verbessern
 
-- **#45** **KI-Bündnisse konvergieren im MP nicht** (beobachtet 2026-07-23, MP-Langlauf 1 Mensch + 3 LLM,
+- **#45** **URSACHE GEFUNDEN UND BEHOBEN (2026-07-29) — der Rest ist Nachmessen.** Es war keine
+  Diplomatie-Schwäche des Modells, sondern eine **stille Regel**: pro Spieler ist genau **ein** Bündnis
+  erlaubt, und der Guard verwarf jeden `negotiate` von *oder an* einen bereits Verbündeten mit einem
+  kommentarlosen `return` — ohne Log, ohne Fehler, ohne Rückmeldung ans Modell. Die Optionen boten
+  diese Partner aber weiter an, also schlug eine verbündete KI den Rest des Spiels ins Leere vor.
+  **Am Archiv beziffert** (`docs/sim-runs/objective-ab-conquest-dom60`, 8 Spiele): von 534 Angeboten
+  wurden **97 % still verworfen** — 78 % weil der Anbieter selbst verbündet war, 18 % weil es der
+  Umworbene war; nur 18 Angebote erreichten überhaupt die Verhandlungslogik. Das erklärt alle drei
+  Symptome auf einmal: viele Angebote, fast keine Bündnisse, **0 Ablehnungen** (`cancel`) — abgelehnt
+  hat nie jemand, es kam nie an. Ein Paar bot 26× im selben Spiel an, meist im Abstand von einer Runde.
+  Fix: `diplomacy_id_sets()` bildet die Regel jetzt ab (LM-88), der Engine-Guard loggt
+  `negotiation_blocked`. Test `run_checks.sh alli` (fällt ohne den Fix mit genau dem Symptom).
+  ⚠ **Offen: die Wirkung ist noch nicht gemessen.** Bilden sich damit tatsächlich mehr/andere Bündnisse,
+  oder verschiebt sich nur der Zeitpunkt? Braucht einen Vergleichslauf gegen das Archiv (gleiche Seeds
+  und Rotationen) — steht hinter dem #17-Lauf an. Erst danach ist #45 abschließbar.
+  ⚠ Ebenfalls offen: **ist die Ein-Bündnis-Regel überhaupt gewollt?** Der Fix macht sie nur ehrlich.
+  Wenn Mehrfachbündnisse erwünscht sind, ist das eine Design-Entscheidung an anderer Stelle.
+
+  <details><summary>Ursprüngliche Meldung zur Nachvollziehbarkeit</summary>
+
+  **KI-Bündnisse konvergieren im MP nicht** (beobachtet 2026-07-23, MP-Langlauf 1 Mensch + 3 LLM,
   18 Runden): 20 Diplomatie-Aktionen, aber **0 geformte Bündnisse**. Vorschläge kamen (Warlord 12, Merchant
   7), landeten aber nie in einem beidseitig genehmigten Pakt. Mögliche Ursachen (noch nicht getrennt):
   Angebote an den passiven Menschen (der nie zustimmt), Gegenangebots-Churn, Eröffnungs-Gate, oder Personas
@@ -100,9 +107,16 @@
   reichlich, sie landen nur fast nie. **Prio gestiegen:** #15s Verrats-Hälfte ist daran blockiert (ohne Pakte
   gibt es nichts zu brechen), und #13 hängt an derselben Stelle.
 
-- **#19** **Schiffshandel wird nicht genutzt:** 0 Deals mit offer/demand-Konditionen trotz Aufforderung. Nudge landet
-  nicht → konkreter, evtl. eine engine-vorgeschlagene Beispiel-Kondition direkt in den DIPLOMACY OPTIONS
-  (dasselbe Muster wie upgrade-worth und die Schild-Kosten am Paar).
+  </details>
+
+- **#19** **Schiffshandel — die Prämisse dieses Eintrags stimmt nicht.** Gemessen 2026-07-29:
+  **307 von 618 Verhandlungen (49,7 %) im Sammel-Log tragen Konditionen**, im #15-Archiv sogar
+  **365 von 534 (68 %)**. Der Nudge landet also sehr wohl. Was der Eintrag *gemeint* haben dürfte, ist
+  die Stufe danach: kommt je ein Deal mit Konditionen **zustande**? Das war bisher nicht trennbar, weil
+  97 % aller Angebote am #45-Guard starben — nach dessen Fix neu erheben, vorher ist die Frage nicht
+  beantwortbar. Ursprünglicher Wortlaut: *„0 Deals mit offer/demand-Konditionen trotz Aufforderung.
+  Nudge landet nicht → konkreter, evtl. eine engine-vorgeschlagene Beispiel-Kondition direkt in den
+  DIPLOMACY OPTIONS (dasselbe Muster wie upgrade-worth und die Schild-Kosten am Paar)."*
 - **#20** **Füllnotizen über Verbündete (FUT-47 B, niedrig-mittel).** 15 von 24 `neutral`-Notizen sagen sinngemäß
   „Ally but no recent interactions" — inhaltsleer. Ursache exakt: ein Bündnis macht jemanden zum Kontakt, und
   die ERSTE Notiz pro Kontakt ist immer frei (kein Vorgänger → alles gilt als neu). Der Broadcast-Weg ist mit
@@ -202,6 +216,41 @@
 
 # Erledigt
 
+## #17 Zwei-Stufen vs. Ein-Aufruf: Stage 1 bleibt (2026-07-29)
+
+Gemessen mit einem echten Ein-Aufruf-Arm (`--llm-single-call`: Doktrin + Orders in einer
+grammatikbeschränkten Antwort, GBNF aus beiden Stufen-Grammatiken **gemergt**, damit die Arme nicht
+driften; Zwei-Stufen-Prompt byte-identisch zu HEAD verifiziert). Arm A = die vier dom60-Spiele aus #15,
+also gleiche Seeds, Rotationen und Prompts. 1 218 Entscheidungen. Archiv:
+`docs/sim-runs/single-call-ab-todo17`.
+
+**Die Ersparnis ist 20 %, nicht 53 %** (Seeds 43/44/45: 21/18/25 %, stabil über alle Rundenfenster).
+⚠ **Der Fehlschluss, den dieser Lauf korrigiert — und den ich selbst im Eintrag stehen hatte:** Stage 1
+macht 53 % der Wandzeit aus, aber sein Wegfall spart das nicht. Die Tokens müssen weiterhin erzeugt
+werden, nur in einem Aufruf; weg fällt bloß der zweite Prefill samt Overhead.
+
+**Legalität kauft Stage 1 nicht:** 8,9 % gegen 9,8 % Ausschuss, reinforce und expansions praktisch
+identisch, nur Angriffe leicht schlechter (9,9 → 13,0 %). Das leistet die Grammatik.
+
+**Was Stage 1 kauft, ist die `defend`-Doktrin — und damit die Persona-Identität:**
+
+| | zwei-stufig | ein Aufruf |
+|---|---|---|
+| `defend` insgesamt | 55× (**9,4 %**) | **1× (0,2 %)** |
+| warden posture | exp 41 % / **def 40 %** / att 17 % | exp 55 % / att 44 % / **def 1 %** |
+| warden Angriffe/Zug | 1,25 (defensivster Spieler) | **1,83 (aggressivster am Tisch)** |
+
+Die defensive Persona kippt ins Gegenteil. `defend` ist nach #15 genau die Achse, auf der die
+OBJECTIVE-Zeile wirkt — ohne sie reagiert die KI nicht mehr auf die Siegbedingung. Die *Spannweite* der
+Angriffsrate bleibt gleich (0,40 vs 0,42): verloren geht die **Art** der Differenzierung, nicht ihr Maß.
+
+**Urteil: 20 % Antwortzeit sind das wert, Stage 1 bleibt.** Der Ein-Aufruf-Pfad bleibt als
+abgeschalteter Experimentschalter im Code (Default aus) — Referenzimplementierung, falls die Frage auf
+schnellerer Hardware oder mit einem persona-robusteren Modell wiederkommt.
+
+⚠ Erhoben vor dem #45-Fix, in beiden Armen gleich; der Vergleich ist unberührt, die absoluten
+Diplomatie-Zahlen beschreiben den Zustand mit dem stillen Guard.
+
 ## #15 OBJECTIVE-Zeile (AL-70): Doktrin ja, Verrat nicht messbar (2026-07-29)
 
 Gepaarter A/B `conquest` vs `dom60`, 8 Spiele / 1 160 Entscheidungen. Beide Arme eines Paares teilen
@@ -235,6 +284,12 @@ sie ist dort vermerkt.
 
 Nebenertrag: die voll slot-rotierte Persona-Tabelle, auf der #12 geschlossen wurde, und die saubere
 Arm-A-Baseline für #17 (Stage 1 median 8,2 s, Stage 2 6,2 s, Ausschuss 8,5–8,9 %, 0 Fallbacks).
+
+⚠ **Stand der Erhebung: VOR dem #45-Fix (LM-88)** — dieser Lauf hat den Defekt ja erst aufgedeckt. Der
+Doktrin-Befund ist davon unberührt (gepaart, in beiden Armen identisch 267 zu 267 Verhandlungen, und
+`defend` ist keine Diplomatie-Größe); die **Diplomatie-Zahlen beschreiben den kaputten Zustand** und
+sind Diagnose, nicht Verhalten der gefixten Version. Gleiches gilt für die #12-Tabelle: `posture` und
+Angriffe/Zug sind nicht diplomatiegetrieben, deshalb steht die `diplo%`-Spalte dort bewusst nicht.
 
 ## #12 Persona über Startslots — geschlossen, weil zweimal beantwortet (2026-07-29)
 

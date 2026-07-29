@@ -12,6 +12,15 @@ Rundengrenze 40, aktueller Build **mit** Diplomatie/Chat/Ledger. 1 160 Entscheid
 Gemessen wird **pro Entscheidung**, nicht als Siegrate: nach `perm24-dom75-persona-seed7` dominiert die
 Startposition den Ausgang so stark, dass die Siegrate bei erreichbarem n nichts auflöst (siehe ToDo #12).
 
+> ⚠ **Erhoben VOR dem #45-Fix (LM-88).** Dieser Lauf hat den Defekt selbst aufgedeckt: 97 % aller
+> Bündnisangebote starben an einem stillen `return`, weil die Optionen Partner anboten, die die Engine
+> kommentarlos verwarf. **Was das für die Ergebnisse heißt:** Der Doktrin-Befund (Abschnitt 1) ist
+> unberührt — der Defekt steckte in *beiden* Armen identisch (267 zu 267 Verhandlungen), das Design ist
+> gepaart, und `defend` ist keine Diplomatie-Größe. Die **Diplomatie-Zahlen in Abschnitt 2 beschreiben
+> dagegen den kaputten Zustand** und sind als Diagnose zu lesen, nicht als Verhalten der gefixten Version.
+> Sie sind der Grund, warum die Verrats-Frage dort als *nicht messbar* endet — nach dem Fix ist sie neu
+> zu erheben (das ist eine neue Messung, keine Wiederholung dieser).
+
 ## Ergebnis 1 — die OBJECTIVE-Zeile erreicht die Doktrin (belegt)
 
 Schärfstes Signal ist `defend`, **in allen vier Paaren gleichgerichtet**:

@@ -1,0 +1,62 @@
+[
+ {
+  "tag": "s42-single",
+  "seed": 42,
+  "arm": "single",
+  "slot_persona": [
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 2182.5
+ },
+ {
+  "tag": "s43-single",
+  "seed": 43,
+  "arm": "single",
+  "slot_persona": [
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 2056.5
+ },
+ {
+  "tag": "s44-single",
+  "seed": 44,
+  "arm": "single",
+  "slot_persona": [
+   "warden",
+   "opportunist",
+   "warlord",
+   "merchant"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 2179.8
+ },
+ {
+  "tag": "s45-single",
+  "seed": 45,
+  "arm": "single",
+  "slot_persona": [
+   "opportunist",
+   "warlord",
+   "merchant",
+   "warden"
+  ],
+  "max_turns": 40,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 2237.2
+ }
+]

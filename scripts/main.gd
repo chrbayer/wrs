@@ -12700,12 +12700,18 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 		my_f: int, my_b: int, pt_f: int, pt_b: int) -> void:
 	# Initiator is current_player
 	var pa: int = current_player
-	# Max 1 active alliance per player
+	# Max 1 active alliance per player. #45: this used to return SILENTLY, and that is how it hid — an AI
+	# whose options still listed an allied partner proposed every single turn with nothing ever coming back
+	# (97% of 534 measured proposals died here). The prompt side now filters these out in
+	# diplomacy_id_sets(); the log line stays so a future drift between the two shows up in games.jsonl
+	# instead of only in a hand-written analysis.
 	for al in alliances:
 		if al.get("status", "") != "dissolved":
 			if al.get("player_a") == pa or al.get("player_b") == pa:
+				_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
 				return
 			if al.get("player_a") == partner_id or al.get("player_b") == partner_id:
+				_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
 				return
 	var terms := {
 		"notice_rounds": max(1, notice_rounds),
