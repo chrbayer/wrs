@@ -9142,6 +9142,7 @@ func _build_stats_snapshot(player_id: int, full_reveal: bool = false) -> Diction
 		"combat_foes": _stats_combat_foes.get(player_id, {}).duplicate(true),  # SC-21
 		"territory": _stats_territory.get(player_id, {}).duplicate(true),      # SC-24
 		"diplomacy": _build_stats_diplomacy(player_id, full_reveal),           # SC-28
+		"players_left": _stats_players_left(),
 	}
 
 
@@ -9154,6 +9155,15 @@ func _build_stats_snapshot(player_id: int, full_reveal: bool = false) -> Diction
 ## the game, so a viewer may only ever see rows they are part of. The same for the ledger: a row between
 ## two third parties would tell the player who fought whom out of sight. Only at `full_reveal` (game over)
 ## does the rest open up, exactly like the opponents chapter.
+## Number of players still in the game — the denominator for "an even share would be …".
+func _stats_players_left() -> int:
+	var n := 0
+	for pid in range(player_count):
+		if not _is_player_eliminated(pid):
+			n += 1
+	return n
+
+
 func _build_stats_diplomacy(player_id: int, full_reveal: bool) -> Dictionary:
 	var pacts: Array = []
 	for al in alliances:
@@ -9212,7 +9222,85 @@ func _build_stats_diplomacy(player_id: int, full_reveal: bool) -> Dictionary:
 			"gifts": int(row.get("gifts", 0)),
 			"last_turn": int(row.get("last_turn", -1)),
 		}
-	return {"pacts": pacts, "offers": offers, "ledger": ledger}
+	return {"pacts": pacts, "offers": offers, "ledger": ledger,
+		"bloc": _build_stats_bloc(player_id)}
+
+
+## SC-28b: the aggregate strength of the pacts the viewer is IN. Deliberately expressed as SHARES, not as
+## a "bloc dominance" ratio: a two-player bloc of perfectly average members would come out at 2.0 against a
+## revolt threshold of 1.3 and read as alarming when nothing is unusual. A share needs no normalisation
+## convention — "your bloc holds 58% of all power, an even split for 2 of 4 would be 50%" says it plainly.
+##
+## FoW: an ally's systems are unconditionally visible (see update_system_memory_for_player), so their exact
+## strength is legitimately known. The denominator is the same total power that already backs the dominance
+## number — the one omniscient value the game publishes (FUT-48 §2) — so this adds no new channel.
+##
+## ⚠ The last line is the point: rebellion counts INDIVIDUAL dominance only. Showing a bloc share without
+## saying so would imply a revolt risk that does not exist today. It also puts the gap from
+## FUT-49 §7.8 on screen instead of leaving it in a planning document.
+func _build_stats_bloc(player_id: int) -> Dictionary:
+	var ally_ids: Array = []
+	for al in alliances:
+		if str(al.get("status", "")) != "active":
+			continue
+		var pa: int = int(al.get("player_a", -1))
+		var pb: int = int(al.get("player_b", -1))
+		if pa == player_id:
+			ally_ids.append(pb)
+		elif pb == player_id:
+			ally_ids.append(pa)
+	if ally_ids.is_empty():
+		return {}
+
+	var members: Array = [player_id] + ally_ids
+	var power: Dictionary = {}
+	var total_power: float = 0.0
+	var active := 0
+	for pid in range(player_count):
+		if _is_player_eliminated(pid):
+			continue
+		active += 1
+		var sys_count := 0
+		var combat := 0.0
+		var prod := 0
+		for sys in systems:
+			if sys.owner_id == pid:
+				sys_count += 1
+				combat += sys.fighter_count + sys.bomber_count * (ShipTypes.BOMBER_ATTACK / ShipTypes.FIGHTER_ATTACK)
+				prod += sys.production_rate
+		for fleet in fleets_in_transit:
+			if fleet.owner_id == pid:
+				combat += fleet.fighter_count + fleet.bomber_count * (ShipTypes.BOMBER_ATTACK / ShipTypes.FIGHTER_ATTACK)
+		power[pid] = (sys_count * ShipTypes.REBELLION_DOMINANCE_WEIGHT_SYSTEMS
+			+ combat * ShipTypes.REBELLION_DOMINANCE_WEIGHT_COMBAT
+			+ prod * ShipTypes.REBELLION_DOMINANCE_WEIGHT_PRODUCTION)
+		total_power += power[pid]
+
+	var bloc_power: float = 0.0
+	var sys_total := 0
+	var prod_total := 0
+	var f_total := 0
+	var b_total := 0
+	for pid in members:
+		bloc_power += float(power.get(pid, 0.0))
+		for sys in systems:
+			if sys.owner_id == pid:
+				sys_total += 1
+				prod_total += sys.production_rate
+				f_total += sys.fighter_count
+				b_total += sys.bomber_count
+	var doms: Array = []
+	for pid in members:
+		doms.append({"pid": pid, "dominance": _get_player_dominance(pid)})
+	return {
+		"members": members,
+		"systems": sys_total, "production": prod_total, "fighters": f_total, "bombers": b_total,
+		"power_share": (bloc_power / total_power) if total_power > 0.0 else 0.0,
+		"even_share": (float(members.size()) / float(active)) if active > 0 else 0.0,
+		"players_left": active,   # same source as even_share — two sources drifted apart once
+		"my_share_of_bloc": (float(power.get(player_id, 0.0)) / bloc_power) if bloc_power > 0.0 else 0.0,
+		"dominances": doms,
+	}
 
 
 ## Siegfortschritt. Bei dom60/dom75 ist der Sieg eine einzige Zahl — der eigene Produktionsanteil.
@@ -10126,6 +10214,21 @@ func _stats_text_diplomacy(s: Dictionary) -> String:
 	var out := ""
 	if not bool(s["full_reveal"]):
 		out += _t("stats_diplo_own_only") + "\n\n"
+
+	var bloc: Dictionary = d.get("bloc", {})
+	if not bloc.is_empty():
+		out += _t("stats_diplo_bloc") + "\n"
+		out += "  " + _t("stats_diplo_bloc_totals") % [int(bloc["systems"]), int(bloc["production"]),
+			_format_fb(int(bloc["fighters"]), int(bloc["bombers"]))] + "\n"
+		out += "  " + _t("stats_diplo_bloc_share") % [float(bloc["power_share"]) * 100.0,
+			int(bloc["members"].size()), int(bloc.get("players_left", bloc["members"].size())),
+			float(bloc["even_share"]) * 100.0] + "\n"
+		out += "  " + _t("stats_diplo_bloc_mine") % (float(bloc["my_share_of_bloc"]) * 100.0) + "\n"
+		var dparts: Array[String] = []
+		for entry in bloc["dominances"]:
+			dparts.append("%s %.2f" % [_stats_player_name(int(entry["pid"])), float(entry["dominance"])])
+		# The honest caveat: the bloc share above is informational, the revolt roll is not.
+		out += "  " + _t("stats_diplo_bloc_revolt") % ", ".join(dparts) + "\n\n"
 
 	out += _t("stats_diplo_pacts") + "\n"
 	if pacts.is_empty():

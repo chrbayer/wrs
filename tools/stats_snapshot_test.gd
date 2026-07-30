@@ -1125,6 +1125,7 @@ func _init() -> void:
 	g.free()
 	g2.free()
 	_check_diplomacy_chapter()   # SC-28
+	_check_bloc_numbers()        # SC-28b
 	var ok := _fails.is_empty()
 	print("[stats] RESULT %s — memory-only, unknown stays unknown, gaps kept, losses attributed%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
@@ -1311,6 +1312,42 @@ func _check_diplomacy_chapter() -> void:
 	var text: String = g._stats_text_diplomacy(snap)
 	if not ("9" in text and "broke the pact" in text or "gebrochen" in text):
 		_fail("SC-28: the rendered text does not report the betrayal — got: %s" % text.substr(0, 200))
+	g.free()
+
+
+## SC-28b: the bloc aggregates. Shares, not a "bloc dominance" ratio — and the caveat that revolts still
+## count individual dominance has to be on screen, or the share implies a risk that does not exist.
+func _check_bloc_numbers() -> void:
+	var g = _board()
+	g.player_count = 4
+	while g.players.size() < 4:
+		g.players.append(Player.new(g.players.size(), "p%d" % g.players.size()))
+	g.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "formed_turn": 3, "notice_rounds": 2,
+		"status": "active", "terminated_by": -1, "termination_turn": -1}]
+	g.alliance_negotiations = []
+	g._relations = {}
+	var d: Dictionary = g._build_stats_diplomacy(0, false)
+	var bloc: Dictionary = d.get("bloc", {})
+	if bloc.is_empty():
+		_fail("SC-28b: no bloc block despite an ACTIVE pact")
+		g.free()
+		return
+	if int(bloc["systems"]) != 2:
+		_fail("SC-28b: combined star count wrong — expected 2, got %d" % int(bloc["systems"]))
+	var share: float = float(bloc["power_share"])
+	if share <= 0.0 or share > 1.0:
+		_fail("SC-28b: power share out of range: %f" % share)
+	# Both members are the only two players holding anything on this board, so the bloc holds everything.
+	if share < 0.99:
+		_fail("SC-28b: the bloc holds every star but its share reads %.2f" % share)
+	var mine: float = float(bloc["my_share_of_bloc"])
+	if mine <= 0.0 or mine >= 1.0:
+		_fail("SC-28b: own share of the bloc implausible: %f" % mine)
+	var snap := {"player_id": 0, "full_reveal": false, "diplomacy": d, "players_left": 4}
+	var text: String = g._stats_text_diplomacy(snap)
+	if not ("INDIVIDUAL" in text or "Einzeldominanz" in text):
+		_fail("SC-28b: the revolt caveat is missing — the share would imply a risk that does not exist")
+	print("[stats]   bloc sample:\n%s" % text)
 	g.free()
 
 

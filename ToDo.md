@@ -8,11 +8,15 @@
   dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also
   keine Regression im Code:
   1. **`run_checks.sh exit` schlägt fehl** (Schritt `exit`, UI-42). Nicht der Prüffall reißt, sondern
-     die **Positivkontrolle**: `--case=parked_raw` soll absichtlich lecken, und diese Engine gibt
-     keinen `leaked`/`RID allocations`-Bericht mehr aus. Der Test erkennt das und schlägt an, statt
-     still durchzuwinken — richtig so, aber der Nachweis fehlt jetzt. Braucht einen anderen Detektor
-     (z. B. `Performance.get_monitor(Performance.OBJECT_COUNT)` vor/nach dem Teardown), sonst ist
-     UI-42 unbewacht. **Entschieden 30.07.: neu absichern** — UI-42 war ein echter, zweimal aufgetretener
+     die **Positivkontrolle**: `--case=parked_raw` soll absichtlich lecken und tut es nicht mehr.
+     ⚠ **Korrigiert 30.07.:** ich hatte hier zuerst „diese Engine meldet keine Leaks mehr" notiert —
+     **das stimmt nicht.** `tools/stats_snapshot_test.gd` erzeugt unter derselben Engine zwei
+     `leaked`-Zeilen („62 ObjectDB instances were leaked at exit"). Der **Detektor ist intakt**; was
+     fehlt, ist ein Szenario, das unter 4.7.1 noch wirklich leckt. Die Reparatur ist damit **kein neuer
+     Detektor**, sondern eine neue Positivkontrolle — und der Verdacht ist zu prüfen, ob `parked_raw`
+     überhaupt noch das tut, was es soll. Solange das offen ist, kann der Test nicht zwischen „die
+     Absicherung greift" und „hier würde ohnehin nichts lecken" unterscheiden, und **UI-42 ist
+     unbewacht**. **Entschieden 30.07.: neu absichern** — UI-42 war ein echter, zweimal aufgetretener
      Fehler, den niemand mehr bemerken würde.
   2. ~~**`./build_sim.sh` baut nicht mehr**~~ — **erledigt 2026-07-29:** die 4.7.1-Templates sind
      nachinstalliert, `./build_sim.sh` läuft wieder durch, frisches `exports/wrs_sim` verifiziert
@@ -247,6 +251,15 @@ Gefiltert wird auf Zeilen, an denen der Betrachter beteiligt ist; dasselbe für 
 `run_checks.sh stats` prüft beide Richtungen — fremder Pakt unsichtbar im Spiel, **sichtbar bei
 `full_reveal`** (ohne diese Positivkontrolle würde der Leak-Test auch auf einem leeren Kapitel bestehen).
 Gegenprobe gefahren: mit ausgehebeltem Filter schlägt er an.
+
+**Nachtrag: Bündnis-Kennzahlen (SC-28a).** Das Kapitel zeigt jetzt auch die Stärke des Blocks —
+zusammengefasste Sterne/Produktion/Kräfte, den **Machtanteil** neben dem, was bei so vielen Spielern
+gleichauf wäre, den eigenen Anteil am Block und die Einzeldominanz jedes Mitglieds. Bewusst als
+**Anteile statt als Bündnis-Dominanz-Quotient**: ein Zweierblock aus Durchschnittsspielern käme auf 2,0
+gegen eine Aufstandsschwelle von 1,3 und läse sich alarmierend, obwohl nichts Ungewöhnliches vorliegt.
+Die Zeile „Aufstände zählen NUR die Einzeldominanz" ist Pflicht — ohne sie suggeriert der Anteil ein
+Risiko, das es heute nicht gibt (FUT-49 §7.8). Beim Ansehen der Ausgabe fiel ein Fehler auf: der Nenner
+kam aus zwei Quellen und zeigte „2 von 4 Spielern", wo 2 von 2 aktiv waren — behoben, jetzt eine Quelle.
 
 ⚠ **Noch nicht angesehen.** Das Kapitel ist headless geprüft (Daten + gerenderter Text), aber niemand hat
 es auf dem Schirm gesehen — Zeilenumbrüche, Länge bei vielen Gegnern, Verhalten im Touch-Layout sind offen.
