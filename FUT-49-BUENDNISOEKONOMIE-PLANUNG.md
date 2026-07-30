@@ -584,6 +584,37 @@ Beobachtbar sind der **Mechanismus** (Begründungen) und die **Abwesenheit von V
 
 Zusätzlich das A/B aus §6.5: schaden die Koordinaten jetzt, wo es die Verdichtung gibt?
 
+### Stufe 1g — die Lage AN DIE OPTION, doppelt genutzt (aus der Abnahme, 30.07.)
+
+**Befund der Abnahme** (`docs/sim-runs/perception-stage1-todo99`): der grobe Block wird gelesen
+(Raumsprache 12 % → 20 %), die **Marken am System nicht** — 0 Zitate über 392 Entscheidungen. Keine
+Verschlechterung, und der Block kostet nur 126 Zeichen.
+
+**Die Erklärung ist strukturell.** Der Prompt sagt ausdrücklich *„every option below is ALREADY scored for
+you … trust them and pick"*: entschieden wird aus den **Optionslisten**. Die Marken hängen in der
+**Bestandsliste**. Eine Angriffsoption trägt heute `S12[p2 d340 t3 prod4 estDef9 CAN-TAKE regrows+4]` —
+Entfernung, Zeit, Produktion, Stärke, **keine Lage**. Exakt FUT-40 D vor dem Fix.
+
+**Dieselbe Rechnung, zwei Verbraucher:**
+
+| | Marke an | Inhalt |
+|---|---|---|
+| **militärisch** | Angriffs-, Expansions-, Reinforce-Option | Sektor; wessen Grenze sie berührt; ob sie Unerkundetes aufschließt |
+| **diplomatisch** | Partner-Option | wie breit er angrenzt; **wie viele unbesetzte Sterne näher an ihm liegen als an mir** |
+
+Die diplomatische Hälfte ist der Punkt, an dem §6 endlich greift: eine Bündniswahl braucht **wer wächst**,
+nicht wer *ist* groß — und die Wachstumsraum-Zahl aus 1c beantwortet das, sobald sie am Partner steht statt
+in der Übersicht.
+
+**Der grobe Block bleibt.** Er trägt die **Haltung** (Runden-Stufe 1), die Per-Option-Marke die
+**Zielwahl** (Runden-Stufe 2). Damit stützt die Wahrnehmung dieselbe Zweiteilung, die #17 verteidigt hat.
+
+⚠ **Zwei Risiken.** Der Token-Preis skaliert anders: eine Marke pro Option multipliziert sich mit der
+Kandidatenzahl, während der Block einmalig 126 Zeichen kostet. Und nach §7.9 wird jede angebotene Größe
+ausgeübt, *weil* sie angeboten wird — ein „opens the dark east" an jeder zweiten Option könnte das Modell
+Ränder jagen lassen statt Produktion. Prüfkriterium unverändert: Nennung in der **Begründung**, und keine
+Verschlechterung.
+
 ### Stufe 2 — Punktewertung 3/1/0 als KI-Zielfunktion (E4)
 
 Verändert Verhalten, aber keine Regeln: die OBJECTIVE-Zeile (AL-70) sagt statt „erreiche X %" künftig,

@@ -29,7 +29,20 @@
   - **Teilbefund aus dem abgebrochenen Lauf** (s42, 30 Runden, gleiche Suchmuster): Lage-Sprache in den
     Begründungen **9 % → 26 %**. Der Lauf wurde bewusst gestoppt, weil er einen Zwischenstand ohne 1f
     gemessen hätte — und ohne 1f kann der Block die Zielwahl gar nicht erreichen.
-  - ⚠ **Stufe 1 (jetzt 1a–1f) ist gebaut, aber NICHT abgenommen.** Der Code ist committet
+  - **Abnahme Stufe 1 gefahren und nach zwei Seeds abgebrochen** (`docs/sim-runs/perception-stage1-todo99`):
+    der grobe Block wird gelesen (Raumsprache **12 % → 20 %**, stark seed-abhängig), die **1f-Marken am
+    System nicht — 0 Zitate über 392 Entscheidungen**. Keine Verschlechterung (Ausschuss 8,9 % zu 8,9 %,
+    0 Fallbacks, Latenz 13,0 → 12,5 s), Block kostet 126 Zeichen.
+    ⚠ Abbruch bewusst: 0 Zitate haben eine **strukturelle** Erklärung — entschieden wird aus den
+    Optionslisten („every option below is ALREADY scored for you … trust them and pick"), die Marken hängen
+    in der Bestandsliste. Zwei weitere Seeds hätten eine Zahl verfeinert, nicht die Konsequenz geändert.
+    ⚠ Meine erste Auswertung war zu optimistisch („3 % konkret") — das hing allein am gewöhnlichen Wort
+    `edge`. Wer nachmisst, muss es ausschließen.
+  - **Nächster Schritt: Stufe 1g** (FUT-49 §8) — die Lage **an die Option**, doppelt genutzt: militärisch
+    an Angriff/Expansion/Reinforce, diplomatisch an den Partner (wie breit er angrenzt, wie viele
+    unbesetzte Sterne näher an ihm liegen). Letzteres ist die Größe, die eine Bündniswahl wirklich braucht:
+    **wer wächst**, nicht wer ist groß.
+  - ⚠ **Stufe 1 (1a–1f) bleibt damit unvollständig wirksam.** Der Code ist committet
     (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
     - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
       festgenagelt: `exports/wrs_sim_stage1` (gebaut 30.07. aus einem Baum, dessen `scripts/` mit
