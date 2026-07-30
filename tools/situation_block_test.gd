@@ -52,7 +52,63 @@ func _init() -> void:
 	if LlmPromptBuilder.situation_block(_state([])) != "":
 		_fail("a player without systems still gets a situation block")
 
+	_check_darkness(b)
+	_check_growth_room(b)
+	_check_borders_and_age(b)
 	_verdict()
+
+
+## 1b — the direction you have seen NOTHING in. A statement about your own ignorance, so it must follow
+## what you know, not what is there. Control: with knowledge on both sides, nothing is called dark.
+func _check_darkness(b: Rect2) -> void:
+	var west := Vector2(b.position.x + b.size.x * 0.1, b.get_center().y)
+	var east := Vector2(b.end.x - b.size.x * 0.1, b.get_center().y)
+	var only_west: String = LlmPromptBuilder.situation_block(_state([{"position": west}]))
+	if not "NOTHING in the" in only_west or not "EAST" in only_west:
+		_fail("1b: knowing only the west should report the EAST as unseen — got: %s" % only_west.strip_edges())
+	var both: Dictionary = _state([{"position": west}])
+	both["known_systems"] = [{"owner_id": 1, "position": east, "seen_turn": 5}]
+	var s_both: String = LlmPromptBuilder.situation_block(both)
+	if "EAST" in s_both and "NOTHING" in s_both:
+		_fail("1b: the east is known, yet still reported as unseen")
+
+
+## 1c — growth room: for every KNOWN unclaimed system, whose territory is nearest.
+func _check_growth_room(b: Rect2) -> void:
+	var mine := Vector2(b.position.x + b.size.x * 0.15, b.get_center().y)
+	var theirs := Vector2(b.end.x - b.size.x * 0.15, b.get_center().y)
+	var st: Dictionary = _state([{"position": mine}])
+	st["known_systems"] = [
+		{"owner_id": 1, "position": theirs, "seen_turn": 5},
+		# two neutrals hugging my side, one hugging theirs
+		{"owner_id": -1, "position": mine + Vector2(30, 0), "seen_turn": 5},
+		{"owner_id": -1, "position": mine + Vector2(0, 30), "seen_turn": 5},
+		{"owner_id": -1, "position": theirs + Vector2(-30, 0), "seen_turn": 5},
+	]
+	var out: String = LlmPromptBuilder.situation_block(st)
+	if not "2 nearest to you" in out:
+		_fail("1c: expected 2 neutrals nearest to me — got: %s" % out.strip_edges())
+	if not "1 to p1" in out:
+		_fail("1c: expected 1 neutral nearest to p1 — got: %s" % out.strip_edges())
+
+
+## 1d — border width per rival, and 1e — how old the picture is. Control for 1e: fresh intel says nothing.
+func _check_borders_and_age(b: Rect2) -> void:
+	var mine := b.get_center()
+	var near := mine + Vector2(UniverseGenerator.MAX_SYSTEM_DISTANCE * 0.5, 0)
+	var st: Dictionary = _state([{"position": mine}, {"position": mine + Vector2(0, 20)}])
+	st["current_turn"] = 30
+	# seen just now: no staleness line, but a border line
+	st["known_systems"] = [{"owner_id": 1, "position": near, "seen_turn": 30}]
+	var fresh: String = LlmPromptBuilder.situation_block(st)
+	if not "borders you along 2" in fresh:
+		_fail("1d: two of my systems are within range of p1 — got: %s" % fresh.strip_edges())
+	if "turns old" in fresh:
+		_fail("1e: intel seen this very turn reported as stale")
+	st["known_systems"] = [{"owner_id": 1, "position": near, "seen_turn": 12}]
+	var stale: String = LlmPromptBuilder.situation_block(st)
+	if not ("18 turns old" in stale and "turn 12" in stale):
+		_fail("1e: an 18-turn-old picture is not reported — got: %s" % stale.strip_edges())
 
 
 func _at(pos: Vector2) -> Array:
@@ -75,7 +131,7 @@ func _fail(msg: String) -> void:
 
 func _verdict() -> void:
 	if _fails.is_empty():
-		print("[situ] RESULT PASS — the block names the right corner, edge and centre")
+		print("[situ] RESULT PASS — position, darkness, growth room, borders and intel age")
 		quit(0)
 		return
 	for f in _fails:

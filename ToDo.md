@@ -10,9 +10,14 @@
     sitzt — Ecke/Rand/Mitte aus dem Schwerpunkt der eigenen Systeme gegen `generation_bounds()`. Kein neuer
     Informationskanal: der Mensch sieht dieses Rechteck seit Runde 1 gestrichelt und nebelunabhängig.
     In **Stufen** statt Koordinaten, damit das Bild nicht von Runde zu Runde wackelt.
-  - Offen in Stufe 1: **1b** Richtung der Dunkelheit, **1c** Wachstumsraum über Neutralen-Nähe,
-    **1d** Anmarschwege/Engstellen, **1e** Alter der Information. Danach Abnahme-Lauf: erwartet wird
-    *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium wie FUT-40 D).
+  - **Stufe 1b–1e ✅ erledigt** (LM-91): Richtung der Dunkelheit, Wachstumsraum über Neutralen-Nähe,
+    Grenzbreite je Rivale, Alter der Information (`STALE_INTEL_TURNS`). Beispielausgabe:
+    *„You sit in the SOUTH-WEST corner. You have seen NOTHING in the NORTH and EAST. Unclaimed systems you
+    know of: 2 — 1 nearest to you, 1 to p2. p1 borders you along 2 of your systems. Your picture of p2 is
+    19 turns old."* Fünf Zeilen, keine Koordinaten.
+  - **Stufe 1 ist damit fertig bis auf die Abnahme.** Offen: der Abnahme-Lauf über die vier Standard-Seeds
+    — erwartet wird *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium
+    wie FUT-40 D), plus das A/B aus §6.5, ob die Koordinaten jetzt schaden.
   - Stufen 2–5 (Punktewertung, Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind

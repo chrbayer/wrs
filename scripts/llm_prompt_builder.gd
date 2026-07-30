@@ -19,6 +19,8 @@ const _RELATIONS_MAX: int = 4   # FUT-47: cap RELATIONS lines (worst actors firs
 # FUT-47 B: subjective per-player notes the model writes about others. Kept SHORT and few — they are a
 # social colour layer on top of the objective ledger, and long free text is where drift creeps in.
 const _NOTE_MAX_LEN: int = 120
+## FUT-49 §6 (1e): from how many turns old an intel picture is worth calling out as stale.
+const _STALE_INTEL_TURNS: int = 5
 const _NOTES_MAX: int = 4
 # FUT-47 B: the trust axis a note must commit to. Forcing a relationship verdict (GBNF enum) is what keeps
 # the field social — free text drifted into map talk ("weak, easy prey") no matter how the guidance was
@@ -956,7 +958,101 @@ static func situation_block(state: Dictionary) -> String:
 		where = "the %s-%s corner of the universe" % [ns, we]
 	elif ns != "" or we != "":
 		where = "the %s edge of the universe" % (ns + we)
-	return "\n\n== YOUR SITUATION ON THE MAP ==\nYou sit in %s." % where
+	var lines: Array[String] = ["You sit in %s." % where]
+
+	# 1b — where you have seen NOTHING. A statement about your own ignorance, so it leaks nothing: a
+	# direction counts as dark when no system you know of lies in that outer third of the universe.
+	var known: Array = state.get("known_systems", [])
+	var seen: Array = []
+	for sys in owned:
+		seen.append(_sys_pos(sys))
+	for k in known:
+		seen.append(_sys_pos(k))
+	var dark: Array[String] = []
+	for dir_name in ["NORTH", "SOUTH", "WEST", "EAST"]:
+		var any := false
+		for pos in seen:
+			var f: float = (pos.y - b.position.y) / b.size.y if dir_name in ["NORTH", "SOUTH"] \
+				else (pos.x - b.position.x) / b.size.x
+			if (dir_name == "NORTH" and f <= 0.3333) or (dir_name == "SOUTH" and f >= 0.6667) \
+					or (dir_name == "WEST" and f <= 0.3333) or (dir_name == "EAST" and f >= 0.6667):
+				any = true
+				break
+		if not any:
+			dark.append(dir_name)
+	if not dark.is_empty():
+		lines.append("You have seen NOTHING in the %s — someone may be growing there unobserved." % " and ".join(dark))
+
+	# 1c — growth room. For every UNCLAIMED system you know of, whose territory is nearest? This is the
+	# honest form of "he has more space than me": computed only from what you have actually seen.
+	var owners: Dictionary = {}   # player id -> Array[Vector2]
+	var pid: int = int(state.get("player_id", -1))
+	owners[pid] = []
+	for sys in owned:
+		owners[pid].append(_sys_pos(sys))
+	var neutrals: Array = []
+	for k in known:
+		var oid: int = int(k.get("owner_id", -1))
+		if oid < 0:
+			neutrals.append(_sys_pos(k))
+		else:
+			if not owners.has(oid):
+				owners[oid] = []
+			owners[oid].append(_sys_pos(k))
+	if not neutrals.is_empty() and owners.size() > 1:
+		var nearest: Dictionary = {}
+		for npos in neutrals:
+			var best := -1
+			var bestd := INF
+			for o in owners:
+				for opos in owners[o]:
+					var dd: float = npos.distance_squared_to(opos)
+					if dd < bestd:
+						bestd = dd
+						best = int(o)
+			if best >= 0:
+				nearest[best] = int(nearest.get(best, 0)) + 1
+		var parts: Array[String] = []
+		if nearest.has(pid):
+			parts.append("%d nearest to you" % int(nearest[pid]))
+		for o in nearest:
+			if int(o) != pid:
+				parts.append("%d to p%d" % [int(nearest[o]), int(o)])
+		lines.append("Unclaimed systems you know of: %d — %s." % [neutrals.size(), ", ".join(parts)])
+
+	# 1d — who presses on you, and how broadly. Not "you border p3" but along how many of your systems.
+	var border: Dictionary = {}
+	for sys in owned:
+		var spos := _sys_pos(sys)
+		for k in known:
+			var koid: int = int(k.get("owner_id", -1))
+			if koid < 0 or koid == pid:
+				continue
+			if spos.distance_to(_sys_pos(k)) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+				if not border.has(koid):
+					border[koid] = {}
+				border[koid][sys] = true
+	for o in border:
+		lines.append("p%d borders you along %d of your systems." % [int(o), (border[o] as Dictionary).size()])
+
+	# 1e — how OLD your picture of each rival is. "not visible" means the same to the model whether the
+	# contact was lost three turns ago or thirty; the turn it was last seen is the difference.
+	var turn: int = int(state.get("current_turn", 0))
+	var last_seen: Dictionary = {}
+	for k in known:
+		var koid2: int = int(k.get("owner_id", -1))
+		if koid2 < 0 or koid2 == pid:
+			continue
+		var st: int = int(k.get("seen_turn", -1))
+		if st > int(last_seen.get(koid2, -1)):
+			last_seen[koid2] = st
+	for o2 in last_seen:
+		var age: int = turn - int(last_seen[o2])
+		if age >= _STALE_INTEL_TURNS:
+			lines.append("Your picture of p%d is %d turns old (last seen turn %d)." % [
+				int(o2), age, int(last_seen[o2])])
+
+	return "\n\n== YOUR SITUATION ON THE MAP ==\n" + "\n".join(lines)
 
 
 ## Position of a system entry, which may be a StarSystem node (live game) or a plain Dictionary (tests,

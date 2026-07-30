@@ -17,7 +17,8 @@
 #              without its 5.3 s cost (PERF-01)
 #  13. draw    every drawing call sizes its lines in DEVICE pixels, so nothing vanishes under the
 #              canvas scaling or the map zoom (SC-25b)
-#  14. situ   the AI is told where it sits in the universe — corner/edge/centre (FUT-49 §6)
+#  14. situ   the map situation the AI could not derive: where it sits, where it has seen nothing,
+#              who has growth room, who borders it how broadly, how old its picture is (FUT-49 §6)
 #  15. alli    an allied player gets no new alliance partners in its options (#45)
 #  16. llmc   cancelling an in-flight LLM request is silent, a real failure still speaks (LM-86)
 #  17. exit   quitting from a RUNNING game leaves nothing suspended — checked on the process OUTPUT,
@@ -188,7 +189,7 @@ run_situ() {
     out=$("$GODOT" --headless --script res://tools/situation_block_test.gd 2>&1 | grep -E "^\[situ\]")
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
-    verdict "$rc" "situ" "the AI is told where it sits in the universe (FUT-49 §6)"
+    verdict "$rc" "situ" "map situation: position, darkness, growth room, borders, intel age (FUT-49 §6)"
 }
 
 run_alli() {

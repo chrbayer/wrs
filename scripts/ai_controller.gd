@@ -221,6 +221,7 @@ static func _build_state(player_id: int, tactic: int,
 				"position": sys.position,
 				"production_rate": sys.production_rate,
 				"is_rebel": sys.is_rebel,
+				"seen_turn": mem.get("seen_turn", -1),  # FUT-49 §6: intel age, for the situation block
 			})
 
 	var my_fleets: Array = []
