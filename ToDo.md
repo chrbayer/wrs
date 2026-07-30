@@ -15,9 +15,19 @@
     *„You sit in the SOUTH-WEST corner. You have seen NOTHING in the NORTH and EAST. Unclaimed systems you
     know of: 2 — 1 nearest to you, 1 to p2. p1 borders you along 2 of your systems. Your picture of p2 is
     19 turns old."* Fünf Zeilen, keine Koordinaten.
-  - **Stufe 1 ist damit fertig bis auf die Abnahme.** Offen: der Abnahme-Lauf über die vier Standard-Seeds
-    — erwartet wird *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium
-    wie FUT-40 D), plus das A/B aus §6.5, ob die Koordinaten jetzt schaden.
+  - ⚠ **Stufe 1 ist gebaut, aber NICHT abgenommen — bewusst verschoben am 30.07.** Der Code ist committet
+    (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
+    - Ein LLM-Lauf über die vier Standard-Seeds (42–45, gleiche Rotationen), ~2,5 h.
+    - Erwartet wird **keine Änderung im Ausgang** — Stufe 1 ist absichtlich kein Balance-Eingriff.
+    - Der eigentliche Prüfpunkt ist, ob die **Begründungen die Lage zitieren** (Ecke, Dunkelheit,
+      Wachstumsraum). Dasselbe Kriterium wie FUT-40 D: dort standen die Schild-Daten längst im Prompt und
+      wurden trotzdem nie benutzt — erst die Erwähnung im `reason` bewies, dass sie ankommen. Ohne diesen
+      Nachweis ist unbekannt, ob der Block wirkt oder nur Tokens kostet.
+    - Dazu das A/B aus §6.5: schaden die `@(x,y)`-Koordinaten jetzt, wo es die Verdichtung gibt?
+    ⚠ **Konsequenz für die Staffelung:** §8 verlangt je eine Messung zwischen den Stufen. Wer Stufe 2
+    (Punktewertung) beginnt, bevor Stufe 1 abgenommen ist, gibt genau die Zuordenbarkeit auf, für die die
+    Staffelung existiert — dann wirken zwei Prompt-Änderungen gleichzeitig auf dieselben Entscheidungen.
+    Das ist vertretbar, aber es ist eine Entscheidung, keine Nachlässigkeit.
   - Stufen 2–5 (Punktewertung, Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
