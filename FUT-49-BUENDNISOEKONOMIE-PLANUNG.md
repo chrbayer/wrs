@@ -244,7 +244,8 @@ in §1–§5 als Probleme benannt sind:
 
 ⚠ **Neues Risiko:** ein Dreierblock in einer Viererpartie ist 3 gegen 1 und könnte das Spiel sofort
 beenden. Die Siegschwelle muss also mit der Blockgröße **wachsen**, sonst ersetzt der Block den Alleingang
-statt ihn zu ergänzen. Das ist die erste Stellschraube, die vor allen anderen kalibriert werden muss.
+statt ihn zu ergänzen. Das ist die erste Stellschraube, die vor allen anderen kalibriert werden muss — und sie hängt mit §7.8
+zusammen: Sieg und Rebellion müssen dieselbe Antwort darauf geben, ob ein Block eine Einheit ist.
 
 ### 7.2 Tiebreaker: seltener ausgelöscht zu werden (E1, geklärt 2026-07-30)
 
@@ -302,7 +303,9 @@ mehr zuzuordnen, welcher Parameter welche Wirkung hatte. Vorschlag für die Reih
 
 1. **§6 Wahrnehmung** (Universumsgrenzen + Lage-Block) — unabhängig von allem anderen, kein Balance-Risiko.
 2. **Punktewertung 3/1/0 als KI-Zielfunktion** (E4) — verändert Verhalten, aber keine Regeln.
-3. **Blöcke statt Paare** (E3) mit skalierender Siegschwelle — die eigentliche Regeländerung.
+3. **Blöcke statt Paare** (E3) mit skalierender Siegschwelle **und blockweiter Rebellion** (§7.8) — die
+   eigentliche Regeländerung. Beide Hälften gehören in denselben Schritt: sähe der Sieg den Block und die
+   Bremse nicht, wäre der Block ein dominanter Zug.
 4. **Laufzeit** als verhandelter Term (§3).
 5. **Telemetrie** als Term (§4) samt Verdünnung des Basis-Bündnisses.
 
@@ -372,6 +375,52 @@ ohne Kompensation. Drei Wege, keiner davon entschieden:
    und braucht eine eigene Begründung im Ruleset.
 
 Weg 1 ist der sauberste, weil Telemetrie ohne Logistik auskommt und AI-70s Begründung damit gar nicht greift.
+
+### 7.8 Rebellion muss den Block sehen — sonst ist die Bremse ausgehebelt
+
+**Befund im heutigen Code:** der Aufstands-Check rechnet **rein individuell**. `_get_player_dominance` und
+der eigentliche Auslöser bilden je Spieler einen Machtwert (Systeme × `REBELLION_DOMINANCE_WEIGHT_SYSTEMS`,
+Kampfkraft × …_COMBAT, Produktion × …_PRODUCTION), teilen ihn durch den Durchschnitt **aller aktiven
+Spieler** und lösen ab `REBELLION_DOMINANCE_FACTOR` (1,3) aus. **`alliances` kommt darin nicht vor** — kein
+einziges Mal.
+
+**Das ist schon heute eine Lücke, nicht erst mit Blöcken.** Die Rebellion ist die Hauptbremse gegen
+Überdehnung, und sie sieht Bündnisse nicht: zwei Verbündete bei je 1,29 halten zusammen weit mehr Macht,
+als ein Einzelner je halten könnte, ohne dass ein Stern aufbegehrt. **Ein Bündnis ist damit ein Werkzeug
+zur Aufstandsvermeidung.**
+
+Der Nenner verstärkt es: geteilt wird durch den Durchschnitt der **aktiven** Spieler. Räumt ein Block
+Dritte weg, sinkt deren Zahl, der Durchschnitt steigt — und die Dominanz der Blockmitglieder **sinkt
+rechnerisch**, während ihre reale Machtkonzentration gerade zunimmt.
+
+Mit E3 (Blöcke, §7.1) würde daraus ein dominanter Zug: drei Mitglieder bei je 1,29 kontrollieren praktisch
+die Karte bei null Aufstandsdruck. Die Bremse wäre gegen genau die Struktur wirkungslos, die dieses
+Dokument einführt.
+
+**Vorschlag: der Block zählt — Schwelle und Risiko getrennt.**
+
+- Die **Schwelle** wird gegen die **Blockmacht** geprüft (Summe der Mitglieder).
+- Das **Aufstandsrisiko je Mitglied** wird nach seinem **Anteil am Block** gewichtet.
+
+Damit trägt der Riese die Hauptlast, der Zwerg spürt es, wird aber nicht zerrissen. Das löst den einzigen
+ernsthaften Einwand gegen „Block zählt" — dass ein kleiner Partner Aufstände für fremde Größe bekäme.
+
+**Was dabei als Anreiz herausfällt, ist genau der gewünschte:** wer sich einem Riesen anschließt, bekommt
+Aufstände. Die Überlegung „ein schwacher Spieler wird sich kaum mit einem starken verbünden" ist bisher
+reine Voraussicht; hiermit wird sie eine **spürbare Rechnung**. Das Bündnis mit dem Führenden wird teuer,
+das unter Schwachen bleibt billig — dieselbe Korrektur, die §2 über die Punkte erzeugt, hier ein zweites
+Mal über die Mechanik.
+
+⚠ **Es ist dieselbe Frage wie die Schwellenskalierung in §7.1:** sieht das Spiel einen Block als *eine*
+Einheit oder als Mitglieder? **Sieg und Rebellion müssen darauf dieselbe Antwort geben**, sonst entsteht
+ein Widerspruch — ein Block zählt für den Sieg als Einheit, für die Bremse aber nicht. Genau dieser
+Widerspruch besteht heute schon in kleiner Form: der geteilte Sieg summiert die Produktion beider Partner,
+die Rebellion nicht.
+
+**Dass der Hebel greift, ist belegt:** im #95-Lauf nennen **vier von sechs Kündigungen** die eigene Dominanz
+als Grund (1,92 / 1,77 / 1,57 / 1,34). Dominanz ist für die KI ein nachweislich wirksamer
+Entscheidungstreiber — was die Frage, ob sie den Block sieht oder nur den Einzelnen, umso folgenreicher
+macht.
 
 ## 8. Was dieses Dokument nicht weiß
 

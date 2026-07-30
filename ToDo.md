@@ -70,9 +70,14 @@
   dieselbe Skalarzahl „wie viel Preisgabe" zusammen, während Laufzeit × Preisgabe wirklich orthogonal ist.
   Empfangenes Wissen bleibt nach dem Pakt stehen (das gibt der Währung Zähne). **Das Basis-Bündnis verliert
   AL-53 (geteilte Sicht)** — bewusst, damit die Währung überhaupt existiert.
-  ⚠ **Damit sind alle Entscheidungen gefallen, aber zwei Dinge offen:** die Schwellenskalierung nach
-  Blockgröße (§7.1, erste Stellschraube) und die **Heuristik-KI** — sie lehnt nach AI-70 jeden bezahlten
-  Term ab, verliert also die Sicht und kann sie nicht zurückkaufen (§7.7, drei Wege, keiner entschieden).
+  ⚠ **Damit sind alle Entscheidungen gefallen, aber drei Dinge offen:** die Schwellenskalierung nach
+  Blockgröße (§7.1), die **Heuristik-KI** — sie lehnt nach AI-70 jeden bezahlten Term ab, verliert also die
+  Sicht und kann sie nicht zurückkaufen (§7.7, drei Wege, keiner entschieden) — und die **Rebellion**
+  (§7.8): der Aufstands-Check rechnet rein individuell, `alliances` kommt darin **gar nicht** vor. Damit ist
+  ein Bündnis schon heute ein Werkzeug zur Aufstandsvermeidung, und mit Blöcken würde die Hauptbremse des
+  Spiels gegen genau die neue Struktur wirkungslos. Vorschlag: Schwelle gegen die Blockmacht, Risiko je
+  Mitglied nach Anteil gewichtet. Sieg und Rebellion müssen dieselbe Antwort geben, ob ein Block eine
+  Einheit ist.
   Mit AL-53 ziehen Requirement **und** der Prüfschritt `run_checks.sh blip` um, statt rot zu werden. Umsetzung **gestaffelt** nach §7.5, je eine Messung dazwischen.
   **§6 ist eine eigene, unabhängige Baustelle: die Wahrnehmung der KI.** Die Geometrie steckt schon im
   Prompt, nur als Koordinatentabelle — es fehlt die Verdichtung, nicht die Information (kein FoW-Risiko,
