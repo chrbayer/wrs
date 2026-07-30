@@ -15,6 +15,11 @@
     *„You sit in the SOUTH-WEST corner. You have seen NOTHING in the NORTH and EAST. Unclaimed systems you
     know of: 2 — 1 nearest to you, 1 to p2. p1 borders you along 2 of your systems. Your picture of p2 is
     19 turns old."* Fünf Zeilen, keine Koordinaten.
+  - **Stufe 1f offen und wichtig:** Übersicht und Optionen sprechen verschiedene Sprachen — der Block sagt
+    „Südwest-Ecke, p1 grenzt von Norden", die Optionen sagen `S12 @(340,520)`. Ohne Richtungsmarke **am
+    System** müsste das Modell die Koordinate selbst gegen die Grenzen rechnen; der Block informiert damit
+    die Haltung, aber nicht die Zielwahl. Fix wie FUT-40 D: Richtung ans System, nicht nur in die Übersicht
+    (Sektor, wessen Grenze zugewandt, ob dahinter Unerkundetes liegt). FUT-49 §8 Stufe 1f.
   - ⚠ **Stufe 1 ist gebaut, aber NICHT abgenommen — bewusst verschoben am 30.07.** Der Code ist committet
     (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
     - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
