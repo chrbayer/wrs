@@ -80,6 +80,18 @@ Eine Achse, auf der beide dasselbe wollen, ist keine Verhandlung. Diese ist eine
 **Zahl**, also für ein Sprachmodell greifbar — die 68 % konditionierten Angebote belegen, dass Terms
 genutzt werden, wenn sie konkret angeboten sind.
 
+**Belegt, dass das Modell so eine Entscheidung überhaupt trifft (#95-Lauf):** sobald „halten oder brechen"
+mit einem **Anlass** gestellt wird, argumentiert es — *„Dominance at 1.57 makes solo win viable; terminating
+alliance with p1 immediately after taking S0 maximizes payout."* Vier von sechs Kündigungen nannten die
+eigene Dominanz. Ohne Anlass war es reiner Reflex (8 von 8 gebrochen bzw. 66 % der Züge bestätigt). Die
+Wette dieses Abschnitts — ein Ablaufdatum stellt die Frage von selbst — steht damit nicht mehr nur auf
+Analogie.
+
+⚠ **Kalibrierungshinweis aus demselben Lauf:** die Lebensdauern waren **zweigipfelig** — gebrochen nach
+2, 2, 2, 5, 5, 9 Runden, oder gar nicht (zwei Pakte über 50 und 36 Runden). Entweder der Pakt taugt nichts
+und stirbt früh, oder er hält. Falls sich das bestätigt, sind **mittlere** ausgehandelte Laufzeiten
+(„40 Runden") womöglich unnatürlich, und der interessante Verhandlungsbereich liegt kurz.
+
 **Nebeneffekt, der eine offene Baustelle schließt:** eine verhandelte Laufzeit liefert einen
 *natürlichen* Moment, an dem „halten oder brechen" gefragt wird — der Ablauf. Das Ereignis-Gate aus
 **#95** existiert nur, weil es diesen Moment heute nicht gibt. Es ist damit eine **Zwischenlösung** und
@@ -126,6 +138,12 @@ erstenmal überhaupt einstellbar (über den Punktabstand, nicht über die Siegsc
 
 Belegt ist, wie scharf die Kippe heute ist: **ein Prompt-Detail hat den Ausgang von 4/4 solo auf
 4/4 geteilt umgeworfen** (#95). Das ist kein KI-Befund, das ist ein Anreiz-Befund.
+
+**Präziser, aus dem dritten Arm desselben Laufs:** nicht das *Halten* eines Bündnisses löst den geteilten
+Sieg aus, sondern das Halten **bis ins Endspiel**. Mit dem Ereignis-Gate überlebten zwei Pakte 50 bzw.
+36 Runden — und alle vier Spiele endeten trotzdem **solo**, weil genug Pakte spät genug brachen. Der
+geteilte Sieg feuert also genau dann, wenn ein Pakt bis zur Entscheidung trägt. Das ist das schmale Band
+aus dem Absatz darüber, und es ist damit gezeigt statt behauptet.
 
 ## 6. Was die KI dafür zusätzlich braucht: Verdichtung, nicht mehr Daten
 
@@ -237,7 +255,11 @@ in §1–§5 als Probleme benannt sind:
 2. **Verrat bekommt endlich ein Publikum.** In §4 steht, dass Verrat heute nichts kostet, weil bei
    4 Spielern und 2 Pakten oft kein Dritter mehr da ist, der ihn bestrafen könnte. In einem Block **sieht
    ein Dritter** den Bruch. Reputation wird wirksam, ohne dass man sie mechanisch erzwingen muss.
-3. **Die Punktewertung verdünnt sich mit der Blockgröße von selbst.** Teilen drei den Sieg, ist er für
+3. **Verrat wird überhaupt erst messbar.** Bei einem Pakt je Spieler entstehen ~2 Bündnisse pro Partie,
+   also ~2 Verratsgelegenheiten — und das ist die bindende Grenze, nicht die Spiellänge: ein Lauf mit
+   100 statt 40 Runden brachte **11 statt 10** `terminate`-Ereignisse. Solange das so bleibt, ist die
+   ganze Verrats-Dimension statistisch unsichtbar (ToDo #13/#15 hängen genau daran).
+4. **Die Punktewertung verdünnt sich mit der Blockgröße von selbst.** Teilen drei den Sieg, ist er für
    jeden weiter 1 Punkt gegen 3 für den Alleingang. Je größer der Block, desto schlechter das Geschäft —
    **die Rangfolge solo > geteilt verstärkt sich automatisch**, ohne Zusatzregel. Das ist das genaue
    Gegenteil von heute (§1.2), wo ein Paar seine Schwelle *leichter* erreicht als ein Einzelner.
@@ -430,6 +452,32 @@ die Rebellion nicht.
 als Grund (1,92 / 1,77 / 1,57 / 1,34). Dominanz ist für die KI ein nachweislich wirksamer
 Entscheidungstreiber — was die Frage, ob sie den Block sieht oder nur den Einzelnen, umso folgenreicher
 macht.
+
+### 7.9 Zwei Befunde, die für den ganzen Entwurf gelten
+
+**⚠ Jeder neue Term-Slot wird reflexhaft gefüllt.** In dieser Sitzung **zweimal** gemessen: als `terminate`
+die einzige legale Aktion eines Verbündeten war, brach das Modell 8 von 8 Pakten (Median-Lebensdauer
+1 Runde) mit Begründungen, die das Bündnis nicht einmal erwähnten; als `affirm` danebentrat, bestätigte es
+auf **66 %** aller Züge. Beides ist dasselbe Muster: *eine Möglichkeit wird ausgeübt, weil sie angeboten
+wird* — bekannt aus FUT-40 (upgrade, Schilde).
+
+Dieser Entwurf fügt **drei neue Slots** hinzu: Laufzeit, Telemetrie-Stufe, Richtung. Zusammen mit den
+vorhandenen Schiffs-Termen sind das fünf. Konsequenzen, die nicht verhandelbar sind:
+
+- **Gestaffelt einführen** (§7.5), je eine Messung dazwischen — sonst ist nicht zuzuordnen, welcher Slot
+  welches Verhalten erzeugt.
+- **Jeder Slot braucht eine Ruhestellung, die strukturell erreichbar ist** — nicht nur eine Bitte im Prompt.
+  Beim Bündnis leistet das das Ereignis-Gate; bei Termen wäre das Gegenstück, sie nur dort anzubieten, wo
+  sie sinnvoll sind, statt in jedem Angebot.
+- **Die Prüfung ist die Begründung, nicht die Häufigkeit.** Ein Term, der benutzt wird, ohne im `reason`
+  vorzukommen, ist Reflex; taucht er dort auf, ist er Entscheidung. Genau dieser Unterschied hat den
+  #95-Befund getragen.
+
+**Entwarnung: haltende Bündnisse verlängern die Partien nicht.** Naheliegende Sorge, weil zwei Spieler, die
+sich nicht angreifen dürfen, das Spiel bremsen könnten. Über die drei Arme gemessen sind die mittleren
+Spiellängen praktisch gleich — **49,8 / 51,5 / 50,0** Runden, obwohl die Bündnis-Lebensdauer zwischen
+Median 1 und „hält bis zum Schluss" schwankte. (Auf einem einzelnen Seed sah es anders aus — s42 ging von
+T46 auf T72 —, über vier Seeds trägt es nicht. Ein weiterer Fall, in dem n=1 in die Irre führt.)
 
 ## 8. Was dieses Dokument nicht weiß
 
