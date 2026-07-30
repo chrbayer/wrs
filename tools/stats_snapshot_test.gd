@@ -1345,8 +1345,14 @@ func _check_bloc_numbers() -> void:
 		_fail("SC-28b: own share of the bloc implausible: %f" % mine)
 	var snap := {"player_id": 0, "full_reveal": false, "diplomacy": d, "players_left": 4}
 	var text: String = g._stats_text_diplomacy(snap)
-	if not ("INDIVIDUAL" in text or "Einzeldominanz" in text):
-		_fail("SC-28b: the revolt caveat is missing — the share would imply a risk that does not exist")
+	# Assert the WIRING, not the wording: the renderer must emit the note that the bloc is not summed.
+	# Matching on a phrase breaks the moment the text is rephrased or the language changes — which is
+	# exactly what happened once here.
+	var note: String = g._t("stats_diplo_bloc_revolt_note")
+	if note.strip_edges().is_empty():
+		_fail("SC-28b: the revolt note has no translation")
+	elif not note in text:
+		_fail("SC-28b: the revolt note is missing — the share would imply a risk that does not exist")
 	print("[stats]   bloc sample:\n%s" % text)
 	g.free()
 
