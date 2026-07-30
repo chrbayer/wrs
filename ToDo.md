@@ -23,7 +23,11 @@
   - **Sauberkeit der Stände (nach Hinweis korrigiert):** Stufe 2 und 3b/3c lagen bereits ÜBER Stufe 1, ein
     aus der Spitze gebautes Binary enthielt also alle drei — „Stufe 1 messen" hatte keine saubere Quelle.
     1f wurde deshalb auf einem Branch **ab `796b44a`** gebaut, dort getestet, mit **Tag `fut49-stage1`**
-    versehen und per cherry-pick zurückgeholt. Binaries jetzt ehrlich benannt:
+    versehen und per cherry-pick zurückgeholt (Inhalt gegen das Original gedifft: identisch).
+    Der Hilfs-**Branch ist gelöscht**, weil er denselben Namen wie das Tag trug und jedes git-Kommando eine
+    Mehrdeutigkeitswarnung ergab; **das Tag `fut49-stage1` bleibt** und hält den Commit erreichbar — es ist
+    der dauerhafte Marker, aus dem sich ein sauberes Stufe-1-Binary jederzeit neu bauen lässt.
+    Binaries ehrlich benannt:
     `exports/wrs_sim_stage1` = Stufe 1 **vollständig** (1a–1f), `wrs_sim_stage1ae_verworfen` = der
     verworfene Zwischenstand 1a–1e, `wrs_sim_stage2` = Stufen 1a–1e + 2.
   - **Teilbefund aus dem abgebrochenen Lauf** (s42, 30 Runden, gleiche Suchmuster): Lage-Sprache in den
