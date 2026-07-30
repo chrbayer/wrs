@@ -56,6 +56,7 @@ func _init() -> void:
 	_check_growth_room(b)
 	_check_borders_and_age(b)
 	_check_direction_tags(b)
+	_check_option_marks(b)
 	_verdict()
 
 
@@ -151,6 +152,64 @@ func _check_direction_tags(b: Rect2) -> void:
 		_fail("1f: a rival across the whole map counted as adjoining")
 
 
+## 1g — the mark has to sit ON THE OPTION, and the partner facts ON THE PARTNER. The inventory placement
+## from 1f was cited 0 times in 392 decisions; the prompt tells the model to pick from the option lists, so
+## that is where a decision input belongs (same lesson as FUT-40 D).
+func _check_option_marks(b: Rect2) -> void:
+	# Lean by design: an option line repeats per candidate, and the owner is already named there, so the
+	# option mark must NOT carry `faces pN` — only the sector and whether it opens new ground.
+	var rim := Vector2(b.position.x + b.size.x * 0.08, b.get_center().y)
+	var st := {"player_id": 0, "current_turn": 10, "owned_systems": [{"position": b.get_center()}],
+		"known_systems": []}
+	var mark: String = LlmPromptBuilder._opt_dir_tag(rim, st)
+	if not " W" in mark:
+		_fail("1g: a western target is not marked W — got '%s'" % mark)
+	if not "opens-dark" in mark:
+		_fail("1g: nothing known lies beyond it, yet it is not marked opens-dark — got '%s'" % mark)
+	if "faces p" in mark:
+		_fail("1g: the option mark repeats the owner, which the option already names — got '%s'" % mark)
+	# Control: with known territory further out it must NOT claim to open new ground.
+	var st2 := {"player_id": 0, "current_turn": 10, "owned_systems": [{"position": b.get_center()}],
+		"known_systems": [{"owner_id": 2, "position": Vector2(b.position.x + 2.0, b.get_center().y), "seen_turn": 9}]}
+	if "opens-dark" in LlmPromptBuilder._opt_dir_tag(rim, st2):
+		_fail("1g: still marked opens-dark although a known system lies beyond it")
+
+	# The diplomacy half: how broadly they border, and how many known neutrals sit nearer to THEM.
+	var mine := Vector2(b.position.x + b.size.x * 0.2, b.get_center().y)
+	var far := Vector2(b.end.x - b.size.x * 0.2, b.get_center().y)
+	var dst := {"player_id": 0, "current_turn": 10,
+		"owned_systems": [{"position": mine}, {"position": mine + Vector2(0, 20)}],
+		"known_systems": [
+			{"owner_id": 1, "position": mine + Vector2(60, 0), "seen_turn": 10},
+			{"owner_id": -1, "position": far, "seen_turn": 10},
+		]}
+	var ps: String = LlmPromptBuilder.partner_situation(dst, 1)
+	if not "borders you along 2" in ps:
+		_fail("1g/diplo: border width wrong — got '%s'" % ps)
+	# Control: an unseen player yields nothing rather than a confident zero.
+	if LlmPromptBuilder.partner_situation(dst, 3) != "":
+		_fail("1g/diplo: a player never seen still produces a situation line")
+
+	# ⚠ The wiring, not just the helper. 1f failed precisely because a correct helper sat in the wrong
+	# place, so this drives diplomacy_options() and checks the PARTNER LINE itself carries the facts.
+	var infos: Array = []
+	for i in range(3):
+		infos.append({"id": i, "is_eliminated": false})
+	var wst := dst.duplicate(true)
+	wst["current_turn"] = 9            # past ALLIANCE_OPENING_MIN_TURN
+	wst["players_info"] = infos
+	wst["alliances"] = []
+	wst["negotiations"] = []
+	wst["contested_ids"] = []
+	wst["new_ai_state"] = {}
+	wst["ruleset"] = Ruleset.new()
+	var opts: String = LlmPromptBuilder.diplomacy_options(wst)
+	if not "negotiate to propose" in opts:
+		_fail("1g/diplo: no partner option at all — the check would prove nothing (got: %s)" % opts.strip_edges().substr(0, 120))
+	elif not "borders you along" in opts:
+		_fail("1g/diplo: the partner OPTION does not carry the situation — helper right, placement wrong (got: %s)" % opts.strip_edges().substr(0, 200))
+
+
 func _at(pos: Vector2) -> Array:
 	return [{"position": pos}]
 
@@ -171,7 +230,7 @@ func _fail(msg: String) -> void:
 
 func _verdict() -> void:
 	if _fails.is_empty():
-		print("[situ] RESULT PASS — position, darkness, growth room, borders, intel age, direction tags")
+		print("[situ] RESULT PASS — situation block, tags at the system, and marks on the options")
 		quit(0)
 		return
 	for f in _fails:

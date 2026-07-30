@@ -42,10 +42,18 @@
     in der Bestandsliste. Zwei weitere Seeds hätten eine Zahl verfeinert, nicht die Konsequenz geändert.
     ⚠ Meine erste Auswertung war zu optimistisch („3 % konkret") — das hing allein am gewöhnlichen Wort
     `edge`. Wer nachmisst, muss es ausschließen.
-  - **Nächster Schritt: Stufe 1g** (FUT-49 §8) — die Lage **an die Option**, doppelt genutzt: militärisch
-    an Angriff/Expansion/Reinforce, diplomatisch an den Partner (wie breit er angrenzt, wie viele
-    unbesetzte Sterne näher an ihm liegen). Letzteres ist die Größe, die eine Bündniswahl wirklich braucht:
-    **wer wächst**, nicht wer ist groß.
+  - **Stufe 1g ✅ gebaut** (LM-94): die Lage sitzt jetzt **an der Option**. Militärisch trägt jeder
+    Angriffs-/Expansionskandidat Sektor und `opens-dark` — real im Prompt:
+    `S13[NEUTRAL d201 t2 prod3 estDef9 CAN-TAKE N opens-dark]`. Diplomatisch trägt die Partner-Option, wie
+    breit er angrenzt und wie viele bekannte unbesetzte Sterne näher an ihm liegen — also **wer wächst**,
+    nicht wer ist groß. Die Options-Marke ist bewusst **schlanker** als die Bestandsmarke: sie wiederholt
+    sich je Kandidat, und der Besitzer steht dort ohnehin schon.
+    ⚠ Der Test fährt `diplomacy_options()` selbst, nicht nur den Helfer — 1f ist ja gerade daran
+    gescheitert, dass ein *richtiger* Helfer an der *falschen* Stelle saß. Gegenprobe: ohne die Verdrahtung
+    meldet er „helper right, placement wrong".
+  - **Noch nicht gemessen:** ob 1g zitiert wird. Kriterium unverändert (Nennung in der Begründung, keine
+    Verschlechterung), Baseline `alliance-reflex-todo95/affirm-gate`, Vergleichsstand die 392
+    Entscheidungen aus `perception-stage1-todo99` mit 0 Zitaten.
   - ⚠ **Stufe 1 (1a–1f) bleibt damit unvollständig wirksam.** Der Code ist committet
     (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
     - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
