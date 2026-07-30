@@ -83,6 +83,11 @@
   Mitglied nach Anteil gewichtet. Sieg und Rebellion müssen dieselbe Antwort geben, ob ein Block eine
   Einheit ist.
   Mit AL-53 ziehen Requirement **und** der Prüfschritt `run_checks.sh blip` um, statt rot zu werden. Umsetzung **gestaffelt** nach §7.5, je eine Messung dazwischen.
+  **§3.1:** mit Ablaufdatum bleibt die Kündigung nötig (Verrat ist eine Frage des Zeitpunkts, gemessen:
+  gebrochen wird bei Dominanz 1,34–1,92), wird aber vom *normalen Ausgang* zum **Bruch** — und ihr Preis
+  existiert schon: `notice_rounds` ist ein verhandelter Term mit UI (SpinBox 1–50) und beidseitiger
+  Bindung (AL-23a). Es fehlt nur das Ablaufdatum, gegen das sie Bedeutung bekommt, und eine KI, die sie
+  variiert statt immer `5` zu senden. „Unkündbar" fällt als lange Frist gratis heraus.
   **§7.9:** jeder neue Term-Slot wird reflexhaft gefüllt — diese Sitzung hat es zweimal gemessen, und der
   Entwurf fügt drei hinzu (Laufzeit, Telemetrie-Stufe, Richtung). Prüfkriterium ist die **Begründung**,
   nicht die Häufigkeit. Entwarnung aus demselben Lauf: haltende Bündnisse verlängern die Partien **nicht**

@@ -97,6 +97,50 @@ und stirbt früh, oder er hält. Falls sich das bestätigt, sind **mittlere** au
 **#95** existiert nur, weil es diesen Moment heute nicht gibt. Es ist damit eine **Zwischenlösung** und
 sollte nicht weiter ausgebaut werden.
 
+### 3.1 Braucht es mit Ablaufdatum noch eine Kündigung? Ja — aber sie bedeutet dann etwas anderes
+
+**Ja, und zwar aus einem Grund: Verrat ist eine Frage des Zeitpunkts.** Wer auf den Ablauf warten muss,
+kann den Moment nie ergreifen — und genau darum geht es in LM-45 („eine geteilte Position in einen
+Alleinsieg verwandeln"). Der #95-Lauf zeigt, wann das Modell tatsächlich bricht: bei Dominanz 1,34 bis
+1,92, also sobald der Alleinsieg in Reichweite kommt. Dieser Moment fällt nicht mit einem ausgehandelten
+Ablaufdatum zusammen. Ein Entwurf ohne Kündigung zwingt dazu, die Gelegenheit verstreichen zu lassen —
+dann ist der Pakt für seine Laufzeit **bedingungslos sicher**, und die einzige Risikogröße ist die Dauer.
+
+**Was sich ändert, ist die Bedeutung.** Heute ist die Kündigung der *normale* Ausgang eines Bündnisses —
+deshalb trägt sie kein Stigma und kostet nichts. Mit einem Ablaufdatum wird der normale Ausgang der
+**Ablauf**, und die Kündigung wird per Definition der **Bruch**. Erst dadurch verdient sie einen Preis.
+
+**Und der Preis ist bereits gebaut — er heißt `notice_rounds`.** Die Kündigungsfrist ist schon heute ein
+**verhandelter Vertragsteil**: sie steht in den Terms, der Mensch stellt sie in der Diplomatie-UI über eine
+SpinBox von 1 bis 50 ein, und während sie läuft, bindet sie **beide** Seiten (AL-23a). Das ist exakt der
+richtige Bruchpreis: wer früh aussteigt, muss es **ankündigen**, und der Partner kann sich vorbereiten.
+Nur zwei Dinge fehlen:
+
+- **Es gibt kein Ablaufdatum**, gegen das sich die Frist abheben könnte — Pakte laufen unbefristet, also ist
+  die Kündigung der einzige Ausgang und die Frist bloß eine Verzögerung.
+- **Das LLM variiert sie nie**: `_apply_diplomacy_actions` sendet fest `5`. Ein verhandelbarer Term, den
+  eine Seite nie benutzt, ist kein Verhandlungsgegenstand.
+
+**Damit ergeben sich zwei Vertragszahlen mit klarer Bedeutung:**
+
+| Zahl | Bedeutung | Starker will | Schwacher will |
+|---|---|---|---|
+| **Laufzeit** | wann endet der Pakt von selbst | kurz | lang |
+| **Kündigungsfrist** | was kostet es, ihn *früher* zu beenden | kurz | lang |
+
+Beide sind gegenläufig bepreist, beide sind Zahlen, und die zweite existiert bereits vollständig
+(Datenmodell, UI, AL-23a-Bindung, Test `run_checks.sh notice`).
+
+**Nebenbei fällt „unkündbar" gratis heraus.** Eine sehr lange Frist ist praktisch Unkündbarkeit — die
+vorhandene Spanne 1–50 deckt „billiger Ausstieg" bis „faktisch bindend" bereits ab. Das ist genau das,
+was ein schwacher Partner wirklich will und was den Starken am meisten kostet: nicht die Dauer an sich,
+sondern der Verlust der Option, den Moment zu ergreifen. **Kein neuer Mechanismus nötig — nur ein
+Ablaufdatum, gegen das die Frist Bedeutung bekommt, und eine KI, die sie variiert.**
+
+⚠ Offen: ob **zwei** Timer (Ablauf und Frist) nebeneinander verständlich sind oder ob das eine Zahl zu viel
+ist. Die Alternative wäre, den Bruch sofort wirksam zu machen und anders zu bepreisen (Schiffe, fortlaufende
+Telemetrie an den Betrogenen) — dann verliert man aber die schon vorhandene, getestete Mechanik.
+
 ## 4. Telemetrie als Währung — und der Zuschnitt, den sie erzwingt
 
 Vorgeschlagene Form: *„Ich bin mit 40 Runden einverstanden, aber du gewährst mir vollständige
