@@ -48,6 +48,14 @@ const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation ex
 # FUT-37: opening gate on NEW alliances (LLM players). A round-1 alliance is blind — no scouting intel and
 # no identified shared threat. Proposing/approving a NEW alliance is allowed only from this turn on AND once
 # the player has scouted at least one rival system (see LlmPromptBuilder.alliance_proposals_allowed).
+# FUT-49 §8 Stufe 3 — a shared win requires every member to PULL ITS WEIGHT. The combined threshold alone
+# does not scale: a solo winner needs +35 pp over its fair share (60 % against 25 % with four players), and
+# asking a pair for the same excess means 85 %, a triple 110 % — impossible. So the size term does not go
+# into the threshold but into a FLOOR each member must clear on its own: its fair share of the map
+# (1 / active players) times this factor. That is what stops a giant from dragging passengers over the line,
+# and it scales to any bloc size without ever becoming unreachable.
+const SHARED_WIN_MEMBER_FLOOR: float = 1.0
+
 # FUT-49 §2 / §8 Stufe 2 — POINTS. What an outcome is worth, football-style. The trick is not that a draw
 # is worth less: it is that the SAME outcome is worth different amounts to different players. For the leader
 # playing for 3, a shared win is a loss of two points; for someone who would otherwise score nothing it is a

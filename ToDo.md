@@ -97,6 +97,19 @@
     Stufe 2. Zusätzlich: dreimal T97–T100 ohne Sieger gegen zweimal in der Baseline — der Patt-Verdacht
     aus §5 verstärkt sich.
   - Stufen 3–5 (Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
+  - **Stufe 3b/3c ✅ gebaut** (V-07, V-08, Prüfschritt `run_checks.sh bloc`): ein **Block** ist die
+    Zusammenhangskomponente der Bündnisse — Pakte bleiben paarweise, der Block wird abgeleitet, damit
+    Speicherformat, MP-Protokoll, Diplomatie-UI und AL-71-Filter unangetastet bleiben. Gemeinsamer Sieg
+    nur, wenn **jedes** Mitglied seinen fairen Anteil erreicht (sonst trägt ein Riese Passagiere über die
+    Linie); Aufstände messen den Block über das **Maximum** aus Einzel- und Blockterm.
+    ⚠ Das Maximum ist nicht kosmetisch: mein erster Entwurf maß nur den Block und **senkte** damit die Last
+    des Riesen von 2,50 auf 1,63 — er vertiefte die Lücke, die er schließen sollte. Der Test hat es gefangen.
+  - **Offen in Stufe 3:** **3a** Beitritt mit Zustimmung aller Mitglieder (der invasive Teil: mehrseitige
+    Zustimmung in Order-Kette und UI) und **3d** Statistik-Kapitel für Blöcke > 2. Danach die
+    Pflicht-Balancemessung, slot-rotiert — kalibriert wird, bis ein Dreierblock nicht automatisch gewinnt.
+    ⚠ Solange 3a fehlt, verhindert der LM-88-Guard weiterhin jeden zweiten Pakt, die Blockregeln greifen
+    also noch nicht im Spiel — sie sind gebaut und getestet, aber unerreichbar.
+  - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
   dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also

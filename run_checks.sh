@@ -20,15 +20,16 @@
 #  14. situ   the map situation the AI could not derive: where it sits, where it has seen nothing,
 #              who has growth room, who borders it how broadly, how old its picture is (FUT-49 §6)
 #  15. score  the OBJECTIVE line states what a solo / shared / no win is worth (FUT-49 Stufe 2)
-#  16. alli    an allied player gets no new alliance partners in its options (#45)
-#  17. llmc   cancelling an in-flight LLM request is silent, a real failure still speaks (LM-86)
-#  18. exit   quitting from a RUNNING game leaves nothing suspended — checked on the process OUTPUT,
+#  16. bloc   a bloc is one entity for BOTH the shared win and the revolt check (FUT-49 Stufe 3)
+#  17. alli    an allied player gets no new alliance partners in its options (#45)
+#  18. llmc   cancelling an in-flight LLM request is silent, a real failure still speaks (LM-86)
+#  19. exit   quitting from a RUNNING game leaves nothing suspended — checked on the process OUTPUT,
 #              since Godot reports leaks after the last line of GDScript (UI-42)
-#  19. hotseat two humans + an AI play three rounds; the handover screen stays leavable (UI-43)
-#  20. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
+#  20. hotseat two humans + an AI play three rounds; the handover screen stays leavable (UI-43)
+#  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (all twenty: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow draw situ score alli llmc exit hotseat mp)
+# Usage: ./run_checks.sh [step ...]  (all twenty-one: parse sim save al69 alhaz blip raid notice stats
+# defer overlay fow draw situ score bloc alli llmc exit hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -40,7 +41,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score alli llmc exit hotseat mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -184,6 +185,15 @@ run_exit() {
     verdict "$rc" "exit" "quitting a running game leaves nothing suspended"
 }
 
+run_bloc() {
+    step_header "bloc"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/bloc_rules_test.gd 2>&1 | grep -E "^\[bloc\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "bloc" "shared win needs every member to pull; revolts see the bloc (FUT-49 Stufe 3)"
+}
+
 run_score() {
     step_header "score"
     local out rc
@@ -282,12 +292,13 @@ for step in "${STEPS[@]}"; do
         draw)  run_draw ;;
         situ)  run_situ ;;
         score) run_score ;;
+        bloc)  run_bloc ;;
         alli)  run_alli ;;
         llmc)  run_llmc ;;
         exit)  run_exit ;;
         hotseat) run_hotseat ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
     esac
 done
 

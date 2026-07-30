@@ -5915,6 +5915,85 @@ func _execute_ai_turn() -> void:
 ## FUT-37/AL-59–68: apply a list of diplomacy actions AS player_id. The hotseat alliance methods act
 ## as current_player; the SP turn loop already has it set, but the headless LLM sim applies per-player,
 ## so set it here (save/restore). Invalid ids are ignored inside the hotseat methods.
+## FUT-49 §8 Stufe 3c — the dominance ratio the revolt check acts on, for ONE player.
+##
+## Extracted so the rule has a single home: the check and its test call the same function. A test that
+## re-implements the formula only confirms the assumption it was written with (feedback_test_real_producer).
+##
+## ⚠ The MAXIMUM of the individual and the bloc term, not the bloc term alone. Measuring only the bloc
+## against `avg * size` lets a small partner DILUTE a giant's excess — the first attempt did exactly that
+## and dropped a giant from 2.50 to 1.63, deepening the very loophole it was meant to close (caught by
+## tools/bloc_rules_test.gd). The maximum guarantees allying can never RELIEVE revolt pressure, while the
+## bloc term adds pressure to a member riding along in an over-mighty bloc. For an unallied player both
+## terms are equal, so this reduces exactly to the pre-FUT-49 formula.
+func _revolt_pressure(player_id: int, power_scores: Dictionary, avg_power: float) -> float:
+	var power: float = float(power_scores.get(player_id, 0.0))
+	if avg_power <= 0.0:
+		return 0.0
+	var bloc: Array = _bloc_members(player_id)
+	var bloc_power: float = 0.0
+	for m in bloc:
+		bloc_power += float(power_scores.get(m, 0.0))
+	var bloc_avg: float = avg_power * float(bloc.size())   # what a bloc of this size holds at parity
+	var bloc_ratio: float = ShipTypes.REBELLION_DOMINANCE_FACTOR
+	if bloc_avg > 0.0 and bloc_power > 0.0:
+		bloc_ratio = ((bloc_power / bloc_avg) - ShipTypes.REBELLION_DOMINANCE_FACTOR) \
+			* (power / bloc_power) * float(bloc.size()) + ShipTypes.REBELLION_DOMINANCE_FACTOR
+	return maxf(power / avg_power, bloc_ratio)
+
+
+## FUT-49 §8 Stufe 3b — may this bloc win TOGETHER? Combined share over the threshold is necessary but not
+## sufficient: **every member must clear its own fair share** of the map (1 / active players, scaled by
+## SHARED_WIN_MEMBER_FLOOR). Without that floor a giant carries passengers over the line, which is precisely
+## the "coast behind a giant" the design is trying to remove — and it is why the size term lives here rather
+## than in the threshold, which cannot scale (see ship_types.gd).
+func _bloc_may_win(members: Array, prod_by_pid: Dictionary, total_prod: float, threshold: float,
+		active_players: int) -> bool:
+	if members.size() < 2 or total_prod <= 0.0 or active_players <= 0:
+		return false
+	var combined := 0.0
+	for pid in members:
+		combined += float(prod_by_pid.get(pid, 0.0))
+	if combined / total_prod < threshold:
+		return false
+	var floor_share: float = (1.0 / float(active_players)) * ShipTypes.SHARED_WIN_MEMBER_FLOOR
+	for pid in members:
+		if float(prod_by_pid.get(pid, 0.0)) / total_prod < floor_share:
+			return false   # a passenger — the bloc does not win on someone else's production
+	return true
+
+
+## FUT-49 §8 Stufe 3 — BLOCS. A bloc is the connected component of a player's non-dissolved alliances.
+##
+## Deliberately NOT a new record type. Keeping alliances pairwise and deriving the bloc means the save
+## format, the MP protocol, the diplomacy UI and the AL-71 fog filter all keep working untouched — a
+## multi-member alliance record would have touched every one of them. Joining a bloc is then simply
+## "form a pact with each member", which is also exactly where the unanimous-consent rule belongs.
+##
+## ⚠ The closure only stays sound BECAUSE joining requires every member's consent: if C could ally with A
+## alone while A is allied to B, C would sit inside the bloc yet be free to attack B.
+func _bloc_members(player_id: int) -> Array:
+	var members: Array = [player_id]
+	var frontier: Array = [player_id]
+	while not frontier.is_empty():
+		var cur: int = frontier.pop_back()
+		for al in alliances:
+			if str(al.get("status", "")) == "dissolved":
+				continue
+			var pa: int = int(al.get("player_a", -1))
+			var pb: int = int(al.get("player_b", -1))
+			var other := -1
+			if pa == cur:
+				other = pb
+			elif pb == cur:
+				other = pa
+			if other >= 0 and not other in members:
+				members.append(other)
+				frontier.append(other)
+	members.sort()
+	return members
+
+
 ## The other side of an alliance id, or -1 if the id is unknown / the player is not in it.
 func _alliance_partner_of(alliance_id: String, player_id: int) -> int:
 	for al in alliances:
@@ -8633,11 +8712,18 @@ func _process_rebellions() -> void:
 	var avg_power: float = total_power / float(active_players)
 
 	for player_id in system_counts:
-		var power: float = power_scores[player_id]
-		if avg_power <= 0.0 or power <= avg_power * ShipTypes.REBELLION_DOMINANCE_FACTOR:
+		# FUT-49 §7.8 / Stufe 3c: the BLOC is what is measured, not the individual. Two allies at 1.29 each
+		# used to hold far more than any single player could without a star rising — an alliance was a
+		# revolt-avoidance tool. Worse, the denominator made it active rather than merely blind: a large
+		# partner raises the average and LOWERS your dominance, so joining a giant made you SAFER.
+		# Now the threshold is checked against the bloc's combined power, while the RISK each member
+		# carries is weighted by its share of that bloc — the giant bears the load, the minnow feels it
+		# without being torn apart for someone else's size.
+		if avg_power <= 0.0:
 			continue
-
-		var power_ratio: float = power / avg_power
+		var power_ratio: float = _revolt_pressure(player_id, power_scores, avg_power)
+		if power_ratio <= ShipTypes.REBELLION_DOMINANCE_FACTOR:
+			continue
 		var dominance_excess: float = power_ratio - ShipTypes.REBELLION_DOMINANCE_FACTOR
 		var rebellion_chance: float = dominance_excess * ShipTypes.REBELLION_CHANCE_PER_DOMINANCE
 		var defection_fraction: float = clamp(dominance_excess * ShipTypes.REBELLION_DEFECTION_FACTOR, 0.0, ShipTypes.REBELLION_DEFECTION_MAX)
