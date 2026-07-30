@@ -17,7 +17,14 @@
     19 turns old."* Fünf Zeilen, keine Koordinaten.
   - ⚠ **Stufe 1 ist gebaut, aber NICHT abgenommen — bewusst verschoben am 30.07.** Der Code ist committet
     (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
-    - Ein LLM-Lauf über die vier Standard-Seeds (42–45, gleiche Rotationen), ~2,5 h.
+    - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
+      festgenagelt: `exports/wrs_sim_stage1` (gebaut 30.07. aus einem Baum, dessen `scripts/` mit
+      `796b44a` identisch ist — geprüft per `git diff 796b44a HEAD -- scripts/`). Damit misst der Lauf
+      garantiert Stufe 1, egal was bis dahin dazukommt. `exports/` ist gitignored, das Binary also nicht
+      versioniert — falls es verloren geht, ist der Ersatzweg: Worktree auf `796b44a`, `.godot` aus dem
+      Hauptbaum hineinkopieren (sonst `class_name`-Kaskade), dann `./build_sim.sh`.
+    - Ein LLM-Lauf über die vier Standard-Seeds (42–45, gleiche Rotationen), ~2,5 h:
+      `python3 tools/run_betrayal_longgame.py situ-abnahme` — dort `BIN` auf `wrs_sim_stage1` zeigen lassen.
     - Erwartet wird **keine Änderung im Ausgang** — Stufe 1 ist absichtlich kein Balance-Eingriff.
     - Der eigentliche Prüfpunkt ist, ob die **Begründungen die Lage zitieren** (Ecke, Dunkelheit,
       Wachstumsraum). Dasselbe Kriterium wie FUT-40 D: dort standen die Schild-Daten längst im Prompt und
