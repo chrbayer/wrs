@@ -38,6 +38,35 @@
     — erwartet wird *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium
     wie FUT-40 D), plus das A/B aus §6.5, ob die Koordinaten jetzt schaden.
   - Stufen 2–5 (Punktewertung, Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
+  - ⚠ **Stufe 1 ist gebaut, aber NICHT abgenommen — bewusst verschoben am 30.07.** Der Code ist committet
+    (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
+    - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
+      festgenagelt: `exports/wrs_sim_stage1` (gebaut 30.07. aus einem Baum, dessen `scripts/` mit
+      `796b44a` identisch ist — geprüft per `git diff 796b44a HEAD -- scripts/`). Damit misst der Lauf
+      garantiert Stufe 1, egal was bis dahin dazukommt. `exports/` ist gitignored, das Binary also nicht
+      versioniert — falls es verloren geht, ist der Ersatzweg: Worktree auf `796b44a`, `.godot` aus dem
+      Hauptbaum hineinkopieren (sonst `class_name`-Kaskade), dann `./build_sim.sh`.
+    - Ein LLM-Lauf über die vier Standard-Seeds (42–45, gleiche Rotationen), ~2,5 h:
+      `python3 tools/run_betrayal_longgame.py situ-abnahme` — dort `BIN` auf `wrs_sim_stage1` zeigen lassen.
+    - Erwartet wird **keine Änderung im Ausgang** — Stufe 1 ist absichtlich kein Balance-Eingriff.
+    - Der eigentliche Prüfpunkt ist, ob die **Begründungen die Lage zitieren** (Ecke, Dunkelheit,
+      Wachstumsraum). Dasselbe Kriterium wie FUT-40 D: dort standen die Schild-Daten längst im Prompt und
+      wurden trotzdem nie benutzt — erst die Erwähnung im `reason` bewies, dass sie ankommen. Ohne diesen
+      Nachweis ist unbekannt, ob der Block wirkt oder nur Tokens kostet.
+    - Dazu das A/B aus §6.5: schaden die `@(x,y)`-Koordinaten jetzt, wo es die Verdichtung gibt?
+    ⚠ **Konsequenz für die Staffelung:** §8 verlangt je eine Messung zwischen den Stufen. Wer Stufe 2
+    (Punktewertung) beginnt, bevor Stufe 1 abgenommen ist, gibt genau die Zuordenbarkeit auf, für die die
+    Staffelung existiert — dann wirken zwei Prompt-Änderungen gleichzeitig auf dieselben Entscheidungen.
+    Das ist vertretbar, aber es ist eine Entscheidung, keine Nachlässigkeit.
+  - **Stufe 2 ✅ gebaut** (LM-92, Prüfschritt `run_checks.sh score`): die OBJECTIVE-Zeile sagt jetzt, was
+    ein Ausgang **wert** ist statt nur, was höher rankt — solo 3, geteilt 1, sonst 0, samt der Lücke von
+    2 Punkten, die ein geteilter Sieg kostet. Bei abgeschaltetem allied victory erscheint der geteilte
+    Wert **nicht** (das Modell soll nichts über einen Ausgang lernen, den die Regeln nicht anbieten).
+    Der Systemprompt zeigt auf diese Zeile, statt die Rangfolge zu wiederholen — sonst driften beide.
+    ⚠ **Noch nicht gemessen.** §8 verlangt für Stufe 2 einen Pflichtlauf gegen
+    `alliance-reflex-todo95/affirm-gate`: erwartet werden **weniger geteilte Siege und mehr späte
+    Kündigungen**. Genau hier hat eine Prompt-Zeile schon einmal 4/4 gekippt.
+  - Stufen 3–5 (Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
   dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also

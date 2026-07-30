@@ -48,6 +48,17 @@ const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation ex
 # FUT-37: opening gate on NEW alliances (LLM players). A round-1 alliance is blind — no scouting intel and
 # no identified shared threat. Proposing/approving a NEW alliance is allowed only from this turn on AND once
 # the player has scouted at least one rival system (see LlmPromptBuilder.alliance_proposals_allowed).
+# FUT-49 §2 / §8 Stufe 2 — POINTS. What an outcome is worth, football-style. The trick is not that a draw
+# is worth less: it is that the SAME outcome is worth different amounts to different players. For the leader
+# playing for 3, a shared win is a loss of two points; for someone who would otherwise score nothing it is a
+# gain of one. That asymmetry makes an alliance attractive to the weak and expensive to the strong without a
+# single special rule — the very correction BALANCE §15 asks diplomacy to provide.
+# Today these values steer the LLM's objective (AL-70 line). A real table across games needs accounts and
+# authentication (ToDo #97); the tiebreaker "eliminated less often" is meaningless within one game.
+const SCORE_SOLO_WIN: int = 3
+const SCORE_SHARED_WIN: int = 1
+const SCORE_NO_WIN: int = 0
+
 # #95: how many turns back an ally's hostile act keeps the pact 'up for reconsideration' in the LLM's
 # diplomacy options. The alliance actions (terminate/affirm) are EVENT-GATED — see
 # LlmPromptBuilder.alliance_action_reason — because with them permanently on offer the model filled
