@@ -454,7 +454,9 @@ static func diplomacy_options(state: Dictionary) -> String:
 
 	# Candidate partners for a NEW proposal.
 	for i in sets["partner_ids"]:
-		lines.append("- player %d — negotiate to propose a new alliance%s" % [i, _standing_tag(state, pid, i)])
+		# FUT-49 Stufe 1g: who is GROWING, not who is big — the fact a partner choice actually needs.
+		lines.append("- player %d — negotiate to propose a new alliance%s%s" % [
+			i, _standing_tag(state, pid, i), partner_situation(state, i)])
 
 	if lines.is_empty():
 		return "\n\n== DIPLOMACY OPTIONS ==\n(none available this turn — output \"diplomacy\": [])"
@@ -973,6 +975,85 @@ static func _dir_tag(pos: Vector2, state: Dictionary) -> String:
 	return tag
 
 
+## FUT-49 §8 Stufe 1g — the LEAN mark that goes on an OPTION, not in the inventory.
+##
+## Measured (docs/sim-runs/perception-stage1-todo99): the inventory tags from 1f were cited **0 times in
+## 392 decisions**. The explanation is structural — the prompt tells the model "every option below is
+## ALREADY scored for you … trust them and pick", so decisions come out of the OPTION lists while the tags
+## hung in the stock list. Same failure as FUT-40 D before its fix.
+##
+## Deliberately leaner than `_dir_tag`: an option line repeats per candidate, so every character multiplies
+## by the number of targets, and the option already names the owner — `faces pN` would be noise there. What
+## is NOT derivable from anything else in the option is whether taking it opens the unexplored, which is a
+## reason in itself: a star on the rim of the dark buys vision beyond its production.
+static func _opt_dir_tag(pos: Vector2, state: Dictionary) -> String:
+	var b: Rect2 = UniverseGenerator.generation_bounds()
+	if b.size.x <= 0.0 or b.size.y <= 0.0:
+		return ""
+	var fx: float = (pos.x - b.position.x) / b.size.x
+	var fy: float = (pos.y - b.position.y) / b.size.y
+	var ns := "" if fy > 0.3333 and fy < 0.6667 else ("N" if fy <= 0.3333 else "S")
+	var we := "" if fx > 0.3333 and fx < 0.6667 else ("W" if fx <= 0.3333 else "E")
+	var sector: String = ns + we
+	var out := (" " + sector) if sector != "" else ""
+	for k in state.get("known_systems", []):
+		var kpos: Vector2 = _sys_pos(k)
+		if kpos.distance_to(b.get_center()) > pos.distance_to(b.get_center()) + 1.0 \
+				and pos.direction_to(kpos).dot(b.get_center().direction_to(pos)) > 0.5:
+			return out   # something known lies beyond it — no new ground
+	if sector != "":
+		out += " opens-dark"
+	return out
+
+
+## FUT-49 §8 Stufe 1g (diplomacy half) — the SAME geometry, turned onto a PLAYER instead of the map.
+##
+## Choosing an ally needs to know who is GROWING, not who is currently big — §6 says so and the overview
+## carries the number, but it sits in a line about the map while the decision is made at the partner
+## option. Two facts, both only from what the viewer has seen: how broadly that player borders them, and
+## how many known unclaimed systems lie nearer to that player than to the viewer.
+static func partner_situation(state: Dictionary, other: int) -> String:
+	var pid: int = int(state.get("player_id", -1))
+	var owned: Array = state.get("owned_systems", [])
+	var known: Array = state.get("known_systems", [])
+	if owned.is_empty():
+		return ""
+	var theirs: Array = []
+	for k in known:
+		if int(k.get("owner_id", -1)) == other:
+			theirs.append(_sys_pos(k))
+	if theirs.is_empty():
+		return ""
+	var border := 0
+	for sys in owned:
+		var spos := _sys_pos(sys)
+		for tpos in theirs:
+			if spos.distance_to(tpos) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+				border += 1
+				break
+	var nearer := 0
+	for k in known:
+		if int(k.get("owner_id", -1)) >= 0:
+			continue
+		var npos := _sys_pos(k)
+		var dmine := INF
+		for sys2 in owned:
+			dmine = minf(dmine, npos.distance_squared_to(_sys_pos(sys2)))
+		var dtheirs := INF
+		for tpos2 in theirs:
+			dtheirs = minf(dtheirs, npos.distance_squared_to(tpos2))
+		if dtheirs < dmine:
+			nearer += 1
+	var parts: Array[String] = []
+	if border > 0:
+		parts.append("borders you along %d of your systems" % border)
+	if nearer > 0:
+		parts.append("%d unclaimed systems you know lie nearer to them than to you" % nearer)
+	if parts.is_empty():
+		return ""
+	return " [%s]" % "; ".join(parts)
+
+
 ## FUT-49 §6 / Stufe 1a: the viewer's place in the UNIVERSE.
 ##
 ## The prompt already carries every known system as `@(x,y)` plus `MAP (your known area)` — the geometry is
@@ -1360,10 +1441,12 @@ static func action_options(state: Dictionary) -> String:
 			elif owner >= 0:
 				rgtag = " regrows+%d/turn" % int(k.get("production_rate", 0))
 			var ctag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
-			opts.append("S%d[%s d%d t%d%s prod%d estDef%d %s%s%s]" % [
+			# FUT-49 Stufe 1g: the situation goes ON the option, where the decision is made.
+			opts.append("S%d[%s d%d t%d%s prod%d estDef%d %s%s%s%s]" % [
 				int(k.get("system_id", -1)), ("REBEL" if is_reb else _owner_label(owner, pid)), int(dist), tt, mortag,
 				int(k.get("production_rate", 0)), int(est),
-				("CAN-TAKE" if can_take else "too-strong"), rgtag, ctag])
+				("CAN-TAKE" if can_take else "too-strong"), rgtag, ctag,
+				_opt_dir_tag(k.get("position", Vector2.ZERO), state)])
 		if not opts.is_empty():
 			has_targets = true
 			var bn := " +%dB" % sys.bomber_count if sys.bomber_count > 0 else ""

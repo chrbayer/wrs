@@ -15,6 +15,14 @@
     *„You sit in the SOUTH-WEST corner. You have seen NOTHING in the NORTH and EAST. Unclaimed systems you
     know of: 2 — 1 nearest to you, 1 to p2. p1 borders you along 2 of your systems. Your picture of p2 is
     19 turns old."* Fünf Zeilen, keine Koordinaten.
+  - **Stufe 1g ✅ gebaut** (LM-94): die Lage sitzt jetzt **an der Option** — militärisch Sektor und
+    `opens-dark` am Angriffs-/Expansionskandidaten, diplomatisch am Partner (wie breit er angrenzt, wie
+    viele bekannte unbesetzte Sterne näher an ihm liegen). Grund: dieselben Fakten in der Bestandsliste
+    wurden **0×** in 392 Entscheidungen zitiert.
+  - ℹ **Dieser Branch (`fut49-perception`) trägt NUR Stufe 1** (1a–1g), damit sie ohne Einfluss von
+    Stufe 2 (Punktewertung) und 3 (Blöcke) gemessen werden kann. Der vollständige Projektstand inklusive
+    aller Stufen liegt auf `feature/fut-23-touch-controls`; das dortige ToDo ist die führende Fassung.
+    Der Branch bleibt bestehen, **bis Stufe 1 erfolgreich abgeschlossen ist**.
   - **Stufe 1 ist damit fertig bis auf die Abnahme.** Offen: der Abnahme-Lauf über die vier Standard-Seeds
     — erwartet wird *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium
     wie FUT-40 D), plus das A/B aus §6.5, ob die Koordinaten jetzt schaden.
