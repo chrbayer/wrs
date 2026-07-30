@@ -2019,6 +2019,10 @@ func _apply_mp_diplomacy(player_id: int, actions: Array) -> void:
 			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
 		elif _dip_type == "terminate":
 			_handle_alliance_terminate(player_id, {"alliance_id": str(_dip_action.get("alliance_id", ""))})
+		elif _dip_type == "affirm":
+			# #95: standing by the pact — no state change by design (see LlmPromptBuilder._diplo_rules).
+			# Handled explicitly rather than falling through, so MP and SP agree on the action catalogue.
+			pass
 
 
 ## FUT-37 Phase 2: post a chat message from an AI/LLM slot (which has no _players entry, so it can't use

@@ -797,10 +797,13 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 	for neg in state.get("negotiations", []):
 		if int(neg.get("player_a", -1)) == pid or int(neg.get("player_b", -1)) == pid:
 			valid_offers[str(neg.get("negotiation_id", ""))] = true
+	# #95: take the alliance ids from diplomacy_id_sets, NOT from state.alliances directly — that function
+	# applies the event gate, and the parser has to agree with the prompt and the grammar or the gate leaks
+	# on the one path that does not go through GBNF.
 	var valid_alliances: Dictionary = {}
-	for al in state.get("alliances", []):
-		if str(al.get("status", "")) != "dissolved" and (int(al.get("player_a", -1)) == pid or int(al.get("player_b", -1)) == pid):
-			valid_alliances[str(al.get("id", ""))] = true
+	if has_state:
+		for aid in LlmPromptBuilder.diplomacy_id_sets(state)["alliance_ids"]:
+			valid_alliances[str(aid)] = true
 
 	var actions: Array = []
 	var seen: Dictionary = {}  # "type|id" -> true
@@ -828,6 +831,10 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 			actions.append({"type": "cancel", "negotiation_id": ids})
 		elif t == "terminate" and (not has_state or valid_alliances.has(ids)):
 			actions.append({"type": "terminate", "alliance_id": ids})
+		elif t == "affirm" and (not has_state or valid_alliances.has(ids)):
+			# #95: standing by the pact. Deliberately a no-op on the map — it exists so that "keep the
+			# alliance" is a move the model can make, not merely the absence of one. See _diplo_rules.
+			actions.append({"type": "affirm", "alliance_id": ids})
 	return actions
 
 

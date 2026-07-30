@@ -48,6 +48,13 @@ const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation ex
 # FUT-37: opening gate on NEW alliances (LLM players). A round-1 alliance is blind — no scouting intel and
 # no identified shared threat. Proposing/approving a NEW alliance is allowed only from this turn on AND once
 # the player has scouted at least one rival system (see LlmPromptBuilder.alliance_proposals_allowed).
+# #95: how many turns back an ally's hostile act keeps the pact 'up for reconsideration' in the LLM's
+# diplomacy options. The alliance actions (terminate/affirm) are EVENT-GATED — see
+# LlmPromptBuilder.alliance_action_reason — because with them permanently on offer the model filled
+# the slot every turn instead of writing []: first breaking 8 of 8 pacts, then affirming on 66% of
+# all turns. Too small a window and a real grievance is forgotten before the AI can act on it; too
+# large and the gate stops gating.
+const ALLY_GRIEVANCE_WINDOW: int = 5
 const ALLIANCE_OPENING_MIN_TURN: int = 3
 # FUT-37: minimum number of turns between two chat messages from the SAME LLM player. A prompt cannot hold
 # a rate, so the floor is enforced engine-side in LlmAiController; a direct 1:1 message addressed to the

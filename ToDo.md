@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#95`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#98`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -12,7 +12,8 @@
      keinen `leaked`/`RID allocations`-Bericht mehr aus. Der Test erkennt das und schlägt an, statt
      still durchzuwinken — richtig so, aber der Nachweis fehlt jetzt. Braucht einen anderen Detektor
      (z. B. `Performance.get_monitor(Performance.OBJECT_COUNT)` vor/nach dem Teardown), sonst ist
-     UI-42 unbewacht.
+     UI-42 unbewacht. **Entschieden 30.07.: neu absichern** — UI-42 war ein echter, zweimal aufgetretener
+     Fehler, den niemand mehr bemerken würde.
   2. ~~**`./build_sim.sh` baut nicht mehr**~~ — **erledigt 2026-07-29:** die 4.7.1-Templates sind
      nachinstalliert, `./build_sim.sh` läuft wieder durch, frisches `exports/wrs_sim` verifiziert
      (2 Spiele bis zum Sieger). Die #15/#17-Läufe liefen noch im Quellmodus auf einer rsync-Kopie;
@@ -52,6 +53,34 @@
   selbst, und nach §17a erzeugt eine feste Taktikreihenfolge ±6 pp allein aus der Slot-Zuordnung. 1,4 pp
   liegen darunter. Wer Fortress anfassen will, braucht vorher einen slot-rotierten Lauf (4 zyklische
   Reihenfolgen × N Spiele, gepaart über (Rotation, Seed)).
+- **#96** **FUT-49 Bündnisökonomie** (`FUT-49-BUENDNISOEKONOMIE-PLANUNG.md`, Entwurf 2026-07-30) — großer
+  Punkt, aus der Diskussion nach #45/#95. Kern: **Punktewertung 3/1/0** (Alleinsieg 3, geteilter Sieg 1)
+  macht denselben Ausgang für Starke und Schwache verschieden wertvoll und erzeugt das Korrektiv aus
+  BALANCE §15 ohne Sonderregel; **Laufzeit** wird die Verhandlungsachse mit gegenläufigem Interesse
+  (Starker will kurz, Schwacher lang); **Telemetrie als Währung**, was das Basis-Bündnis auf Nichtangriff
+  verdünnt, weil geteilte Sicht heute gratis mitkommt und damit nie ein Zugeständnis ist. Belege für die
+  Ausgangslage: Bündnisse bilden sich in JEDEM Spiel bis Runde ~5,5, 0 Ablehnungen über alle Läufe, und
+  der geteilte Sieg ist heute *leichter* als der einsame (gleiche Schwelle auf die Summe beider). **Grundentscheidungen gefallen (§7, 30.07.):** 3/1/0; Bündnisse werden **Blöcke** — Beitritt mit
+  Zustimmung aller Mitglieder, damit fällt der Ein-Pakt-Deckel; Punkte gelten schon innerhalb einer
+  Partie als KI-Zielfunktion. Tiebreaker = **seltener
+  ausgelöscht worden** (Zähigkeit, nicht Aggression — konsistent mit FUT-43; füllt das „nichts mehr zu
+  spielen"-Loch von reinem 3/1/0 und macht defensive Bündnisse des Schwachen rational). Braucht die
+  Tabelle aus #97, ist innerhalb einer Partie wirkungslos. **E2 entschieden:** Telemetrie ist **eine geordnete, einseitig gewährte Stufe 0–4** (0 keine …
+  3 live-exakt, 4 plus Gedächtnis über Dritte), nicht zwei Achsen — Stufe und live/Schnappschuss fallen in
+  dieselbe Skalarzahl „wie viel Preisgabe" zusammen, während Laufzeit × Preisgabe wirklich orthogonal ist.
+  Empfangenes Wissen bleibt nach dem Pakt stehen (das gibt der Währung Zähne). **Das Basis-Bündnis verliert
+  AL-53 (geteilte Sicht)** — bewusst, damit die Währung überhaupt existiert.
+  ⚠ **Damit sind alle Entscheidungen gefallen, aber zwei Dinge offen:** die Schwellenskalierung nach
+  Blockgröße (§7.1, erste Stellschraube) und die **Heuristik-KI** — sie lehnt nach AI-70 jeden bezahlten
+  Term ab, verliert also die Sicht und kann sie nicht zurückkaufen (§7.7, drei Wege, keiner entschieden).
+  Mit AL-53 ziehen Requirement **und** der Prüfschritt `run_checks.sh blip` um, statt rot zu werden. Umsetzung **gestaffelt** nach §7.5, je eine Messung dazwischen.
+  **§6 ist eine eigene, unabhängige Baustelle: die Wahrnehmung der KI.** Die Geometrie steckt schon im
+  Prompt, nur als Koordinatentabelle — es fehlt die Verdichtung, nicht die Information (kein FoW-Risiko,
+  reine Umformung). Eine echte Lücke gibt es: `_draw_universe_border()` zeichnet die Universumsgrenzen
+  für den Menschen ab Runde 1 und nebelunabhängig, die KI kennt nur ihre *eigene* bekannte Ausdehnung —
+  „ich sitze in der Ecke" ist damit unausdrückbar. Billigster Einzelgewinn im ganzen Dokument.
+  ⚠ Das Ereignis-Gate aus #95 wird davon größtenteils überflüssig — eine verhandelte Laufzeit liefert den
+  natürlichen Entscheidungsmoment, den das Gate künstlich herstellt. Gate deshalb **nicht weiter ausbauen**.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 
@@ -61,10 +90,13 @@
   Braucht die Persona-über-Slots-Rotation, die seit #12 als `tools/run_objective_ab.py` vorliegt (dort nur
   `--victory` durch einen Ledger-Schalter ersetzen — den gibt es noch nicht).
   (FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md §4 P3.)
-  ⚠ **Die Verrats-Hälfte braucht LÄNGERE Spiele, nicht mehr davon.** Aus #45 gemessen: bei 40 Runden
-  Deckel stehen die Bündnisse ab Runde 5,5, und `terminate` kommt über 4 Spiele nur 10× vor — unter ~30
-  Ereignissen trägt keine Persona-Aufschlüsselung. Gleiches gilt für #15s offene Hälfte. Wer das messen
-  will, hebt `--max-turns` deutlich über 40 (Kosten: ~13 s je Spieler-Zug, also linear teurer).
+  ⚠ **Korrigiert 2026-07-30: längere Spiele helfen NICHT.** Ich hatte hier zuerst „braucht längere
+  Spiele" notiert — der Lauf mit 100 statt 40 Runden hat das widerlegt. Die Spiele wurden dadurch zwar
+  entschieden (T34–70 statt alle in die Grenze), aber `terminate` kam **11×** vor gegen vorher 10×.
+  Bindend ist nicht die Spiellänge, sondern die **Zahl der Bündnisse**: bei 4 Spielern und einem Pakt je
+  Spieler entstehen ~2 pro Partie, also ~2 Verratsgelegenheiten — egal wie lang gespielt wird.
+  Für ≥30 Ereignisse bräuchte es entweder **~15–20 Partien** (bei ~35 Min/Partie ein Mehrtageslauf) oder
+  den Wegfall des Ein-Pakt-Deckels (FUT-49 §7 E3). Gilt genauso für #15s offene Hälfte.
 - **#14** **Notizqualität statistisch absichern (FUT-47 B).** Die gemessene Verbesserung (Konduktanteil 62→67%,
   Ledger-Echo 12→6%, gepaart über Seeds 42-45) beruht auf n=4 je Arm, und **ein Seed lief gegen den Trend**
   (44: 58→40%). Die dominierende Varianz ist der Spielverlauf, nicht der Code — gleicher Seed fixiert nur die
@@ -176,6 +208,11 @@
 
 # Zurückgestellt (bewusst, mit Wiedervorlage-Bedingung)
 
+- **#97** **Echte Rangliste über Partien hinweg** — Voraussetzung für die Punktewertung aus FUT-49, damit
+  3 gegen 1 Punkt für einen Menschen mehr ist als Text am Endbildschirm. Braucht **Spieler-Anmeldung und
+  Authentifizierung**, also Konten, Identität über Sitzungen hinweg und eine serverseitige Tabelle — ein
+  eigener Baustein, nicht Teil von FUT-49. Wiedervorlage, wenn die Bündnisökonomie inhaltlich steht.
+  (Für die KI wirkt die Punktewertung schon ohne Tabelle, als Zielfunktion innerhalb einer Partie.)
 - **#31** **Träger bei verlorenem Kampf erobern statt zerstören** — für v1 verworfen (KI kann Träger nicht nutzen →
   totes Asset; bricht das „Verlust = Zerstörung"-Idiom; verstärkt Intercept-Konter; Snowball-Risiko).
   Wiedervorlage erst, wenn (a) die KI Träger nutzt und (b) per Simulation gegen Snowball validiert.
@@ -186,6 +223,41 @@
 ---
 
 # Erledigt
+
+## #95 Der Bündnis-Reflex — Gate plus `affirm` (2026-07-30)
+
+**Der Defekt.** Nach dem #45-Fix war `terminate` die einzige legale Diplomatie-Aktion eines Verbündeten,
+und das Modell füllt die Liste, statt `[]` zu schreiben: **8 von 8 Bündnissen gebrochen, Median-Lebensdauer
+1 Runde**, Begründungen ohne jeden Bezug zum Bündnis, beide Partner kündigten denselben Pakt in derselben
+Runde. ⚠ Der stille Guard vor #45 war unbeabsichtigt ein **Sicherheitsventil** — derselbe Reflex lief
+vorher in Angebote, die kommentarlos verworfen wurden. Der Defekt ist älter als der Fix.
+
+**Zwei Änderungen, drei Arme, gleiche Seeds** (`docs/sim-runs/alliance-reflex-todo95`):
+
+| Arm | affirm | terminate | gebrochen | Median Dauer | Ausgänge |
+|---|---|---|---|---|---|
+| ohne affirm | 0 | 11 | **8 von 8** | **1** | 4/4 solo |
+| affirm, kein Gate | 506 (**66 %** d. Züge) | 1 | 1 von 8 | 13 | **4/4 GETEILT** |
+| **affirm + Gate** | 87 (**13 %**) | 6 | 6 von 8 | 4 | 4/4 solo |
+
+`affirm` allein hat den Reflex nur **umgedreht** — niemand bricht mehr, und alle vier Spiele enden geteilt
+statt solo. Erst das **Ereignis-Gate** (`alliance_action_reason`: Endspiel, Alleinsieg in Reichweite,
+Verbündeter hat sich vergangen, Verbündeter hat gesprochen) erzeugt eine Verteilung — manche Pakte halten
+(zwei über 50 bzw. 36 Runden), manche brechen. Derselbe Befund wie FUT-47 B: **Gating schlägt Instruktion.**
+
+**Qualitätsprobe bestanden:** die Begründungen nennen jetzt das Bündnis, eine trifft LM-45 wörtlich —
+*„Dominance at 1.57 makes solo win viable; terminating alliance with p1 immediately after taking S0
+maximizes payout."* Vier von sechs Kündigungen nennen die eigene Dominanz, also die Gate-Bedingung: das
+Gate erlaubt nicht nur, es **rahmt** (Salienz-Muster wie FUT-40 D).
+
+**Beides bleibt**, `affirm` auf Wunsch vorerst behalten und bei der Neuimplementierung der Bündnismechanik
+neu zu bewerten. Test: `run_checks.sh alli` deckt beide Seiten des Gates ab (zu bei Ruhe, offen bei jedem
+der vier Anlässe) und scheitert nachweislich ohne die Änderung.
+
+⚠ **Offen, bewusst nicht nachgebessert:** zwei Brüche nach nur 2 Runden — Verdacht, die Bedingung „hat uns
+angesprochen" ist zu locker. Nicht angefasst, weil eine verhandelte Laufzeit (FUT-49 §3) den natürlichen
+Entscheidungsmoment liefert und das Gate größtenteils überflüssig macht.
+
 
 ## #45 Bündnisangebote ins Leere — behoben, aber die Diagnose war falsch (2026-07-30)
 

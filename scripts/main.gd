@@ -5915,6 +5915,20 @@ func _execute_ai_turn() -> void:
 ## FUT-37/AL-59–68: apply a list of diplomacy actions AS player_id. The hotseat alliance methods act
 ## as current_player; the SP turn loop already has it set, but the headless LLM sim applies per-player,
 ## so set it here (save/restore). Invalid ids are ignored inside the hotseat methods.
+## The other side of an alliance id, or -1 if the id is unknown / the player is not in it.
+func _alliance_partner_of(alliance_id: String, player_id: int) -> int:
+	for al in alliances:
+		if str(al.get("id", "")) != alliance_id:
+			continue
+		var pa: int = int(al.get("player_a", -1))
+		var pb: int = int(al.get("player_b", -1))
+		if pa == player_id:
+			return pb
+		if pb == player_id:
+			return pa
+	return -1
+
+
 func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 	if actions.is_empty() or not game_ruleset.diplomacy:  # FUT-45 P3: diplomacy module gate
 		return
@@ -5941,6 +5955,12 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 			_hotseat_alliance_cancel(str(_dip_action.get("negotiation_id", "")))
 		elif _dip_type == "terminate":
 			_hotseat_alliance_terminate(str(_dip_action.get("alliance_id", "")))
+		elif _dip_type == "affirm":
+			# #95: no state change by design — logged so that "stood by the pact" is visible in
+			# games.jsonl next to `terminate`, which is what makes the choice measurable at all.
+			_game_logger.log_alliance_event(current_turn, "affirmed", player_id,
+				_alliance_partner_of(str(_dip_action.get("alliance_id", "")), player_id),
+				str(_dip_action.get("alliance_id", "")))
 	current_player = _saved_cp
 
 

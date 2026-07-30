@@ -1,0 +1,66 @@
+[
+ {
+  "tag": "s42-long",
+  "seed": 42,
+  "arm": "long-allied",
+  "slot_persona": [
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist"
+  ],
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "allied_victory": true,
+  "secs": 2649.2
+ },
+ {
+  "tag": "s43-long",
+  "seed": 43,
+  "arm": "long-allied",
+  "slot_persona": [
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord"
+  ],
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "allied_victory": true,
+  "secs": 2623.6
+ },
+ {
+  "tag": "s44-long",
+  "seed": 44,
+  "arm": "long-allied",
+  "slot_persona": [
+   "warden",
+   "opportunist",
+   "warlord",
+   "merchant"
+  ],
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "allied_victory": true,
+  "secs": 2254.1
+ },
+ {
+  "tag": "s45-long",
+  "seed": 45,
+  "arm": "long-allied",
+  "slot_persona": [
+   "opportunist",
+   "warlord",
+   "merchant",
+   "warden"
+  ],
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "allied_victory": true,
+  "secs": 1837.6
+ }
+]

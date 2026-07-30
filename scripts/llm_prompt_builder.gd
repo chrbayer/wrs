@@ -126,7 +126,8 @@ production_stance: fighters = default offense/garrison; bombers = build them BEF
 	if rs.diplomacy:
 		var diplo := """== DIPLOMACY (Stage 1, optional) — the "diplomacy" list acts ONLY on the DIPLOMACY OPTIONS in the next message ==
 - MOST turns leave it EMPTY []. Only act when it clearly serves your doctrine and persona. Use ONLY ids that appear in the options.
-- Actions: {"type":"negotiate","id":"<player id>"} propose an alliance; {"type":"approve","id":"<offer id>"} accept an offer; {"type":"cancel","id":"<offer id>"} decline it; {"type":"terminate","id":"<alliance id>"} break an alliance (betrayal).
+- Actions: {"type":"negotiate","id":"<player id>"} propose an alliance; {"type":"approve","id":"<offer id>"} accept an offer; {"type":"cancel","id":"<offer id>"} decline it; {"type":"terminate","id":"<alliance id>"} break an alliance (betrayal); {"type":"affirm","id":"<alliance id>"} STAND BY an alliance — it changes nothing on the map and costs nothing, it states that you are keeping the pact this turn.
+- An ally you intend to keep is affirmed or simply left alone — NEVER terminated as a matter of routine. Breaking a pact is a deliberate, costly act of betrayal you choose because the situation now rewards it; if you cannot say in your "reason" WHY this alliance must end now, you do not terminate it.
 - IDs are NOT interchangeable: approve/cancel take an OFFER id shown as an OFFER above (e.g. "neg_3"); terminate takes an ALLIANCE id shown as an ALLY (e.g. "al_1"). Once you are ALREADY allied there is nothing to approve — do NOT re-approve the alliance id every turn; that does nothing.
 - SHIPS AS CURRENCY (optional, negotiate only): add "offer_f"/"offer_b" (fighters/bombers you GIVE the partner to sweeten the deal) and "demand_f"/"demand_b" (ships you DEMAND from them as the price). USE this to make a deal land — a bare alliance is easy to ignore, but offering fighters to a weaker player (or demanding tribute from one who needs you) gives a concrete reason to say yes; prefer a ship-sweetened or ship-conditioned proposal over a bare one when you can afford it. Keep amounts modest and only offer what you can spare. approve/cancel/terminate take no ship fields.
 - Ally against a SHARED, stronger rival; never ally with the player you are about to attack. An alliance means you cannot attack that player while it holds. Fit it to your PERSONA: aggressive personas ally rarely, demand tribute, and betray once dominant; cautious or trading personas ally readily, pay fairly, and stay loyal.
@@ -210,7 +211,7 @@ static func output_schema(ruleset = null) -> String:
 	var s1 := "{\"posture\": \"expand\"|\"attack\"|\"consolidate\"|\"defend\", \"primary_target_owner\": <player_id or -1>, \"production_stance\": \"fighters\"|\"bombers\"|\"upgrade\"|\"batteries\", \"reason\": \"<short>\""
 	if rs.diplomacy:
 		s1 += ", \"notes\": [{\"p\": <player id>, \"trust\": \"hostile\"|\"wary\"|\"neutral\"|\"reliable\", \"why\": \"<what they DID to earn it, max %d chars>\"}] — usually [], see YOUR READ" % _NOTE_MAX_LEN
-		s1 += ", \"diplomacy\": [{\"type\": \"negotiate\"|\"approve\"|\"cancel\"|\"terminate\", \"id\": \"<id from the DIPLOMACY OPTIONS>\", \"offer_f\": <int, negotiate only, optional>, \"offer_b\": <int>, \"demand_f\": <int>, \"demand_b\": <int>}], \"speak\": <false is the DEFAULT — you send NOTHING; set true ONLY at a rare inflection point when you truly have a message worth sending>, \"message\": {\"text\": \"<in-character>\", \"to\": <player id or -1 all>} — include the \"message\" field ONLY when \"speak\" is true"
+		s1 += ", \"diplomacy\": [{\"type\": \"negotiate\"|\"approve\"|\"cancel\"|\"terminate\"|\"affirm\", \"id\": \"<id from the DIPLOMACY OPTIONS>\", \"offer_f\": <int, negotiate only, optional>, \"offer_b\": <int>, \"demand_f\": <int>, \"demand_b\": <int>}], \"speak\": <false is the DEFAULT — you send NOTHING; set true ONLY at a rare inflection point when you truly have a message worth sending>, \"message\": {\"text\": \"<in-character>\", \"to\": <player id or -1 all>} — include the \"message\" field ONLY when \"speak\" is true"
 	s1 += "}"
 	var raidpart := ", \"raid\": <bool, hit-and-run: damage then return, never occupies>" if rs.raid_mode else ""
 	var keys: Array[String] = []
@@ -257,6 +258,61 @@ static func alliance_proposals_allowed(state: Dictionary) -> bool:
 	return false
 
 
+## #95: EVENT GATE on the alliance actions (terminate / affirm).
+##
+## Why a gate and not an instruction. The model treats the "diplomacy" list as something to FILL, and the
+## prompt already asks it not to ("MOST turns leave it EMPTY []") — that does not hold. Measured twice on
+## the same seeds: while `terminate` was the only legal move an allied player had, it broke 8 of 8
+## alliances, median lifetime 1 turn, with reasons that never mentioned the alliance. Adding `affirm`
+## beside it flipped the reflex instead of removing it — 506 affirmations over 762 decisions (66% of all
+## turns), 1 of 8 alliances broken, and every game ended in a shared win where every game had been solo.
+## Same lesson as the FUT-47 B notes, where a text rule got the conduct share to 56% and an EVENT GATE got
+## it to 67%: gating beats instructing.
+##
+## So the pact is only up for reconsideration when something actually happened. On a quiet turn the ids are
+## absent, the grammar has nothing to offer, and silence is structural rather than requested. Returns the
+## REASON (shown in the options, so the model knows what it is being asked about — the same salience move
+## as putting shield costs on the pair, FUT-40 D), or "" when nothing warrants it.
+static func alliance_action_reason(state: Dictionary, partner: int) -> String:
+	var pid: int = int(state.get("player_id", -1))
+	var turn: int = int(state.get("current_turn", 0))
+
+	# (1) Endgame: only the two of you left. LM-45 names exactly this case — a pact that can no longer be
+	# converted is a stalemate, so the decision has to be ON THE TABLE here.
+	var alive := 0
+	for p in state.get("players_info", []):
+		var elim: bool = bool(p.is_eliminated) if (typeof(p) == TYPE_OBJECT) else bool(p.get("is_eliminated", false))
+		if not elim:
+			alive += 1
+	if alive <= 2:
+		return "you two are the last empires standing — this pact decides the game"
+
+	# (2) A solo win is within reach: at this dominance you are the leader and could take it alone.
+	var dom: float = float(state.get("own_dominance", -1.0))
+	if dom >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
+		return "your dominance is %.2f — a solo win is in reach" % dom
+
+	# (3) The ally wronged you recently — attacks, taken systems or a recorded betrayal.
+	for r in state.get("relations", []):
+		if int(r.get("a", -1)) != partner or int(r.get("t", -1)) != pid:
+			continue
+		var recent: bool = int(r.get("last_turn", -99)) >= turn - ShipTypes.ALLY_GRIEVANCE_WINDOW
+		var betrayed: bool = not (r.get("betrayals", []) as Array).is_empty()
+		if betrayed:
+			return "they have broken a pact with you before"
+		if recent and (int(r.get("attacks", 0)) > 0 or int(r.get("systems_taken", 0)) > 0):
+			return "they moved against you as recently as turn %d" % int(r.get("last_turn", 0))
+
+	# (4) They said something to you since your last turn — a pact under discussion is a live question.
+	for m in state.get("chat", []):
+		if int(m.get("sender_id", -1)) != partner:
+			continue
+		if int(m.get("turn", -99)) >= turn - 1 and int(m.get("recipient_id", -1)) in [pid, -1]:
+			return "they spoke to you on turn %d" % int(m.get("turn", 0))
+
+	return ""
+
+
 ## FUT-37: the exact set of diplomacy actions that are legal for this player THIS turn, as ids.
 ## Single source of truth for three consumers that must not drift apart: the DIPLOMACY OPTIONS text
 ## (diplomacy_options), the Stage-1 grammar (stage1_grammar — which turns these into literal alternatives,
@@ -287,13 +343,17 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 			continue  # our own pending proposal — awaiting their reply, nothing to do
 		out["offer_ids"].append(str(neg.get("negotiation_id", "")))
 
-	# Active alliances we could terminate (betray).
+	# Active alliances we could terminate (betray) or affirm — EVENT-GATED (#95): absent on a quiet turn,
+	# so the model is not handed a standing invitation to act on the pact every single round.
 	for al in alliances:
 		if al.get("status", "") != "active":
 			continue
 		var apa: int = al.get("player_a", -1)
 		var apb: int = al.get("player_b", -1)
 		if apa != pid and apb != pid:
+			continue
+		var apartner2: int = apb if apa == pid else apa
+		if alliance_action_reason(state, apartner2).is_empty():
 			continue
 		out["alliance_ids"].append(str(al.get("id", "")))
 
@@ -384,7 +444,11 @@ static func diplomacy_options(state: Dictionary) -> String:
 		var apa: int = al.get("player_a", -1)
 		var apb: int = al.get("player_b", -1)
 		var apartner: int = apb if apa == pid else apa
-		lines.append("- ALLY player %d (alliance id=\"%s\") — terminate to break it%s" % [apartner, str(al.get("id", "")), _standing_tag(state, pid, apartner)])
+		# #95: both moves are named, so keeping the pact is a move the model can MAKE rather than the
+		# absence of one. The line only appears at all when the gate opened, and it says WHY — an option
+		# without its reason gets exercised for its own sake (same finding as the shield costs, FUT-40 D).
+		lines.append("- ALLY player %d (alliance id=\"%s\") — UP FOR RECONSIDERATION: %s. affirm to stand by it, or terminate to break it%s" % [
+			apartner, str(al.get("id", "")), alliance_action_reason(state, apartner), _standing_tag(state, pid, apartner)])
 
 	# Candidate partners for a NEW proposal.
 	for i in sets["partner_ids"]:
@@ -811,7 +875,7 @@ static func _diplo_rules(state: Dictionary) -> String:
 	var lines: Array[String] = ['diplo   ::= "[" ws ( dact ( ws "," ws dact )* ws )? "]"']
 	if state.is_empty():
 		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ( ws "," ws ship )? ws "}"')
-		lines.append('dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\""')
+		lines.append('dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\"" | "\\"affirm\\""')
 		return "\n".join(lines)
 
 	var sets: Dictionary = diplomacy_id_sets(state)
@@ -834,11 +898,19 @@ static func _diplo_rules(state: Dictionary) -> String:
 		rules.append('dcanc   ::= "{" ws "\\"type\\"" ws ":" ws "\\"cancel\\"" ws "," ws "\\"id\\"" ws ":" ws doff ws "}"')
 		rules.append("doff    ::= " + " | ".join(oids))
 	if not sets["alliance_ids"].is_empty():
+		# #95: `affirm` sits beside `terminate` on purpose. While breaking the pact was the ONLY legal
+		# action an allied player had, the model broke every single one — median alliance lifetime fell
+		# from 8 turns to 1, and the stated reasons never even mentioned the alliance. It was filling the
+		# list rather than writing []. Giving the same slot a harmless positive move turns "act or stay
+		# silent" into a real choice between keeping and breaking, which is also where persona loyalty
+		# (LM-45) can finally show. `affirm` changes no state; it only records the intent.
 		alts.append("dterm")
+		alts.append("daff")
 		var aids: Array[String] = []
 		for a in sets["alliance_ids"]:
 			aids.append(_gbnf_str_lit(str(a)))
 		rules.append('dterm   ::= "{" ws "\\"type\\"" ws ":" ws "\\"terminate\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "}"')
+		rules.append('daff    ::= "{" ws "\\"type\\"" ws ":" ws "\\"affirm\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "}"')
 		rules.append("dall    ::= " + " | ".join(aids))
 	if alts.is_empty():
 		# Nothing legal this turn — the list can only stay empty. NO `ws` between the brackets: with a

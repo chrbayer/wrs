@@ -99,6 +99,7 @@ Neue `.gd`-Dateien mit `class_name`, die **außerhalb des Editors** erstellt wer
 | `FUT-45-RULESET-PLANUNG.md` | Modulares Ruleset: Zusatzmechaniken pro Spiel an/aus, bedingt auch KI-Regeln; Fraktion „Raider"→„Marauders" umbenannt |
 | `FUT-46-SIMULTAN-PLANUNG.md` | Simultane Rundenauflösung (alle entscheiden auf Runden-Anfang, Ergebnis nach Runde); SP/MP/Sim einheitlich |
 | `FUT-48-STATISTIK-PLANUNG.md` | Statistik-Screen: FoW-treue Kennzahlen, clientseitige Historie, Endstand-Vollansicht |
+| `FUT-49-BUENDNISOEKONOMIE-PLANUNG.md` | Bündnisse als Entscheidung: Punktewertung 3/1/0, Laufzeit als Verhandlungsachse, Telemetrie als Währung, dünneres Basis-Bündnis (Entwurf) |
 | `Spezifikation.md` | Original-Spezifikation (historisch) |
 | `ToDo.md` | Aufgabenliste — **lebendes Dokument, wird mitcommittet** (zentral für die Weiterentwicklung) |
 
