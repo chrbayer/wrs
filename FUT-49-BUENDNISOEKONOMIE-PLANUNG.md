@@ -389,9 +389,18 @@ einziges Mal.
 als ein Einzelner je halten könnte, ohne dass ein Stern aufbegehrt. **Ein Bündnis ist damit ein Werkzeug
 zur Aufstandsvermeidung.**
 
-Der Nenner verstärkt es: geteilt wird durch den Durchschnitt der **aktiven** Spieler. Räumt ein Block
-Dritte weg, sinkt deren Zahl, der Durchschnitt steigt — und die Dominanz der Blockmitglieder **sinkt
-rechnerisch**, während ihre reale Machtkonzentration gerade zunimmt.
+**Der Nenner macht es aktiv falsch, nicht nur blind.** Geteilt wird durch den Durchschnitt der **aktiven**
+Spieler — also fließt die Macht des Verbündeten sehr wohl ein, nur mit dem verkehrten Vorzeichen:
+
+- Ein **großer Partner hebt den Durchschnitt** und **senkt damit meine Dominanz**. Wer sich einem Riesen
+  anschließt, ist heute *sicherer* vor Aufständen. Das ist exakt das Gegenteil des Anreizes, den §2 und
+  §7.8 wollen.
+- Räumt ein Block Dritte weg, sinkt deren Zahl, der Durchschnitt steigt — und die Dominanz der
+  Blockmitglieder **sinkt rechnerisch**, während ihre reale Machtkonzentration gerade zunimmt.
+
+Es stimmt deshalb nicht, dass Aufstände „nur die Einzeldominanz" zählen: sie zählen eine Größe, in die
+fremde Macht über den Nenner eingeht — nur eben so, dass ein Bündnis doppelt entlastet (die Blockmacht wird
+nicht summiert **und** der Partner drückt die eigene Quote).
 
 Mit E3 (Blöcke, §7.1) würde daraus ein dominanter Zug: drei Mitglieder bei je 1,29 kontrollieren praktisch
 die Karte bei null Aufstandsdruck. Die Bremse wäre gegen genau die Struktur wirkungslos, die dieses

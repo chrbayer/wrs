@@ -10227,8 +10227,12 @@ func _stats_text_diplomacy(s: Dictionary) -> String:
 		var dparts: Array[String] = []
 		for entry in bloc["dominances"]:
 			dparts.append("%s %.2f" % [_stats_player_name(int(entry["pid"])), float(entry["dominance"])])
-		# The honest caveat: the bloc share above is informational, the revolt roll is not.
-		out += "  " + _t("stats_diplo_bloc_revolt") % ", ".join(dparts) + "\n\n"
+		# The bloc share above is the honest measure of concentration; the revolt check does not use it.
+		# Naming both, and the direction of the error, so the screen does not quietly imply either that
+		# the share drives revolts or that alliances are irrelevant to them (they are — perversely, a big
+		# partner raises the average and LOWERS your dominance). See FUT-49 §7.8.
+		out += "  " + _t("stats_diplo_bloc_revolt") % ", ".join(dparts) + "\n"
+		out += "  " + _t("stats_diplo_bloc_revolt_note") + "\n\n"
 
 	out += _t("stats_diplo_pacts") + "\n"
 	if pacts.is_empty():
