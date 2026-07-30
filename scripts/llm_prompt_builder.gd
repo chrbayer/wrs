@@ -923,6 +923,50 @@ static func _diplo_rules(state: Dictionary) -> String:
 	return "\n".join(lines)
 
 
+## FUT-49 §6 / Stufe 1a: the viewer's place in the UNIVERSE.
+##
+## The prompt already carries every known system as `@(x,y)` plus `MAP (your known area)` — the geometry is
+## all there, as a table of numbers the model would have to plot in its head. What it cannot derive is where
+## it sits in the universe, because the known area IS its neighbourhood: bounds of what you can see tell you
+## nothing about whether that is a corner or the middle.
+##
+## The human knows: `_draw_universe_border()` draws `UniverseGenerator.generation_bounds()` as a dashed
+## rectangle from turn 1, unconditionally and independent of fog. So this is not a new information channel —
+## it is a rectangle the player has been looking at all along, finally stated for the model.
+##
+## Buckets, not coordinates (§6.4): a mental picture must not wobble from turn to turn. A third of the map
+## in each direction decides north/south/west/east, the middle third is "centre".
+static func situation_block(state: Dictionary) -> String:
+	var owned: Array = state.get("owned_systems", [])
+	if owned.is_empty():
+		return ""
+	var b: Rect2 = UniverseGenerator.generation_bounds()
+	if b.size.x <= 0.0 or b.size.y <= 0.0:
+		return ""
+	var c := Vector2.ZERO
+	for sys in owned:
+		c += _sys_pos(sys)
+	c /= float(owned.size())
+	var fx: float = (c.x - b.position.x) / b.size.x
+	var fy: float = (c.y - b.position.y) / b.size.y
+	var ns := "" if fy > 0.3333 and fy < 0.6667 else ("NORTH" if fy <= 0.3333 else "SOUTH")
+	var we := "" if fx > 0.3333 and fx < 0.6667 else ("WEST" if fx <= 0.3333 else "EAST")
+	var where := "the CENTRE of the universe"
+	if ns != "" and we != "":
+		where = "the %s-%s corner of the universe" % [ns, we]
+	elif ns != "" or we != "":
+		where = "the %s edge of the universe" % (ns + we)
+	return "\n\n== YOUR SITUATION ON THE MAP ==\nYou sit in %s." % where
+
+
+## Position of a system entry, which may be a StarSystem node (live game) or a plain Dictionary (tests,
+## serialized state). Kept in one place so every situation-block part reads positions the same way.
+static func _sys_pos(sys) -> Vector2:
+	if sys is Dictionary:
+		return sys.get("position", Vector2.ZERO)
+	return sys.position
+
+
 ## FUT-45 P2: when the diplomacy module is off, the "diplomacy"+"speak" tail is removed from the root so
 ## the model never even emits them (the sub-rules stay defined but unreferenced — harmless in GBNF). Keeps
 ## the grammar consistent with output_schema, which also drops those keys.

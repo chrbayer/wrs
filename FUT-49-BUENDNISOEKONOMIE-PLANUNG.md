@@ -523,7 +523,85 @@ Spiellängen praktisch gleich — **49,8 / 51,5 / 50,0** Runden, obwohl die Bün
 Median 1 und „hält bis zum Schluss" schwankte. (Auf einem einzelnen Seed sah es anders aus — s42 ging von
 T46 auf T72 —, über vier Seeds trägt es nicht. Ein weiterer Fall, in dem n=1 in die Irre führt.)
 
-## 8. Was dieses Dokument nicht weiß
+## 8. Umsetzungsplan
+
+Fünf Stufen, jede für sich lauffähig, jede mit einem Test, der ohne die Änderung fehlschlägt. **Nach jeder
+Stufe wird committet**, `run_checks.sh` muss grün bleiben (Ausnahme: der bekannte `exit`-Schritt, ToDo #94).
+Reihenfolge nach Risiko: erst was nichts an den Regeln ändert, zuletzt was die Verhandlung umbaut.
+
+> ⚠ Die Staffelung ist kein Formalismus. Diese Sitzung hat zweimal erlebt, dass **eine** Änderung den
+> Spielausgang komplett kippt (4/4 solo → 4/4 geteilt; Bündnisdauer 8 → 1 Runde). Wer zwei Stufen bündelt,
+> kann die Wirkung nicht mehr zuordnen.
+
+### Stufe 1 — Wahrnehmung: die Lage auf der Karte (§6)
+
+Kein Regel-, kein Balance-Eingriff: die KI bekommt verdichtet, was schon im Prompt steht, plus die
+Universumsgrenzen, die der Mensch seit Runde 1 sieht. Lohnt sich auch dann, wenn nichts weiter kommt.
+
+| # | Inhalt | Test |
+|---|---|---|
+| 1a | Universumsgrenzen in den Prompt; **eigene Lage** (Ecke/Rand/Mitte) | Sterne in eine Ecke gelegt → Block sagt „corner"; in die Mitte → „centre" |
+| 1b | **Richtung der Dunkelheit** — welche Himmelsrichtung nichts Bekanntes enthält | bekannte Systeme nur westlich → „nothing seen in the EAST" |
+| 1c | **Wachstumsraum**: bekannte Neutrale, wem am nächsten | 3 Neutrale näher an mir, 1 näher an p1 → „3 nearest to you, 1 to p1" |
+| 1d | **Anmarschwege** und Grenzbreite je Rivale | ein Grenzsystem trägt beide Zugänge → wird als Engstelle benannt |
+| 1e | **Alter der Information** je Rivale („seit Runde 14 nicht gesehen") | erinnertes System behält sein `seen_turn` |
+
+**Abnahme:** ein LLM-Lauf über die vier Standard-Seeds; erwartet wird *keine* Verhaltensänderung im
+Ausgang, wohl aber, dass die Begründungen die Lage zitieren (dasselbe Kriterium wie FUT-40 D: taucht die
+neue Information im `reason` auf?). Zusätzlich das A/B aus §6.5: schaden die Koordinaten jetzt?
+
+### Stufe 2 — Punktewertung 3/1/0 als KI-Zielfunktion (E4)
+
+Verändert Verhalten, aber keine Regeln: die OBJECTIVE-Zeile (AL-70) sagt statt „erreiche X %" künftig,
+was ein Alleinsieg (3), ein geteilter Sieg (1) und eine Niederlage (0) wert sind, und dass solo klar
+vorzuziehen ist.
+
+- Test: die Zeile erscheint mit den richtigen Werten je Siegbedingung und bei allied victory an/aus.
+- **Messung Pflicht:** vier Seeds gegen das Archiv `alliance-reflex-todo95/affirm-gate`. Erwartet:
+  weniger geteilte Siege, mehr späte Kündigungen. ⚠ Genau hier hat eine Prompt-Zeile schon einmal 4/4
+  gekippt — ohne Messlauf nicht committen.
+
+### Stufe 3 — Blöcke statt Paare, mit skalierender Schwelle **und** blockweiter Rebellion (E3, §7.1, §7.8)
+
+Die eigentliche Regeländerung, und beide Hälften gehören zusammen: sähe der Sieg den Block und die Bremse
+nicht, wäre der Block ein dominanter Zug.
+
+| # | Inhalt | Test |
+|---|---|---|
+| 3a | Beitritt zu bestehendem Pakt, Zustimmung **aller** Mitglieder | zwei Mitglieder, einer stimmt nicht zu → kein Beitritt |
+| 3b | Siegschwelle **wächst mit der Blockgröße** | Dreierblock erreicht die Zweier-Schwelle → gewinnt **nicht** |
+| 3c | Rebellion: Schwelle gegen Blockmacht, Risiko je Mitglied nach Anteil | Zwerg im Riesenblock bekommt Aufstandsdruck, aber weniger als der Riese |
+| 3d | Statistik-Kapitel zeigt Blöcke > 2 korrekt (SC-28a) | Dreierblock erscheint mit korrektem Anteil |
+
+**Messung Pflicht** (Balance): slot-rotiert, vier Seeds. Kalibriert wird 3b, bis ein Dreierblock nicht
+automatisch gewinnt.
+
+### Stufe 4 — Laufzeit als verhandelter Term (§3, §3.1)
+
+- 4a: Pakte bekommen ein **Ablaufdatum**; Ablauf ist der normale Ausgang, Kündigung wird der Bruch.
+- 4b: die **KI variiert `notice_rounds`** statt fest `5` zu senden (Term existiert samt UI und AL-23a).
+- 4c: beide Zahlen in Prompt, GBNF und Parser — über `diplomacy_id_sets`, wie bei allem anderen.
+- Test: ein abgelaufener Pakt endet ohne Kündigung; ein früher Bruch bindet noch `notice_rounds` Runden.
+- **Messung:** kommen ausgehandelte Werte vor, oder sendet das Modell immer denselben? Prüfkriterium nach
+  §7.9 ist die **Begründung**, nicht die Häufigkeit.
+- Danach: das Ereignis-Gate aus #95 auf Notwendigkeit prüfen — der Ablauf liefert den Entscheidungsmoment,
+  den es künstlich herstellt.
+
+### Stufe 5 — Telemetrie als einseitige Stufe 0–4 (§4, §7.6)
+
+- 5a: Basis-Bündnis **verliert AL-53** (geteilte Sicht) — Requirement und `run_checks.sh blip` ziehen mit um.
+- 5b: Stufe 0–4 je Richtung, abgebildet auf die vorhandenen Intel-Qualitäten.
+- 5c: empfangenes Wissen bleibt nach dem Pakt stehen (§7.6 E2-iii).
+- 5d: Heuristik-KI — Weg 1 aus §7.7 (Telemetrie-Term akzeptieren, Schiffe weiter ablehnen).
+- Test: Stufe 0 gibt keine Sicht; Stufe 3 gibt laufende; nach Paktende bleibt der letzte Stand, aber
+  nichts Neues kommt hinzu.
+
+### Was vor Stufe 1 nicht gebaut wird
+
+Die Rangliste über Partien (ToDo #97, braucht Anmeldung/Authentifizierung) und der Tiebreaker „seltener
+ausgelöscht" (§7.2), der ohne sie wirkungslos ist.
+
+## 9. Was dieses Dokument nicht weiß
 
 - **Wie sich Bündnisse im menschlichen Spiel anfühlen.** Alle Belege sind LLM-Simulationen. Es ist
   möglich, dass ein Pakt für einen Menschen gerade deshalb spannend ist, weil er dauerhaft und schwer

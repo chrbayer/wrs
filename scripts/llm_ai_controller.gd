@@ -154,6 +154,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		+ LlmPromptBuilder.action_options(state) + LlmPromptBuilder.tool_options(state)
 		+ LlmPromptBuilder.diplomacy_options(state)
 		+ (LlmPromptBuilder.chat_digest(p_chat, player_id) if rs.diplomacy else "")
+		+ LlmPromptBuilder.situation_block(state)              # FUT-49 §6: where you sit in the universe
 		+ LlmPromptBuilder.relations_digest(state, player_id)  # FUT-47: persistent grudge/trust facts
 		+ (LlmPromptBuilder.single_call_instruction() if single else LlmPromptBuilder.stage1_instruction()))
 	var messages := [

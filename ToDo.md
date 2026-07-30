@@ -1,8 +1,19 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#99`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#100`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
+
+- **#99** **FUT-49 Umsetzung läuft** — Plan in `FUT-49-BUENDNISOEKONOMIE-PLANUNG.md` §8, fünf Stufen, jede
+  für sich lauffähig und mit einem Test, der ohne die Änderung fehlschlägt.
+  - **Stufe 1a ✅ erledigt** (LM-90, Prüfschritt `run_checks.sh situ`): die KI erfährt, wo sie im Universum
+    sitzt — Ecke/Rand/Mitte aus dem Schwerpunkt der eigenen Systeme gegen `generation_bounds()`. Kein neuer
+    Informationskanal: der Mensch sieht dieses Rechteck seit Runde 1 gestrichelt und nebelunabhängig.
+    In **Stufen** statt Koordinaten, damit das Bild nicht von Runde zu Runde wackelt.
+  - Offen in Stufe 1: **1b** Richtung der Dunkelheit, **1c** Wachstumsraum über Neutralen-Nähe,
+    **1d** Anmarschwege/Engstellen, **1e** Alter der Information. Danach Abnahme-Lauf: erwartet wird
+    *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium wie FUT-40 D).
+  - Stufen 2–5 (Punktewertung, Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
   dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also
