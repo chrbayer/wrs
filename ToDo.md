@@ -15,12 +15,21 @@
     *„You sit in the SOUTH-WEST corner. You have seen NOTHING in the NORTH and EAST. Unclaimed systems you
     know of: 2 — 1 nearest to you, 1 to p2. p1 borders you along 2 of your systems. Your picture of p2 is
     19 turns old."* Fünf Zeilen, keine Koordinaten.
-  - **Stufe 1f offen und wichtig:** Übersicht und Optionen sprechen verschiedene Sprachen — der Block sagt
-    „Südwest-Ecke, p1 grenzt von Norden", die Optionen sagen `S12 @(340,520)`. Ohne Richtungsmarke **am
-    System** müsste das Modell die Koordinate selbst gegen die Grenzen rechnen; der Block informiert damit
-    die Haltung, aber nicht die Zielwahl. Fix wie FUT-40 D: Richtung ans System, nicht nur in die Übersicht
-    (Sektor, wessen Grenze zugewandt, ob dahinter Unerkundetes liegt). FUT-49 §8 Stufe 1f.
-  - ⚠ **Stufe 1 ist gebaut, aber NICHT abgenommen — bewusst verschoben am 30.07.** Der Code ist committet
+  - **Stufe 1f ✅ gebaut** (LM-93): jedes System — eigenes wie bekanntes fremdes — trägt jetzt eine
+    Richtungsmarke im **Vokabular des Lage-Blocks**: Sektor (`SW`/`N`/`C`…), `faces pN` für einen
+    angrenzenden fremden Besitzer, `edge` wenn nichts Bekanntes dahinter liegt. Beispiel: `SW faces p1 edge`.
+    `edge` ist selbst ein Entscheidungsgrund — ein System am Rand des Unbekannten ist mehr wert, als seine
+    Produktion vermuten lässt.
+  - **Sauberkeit der Stände (nach Hinweis korrigiert):** Stufe 2 und 3b/3c lagen bereits ÜBER Stufe 1, ein
+    aus der Spitze gebautes Binary enthielt also alle drei — „Stufe 1 messen" hatte keine saubere Quelle.
+    1f wurde deshalb auf einem Branch **ab `796b44a`** gebaut, dort getestet, mit **Tag `fut49-stage1`**
+    versehen und per cherry-pick zurückgeholt. Binaries jetzt ehrlich benannt:
+    `exports/wrs_sim_stage1` = Stufe 1 **vollständig** (1a–1f), `wrs_sim_stage1ae_verworfen` = der
+    verworfene Zwischenstand 1a–1e, `wrs_sim_stage2` = Stufen 1a–1e + 2.
+  - **Teilbefund aus dem abgebrochenen Lauf** (s42, 30 Runden, gleiche Suchmuster): Lage-Sprache in den
+    Begründungen **9 % → 26 %**. Der Lauf wurde bewusst gestoppt, weil er einen Zwischenstand ohne 1f
+    gemessen hätte — und ohne 1f kann der Block die Zielwahl gar nicht erreichen.
+  - ⚠ **Stufe 1 (jetzt 1a–1f) ist gebaut, aber NICHT abgenommen.** Der Code ist committet
     (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
     - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
       festgenagelt: `exports/wrs_sim_stage1` (gebaut 30.07. aus einem Baum, dessen `scripts/` mit
