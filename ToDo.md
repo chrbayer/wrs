@@ -83,6 +83,10 @@
   Mitglied nach Anteil gewichtet. Sieg und Rebellion müssen dieselbe Antwort geben, ob ein Block eine
   Einheit ist.
   Mit AL-53 ziehen Requirement **und** der Prüfschritt `run_checks.sh blip` um, statt rot zu werden. Umsetzung **gestaffelt** nach §7.5, je eine Messung dazwischen.
+  **§7.9:** jeder neue Term-Slot wird reflexhaft gefüllt — diese Sitzung hat es zweimal gemessen, und der
+  Entwurf fügt drei hinzu (Laufzeit, Telemetrie-Stufe, Richtung). Prüfkriterium ist die **Begründung**,
+  nicht die Häufigkeit. Entwarnung aus demselben Lauf: haltende Bündnisse verlängern die Partien **nicht**
+  (49,8 / 51,5 / 50,0 Runden im Mittel über die drei Arme — der gegenteilige Eindruck kam von Seed 42 allein).
   **§6 ist eine eigene, unabhängige Baustelle: die Wahrnehmung der KI.** Die Geometrie steckt schon im
   Prompt, nur als Koordinatentabelle — es fehlt die Verdichtung, nicht die Information (kein FoW-Risiko,
   reine Umformung). Eine echte Lücke gibt es: `_draw_universe_border()` zeichnet die Universumsgrenzen
