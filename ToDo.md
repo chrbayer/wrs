@@ -51,6 +51,14 @@
     ⚠ Der Test fährt `diplomacy_options()` selbst, nicht nur den Helfer — 1f ist ja gerade daran
     gescheitert, dass ein *richtiger* Helfer an der *falschen* Stelle saß. Gegenprobe: ohne die Verdrahtung
     meldet er „helper right, placement wrong".
+  - ℹ **Arbeitsweise für Stufe 1: eigener Branch `fut49-perception`**, abgezweigt vom Tag `fut49-stage1`.
+    Er trägt **nur** Stufe 1 (1a–1g) und **bleibt bestehen, bis Stufe 1 erfolgreich abgeschlossen ist** —
+    sonst lässt sie sich nicht ohne Einfluss von Stufe 2 (Punktewertung) und 3 (Blöcke) messen.
+    `exports/wrs_sim_stage1` wird aus diesem Branch gebaut; funktional verifiziert: 1g-Marke 13× im
+    Prompt, `SCORING` (Stufe 2) 0×. Der Branch heißt bewusst **anders als das Tag** — beim ersten Versuch
+    trugen beide denselben Namen und jedes git-Kommando warnte über Mehrdeutigkeit.
+    ⚠ Beim cherry-pick rutschte eine verwaiste `tools/bloc_rules_test.gd.uid` mit (Stufe-3-Artefakt aus
+    einem `git add -A`); auf dem Branch entfernt. Auf dem Feature-Branch ist sie legitim.
   - **Noch nicht gemessen:** ob 1g zitiert wird. Kriterium unverändert (Nennung in der Begründung, keine
     Verschlechterung), Baseline `alliance-reflex-todo95/affirm-gate`, Vergleichsstand die 392
     Entscheidungen aus `perception-stage1-todo99` mit 0 Zitaten.
