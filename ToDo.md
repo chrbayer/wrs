@@ -39,7 +39,13 @@
       Hauptbaum hineinkopieren (sonst `class_name`-Kaskade), dann `./build_sim.sh`.
     - Ein LLM-Lauf über die vier Standard-Seeds (42–45, gleiche Rotationen), ~2,5 h:
       `python3 tools/run_betrayal_longgame.py situ-abnahme` — dort `BIN` auf `wrs_sim_stage1` zeigen lassen.
-    - Erwartet wird **keine Änderung im Ausgang** — Stufe 1 ist absichtlich kein Balance-Eingriff.
+    - ⚠ **Korrigiert:** ich hatte „keine Änderung im Ausgang erwartet" notiert — das war ein Fehlschluss.
+      Keine Regel wurde angefasst, aber bessere Entscheidungen verschieben Verläufe, und genau dafür ist
+      die Wahrnehmung da. Ein anderer Ausgang ist **kein Fehlschlag, sondern der Zweck**; die Änderung ist
+      zudem symmetrisch (alle vier bekommen den Block), also gibt es keine gerichtete Erwartung, wer
+      gewinnt. Warnsignal wäre eine **Verschlechterung**: mehr verworfene Orders, mehr Fallbacks, spürbar
+      höhere Latenz durch den größeren Prompt. Und bei n=4 kann der Lauf eine Fähigkeitsverbesserung am
+      Ausgang ohnehin nicht belegen — beobachtbar sind Mechanismus und Abwesenheit von Verschlechterung.
     - Der eigentliche Prüfpunkt ist, ob die **Begründungen die Lage zitieren** (Ecke, Dunkelheit,
       Wachstumsraum). Dasselbe Kriterium wie FUT-40 D: dort standen die Schild-Daten längst im Prompt und
       wurden trotzdem nie benutzt — erst die Erwähnung im `reason` bewies, dass sie ankommen. Ohne diesen

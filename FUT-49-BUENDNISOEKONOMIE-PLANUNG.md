@@ -560,9 +560,29 @@ Stufen wie im Block), wessen Grenze es zugewandt ist, und ob dahinter Unerkundet
 selbst ein Entscheidungsgrund: ein System am Rand des Unbekannten ist mehr wert, als seine Produktion
 vermuten laesst.
 
-**Abnahme:** ein LLM-Lauf über die vier Standard-Seeds; erwartet wird *keine* Verhaltensänderung im
-Ausgang, wohl aber, dass die Begründungen die Lage zitieren (dasselbe Kriterium wie FUT-40 D: taucht die
-neue Information im `reason` auf?). Zusätzlich das A/B aus §6.5: schaden die Koordinaten jetzt?
+**Abnahme:** ein LLM-Lauf über die vier Standard-Seeds, gegen `alliance-reflex-todo95/affirm-gate` als
+Baseline (gleiche Seeds, gleiche Rotationen, dazwischen genau die Wahrnehmung).
+
+⚠ **Ein anderer Spielverlauf ist KEIN Fehlschlag, sondern der Zweck.** Zwei Dinge sind hier zu trennen:
+eine **Balance**-Änderung (die Regeln bevorzugen etwas anderes) findet nicht statt — es wurde keine
+Mechanik angefasst; eine **Fähigkeits**-Änderung (die KI entscheidet besser) ist genau das Ziel, und
+bessere Entscheidungen verschieben Verläufe. „Keine Regeländerung, also kein anderer Ausgang" ist ein
+Fehlschluss.
+
+Damit die drei Größen:
+
+| | erwartet | Bedeutung |
+|---|---|---|
+| **Begründungen zitieren die Lage** | ja, und zwar bei der **Zielwahl**, nicht nur als vage Himmelsrichtung | der eigentliche Prüfpunkt (Kriterium wie FUT-40 D) |
+| **Verläufe/Ausgänge verschieben sich** | möglich, ausdrücklich in Ordnung | die Änderung ist **symmetrisch** — alle vier Spieler bekommen den Block, also gibt es keine gerichtete Erwartung, wer gewinnt |
+| **Verschlechterung** | nein — das wäre das Warnsignal | mehr verworfene Orders, mehr Fallbacks, spürbar längere Antwortzeiten durch den größeren Prompt |
+
+⚠ **Was der Lauf NICHT kann:** eine Fähigkeitsverbesserung am Ausgang belegen. Bei vier Spielen dominiert
+die Startposition (§1, `perm24-…-seed7`); Siegverschiebungen sind bei diesem n weder Beleg noch Gegenbeleg.
+Beobachtbar sind der **Mechanismus** (Begründungen) und die **Abwesenheit von Verschlechterung**
+(Ausschussquote, Fallbacks, Latenz).
+
+Zusätzlich das A/B aus §6.5: schaden die Koordinaten jetzt, wo es die Verdichtung gibt?
 
 ### Stufe 2 — Punktewertung 3/1/0 als KI-Zielfunktion (E4)
 
