@@ -309,7 +309,7 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 	# _hotseat_alliance_negotiate (main.gd, SP+sim) and twice in game_session.gd (MP) — a proposal from or
 	# to someone already allied is dropped without a log line, an error or any signal to the model. Until
 	# this filter existed the options still listed those partners, so the model proposed into a void for
-	# the rest of the game: 97% of 534 measured proposals were discarded this way (78% because the proposer
+	# the rest of the game: 96% of 534 measured proposals were discarded this way (78% because the proposer
 	# was allied, 18% the partner), and the model never learned, because nothing ever came back.
 	# ⚠ Mirror the engine's condition EXACTLY: it blocks on `status != "dissolved"`, so an alliance still
 	# serving its notice period blocks too. Using "active" here would re-open a smaller version of the gap.

@@ -12702,7 +12702,7 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	var pa: int = current_player
 	# Max 1 active alliance per player. #45: this used to return SILENTLY, and that is how it hid — an AI
 	# whose options still listed an allied partner proposed every single turn with nothing ever coming back
-	# (97% of 534 measured proposals died here). The prompt side now filters these out in
+	# (96% of 534 measured proposals died here). The prompt side now filters these out in
 	# diplomacy_id_sets(); the log line stays so a future drift between the two shows up in games.jsonl
 	# instead of only in a hand-written analysis.
 	for al in alliances:

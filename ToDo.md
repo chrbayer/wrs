@@ -61,6 +61,10 @@
   Braucht die Persona-über-Slots-Rotation, die seit #12 als `tools/run_objective_ab.py` vorliegt (dort nur
   `--victory` durch einen Ledger-Schalter ersetzen — den gibt es noch nicht).
   (FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md §4 P3.)
+  ⚠ **Die Verrats-Hälfte braucht LÄNGERE Spiele, nicht mehr davon.** Aus #45 gemessen: bei 40 Runden
+  Deckel stehen die Bündnisse ab Runde 5,5, und `terminate` kommt über 4 Spiele nur 10× vor — unter ~30
+  Ereignissen trägt keine Persona-Aufschlüsselung. Gleiches gilt für #15s offene Hälfte. Wer das messen
+  will, hebt `--max-turns` deutlich über 40 (Kosten: ~13 s je Spieler-Zug, also linear teurer).
 - **#14** **Notizqualität statistisch absichern (FUT-47 B).** Die gemessene Verbesserung (Konduktanteil 62→67%,
   Ledger-Echo 12→6%, gepaart über Seeds 42-45) beruht auf n=4 je Arm, und **ein Seed lief gegen den Trend**
   (44: 58→40%). Die dominierende Varianz ist der Spielverlauf, nicht der Code — gleicher Seed fixiert nur die
@@ -76,44 +80,11 @@
 
 # LLM-KI — Verhalten verbessern
 
-- **#45** **URSACHE GEFUNDEN UND BEHOBEN (2026-07-29) — der Rest ist Nachmessen.** Es war keine
-  Diplomatie-Schwäche des Modells, sondern eine **stille Regel**: pro Spieler ist genau **ein** Bündnis
-  erlaubt, und der Guard verwarf jeden `negotiate` von *oder an* einen bereits Verbündeten mit einem
-  kommentarlosen `return` — ohne Log, ohne Fehler, ohne Rückmeldung ans Modell. Die Optionen boten
-  diese Partner aber weiter an, also schlug eine verbündete KI den Rest des Spiels ins Leere vor.
-  **Am Archiv beziffert** (`docs/sim-runs/objective-ab-conquest-dom60`, 8 Spiele): von 534 Angeboten
-  wurden **97 % still verworfen** — 78 % weil der Anbieter selbst verbündet war, 18 % weil es der
-  Umworbene war; nur 18 Angebote erreichten überhaupt die Verhandlungslogik. Das erklärt alle drei
-  Symptome auf einmal: viele Angebote, fast keine Bündnisse, **0 Ablehnungen** (`cancel`) — abgelehnt
-  hat nie jemand, es kam nie an. Ein Paar bot 26× im selben Spiel an, meist im Abstand von einer Runde.
-  Fix: `diplomacy_id_sets()` bildet die Regel jetzt ab (LM-88), der Engine-Guard loggt
-  `negotiation_blocked`. Test `run_checks.sh alli` (fällt ohne den Fix mit genau dem Symptom).
-  ⚠ **Offen: die Wirkung ist noch nicht gemessen.** Bilden sich damit tatsächlich mehr/andere Bündnisse,
-  oder verschiebt sich nur der Zeitpunkt? Braucht einen Vergleichslauf gegen das Archiv (gleiche Seeds
-  und Rotationen) — steht hinter dem #17-Lauf an. Erst danach ist #45 abschließbar.
-  ⚠ Ebenfalls offen: **ist die Ein-Bündnis-Regel überhaupt gewollt?** Der Fix macht sie nur ehrlich.
-  Wenn Mehrfachbündnisse erwünscht sind, ist das eine Design-Entscheidung an anderer Stelle.
-
-  <details><summary>Ursprüngliche Meldung zur Nachvollziehbarkeit</summary>
-
-  **KI-Bündnisse konvergieren im MP nicht** (beobachtet 2026-07-23, MP-Langlauf 1 Mensch + 3 LLM,
-  18 Runden): 20 Diplomatie-Aktionen, aber **0 geformte Bündnisse**. Vorschläge kamen (Warlord 12, Merchant
-  7), landeten aber nie in einem beidseitig genehmigten Pakt. Mögliche Ursachen (noch nicht getrennt):
-  Angebote an den passiven Menschen (der nie zustimmt), Gegenangebots-Churn, Eröffnungs-Gate, oder Personas
-  einigen sich nicht auf Terms. Niedrige Prio, aber auffällig — ein reines KI-Feld sollte gelegentlich einen
-  Pakt bilden. Serverseitig auswertbar (Save `alliances`/`alliance_negotiations` + `llm_eval.jsonl`).
-  **2026-07-29 im SP bestätigt und beziffert (#15-Lauf, 8 Spiele):** es liegt *nicht* am passiven Menschen —
-  auch im reinen KI-Feld stehen **534 Verhandlungen gegen 13 Zustimmungen** (~2,4 %). Angebote kommen also
-  reichlich, sie landen nur fast nie. **Prio gestiegen:** #15s Verrats-Hälfte ist daran blockiert (ohne Pakte
-  gibt es nichts zu brechen), und #13 hängt an derselben Stelle.
-
-  </details>
-
 - **#19** **Schiffshandel — die Prämisse dieses Eintrags stimmt nicht.** Gemessen 2026-07-29:
   **307 von 618 Verhandlungen (49,7 %) im Sammel-Log tragen Konditionen**, im #15-Archiv sogar
   **365 von 534 (68 %)**. Der Nudge landet also sehr wohl. Was der Eintrag *gemeint* haben dürfte, ist
   die Stufe danach: kommt je ein Deal mit Konditionen **zustande**? Das war bisher nicht trennbar, weil
-  97 % aller Angebote am #45-Guard starben — nach dessen Fix neu erheben, vorher ist die Frage nicht
+  96 % aller Angebote am #45-Guard starben — nach dessen Fix neu erheben, vorher ist die Frage nicht
   beantwortbar. Ursprünglicher Wortlaut: *„0 Deals mit offer/demand-Konditionen trotz Aufforderung.
   Nudge landet nicht → konkreter, evtl. eine engine-vorgeschlagene Beispiel-Kondition direkt in den
   DIPLOMACY OPTIONS (dasselbe Muster wie upgrade-worth und die Schild-Kosten am Paar)."*
@@ -215,6 +186,90 @@
 ---
 
 # Erledigt
+
+## #45 Bündnisangebote ins Leere — behoben, aber die Diagnose war falsch (2026-07-30)
+
+**Der Defekt.** Pro Spieler ist genau **ein** Bündnis erlaubt; der Guard verwarf jeden `negotiate` von
+*oder an* einen bereits Verbündeten mit einem kommentarlosen `return` — kein Log, kein Fehler, keine
+Rückmeldung ans Modell. Die Optionen boten diese Partner weiter an, also schlug eine verbündete KI den
+Rest des Spiels ins Leere vor. **511 von 534 Angeboten (95,7 %)** starben so; ein Paar bot 26× im
+selben Spiel an, meist im Abstand einer Runde. Fix: `diplomacy_id_sets()` bildet die Regel ab (LM-88),
+der Engine-Guard loggt `negotiation_blocked`, Prüfschritt `run_checks.sh alli`.
+
+**Wirkung gemessen** (`docs/sim-runs/alliance-fix-effect-todo45`, gleiche Seeds und Rotationen wie der
+Vorher-Lauf, dazwischen genau diese eine Änderung):
+
+| | vorher | nachher |
+|---|---|---|
+| `negotiate`-Aktionen | 267 | **11** |
+| davon tot | 253 (**94,8 %**) | **0** |
+| Bündnisse geformt | 6 | 7 |
+| erstes Bündnis (Ø) | Runde 6,0 | Runde 5,5 |
+
+**Die Verschwendung ist vollständig weg** (je Seed 56/64/65/68 → 0/0/0/0). **Mehr Bündnisse entstehen
+aber nicht** — je Seed 2/1/2/1 → 2/1/2/2, nur einer ändert sich.
+
+⚠ **Damit war die Ausgangsdeutung falsch, und das ist der eigentliche Ertrag:** der Guard hat nie
+Bündnisse verhindert, sie bildeten sich vorher genauso oft. Er erzeugte nur den *Eindruck*, weil 95 %
+der sichtbaren Diplomatie ins Leere lief. „KI-Bündnisse konvergieren nicht" war eine Fehldiagnose am
+Symptom.
+
+**Was wirklich dahintersteckt, ist strukturell und bleibt offen als Design-Frage:** bei 4 Spielern und
+1 Bündnis pro Spieler sind höchstens **2 Pakte gleichzeitig** möglich, und die stehen in Runde 5,5.
+Danach gibt es außer Kündigung nichts mehr zu verhandeln — die 11 Restangebote sind das kurze Fenster
+davor. Wer lebendigere KI-Diplomatie will, muss an der **Regel** ansetzen (mehrere Bündnisse?
+befristete Pakte? Nichtangriffspakt als leichtere Stufe?), nicht am Prompt. **Das ist bewusst nicht
+entschieden** — es ändert Spielregeln, nicht nur Verhalten.
+
+**Verrat bleibt unmessbar** (6 → 10 `terminate`): bei 40 Runden Deckel und Bündnissen ab Runde 5,5
+erreicht kaum ein Spiel die Endspiel-Lage. Die an #45 gehängte #15-Hälfte braucht **längere** Spiele,
+nicht denselben Aufbau noch einmal — siehe #13/#15-Notiz.
+
+<details><summary>Ursprüngliche Meldung und Verlauf</summary>
+
+**Verlauf:** Es war keine
+  Diplomatie-Schwäche des Modells, sondern eine **stille Regel**: pro Spieler ist genau **ein** Bündnis
+  erlaubt, und der Guard verwarf jeden `negotiate` von *oder an* einen bereits Verbündeten mit einem
+  kommentarlosen `return` — ohne Log, ohne Fehler, ohne Rückmeldung ans Modell. Die Optionen boten
+  diese Partner aber weiter an, also schlug eine verbündete KI den Rest des Spiels ins Leere vor.
+  **Am Archiv beziffert** (`docs/sim-runs/objective-ab-conquest-dom60`, 8 Spiele): von 534 Angeboten
+  wurden **96 % still verworfen** (511 von 534) — 78 % weil der Anbieter selbst verbündet war, 18 % weil es der
+  Umworbene war; nur 18 Angebote erreichten überhaupt die Verhandlungslogik. Das erklärt alle drei
+  Symptome auf einmal: viele Angebote, fast keine Bündnisse, **0 Ablehnungen** (`cancel`) — abgelehnt
+  hat nie jemand, es kam nie an. Ein Paar bot 26× im selben Spiel an, meist im Abstand von einer Runde.
+  Fix: `diplomacy_id_sets()` bildet die Regel jetzt ab (LM-88), der Engine-Guard loggt
+  `negotiation_blocked`. Test `run_checks.sh alli` (fällt ohne den Fix mit genau dem Symptom).
+  ⚠ **Ein kleiner Rest bleibt und ist kein Leck:** unter FUT-46 entscheiden alle auf dem
+  Rundenanfangs-Zustand. Bildet sich ein Bündnis *in* Runde N, waren die Optionen eines Dritten
+  in Runde N noch korrekt — die Engine fängt es beim Anwenden ab und loggt `negotiation_blocked`.
+  Wer nachmisst, muss deshalb strikt gegen den Zustand VOR der Runde prüfen (`formed_turn < turn`);
+  mit `<=` zählt man dieses Rennen als Defekt mit. Genau daran hat mein erstes Prüfskript den Fix
+  fälschlich für abwesend erklärt, und es verschob die Ausschussquote um 0,9 pp (96,6 → 95,7 %).
+  Seit dem Fix ist die Quote ohnehin direkt messbar: `negotiation_blocked` im `games.jsonl` zählen,
+  keine Rekonstruktion mehr nötig.
+  ⚠ **Offen: die Wirkung ist noch nicht gemessen.** Bilden sich damit tatsächlich mehr/andere Bündnisse,
+  oder verschiebt sich nur der Zeitpunkt? Braucht einen Vergleichslauf gegen das Archiv (gleiche Seeds
+  und Rotationen) — steht hinter dem #17-Lauf an. Erst danach ist #45 abschließbar.
+  ⚠ Ebenfalls offen: **ist die Ein-Bündnis-Regel überhaupt gewollt?** Der Fix macht sie nur ehrlich.
+  Wenn Mehrfachbündnisse erwünscht sind, ist das eine Design-Entscheidung an anderer Stelle.
+
+  <details><summary>Ursprüngliche Meldung zur Nachvollziehbarkeit</summary>
+
+  **KI-Bündnisse konvergieren im MP nicht** (beobachtet 2026-07-23, MP-Langlauf 1 Mensch + 3 LLM,
+  18 Runden): 20 Diplomatie-Aktionen, aber **0 geformte Bündnisse**. Vorschläge kamen (Warlord 12, Merchant
+  7), landeten aber nie in einem beidseitig genehmigten Pakt. Mögliche Ursachen (noch nicht getrennt):
+  Angebote an den passiven Menschen (der nie zustimmt), Gegenangebots-Churn, Eröffnungs-Gate, oder Personas
+  einigen sich nicht auf Terms. Niedrige Prio, aber auffällig — ein reines KI-Feld sollte gelegentlich einen
+  Pakt bilden. Serverseitig auswertbar (Save `alliances`/`alliance_negotiations` + `llm_eval.jsonl`).
+  **2026-07-29 im SP bestätigt und beziffert (#15-Lauf, 8 Spiele):** es liegt *nicht* am passiven Menschen —
+  auch im reinen KI-Feld stehen **534 Verhandlungen gegen 13 Zustimmungen** (~2,4 %). Angebote kommen also
+  reichlich, sie landen nur fast nie. **Prio gestiegen:** #15s Verrats-Hälfte ist daran blockiert (ohne Pakte
+  gibt es nichts zu brechen), und #13 hängt an derselben Stelle.
+
+  </details>
+
+
+</details>
 
 ## #17 Zwei-Stufen vs. Ein-Aufruf: Stage 1 bleibt (2026-07-29)
 
