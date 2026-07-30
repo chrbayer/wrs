@@ -925,6 +925,54 @@ static func _diplo_rules(state: Dictionary) -> String:
 	return "\n".join(lines)
 
 
+## FUT-49 §8 Stufe 1f — the direction tag that belongs AT THE SYSTEM.
+##
+## Without it the overview and the options speak different languages: the situation block says "you sit in
+## the SOUTH-WEST corner, p1 borders you from the north", the options say `S12 @(340,520)`. Connecting the
+## two would mean the model doing the coordinate arithmetic itself — the very work the block exists to
+## spare it. So the block could inform POSTURE but never TARGET CHOICE. Same fix as FUT-40 D, where the
+## shield costs only bit once they sat at the pair rather than in the rulebook.
+##
+## Three marks, in the same buckets the block uses so the vocabulary matches:
+##   `N`/`SE`/… where the system lies in the universe
+##   `faces pN`  the nearest foreign owner whose known territory adjoins it
+##   `edge`      nothing known lies beyond it in that direction — taking it opens the map
+static func _dir_tag(pos: Vector2, state: Dictionary) -> String:
+	var b: Rect2 = UniverseGenerator.generation_bounds()
+	if b.size.x <= 0.0 or b.size.y <= 0.0:
+		return ""
+	var fx: float = (pos.x - b.position.x) / b.size.x
+	var fy: float = (pos.y - b.position.y) / b.size.y
+	var ns := "" if fy > 0.3333 and fy < 0.6667 else ("N" if fy <= 0.3333 else "S")
+	var we := "" if fx > 0.3333 and fx < 0.6667 else ("W" if fx <= 0.3333 else "E")
+	var sector: String = ns + we
+	if sector == "":
+		sector = "C"
+	var tag := " " + sector
+
+	# Whose known territory adjoins it, and is anything at all known beyond it?
+	var pid: int = int(state.get("player_id", -1))
+	var nearest_foreign := -1
+	var nearest_d := INF
+	var anything_beyond := false
+	for k in state.get("known_systems", []):
+		var kpos: Vector2 = _sys_pos(k)
+		var oid: int = int(k.get("owner_id", -1))
+		var d: float = pos.distance_to(kpos)
+		if oid >= 0 and oid != pid and d < nearest_d:
+			nearest_d = d
+			nearest_foreign = oid
+		# "beyond" = further from the map centre than this system, along the same direction
+		if kpos.distance_to(b.get_center()) > pos.distance_to(b.get_center()) + 1.0 \
+				and pos.direction_to(kpos).dot(b.get_center().direction_to(pos)) > 0.5:
+			anything_beyond = true
+	if nearest_foreign >= 0 and nearest_d <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+		tag += " faces p%d" % nearest_foreign
+	if not anything_beyond and sector != "C":
+		tag += " edge"
+	return tag
+
+
 ## FUT-49 §6 / Stufe 1a: the viewer's place in the UNIVERSE.
 ##
 ## The prompt already carries every known system as `@(x,y)` plus `MAP (your known area)` — the geometry is
@@ -1234,6 +1282,7 @@ static func world_state(state: Dictionary) -> String:
 				var ch: float = (dom - 1.3) * ShipTypes.REBELLION_CHANCE_PER_DOMINANCE \
 					* (sys.production_rate / avg_prod) * (1.0 - float(sys.battery_count) / float(ShipTypes.MAX_BATTERIES))
 				tags += " revolt~%d%%/turn" % int(round(clampf(ch, 0.0, 0.99) * 100.0))
+		tags += _dir_tag(sys.position, state)   # FUT-49 Stufe 1f
 		lines.append("  S%d @(%d,%d): F%d B%d prod%d/%s%s" % [sys.system_id, int(sys.position.x), int(sys.position.y), sys.fighter_count, sys.bomber_count, sys.production_rate, _prod_mode_name(sys), tags])
 
 	if not known.is_empty():
@@ -1243,6 +1292,7 @@ static func world_state(state: Dictionary) -> String:
 			var label := "REBEL" if bool(k.get("is_rebel", false)) else (("ALLY-p%d" % ko) if ko in ally_ids else _owner_label(ko, pid))
 			var ktag := " CONTESTED" if int(k.get("system_id", -1)) in contested else ""
 			var kpos: Vector2 = k.get("position", Vector2.ZERO)
+			ktag += _dir_tag(kpos, state)   # FUT-49 Stufe 1f: same vocabulary as the situation block
 			lines.append("  S%d @(%d,%d): %s F%s%s%s%s" % [
 				int(k.get("system_id", -1)), int(kpos.x), int(kpos.y), label,
 				str(k.get("fighter_count", "?")), _prod_label(k), _bat_label(k), ktag])

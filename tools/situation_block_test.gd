@@ -55,6 +55,7 @@ func _init() -> void:
 	_check_darkness(b)
 	_check_growth_room(b)
 	_check_borders_and_age(b)
+	_check_direction_tags(b)
 	_verdict()
 
 
@@ -111,6 +112,45 @@ func _check_borders_and_age(b: Rect2) -> void:
 		_fail("1e: an 18-turn-old picture is not reported — got: %s" % stale.strip_edges())
 
 
+## 1f — the tag AT THE SYSTEM, in the SAME vocabulary as the overview. Without it the block can inform
+## posture but never target choice, because the options carry only coordinates and the model would have to
+## do the arithmetic itself. Controls: the centre must not claim a compass sector, a system with known
+## territory beyond it must not be called `edge`, and a distant rival must not count as adjoining.
+func _check_direction_tags(b: Rect2) -> void:
+	var sw := Vector2(b.position.x + b.size.x * 0.12, b.end.y - b.size.y * 0.12)
+	var near_foe := sw + Vector2(70.0, -40.0)
+	var st := {"player_id": 0, "current_turn": 20,
+		"known_systems": [{"owner_id": 1, "position": near_foe, "seen_turn": 20}]}
+
+	var corner: String = LlmPromptBuilder._dir_tag(sw, st)
+	if not " SW" in corner:
+		_fail("1f: a south-west system is not tagged SW — got '%s'" % corner)
+	if not "faces p1" in corner:
+		_fail("1f: an adjoining rival is not named — got '%s'" % corner)
+	if not "edge" in corner:
+		_fail("1f: nothing is known beyond it, yet it is not marked edge — got '%s'" % corner)
+
+	# Control: the centre gets no compass sector and never an edge mark.
+	var mid: String = LlmPromptBuilder._dir_tag(b.get_center(), st)
+	if "SW" in mid or "NE" in mid:
+		_fail("1f: the centre claims a compass sector — got '%s'" % mid)
+	if "edge" in mid:
+		_fail("1f: the centre is marked as an edge — got '%s'" % mid)
+
+	# Control: with known territory further out, `edge` must disappear.
+	var beyond := Vector2(b.position.x + b.size.x * 0.03, b.end.y - b.size.y * 0.03)
+	var st2 := {"player_id": 0, "current_turn": 20,
+		"known_systems": [{"owner_id": 2, "position": beyond, "seen_turn": 20}]}
+	if "edge" in LlmPromptBuilder._dir_tag(sw, st2):
+		_fail("1f: still marked edge although a known system lies beyond it")
+
+	# Control: a rival on the far side of the map does not adjoin anything.
+	var st3 := {"player_id": 0, "current_turn": 20,
+		"known_systems": [{"owner_id": 1, "position": b.position, "seen_turn": 20}]}
+	if "faces p1" in LlmPromptBuilder._dir_tag(b.end - Vector2(5, 5), st3):
+		_fail("1f: a rival across the whole map counted as adjoining")
+
+
 func _at(pos: Vector2) -> Array:
 	return [{"position": pos}]
 
@@ -131,7 +171,7 @@ func _fail(msg: String) -> void:
 
 func _verdict() -> void:
 	if _fails.is_empty():
-		print("[situ] RESULT PASS — position, darkness, growth room, borders and intel age")
+		print("[situ] RESULT PASS — position, darkness, growth room, borders, intel age, direction tags")
 		quit(0)
 		return
 	for f in _fails:
