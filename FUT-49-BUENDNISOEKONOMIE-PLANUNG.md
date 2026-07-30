@@ -545,6 +545,20 @@ Universumsgrenzen, die der Mensch seit Runde 1 sieht. Lohnt sich auch dann, wenn
 | 1c | **Wachstumsraum**: bekannte Neutrale, wem am nächsten | 3 Neutrale näher an mir, 1 näher an p1 → „3 nearest to you, 1 to p1" |
 | 1d | **Anmarschwege** und Grenzbreite je Rivale | ein Grenzsystem trägt beide Zugänge → wird als Engstelle benannt |
 | 1e | **Alter der Information** je Rivale („seit Runde 14 nicht gesehen") | erinnertes System behält sein `seen_turn` |
+| **1f** | **Richtungsmarke AM SYSTEM** — ohne sie bleibt der Block für die Zielwahl wirkungslos (s. u.) | eine Option in der Nordhälfte traegt `N`; ein System an der Grenze zu p1 traegt `faces p1` |
+
+⚠ **1f ist der Teil, der den Block erst wirksam macht.** Uebersicht und Optionen sprechen heute
+verschiedene Sprachen: der Block sagt „du sitzt in der Suedwest-Ecke, p1 grenzt von Norden an“, die
+Optionen sagen `S12 @(340,520) F8 estDef 6`. Um „S12 angreifen“ mit „p1 drueckt von Norden“ zu verbinden,
+muesste das Modell die Koordinate **selbst** gegen die Universumsgrenzen rechnen — genau die Arbeit, die
+der Block abnehmen soll. Damit informiert er die **Haltung** (Stufe 1: angreifen/verteidigen/expandieren),
+aber nicht die **Zielwahl** (Stufe 2), weil die konkreten Optionen keine Richtungsmarke tragen.
+
+Der Fix ist derselbe wie bei FUT-40 D, wo die Schildkosten erst wirkten, als sie **am Paar** standen statt
+im Regelwerk: die Richtung gehoert **an das System**. Drei Marken bieten sich an — der Sektor (dieselben
+Stufen wie im Block), wessen Grenze es zugewandt ist, und ob dahinter Unerkundetes liegt. Die letzte ist
+selbst ein Entscheidungsgrund: ein System am Rand des Unbekannten ist mehr wert, als seine Produktion
+vermuten laesst.
 
 **Abnahme:** ein LLM-Lauf über die vier Standard-Seeds; erwartet wird *keine* Verhaltensänderung im
 Ausgang, wohl aber, dass die Begründungen die Lage zitieren (dasselbe Kriterium wie FUT-40 D: taucht die
