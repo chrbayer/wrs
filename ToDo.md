@@ -35,7 +35,15 @@
     (Punktewertung) beginnt, bevor Stufe 1 abgenommen ist, gibt genau die Zuordenbarkeit auf, für die die
     Staffelung existiert — dann wirken zwei Prompt-Änderungen gleichzeitig auf dieselben Entscheidungen.
     Das ist vertretbar, aber es ist eine Entscheidung, keine Nachlässigkeit.
-  - Stufen 2–5 (Punktewertung, Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
+  - **Stufe 2 ✅ gebaut** (LM-92, Prüfschritt `run_checks.sh score`): die OBJECTIVE-Zeile sagt jetzt, was
+    ein Ausgang **wert** ist statt nur, was höher rankt — solo 3, geteilt 1, sonst 0, samt der Lücke von
+    2 Punkten, die ein geteilter Sieg kostet. Bei abgeschaltetem allied victory erscheint der geteilte
+    Wert **nicht** (das Modell soll nichts über einen Ausgang lernen, den die Regeln nicht anbieten).
+    Der Systemprompt zeigt auf diese Zeile, statt die Rangfolge zu wiederholen — sonst driften beide.
+    ⚠ **Noch nicht gemessen.** §8 verlangt für Stufe 2 einen Pflichtlauf gegen
+    `alliance-reflex-todo95/affirm-gate`: erwartet werden **weniger geteilte Siege und mehr späte
+    Kündigungen**. Genau hier hat eine Prompt-Zeile schon einmal 4/4 gekippt.
+  - Stufen 3–5 (Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
   dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also

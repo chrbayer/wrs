@@ -133,7 +133,7 @@ production_stance: fighters = default offense/garrison; bombers = build them BEF
 - IDs are NOT interchangeable: approve/cancel take an OFFER id shown as an OFFER above (e.g. "neg_3"); terminate takes an ALLIANCE id shown as an ALLY (e.g. "al_1"). Once you are ALREADY allied there is nothing to approve — do NOT re-approve the alliance id every turn; that does nothing.
 - SHIPS AS CURRENCY (optional, negotiate only): add "offer_f"/"offer_b" (fighters/bombers you GIVE the partner to sweeten the deal) and "demand_f"/"demand_b" (ships you DEMAND from them as the price). USE this to make a deal land — a bare alliance is easy to ignore, but offering fighters to a weaker player (or demanding tribute from one who needs you) gives a concrete reason to say yes; prefer a ship-sweetened or ship-conditioned proposal over a bare one when you can afford it. Keep amounts modest and only offer what you can spare. approve/cancel/terminate take no ship fields.
 - Ally against a SHARED, stronger rival; never ally with the player you are about to attack. An alliance means you cannot attack that player while it holds. Fit it to your PERSONA: aggressive personas ally rarely, demand tribute, and betray once dominant; cautious or trading personas ally readily, pay fairly, and stay loyal.
-- WINNING: a SOLO win is the BEST outcome; a SHARED win (you and an ally reach it together, where the game allows it) beats a stalemate or a loss; a permanent even stand-off with no winner is the worst. But whether you BETRAY (terminate) a pact to convert a shared position into a solo win is driven by your PERSONA, not a blanket rule: an aggressive/ruthless persona breaks the alliance readily once the solo chance is clearly there; a loyal/trading persona honours the pact and will accept a shared win — betraying only if left with no other path to any win at all (e.g. only you and this ally remain). Let your persona, not just the math, decide."""
+- WINNING: outcomes are SCORED — the OBJECTIVE line in the next message states exactly what a solo win, a shared win and no win are worth in this game. A solo win is always the best; a shared win still beats no win; a permanent even stand-off with no winner is the worst. Weigh the actual numbers, do not just rank them. But whether you BETRAY (terminate) a pact to convert a shared position into a solo win is driven by your PERSONA, not a blanket rule: an aggressive/ruthless persona breaks the alliance readily once the solo chance is clearly there; a loyal/trading persona honours the pact and will accept a shared win — betraying only if left with no other path to any win at all (e.g. only you and this ally remain). Let your persona, not just the math, decide."""
 		parts.append(diplo)
 		parts.append("""== CHAT (Stage 1, optional) — you may send ONE short message to another player ==
 - Chat is RARE but NOT absent: a whole game should still see a FEW real messages from you — roughly 3–8, each at a genuine inflection point (a proposal, a threat, a coordination, a betrayal, a call for aid), NEVER routine narration. On a typical turn you send nothing (set "speak": false); set "speak": true when a message would truly change what another player does. Overusing chat is self-defeating (noise, telegraphs your plans, cheapens your words) — but going fully silent forfeits diplomacy entirely, which is a real weapon, so DO use it at the right moments. A move-announcement like "S5 falls next turn" or "my economy grows" is NARRATION of your own plan: it belongs in your "reason", NEVER in a message — a "message" is ONLY words aimed at another player for them to READ and REACT to. Never re-send the same message to a player: say it ONCE, then let your DEEDS speak.
@@ -1132,13 +1132,21 @@ static func world_state(state: Dictionary) -> String:
 	else:
 		var pct := 75 if vc == "dom75" else 60
 		obj = "OBJECTIVE: win by DOMINANCE — control >= %d%% of ALL map production (yours / total, neutrals+rebels included)." % pct
+	# FUT-49 Stufe 2: what each outcome is WORTH, not just which ranks higher. The same shared win is a loss
+	# of two points for whoever could still take it alone and a gain of one for whoever would otherwise score
+	# nothing — the model has to be able to do that arithmetic, and "ranks higher" does not let it.
 	if allied_on:
 		if vc == "conquest":
-			obj += " SHARED win ENABLED: if the last two survivors are allied they win TOGETHER — but a SOLO win ranks higher, so betray for it when the chance is clear."
+			obj += " SHARED win ENABLED: if the last two survivors are allied they win TOGETHER."
 		else:
-			obj += " SHARED win ENABLED: an active alliance whose COMBINED production reaches the threshold wins TOGETHER — but a SOLO win ranks higher, so betray for it when the chance is clear."
+			obj += " SHARED win ENABLED: an active alliance whose COMBINED production reaches the threshold wins TOGETHER."
+		obj += " SCORING: a SOLO win scores %d, a SHARED win %d, anything else %d. A shared win is far better than no win — but it costs you %d points against taking it alone, so settle for it only when a solo win is genuinely out of reach, and break for a solo win when the chance is clear." % [
+			ShipTypes.SCORE_SOLO_WIN, ShipTypes.SCORE_SHARED_WIN, ShipTypes.SCORE_NO_WIN,
+			ShipTypes.SCORE_SOLO_WIN - ShipTypes.SCORE_SHARED_WIN]
 	else:
 		obj += " Only a SOLO win counts — a shared/allied win is NOT possible here; an ally is ultimately a rival you must outlast or beat."
+		obj += " SCORING: a SOLO win scores %d, anything else %d." % [
+			ShipTypes.SCORE_SOLO_WIN, ShipTypes.SCORE_NO_WIN]
 	lines.append(obj)
 	var ally_ids: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
 	var contested: Array = state.get("contested_ids", [])

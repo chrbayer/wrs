@@ -29,7 +29,9 @@ import subprocess, json, os, sys, time
 
 SC = "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad"
 PROJ = "/home/chrbayer/wrs"
-BIN = PROJ + "/exports/wrs_sim"
+# Binary ueber WRS_SIM_BIN festnagelbar — eine Abnahme muss den Stand messen, fuer den sie gedacht ist,
+# nicht den, zu dem der Baum inzwischen geworden ist (SIM-07 andersherum gelesen).
+BIN = os.environ.get("WRS_SIM_BIN", PROJ + "/exports/wrs_sim")
 BASE = SC + "/" + (sys.argv[1] if len(sys.argv) > 1 else "betrayal")   # Arm-Verzeichnis
 PERSONAS = ["warlord", "merchant", "warden", "opportunist"]
 SEEDS = [42, 43, 44, 45]
