@@ -1124,6 +1124,7 @@ func _init() -> void:
 
 	g.free()
 	g2.free()
+	_check_diplomacy_chapter()   # SC-28
 	var ok := _fails.is_empty()
 	print("[stats] RESULT %s — memory-only, unknown stays unknown, gaps kept, losses attributed%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
@@ -1261,6 +1262,58 @@ func _real_board():
 
 
 ## Two stars, one each; p0 also has a fleet in transit. p1 knows nothing about p0 to begin with.
+## SC-28: the alliance chapter reads two GLOBAL lists (`alliances`, `alliance_negotiations`) and the
+## relationship ledger — all three hold every pair in the game. AL-71 says a viewer sees only rows they
+## are part of, so this is exactly the place where a leak would appear. Positive control included: the
+## foreign pact must be INVISIBLE while playing and VISIBLE at full_reveal, otherwise the check would
+## also pass on a snapshot that simply returns nothing.
+func _check_diplomacy_chapter() -> void:
+	var g = _board()
+	g.player_count = 4
+	while g.players.size() < 4:
+		g.players.append(Player.new(g.players.size(), "p%d" % g.players.size()))
+	# p0 (the viewer) had a pact with p1 that p1 broke; p2 and p3 are allied behind the fog.
+	g.alliances = [
+		{"id": "al_0", "player_a": 0, "player_b": 1, "formed_turn": 3, "notice_rounds": 2,
+			"status": "dissolved", "terminated_by": 1, "termination_turn": 9},
+		{"id": "al_1", "player_a": 2, "player_b": 3, "formed_turn": 4, "notice_rounds": 2,
+			"status": "active", "terminated_by": -1, "termination_turn": -1},
+	]
+	g.alliance_negotiations = []
+	g._relations = {
+		1: {0: {"attacks": 4, "systems_taken": 2, "betrayals": [9], "gifts": 0, "last_turn": 9}},
+		2: {3: {"attacks": 7, "systems_taken": 3, "betrayals": [], "gifts": 0, "last_turn": 8}},
+	}
+
+	var d: Dictionary = g._build_stats_diplomacy(0, false)
+	var ids: Array = []
+	for pact in d["pacts"]:
+		ids.append("%d-%d" % [int(pact["a"]), int(pact["b"])])
+	if not "0-1" in ids:
+		_fail("SC-28: the viewer's own pact is missing")
+	if "2-3" in ids:
+		_fail("SC-28: FoW LEAK — the foreign pact p2/p3 is visible while playing")
+	if d["ledger"].has(2) or d["ledger"].has(3):
+		_fail("SC-28: FoW LEAK — the ledger shows a row between two third parties")
+	if not d["ledger"].has(1):
+		_fail("SC-28: the viewer's own ledger row against p1 is missing")
+
+	# Positive control: at game end everything opens up, like the opponents chapter.
+	var full: Dictionary = g._build_stats_diplomacy(0, true)
+	var fids: Array = []
+	for pact2 in full["pacts"]:
+		fids.append("%d-%d" % [int(pact2["a"]), int(pact2["b"])])
+	if not "2-3" in fids:
+		_fail("SC-28: full_reveal still hides the foreign pact — the leak check proves nothing")
+
+	# The line the chapter exists for: who ended the pact, and when.
+	var snap := {"player_id": 0, "full_reveal": false, "diplomacy": d}
+	var text: String = g._stats_text_diplomacy(snap)
+	if not ("9" in text and "broke the pact" in text or "gebrochen" in text):
+		_fail("SC-28: the rendered text does not report the betrayal — got: %s" % text.substr(0, 200))
+	g.free()
+
+
 func _board():
 	var g = MainScript.new()
 	g.server_mode = true

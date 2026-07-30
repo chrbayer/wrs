@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#98`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#99`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -228,6 +228,29 @@
 ---
 
 # Erledigt
+
+## #98 Statistik: Kapitel „Bündnisse" (SC-28, 2026-07-30)
+
+Der Statistik-Screen hatte kein Kapitel für Diplomatie. Die eigentliche Lücke dahinter: die Engine führt
+seit FUT-47 ein Beziehungsgedächtnis (`_relations`: Angriffe, genommene Sterne, Verrat, Geschenke je
+Spielerpaar) — das ging aber **nur** in den LLM-Prompt und in den Spielstand. **Die KI erinnert sich, wer
+in Runde 19 den Pakt gebrochen hat; der Mensch hatte keinerlei Aufzeichnung.**
+
+Das Kapitel zeigt drei Blöcke: **Pakte** mit Historie (seit Runde X; aktiv / gekündigt von … / beendet
+Runde Y durch Z), **offene Angebote**, und die **Beziehungsbilanz** in beide Richtungen samt jedem
+protokollierten Verrat mit Rundenzahl. Keine neue Buchführung nötig — Bündnisse werden nie aus der Liste
+entfernt, sondern tragen `status`, `terminated_by` und `termination_turn`.
+
+⚠ **FoW war hier die eigentliche Gefahr:** `alliances` und `alliance_negotiations` sind **globale** Listen
+mit *jedem* Paar der Partie (AL-71). Ein naives Kapitel hätte verraten, dass p2 und p3 verbündet sind.
+Gefiltert wird auf Zeilen, an denen der Betrachter beteiligt ist; dasselbe für die Bilanz. Der Test in
+`run_checks.sh stats` prüft beide Richtungen — fremder Pakt unsichtbar im Spiel, **sichtbar bei
+`full_reveal`** (ohne diese Positivkontrolle würde der Leak-Test auch auf einem leeren Kapitel bestehen).
+Gegenprobe gefahren: mit ausgehebeltem Filter schlägt er an.
+
+⚠ **Noch nicht angesehen.** Das Kapitel ist headless geprüft (Daten + gerenderter Text), aber niemand hat
+es auf dem Schirm gesehen — Zeilenumbrüche, Länge bei vielen Gegnern, Verhalten im Touch-Layout sind offen.
+
 
 ## #95 Der Bündnis-Reflex — Gate plus `affirm` (2026-07-30)
 

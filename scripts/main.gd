@@ -6829,6 +6829,7 @@ const STATS_CHAPTERS := {
 	"history": "stats_chapter_history",
 	"economy": "stats_chapter_economy",
 	"opponents": "stats_chapter_opponents",
+	"diplomacy": "stats_chapter_diplomacy",
 }
 
 
@@ -9140,7 +9141,78 @@ func _build_stats_snapshot(player_id: int, full_reveal: bool = false) -> Diction
 			"kills_f": 0, "kills_b": 0, "kills_c": 0}).duplicate(),
 		"combat_foes": _stats_combat_foes.get(player_id, {}).duplicate(true),  # SC-21
 		"territory": _stats_territory.get(player_id, {}).duplicate(true),      # SC-24
+		"diplomacy": _build_stats_diplomacy(player_id, full_reveal),           # SC-28
 	}
+
+
+## SC-28: the diplomatic record. The engine has kept a relationship ledger since FUT-47 (attacks,
+## systems taken, betrayals, gifts per player pair) — but it only ever went to the LLM prompt and into
+## the save file. The human had no record at all: the AI remembers who broke faith in turn 19, the player
+## has to remember it themselves. This chapter closes that asymmetry.
+##
+## FoW: AL-71 applies — `alliances` and `alliance_negotiations` are GLOBAL lists holding every pair in
+## the game, so a viewer may only ever see rows they are part of. The same for the ledger: a row between
+## two third parties would tell the player who fought whom out of sight. Only at `full_reveal` (game over)
+## does the rest open up, exactly like the opponents chapter.
+func _build_stats_diplomacy(player_id: int, full_reveal: bool) -> Dictionary:
+	var pacts: Array = []
+	for al in alliances:
+		var pa: int = int(al.get("player_a", -1))
+		var pb: int = int(al.get("player_b", -1))
+		var mine: bool = (pa == player_id or pb == player_id)
+		if not (mine or full_reveal):
+			continue
+		pacts.append({
+			"mine": mine,
+			"a": pa, "b": pb,
+			"partner": (pb if pa == player_id else pa) if mine else -1,
+			"formed_turn": int(al.get("formed_turn", -1)),
+			"status": str(al.get("status", "")),
+			"terminated_by": int(al.get("terminated_by", -1)),
+			"termination_turn": int(al.get("termination_turn", -1)),
+			"notice_rounds": int(al.get("notice_rounds", 0)),
+		})
+	pacts.sort_custom(func(x, y): return int(x["formed_turn"]) < int(y["formed_turn"]))
+
+	var offers: Array = []
+	for neg in alliance_negotiations:
+		var na: int = int(neg.get("player_a", -1))
+		var nb: int = int(neg.get("player_b", -1))
+		if not (na == player_id or nb == player_id or full_reveal):
+			continue
+		offers.append({
+			"partner": (nb if na == player_id else na),
+			"from_me": int(neg.get("last_modified_by", -1)) == player_id,
+			"created_turn": int(neg.get("created_turn", -1)),
+			"expires_turn": int(neg.get("expires_turn", -1)),
+			"i_approved": player_id in neg.get("approved_by", []),
+		})
+
+	# The ledger, both directions, only for pairs the viewer is part of.
+	var ledger: Dictionary = {}
+	for row in _relations_to_array():
+		var a: int = int(row.get("a", -1))
+		var t: int = int(row.get("t", -1))
+		var other := -1
+		var key := ""
+		if a == player_id:
+			other = t; key = "by_me"
+		elif t == player_id:
+			other = a; key = "by_them"
+		else:
+			continue
+		if other < 0:
+			continue
+		if not ledger.has(other):
+			ledger[other] = {"by_me": {}, "by_them": {}}
+		ledger[other][key] = {
+			"attacks": int(row.get("attacks", 0)),
+			"systems_taken": int(row.get("systems_taken", 0)),
+			"betrayals": (row.get("betrayals", []) as Array).duplicate(),
+			"gifts": int(row.get("gifts", 0)),
+			"last_turn": int(row.get("last_turn", -1)),
+		}
+	return {"pacts": pacts, "offers": offers, "ledger": ledger}
 
 
 ## Siegfortschritt. Bei dom60/dom75 ist der Sieg eine einzige Zahl — der eigene Produktionsanteil.
@@ -9864,6 +9936,8 @@ func _build_stats_text(snapshot: Dictionary, chapter: String) -> String:
 			return _stats_text_opponents(snapshot)
 		"history":
 			return _stats_text_history()
+		"diplomacy":
+			return _stats_text_diplomacy(snapshot)
 	return ""
 
 
@@ -10039,6 +10113,75 @@ func _stats_foe_name(foe: int) -> String:
 	if foe >= 0 and foe >= players.size():
 		return _t("stats_foe_unknown")   # a slot that no longer exists (loaded save, changed setup)
 	return _get_owner_name(foe)
+
+
+## SC-28: renders the diplomatic record — own pacts with their history, open offers, and the ledger of
+## who did what to whom. Written so the player can read a betrayal off it: "p2 — ended turn 19 by p2".
+func _stats_text_diplomacy(s: Dictionary) -> String:
+	var d: Dictionary = s.get("diplomacy", {})
+	var pacts: Array = d.get("pacts", [])
+	var offers: Array = d.get("offers", [])
+	var ledger: Dictionary = d.get("ledger", {})
+	var me: int = int(s["player_id"])
+	var out := ""
+	if not bool(s["full_reveal"]):
+		out += _t("stats_diplo_own_only") + "\n\n"
+
+	out += _t("stats_diplo_pacts") + "\n"
+	if pacts.is_empty():
+		out += "  " + _t("stats_diplo_no_pacts") + "\n"
+	for p in pacts:
+		var row: Dictionary = p
+		var who: String = _stats_player_name(int(row["partner"])) if bool(row["mine"]) \
+			else "%s / %s" % [_stats_player_name(int(row["a"])), _stats_player_name(int(row["b"]))]
+		var st: String = str(row["status"])
+		var line := "  %s — %s" % [who, _t("stats_diplo_since") % int(row["formed_turn"])]
+		if st == "active":
+			line += ", " + _t("stats_diplo_active")
+		elif st == "terminating":
+			line += ", " + _t("stats_diplo_notice") % [_stats_player_name(int(row["terminated_by"])),
+				int(row["termination_turn"]) + int(row["notice_rounds"])]
+		else:
+			# The one line the whole chapter exists for: who ended it, and when.
+			line += ", " + _t("stats_diplo_ended") % [int(row["termination_turn"]),
+				_stats_player_name(int(row["terminated_by"]))]
+		out += line + "\n"
+
+	if not offers.is_empty():
+		out += "\n" + _t("stats_diplo_offers") + "\n"
+		for o in offers:
+			var orow: Dictionary = o
+			out += "  %s — %s%s\n" % [_stats_player_name(int(orow["partner"])),
+				_t("stats_diplo_offer_from_me") if bool(orow["from_me"]) else _t("stats_diplo_offer_to_me"),
+				(", " + _t("stats_diplo_offer_approved")) if bool(orow["i_approved"]) else ""]
+
+	out += "\n" + _t("stats_diplo_ledger") + "\n"
+	if ledger.is_empty():
+		out += "  " + _t("stats_diplo_no_dealings") + "\n"
+	for other in ledger:
+		if int(other) == me:
+			continue
+		var e: Dictionary = ledger[other]
+		var them: Dictionary = e.get("by_them", {})
+		var mine_d: Dictionary = e.get("by_me", {})
+		out += "  " + _stats_player_name(int(other)) + "\n"
+		out += "    " + _t("stats_diplo_they") % [int(them.get("attacks", 0)),
+			int(them.get("systems_taken", 0)), int(them.get("gifts", 0))] + "\n"
+		out += "    " + _t("stats_diplo_you") % [int(mine_d.get("attacks", 0)),
+			int(mine_d.get("systems_taken", 0)), int(mine_d.get("gifts", 0))] + "\n"
+		for bt in them.get("betrayals", []):
+			out += "    ⚠ " + _t("stats_diplo_betrayed_me") % int(bt) + "\n"
+		for bt2 in mine_d.get("betrayals", []):
+			out += "    " + _t("stats_diplo_i_betrayed") % int(bt2) + "\n"
+	return out
+
+
+## Display name for a player id in the statistics screen; falls back to "p<N>" for an unknown id
+## (a dissolved pact can name a player who has since been eliminated).
+func _stats_player_name(pid: int) -> String:
+	if pid < 0 or pid >= players.size():
+		return "p%d" % pid
+	return players[pid].player_name
 
 
 func _stats_text_opponents(s: Dictionary) -> String:
