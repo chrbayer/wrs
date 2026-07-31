@@ -139,7 +139,16 @@
     „erledigt" und war tot. Schlimmer: `simulation_runner` trug eine **vierte** Kopie der Siegprüfung
     („mirrors _check_victory in main.gd") — die Balancemessung hätte also die alte Regel gemessen.
     Behoben durch `_victory_result()` (V-07a): eine UI-freie Entscheidung, die beide aufrufen.
-  - **Offen in Stufe 3:** nur noch die Pflicht-Balancemessung, slot-rotiert.
+  - **⚠ 3a wird umgebaut — der Block ist eine CLIQUE** (§7.10, geklärt 2026-08-01). Die gebaute
+    Zustimmungsfassung hat einen Semantikfehler: A und C landen in einem Block für Sieg und Aufstand,
+    `_are_allied(A,C)` ist aber **false** — sie dürfen einander angreifen, teilen keine Sicht, keine
+    Garnison. Ausnutzbar: beitreten, geteilten Sieg mitnehmen, das paktlose Mitglied schlagen.
+    Neu: jeder hat mit jedem einen Pakt, die Aufnahme ist eine **Gruppe von N bilateralen
+    Verhandlungen**, ein Block führt nur **einen** Antrag zugleich, Kündigung trifft immer den ganzen
+    Block, Ausschluss ist einstimmig unter den Übrigen und läuft mit Frist. Stufen 3′a–3′f in §8.
+    ℹ Nebenwirkung: die Kettenfrage entfällt durch Konstruktion, und das MP-Protokoll wird **kleiner**.
+  - **Offen in Stufe 3:** der Umbau 3′a–3′f, danach die Pflicht-Balancemessung, slot-rotiert.
+    ⚠ Die Messung erst NACH dem Umbau — vorher misst sie ein Bündnismodell, das so nicht bleibt.
   - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.
     Folge: bei **zwei** Überlebenden ist jedes Paar „alle Aktiven", ein NEUER Pakt also unmöglich, und ein
     bestehendes Paar unterhalb der Dominanzschwelle wird aufgelöst statt gemeinsam weiterzuwachsen. Das
@@ -150,6 +159,12 @@
     Gemessen wird **nicht** 3b — dort gibt es nichts mehr zu kalibrieren —, sondern ob der Preis allein
     trägt: Blockgrößen über die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
+
+- **#102** **Gegenseitige Sichtbarkeit verhandelbar machen** (FUT-49 §7.11). Heute ist geteilte Sicht
+  automatisch (AL-48/AL-49) und nicht Teil der Bedingungen. Als zweiseitige Bedingung wäre sie ein echter
+  Preis — „ich sehe dich, du mich nicht" kann man verlangen oder zahlen. Berührt `_get_vision_ally_ids`,
+  `serialize_for_player` und AL-23b, ist also **keine Beigabe zum Cliquen-Umbau**, sondern eine eigene
+  Stufe. Vom Nutzer als wichtig eingestuft und ausdrücklich nachzuholen.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
   dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also

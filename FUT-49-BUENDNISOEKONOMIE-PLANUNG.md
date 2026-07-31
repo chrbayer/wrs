@@ -542,6 +542,65 @@ Spiellängen praktisch gleich — **49,8 / 51,5 / 50,0** Runden, obwohl die Bün
 Median 1 und „hält bis zum Schluss" schwankte. (Auf einem einzelnen Seed sah es anders aus — s42 ging von
 T46 auf T72 —, über vier Seeds trägt es nicht. Ein weiterer Fall, in dem n=1 in die Irre führt.)
 
+### 7.10 Der Block ist eine Clique — Aufnahme, Austritt, Ausschluss (geklärt 2026-08-01)
+
+Die erste Umsetzung von 3a hatte **eine** Verhandlung zwischen den beiden Unterzeichnern; die übrigen
+Mitglieder durften nur zustimmen. Das ist verworfen, und zwar wegen eines Semantikfehlers, nicht wegen
+der Bedienung: dabei entsteht eine Bindung zwischen A und C, der **niemand zugestimmt hat** und die
+niemand ausgestalten konnte. Nachgemessen an der gebauten Fassung:
+
+```
+Block von A:               [0, 1, 2]
+gewinnt A gemeinsam mit C?  true          ← V-07 summiert beide
+_are_allied(A, C):          false         ← Nichtangriff gilt NICHT
+_get_ally_ids(A):           [1]           ← keine geteilte Sicht, keine Garnison
+```
+
+A und C sind ein Block für Sieg und Aufstand, dürfen einander aber **angreifen**. Genau die
+Inkonsistenz, die §7.8 für Sieg und Rebellion beseitigt hat — nur eine Ebene weiter. Und ausnutzbar:
+beitreten, den geteilten Sieg mitnehmen, das Mitglied schlagen, mit dem man keinen Pakt hat.
+
+**Der Block ist deshalb eine Clique: jeder hat mit jedem einen Pakt.**
+
+#### Was daraus folgt
+
+| | Regel |
+|---|---|
+| **Aufnahme** | Ein Antrag eröffnet **N unabhängige bilaterale Verhandlungen** — der Bewerber mit jedem Mitglied. Jedes Paar verhandelt seine eigenen Bedingungen. Erst wenn **alle** zugestimmt haben, entstehen alle Pakte **gleichzeitig**. Eine Absage tötet die ganze Gruppe, eine Verfallsfrist gilt für alle. |
+| **Reihung** | Ein Block führt **immer nur einen Aufnahmeantrag zugleich**: wer sich zuerst bewirbt, verhandelt zuerst; der nächste darf erst danach. Verworfen wurde die Alternative, parallele Gruppen bei jeder Blockänderung neu zu synchronisieren — zu kompliziert, und die Reihung erledigt zusätzlich die Obergrenzenprüfung (AL-01b kann nicht mehr durch zwei je für sich zulässige Gruppen gemeinsam gerissen werden). Für zwei **bündnislose** Spieler bleibt alles wie bisher; die Reihung gilt erst ab Blockgröße 2. |
+| **Getrennte Bedingungen** | Zweiseitig ist, was nur zwei betrifft: Schiffszahlungen und — künftig, siehe §7.11 — die gegenseitige Sichtbarkeit. |
+| **Gemeinsame Bedingungen** | Die **Kündigungsfrist** gehört dem Block. Beim Beitritt **übernimmt der Neue sie unverändert**. Sonst könnte ein Dritter seinen Beitritt davon abhängig machen, dass sie sinkt — und hätte damit A's Schutz gegen B verkürzt, den A nie zur Verhandlung gestellt hat. Der Bewerber kennt die Frist vorher und kann ablehnen; das ist informierte Zustimmung. |
+| **Änderung** | Die gemeinsame Frist ist **nachgelagert** änderbar, als eigene Handlung: ein Vorschlag geht ans **Plenum** und gilt, wenn alle zugestimmt haben. ⚠ Das ist die einzige Stelle mit einem **echten N-seitigen** Objekt — bei der Aufnahme sind es N Zweierverhandlungen, hier ist es EIN Vorschlag mit N Zustimmungen. Ohne diese Handlung bliebe die wichtigste Verhandlungsachse (Stufe 4) für immer auf dem eingefroren, was das Gründungspaar zufällig vereinbart hat. |
+| **Austritt** | Einseitig, ohne Zustimmung. Betrifft **immer den ganzen Block**: alle eigenen Pakte enden, die übrigen Mitglieder bleiben unter sich verbündet. Die Frist läuft. |
+| **Ausschluss** | Einstimmig unter den **Übrigen**. Die Frist läuft **zwingend** — ohne sie wäre der Ausschluss ein Freifahrtschein für den Erstschlag: einstimmig rauswerfen und im selben Zug angreifen. |
+| **Sicht beim Ausschluss** | AL-23b sinngemäß: der **ausschließende Block** verliert den Betroffenen sofort aus den Augen, der Betroffene behält den Block bis zur Auflösung. Wer den Zeitpunkt wählt, zahlt — und das macht den Ausschluss teuer, was er sein soll. |
+| **Aufnahme während einer Frist** | **Gesperrt**, solange ein Mitglied in einer Kündigungsfrist steht. Spiegelt AL-23a. Die Alternative — aufnehmen, den Austretenden nicht mitstimmen lassen — hätte dem Neuen für die Restrunden ein **nicht verhandeltes** Bündnis mit dem Austretenden aufgezwungen. |
+| **Einstimmigkeit** | Gilt, solange das Bündnis besteht: für Aufnahme, Ausschluss und Änderung. Nur der eigene Austritt braucht niemanden. |
+
+#### Zwei erfreuliche Nebenwirkungen
+
+1. **Die Kettenfrage entfällt.** Weil eine Kündigung nie einen einzelnen Pakt trifft, kann aus der Clique
+   nie eine Kette werden. Damit ist `_are_allied` (paarweise) automatisch dasselbe wie blockweit, und
+   Sieg, Aufstand und Nichtangriff geben dieselbe Antwort — **durch Konstruktion**, nicht durch eine
+   Sonderregel. `_bloc_members` bleibt trotzdem nötig: es ist der Weg von den paarweisen Sätzen zur Clique.
+2. **Das MP-Protokoll wird kleiner, nicht größer.** In der Clique sind die eigenen Pakte eines Clients
+   **der ganze Block**. Er kann die Zahl der nötigen Zustimmungen und die zulässigen Partner selbst
+   ausrechnen; `approvers_total`, `approvers_pending` und `alliance_candidates` (v7) werden großenteils
+   überflüssig, obwohl die personalisierte Form weiterhin `player_a`/`player_b` weglässt (#56).
+
+#### Wo die gemeinsame Frist wohnt
+
+**In jedem Pakt repliziert**, nicht in einem Blocksatz. Eine Plenumsänderung schreibt alle gleichzeitig.
+Damit bleiben Speicherformat, MP-Protokoll und der AL-71-Filter unangetastet — genau der Grund, aus dem
+der Block überhaupt abgeleitet statt gespeichert wird (V-07).
+
+### 7.11 Verhandelbare Sichtbarkeit — offen, aber wichtig
+
+Heute ist geteilte Sicht **automatisch** (AL-48/AL-49) und nicht verhandelbar. Als zweiseitige Bedingung
+wäre sie ein echter Zugewinn: „ich sehe dich, du mich nicht" ist ein Preis, den man zahlen oder verlangen
+kann. Das berührt `_get_vision_ally_ids`, `serialize_for_player` und AL-23b und ist deshalb **keine
+Beigabe zum Aufnahmeumbau**, sondern eine eigene Stufe. Nachzuholen (ToDo #102).
+
 ## 8. Umsetzungsplan
 
 Fünf Stufen, jede für sich lauffähig, jede mit einem Test, der ohne die Änderung fehlschlägt. **Nach jeder
@@ -650,6 +709,27 @@ Die offene Frage ist **nicht** 3b (dort gibt es nichts mehr zu kalibrieren), son
 trägt: bilden sich Dreierblöcke, und beenden sie Partien früh? Zu messen sind Blockgrößen über die Zeit,
 die Zahl geteilter Siege und die Rundenzahl beim Spielende. Fällt der Alleingang aus, ist der Punktabstand
 zu schwach — dann ist die Stellschraube `SCORE_SOLO_WIN`/`SCORE_SHARED_WIN`, nicht ein Boden.
+
+### Stufe 3′ — die Clique (§7.10, ersetzt die Zustimmungsfassung von 3a)
+
+Gestaffelt, weil jede Teilstufe für sich prüfbar ist und die spätere auf der früheren aufsetzt.
+
+| # | Inhalt | Test |
+|---|---|---|
+| 3′a | Aufnahme als **Gruppe von N bilateralen Verhandlungen**; alle Pakte entstehen gleichzeitig, eine Absage tötet die Gruppe, eine Verfallsfrist für alle | Dreierblock entsteht als Clique (3 Pakte, nicht 2); `_are_allied` gilt für **jedes** Paar; eine Absage eines Mitglieds lässt **null** Pakte zurück |
+| 3′b | **Reihung**: ein Block führt nur einen Antrag zugleich (ab Blockgröße 2) | zweiter Bewerber wird abgewiesen, solange die erste Gruppe offen ist; nach deren Ende geht es |
+| 3′c | Der Neue **übernimmt** die gemeinsame Frist; Aufnahme **gesperrt**, solange jemand in einer Frist steht | Beitritt kann die Frist nicht ändern; Block mit Austretendem nimmt niemanden auf |
+| 3′d | **Austritt** trifft immer den ganzen Block (alle eigenen Pakte), Frist läuft | A tritt aus [A,B,C] aus → B und C bleiben verbündet, A ist mit keinem mehr im Pakt |
+| 3′e | **Ausschluss**: einstimmig unter den Übrigen, **mit** Frist; ausschließender Block verliert die Sicht sofort, der Betroffene behält sie | ein Nein verhindert den Ausschluss; während der Frist bindet der Pakt weiter (kein Erstschlag); Sichtasymmetrie in beide Richtungen geprüft |
+| 3′f | **Plenumsänderung** der gemeinsamen Frist: EIN Vorschlag, N Zustimmungen, schreibt alle Pakte gleichzeitig | ein Nein verhindert sie; nach dem Ja tragen **alle** Pakte den neuen Wert |
+
+**Was aus der Zustimmungsfassung bleibt:** `scripts/alliance_rules.gd` als einzige Quelle der Regel,
+`_bloc_members` als Weg von den paarweisen Sätzen zur Clique, die Obergrenze AL-01b, und der
+Dreipeer-Test `run_mp_test.sh blocjoin` (angepasst auf die Gruppenform).
+
+**Was entfällt:** die Zustimmungszeile ohne Bedingungen, `i_am_signatory`, `approvers_total`,
+`approvers_pending` und `alliance_candidates` — in der Clique kann der Client das selbst ausrechnen
+(§7.10). Das Protokoll wird dadurch **kleiner**; die Version steigt trotzdem (NET-14).
 
 ### Stufe 4 — Laufzeit als verhandelter Term (§3, §3.1)
 
