@@ -9303,24 +9303,18 @@ func _build_stats_diplomacy(player_id: int, full_reveal: bool) -> Dictionary:
 ## strength is legitimately known. The denominator is the same total power that already backs the dominance
 ## number — the one omniscient value the game publishes (FUT-48 §2) — so this adds no new channel.
 ##
-## ⚠ The last line is the point: rebellion counts INDIVIDUAL dominance only. Showing a bloc share without
-## saying so would imply a revolt risk that does not exist today. It also puts the gap from
-## FUT-49 §7.8 on screen instead of leaving it in a planning document.
+## ⚠ This used to end by saying rebellion counts INDIVIDUAL dominance only, and that a bloc share would
+## imply a revolt risk that did not exist. FUT-49 stage 3c (V-08) closed that gap: revolts now measure the
+## bloc, so the chapter shows the real pressure per member and the warning has been inverted rather than
+## deleted — a big partner does not lower your risk any more, it raises it.
 func _build_stats_bloc(player_id: int) -> Dictionary:
-	var ally_ids: Array = []
-	for al in alliances:
-		if str(al.get("status", "")) != "active":
-			continue
-		var pa: int = int(al.get("player_a", -1))
-		var pb: int = int(al.get("player_b", -1))
-		if pa == player_id:
-			ally_ids.append(pb)
-		elif pb == player_id:
-			ally_ids.append(pa)
-	if ally_ids.is_empty():
+	# FUT-49 §8 Stufe 3d — the whole bloc, not just the direct partners. This collected only players with
+	# a pact to the viewer, which was indistinguishable from the bloc while one alliance per player was
+	# the rule; since 3a a chain (A-B, B-C) is reachable, and the old version would have shown A a
+	# two-member bloc that leaves out C — understating exactly the concentration this chapter measures.
+	var members: Array = _bloc_members(player_id)
+	if members.size() < 2:
 		return {}
-
-	var members: Array = [player_id] + ally_ids
 	var power: Dictionary = {}
 	var total_power: float = 0.0
 	var active := 0
@@ -9357,9 +9351,14 @@ func _build_stats_bloc(player_id: int) -> Dictionary:
 				prod_total += sys.production_rate
 				f_total += sys.fighter_count
 				b_total += sys.bomber_count
+	# V-08: the revolt check measures the BLOC (max of own dominance and the bloc term), so this shows the
+	# pressure each member actually carries. Until stage 3c it showed individual dominance with a note
+	# saying revolts ignore the bloc — true when it was written, and the exact opposite of the rule now.
+	var avg_power: float = (total_power / float(active)) if active > 0 else 0.0
 	var doms: Array = []
 	for pid in members:
-		doms.append({"pid": pid, "dominance": _get_player_dominance(pid)})
+		doms.append({"pid": pid, "pressure": _revolt_pressure(pid, power, avg_power),
+			"dominance": _get_player_dominance(pid)})
 	return {
 		"members": members,
 		"systems": sys_total, "production": prod_total, "fighters": f_total, "bombers": b_total,
@@ -10294,11 +10293,11 @@ func _stats_text_diplomacy(s: Dictionary) -> String:
 		out += "  " + _t("stats_diplo_bloc_mine") % (float(bloc["my_share_of_bloc"]) * 100.0) + "\n"
 		var dparts: Array[String] = []
 		for entry in bloc["dominances"]:
-			dparts.append("%s %.2f" % [_stats_player_name(int(entry["pid"])), float(entry["dominance"])])
-		# The bloc share above is the honest measure of concentration; the revolt check does not use it.
-		# Naming both, and the direction of the error, so the screen does not quietly imply either that
-		# the share drives revolts or that alliances are irrelevant to them (they are — perversely, a big
-		# partner raises the average and LOWERS your dominance). See FUT-49 §7.8.
+			dparts.append("%s %.2f (%.2f)" % [_stats_player_name(int(entry["pid"])),
+				float(entry.get("pressure", entry["dominance"])), float(entry["dominance"])])
+		# V-08 closed the gap this text used to warn about: the figure shown first is what the revolt
+		# check really takes, with individual dominance in brackets so a member can see how much of its
+		# pressure it owes to the bloc rather than to its own size.
 		out += "  " + _t("stats_diplo_bloc_revolt") % ", ".join(dparts) + "\n"
 		out += "  " + _t("stats_diplo_bloc_revolt_note") + "\n\n"
 

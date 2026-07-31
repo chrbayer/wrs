@@ -122,8 +122,13 @@
     liefert und A am Pakt B↔C nie beteiligt ist; (2) im Moment der *gesendeten* Zustimmungen zu prüfen
     ist ein Rennen. Die Barriere ist jetzt eine **aufgelöste Runde** — erst danach ist „C ist noch
     draußen" eine Beobachtung.
-  - **Offen in Stufe 3:** **3d** Statistik-Kapitel für Blöcke > 2 und danach die Pflicht-Balancemessung,
-    slot-rotiert.
+  - **Stufe 3d ✅** Statistik-Kapitel zeigt den ganzen Block. Es sammelte nur die **direkten** Partner —
+    solange ein Pakt je Spieler galt, war das dasselbe; seit 3a ist eine Kette erreichbar, und A hätte
+    einen Zweierblock ohne C gesehen, also genau die Konzentration unterschätzt, die das Kapitel misst.
+    ⚠ Schwerwiegender war die **Aufstandszeile**: sie sagte seit V-08 das Gegenteil der Engine („Der
+    Aufstand summiert die Blockmacht NICHT"). Jetzt steht dort der echte Druck je Mitglied, Einzel-
+    dominanz in Klammern. Gegengeprüft: mit der alten Sammlung meldet der Test `[0, 1]` statt `[0,1,2]`.
+  - **Offen in Stufe 3:** nur noch die Pflicht-Balancemessung, slot-rotiert.
     Gemessen wird **nicht** 3b — dort gibt es nichts mehr zu kalibrieren —, sondern ob der Preis allein
     trägt: Blockgrößen über die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.

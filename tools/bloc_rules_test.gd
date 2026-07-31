@@ -21,8 +21,9 @@ func _init() -> void:
 	_check_bloc_membership()
 	_check_shared_win_is_combined_only()
 	_check_revolt_sees_the_bloc()
+	_check_stats_show_the_whole_bloc()
 	if _fails.is_empty():
-		print("[bloc] RESULT PASS — bloc membership, the floor-free shared win, and bloc-aware revolts")
+		print("[bloc] RESULT PASS — membership, the floor-free shared win, bloc-aware revolts, honest stats")
 		quit(0)
 		return
 	for f in _fails:
@@ -110,3 +111,24 @@ func _check_revolt_sees_the_bloc() -> void:
 ## Calls the REAL producer, so the test cannot drift from the rule it guards.
 func _ratio(g, pid: int, powers: Dictionary, avg: float) -> float:
 	return g._revolt_pressure(pid, powers, avg)
+
+
+## 3d: the statistics chapter has to show the BLOC, not the viewer's direct partners. The two were
+## indistinguishable while one alliance per player was the rule; since 3a a chain is reachable, and the
+## old version would have shown A a two-member bloc that leaves C out — understating the very
+## concentration the chapter exists to measure.
+func _check_stats_show_the_whole_bloc() -> void:
+	var g = MainScript.new()
+	g.player_count = 4
+	g.alliances = [
+		{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"},
+		{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active"},
+	]
+	var st: Dictionary = g._build_stats_bloc(0)
+	if st.is_empty() or st.get("members", []) != [0, 1, 2]:
+		_fails.append("stats show %s instead of the whole bloc [0,1,2]" % str(st.get("members", "nothing")))
+	# Control: an unallied player has no bloc chapter at all, or the check above proves nothing.
+	g.alliances = []
+	if not g._build_stats_bloc(0).is_empty():
+		_fails.append("an unallied player got a bloc chapter")
+	g.free()
