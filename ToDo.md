@@ -79,6 +79,23 @@
     ⚠ Das alte `wrs_sim_stage2` (Stufe 1a–1e + Punktewertung) ist als
     `wrs_sim_stage2_alt_1ae_verworfen` beiseitegelegt — es enthielt die **gescheiterte** Etikett-Fassung
     von Stufe 1 und hätte den Vergleich verfälscht.
+  - ⚠ **Stufe 2 gemessen und NICHT abnehmbar** (`docs/sim-runs/scoring-complete-lm96`, 4 Seeds,
+    1 103 Entscheidungen, beide Hälften: Punktewertung **und** Beträge an der Kündigung):
+    - **Die Hauptwirkung fehlt**: geteilte Siege **1 von 4 → 1 von 4**. Der Befund „1 → 0" aus dem
+      unvollständigen Vorlauf hält über vier Seeds nicht.
+    - **Die Beträge werden nicht zitiert**: Kündigungsfrist **0**, Punktdifferenz **0**, Bestandsdauer
+      **0** von 1 103. Die Begründungen nennen das Bündnis zwar öfter (50 → 71 %, aber das sind 3/6
+      gegen 5/7 — zwei Ereignisse), der genannte Grund ist jedoch fast immer **Dominanz**.
+    - Belastbar ist ein Nebenbefund: **`affirm` fällt von 69 auf 28** — die Bestätigung wird seltener
+      reflexhaft gezogen, wenn an der Alternative Zahlen stehen.
+    ⚠ **Lehre, die LM-95 ergänzt:** „Betrag an die Option" wirkt dort, wo die Option **oft** gezogen wird
+    (Angriff/Expansion: jede Runde → 0 auf 5,1 % Zitate). Die Kündigung kommt **7× in 4 Spielen** vor; bei
+    so seltenen Entscheidungen setzt sich durch, was ohnehin jede Runde vorn steht.
+    ⚠ **Die naheliegende Deutung ist nicht „besserer Prompt", sondern:** ein geteilter Sieg ist
+    **mechanisch selten erreichbar** (1 von 4 in beiden Armen) — eine Bewertung greift ins Leere, wenn der
+    bewertete Ausgang kaum vorkommt. Damit steht **Stufe 3 (wann ist ein geteilter Sieg möglich)** vor
+    Stufe 2. Zusätzlich: dreimal T97–T100 ohne Sieger gegen zweimal in der Baseline — der Patt-Verdacht
+    aus §5 verstärkt sich.
   - Stufen 3–5 (Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
