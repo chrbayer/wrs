@@ -1,6 +1,7 @@
 # Stufe 2 vollständig (Punktewertung + Beträge an der Kündigung) — nicht abnehmbar (2026-07-31)
 
-**Aufbau.** Binary aus `fut49-scoring`: Stufe 1 in der abgenommenen Fassung + **beide Hälften** von
+**Aufbau.** Binary aus Tag `fut49-stage2` (= 2fd68aa; der Branch `fut49-scoring` ist nach dem
+Rückmerge entfallen): Stufe 1 in der abgenommenen Fassung + **beide Hälften** von
 Stufe 2 — die OBJECTIVE-Zeile mit den Punkten (LM-92) **und** die Beträge an Kündigungs- und
 Angebotsoption (LM-96). Kein Stufe 3 (verifiziert: `_bloc_members` 0×). Vier Seeds 42–45, dieselben
 Rotationen wie die Baseline `../perception-quantified-lm95`, 100 Runden, allied victory.

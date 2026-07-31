@@ -19,10 +19,9 @@
     `opens-dark` am Angriffs-/Expansionskandidaten, diplomatisch am Partner (wie breit er angrenzt, wie
     viele bekannte unbesetzte Sterne näher an ihm liegen). Grund: dieselben Fakten in der Bestandsliste
     wurden **0×** in 392 Entscheidungen zitiert.
-  - ℹ **Dieser Branch (`fut49-perception`) trägt NUR Stufe 1** (1a–1g), damit sie ohne Einfluss von
-    Stufe 2 (Punktewertung) und 3 (Blöcke) gemessen werden kann. Der vollständige Projektstand inklusive
-    aller Stufen liegt auf `feature/fut-23-touch-controls`; das dortige ToDo ist die führende Fassung.
-    Der Branch bleibt bestehen, **bis Stufe 1 erfolgreich abgeschlossen ist**.
+  - ℹ Stufe 1 wurde auf einem eigenen Branch gemessen, damit sie ohne Einfluss von Stufe 2
+    (Punktewertung) und 3 (Blöcke) beurteilt werden konnte. Der Branch ist seit dem Rückmerge
+    (2026-07-31) entfallen; der Stand liegt als Tag **`fut49-stage1`** (= 1747824) fest.
   - **✅ Stufe 1 ABGENOMMEN** (`docs/sim-runs/perception-quantified-lm95`, 4 Seeds, 870 Entscheidungen):
     die Lage wird zitiert — **44 Zitate = 5,1 %** gegen **0** in allen Vorfassungen, mit inhaltlich
     passenden Belegen („secures the southern flank **and reveals fog**"). Keine Verschlechterung:
@@ -66,9 +65,9 @@
     ⚠ **Noch nicht gemessen.** §8 verlangt für Stufe 2 einen Pflichtlauf gegen
     `alliance-reflex-todo95/affirm-gate`: erwartet werden **weniger geteilte Siege und mehr späte
     Kündigungen**. Genau hier hat eine Prompt-Zeile schon einmal 4/4 gekippt.
-  - **Stufe 2 messbereit auf eigenem Branch `fut49-scoring`** (abgezweigt von `fut49-perception`, also
-    Stufe 1 in der **abgenommenen** Fassung + Punktewertung, **ohne** Stufe 3 — verifiziert: Zahl an der
-    Option 12×, `SCORING` 4×, `_bloc_members` 0×). Binary `exports/wrs_sim_stage2`.
+  - **Stufe 2 gemessen auf eigenem Branch** (Stufe 1 in der **abgenommenen** Fassung + Punktewertung,
+    **ohne** Stufe 3 — verifiziert: Zahl an der Option 12×, `SCORING` 4×, `_bloc_members` 0×).
+    Branch seit dem Rückmerge entfallen, Stand als Tag **`fut49-stage2`** (= 2fd68aa) festgehalten.
     **Warum getrennt von Stufe 3:** beide wirken auf dieselbe Größe — wie oft ein geteilter Sieg zustande
     kommt. Stufe 2 senkt, was er der KI *wert* ist; Stufe 3 ändert, wann er überhaupt *möglich* ist
     (V-07) und wie Aufstände rechnen (V-08). Zusammen gemessen wäre ein Rückgang nicht zuzuordnen.

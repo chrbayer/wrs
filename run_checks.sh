@@ -191,7 +191,7 @@ run_bloc() {
     out=$("$GODOT" --headless --script res://tools/bloc_rules_test.gd 2>&1 | grep -E "^\[bloc\]")
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
-    verdict "$rc" "bloc" "shared win needs every member to pull; revolts see the bloc (FUT-49 Stufe 3)"
+    verdict "$rc" "bloc" "shared win = combined share, no member floor; revolts see the bloc (FUT-49 Stufe 3)"
 }
 
 run_score() {

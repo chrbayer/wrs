@@ -1,6 +1,7 @@
 # Wahrnehmung: eine ZAHL wird zitiert, ein Etikett nie (FUT-49 Stufe 1, LM-95, 2026-07-31)
 
-**Aufbau.** Binary aus `fut49-perception` (Stufe 1 vollständig, **ohne** Stufe 2/3 — funktional bestätigt:
+**Aufbau.** Binary aus Tag `fut49-stage1` (= 1747824; der Branch `fut49-perception` ist nach dem
+Rückmerge auf den Feature-Branch entfallen) — Stufe 1 vollständig, **ohne** Stufe 2/3 — funktional bestätigt:
 Marke im Prompt, `SCORING` 0×). Vier Seeds 42–45 mit denselben Persona→Slot-Rotationen wie
 `../alliance-reflex-todo95/affirm-gate`, 100 Runden, dom60, allied victory. 870 Entscheidungen.
 
