@@ -66,6 +66,19 @@
     ⚠ **Noch nicht gemessen.** §8 verlangt für Stufe 2 einen Pflichtlauf gegen
     `alliance-reflex-todo95/affirm-gate`: erwartet werden **weniger geteilte Siege und mehr späte
     Kündigungen**. Genau hier hat eine Prompt-Zeile schon einmal 4/4 gekippt.
+  - **Stufe 2 messbereit auf eigenem Branch `fut49-scoring`** (abgezweigt von `fut49-perception`, also
+    Stufe 1 in der **abgenommenen** Fassung + Punktewertung, **ohne** Stufe 3 — verifiziert: Zahl an der
+    Option 12×, `SCORING` 4×, `_bloc_members` 0×). Binary `exports/wrs_sim_stage2`.
+    **Warum getrennt von Stufe 3:** beide wirken auf dieselbe Größe — wie oft ein geteilter Sieg zustande
+    kommt. Stufe 2 senkt, was er der KI *wert* ist; Stufe 3 ändert, wann er überhaupt *möglich* ist
+    (V-07) und wie Aufstände rechnen (V-08). Zusammen gemessen wäre ein Rückgang nicht zuzuordnen.
+    ⚠ Das Gegenargument „Stufe 3 wirkt ohne 3a ohnehin nicht" trägt nicht: V-07 und V-08 greifen **auch
+    bei Paaren**.
+    **Baseline steht schon**: `docs/sim-runs/perception-quantified-lm95` (gleiche Seeds, Stufe 1 allein) —
+    es braucht also nur den einen neuen Lauf. Erwartet: **weniger geteilte Siege, mehr späte Kündigungen**.
+    ⚠ Das alte `wrs_sim_stage2` (Stufe 1a–1e + Punktewertung) ist als
+    `wrs_sim_stage2_alt_1ae_verworfen` beiseitegelegt — es enthielt die **gescheiterte** Etikett-Fassung
+    von Stufe 1 und hätte den Vergleich verfälscht.
   - Stufen 3–5 (Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
