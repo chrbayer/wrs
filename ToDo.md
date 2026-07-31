@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#100`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#102`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -316,6 +316,24 @@
   inhaltlich unkritisch, mit llama weg. Ggf. Echo-Detektion + Retry bei höherer Temp; vermutlich nicht lohnend.
 
 # Werkzeuge für die KI (FUT-40)
+
+- **#100** **Stationen und Stations-Batterien werden ohne Betrag angeboten.** Die Optionszeile lautet heute
+  `- build 3 [forward] @(820,410): staging base toward the enemy — launch fighters from here to hit distant
+  stars with less morale loss` bzw. `- battery on ST3 (has 1/2)` — **reine Prosa, kein Materialpreis, keine
+  Reichweite, kein Ertrag.** FUT-40 §29 hat dazu die Zahl: Stationen wurden ~135× angeboten und **je einmal
+  gebaut**. Das ist dasselbe Muster wie das gescheiterte `opens-dark` aus FUT-49 Stufe 1g — und dort hat
+  erst die **Quantifizierung** gewirkt (0 Zitate → 5,1 %, `docs/sim-runs/perception-quantified-lm95`).
+  Der Schild-Teil von FUT-40 D wurde repariert (Kosten am Paar), der **Stations-Teil nicht**.
+  Was an die Zeile gehörte: Materialkosten, Bauzeit, welche Lücke sie überbrückt bzw. welche Sterne sie in
+  Reichweite bringt, Scan-Radius. Für die Batterie: Kosten in Schiffen und Wirkung.
+  ⚠ Eigene Änderung mit eigener Messung — **nicht** mit #101 bündeln, das ist eine andere Entscheidung.
+- **#101** **Reinforce-Ziele sind asymmetrisch bepreist.** Die Quelle trägt eine Zahl, das Ziel keine:
+  `spare interior fighters to send: S1(F12), S4(F8)` gegen `needed at (frontier/threatened): S5, S7`.
+  Das Modell erfährt also, **wie viel** es schicken kann, aber nicht, **wie dringend** ein Ziel es braucht —
+  wie bedroht es ist, wie groß die Lücke zum Angreifer, was ein Verlust kosten würde. Damit ist die
+  Zielwahl beim Verstärken unbepreist, während sie beim Angriff vollständig bepreist ist
+  (`estDef9 CAN-TAKE`). Gleiche Klasse wie #100, aber eine **andere** Entscheidung — getrennt messen.
+
 
 - **#26** P3 Carrier/Intercept der KI anbieten — **bricht human-only, braucht explizites Go.** Beide sind heute
   ausschließlich Mensch-Werkzeuge; die KI übt sie nie aus, deshalb ist ihre Balance nur per Playtest prüfbar.
