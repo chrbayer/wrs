@@ -556,10 +556,27 @@ Verändert Verhalten, aber keine Regeln: die OBJECTIVE-Zeile (AL-70) sagt statt 
 was ein Alleinsieg (3), ein geteilter Sieg (1) und eine Niederlage (0) wert sind, und dass solo klar
 vorzuziehen ist.
 
-- Test: die Zeile erscheint mit den richtigen Werten je Siegbedingung und bei allied victory an/aus.
-- **Messung Pflicht:** vier Seeds gegen das Archiv `alliance-reflex-todo95/affirm-gate`. Erwartet:
-  weniger geteilte Siege, mehr späte Kündigungen. ⚠ Genau hier hat eine Prompt-Zeile schon einmal 4/4
-  gekippt — ohne Messlauf nicht committen.
+**Stufe 2 hat ZWEI Hälften** — die Ansage und die Anwendung:
+
+1. die **OBJECTIVE-Zeile** nennt, was ein Ausgang wert ist (LM-92);
+2. die **Kündigungs- und Angebotsoption** nennen die Beträge, mit denen dieser Wert dort ausgerechnet
+   wird: Bestandsdauer, Kündigungsfrist als Preis des Ausstiegs, sichtbare Stärke des Partners, und um
+   wie viel ein Alleinsieg das Teilen schlägt (LM-96).
+
+⚠ **Diese zweite Hälfte ist kein Folgeschritt.** Ein erster Lauf ohne sie
+(`docs/sim-runs/scoring-incomplete-todo99`) maß den Zustand, in dem der Prompt die Währung *nennt* und
+sie genau dort *verschweigt*, wo damit zu rechnen wäre — strukturell dasselbe wie Stufe 1a–1f ohne 1g.
+Er wurde nach drei Seeds abgebrochen. Belege daraus, mit Vorbehalt: geteilte Siege 1 → 0 (ein Spiel ging
+von „Runde 18, geteilt" auf „Runde 100, kein Sieger" — **mehr Patt statt mehr Sieg**, die Gefahr aus §5),
+Bündnisdauern **nicht stabil** (nach zwei Seeds sah es nach Vergleichmäßigung aus, der dritte lieferte
+1 und 1), Begründungsquote der Kündigungen unverändert schlecht (40 → 50 %).
+
+- Test: die Zeile erscheint mit den richtigen Werten je Siegbedingung und bei allied victory an/aus; die
+  ALLY- und OFFER-Option tragen ihre Beträge (beides in `run_checks.sh score` bzw. `situ`).
+- **Messung Pflicht, gegen `perception-quantified-lm95` (Stufe 1 abgenommen):** erwartet weniger geteilte
+  Siege und begründetere Kündigungen. ⚠ Genau hier hat eine Prompt-Zeile schon einmal 4/4 gekippt — ohne
+  Messlauf nicht abnehmen. Und **zwei Seeds reichen nicht**: sie haben in dieser Sitzung dreimal in die
+  Irre geführt.
 
 ### Stufe 3 — Blöcke statt Paare, mit skalierender Schwelle **und** blockweiter Rebellion (E3, §7.1, §7.8)
 
