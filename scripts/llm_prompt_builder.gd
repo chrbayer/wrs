@@ -1041,7 +1041,7 @@ static func _opt_dir_tag(pos: Vector2, state: Dictionary) -> String:
 	var we := "" if fx > 0.3333 and fx < 0.6667 else ("W" if fx <= 0.3333 else "E")
 	var sector: String = ns + we
 	var out := (" " + sector) if sector != "" else ""
-	# A COUNT, not a label — see _unseen_beyond. The model weighs prod4 against estDef9; "opens-dark" had
+	# A COUNT, not a label — see _unseen_revealed. The model weighs prod4 against estDef9; "opens-dark" had
 	# no magnitude to put on that scale and was cited 0 times on 378 options.
 	var unseen: int = _unseen_revealed(pos, state, b)
 	if unseen > 0:
