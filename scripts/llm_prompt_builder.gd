@@ -339,7 +339,11 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 	for neg in (negotiations if allow_new else []):
 		var pa: int = neg.get("player_a", -1)
 		var pb: int = neg.get("player_b", -1)
-		if pa != pid and pb != pid:
+		# FUT-49 §8 Stufe 3a: not just the two signing. A member of either bloc has to consent to the
+		# newcomer as well, so the offer has to REACH them — asking for unanimous consent while never
+		# putting the question to the members would be the #45 shape of bug all over again, just with the
+		# engine waiting on an approval the model was never offered the chance to give.
+		if not pid in AllianceRules.required_approvers(pa, pb, alliances):
 			continue
 		if pid in neg.get("approved_by", []):
 			continue
@@ -369,36 +373,21 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 		if (neg.get("player_a", -1) == pid or neg.get("player_b", -1) == pid) and neg.get("last_modified_by", -1) == pid:
 			has_pending_outgoing = true
 			break
-	# #45: ONE ACTIVE ALLIANCE PER PLAYER. The engine enforces this with a silent `return` in
-	# _hotseat_alliance_negotiate (main.gd, SP+sim) and twice in game_session.gd (MP) — a proposal from or
-	# to someone already allied is dropped without a log line, an error or any signal to the model. Until
-	# this filter existed the options still listed those partners, so the model proposed into a void for
-	# the rest of the game: 96% of 534 measured proposals were discarded this way (78% because the proposer
-	# was allied, 18% the partner), and the model never learned, because nothing ever came back.
-	# ⚠ Mirror the engine's condition EXACTLY: it blocks on `status != "dissolved"`, so an alliance still
-	# serving its notice period blocks too. Using "active" here would re-open a smaller version of the gap.
-	var i_am_allied := false
-	for al in alliances:
-		if str(al.get("status", "")) == "dissolved":
-			continue
-		if al.get("player_a", -1) == pid or al.get("player_b", -1) == pid:
-			i_am_allied = true
-			break
-	if allow_new and not has_pending_outgoing and not i_am_allied:
+	# #45 / FUT-49 §8 Stufe 3a: what the engine will reject is asked ONCE, from the shared rule, instead of
+	# being re-derived here. That split is what bug #45 was: the engine dropped a proposal to an allied
+	# player with a silent `return` while these options kept offering them, so 96% of 534 measured
+	# proposals died in a void (78% because the proposer was allied, 18% the partner) and the model never
+	# learned, because nothing ever came back. The rule has since changed — an allied player may now take a
+	# further partner, which is how one joins a bloc — and had the two copies still been separate, this
+	# filter would now be wrong in the OTHER direction and hide every join from the model.
+	if allow_new and not has_pending_outgoing:
 		for i in range(players_info.size()):
 			var p = players_info[i]
 			if i == pid or p.is_eliminated:
 				continue
 			if i in ally_ids:
 				continue
-			var they_are_allied := false
-			for al in alliances:
-				if str(al.get("status", "")) == "dissolved":
-					continue
-				if al.get("player_a", -1) == i or al.get("player_b", -1) == i:
-					they_are_allied = true
-					break
-			if they_are_allied:
+			if not AllianceRules.may_negotiate(pid, i, alliances):
 				continue
 			if cooldowns.has(i) and int(cooldowns[i]) > turn:
 				continue
@@ -429,6 +418,15 @@ static func diplomacy_options(state: Dictionary) -> String:
 			continue
 		var pa: int = neg.get("player_a", -1)
 		var pb: int = neg.get("player_b", -1)
+		# A consenting bloc member is not one of the two signing: it pays nothing and receives nothing, and
+		# the question put to it is only whether this newcomer may enter the bloc.
+		if not AllianceRules.is_signatory(pid, pa, pb):
+			var pend: Array = AllianceRules.pending_approvers(pa, pb, alliances, neg.get("approved_by", []))
+			lines.append("- OFFER id=\"%s\" — your ally player %d wants to bring player %d into your bloc; you are not a signatory and pay nothing, but it does not form without YOUR consent (%d of %d still to answer). approve to admit them, or cancel to refuse%s%s" % [
+				str(neg.get("negotiation_id", "")), pa, pb, pend.size(),
+				AllianceRules.required_approvers(pa, pb, alliances).size(),
+				_standing_tag(state, pid, pb), partner_situation(state, pb)])
+			continue
 		var partner: int = pb if pa == pid else pa
 		var t: Dictionary = neg.get("terms", {})
 		var is_a: bool = pa == pid
@@ -441,9 +439,16 @@ static func diplomacy_options(state: Dictionary) -> String:
 			terms_s = " [they give you %dF/%dB, want %dF/%dB from you]" % [they_f, they_b, you_f, you_b]
 		# Deciding whether to ACCEPT is the same question as whether to propose, seen from the other side —
 		# so it gets the same facts. Leaving them off the offer was an inconsistency, not a design.
-		lines.append("- OFFER id=\"%s\" from player %d%s — approve (form the alliance) or cancel (decline)%s%s" % [
+		# Stufe 3a: if others still have to consent, approving does not form the pact — say so, or the model
+		# reads a "yes" as done and re-proposes when nothing happens (the #45 failure mode).
+		var others_pending: Array = AllianceRules.pending_approvers(
+			pa, pb, alliances, neg.get("approved_by", [])).filter(func(m): return m != pid)
+		var wait_s: String = ""
+		if not others_pending.is_empty():
+			wait_s = " [approving does not form it yet — %d bloc member(s) must consent too]" % others_pending.size()
+		lines.append("- OFFER id=\"%s\" from player %d%s — approve (form the alliance) or cancel (decline)%s%s%s%s" % [
 			str(neg.get("negotiation_id", "")), partner, terms_s, _standing_tag(state, pid, partner),
-			partner_situation(state, partner)])
+			partner_situation(state, partner), bloc_join_tag(state, pid, partner), wait_s])
 
 	# Active alliances we could terminate (betray).
 	for al in alliances:
@@ -462,8 +467,9 @@ static func diplomacy_options(state: Dictionary) -> String:
 	# Candidate partners for a NEW proposal.
 	for i in sets["partner_ids"]:
 		# FUT-49 Stufe 1g: who is GROWING, not who is big — the fact a partner choice actually needs.
-		lines.append("- player %d — negotiate to propose a new alliance%s%s" % [
-			i, _standing_tag(state, pid, i), partner_situation(state, i)])
+		lines.append("- player %d — negotiate to propose a new alliance%s%s%s" % [
+			i, _standing_tag(state, pid, i), partner_situation(state, i),
+			bloc_join_tag(state, pid, i)])
 
 	if lines.is_empty():
 		return "\n\n== DIPLOMACY OPTIONS ==\n(none available this turn — output \"diplomacy\": [])"
@@ -1095,6 +1101,37 @@ static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> 
 ## carries the number, but it sits in a line about the map while the decision is made at the partner
 ## option. Two facts, both only from what the viewer has seen: how broadly that player borders them, and
 ## how many known unclaimed systems lie nearer to that player than to the viewer.
+## FUT-49 §8 Stufe 3a — proposing to someone who already has partners is JOINING THEIR BLOC, which is a
+## different decision from a fresh pact: more players end up bound to you, more of them have to say yes,
+## and under V-07 the whole bloc's production counts toward a shared win that pays each member the same
+## single point.
+##
+## ⚠ Quantified on purpose. Both measurements in this branch point the same way: a bare label is never
+## weighed (`opens-dark` scored 0 citations in 141 decisions), a number is (`revealsN-unseen` reached
+## 5.1%). So this says how many must consent and how many systems the bloc visibly holds, not "large bloc".
+## The counts are fog-limited — only systems the acting player can actually see are in `known_systems`.
+static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
+	var alliances: Array = state.get("alliances", [])
+	var theirs: Array = AllianceRules.bloc_members(other, alliances)
+	var mine: Array = AllianceRules.bloc_members(pid, alliances)
+	if theirs.size() < 2 and mine.size() < 2:
+		return ""   # a plain two-player pact — nothing extra to weigh
+	var merged: Array = AllianceRules.required_approvers(pid, other, alliances)
+	var seen := 0
+	for k in state.get("known_systems", []):
+		if int(k.get("owner_id", -1)) in merged:
+			seen += 1
+	for s in state.get("owned_systems", []):
+		if int(s.get("owner_id", -1)) in merged:
+			seen += 1
+	var who: Array[String] = []
+	for m in merged:
+		if m != pid:
+			who.append("p%d" % m)
+	return " [JOINING a bloc: would bind %d players (%s) holding %d systems you can see; all %d must consent, and a shared win pays each of you the same 1 point]" % [
+		merged.size(), ", ".join(who), seen, merged.size()]
+
+
 static func partner_situation(state: Dictionary, other: int) -> String:
 	var pid: int = int(state.get("player_id", -1))
 	var owned: Array = state.get("owned_systems", [])

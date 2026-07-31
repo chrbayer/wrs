@@ -29,7 +29,7 @@
 #  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
 # Usage: ./run_checks.sh [step ...]  (all twenty-one: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow draw situ score bloc alli llmc exit hotseat mp)
+# defer overlay fow draw situ score bloc join alli llmc exit hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -41,7 +41,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc alli llmc exit hotseat mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc join alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -212,13 +212,22 @@ run_situ() {
     verdict "$rc" "situ" "map situation: position, darkness, growth room, borders, intel age (FUT-49 §6)"
 }
 
+run_join() {
+    step_header "join"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/bloc_join_test.gd 2>&1 | grep -E "^\[join\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "join" "a bloc admits a newcomer only unanimously (FUT-49 Stufe 3a)"
+}
+
 run_alli() {
     step_header "alli"
     local out rc
     out=$("$GODOT" --headless --script res://tools/alliance_options_test.gd 2>&1 | grep -E "^\[alli\]")
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
-    verdict "$rc" "alli" "an allied player is offered no new alliance partners (#45)"
+    verdict "$rc" "alli" "offers match the engine's join rule; the bloc is asked to consent (#45, 3a)"
 }
 
 run_llmc() {
@@ -294,11 +303,12 @@ for step in "${STEPS[@]}"; do
         score) run_score ;;
         bloc)  run_bloc ;;
         alli)  run_alli ;;
+        join)  run_join ;;
         llmc)  run_llmc ;;
         exit)  run_exit ;;
         hotseat) run_hotseat ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|join|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
     esac
 done
 

@@ -5966,26 +5966,10 @@ func _bloc_may_win(members: Array, prod_by_pid: Dictionary, total_prod: float, t
 	return combined / total_prod >= threshold
 
 
+## Thin wrapper over the shared rule so victory (V-07), revolts (V-08) and the join rule (3a) can never
+## drift apart — the same closure decides all three. See scripts/alliance_rules.gd for why it is shared.
 func _bloc_members(player_id: int) -> Array:
-	var members: Array = [player_id]
-	var frontier: Array = [player_id]
-	while not frontier.is_empty():
-		var cur: int = frontier.pop_back()
-		for al in alliances:
-			if str(al.get("status", "")) == "dissolved":
-				continue
-			var pa: int = int(al.get("player_a", -1))
-			var pb: int = int(al.get("player_b", -1))
-			var other := -1
-			if pa == cur:
-				other = pb
-			elif pb == cur:
-				other = pa
-			if other >= 0 and not other in members:
-				members.append(other)
-				frontier.append(other)
-	members.sort()
-	return members
+	return AllianceRules.bloc_members(player_id, alliances)
 
 
 ## The other side of an alliance id, or -1 if the id is unknown / the player is not in it.
@@ -13050,19 +13034,18 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 		my_f: int, my_b: int, pt_f: int, pt_b: int) -> void:
 	# Initiator is current_player
 	var pa: int = current_player
-	# Max 1 active alliance per player. #45: this used to return SILENTLY, and that is how it hid — an AI
-	# whose options still listed an allied partner proposed every single turn with nothing ever coming back
-	# (96% of 534 measured proposals died here). The prompt side now filters these out in
-	# diplomacy_id_sets(); the log line stays so a future drift between the two shows up in games.jsonl
+	# FUT-49 §8 Stufe 3a — an allied player may now take a FURTHER partner, which is how one joins a bloc
+	# (AL-01a, replacing the old "at most one alliance"). What still blocks is narrower: already in the
+	# same bloc, or someone is serving a notice period. See AllianceRules.may_negotiate.
+	#
+	# #45: this used to return SILENTLY, and that is how it hid — an AI whose options still listed an
+	# allied partner proposed every single turn with nothing ever coming back (96% of 534 measured
+	# proposals died here). The rule now has ONE home that diplomacy_id_sets() calls too, so the prompt and
+	# the engine cannot drift; the log line stays so that if they ever do, it shows up in games.jsonl
 	# instead of only in a hand-written analysis.
-	for al in alliances:
-		if al.get("status", "") != "dissolved":
-			if al.get("player_a") == pa or al.get("player_b") == pa:
-				_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
-				return
-			if al.get("player_a") == partner_id or al.get("player_b") == partner_id:
-				_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
-				return
+	if not AllianceRules.may_negotiate(pa, partner_id, alliances):
+		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
+		return
 	var terms := {
 		"notice_rounds": max(1, notice_rounds),
 		"pay_a_fighters": max(0, my_f), "pay_a_bombers": max(0, my_b),
@@ -13151,22 +13134,35 @@ func _hotseat_alliance_approve(neg_id: String) -> void:
 	if idx < 0:
 		return
 	var neg = alliance_negotiations[idx]
-	if neg["player_a"] != current_player and neg["player_b"] != current_player:
+	# FUT-49 §8 Stufe 3a — approval is no longer just the two signatories: every member of BOTH blocs has
+	# to consent, because the pact makes them all one bloc. A member who is merely consenting pays no ships
+	# and sets no logistics, so the logistics gate applies to signatories only.
+	var pa_id: int = neg["player_a"]
+	var pb_id: int = neg["player_b"]
+	if not current_player in AllianceRules.required_approvers(pa_id, pb_id, alliances):
 		return
-	if not _hotseat_logistics_complete(neg, current_player):
+	if AllianceRules.is_signatory(current_player, pa_id, pb_id) \
+			and not _hotseat_logistics_complete(neg, current_player):
 		return
 	if current_player not in neg["approved_by"]:
 		neg["approved_by"].append(current_player)
-		neg["last_modified_by"] = current_player
-	var _ap_partner: int = neg["player_b"] if neg["player_a"] == current_player else neg["player_a"]
+		if AllianceRules.is_signatory(current_player, pa_id, pb_id):
+			neg["last_modified_by"] = current_player
+	var _ap_partner: int = pb_id if pa_id == current_player else pa_id
 	_game_logger.log_alliance_event(current_turn, "approved", current_player, _ap_partner, neg_id)
-	if neg["player_a"] in neg["approved_by"] and neg["player_b"] in neg["approved_by"]:
+	if AllianceRules.pending_approvers(pa_id, pb_id, alliances, neg["approved_by"]).is_empty():
 		_hotseat_try_form_alliance(neg_id)
 
 
+## FUT-49 §8 Stufe 3a — cancelling IS the refusal. A bloc member who does not want the newcomer does not
+## simply withhold approval (which would leave the offer hanging until it expires); it cancels, and the
+## guard is now "must be one of the required approvers" rather than "must be a signatory".
 func _hotseat_alliance_cancel(neg_id: String) -> void:
 	for _cn in alliance_negotiations:
 		if _cn["negotiation_id"] == neg_id:
+			if not current_player in AllianceRules.required_approvers(
+					_cn["player_a"], _cn["player_b"], alliances):
+				return
 			var _cp: int = _cn["player_b"] if _cn["player_a"] == current_player else _cn["player_a"]
 			_game_logger.log_alliance_event(current_turn, "cancelled", current_player, _cp, neg_id)
 			break
@@ -13421,11 +13417,23 @@ func _hotseat_try_form_alliance(neg_id: String) -> void:
 		elif station["owner_id"] == pb and pa not in station["discovered_by"]:
 			station["discovered_by"].append(pa)
 	alliance_negotiations.remove_at(neg_idx)
-	# Cancel other negotiations involving these two players
-	alliance_negotiations = alliance_negotiations.filter(func(n):
-		return n["player_a"] != pa and n["player_b"] != pa and \
-		       n["player_a"] != pb and n["player_b"] != pb
-	)
+	# FUT-49 §8 Stufe 3a — the old rule wiped EVERY other negotiation these two were in, because only one
+	# alliance per player was possible so all of them had just become impossible. Now a player may hold
+	# several pacts, so only two things follow from this formation:
+	#  1. a negotiation the enlarged bloc has made pointless (the two are now in one bloc) is dropped;
+	#  2. a surviving one is re-opened for approval, because its approver set just grew — whoever approved
+	#     before consented to a smaller bloc than the one they would now be joining.
+	var new_bloc: Array = AllianceRules.bloc_members(pa, alliances)
+	var still_open: Array = []
+	for n in alliance_negotiations:
+		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], alliances):
+			_game_logger.log_alliance_event(current_turn, "negotiation_obsolete",
+				n["player_a"], n["player_b"], n["negotiation_id"])
+			continue
+		if n["player_a"] in new_bloc or n["player_b"] in new_bloc:
+			n["approved_by"] = []   # its approver set just grew — everyone consents again
+		still_open.append(n)
+	alliance_negotiations = still_open
 
 
 func _hotseat_deduct_and_send(payer_id: int, recipient_id: int, sources: Array,

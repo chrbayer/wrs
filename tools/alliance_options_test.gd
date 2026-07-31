@@ -1,9 +1,14 @@
 extends SceneTree
 
-# #45: an alliance proposal from or to a player who is ALREADY allied is dropped by the engine with a
-# silent `return` (main.gd _hotseat_alliance_negotiate, game_session.gd twice). The options the model is
-# given must therefore not list those partners — otherwise it proposes into a void every turn, which is
-# exactly what happened: 97% of 534 measured proposals died there and nothing ever came back.
+# #45 / FUT-49 §8 Stufe 3a: what the engine will REJECT and what the model is OFFERED have to be the same
+# set. When they were not, the model proposed into a void every turn — 97% of 534 measured proposals died
+# on a silent `return` and nothing ever came back.
+#
+# The rule itself has since changed: an allied player may now take a further partner (that is what joining
+# a bloc IS), so the old assertions here are inverted deliberately. What still blocks is narrower — being
+# in the same bloc already, or serving a notice period. Both directions are asserted, because a filter
+# that blocks nothing would pass "the join is offered" just as vacuously as one that blocks everything
+# passed the old checks.
 #
 # The test drives the REAL producer (LlmPromptBuilder.diplomacy_id_sets, which feeds prompt + GBNF +
 # parser alike) rather than a hand-written fixture, so it cannot confirm my own assumption about the
@@ -14,14 +19,16 @@ var _fails: Array[String] = []
 
 func _init() -> void:
 	_check_free_field_offers_everyone()
-	_check_allied_proposer_gets_nobody()
-	_check_allied_candidate_is_hidden()
+	_check_allied_proposer_may_still_join()
+	_check_same_bloc_is_not_offered()
 	_check_notice_period_still_blocks()
+	_check_bloc_members_are_asked_to_consent()
+	_check_join_tag_is_quantified()
 	_check_affirm_is_offered_beside_terminate()
 	_check_quiet_turn_offers_no_alliance_action()
 	_check_each_gate_event_opens_it()
 	if _fails.is_empty():
-		print("[alli] RESULT PASS — options match the engine's one-alliance-per-player rule")
+		print("[alli] RESULT PASS — options match the engine's join rule, and the bloc is asked to consent")
 		quit(0)
 		return  # quit() only REQUESTS a quit at end of frame — without this the FAIL block runs too
 	for f in _fails:
@@ -110,16 +117,67 @@ func _check_free_field_offers_everyone() -> void:
 	_expect(_partners([]), [1, 2, 3], "no alliances anywhere")
 
 
-func _check_allied_proposer_gets_nobody() -> void:
-	# p0 is allied to p1 → p0 may not propose to ANYONE (this is the 78% case).
-	_expect(_partners([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}]), [],
-		"proposer already allied")
+## Stufe 3a inverts the old #45 assertion: being allied no longer bars you from proposing. p0 allied to p1
+## may still approach p2 and p3 — that is how a bloc grows.
+func _check_allied_proposer_may_still_join() -> void:
+	_expect(_partners([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}]), [2, 3],
+		"an allied proposer may still take a further partner")
+	# And an already-allied CANDIDATE is offered too — approaching them means joining their bloc.
+	_expect(_partners([{"player_a": 2, "player_b": 3, "status": "active", "id": "al_0"}]), [1, 2, 3],
+		"an allied candidate is a join target, not a dead end")
 
 
-func _check_allied_candidate_is_hidden() -> void:
-	# p0 is free, but p2 and p3 are allied to each other → only p1 remains (the 18% case).
-	_expect(_partners([{"player_a": 2, "player_b": 3, "status": "active", "id": "al_0"}]), [1],
-		"candidate already allied")
+## The control that keeps the check above from passing vacuously: someone already in your bloc is NOT
+## offered, including reached through a chain (A-B, B-C puts C in A's bloc).
+func _check_same_bloc_is_not_offered() -> void:
+	_expect(_partners([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}]), [2, 3],
+		"the direct partner is not offered again")
+	_expect(_partners([
+		{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"},
+		{"player_a": 1, "player_b": 2, "status": "active", "id": "al_1"},
+	]), [3], "a bloc member reached through a chain is not offered")
+
+
+## The engine waits for every bloc member's consent — so the question has to REACH them. A member who is
+## never offered the approval is the #45 shape of bug again, with the engine waiting on an answer the model
+## was never given the chance to give.
+func _check_bloc_members_are_asked_to_consent() -> void:
+	# p0 is allied to p1. p1 is negotiating with p2 → p0 must be asked, though it is not a signatory.
+	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
+	st["negotiations"] = [{"negotiation_id": "neg_0", "player_a": 1, "player_b": 2,
+		"terms": {}, "approved_by": [1], "last_modified_by": 1}]
+	var offers: Array = LlmPromptBuilder.diplomacy_id_sets(st)["offer_ids"]
+	if offers != ["neg_0"]:
+		_fails.append("a bloc member was not asked to consent — got %s" % str(offers))
+	var opts := LlmPromptBuilder.diplomacy_options(st)
+	if not "not a signatory" in opts:
+		_fails.append("the consent line does not say the member pays nothing — got: %s" % opts.substr(0, 200))
+	# Control: an unrelated player must NOT be dragged into the vote.
+	var st2 := _state([])
+	st2["negotiations"] = [{"negotiation_id": "neg_0", "player_a": 1, "player_b": 2,
+		"terms": {}, "approved_by": [1], "last_modified_by": 1}]
+	if not LlmPromptBuilder.diplomacy_id_sets(st2)["offer_ids"].is_empty():
+		_fails.append("an outsider was asked to consent to a pact it has nothing to do with")
+
+
+## LM-95's lesson applied to the join: a bare label was cited 0 times in 141 decisions, a number 5.1% of
+## the time. So the tag must carry COUNTS, and it must be absent for a plain two-player pact.
+func _check_join_tag_is_quantified() -> void:
+	var st := _state([{"player_a": 2, "player_b": 3, "status": "active", "id": "al_0"}])
+	var tag := LlmPromptBuilder.bloc_join_tag(st, 0, 2)
+	if not "JOINING" in tag:
+		_fails.append("no join tag when the candidate has partners — got %s" % tag)
+	var digits := 0
+	for c in tag:
+		if c >= "0" and c <= "9":
+			digits += 1
+	if digits < 3:
+		_fails.append("the join tag carries no magnitudes, only words — got %s" % tag)
+	if not "3 must consent" in tag:
+		_fails.append("the join tag does not say how many must consent — got %s" % tag)
+	# Control: a pact between two unallied players is not a join and gets no tag.
+	if LlmPromptBuilder.bloc_join_tag(_state([]), 0, 1) != "":
+		_fails.append("a plain two-player pact was labelled a bloc join")
 
 
 ## #95: while `terminate` was the only legal move an allied player had, the model broke EVERY alliance
