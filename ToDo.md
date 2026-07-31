@@ -140,11 +140,13 @@
     („mirrors _check_victory in main.gd") — die Balancemessung hätte also die alte Regel gemessen.
     Behoben durch `_victory_result()` (V-07a): eine UI-freie Entscheidung, die beide aufrufen.
   - **Offen in Stufe 3:** nur noch die Pflicht-Balancemessung, slot-rotiert.
-  - **Zu klären:** die Grenze macht bei **zwei** Überlebenden jeden NEUEN Pakt unmöglich (ein Paar ist
-    dann „alle Aktiven"). Bestehende Pakte gewinnen weiter gemeinsam, die Konquest-Fassung von FUT-44
-    bleibt also. Betroffen ist nur die Dominanz-Variante unterhalb der Schwelle: dort löst sich das Paar
-    auf, statt gemeinsam weiterzuwachsen. Falls das FUT-44 zu weit beschneidet, wäre die Auflösung mit
-    `not game_allied_victory` zu gaten — eine Zeile.
+  - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.
+    Folge: bei **zwei** Überlebenden ist jedes Paar „alle Aktiven", ein NEUER Pakt also unmöglich, und ein
+    bestehendes Paar unterhalb der Dominanzschwelle wird aufgelöst statt gemeinsam weiterzuwachsen. Das
+    beschneidet FUT-44 bewusst: wer als Schwächerer bis dahin überlebt hat, **hat sich eingeigelt oder
+    andere Mittel gefunden** — er soll den Sieg dann aus eigener Lage holen, nicht aus einer Verabredung
+    in der letzten Runde. Der Konquest-Fall bleibt unberührt, dort gewinnt ein bestehender Pakt weiter
+    gemeinsam. **Nicht ohne neuen Playtest-Befund neu aufmachen.**
     Gemessen wird **nicht** 3b — dort gibt es nichts mehr zu kalibrieren —, sondern ob der Preis allein
     trägt: Blockgrößen über die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.

@@ -10535,6 +10535,13 @@ func _check_victory() -> bool:
 ## board, nobody gave notice, nobody is being crossed. Serving a period would only prolong the dead end
 ## it is meant to end. It also keeps AL-23b clean: with no terminator there is nobody to lose shared
 ## vision first, so it ends for everyone at the same moment.
+##
+## ⚠ Deliberately UNCONDITIONAL — it does not ask whether shared victory is on. With two survivors that
+## means no new pact can be forged at all (any pair is every active player), and an existing pair below the
+## dominance threshold is dissolved rather than left to grow into the shared win. That trims FUT-44 on
+## purpose: a weak player still standing at that point has dug in or found other means, and should take the
+## win from its own position rather than from a last-round arrangement. The conquest form of FUT-44 is
+## untouched, because the victory decision runs first and an intact bloc of survivors wins there.
 func _dissolve_total_bloc() -> void:
 	var active: Array = _active_player_ids()
 	if active.size() < 2:
