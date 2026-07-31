@@ -109,6 +109,29 @@
     ⚠ Solange 3a fehlt, verhindert der LM-88-Guard weiterhin jeden zweiten Pakt, die Blockregeln greifen
     also noch nicht im Spiel — sie sind gebaut und getestet, aber unerreichbar.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
+  - **Stufe 1g ✅ gebaut** (LM-94): die Lage sitzt jetzt **an der Option** — militärisch Sektor und
+    `opens-dark` am Angriffs-/Expansionskandidaten, diplomatisch am Partner (wie breit er angrenzt, wie
+    viele bekannte unbesetzte Sterne näher an ihm liegen). Grund: dieselben Fakten in der Bestandsliste
+    wurden **0×** in 392 Entscheidungen zitiert.
+  - ℹ **Dieser Branch (`fut49-perception`) trägt NUR Stufe 1** (1a–1g), damit sie ohne Einfluss von
+    Stufe 2 (Punktewertung) und 3 (Blöcke) gemessen werden kann. Der vollständige Projektstand inklusive
+    aller Stufen liegt auf `feature/fut-23-touch-controls`; das dortige ToDo ist die führende Fassung.
+    Der Branch bleibt bestehen, **bis Stufe 1 erfolgreich abgeschlossen ist**.
+  - **✅ Stufe 1 ABGENOMMEN** (`docs/sim-runs/perception-quantified-lm95`, 4 Seeds, 870 Entscheidungen):
+    die Lage wird zitiert — **44 Zitate = 5,1 %** gegen **0** in allen Vorfassungen, mit inhaltlich
+    passenden Belegen („secures the southern flank **and reveals fog**"). Keine Verschlechterung:
+    Ausschuss 9,0 % → **6,9 %**, 0 Fallbacks, Prompt +1 %, Latenz +1,2 s.
+    ⚠ **Die Lehre war nicht die, die ich zuerst gezogen hatte.** Nach 1a–1f (0 Zitate) tippte ich auf die
+    **Platzierung**; der Test dieser Hypothese — dasselbe Etikett an die Option — ergab weiter 0 von 141
+    bei 378 Gelegenheiten. Erst die **Quantifizierung** wirkte. Damit ist auch FUT-40 D neu zu lesen: dort
+    war nicht der Ort der Hebel, sondern die **konkreten Kosten**. Zwei getrennte Messungen waren nötig,
+    um das auseinanderzuhalten.
+    ⚠ **Diplomatische Hälfte weiterhin 0 Zitate** — aus Mangel an Gelegenheit (Partner-Option erscheint
+    kaum). Braucht einen Aufbau, der Diplomatie erzwingt.
+  - **Stufe 1 ist damit fertig bis auf die Abnahme.** Offen: der Abnahme-Lauf über die vier Standard-Seeds
+    — erwartet wird *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium
+    wie FUT-40 D), plus das A/B aus §6.5, ob die Koordinaten jetzt schaden.
+  - Stufen 2–5 (Punktewertung, Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
   dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also
