@@ -218,7 +218,7 @@ run_join() {
     out=$("$GODOT" --headless --script res://tools/bloc_join_test.gd 2>&1 | grep -E "^\[join\]")
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
-    verdict "$rc" "join" "a bloc admits a newcomer only unanimously (FUT-49 Stufe 3a)"
+    verdict "$rc" "join" "an admission is atomic and leaves a clique (FUT-49 Stufe 3'a)"
 }
 
 run_alli() {
@@ -227,7 +227,7 @@ run_alli() {
     out=$("$GODOT" --headless --script res://tools/alliance_options_test.gd 2>&1 | grep -E "^\[alli\]")
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
-    verdict "$rc" "alli" "offers match the engine's join rule; the bloc is asked to consent (#45, 3a)"
+    verdict "$rc" "alli" "offers match the join rule; each member gets its own negotiation (#45, 3'a)"
 }
 
 run_llmc() {

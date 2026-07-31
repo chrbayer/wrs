@@ -362,8 +362,9 @@ Sichtbar nur wenn mind. 2 menschliche Spieler aktiv sind.
 Allianzen und Blöcke:
 • Ein Spieler kann MEHRERE Allianzen halten. Alle, die über Pakte miteinander verbunden sind, bilden einen Block
 • Zwischen menschlichen und KI-Spielern möglich (nicht eliminierte Spieler)
-• Wer jemanden anspricht, der schon Partner hat, tritt dessen Block bei — und dafür müssen ALLE bisherigen Mitglieder zustimmen. Ein einziges "Ablehnen" beendet die Verhandlung
-• Als Mitglied wirst du gefragt, wenn dein Partner jemanden aufnehmen will: du unterschreibst nicht und zahlst nichts, aber ohne dein Ja kommt es nicht zustande
+• Im Block hat JEDER mit JEDEM einen Pakt. Wer jemanden anspricht, der schon Partner hat, tritt dessen Block bei — und das eröffnet gleich mehrere Verhandlungen: eine mit jedem Mitglied
+• Jedes Paar handelt seine Bedingungen selbst aus (Zahlungen, Logistik). Erst wenn ALLE Paare einig sind, entstehen alle Pakte gleichzeitig. Ein einziges "Cancel" beendet die ganze Aufnahme
+• Deine Zeile zeigt, wie viele Paare der Aufnahme schon einig sind — deine Zustimmung allein schließt also noch nichts ab
 • Nicht möglich ist ein Pakt mit jemandem, der schon in deinem Block ist, oder solange einer von beiden in einer Kündigungsfrist steckt
 • ⚠ Ein Block darf nie ALLE noch aktiven Spieler umfassen. Sonst gewinnt er in dem Moment, in dem er entsteht — zusammen hält er dann die ganze Karte, jede Schwelle ist schon gerissen. Bei nur noch zwei Überlebenden ist deshalb gar kein neuer Pakt mehr möglich
 • ⚠ Entsteht ein solcher Gesamtblock durch Eliminierung — ein Dreierblock, und der vierte Spieler fällt —, dann löst er sich **sofort** auf, ohne Kündigungsfrist, und laufende Verhandlungen enden mit ihm. Die Frist schützt vor Überraschung; hier hat niemand gekündigt und niemand wird hintergangen. Bei eingeschaltetem Bündnis-Sieg gewinnt der Block meist vorher gemeinsam — die Siegprüfung läuft zuerst. Reicht die kombinierte Produktion aber noch nicht, wird auch dieses Paar aufgelöst: wer als Schwächerer so weit gekommen ist, soll den Sieg aus der eigenen Lage holen und nicht aus einer Verabredung in der letzten Runde
@@ -383,8 +384,8 @@ Logistik (bei Zahlungen > 0):
 • "Confirm Logistics" speichert die Auswahl (Bestätigungs-Button leuchtet cyan wenn ok)
 
 Allianz bilden:
-• Sobald ALLE nötigen Zustimmungen vorliegen und die Logistik der beiden Unterzeichner vollständig ist, wird die Allianz sofort gebildet
-• Bei mehr als zwei Beteiligten zeigt die Zeile, wie viele Zustimmungen noch fehlen — die eigene Zustimmung allein schließt den Pakt dann nicht
+• Sobald jedes Paar der Aufnahme zugestimmt hat und dessen Logistik vollständig ist, entstehen ALLE Pakte gleichzeitig
+• Reicht bei einem Zahler das Schiffskontingent nicht, scheitert die ganze Aufnahme — geprüft wird alles, bevor das erste Schiff abfliegt
 • Zahlungsflotten werden direkt abgeschickt (gehören ab sofort dem Empfänger)
 
 Allianz-Effekte:
@@ -787,8 +788,9 @@ Visible only when at least 2 human players are active.
 Alliances and blocs:
 - A player may hold SEVERAL alliances. Everyone connected through pacts forms a bloc
 - Between human and AI players (non-eliminated)
-- Approaching someone who already has partners means joining their bloc — and EVERY current member must consent. A single "Refuse" ends the negotiation
-- As a member you are asked whenever your partner wants to admit someone: you sign nothing and pay nothing, but it does not form without your yes
+- Inside a bloc EVERYONE holds a pact with EVERYONE. Approaching someone who already has partners means joining their bloc, and that opens several negotiations at once: one with each member
+- Each pair settles its own terms (payments, logistics). Only when ALL pairs agree do all the pacts form, at the same moment. A single "Cancel" ends the whole admission
+- Your row shows how many pairs of the admission already agree — so your approval alone does not close anything
 - What is not possible: a pact with someone already in your bloc, or while either side is serving a notice period
 - ⚠ A bloc may never hold ALL remaining active players. It would win the instant it formed — together it holds the whole map, so every threshold is already met. With only two survivors left, no new pact is possible at all
 - ⚠ If elimination produces such a total bloc — three allied, and the fourth player falls — it dissolves **immediately**, with no notice period, and pending negotiations end with it. The notice protects against surprise; here nobody gave notice and nobody is being crossed. With allied victory on the bloc usually wins together first — the victory check runs before the dissolution. But if its combined production is not yet enough, even that pair is dissolved: a weak player who has come this far should take the win from its own position, not from a last-round arrangement
@@ -808,8 +810,8 @@ Logistics (required when payments > 0):
 - "Confirm Logistics" saves the selection (button glows cyan when complete)
 
 Forming an alliance:
-- As soon as ALL required approvals are in and both signatories' logistics are complete, the alliance forms immediately
-- With more than two parties involved the row shows how many approvals are still missing — your own approval alone does not close the pact
+- As soon as every pair of the admission has agreed and its logistics are complete, ALL pacts form at the same moment
+- If any payer is short of ships the whole admission fails — everything is validated before the first ship leaves
 - Payment fleets are dispatched at once and belong to the recipient from that moment
 
 Alliance effects:

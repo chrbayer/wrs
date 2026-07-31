@@ -23,13 +23,13 @@ func _init() -> void:
 	_check_same_bloc_is_not_offered()
 	_check_cap_is_not_the_same_bloc_rule()
 	_check_notice_period_still_blocks()
-	_check_bloc_members_are_asked_to_consent()
+	_check_member_gets_its_own_negotiation()
 	_check_join_tag_is_quantified()
 	_check_affirm_is_offered_beside_terminate()
 	_check_quiet_turn_offers_no_alliance_action()
 	_check_each_gate_event_opens_it()
 	if _fails.is_empty():
-		print("[alli] RESULT PASS — options match the engine's join rule, and the bloc is asked to consent")
+		print("[alli] RESULT PASS — options match the join rule; each member gets its own negotiation")
 		quit(0)
 		return  # quit() only REQUESTS a quit at end of frame — without this the FAIL block runs too
 	for f in _fails:
@@ -160,26 +160,30 @@ func _check_cap_is_not_the_same_bloc_rule() -> void:
 		_fails.append("with five players a bloc of three should still be offered p3 and p4 — got %s" % str(got))
 
 
-## The engine waits for every bloc member's consent — so the question has to REACH them. A member who is
-## never offered the approval is the #45 shape of bug again, with the engine waiting on an answer the model
-## was never given the chance to give.
-func _check_bloc_members_are_asked_to_consent() -> void:
-	# p0 is allied to p1. p1 is negotiating with p2 → p0 must be asked, though it is not a signatory.
+## Stufe 3′a: an admission gives EVERY member its own bilateral negotiation with the newcomer, so a
+## member is a party rather than a bystander — and the option must say that agreeing does not close
+## anything on its own, or the model reads its "yes" as done and re-proposes when nothing happens.
+func _check_member_gets_its_own_negotiation() -> void:
+	# p0 allied to p1; p2 applies. That is a group of two: (0,2) and (1,2).
 	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
-	st["negotiations"] = [{"negotiation_id": "neg_0", "player_a": 1, "player_b": 2,
-		"terms": {}, "approved_by": [1], "last_modified_by": 1}]
+	st["negotiations"] = [
+		{"negotiation_id": "neg_0", "group_id": "grp_0", "player_a": 1, "player_b": 2,
+			"terms": {}, "approved_by": [1, 2], "last_modified_by": 1},
+		{"negotiation_id": "neg_1", "group_id": "grp_0", "player_a": 0, "player_b": 2,
+			"terms": {}, "approved_by": [2], "last_modified_by": 2},
+	]
 	var offers: Array = LlmPromptBuilder.diplomacy_id_sets(st)["offer_ids"]
-	if offers != ["neg_0"]:
-		_fails.append("a bloc member was not asked to consent — got %s" % str(offers))
+	if offers != ["neg_1"]:
+		_fails.append("p0 was not offered ITS OWN negotiation of the admission — got %s" % str(offers))
 	var opts := LlmPromptBuilder.diplomacy_options(st)
-	if not "not a signatory" in opts:
-		_fails.append("the consent line does not say the member pays nothing — got: %s" % opts.substr(0, 200))
-	# Control: an unrelated player must NOT be dragged into the vote.
+	if not "part of an admission" in opts:
+		_fails.append("the option does not say the pact is part of a group — got: %s" % opts.substr(0, 220))
+	# Control: an outsider is party to nothing and must be offered nothing.
 	var st2 := _state([])
-	st2["negotiations"] = [{"negotiation_id": "neg_0", "player_a": 1, "player_b": 2,
-		"terms": {}, "approved_by": [1], "last_modified_by": 1}]
+	st2["negotiations"] = [{"negotiation_id": "neg_0", "group_id": "grp_0", "player_a": 1,
+		"player_b": 2, "terms": {}, "approved_by": [1], "last_modified_by": 1}]
 	if not LlmPromptBuilder.diplomacy_id_sets(st2)["offer_ids"].is_empty():
-		_fails.append("an outsider was asked to consent to a pact it has nothing to do with")
+		_fails.append("an outsider was offered a negotiation it is not party to")
 
 
 ## LM-95's lesson applied to the join: a bare label was cited 0 times in 141 decisions, a number 5.1% of

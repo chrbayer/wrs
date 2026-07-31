@@ -12636,17 +12636,14 @@ func _personalized_negotiations() -> Array:
 	for neg in alliance_negotiations:
 		# AL-71: same as _personalized_alliances — two AI players negotiating with each other are in
 		# this list too, and without the filter their talks appeared as the viewer's own offer.
-		# FUT-49 Stufe 3a widens this by exactly one case: a bloc member whose consent the pact needs
-		# sees it as well, or it could never give the answer the engine is waiting for.
+		# FUT-49 Stufe 3′a: back to the two parties only. Every pair negotiates for itself; what the bloc
+		# adds is that the pacts form together, which the group counters below express.
 		var pa_id: int = int(neg.get("player_a", -1))
 		var pb_id: int = int(neg.get("player_b", -1))
-		var approvers: Array = AllianceRules.required_approvers(pa_id, pb_id, alliances)
-		if not current_player in approvers:
+		if pa_id != current_player and pb_id != current_player:
 			continue
-		var am_signatory: bool = AllianceRules.is_signatory(current_player, pa_id, pb_id)
 		var is_a: bool = pa_id == current_player
-		# For a consenting member, "partner" is the NEWCOMER — that is who it is being asked about.
-		var partner_id: int = (pb_id if is_a else pa_id) if am_signatory else pb_id
+		var partner_id: int = pb_id if is_a else pa_id
 		var out_f: int = neg["terms"]["pay_a_fighters"] if is_a else neg["terms"]["pay_b_fighters"]
 		var out_b: int = neg["terms"]["pay_a_bombers"]  if is_a else neg["terms"]["pay_b_bombers"]
 		var in_f: int  = neg["terms"]["pay_b_fighters"] if is_a else neg["terms"]["pay_a_fighters"]
@@ -12660,6 +12657,13 @@ func _personalized_negotiations() -> Array:
 		if in_f > 0 or in_b > 0:
 			if target < 0:
 				logistics_ok = false
+		# Hoisted out of the dictionary literal on purpose: a multi-line lambda inside one confuses the
+		# GDScript parser about the closing indentation ("Unindent doesn't match").
+		var grp: Array = _neg_group(str(neg.get("group_id", "")))
+		var grp_settled := 0
+		for gn in grp:
+			if int(gn["player_a"]) in gn["approved_by"] and int(gn["player_b"]) in gn["approved_by"]:
+				grp_settled += 1
 		result.append({
 			"negotiation_id": neg.get("negotiation_id"),
 			"partner_id": partner_id,
@@ -12667,15 +12671,12 @@ func _personalized_negotiations() -> Array:
 			"expires_turn": neg.get("expires_turn"),
 			"my_approved": current_player in neg.get("approved_by", []),
 			"partner_approved": partner_id in neg.get("approved_by", []),
-			# A consenting member has no logistics of its own — it pays nothing.
-			"my_logistics_ok": logistics_ok if am_signatory else true,
+			"my_logistics_ok": logistics_ok,
 			"i_am_player_a": is_a,
-			# Same field names the MP snapshot uses (protocol v7), so the panel is shape-agnostic.
-			"i_am_signatory": am_signatory,
-			"signatories": [pa_id, pb_id],
-			"approvers_total": approvers.size(),
-			"approvers_pending": AllianceRules.pending_approvers(
-				pa_id, pb_id, alliances, neg.get("approved_by", [])).size(),
+			# Group counters: how many pairs this admission needs, and how many are already settled. With
+			# a plain two-player pact both are 1 and the UI stays silent.
+			"group_total": grp.size(),
+			"group_settled": grp_settled,
 		})
 	return result
 
@@ -12805,44 +12806,6 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 	var pt_b: int    = terms.get("pay_b_bombers",  0) if i_am_a else terms.get("pay_a_bombers",  0)
 	var neg_id: String = neg.get("negotiation_id", "")
 
-	# FUT-49 Stufe 3a — a consenting bloc member gets a different row: it signs nothing, pays nothing and
-	# sets no logistics, so terms, the send/receive figures and the edit form would all be noise. The only
-	# question put to it is whether this newcomer may enter the bloc.
-	if not neg.get("i_am_signatory", true):
-		var sigs: Array = neg.get("signatories", [])
-		var asker: int = int(sigs[0]) if sigs.size() > 0 else -1
-		var head := Label.new()
-		head.text = _t("diplomacy_consent_header") % [_get_player_name(asker), partner_name]
-		head.autowrap_mode = 3
-		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if _unseen_neg_ids.has(neg_id):
-			head.add_theme_color_override("font_color", Color(0, 1, 1))
-		row.add_child(head)
-		var hint := Label.new()
-		hint.text = _t("diplomacy_consent_hint")
-		hint.autowrap_mode = 3
-		row.add_child(hint)
-		if neg.get("my_approved", false):
-			var waited := Label.new()
-			waited.text = _t("diplomacy_approved_waiting")
-			row.add_child(waited)
-		else:
-			var c_btns := HBoxContainer.new()
-			c_btns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var admit := Button.new()
-			admit.text = _t("diplomacy_consent_approve")
-			admit.modulate = BTN_AVAILABLE
-			admit.pressed.connect(func(): _do_alliance_approve(neg_id))
-			c_btns.add_child(admit)
-			var refuse := Button.new()
-			refuse.text = _t("diplomacy_consent_refuse")
-			refuse.pressed.connect(func(): _do_alliance_cancel(neg_id))
-			c_btns.add_child(refuse)
-			row.add_child(c_btns)
-		_add_pending_label(row, neg)
-		diplomacy_content.add_child(row)
-		return
-
 	var info := Label.new()
 	info.text = "%s | %s | %s | %s" % [
 		partner_name,
@@ -12866,9 +12829,9 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 		status_lbl.text = _t("diplomacy_partner_approved")
 		status_lbl.add_theme_color_override("font_color", Color(0, 1, 1))
 		row.add_child(status_lbl)
-	# Stufe 3a: with a bloc involved, approving no longer finishes it — say how many answers are missing,
-	# or "you approved" reads as done and the player waits for something that is not coming.
-	_add_pending_label(row, neg)
+	# Stufe 3′a: with a bloc involved, agreeing here does not finish it — say how many pairs of the
+	# admission are settled, or "you approved" reads as done and the player waits for nothing.
+	_add_group_label(row, neg)
 
 	# Logistics section (only if not yet approved)
 	var needs_logistics: bool = (my_f > 0 or my_b > 0 or pt_f > 0 or pt_b > 0) and not neg.get("my_approved", false)
@@ -12912,15 +12875,15 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 	diplomacy_content.add_child(row)
 
 
-## Stufe 3a — how many consents are still outstanding. Silent for a plain two-player pact (where the
-## count carries nothing the row does not already say) and once everyone has answered.
-func _add_pending_label(parent: Control, neg: Dictionary) -> void:
-	var total: int = int(neg.get("approvers_total", 2))
-	var pending: int = int(neg.get("approvers_pending", 0))
-	if total <= 2 or pending <= 0:
+## FUT-49 Stufe 3′a — an admission is a GROUP of bilateral negotiations that stand or fall together, so a
+## row has to say that agreeing here does not yet close anything. Silent for a plain two-player pact,
+## where the group is one and the counter would only be noise.
+func _add_group_label(parent: Control, neg: Dictionary) -> void:
+	var total: int = int(neg.get("group_total", 1))
+	if total <= 1:
 		return
 	var lbl := Label.new()
-	lbl.text = _t("diplomacy_pending_fmt") % [pending, total]
+	lbl.text = _t("diplomacy_group_fmt") % [int(neg.get("group_settled", 0)), total]
 	lbl.autowrap_mode = 3
 	parent.add_child(lbl)
 
@@ -13190,42 +13153,73 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	if not AllianceRules.may_negotiate(pa, partner_id, alliances, _active_player_ids()):
 		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
 		return
+	# FUT-49 §7.10 / Stufe 3′a — a proposal opens a GROUP: one bilateral negotiation per cross pair, so
+	# the resulting bloc is a clique. The pair the proposer actually addressed carries its terms; the
+	# others open at zero payment and are negotiated by those two on their own.
+	var pairs: Array = AllianceRules.pairs_to_negotiate(pa, partner_id, alliances)
+	var mine: Array = [pa, partner_id]
+	mine.sort()
 	var terms := {
 		"notice_rounds": max(1, notice_rounds),
 		"pay_a_fighters": max(0, my_f), "pay_a_bombers": max(0, my_b),
 		"pay_b_fighters": max(0, pt_f), "pay_b_bombers": max(0, pt_b),
 	}
-	# Check for existing negotiation between these players
-	var neg_id: String = ""
+	# An existing group covering this pair is an UPDATE of that one negotiation, not a second group.
 	for neg in alliance_negotiations:
-		if (neg["player_a"] == pa and neg["player_b"] == partner_id) or \
-		   (neg["player_a"] == partner_id and neg["player_b"] == pa):
-			neg_id = neg["negotiation_id"]
-			break
-	if neg_id == "":
-		neg_id = "neg_%d" % _next_neg_seq
+		if (neg["player_a"] == pa and neg["player_b"] == partner_id) \
+				or (neg["player_a"] == partner_id and neg["player_b"] == pa):
+			# Terms are stated from the proposer's side; flip them if the record is the other way round.
+			neg["terms"] = terms if neg["player_a"] == pa else {
+				"notice_rounds": terms["notice_rounds"],
+				"pay_a_fighters": terms["pay_b_fighters"], "pay_a_bombers": terms["pay_b_bombers"],
+				"pay_b_fighters": terms["pay_a_fighters"], "pay_b_bombers": terms["pay_a_bombers"],
+			}
+			neg["last_modified_by"] = pa
+			neg["approved_by"] = []
+			_hotseat_revalidate_neg_logistics(neg["negotiation_id"])
+			_game_logger.log_alliance_event(current_turn, "negotiation_updated", pa, partner_id,
+				neg["negotiation_id"])
+			return
+
+	var group_id := "grp_%d" % _next_neg_seq
+	var expires: int = current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS
+	for pair in pairs:
+		var x: int = int(pair[0])
+		var y: int = int(pair[1])
+		var neg_id := "neg_%d" % _next_neg_seq
 		_next_neg_seq += 1
+		var is_addressed: bool = [x, y] == mine
+		# Only the addressed pair starts from the proposer's terms; every other pair starts blank, or the
+		# proposer would be dictating what two OTHER players pay each other.
+		var t: Dictionary = terms.duplicate() if (is_addressed and x == pa) else (
+			{
+				"notice_rounds": terms["notice_rounds"],
+				"pay_a_fighters": terms["pay_b_fighters"], "pay_a_bombers": terms["pay_b_bombers"],
+				"pay_b_fighters": terms["pay_a_fighters"], "pay_b_bombers": terms["pay_a_bombers"],
+			} if is_addressed else {
+				"notice_rounds": terms["notice_rounds"],
+				"pay_a_fighters": 0, "pay_a_bombers": 0, "pay_b_fighters": 0, "pay_b_bombers": 0,
+			})
 		alliance_negotiations.append({
 			"negotiation_id": neg_id,
-			"player_a": pa, "player_b": partner_id,
+			"group_id": group_id,
+			"player_a": x, "player_b": y,
 			"created_turn": current_turn,
-			"expires_turn": current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS,
-			"terms": terms,
+			"expires_turn": expires,   # ONE expiry for the whole group — it stands or falls together
+			"terms": t,
 			"pay_a_sources": [], "pay_a_target": -1,
 			"pay_b_sources": [], "pay_b_target": -1,
 			"approved_by": [],
-			"last_modified_by": pa,
+			"last_modified_by": pa if is_addressed else -1,
 		})
-		_game_logger.log_alliance_event(current_turn, "negotiation_started", pa, partner_id, neg_id)
-	else:
-		for neg in alliance_negotiations:
-			if neg["negotiation_id"] == neg_id:
-				neg["terms"] = terms
-				neg["last_modified_by"] = pa
-				neg["approved_by"] = []
-				_hotseat_revalidate_neg_logistics(neg_id)
-				break
-		_game_logger.log_alliance_event(current_turn, "negotiation_updated", pa, partner_id, neg_id)
+		_game_logger.log_alliance_event(current_turn, "negotiation_started", x, y, neg_id)
+
+
+## Every negotiation belonging to one admission. A plain two-player pact is a group of one.
+func _neg_group(group_id: String) -> Array:
+	if group_id.is_empty():
+		return []
+	return alliance_negotiations.filter(func(n): return str(n.get("group_id", "")) == group_id)
 
 
 func _hotseat_revalidate_neg_logistics(neg_id: String) -> void:
@@ -13278,38 +13272,39 @@ func _hotseat_alliance_approve(neg_id: String) -> void:
 	if idx < 0:
 		return
 	var neg = alliance_negotiations[idx]
-	# FUT-49 §8 Stufe 3a — approval is no longer just the two signatories: every member of BOTH blocs has
-	# to consent, because the pact makes them all one bloc. A member who is merely consenting pays no ships
-	# and sets no logistics, so the logistics gate applies to signatories only.
+	# FUT-49 §7.10 / Stufe 3′a — approval is bilateral again: only the two in THIS negotiation, each with
+	# its own terms and its own logistics. What the bloc contributes is that the pacts form together —
+	# nothing happens until every pair in the group is settled.
 	var pa_id: int = neg["player_a"]
 	var pb_id: int = neg["player_b"]
-	if not current_player in AllianceRules.required_approvers(pa_id, pb_id, alliances):
+	if current_player != pa_id and current_player != pb_id:
 		return
-	if AllianceRules.is_signatory(current_player, pa_id, pb_id) \
-			and not _hotseat_logistics_complete(neg, current_player):
+	if not _hotseat_logistics_complete(neg, current_player):
 		return
 	if current_player not in neg["approved_by"]:
 		neg["approved_by"].append(current_player)
-		if AllianceRules.is_signatory(current_player, pa_id, pb_id):
-			neg["last_modified_by"] = current_player
+		neg["last_modified_by"] = current_player
 	var _ap_partner: int = pb_id if pa_id == current_player else pa_id
 	_game_logger.log_alliance_event(current_turn, "approved", current_player, _ap_partner, neg_id)
-	if AllianceRules.pending_approvers(pa_id, pb_id, alliances, neg["approved_by"]).is_empty():
-		_hotseat_try_form_alliance(neg_id)
+	var grp_id: String = str(neg.get("group_id", ""))
+	if AllianceRules.group_settled(_neg_group(grp_id)):
+		_hotseat_try_form_group(grp_id)
 
 
-## FUT-49 §8 Stufe 3a — cancelling IS the refusal. A bloc member who does not want the newcomer does not
-## simply withhold approval (which would leave the offer hanging until it expires); it cancels, and the
-## guard is now "must be one of the required approvers" rather than "must be a signatory".
+## FUT-49 §7.10 / Stufe 3′a — cancelling IS the refusal, and it kills the WHOLE GROUP. A member who does
+## not want the newcomer says no in its own bilateral negotiation, and that ends the admission — the
+## alternative (only its own pair dies) would leave a half-admission that can never complete but sits
+## there until it expires.
 func _hotseat_alliance_cancel(neg_id: String) -> void:
 	for _cn in alliance_negotiations:
-		if _cn["negotiation_id"] == neg_id:
-			if not current_player in AllianceRules.required_approvers(
-					_cn["player_a"], _cn["player_b"], alliances):
-				return
-			var _cp: int = _cn["player_b"] if _cn["player_a"] == current_player else _cn["player_a"]
-			_game_logger.log_alliance_event(current_turn, "cancelled", current_player, _cp, neg_id)
-			break
+		if _cn["negotiation_id"] != neg_id:
+			continue
+		if current_player != _cn["player_a"] and current_player != _cn["player_b"]:
+			return
+		var _cp: int = _cn["player_b"] if _cn["player_a"] == current_player else _cn["player_a"]
+		_game_logger.log_alliance_event(current_turn, "cancelled", current_player, _cp, neg_id)
+		_hotseat_drop_group(str(_cn.get("group_id", "")))
+		return
 	alliance_negotiations = alliance_negotiations.filter(
 		func(n): return n["negotiation_id"] != neg_id)
 
@@ -13516,58 +13511,57 @@ func _hotseat_logistics_complete(neg: Dictionary, pid: int) -> bool:
 	return true
 
 
-func _hotseat_try_form_alliance(neg_id: String) -> void:
-	var neg_idx := -1
-	for i in range(alliance_negotiations.size()):
-		if alliance_negotiations[i]["negotiation_id"] == neg_id:
-			neg_idx = i
-			break
-	if neg_idx < 0:
+## FUT-49 §7.10 / Stufe 3′a — form EVERY pact of the group, or none of them.
+##
+## ⚠ Atomicity is the whole point and it constrains the order: all payments are validated FIRST, then
+## deducted. Doing it pact by pact would leave the earlier transfers already gone when a later payer turns
+## out to be short — the admission would half-happen, which is exactly what "all pacts form at once"
+## must not mean. AL-15's re-validation therefore runs across the group, not per pair.
+func _hotseat_try_form_group(group_id: String) -> void:
+	var group: Array = _neg_group(group_id)
+	if group.is_empty():
 		return
-	var neg = alliance_negotiations[neg_idx]
-	var pa: int = neg["player_a"]
-	var pb: int = neg["player_b"]
-	var terms = neg["terms"]
-	# Deduct payment A → B; destination = B's receive target (pay_b_target)
-	if terms["pay_a_fighters"] > 0 or terms["pay_a_bombers"] > 0:
-		if not _hotseat_deduct_and_send(pa, pb, neg["pay_a_sources"], neg["pay_b_target"],
-				terms["pay_a_fighters"], terms["pay_a_bombers"]):
-			_game_logger.log_alliance_event(current_turn, "formation_failed", pa, pb, neg_id)
-			alliance_negotiations.remove_at(neg_idx)
+	for neg in group:
+		if not _hotseat_can_pay(neg["player_a"], neg["pay_a_sources"], neg["pay_b_target"]) \
+				or not _hotseat_can_pay(neg["player_b"], neg["pay_b_sources"], neg["pay_a_target"]):
+			_game_logger.log_alliance_event(current_turn, "formation_failed",
+				neg["player_a"], neg["player_b"], neg["negotiation_id"])
+			_hotseat_drop_group(group_id)
 			return
-	# Deduct payment B → A; destination = A's receive target (pay_a_target)
-	if terms["pay_b_fighters"] > 0 or terms["pay_b_bombers"] > 0:
-		if not _hotseat_deduct_and_send(pb, pa, neg["pay_b_sources"], neg["pay_a_target"],
-				terms["pay_b_fighters"], terms["pay_b_bombers"]):
-			_game_logger.log_alliance_event(current_turn, "formation_failed", pa, pb, neg_id)
-			alliance_negotiations.remove_at(neg_idx)
-			return
-	var alliance_id := "al_%d" % _next_alliance_seq
-	_next_alliance_seq += 1
-	alliances.append({
-		"id": alliance_id,
-		"player_a": pa, "player_b": pb,
-		"formed_turn": current_turn,
-		"notice_rounds": terms["notice_rounds"],
-		"status": "active",
-		"terminated_by": -1,
-		"termination_turn": -1,
-	})
-	_game_logger.log_alliance_event(current_turn, "formed", pa, pb, "", alliance_id)
-	# Phase 4 — Reveal all stations to both allied players
-	for station in stations:
-		if station["owner_id"] == pa and pb not in station["discovered_by"]:
-			station["discovered_by"].append(pb)
-		elif station["owner_id"] == pb and pa not in station["discovered_by"]:
-			station["discovered_by"].append(pa)
-	alliance_negotiations.remove_at(neg_idx)
-	# FUT-49 §8 Stufe 3a — the old rule wiped EVERY other negotiation these two were in, because only one
-	# alliance per player was possible so all of them had just become impossible. Now a player may hold
-	# several pacts, so only two things follow from this formation:
-	#  1. a negotiation the enlarged bloc has made pointless (the two are now in one bloc) is dropped;
-	#  2. a surviving one is re-opened for approval, because its approver set just grew — whoever approved
-	#     before consented to a smaller bloc than the one they would now be joining.
-	var new_bloc: Array = AllianceRules.bloc_members(pa, alliances)
+
+	for neg in group:
+		var terms: Dictionary = neg["terms"]
+		var pa: int = neg["player_a"]
+		var pb: int = neg["player_b"]
+		if terms["pay_a_fighters"] > 0 or terms["pay_a_bombers"] > 0:
+			_hotseat_deduct_and_send(pa, pb, neg["pay_a_sources"], neg["pay_b_target"],
+				terms["pay_a_fighters"], terms["pay_a_bombers"])
+		if terms["pay_b_fighters"] > 0 or terms["pay_b_bombers"] > 0:
+			_hotseat_deduct_and_send(pb, pa, neg["pay_b_sources"], neg["pay_a_target"],
+				terms["pay_b_fighters"], terms["pay_b_bombers"])
+		var alliance_id := "al_%d" % _next_alliance_seq
+		_next_alliance_seq += 1
+		alliances.append({
+			"id": alliance_id,
+			"player_a": pa, "player_b": pb,
+			"formed_turn": current_turn,
+			"notice_rounds": terms["notice_rounds"],
+			"status": "active",
+			"terminated_by": -1,
+			"termination_turn": -1,
+		})
+		_game_logger.log_alliance_event(current_turn, "formed", pa, pb, "", alliance_id)
+		# Phase 4 — reveal all stations to both new allies
+		for station in stations:
+			if station["owner_id"] == pa and pb not in station["discovered_by"]:
+				station["discovered_by"].append(pb)
+			elif station["owner_id"] == pb and pa not in station["discovered_by"]:
+				station["discovered_by"].append(pa)
+
+	_hotseat_drop_group(group_id)
+	# Any other talks the enlarged bloc has made pointless (the two are now in one bloc) are dropped; the
+	# rest are re-opened for approval, because their bloc — and so what they are agreeing to — has changed.
+	var new_bloc: Array = AllianceRules.bloc_members(int(group[0]["player_a"]), alliances)
 	var still_open: Array = []
 	for n in alliance_negotiations:
 		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], alliances, _active_player_ids()):
@@ -13575,9 +13569,31 @@ func _hotseat_try_form_alliance(neg_id: String) -> void:
 				n["player_a"], n["player_b"], n["negotiation_id"])
 			continue
 		if n["player_a"] in new_bloc or n["player_b"] in new_bloc:
-			n["approved_by"] = []   # its approver set just grew — everyone consents again
+			n["approved_by"] = []
 		still_open.append(n)
 	alliance_negotiations = still_open
+
+
+func _hotseat_drop_group(group_id: String) -> void:
+	alliance_negotiations = alliance_negotiations.filter(
+		func(n): return str(n.get("group_id", "")) != group_id)
+
+
+## Validation half of _hotseat_deduct_and_send, split out so a group can be checked before ANY ship moves.
+func _hotseat_can_pay(payer_id: int, sources: Array, target_id: int) -> bool:
+	if sources.is_empty():
+		return true   # nothing owed on this side
+	if _get_entity_world_pos(target_id) == Vector2.ZERO:
+		return false
+	for src in sources:
+		var sys = _find_system_node(int(src.get("system_id", -1)))
+		if sys == null or sys.owner_id != payer_id:
+			return false
+		if sys.fighter_count < int(src.get("fighters", 0)):
+			return false
+		if sys.bomber_count < int(src.get("bombers", 0)):
+			return false
+	return true
 
 
 func _hotseat_deduct_and_send(payer_id: int, recipient_id: int, sources: Array,

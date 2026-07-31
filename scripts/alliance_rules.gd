@@ -127,3 +127,34 @@ static func bloc_is_total(player_id: int, alliances: Array, active_ids: Array) -
 static func intact_bloc_members(player_id: int, alliances: Array) -> Array:
 	return bloc_members(player_id, alliances.filter(
 		func(al): return str(al.get("status", "")) == "active"))
+
+
+## FUT-49 §7.10 / Stufe 3′a — every pair that has to sign for this proposal to go through.
+##
+## A proposal between two players merges their blocs, and in a CLIQUE that means a pact between every
+## cross pair: a lone joiner C approaching bloc {A,B} yields (C,A) and (C,B). The blocs are disjoint by
+## construction, because may_negotiate() already refuses two members of the same one, so every cross pair
+## really is new.
+##
+## ⚠ This replaces the consent model, where ONE pact formed and the other members merely said yes. That
+## left A and C in one bloc for victory and for revolts while `_are_allied(A, C)` stayed false — they
+## could attack each other. The clique closes it by construction rather than by a special case.
+static func pairs_to_negotiate(a: int, b: int, alliances: Array) -> Array:
+	var out: Array = []
+	for x in bloc_members(a, alliances):
+		for y in bloc_members(b, alliances):
+			out.append([x, y] if x < y else [y, x])
+	out.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
+	return out
+
+
+## Is every negotiation of this group settled? A group forms ALL its pacts at once or none of them, so a
+## single pair still haggling holds up the whole admission — which is what "unanimous" means here.
+static func group_settled(group: Array) -> bool:
+	if group.is_empty():
+		return false
+	for neg in group:
+		var by: Array = neg.get("approved_by", [])
+		if not int(neg.get("player_a", -1)) in by or not int(neg.get("player_b", -1)) in by:
+			return false
+	return true

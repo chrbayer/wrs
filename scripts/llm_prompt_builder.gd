@@ -351,11 +351,10 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 	for neg in (negotiations if allow_new else []):
 		var pa: int = neg.get("player_a", -1)
 		var pb: int = neg.get("player_b", -1)
-		# FUT-49 §8 Stufe 3a: not just the two signing. A member of either bloc has to consent to the
-		# newcomer as well, so the offer has to REACH them — asking for unanimous consent while never
-		# putting the question to the members would be the #45 shape of bug all over again, just with the
-		# engine waiting on an approval the model was never offered the chance to give.
-		if not pid in AllianceRules.required_approvers(pa, pb, alliances):
+		# FUT-49 Stufe 3′a: the two parties of THIS negotiation. Every member of a growing bloc gets its
+		# own bilateral negotiation with the newcomer, so it is a party in its own right and needs no
+		# separate consent channel.
+		if pa != pid and pb != pid:
 			continue
 		if pid in neg.get("approved_by", []):
 			continue
@@ -430,15 +429,6 @@ static func diplomacy_options(state: Dictionary) -> String:
 			continue
 		var pa: int = neg.get("player_a", -1)
 		var pb: int = neg.get("player_b", -1)
-		# A consenting bloc member is not one of the two signing: it pays nothing and receives nothing, and
-		# the question put to it is only whether this newcomer may enter the bloc.
-		if not AllianceRules.is_signatory(pid, pa, pb):
-			var pend: Array = AllianceRules.pending_approvers(pa, pb, alliances, neg.get("approved_by", []))
-			lines.append("- OFFER id=\"%s\" — your ally player %d wants to bring player %d into your bloc; you are not a signatory and pay nothing, but it does not form without YOUR consent (%d of %d still to answer). approve to admit them, or cancel to refuse%s%s" % [
-				str(neg.get("negotiation_id", "")), pa, pb, pend.size(),
-				AllianceRules.required_approvers(pa, pb, alliances).size(),
-				_standing_tag(state, pid, pb), partner_situation(state, pb)])
-			continue
 		var partner: int = pb if pa == pid else pa
 		var t: Dictionary = neg.get("terms", {})
 		var is_a: bool = pa == pid
@@ -451,13 +441,23 @@ static func diplomacy_options(state: Dictionary) -> String:
 			terms_s = " [they give you %dF/%dB, want %dF/%dB from you]" % [they_f, they_b, you_f, you_b]
 		# Deciding whether to ACCEPT is the same question as whether to propose, seen from the other side —
 		# so it gets the same facts. Leaving them off the offer was an inconsistency, not a design.
-		# Stufe 3a: if others still have to consent, approving does not form the pact — say so, or the model
-		# reads a "yes" as done and re-proposes when nothing happens (the #45 failure mode).
-		var others_pending: Array = AllianceRules.pending_approvers(
-			pa, pb, alliances, neg.get("approved_by", [])).filter(func(m): return m != pid)
+		# Stufe 3′a: an admission is a group of bilateral negotiations that form together, so agreeing here
+		# does not close anything on its own — say so, or the model reads a "yes" as done and re-proposes
+		# when nothing happens (the #45 failure mode).
+		var grp_total := 0
+		var grp_open := 0
+		var my_gid: String = str(neg.get("group_id", ""))
+		for other in negotiations:
+			if str(other.get("group_id", "")) != my_gid or my_gid.is_empty():
+				continue
+			grp_total += 1
+			var oby: Array = other.get("approved_by", [])
+			if not int(other.get("player_a", -1)) in oby or not int(other.get("player_b", -1)) in oby:
+				grp_open += 1
 		var wait_s: String = ""
-		if not others_pending.is_empty():
-			wait_s = " [approving does not form it yet — %d bloc member(s) must consent too]" % others_pending.size()
+		if grp_total > 1:
+			wait_s = " [part of an admission of %d pairs; %d still unsettled — nothing forms until all are]" % [
+				grp_total, grp_open]
 		lines.append("- OFFER id=\"%s\" from player %d%s — approve (form the alliance) or cancel (decline)%s%s%s%s" % [
 			str(neg.get("negotiation_id", "")), partner, terms_s, _standing_tag(state, pid, partner),
 			partner_situation(state, partner), bloc_join_tag(state, pid, partner), wait_s])

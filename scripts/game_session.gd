@@ -716,44 +716,94 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 		"pay_b_fighters": max(0, int(terms_in.get("pay_b_fighters", 0))),
 		"pay_b_bombers":  max(0, int(terms_in.get("pay_b_bombers",  0))),
 	}
-	# Check if there is already a negotiation between these two players; if so, update it
-	var neg_id: String = ""
+	var made: Array = _open_negotiation_group(player_id, target_id, terms)
+	var neg_id: String = str(made[0]) if not made.is_empty() else ""
+	if neg_id.is_empty():
+		for nid in _alliance_negotiations:
+			var ex2 = _alliance_negotiations[nid]
+			if (ex2["player_a"] == player_id and ex2["player_b"] == target_id) \
+					or (ex2["player_a"] == target_id and ex2["player_b"] == player_id):
+				neg_id = nid
+				break
+	# Everyone drawn into the admission hears about it — each of them now has a negotiation of its own.
+	var involved: Array = AllianceRules.required_approvers(player_id, target_id, _game.alliances)
+	# Only notify the OTHER side — sender already knows about their own change
+	_send_alliance_event(involved.filter(func(m): return m != player_id), {
+		"type": "alliance_event", "event": "negotiation_changed", "negotiation_id": neg_id,
+	})
+	_push_state_to(involved)
+
+
+## FUT-49 §7.10 / Stufe 3′a — open the GROUP for this proposal: one bilateral negotiation per cross pair,
+## so the resulting bloc is a clique. Mirrors main._hotseat_alliance_negotiate; the rule itself comes from
+## AllianceRules, which is why the two cannot drift.
+##
+## Returns the ids created (empty if the pair was only updated).
+func _open_negotiation_group(player_id: int, target_id: int, terms: Dictionary) -> Array:
+	# An existing negotiation for this pair is an UPDATE, not a second group.
 	for nid in _alliance_negotiations:
-		var neg = _alliance_negotiations[nid]
-		if (neg["player_a"] == player_id and neg["player_b"] == target_id) or \
-		   (neg["player_a"] == target_id and neg["player_b"] == player_id):
-			neg_id = nid
-			break
-	if neg_id == "":
-		# New negotiation — player_a is the initiator (lower id convention handled below)
-		neg_id = "neg_%d" % _next_neg_seq
+		var ex = _alliance_negotiations[nid]
+		if (ex["player_a"] == player_id and ex["player_b"] == target_id) \
+				or (ex["player_a"] == target_id and ex["player_b"] == player_id):
+			ex["terms"] = terms if ex["player_a"] == player_id else _flip_terms(terms)
+			ex["approved_by"] = []
+			ex["last_modified_by"] = player_id
+			_revalidate_neg_logistics(ex)
+			_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_updated",
+				player_id, target_id, nid)
+			return []
+	var group_id := "grp_%d" % _next_neg_seq
+	var expires: int = _game.current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS
+	var mine: Array = [player_id, target_id]
+	mine.sort()
+	var made: Array = []
+	for pair in AllianceRules.pairs_to_negotiate(player_id, target_id, _game.alliances):
+		var x: int = int(pair[0])
+		var y: int = int(pair[1])
+		var neg_id := "neg_%d" % _next_neg_seq
 		_next_neg_seq += 1
+		var addressed: bool = [x, y] == mine
+		# Only the pair actually addressed starts from the proposer's terms; the others start blank, or
+		# the proposer would be dictating what two OTHER players pay each other.
+		var t: Dictionary = _blank_terms(int(terms.get("notice_rounds", 1)))
+		if addressed:
+			t = terms.duplicate() if x == player_id else _flip_terms(terms)
 		_alliance_negotiations[neg_id] = {
-			"player_a": player_id, "player_b": target_id,
+			"group_id": group_id,
+			"player_a": x, "player_b": y,
 			"created_turn": _game.current_turn,
-			"expires_turn": _game.current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS,
-			"terms": terms,
+			"expires_turn": expires,   # ONE expiry: the group stands or falls together
+			"terms": t,
 			"pay_a_sources": [], "pay_a_target": -1,
 			"pay_b_sources": [], "pay_b_target": -1,
 			"approved_by": [],
-			"last_modified_by": player_id,
+			"last_modified_by": player_id if addressed else -1,
 		}
-		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_started",
-			player_id, target_id, neg_id)
-	else:
-		# Update existing negotiation — reset approvals only; logistics stay if still valid
-		var neg = _alliance_negotiations[neg_id]
-		neg["terms"] = terms
-		neg["approved_by"] = []
-		neg["last_modified_by"] = player_id
-		_revalidate_neg_logistics(neg)
-		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_updated",
-			player_id, target_id, neg_id)
-	# Only notify the OTHER side — sender already knows about their own change
-	_send_alliance_event([target_id], {
-		"type": "alliance_event", "event": "negotiation_changed", "negotiation_id": neg_id,
-	})
-	_push_state_to([player_id, target_id])
+		made.append(neg_id)
+		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_started", x, y, neg_id)
+	return made
+
+
+func _flip_terms(t: Dictionary) -> Dictionary:
+	return {"notice_rounds": t["notice_rounds"],
+		"pay_a_fighters": t["pay_b_fighters"], "pay_a_bombers": t["pay_b_bombers"],
+		"pay_b_fighters": t["pay_a_fighters"], "pay_b_bombers": t["pay_a_bombers"]}
+
+
+func _blank_terms(notice: int) -> Dictionary:
+	return {"notice_rounds": notice, "pay_a_fighters": 0, "pay_a_bombers": 0,
+		"pay_b_fighters": 0, "pay_b_bombers": 0}
+
+
+## Every negotiation of one admission, as an array of {id, neg} pairs.
+func _neg_group_ids(group_id: String) -> Array:
+	if group_id.is_empty():
+		return []
+	var out: Array = []
+	for nid in _alliance_negotiations:
+		if str(_alliance_negotiations[nid].get("group_id", "")) == group_id:
+			out.append(nid)
+	return out
 
 
 func _handle_alliance_set_logistics(player_id: int, data: Dictionary) -> void:
@@ -781,29 +831,36 @@ func _handle_alliance_approve(player_id: int, data: Dictionary) -> void:
 	if not _alliance_negotiations.has(neg_id):
 		return
 	var neg = _alliance_negotiations[neg_id]
-	# FUT-49 §8 Stufe 3a — every member of both blocs consents, not just the two signing. A consenting
-	# member pays nothing, so the logistics gate is for signatories only.
+	# FUT-49 §7.10 / Stufe 3′a — approval is bilateral again: only the two in THIS negotiation, each with
+	# its own terms and logistics. What the bloc adds is that nothing forms until EVERY pair of the
+	# admission is settled.
 	var pa_id: int = neg["player_a"]
 	var pb_id: int = neg["player_b"]
-	var approvers: Array = AllianceRules.required_approvers(pa_id, pb_id, _game.alliances)
-	if not player_id in approvers:
+	if player_id != pa_id and player_id != pb_id:
 		return
-	if AllianceRules.is_signatory(player_id, pa_id, pb_id) and not _logistics_complete(neg, player_id):
+	if not _logistics_complete(neg, player_id):
 		return
 	if player_id not in neg["approved_by"]:
 		neg["approved_by"].append(player_id)
 	var other: int = pb_id if pa_id == player_id else pa_id
 	_game._game_logger.log_alliance_event(_game.current_turn, "approved",
 		player_id, other, neg_id)
-	# Everyone whose consent is needed hears about it — a member waiting to answer has to see the count move.
-	var notify: Array = approvers.filter(func(m): return m != player_id)
-	_send_alliance_event(notify, {
+	var grp_id: String = str(neg.get("group_id", ""))
+	var group_ids: Array = _neg_group_ids(grp_id)
+	# Everyone in the admission hears about it — a member still haggling has to see the group move.
+	var involved: Array = []
+	for gid in group_ids:
+		for who in [_alliance_negotiations[gid]["player_a"], _alliance_negotiations[gid]["player_b"]]:
+			if not who in involved:
+				involved.append(who)
+	_send_alliance_event(involved.filter(func(m): return m != player_id), {
 		"type": "alliance_event", "event": "negotiation_approved", "negotiation_id": neg_id,
 	})
-	if AllianceRules.pending_approvers(pa_id, pb_id, _game.alliances, neg["approved_by"]).is_empty():
-		_try_form_alliance(neg_id)
+	var group: Array = group_ids.map(func(gid): return _alliance_negotiations[gid])
+	if AllianceRules.group_settled(group):
+		_try_form_group(grp_id)
 	else:
-		_push_state_to(approvers)
+		_push_state_to(involved)
 
 
 func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
@@ -811,20 +868,28 @@ func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
 	if not _alliance_negotiations.has(neg_id):
 		return
 	var neg = _alliance_negotiations[neg_id]
-	# Stufe 3a: cancelling IS the refusal, so a bloc member that does not want the newcomer may do it —
-	# withholding approval alone would only leave the offer hanging until it expires.
-	var c_approvers: Array = AllianceRules.required_approvers(
-		neg["player_a"], neg["player_b"], _game.alliances)
-	if not player_id in c_approvers:
+	# Stufe 3′a: cancelling IS the refusal, and it kills the WHOLE GROUP — a half-admission that can never
+	# complete would otherwise sit there until it expires.
+	if player_id != neg["player_a"] and player_id != neg["player_b"]:
 		return
 	var other: int = neg["player_b"] if neg["player_a"] == player_id else neg["player_a"]
 	_game._game_logger.log_alliance_event(_game.current_turn, "cancelled",
 		player_id, other, neg_id)
+	var c_group: Array = _neg_group_ids(str(neg.get("group_id", "")))
+	var c_involved: Array = []
+	for gid in c_group:
+		for who in [_alliance_negotiations[gid]["player_a"], _alliance_negotiations[gid]["player_b"]]:
+			if not who in c_involved:
+				c_involved.append(who)
+	if c_involved.is_empty():
+		c_involved = [neg["player_a"], neg["player_b"]]
+	for gid in c_group:
+		_alliance_negotiations.erase(gid)
 	_alliance_negotiations.erase(neg_id)
-	_send_alliance_event(c_approvers.filter(func(m): return m != player_id), {
+	_send_alliance_event(c_involved.filter(func(m): return m != player_id), {
 		"type": "alliance_event", "event": "negotiation_cancelled", "negotiation_id": neg_id,
 	})
-	_push_state_to(c_approvers)
+	_push_state_to(c_involved)
 
 
 func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
@@ -874,33 +939,21 @@ func _ai_alliance_negotiate(player_id: int, target_id: int,
 		"pay_a_fighters": maxi(0, my_f), "pay_a_bombers": maxi(0, my_b),
 		"pay_b_fighters": maxi(0, pt_f), "pay_b_bombers": maxi(0, pt_b),
 	}
-	# Reuse existing negotiation between these two if it exists
+	# Stufe 3′a — the same group as the human path. The proposer approves ITS OWN pair right away
+	# (FUT-37 Phase 1.5 behaviour); the other pairs are for those players to settle.
+	var made: Array = _open_negotiation_group(player_id, target_id, terms)
+	var _ai_neg_is_new: bool = not made.is_empty()
 	var neg_id: String = ""
-	for nid in _alliance_negotiations:
-		var neg = _alliance_negotiations[nid]
-		if (neg["player_a"] == player_id and neg["player_b"] == target_id) or \
-		   (neg["player_a"] == target_id and neg["player_b"] == player_id):
+	for nid in (made if _ai_neg_is_new else _alliance_negotiations.keys()):
+		var n = _alliance_negotiations[nid]
+		if (n["player_a"] == player_id and n["player_b"] == target_id) \
+				or (n["player_a"] == target_id and n["player_b"] == player_id):
 			neg_id = nid
+			if not player_id in n["approved_by"]:
+				n["approved_by"].append(player_id)
 			break
-	var _ai_neg_is_new: bool = neg_id == ""
-	if _ai_neg_is_new:
-		neg_id = "neg_%d" % _next_neg_seq
-		_next_neg_seq += 1
-		_alliance_negotiations[neg_id] = {
-			"player_a": player_id, "player_b": target_id,
-			"created_turn": _game.current_turn,
-			"expires_turn": _game.current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS,
-			"terms": terms,
-			"pay_a_sources": [], "pay_a_target": -1,
-			"pay_b_sources": [], "pay_b_target": -1,
-			"approved_by": [player_id],
-			"last_modified_by": player_id,
-		}
-	else:
-		var neg = _alliance_negotiations[neg_id]
-		neg["terms"] = terms
-		neg["approved_by"] = [player_id]
-		neg["last_modified_by"] = player_id
+	if neg_id.is_empty():
+		return
 	# FUT-37 Phase 1.5: auto-fill our delivery logistics so a ship deal can form (proposer already approved).
 	_auto_alliance_logistics(neg_id, player_id)
 	_game._game_logger.log_alliance_event(_game.current_turn,
@@ -957,75 +1010,108 @@ func _auto_alliance_logistics(neg_id: String, player_id: int) -> void:
 				break
 
 
-func _try_form_alliance(neg_id: String) -> void:
-	if not _alliance_negotiations.has(neg_id):
+## FUT-49 §7.10 / Stufe 3′a — form EVERY pact of the admission, or none.
+##
+## ⚠ Atomicity constrains the order: all payments are validated FIRST, then deducted. Pact by pact would
+## leave earlier transfers already gone when a later payer turns out short — a half-admission, which is
+## exactly what "all pacts form at once" must not mean. Mirrors main._hotseat_try_form_group.
+func _try_form_group(group_id: String) -> void:
+	var ids: Array = _neg_group_ids(group_id)
+	if ids.is_empty():
 		return
-	var neg = _alliance_negotiations[neg_id]
-	var pa: int = neg["player_a"]
-	var pb: int = neg["player_b"]
-	var terms = neg["terms"]
-	# Validate and deduct payments for player_a → player_b
-	if terms["pay_a_fighters"] > 0 or terms["pay_a_bombers"] > 0:
-		if not _deduct_payment(pa, neg["pay_a_sources"], terms["pay_a_fighters"], terms["pay_a_bombers"]):
-			_game._game_logger.log_alliance_event(_game.current_turn, "formation_failed", pa, pb, neg_id)
-			_alliance_negotiations.erase(neg_id)
-			_send_alliance_event([pa, pb], {
-				"type": "alliance_event", "event": "negotiation_failed", "negotiation_id": neg_id,
-			})
-			return
-		# destination = B's receive target (pay_b_target)
-		_send_alliance_payment_fleet(pa, pb, neg["pay_a_sources"], neg["pay_b_target"],
-			terms["pay_a_fighters"], terms["pay_a_bombers"])
-	# Validate and deduct payments for player_b → player_a
-	if terms["pay_b_fighters"] > 0 or terms["pay_b_bombers"] > 0:
-		if not _deduct_payment(pb, neg["pay_b_sources"], terms["pay_b_fighters"], terms["pay_b_bombers"]):
-			_game._game_logger.log_alliance_event(_game.current_turn, "formation_failed", pa, pb, neg_id)
-			_alliance_negotiations.erase(neg_id)
-			_send_alliance_event([pa, pb], {
-				"type": "alliance_event", "event": "negotiation_failed", "negotiation_id": neg_id,
-			})
-			return
-		# destination = A's receive target (pay_a_target)
-		_send_alliance_payment_fleet(pb, pa, neg["pay_b_sources"], neg["pay_a_target"],
-			terms["pay_b_fighters"], terms["pay_b_bombers"])
-	# Form alliance
-	var alliance_id := "al_%d" % _next_alliance_seq
-	_next_alliance_seq += 1
-	_game.alliances.append({
-		"id": alliance_id,
-		"player_a": pa, "player_b": pb,
-		"formed_turn": _game.current_turn,
-		"notice_rounds": terms["notice_rounds"],
-		"status": "active",
-		"terminated_by": -1,
-		"termination_turn": -1,
-	})
-	# Phase 4 — Reveal all stations to both allied players
-	for station in _game.stations:
-		if station["owner_id"] == pa and pb not in station["discovered_by"]:
-			station["discovered_by"].append(pb)
-		elif station["owner_id"] == pb and pa not in station["discovered_by"]:
-			station["discovered_by"].append(pa)
-	_alliance_negotiations.erase(neg_id)
-	# Stufe 3a — the old rule wiped every other negotiation these two were in, because with one alliance
-	# per player they had all just become impossible. Now only two things follow: a negotiation the
-	# enlarged bloc made pointless is dropped, and a surviving one is re-opened for approval, because its
-	# approver set just grew. Mirrors main.gd's _hotseat_try_form_alliance.
-	var new_bloc: Array = AllianceRules.bloc_members(pa, _game.alliances)
-	var to_cancel: Array = []
-	for nid in _alliance_negotiations:
+	var involved: Array = []
+	for nid in ids:
 		var n = _alliance_negotiations[nid]
-		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], _game.alliances, _game._active_player_ids()):
-			to_cancel.append(nid)
-		elif n["player_a"] in new_bloc or n["player_b"] in new_bloc:
-			n["approved_by"] = []
-	for nid in to_cancel:
+		for who in [n["player_a"], n["player_b"]]:
+			if not who in involved:
+				involved.append(who)
+		if not _can_pay(n["player_a"], n["pay_a_sources"]) \
+				or not _can_pay(n["player_b"], n["pay_b_sources"]):
+			_game._game_logger.log_alliance_event(_game.current_turn, "formation_failed",
+				n["player_a"], n["player_b"], nid)
+			for drop in ids:
+				_alliance_negotiations.erase(drop)
+			_send_alliance_event(involved, {
+				"type": "alliance_event", "event": "negotiation_failed", "negotiation_id": nid,
+			})
+			return
+
+	var formed_ids: Array = []
+	for nid in ids:
+		var neg = _alliance_negotiations[nid]
+		var pa: int = neg["player_a"]
+		var pb: int = neg["player_b"]
+		var terms = neg["terms"]
+		if terms["pay_a_fighters"] > 0 or terms["pay_a_bombers"] > 0:
+			_deduct_payment(pa, neg["pay_a_sources"], terms["pay_a_fighters"], terms["pay_a_bombers"])
+			_send_alliance_payment_fleet(pa, pb, neg["pay_a_sources"], neg["pay_b_target"],
+				terms["pay_a_fighters"], terms["pay_a_bombers"])
+		if terms["pay_b_fighters"] > 0 or terms["pay_b_bombers"] > 0:
+			_deduct_payment(pb, neg["pay_b_sources"], terms["pay_b_fighters"], terms["pay_b_bombers"])
+			_send_alliance_payment_fleet(pb, pa, neg["pay_b_sources"], neg["pay_a_target"],
+				terms["pay_b_fighters"], terms["pay_b_bombers"])
+		var alliance_id := "al_%d" % _next_alliance_seq
+		_next_alliance_seq += 1
+		_game.alliances.append({
+			"id": alliance_id,
+			"player_a": pa, "player_b": pb,
+			"formed_turn": _game.current_turn,
+			"notice_rounds": terms["notice_rounds"],
+			"status": "active",
+			"terminated_by": -1,
+			"termination_turn": -1,
+		})
+		formed_ids.append(alliance_id)
+		_game._game_logger.log_alliance_event(_game.current_turn, "formed", pa, pb, "", alliance_id)
+		# Phase 4 — reveal all stations to both new allies
+		for station in _game.stations:
+			if station["owner_id"] == pa and pb not in station["discovered_by"]:
+				station["discovered_by"].append(pb)
+			elif station["owner_id"] == pb and pa not in station["discovered_by"]:
+				station["discovered_by"].append(pa)
 		_alliance_negotiations.erase(nid)
-	_game._game_logger.log_alliance_event(_game.current_turn, "formed", pa, pb, "", alliance_id)
+
+	# Stufe 3′a: talks the enlarged bloc made pointless are dropped; the rest are re-opened for approval,
+	# because their bloc — and so what they would be agreeing to — has changed.
+	var new_bloc: Array = AllianceRules.bloc_members(int(involved[0]), _game.alliances)
+	var to_cancel: Array = []
+	for nid2 in _alliance_negotiations:
+		var n2 = _alliance_negotiations[nid2]
+		if not AllianceRules.may_negotiate(n2["player_a"], n2["player_b"], _game.alliances,
+				_game._active_player_ids()):
+			to_cancel.append(nid2)
+		elif n2["player_a"] in new_bloc or n2["player_b"] in new_bloc:
+			n2["approved_by"] = []
+	for nid3 in to_cancel:
+		_alliance_negotiations.erase(nid3)
+
 	_send_alliance_event(new_bloc, {
-		"type": "alliance_event", "event": "formed", "alliance_id": alliance_id,
+		"type": "alliance_event", "event": "formed",
+		"alliance_id": str(formed_ids[0]) if not formed_ids.is_empty() else "",
 	})
 	_push_state_to(new_bloc)
+
+
+## Validation half of _deduct_payment, split out so a whole group can be checked before ANY ship moves.
+func _can_pay(payer_id: int, sources: Array) -> bool:
+	if sources.is_empty():
+		return true
+	for src in sources:
+		var sid: int = int(src.get("system_id", -1))
+		var found := false
+		for sys in _game.systems:
+			if sys.system_id != sid:
+				continue
+			found = true
+			if sys.owner_id != payer_id:
+				return false
+			if sys.fighter_count < int(src.get("fighters", 0)):
+				return false
+			if sys.bomber_count < int(src.get("bombers", 0)):
+				return false
+		if not found:
+			return false
+	return true
 
 
 ## Validate that source systems have enough ships, then deduct them.
@@ -1108,32 +1194,30 @@ func _negotiations_for(pid: int) -> Array:
 		var neg = _alliance_negotiations[neg_id]
 		var pa_id: int = neg["player_a"]
 		var pb_id: int = neg["player_b"]
-		# Stufe 3a: a bloc member that has to consent sees the negotiation too, though it signs nothing.
-		var approvers: Array = AllianceRules.required_approvers(pa_id, pb_id, _game.alliances)
-		if not pid in approvers:
+		# Stufe 3′a: back to the two parties. Every member of a growing bloc has a negotiation of its own,
+		# so it is a party in its own right rather than a bystander asked to consent.
+		if pa_id != pid and pb_id != pid:
 			continue
-		var am_signatory: bool = AllianceRules.is_signatory(pid, pa_id, pb_id)
-		# For a consenting member "partner" means the newcomer — that is who it is being asked about.
-		var partner_id: int = (pb_id if pa_id == pid else pa_id) if am_signatory else pb_id
-		var my_approved: bool = pid in neg["approved_by"]
-		var partner_approved: bool = partner_id in neg["approved_by"]
-		# ⚠ The client cannot derive any of this: the personalised alliance shape drops player_a/player_b
-		# (AL-30, #56), so it cannot compute a bloc. The server has to say who still owes an answer.
-		var pending: Array = AllianceRules.pending_approvers(pa_id, pb_id, _game.alliances,
-			neg["approved_by"])
+		var partner_id: int = pb_id if pa_id == pid else pa_id
+		# ⚠ Group counters come from the SERVER: the personalised alliance shape drops player_a/player_b
+		# (AL-30, #56), so a client cannot see the other pairs of the admission at all.
+		var g_ids: Array = _neg_group_ids(str(neg.get("group_id", "")))
+		var g_settled := 0
+		for gid in g_ids:
+			var gn = _alliance_negotiations[gid]
+			if int(gn["player_a"]) in gn["approved_by"] and int(gn["player_b"]) in gn["approved_by"]:
+				g_settled += 1
 		result.append({
 			"negotiation_id": neg_id,
 			"partner_id": partner_id,
 			"terms": neg["terms"],
 			"expires_turn": neg["expires_turn"],
-			"my_approved": my_approved,
-			"partner_approved": partner_approved,
-			"my_logistics_ok": _logistics_complete(neg, pid) if am_signatory else true,
+			"my_approved": pid in neg["approved_by"],
+			"partner_approved": partner_id in neg["approved_by"],
+			"my_logistics_ok": _logistics_complete(neg, pid),
 			"i_am_player_a": pa_id == pid,
-			"i_am_signatory": am_signatory,
-			"signatories": [pa_id, pb_id],
-			"approvers_total": approvers.size(),
-			"approvers_pending": pending.size(),
+			"group_total": maxi(1, g_ids.size()),
+			"group_settled": g_settled,
 			"last_modified_by": neg.get("last_modified_by", -1),
 		})
 	return result

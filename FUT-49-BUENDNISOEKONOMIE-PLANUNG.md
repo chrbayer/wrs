@@ -583,10 +583,13 @@ beitreten, den geteilten Sieg mitnehmen, das Mitglied schlagen, mit dem man kein
    nie eine Kette werden. Damit ist `_are_allied` (paarweise) automatisch dasselbe wie blockweit, und
    Sieg, Aufstand und Nichtangriff geben dieselbe Antwort — **durch Konstruktion**, nicht durch eine
    Sonderregel. `_bloc_members` bleibt trotzdem nötig: es ist der Weg von den paarweisen Sätzen zur Clique.
-2. **Das MP-Protokoll wird kleiner, nicht größer.** In der Clique sind die eigenen Pakte eines Clients
-   **der ganze Block**. Er kann die Zahl der nötigen Zustimmungen und die zulässigen Partner selbst
-   ausrechnen; `approvers_total`, `approvers_pending` und `alliance_candidates` (v7) werden großenteils
-   überflüssig, obwohl die personalisierte Form weiterhin `player_a`/`player_b` weglässt (#56).
+2. **Das MP-Protokoll wird schlanker.** ⚠ **Korrektur zur ersten Fassung dieses Absatzes:** ich hatte
+   geschrieben, der Client könne fortan alles selbst ausrechnen, auch die zulässigen Partner. Das ist
+   **falsch**. Er kennt seine eigenen Pakte, also seinen Block — aber die Obergrenze AL-01b braucht
+   `|Block(a) ∪ Block(b)|`, und den Block des *anderen* sieht er nicht, weil die personalisierte Form
+   `player_a`/`player_b` weglässt (#56). `alliance_candidates` **bleibt** deshalb. Weg fallen nur die
+   Zustimmungsfelder `i_am_signatory`, `approvers_total` und `approvers_pending`; an ihre Stelle treten
+   die beiden Gruppenzähler `group_total` und `group_settled` (v8).
 
 #### Wo die gemeinsame Frist wohnt
 
@@ -753,7 +756,7 @@ Gestaffelt, weil jede Teilstufe für sich prüfbar ist und die spätere auf der 
 
 | # | Inhalt | Test |
 |---|---|---|
-| 3′a | Aufnahme als **Gruppe von N bilateralen Verhandlungen**; alle Pakte entstehen gleichzeitig, eine Absage tötet die Gruppe, eine Verfallsfrist für alle | Dreierblock entsteht als Clique (3 Pakte, nicht 2); `_are_allied` gilt für **jedes** Paar; eine Absage eines Mitglieds lässt **null** Pakte zurück |
+| 3′a ✅ | Aufnahme als **Gruppe von N bilateralen Verhandlungen**; alle Pakte entstehen gleichzeitig, eine Absage tötet die Gruppe, eine Verfallsfrist für alle | Dreierblock entsteht als Clique (3 Pakte, nicht 2); `_are_allied` gilt für **jedes** Paar; eine Absage eines Mitglieds lässt **null** Pakte zurück |
 | 3′b | **Reihung**: ein Block führt nur einen Antrag zugleich (ab Blockgröße 2) | zweiter Bewerber wird abgewiesen, solange die erste Gruppe offen ist; nach deren Ende geht es |
 | 3′c | Der Neue **übernimmt** die gemeinsame Frist; Aufnahme **gesperrt**, solange jemand in einer Frist steht | Beitritt kann die Frist nicht ändern; Block mit Austretendem nimmt niemanden auf |
 | 3′d | **Austritt** trifft immer den ganzen Block (alle eigenen Pakte), Frist läuft | A tritt aus [A,B,C] aus → B und C bleiben verbündet, A ist mit keinem mehr im Pakt |

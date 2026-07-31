@@ -26,10 +26,10 @@ var _joined := 0
 
 # First pact A↔B, then C proposes to B and A must consent.
 var _pact_ab := ""
-var _join_neg := ""
+var _join_negs := {}   # every negotiation id of the admission group
 var _approved := {}                # "<peer>:<neg_id>" -> true, so each peer approves each offer once
 var _member_saw_offer := false     # A saw C's negotiation although A signs nothing
-var _member_flagged_consent := false  # ...and it was marked as a non-signatory row
+var _member_flagged_consent := false  # ...as a negotiation of its own, with a group counter
 var _member_approved := false
 ## ⚠ The invariant that carries this test: the NEWCOMER must not be in a pact while the sitting member has
 ## not consented. Getting this to actually BITE took two corrections, both caught by re-running the test
@@ -131,14 +131,15 @@ func _handle(msg: Dictionary, idx: int) -> void:
 			if _phase == "barrier" and _rounds[2] >= 1:
 				_phase = "consent"
 				_member_approved = true
-				_log.append("round resolved, C still holds %d pact(s) — now A consents" % _alliances_seen[2])
+				_log.append("round resolved, C still holds %d pact(s) — now A answers" % _alliances_seen[2])
 				# If the newcomer is already in, the answer is settled and waiting only produces a
 				# timeout, which says nothing about WHY. Report the violation instead.
 				if _violation or _alliances_seen[2] > 0:
 					_violation = true
 					_finish()
 					return
-				_approve_once(0, _join_neg)
+				for jn in _join_negs:
+					_approve_once(0, jn)
 		"alliance_event":
 			_log.append("%s got '%s'" % [NAMES[idx], msg.get("event", "?")])
 
@@ -157,26 +158,25 @@ func _scan(state: Dictionary, idx: int) -> void:
 		var nid := str(neg.get("negotiation_id", ""))
 		if nid.is_empty():
 			continue
-		var signatory: bool = bool(neg.get("i_am_signatory", true))
 		if _phase == "pact_ab":
 			_pact_ab = nid
 			_approve_once(idx, nid)
 		# ⚠ Not `== "join"`: the phase flips as soon as B and C have answered, and A's snapshot may well
 		# arrive after that. Gating A's observation on the phase lost it entirely.
+		# ⚠ Not `== "join"`: the phase flips as soon as B and C have answered, and A's snapshot may well
+		# arrive after that. Gating A's observation on the phase lost it entirely.
 		elif _phase in ["join", "barrier", "consent"]:
-			_join_neg = nid
-			# A is the sitting member: it signs nothing but must be asked.
+			_join_negs[nid] = true
 			if idx == 0:
+				# A is the sitting member. Under Stufe 3′a it is a PARTY: it has its own bilateral
+				# negotiation with the newcomer, carrying a group counter > 1 that marks it as part of
+				# an admission rather than a lone pact.
 				if not _member_saw_offer:
 					_member_saw_offer = true
-					_member_flagged_consent = not signatory
-					_log.append("A (not a signatory: %s) was asked to consent, %s of %s approvals pending" % [
-						not signatory, neg.get("approvers_pending", "?"), neg.get("approvers_total", "?")])
-				# Hold A back until B and C have both signed, so "two signatures are not enough" is a
-				# real observation rather than a race we happened to win.
-				if _approved.has("1:%s" % nid) and _approved.has("2:%s" % nid):
-					_member_approved = true
-					_approve_once(0, nid)
+					_member_flagged_consent = int(neg.get("group_total", 1)) > 1
+					_log.append("A got its OWN negotiation with C, group %s of %s settled" % [
+						neg.get("group_settled", "?"), neg.get("group_total", "?")])
+				# A deliberately does not answer yet — see the barrier below.
 			else:
 				_approve_once(idx, nid)
 
@@ -188,9 +188,10 @@ func _scan(state: Dictionary, idx: int) -> void:
 		_log.append("C offers B a pact — that is joining A's bloc")
 		return
 
-	# Barrier: once B and C have both answered, play a full round. A resolved turn is proof the server has
-	# processed both approvals — only then is "C is still out" an observation rather than a race.
-	if _phase == "join" and _approved.has("1:%s" % _join_neg) and _approved.has("2:%s" % _join_neg):
+	# Barrier: once everyone EXCEPT the sitting member has answered, play a full round. A resolved turn is
+	# proof the server processed those approvals — only then is "C is still out" an observation rather
+	# than a race we happened to win.
+	if _phase == "join" and _join_negs.size() >= 2 and _others_answered():
 		_phase = "barrier"
 		_log.append("B and C have both approved — resolving a full round before A answers")
 		for i in range(3):
@@ -199,6 +200,22 @@ func _scan(state: Dictionary, idx: int) -> void:
 	# Done once C is in a pact too, i.e. the bloc admitted it.
 	if _phase == "consent" and _member_approved and _alliances_seen[2] >= 1:
 		_finish()
+
+
+## Has everyone but the sitting member (A) answered every negotiation of the admission it is party to?
+func _others_answered() -> bool:
+	for nid in _join_negs:
+		if not _approved.has("2:%s" % nid):
+			return false          # the newcomer must have answered all of its own
+	return _approved.has("1:%s" % _b_own_neg()) if not _b_own_neg().is_empty() else false
+
+
+## The negotiation B is party to — the one C addressed. Empty until it has been seen.
+func _b_own_neg() -> String:
+	for nid in _join_negs:
+		if _approved.has("1:%s" % nid):
+			return nid
+	return ""
 
 
 func _end_turn(idx: int) -> void:
@@ -220,7 +237,7 @@ func _approve_once(idx: int, nid: String) -> void:
 func _finish() -> void:
 	var ok: bool = _member_saw_offer and _member_flagged_consent and not _violation \
 		and _alliances_seen[2] >= 1
-	_report(ok, "member was asked: %s (flagged non-signatory: %s), newcomer stayed OUT until it consented: %s, and is in afterwards: %s" % [
+	_report(ok, "member got its own negotiation: %s (group counter > 1: %s), newcomer stayed OUT until it answered: %s, in afterwards: %s" % [
 		_member_saw_offer, _member_flagged_consent, not _violation, _alliances_seen[2] >= 1])
 
 

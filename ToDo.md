@@ -150,7 +150,16 @@
     ⚠ Dazu gehört ein **Block-Chatkanal** (§7.12): der Chat kennt heute nur global und 1:1, keine Gruppe —
     damit hat „ein Dritter sieht den Verrat" (§7.1) keinen Ort, und Einstimmigkeit ist unbedienbar. Kein
     Blocker für 3′a, aber zwingend vor Ausschluss und Plenumsänderung.
-  - **Offen in Stufe 3:** der Umbau 3′a–3′f, danach die Pflicht-Balancemessung, slot-rotiert.
+  - **3′a ✅ gebaut** (AL-01a/AL-14a/AL-30a/AL-41a neu, Protokoll **v8**): eine Aufnahme eröffnet eine
+    **Gruppe** bilateraler Verhandlungen, eine je Kreuzpaar; jedes Paar handelt selbst aus, alle Pakte
+    entstehen gleichzeitig, eine Absage tötet die Gruppe, eine Verfallsfrist für alle. Alle Zahlungen
+    werden geprüft, **bevor** die erste abgebucht wird — sonst gäbe es halbe Aufnahmen.
+    ⚠ Beide Tests gegengeprüft: nur einen Pakt zu bilden meldet „opened 1 negotiation(s), expected 2",
+    die Gruppenprüfung im MP zu umgehen meldet „newcomer stayed OUT until it answered: **false**".
+    ℹ Korrektur zu §7.10: `alliance_candidates` **bleibt** im Protokoll — der Client kennt seinen eigenen
+    Block, aber für AL-01b braucht es den Block des *anderen*, und den sieht er wegen #56 nicht.
+  - **Offen in Stufe 3:** 3′b–3′g (Reihung, Fristübernahme, Austritt, Block-Chat, Ausschluss,
+    Plenumsänderung), danach die Pflicht-Balancemessung, slot-rotiert.
     ⚠ Die Messung erst NACH dem Umbau — vorher misst sie ein Bündnismodell, das so nicht bleibt.
   - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.
     Folge: bei **zwei** Überlebenden ist jedes Paar „alle Aktiven", ein NEUER Pakt also unmöglich, und ein
