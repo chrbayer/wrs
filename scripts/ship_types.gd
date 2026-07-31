@@ -248,7 +248,12 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # or removed one, a new required field, or a changed field meaning. There is deliberately NO backward
 # compatibility: an old client talking to a new server is rejected, which is the honest outcome, since
 # nothing in the protocol is negotiated per-feature.
-const PROTOCOL_VERSION: int = 6  # v6: lobby_state carries `llm_available` — the server says whether
+const PROTOCOL_VERSION: int = 7  # v7: a negotiation record carries `i_am_signatory`, `signatories`,
+                                 #     `approvers_total` and `approvers_pending` — joining a bloc needs
+                                 #     every member's consent (FUT-49 Stufe 3a, AL-01a), and the client
+                                 #     cannot work that out for itself because the personalised alliance
+                                 #     shape drops player_a/player_b (#56)
+                                 # v6: lobby_state carries `llm_available` — the server says whether
                                  #     it can reach a model, so the lobby only offers LLM slots that
                                  #     will really be LLM slots (LM-87)
                                  # v5: combat and rebellion reports carry `new_owner_id`, the star's

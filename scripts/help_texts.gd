@@ -359,9 +359,14 @@ Gegner:
 
 Sichtbar nur wenn mind. 2 menschliche Spieler aktiv sind.
 
-Allianzen:
-• Jeder Spieler kann höchstens 1 aktive Allianz haben
+Allianzen und Blöcke:
+• Ein Spieler kann MEHRERE Allianzen halten. Alle, die über Pakte miteinander verbunden sind, bilden einen Block
 • Zwischen menschlichen und KI-Spielern möglich (nicht eliminierte Spieler)
+• Wer jemanden anspricht, der schon Partner hat, tritt dessen Block bei — und dafür müssen ALLE bisherigen Mitglieder zustimmen. Ein einziges "Ablehnen" beendet die Verhandlung
+• Als Mitglied wirst du gefragt, wenn dein Partner jemanden aufnehmen will: du unterschreibst nicht und zahlst nichts, aber ohne dein Ja kommt es nicht zustande
+• Nicht möglich ist ein Pakt mit jemandem, der schon in deinem Block ist, oder solange einer von beiden in einer Kündigungsfrist steckt
+• ⚠ Ein Block gewinnt gemeinsam, wenn die SUMME der Produktion die Siegschwelle erreicht — auch dann, wenn ein Mitglied fast nichts beisteuert. Jedes Mitglied bekommt denselben einen Punkt, ein Alleingang bringt drei. Ein Mitläufer aufzunehmen ist deshalb ein echter Preis, kein Gefallen
+• ⚠ Für Aufstände zählt die Macht des ganzen Blocks, nicht nur die eigene: ein Bündnis mit einem Riesen schützt dich nicht vor Rebellionen, es bringt dir welche ein
 
 Verhandlung starten (Bereich "New Offer"):
 • Partner wählen, Kündigungsfrist (mind. 1 Runde) einstellen
@@ -376,7 +381,8 @@ Logistik (bei Zahlungen > 0):
 • "Confirm Logistics" speichert die Auswahl (Bestätigungs-Button leuchtet cyan wenn ok)
 
 Allianz bilden:
-• Sobald beide Seiten zugestimmt haben und Logistik vollständig ist, wird die Allianz sofort gebildet
+• Sobald ALLE nötigen Zustimmungen vorliegen und die Logistik der beiden Unterzeichner vollständig ist, wird die Allianz sofort gebildet
+• Bei mehr als zwei Beteiligten zeigt die Zeile, wie viele Zustimmungen noch fehlen — die eigene Zustimmung allein schließt den Pakt dann nicht
 • Zahlungsflotten werden direkt abgeschickt (gehören ab sofort dem Empfänger)
 
 Allianz-Effekte:
@@ -774,9 +780,14 @@ Opponents:
 
 Visible only when at least 2 human players are active.
 
-Alliances:
-- Each player can have at most 1 active alliance at a time
+Alliances and blocs:
+- A player may hold SEVERAL alliances. Everyone connected through pacts forms a bloc
 - Between human and AI players (non-eliminated)
+- Approaching someone who already has partners means joining their bloc — and EVERY current member must consent. A single "Refuse" ends the negotiation
+- As a member you are asked whenever your partner wants to admit someone: you sign nothing and pay nothing, but it does not form without your yes
+- What is not possible: a pact with someone already in your bloc, or while either side is serving a notice period
+- ⚠ A bloc wins together when the SUM of its production reaches the victory threshold — even if one member contributed almost nothing. Every member scores the same single point, while winning alone scores three. Admitting a passenger is a real price, not a favour
+- ⚠ Revolts measure the whole bloc's power, not just your own: allying with a giant does not shield you from rebellion, it earns you some
 
 Start a negotiation (New Offer section):
 - Select a partner, set a notice period (minimum 1 turn)
@@ -791,7 +802,8 @@ Logistics (required when payments > 0):
 - "Confirm Logistics" saves the selection (button glows cyan when complete)
 
 Forming an alliance:
-- As soon as both sides have approved and logistics are complete, the alliance forms immediately
+- As soon as ALL required approvals are in and both signatories' logistics are complete, the alliance forms immediately
+- With more than two parties involved the row shows how many approvals are still missing — your own approval alone does not close the pact
 - Payment fleets are dispatched at once and belong to the recipient from that moment
 
 Alliance effects:

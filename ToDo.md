@@ -103,11 +103,23 @@
     Linie); Aufstände messen den Block über das **Maximum** aus Einzel- und Blockterm.
     ⚠ Das Maximum ist nicht kosmetisch: mein erster Entwurf maß nur den Block und **senkte** damit die Last
     des Riesen von 2,50 auf 1,63 — er vertiefte die Lücke, die er schließen sollte. Der Test hat es gefangen.
-  - **Offen in Stufe 3:** **3a** Beitritt mit Zustimmung aller Mitglieder (der invasive Teil: mehrseitige
-    Zustimmung in Order-Kette und UI) und **3d** Statistik-Kapitel für Blöcke > 2. Danach die
-    Pflicht-Balancemessung, slot-rotiert — kalibriert wird, bis ein Dreierblock nicht automatisch gewinnt.
-    ⚠ Solange 3a fehlt, verhindert der LM-88-Guard weiterhin jeden zweiten Pakt, die Blockregeln greifen
-    also noch nicht im Spiel — sie sind gebaut und getestet, aber unerreichbar.
+    ⚠ **Der Mitglieder-Boden ist am 31.07. wieder entfallen** (siehe unten): ein geteilter Sieg verlangt nur
+    noch die **kombinierte** Produktion über der Schwelle. Der Mitläufer ist ausdrücklich erlaubt, weil der
+    Anreiz von der Ungerechtigkeit lebt — jedes Mitglied bekommt denselben einen Punkt, ein Alleingang drei.
+  - **Stufe 3a ✅ gebaut** (AL-01a/AL-02a/AL-14a/AL-30a/AL-41a/AL-44a, Prüfschritt `run_checks.sh join`):
+    ein Spieler darf mehrere Pakte halten, der Beitritt braucht die Zustimmung **aller** Mitglieder beider
+    Blöcke. Die Regel liegt **einmal** in `scripts/alliance_rules.gd` und wird von `main.gd`,
+    `game_session.gd` (Mensch + KI) und `diplomacy_id_sets()` von dort gefragt — genau die drei Kopien
+    waren #45. Weiter blockiert: schon im selben Block, oder einer steckt in einer Kündigungsfrist.
+    Dazu Protokoll **v7** (`alliance_candidates`, Zustimmungszähler), weil der Client den Block wegen #56
+    nicht selbst ausrechnen kann, eine eigene UI-Zeile für Zustimmende und zweisprachige Hilfetexte.
+    ⚠ Gegenprobe gemacht: mit der alten Zwei-Unterschriften-Regel scheitert `bloc_join_test` am
+    gemeldeten Symptom („der Pakt formte sich nach 2 von 3 Zustimmungen").
+  - **Offen in Stufe 3:** **3d** Statistik-Kapitel für Blöcke > 2, ein **MP-Testszenario für den
+    dreiseitigen Beitritt** (der vorhandene Multiclient-Test fährt zwei Peers; die Serverregel ist
+    verdrahtet, aber über die Leitung unbewiesen) und danach die Pflicht-Balancemessung, slot-rotiert.
+    Gemessen wird **nicht** 3b — dort gibt es nichts mehr zu kalibrieren —, sondern ob der Preis allein
+    trägt: Blockgrößen über die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind

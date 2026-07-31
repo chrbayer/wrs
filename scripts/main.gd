@@ -370,6 +370,10 @@ var _relations: Dictionary = {}
 # Alliance / Diplomacy state (FUT-29)
 var alliances: Array = []             # Array of alliance dicts (shared game state)
 var alliance_negotiations: Array = [] # Array of negotiation dicts (hotseat or server snapshot)
+# MP only (protocol v7): whom the server says this player may still approach for a pact. Derived
+# server-side because the personalised alliance shape has no player_a/player_b (#56), so a client cannot
+# compute a bloc — see _state_for() in game_session.gd.
+var _mp_alliance_candidates: Array = []
 var _next_neg_seq: int = 0            # Hotseat only: negotiation ID counter
 var _next_alliance_seq: int = 0       # Hotseat only: alliance ID counter
 
@@ -12216,6 +12220,9 @@ func _apply_network_state(state: Dictionary) -> void:
 	# _normalize_alliances/_normalize_negotiations doc comment).
 	alliance_negotiations = _normalize_negotiations(state.get("negotiations", []))
 	alliances = _normalize_alliances(state.get("alliances", []))
+	_mp_alliance_candidates = []
+	for c in state.get("alliance_candidates", []):
+		_mp_alliance_candidates.append(int(c))   # same JSON float→int hazard as the two normalisers above
 	# FUT-34: restore marauder state from server snapshot
 	_next_marauder_turn = int(state.get("next_marauder_turn", state.get("next_raid_turn", _next_marauder_turn)))
 	_marauder_held_systems = state.get("marauder_held_systems", state.get("raider_held_systems", _marauder_held_systems))
@@ -12552,11 +12559,17 @@ func _personalized_negotiations() -> Array:
 	for neg in alliance_negotiations:
 		# AL-71: same as _personalized_alliances — two AI players negotiating with each other are in
 		# this list too, and without the filter their talks appeared as the viewer's own offer.
-		if int(neg.get("player_a", -1)) != current_player \
-				and int(neg.get("player_b", -1)) != current_player:
+		# FUT-49 Stufe 3a widens this by exactly one case: a bloc member whose consent the pact needs
+		# sees it as well, or it could never give the answer the engine is waiting for.
+		var pa_id: int = int(neg.get("player_a", -1))
+		var pb_id: int = int(neg.get("player_b", -1))
+		var approvers: Array = AllianceRules.required_approvers(pa_id, pb_id, alliances)
+		if not current_player in approvers:
 			continue
-		var is_a: bool = neg.get("player_a") == current_player
-		var partner_id: int = neg["player_b"] if is_a else neg["player_a"]
+		var am_signatory: bool = AllianceRules.is_signatory(current_player, pa_id, pb_id)
+		var is_a: bool = pa_id == current_player
+		# For a consenting member, "partner" is the NEWCOMER — that is who it is being asked about.
+		var partner_id: int = (pb_id if is_a else pa_id) if am_signatory else pb_id
 		var out_f: int = neg["terms"]["pay_a_fighters"] if is_a else neg["terms"]["pay_b_fighters"]
 		var out_b: int = neg["terms"]["pay_a_bombers"]  if is_a else neg["terms"]["pay_b_bombers"]
 		var in_f: int  = neg["terms"]["pay_b_fighters"] if is_a else neg["terms"]["pay_a_fighters"]
@@ -12577,8 +12590,15 @@ func _personalized_negotiations() -> Array:
 			"expires_turn": neg.get("expires_turn"),
 			"my_approved": current_player in neg.get("approved_by", []),
 			"partner_approved": partner_id in neg.get("approved_by", []),
-			"my_logistics_ok": logistics_ok,
+			# A consenting member has no logistics of its own — it pays nothing.
+			"my_logistics_ok": logistics_ok if am_signatory else true,
 			"i_am_player_a": is_a,
+			# Same field names the MP snapshot uses (protocol v7), so the panel is shape-agnostic.
+			"i_am_signatory": am_signatory,
+			"signatories": [pa_id, pb_id],
+			"approvers_total": approvers.size(),
+			"approvers_pending": AllianceRules.pending_approvers(
+				pa_id, pb_id, alliances, neg.get("approved_by", [])).size(),
 		})
 	return result
 
@@ -12708,6 +12728,44 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 	var pt_b: int    = terms.get("pay_b_bombers",  0) if i_am_a else terms.get("pay_a_bombers",  0)
 	var neg_id: String = neg.get("negotiation_id", "")
 
+	# FUT-49 Stufe 3a — a consenting bloc member gets a different row: it signs nothing, pays nothing and
+	# sets no logistics, so terms, the send/receive figures and the edit form would all be noise. The only
+	# question put to it is whether this newcomer may enter the bloc.
+	if not neg.get("i_am_signatory", true):
+		var sigs: Array = neg.get("signatories", [])
+		var asker: int = int(sigs[0]) if sigs.size() > 0 else -1
+		var head := Label.new()
+		head.text = _t("diplomacy_consent_header") % [_get_player_name(asker), partner_name]
+		head.autowrap_mode = 3
+		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if _unseen_neg_ids.has(neg_id):
+			head.add_theme_color_override("font_color", Color(0, 1, 1))
+		row.add_child(head)
+		var hint := Label.new()
+		hint.text = _t("diplomacy_consent_hint")
+		hint.autowrap_mode = 3
+		row.add_child(hint)
+		if neg.get("my_approved", false):
+			var waited := Label.new()
+			waited.text = _t("diplomacy_approved_waiting")
+			row.add_child(waited)
+		else:
+			var c_btns := HBoxContainer.new()
+			c_btns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var admit := Button.new()
+			admit.text = _t("diplomacy_consent_approve")
+			admit.modulate = BTN_AVAILABLE
+			admit.pressed.connect(func(): _do_alliance_approve(neg_id))
+			c_btns.add_child(admit)
+			var refuse := Button.new()
+			refuse.text = _t("diplomacy_consent_refuse")
+			refuse.pressed.connect(func(): _do_alliance_cancel(neg_id))
+			c_btns.add_child(refuse)
+			row.add_child(c_btns)
+		_add_pending_label(row, neg)
+		diplomacy_content.add_child(row)
+		return
+
 	var info := Label.new()
 	info.text = "%s | %s | %s | %s" % [
 		partner_name,
@@ -12731,6 +12789,9 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 		status_lbl.text = _t("diplomacy_partner_approved")
 		status_lbl.add_theme_color_override("font_color", Color(0, 1, 1))
 		row.add_child(status_lbl)
+	# Stufe 3a: with a bloc involved, approving no longer finishes it — say how many answers are missing,
+	# or "you approved" reads as done and the player waits for something that is not coming.
+	_add_pending_label(row, neg)
 
 	# Logistics section (only if not yet approved)
 	var needs_logistics: bool = (my_f > 0 or my_b > 0 or pt_f > 0 or pt_b > 0) and not neg.get("my_approved", false)
@@ -12772,6 +12833,19 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 	row.add_child(btn_row)
 
 	diplomacy_content.add_child(row)
+
+
+## Stufe 3a — how many consents are still outstanding. Silent for a plain two-player pact (where the
+## count carries nothing the row does not already say) and once everyone has answered.
+func _add_pending_label(parent: Control, neg: Dictionary) -> void:
+	var total: int = int(neg.get("approvers_total", 2))
+	var pending: int = int(neg.get("approvers_pending", 0))
+	if total <= 2 or pending <= 0:
+		return
+	var lbl := Label.new()
+	lbl.text = _t("diplomacy_pending_fmt") % [pending, total]
+	lbl.autowrap_mode = 3
+	parent.add_child(lbl)
 
 
 func _get_reserved_ships(system_id: int, exclude_neg_id: String) -> Dictionary:
@@ -12908,26 +12982,19 @@ func _rebuild_new_offer_section() -> void:
 	hdr.text = _t("diplomacy_new_offer")
 	diplomacy_content.add_child(hdr)
 
-	# Build list of eligible partners (human, not eliminated, no active alliance for either side)
-	var my_active_alliances := _personalized_alliances()
-	if not my_active_alliances.is_empty():
-		return  # current player is already in an alliance
-	# Collect all players currently in any active alliance (hotseat only; in MP the server enforces)
-	var in_alliance: Array = []
-	if _network_backend == null:
-		for al in alliances:
-			if al.get("status", "") != "dissolved":
-				in_alliance.append(al.get("player_a"))
-				in_alliance.append(al.get("player_b"))
+	# FUT-49 Stufe 3a — being allied no longer ends the matter: approaching someone is how you join their
+	# bloc. Who is eligible comes from AllianceRules in hotseat, but in MP it has to come from the SERVER
+	# (`alliance_candidates`, protocol v7) — the personalised alliance shape drops player_a/player_b
+	# (AL-30, #56), so the client cannot compute a bloc and any local guess would drift from the engine.
 	var eligible: Array = []
-	for pid in range(players.size()):
-		if pid == current_player:
-			continue
-		if players[pid].is_ai or players[pid].is_eliminated:
-			continue
-		if pid in in_alliance:
-			continue
-		eligible.append(pid)
+	if _network_backend != null:
+		eligible = _mp_alliance_candidates.duplicate()
+	else:
+		for pid in range(players.size()):
+			if pid == current_player or players[pid].is_ai or players[pid].is_eliminated:
+				continue
+			if AllianceRules.may_negotiate(current_player, pid, alliances):
+				eligible.append(pid)
 
 	if eligible.is_empty():
 		var no_lbl := Label.new()

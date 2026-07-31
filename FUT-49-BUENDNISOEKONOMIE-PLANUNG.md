@@ -604,10 +604,24 @@ nicht, wäre der Block ein dominanter Zug.
 
 | # | Inhalt | Test |
 |---|---|---|
-| 3a | Beitritt zu bestehendem Pakt, Zustimmung **aller** Mitglieder | zwei Mitglieder, einer stimmt nicht zu → kein Beitritt |
+| 3a ✅ | Beitritt zu bestehendem Pakt, Zustimmung **aller** Mitglieder (AL-01a) | `tools/bloc_join_test.gd`: einstimmig → Block von drei; ein Mitglied lehnt ab → kein Beitritt; Gegenprobe, dass die alte Zwei-Unterschriften-Regel daran scheitert |
 | 3b | Geteilter Sieg = **kombinierte** Produktion über der Schwelle, ohne Boden je Mitglied (V-07) | Riese trägt Mitläufer über die Linie → gewinnt, Block knapp darunter → gewinnt nicht |
 | 3c | Rebellion: Schwelle gegen Blockmacht, Risiko je Mitglied nach Anteil | Zwerg im Riesenblock bekommt Aufstandsdruck, aber weniger als der Riese |
 | 3d | Statistik-Kapitel zeigt Blöcke > 2 korrekt (SC-28a) | Dreierblock erscheint mit korrektem Anteil |
+
+**Umgesetzt 2026-07-31 (3a, 3b, 3c).** Die Regel liegt in `scripts/alliance_rules.gd` und wird von
+`main.gd`, `game_session.gd` und `llm_prompt_builder.diplomacy_id_sets()` **aus derselben Quelle** gefragt.
+Das war die Lehre aus #45: dort standen drei Kopien einer Regel nebeneinander, die Engine wies still ab,
+und der Prompt bot weiter an. Hätten die Kopien überlebt, wäre der Filter jetzt in die *andere* Richtung
+falsch und würde jeden Beitritt verbergen.
+
+Was 3a zusätzlich gekostet hat, weil ein Block mehr ist als ein Paar: die Verhandlung muss die
+Blockmitglieder überhaupt **erreichen** (Prompt-Option, MP-Snapshot, UI-Zeile), die Zustimmung zählt jetzt
+gegen `required_approvers` statt gegen zwei Unterschriften, die Absage ist die Ablehnung eines Mitglieds,
+und die Formation räumt nicht mehr alle anderen Verhandlungen ab. Im MP kam ein Protokollsprung dazu
+(v7): der Client kann den Block **nicht** selbst ausrechnen, weil die personalisierte Bündnisform
+`player_a`/`player_b` weglässt (#56) — der Server schickt darum `alliance_candidates` und die
+Zustimmungszähler mit.
 
 **Messung Pflicht** (Balance): slot-rotiert, vier Seeds, gegen `docs/sim-runs/scoring-complete-lm96`.
 Die offene Frage ist **nicht** 3b (dort gibt es nichts mehr zu kalibrieren), sondern ob der Preis allein
