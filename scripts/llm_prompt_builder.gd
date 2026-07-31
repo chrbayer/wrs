@@ -21,6 +21,8 @@ const _RELATIONS_MAX: int = 4   # FUT-47: cap RELATIONS lines (worst actors firs
 const _NOTE_MAX_LEN: int = 120
 ## FUT-49 §6 (1e): from how many turns old an intel picture is worth calling out as stale.
 const _STALE_INTEL_TURNS: int = 5
+## FUT-49 1g': grid the universe is divided into when counting unseen ground (per axis).
+const _DARK_GRID: int = 8
 const _NOTES_MAX: int = 4
 # FUT-47 B: the trust axis a note must commit to. Forcing a relationship verdict (GBNF enum) is what keeps
 # the field social — free text drifted into map talk ("weak, easy prey") no matter how the guidance was
@@ -975,6 +977,49 @@ static func _dir_tag(pos: Vector2, state: Dictionary) -> String:
 	return tag
 
 
+## FUT-49 §8 Stufe 1g' — how much unseen map a system would REVEAL, as a COUNT.
+##
+## Measured (docs/sim-runs/perception-stage1-todo99/s42-1g-teilweise): the label `opens-dark` sat on 378
+## options and was cited **0 times in 141 decisions**. Moving it to the decision point changed nothing —
+## so placement was not the binding problem, and my reading of FUT-40 D was only half right.
+##
+## What the model actually argues with, counted over those decisions: dominance/revolt 72%, production
+## 64%, border 48%, distance/arrival 46%, estDef 45%. **Every one of them is a QUANTITY** — `prod4`,
+## `estDef9`, `arrives turn 4`, `dominance 1.43`. `opens-dark` was a label with no magnitude: it never said
+## what it was worth, so there was nothing to weigh it against. Hence a count, in the same currency.
+##
+## Counted as what capturing it actually BUYS — unseen sectors inside its sensor radius — not what lies
+## 'beyond' it: a system on the very rim has no map beyond it and would have scored 0, which is the
+## opposite of the truth.
+##
+## Honest by construction: a cell counts as unseen only if the viewer knows nothing in it, so this measures
+## the viewer's own ignorance, never the map's contents.
+static func _unseen_revealed(pos: Vector2, state: Dictionary, b: Rect2) -> int:
+	var known: Array = []
+	for sys in state.get("owned_systems", []):
+		known.append(_sys_pos(sys))
+	for k in state.get("known_systems", []):
+		known.append(_sys_pos(k))
+	var cw: float = b.size.x / float(_DARK_GRID)
+	var ch: float = b.size.y / float(_DARK_GRID)
+	var n := 0
+	for gx in range(_DARK_GRID):
+		for gy in range(_DARK_GRID):
+			var cell := Vector2(
+				b.position.x + b.size.x * (float(gx) + 0.5) / float(_DARK_GRID),
+				b.position.y + b.size.y * (float(gy) + 0.5) / float(_DARK_GRID))
+			if cell.distance_to(pos) > UniverseGenerator.MAX_SYSTEM_DISTANCE:
+				continue          # outside what this system's sensors would cover
+			var seen := false
+			for kp in known:
+				if absf(kp.x - cell.x) <= cw * 0.5 and absf(kp.y - cell.y) <= ch * 0.5:
+					seen = true
+					break
+			if not seen:
+				n += 1
+	return n
+
+
 ## FUT-49 §8 Stufe 1g — the LEAN mark that goes on an OPTION, not in the inventory.
 ##
 ## Measured (docs/sim-runs/perception-stage1-todo99): the inventory tags from 1f were cited **0 times in
@@ -996,13 +1041,11 @@ static func _opt_dir_tag(pos: Vector2, state: Dictionary) -> String:
 	var we := "" if fx > 0.3333 and fx < 0.6667 else ("W" if fx <= 0.3333 else "E")
 	var sector: String = ns + we
 	var out := (" " + sector) if sector != "" else ""
-	for k in state.get("known_systems", []):
-		var kpos: Vector2 = _sys_pos(k)
-		if kpos.distance_to(b.get_center()) > pos.distance_to(b.get_center()) + 1.0 \
-				and pos.direction_to(kpos).dot(b.get_center().direction_to(pos)) > 0.5:
-			return out   # something known lies beyond it — no new ground
-	if sector != "":
-		out += " opens-dark"
+	# A COUNT, not a label — see _unseen_beyond. The model weighs prod4 against estDef9; "opens-dark" had
+	# no magnitude to put on that scale and was cited 0 times on 378 options.
+	var unseen: int = _unseen_revealed(pos, state, b)
+	if unseen > 0:
+		out += " reveals%d-unseen" % unseen
 	return out
 
 
@@ -1092,15 +1135,15 @@ static func situation_block(state: Dictionary) -> String:
 	# 1b — where you have seen NOTHING. A statement about your own ignorance, so it leaks nothing: a
 	# direction counts as dark when no system you know of lies in that outer third of the universe.
 	var known: Array = state.get("known_systems", [])
-	var seen: Array = []
+	var seen_positions: Array = []
 	for sys in owned:
-		seen.append(_sys_pos(sys))
+		seen_positions.append(_sys_pos(sys))
 	for k in known:
-		seen.append(_sys_pos(k))
+		seen_positions.append(_sys_pos(k))
 	var dark: Array[String] = []
 	for dir_name in ["NORTH", "SOUTH", "WEST", "EAST"]:
 		var any := false
-		for pos in seen:
+		for pos in seen_positions:
 			var f: float = (pos.y - b.position.y) / b.size.y if dir_name in ["NORTH", "SOUTH"] \
 				else (pos.x - b.position.x) / b.size.x
 			if (dir_name == "NORTH" and f <= 0.3333) or (dir_name == "SOUTH" and f >= 0.6667) \
@@ -1110,7 +1153,24 @@ static func situation_block(state: Dictionary) -> String:
 		if not any:
 			dark.append(dir_name)
 	if not dark.is_empty():
-		lines.append("You have seen NOTHING in the %s — someone may be growing there unobserved." % " and ".join(dark))
+		# Same currency as everything else the model argues with: a number, not just a direction.
+		var total := _DARK_GRID * _DARK_GRID
+		var unseen_cells := 0
+		var cw: float = b.size.x / float(_DARK_GRID)
+		var ch: float = b.size.y / float(_DARK_GRID)
+		for gx in range(_DARK_GRID):
+			for gy in range(_DARK_GRID):
+				var cell := Vector2(b.position.x + b.size.x * (float(gx) + 0.5) / float(_DARK_GRID),
+					b.position.y + b.size.y * (float(gy) + 0.5) / float(_DARK_GRID))
+				var seen := false
+				for pos2 in seen_positions:
+					if absf(pos2.x - cell.x) <= cw * 0.5 and absf(pos2.y - cell.y) <= ch * 0.5:
+						seen = true
+						break
+				if not seen:
+					unseen_cells += 1
+		lines.append("You have seen NOTHING in the %s — %d of %d map sectors are unseen, so someone may be growing there unobserved." % [
+			" and ".join(dark), unseen_cells, total])
 
 	# 1c — growth room. For every UNCLAIMED system you know of, whose territory is nearest? This is the
 	# honest form of "he has more space than me": computed only from what you have actually seen.
