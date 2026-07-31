@@ -1,6 +1,6 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#102`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#100`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -15,100 +15,6 @@
     *„You sit in the SOUTH-WEST corner. You have seen NOTHING in the NORTH and EAST. Unclaimed systems you
     know of: 2 — 1 nearest to you, 1 to p2. p1 borders you along 2 of your systems. Your picture of p2 is
     19 turns old."* Fünf Zeilen, keine Koordinaten.
-  - **Stufe 1f ✅ gebaut** (LM-93): jedes System — eigenes wie bekanntes fremdes — trägt jetzt eine
-    Richtungsmarke im **Vokabular des Lage-Blocks**: Sektor (`SW`/`N`/`C`…), `faces pN` für einen
-    angrenzenden fremden Besitzer, `edge` wenn nichts Bekanntes dahinter liegt. Beispiel: `SW faces p1 edge`.
-    `edge` ist selbst ein Entscheidungsgrund — ein System am Rand des Unbekannten ist mehr wert, als seine
-    Produktion vermuten lässt.
-  - **Sauberkeit der Stände (nach Hinweis korrigiert):** Stufe 2 und 3b/3c lagen bereits ÜBER Stufe 1, ein
-    aus der Spitze gebautes Binary enthielt also alle drei — „Stufe 1 messen" hatte keine saubere Quelle.
-    1f wurde deshalb auf einem Branch **ab `796b44a`** gebaut, dort getestet, mit **Tag `fut49-stage1`**
-    versehen und per cherry-pick zurückgeholt (Inhalt gegen das Original gedifft: identisch).
-    Der Hilfs-**Branch ist gelöscht**, weil er denselben Namen wie das Tag trug und jedes git-Kommando eine
-    Mehrdeutigkeitswarnung ergab; **das Tag `fut49-stage1` bleibt** und hält den Commit erreichbar — es ist
-    der dauerhafte Marker, aus dem sich ein sauberes Stufe-1-Binary jederzeit neu bauen lässt.
-    Binaries ehrlich benannt:
-    `exports/wrs_sim_stage1` = Stufe 1 **vollständig** (1a–1f), `wrs_sim_stage1ae_verworfen` = der
-    verworfene Zwischenstand 1a–1e, `wrs_sim_stage2` = Stufen 1a–1e + 2.
-  - **Teilbefund aus dem abgebrochenen Lauf** (s42, 30 Runden, gleiche Suchmuster): Lage-Sprache in den
-    Begründungen **9 % → 26 %**. Der Lauf wurde bewusst gestoppt, weil er einen Zwischenstand ohne 1f
-    gemessen hätte — und ohne 1f kann der Block die Zielwahl gar nicht erreichen.
-  - **Abnahme Stufe 1 gefahren und nach zwei Seeds abgebrochen** (`docs/sim-runs/perception-stage1-todo99`):
-    der grobe Block wird gelesen (Raumsprache **12 % → 20 %**, stark seed-abhängig), die **1f-Marken am
-    System nicht — 0 Zitate über 392 Entscheidungen**. Keine Verschlechterung (Ausschuss 8,9 % zu 8,9 %,
-    0 Fallbacks, Latenz 13,0 → 12,5 s), Block kostet 126 Zeichen.
-    ⚠ Abbruch bewusst: 0 Zitate haben eine **strukturelle** Erklärung — entschieden wird aus den
-    Optionslisten („every option below is ALREADY scored for you … trust them and pick"), die Marken hängen
-    in der Bestandsliste. Zwei weitere Seeds hätten eine Zahl verfeinert, nicht die Konsequenz geändert.
-    ⚠ Meine erste Auswertung war zu optimistisch („3 % konkret") — das hing allein am gewöhnlichen Wort
-    `edge`. Wer nachmisst, muss es ausschließen.
-  - **Stufe 1g ✅ gebaut** (LM-94): die Lage sitzt jetzt **an der Option**. Militärisch trägt jeder
-    Angriffs-/Expansionskandidat Sektor und `opens-dark` — real im Prompt:
-    `S13[NEUTRAL d201 t2 prod3 estDef9 CAN-TAKE N opens-dark]`. Diplomatisch trägt die Partner-Option, wie
-    breit er angrenzt und wie viele bekannte unbesetzte Sterne näher an ihm liegen — also **wer wächst**,
-    nicht wer ist groß. Die Options-Marke ist bewusst **schlanker** als die Bestandsmarke: sie wiederholt
-    sich je Kandidat, und der Besitzer steht dort ohnehin schon.
-    ⚠ Der Test fährt `diplomacy_options()` selbst, nicht nur den Helfer — 1f ist ja gerade daran
-    gescheitert, dass ein *richtiger* Helfer an der *falschen* Stelle saß. Gegenprobe: ohne die Verdrahtung
-    meldet er „helper right, placement wrong".
-  - ℹ **Arbeitsweise für Stufe 1: eigener Branch `fut49-perception`**, abgezweigt vom Tag `fut49-stage1`.
-    Er trägt **nur** Stufe 1 (1a–1g) und **bleibt bestehen, bis Stufe 1 erfolgreich abgeschlossen ist** —
-    sonst lässt sie sich nicht ohne Einfluss von Stufe 2 (Punktewertung) und 3 (Blöcke) messen.
-    `exports/wrs_sim_stage1` wird aus diesem Branch gebaut; funktional verifiziert: 1g-Marke 13× im
-    Prompt, `SCORING` (Stufe 2) 0×. Der Branch heißt bewusst **anders als das Tag** — beim ersten Versuch
-    trugen beide denselben Namen und jedes git-Kommando warnte über Mehrdeutigkeit.
-    ⚠ Beim cherry-pick rutschte eine verwaiste `tools/bloc_rules_test.gd.uid` mit (Stufe-3-Artefakt aus
-    einem `git add -A`); auf dem Branch entfernt. Auf dem Feature-Branch ist sie legitim.
-  - **Noch nicht gemessen:** ob 1g zitiert wird. Kriterium unverändert (Nennung in der Begründung, keine
-    Verschlechterung), Baseline `alliance-reflex-todo95/affirm-gate`, Vergleichsstand die 392
-    Entscheidungen aus `perception-stage1-todo99` mit 0 Zitaten.
-  - ⚠ **Stufe 1 (1a–1f) bleibt damit unvollständig wirksam.** Der Code ist committet
-    (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
-    - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
-      festgenagelt: `exports/wrs_sim_stage1` (gebaut 30.07. aus einem Baum, dessen `scripts/` mit
-      `796b44a` identisch ist — geprüft per `git diff 796b44a HEAD -- scripts/`). Damit misst der Lauf
-      garantiert Stufe 1, egal was bis dahin dazukommt. `exports/` ist gitignored, das Binary also nicht
-      versioniert — falls es verloren geht, ist der Ersatzweg: Worktree auf `796b44a`, `.godot` aus dem
-      Hauptbaum hineinkopieren (sonst `class_name`-Kaskade), dann `./build_sim.sh`.
-    - Ein LLM-Lauf über die vier Standard-Seeds (42–45, gleiche Rotationen), ~2,5 h:
-      `python3 tools/run_betrayal_longgame.py situ-abnahme` — dort `BIN` auf `wrs_sim_stage1` zeigen lassen.
-    - ⚠ **Korrigiert:** ich hatte „keine Änderung im Ausgang erwartet" notiert — das war ein Fehlschluss.
-      Keine Regel wurde angefasst, aber bessere Entscheidungen verschieben Verläufe, und genau dafür ist
-      die Wahrnehmung da. Ein anderer Ausgang ist **kein Fehlschlag, sondern der Zweck**; die Änderung ist
-      zudem symmetrisch (alle vier bekommen den Block), also gibt es keine gerichtete Erwartung, wer
-      gewinnt. Warnsignal wäre eine **Verschlechterung**: mehr verworfene Orders, mehr Fallbacks, spürbar
-      höhere Latenz durch den größeren Prompt. Und bei n=4 kann der Lauf eine Fähigkeitsverbesserung am
-      Ausgang ohnehin nicht belegen — beobachtbar sind Mechanismus und Abwesenheit von Verschlechterung.
-    - Der eigentliche Prüfpunkt ist, ob die **Begründungen die Lage zitieren** (Ecke, Dunkelheit,
-      Wachstumsraum). Dasselbe Kriterium wie FUT-40 D: dort standen die Schild-Daten längst im Prompt und
-      wurden trotzdem nie benutzt — erst die Erwähnung im `reason` bewies, dass sie ankommen. Ohne diesen
-      Nachweis ist unbekannt, ob der Block wirkt oder nur Tokens kostet.
-    - Dazu das A/B aus §6.5: schaden die `@(x,y)`-Koordinaten jetzt, wo es die Verdichtung gibt?
-    ⚠ **Konsequenz für die Staffelung:** §8 verlangt je eine Messung zwischen den Stufen. Wer Stufe 2
-    (Punktewertung) beginnt, bevor Stufe 1 abgenommen ist, gibt genau die Zuordenbarkeit auf, für die die
-    Staffelung existiert — dann wirken zwei Prompt-Änderungen gleichzeitig auf dieselben Entscheidungen.
-    Das ist vertretbar, aber es ist eine Entscheidung, keine Nachlässigkeit.
-  - **Stufe 2 ✅ gebaut** (LM-92, Prüfschritt `run_checks.sh score`): die OBJECTIVE-Zeile sagt jetzt, was
-    ein Ausgang **wert** ist statt nur, was höher rankt — solo 3, geteilt 1, sonst 0, samt der Lücke von
-    2 Punkten, die ein geteilter Sieg kostet. Bei abgeschaltetem allied victory erscheint der geteilte
-    Wert **nicht** (das Modell soll nichts über einen Ausgang lernen, den die Regeln nicht anbieten).
-    Der Systemprompt zeigt auf diese Zeile, statt die Rangfolge zu wiederholen — sonst driften beide.
-    ⚠ **Noch nicht gemessen.** §8 verlangt für Stufe 2 einen Pflichtlauf gegen
-    `alliance-reflex-todo95/affirm-gate`: erwartet werden **weniger geteilte Siege und mehr späte
-    Kündigungen**. Genau hier hat eine Prompt-Zeile schon einmal 4/4 gekippt.
-  - **Stufe 3b/3c ✅ gebaut** (V-07, V-08, Prüfschritt `run_checks.sh bloc`): ein **Block** ist die
-    Zusammenhangskomponente der Bündnisse — Pakte bleiben paarweise, der Block wird abgeleitet, damit
-    Speicherformat, MP-Protokoll, Diplomatie-UI und AL-71-Filter unangetastet bleiben. Gemeinsamer Sieg
-    nur, wenn **jedes** Mitglied seinen fairen Anteil erreicht (sonst trägt ein Riese Passagiere über die
-    Linie); Aufstände messen den Block über das **Maximum** aus Einzel- und Blockterm.
-    ⚠ Das Maximum ist nicht kosmetisch: mein erster Entwurf maß nur den Block und **senkte** damit die Last
-    des Riesen von 2,50 auf 1,63 — er vertiefte die Lücke, die er schließen sollte. Der Test hat es gefangen.
-  - **Offen in Stufe 3:** **3a** Beitritt mit Zustimmung aller Mitglieder (der invasive Teil: mehrseitige
-    Zustimmung in Order-Kette und UI) und **3d** Statistik-Kapitel für Blöcke > 2. Danach die
-    Pflicht-Balancemessung, slot-rotiert — kalibriert wird, bis ein Dreierblock nicht automatisch gewinnt.
-    ⚠ Solange 3a fehlt, verhindert der LM-88-Guard weiterhin jeden zweiten Pakt, die Blockregeln greifen
-    also noch nicht im Spiel — sie sind gebaut und getestet, aber unerreichbar.
-  - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
   - **Stufe 1g ✅ gebaut** (LM-94): die Lage sitzt jetzt **an der Option** — militärisch Sektor und
     `opens-dark` am Angriffs-/Expansionskandidaten, diplomatisch am Partner (wie breit er angrenzt, wie
     viele bekannte unbesetzte Sterne näher an ihm liegen). Grund: dieselben Fakten in der Bestandsliste
@@ -132,6 +38,78 @@
     — erwartet wird *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium
     wie FUT-40 D), plus das A/B aus §6.5, ob die Koordinaten jetzt schaden.
   - Stufen 2–5 (Punktewertung, Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
+  - ⚠ **Stufe 1 ist gebaut, aber NICHT abgenommen — bewusst verschoben am 30.07.** Der Code ist committet
+    (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
+    - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
+      festgenagelt: `exports/wrs_sim_stage1` (gebaut 30.07. aus einem Baum, dessen `scripts/` mit
+      `796b44a` identisch ist — geprüft per `git diff 796b44a HEAD -- scripts/`). Damit misst der Lauf
+      garantiert Stufe 1, egal was bis dahin dazukommt. `exports/` ist gitignored, das Binary also nicht
+      versioniert — falls es verloren geht, ist der Ersatzweg: Worktree auf `796b44a`, `.godot` aus dem
+      Hauptbaum hineinkopieren (sonst `class_name`-Kaskade), dann `./build_sim.sh`.
+    - Ein LLM-Lauf über die vier Standard-Seeds (42–45, gleiche Rotationen), ~2,5 h:
+      `python3 tools/run_betrayal_longgame.py situ-abnahme` — dort `BIN` auf `wrs_sim_stage1` zeigen lassen.
+    - Erwartet wird **keine Änderung im Ausgang** — Stufe 1 ist absichtlich kein Balance-Eingriff.
+    - Der eigentliche Prüfpunkt ist, ob die **Begründungen die Lage zitieren** (Ecke, Dunkelheit,
+      Wachstumsraum). Dasselbe Kriterium wie FUT-40 D: dort standen die Schild-Daten längst im Prompt und
+      wurden trotzdem nie benutzt — erst die Erwähnung im `reason` bewies, dass sie ankommen. Ohne diesen
+      Nachweis ist unbekannt, ob der Block wirkt oder nur Tokens kostet.
+    - Dazu das A/B aus §6.5: schaden die `@(x,y)`-Koordinaten jetzt, wo es die Verdichtung gibt?
+    ⚠ **Konsequenz für die Staffelung:** §8 verlangt je eine Messung zwischen den Stufen. Wer Stufe 2
+    (Punktewertung) beginnt, bevor Stufe 1 abgenommen ist, gibt genau die Zuordenbarkeit auf, für die die
+    Staffelung existiert — dann wirken zwei Prompt-Änderungen gleichzeitig auf dieselben Entscheidungen.
+    Das ist vertretbar, aber es ist eine Entscheidung, keine Nachlässigkeit.
+  - **Stufe 2 ✅ gebaut** (LM-92, Prüfschritt `run_checks.sh score`): die OBJECTIVE-Zeile sagt jetzt, was
+    ein Ausgang **wert** ist statt nur, was höher rankt — solo 3, geteilt 1, sonst 0, samt der Lücke von
+    2 Punkten, die ein geteilter Sieg kostet. Bei abgeschaltetem allied victory erscheint der geteilte
+    Wert **nicht** (das Modell soll nichts über einen Ausgang lernen, den die Regeln nicht anbieten).
+    Der Systemprompt zeigt auf diese Zeile, statt die Rangfolge zu wiederholen — sonst driften beide.
+    ⚠ **Noch nicht gemessen.** §8 verlangt für Stufe 2 einen Pflichtlauf gegen
+    `alliance-reflex-todo95/affirm-gate`: erwartet werden **weniger geteilte Siege und mehr späte
+    Kündigungen**. Genau hier hat eine Prompt-Zeile schon einmal 4/4 gekippt.
+  - **Stufe 2 messbereit auf eigenem Branch `fut49-scoring`** (abgezweigt von `fut49-perception`, also
+    Stufe 1 in der **abgenommenen** Fassung + Punktewertung, **ohne** Stufe 3 — verifiziert: Zahl an der
+    Option 12×, `SCORING` 4×, `_bloc_members` 0×). Binary `exports/wrs_sim_stage2`.
+    **Warum getrennt von Stufe 3:** beide wirken auf dieselbe Größe — wie oft ein geteilter Sieg zustande
+    kommt. Stufe 2 senkt, was er der KI *wert* ist; Stufe 3 ändert, wann er überhaupt *möglich* ist
+    (V-07) und wie Aufstände rechnen (V-08). Zusammen gemessen wäre ein Rückgang nicht zuzuordnen.
+    ⚠ Das Gegenargument „Stufe 3 wirkt ohne 3a ohnehin nicht" trägt nicht: V-07 und V-08 greifen **auch
+    bei Paaren**.
+    **Baseline steht schon**: `docs/sim-runs/perception-quantified-lm95` (gleiche Seeds, Stufe 1 allein) —
+    es braucht also nur den einen neuen Lauf. Erwartet: **weniger geteilte Siege, mehr späte Kündigungen**.
+    ⚠ Das alte `wrs_sim_stage2` (Stufe 1a–1e + Punktewertung) ist als
+    `wrs_sim_stage2_alt_1ae_verworfen` beiseitegelegt — es enthielt die **gescheiterte** Etikett-Fassung
+    von Stufe 1 und hätte den Vergleich verfälscht.
+  - ⚠ **Stufe 2 gemessen und NICHT abnehmbar** (`docs/sim-runs/scoring-complete-lm96`, 4 Seeds,
+    1 103 Entscheidungen, beide Hälften: Punktewertung **und** Beträge an der Kündigung):
+    - **Die Hauptwirkung fehlt**: geteilte Siege **1 von 4 → 1 von 4**. Der Befund „1 → 0" aus dem
+      unvollständigen Vorlauf hält über vier Seeds nicht.
+    - **Die Beträge werden nicht zitiert**: Kündigungsfrist **0**, Punktdifferenz **0**, Bestandsdauer
+      **0** von 1 103. Die Begründungen nennen das Bündnis zwar öfter (50 → 71 %, aber das sind 3/6
+      gegen 5/7 — zwei Ereignisse), der genannte Grund ist jedoch fast immer **Dominanz**.
+    - Belastbar ist ein Nebenbefund: **`affirm` fällt von 69 auf 28** — die Bestätigung wird seltener
+      reflexhaft gezogen, wenn an der Alternative Zahlen stehen.
+    ⚠ **Lehre, die LM-95 ergänzt:** „Betrag an die Option" wirkt dort, wo die Option **oft** gezogen wird
+    (Angriff/Expansion: jede Runde → 0 auf 5,1 % Zitate). Die Kündigung kommt **7× in 4 Spielen** vor; bei
+    so seltenen Entscheidungen setzt sich durch, was ohnehin jede Runde vorn steht.
+    ⚠ **Die naheliegende Deutung ist nicht „besserer Prompt", sondern:** ein geteilter Sieg ist
+    **mechanisch selten erreichbar** (1 von 4 in beiden Armen) — eine Bewertung greift ins Leere, wenn der
+    bewertete Ausgang kaum vorkommt. Damit steht **Stufe 3 (wann ist ein geteilter Sieg möglich)** vor
+    Stufe 2. Zusätzlich: dreimal T97–T100 ohne Sieger gegen zweimal in der Baseline — der Patt-Verdacht
+    aus §5 verstärkt sich.
+  - Stufen 3–5 (Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
+  - **Stufe 3b/3c ✅ gebaut** (V-07, V-08, Prüfschritt `run_checks.sh bloc`): ein **Block** ist die
+    Zusammenhangskomponente der Bündnisse — Pakte bleiben paarweise, der Block wird abgeleitet, damit
+    Speicherformat, MP-Protokoll, Diplomatie-UI und AL-71-Filter unangetastet bleiben. Gemeinsamer Sieg
+    nur, wenn **jedes** Mitglied seinen fairen Anteil erreicht (sonst trägt ein Riese Passagiere über die
+    Linie); Aufstände messen den Block über das **Maximum** aus Einzel- und Blockterm.
+    ⚠ Das Maximum ist nicht kosmetisch: mein erster Entwurf maß nur den Block und **senkte** damit die Last
+    des Riesen von 2,50 auf 1,63 — er vertiefte die Lücke, die er schließen sollte. Der Test hat es gefangen.
+  - **Offen in Stufe 3:** **3a** Beitritt mit Zustimmung aller Mitglieder (der invasive Teil: mehrseitige
+    Zustimmung in Order-Kette und UI) und **3d** Statistik-Kapitel für Blöcke > 2. Danach die
+    Pflicht-Balancemessung, slot-rotiert — kalibriert wird, bis ein Dreierblock nicht automatisch gewinnt.
+    ⚠ Solange 3a fehlt, verhindert der LM-88-Guard weiterhin jeden zweiten Pakt, die Blockregeln greifen
+    also noch nicht im Spiel — sie sind gebaut und getestet, aber unerreichbar.
+  - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
 - **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
   dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also
@@ -316,24 +294,6 @@
   inhaltlich unkritisch, mit llama weg. Ggf. Echo-Detektion + Retry bei höherer Temp; vermutlich nicht lohnend.
 
 # Werkzeuge für die KI (FUT-40)
-
-- **#100** **Stationen und Stations-Batterien werden ohne Betrag angeboten.** Die Optionszeile lautet heute
-  `- build 3 [forward] @(820,410): staging base toward the enemy — launch fighters from here to hit distant
-  stars with less morale loss` bzw. `- battery on ST3 (has 1/2)` — **reine Prosa, kein Materialpreis, keine
-  Reichweite, kein Ertrag.** FUT-40 §29 hat dazu die Zahl: Stationen wurden ~135× angeboten und **je einmal
-  gebaut**. Das ist dasselbe Muster wie das gescheiterte `opens-dark` aus FUT-49 Stufe 1g — und dort hat
-  erst die **Quantifizierung** gewirkt (0 Zitate → 5,1 %, `docs/sim-runs/perception-quantified-lm95`).
-  Der Schild-Teil von FUT-40 D wurde repariert (Kosten am Paar), der **Stations-Teil nicht**.
-  Was an die Zeile gehörte: Materialkosten, Bauzeit, welche Lücke sie überbrückt bzw. welche Sterne sie in
-  Reichweite bringt, Scan-Radius. Für die Batterie: Kosten in Schiffen und Wirkung.
-  ⚠ Eigene Änderung mit eigener Messung — **nicht** mit #101 bündeln, das ist eine andere Entscheidung.
-- **#101** **Reinforce-Ziele sind asymmetrisch bepreist.** Die Quelle trägt eine Zahl, das Ziel keine:
-  `spare interior fighters to send: S1(F12), S4(F8)` gegen `needed at (frontier/threatened): S5, S7`.
-  Das Modell erfährt also, **wie viel** es schicken kann, aber nicht, **wie dringend** ein Ziel es braucht —
-  wie bedroht es ist, wie groß die Lücke zum Angreifer, was ein Verlust kosten würde. Damit ist die
-  Zielwahl beim Verstärken unbepreist, während sie beim Angriff vollständig bepreist ist
-  (`estDef9 CAN-TAKE`). Gleiche Klasse wie #100, aber eine **andere** Entscheidung — getrennt messen.
-
 
 - **#26** P3 Carrier/Intercept der KI anbieten — **bricht human-only, braucht explizites Go.** Beide sind heute
   ausschließlich Mensch-Werkzeuge; die KI übt sie nie aus, deshalb ist ihre Balance nur per Playtest prüfbar.

@@ -309,9 +309,28 @@ in §1–§5 als Probleme benannt sind:
    Gegenteil von heute (§1.2), wo ein Paar seine Schwelle *leichter* erreicht als ein Einzelner.
 
 ⚠ **Neues Risiko:** ein Dreierblock in einer Viererpartie ist 3 gegen 1 und könnte das Spiel sofort
-beenden. Die Siegschwelle muss also mit der Blockgröße **wachsen**, sonst ersetzt der Block den Alleingang
-statt ihn zu ergänzen. Das ist die erste Stellschraube, die vor allen anderen kalibriert werden muss — und sie hängt mit §7.8
-zusammen: Sieg und Rebellion müssen dieselbe Antwort darauf geben, ob ein Block eine Einheit ist.
+beenden. Der Entwurf begegnet dem **nicht mit einer Regel, sondern mit dem Preis** (entschieden 2026-07-31):
+die Siegbedingung bleibt „kombinierte Produktion über der Schwelle", **ohne** Skalierung nach Blockgröße und
+**ohne** Mindestbeitrag je Mitglied. Was den Dreierblock unattraktiv macht, ist Punkt 4 oben — jedes
+Mitglied bekommt **einen** Punkt statt drei, und je größer der Block, desto schlechter das Geschäft für
+jeden, der auch allein gewinnen könnte. Dazu kommt die Zustimmungspflicht aller Mitglieder beim Beitritt
+(3a): wer führt, muss dem Beitritt eines Dritten aktiv zustimmen und verwässert damit seinen eigenen Sieg.
+
+Der **Mitläufer ist dabei ausdrücklich erlaubt**. Wer 3 % hält und einen Riesen zum gemeinsamen Sieg
+überredet, bekommt denselben Punkt wie der, der die Arbeit gemacht hat. Das ist kein Fehler, sondern der
+Motor: **der Anreiz lebt von der Ungerechtigkeit** — genau weil das Teilen ärgerlich ist, wird der
+Alleingang attraktiv. Und unfair ist es in keinem Sinn, der zu beheben wäre: beide haben dem Pakt
+zugestimmt, für den Schwachen ist es ein Verhandlungserfolg, der ihm sonst gar keine Punkte gebracht hätte.
+
+Ein früher Entwurf hatte hier einen **Boden je Mitglied** (jedes Mitglied muss seinen fairen Anteil
+erreichen). Er ist verworfen, aus zwei Gründen: er hätte genau die Ungerechtigkeit weggeräumt, die den
+Alleingang attraktiv macht, und er hätte einen ohnehin seltenen Ausgang weiter verknappt — geteilte Siege
+kommen in **1 von 4** Spielen vor (`docs/sim-runs/scoring-complete-lm96`), und was selten eintritt, kann
+man nicht abwägen.
+
+Die Kopplung zu §7.8 bleibt: Sieg und Rebellion müssen dieselbe Antwort darauf geben, ob ein Block eine
+Einheit ist. Der Sieg summiert den Block (V-07), die Rebellion misst ihn ebenfalls (V-08) — das schließt
+das Schlupfloch, das ein Bündnis heute zum Aufstandsvermeidungswerkzeug macht.
 
 ### 7.2 Tiebreaker: seltener ausgelöscht zu werden (E1, geklärt 2026-07-30)
 
@@ -545,75 +564,10 @@ Universumsgrenzen, die der Mensch seit Runde 1 sieht. Lohnt sich auch dann, wenn
 | 1c | **Wachstumsraum**: bekannte Neutrale, wem am nächsten | 3 Neutrale näher an mir, 1 näher an p1 → „3 nearest to you, 1 to p1" |
 | 1d | **Anmarschwege** und Grenzbreite je Rivale | ein Grenzsystem trägt beide Zugänge → wird als Engstelle benannt |
 | 1e | **Alter der Information** je Rivale („seit Runde 14 nicht gesehen") | erinnertes System behält sein `seen_turn` |
-| **1f** | **Richtungsmarke AM SYSTEM** — ohne sie bleibt der Block für die Zielwahl wirkungslos (s. u.) | eine Option in der Nordhälfte traegt `N`; ein System an der Grenze zu p1 traegt `faces p1` |
 
-⚠ **1f ist der Teil, der den Block erst wirksam macht.** Uebersicht und Optionen sprechen heute
-verschiedene Sprachen: der Block sagt „du sitzt in der Suedwest-Ecke, p1 grenzt von Norden an“, die
-Optionen sagen `S12 @(340,520) F8 estDef 6`. Um „S12 angreifen“ mit „p1 drueckt von Norden“ zu verbinden,
-muesste das Modell die Koordinate **selbst** gegen die Universumsgrenzen rechnen — genau die Arbeit, die
-der Block abnehmen soll. Damit informiert er die **Haltung** (Stufe 1: angreifen/verteidigen/expandieren),
-aber nicht die **Zielwahl** (Stufe 2), weil die konkreten Optionen keine Richtungsmarke tragen.
-
-Der Fix ist derselbe wie bei FUT-40 D, wo die Schildkosten erst wirkten, als sie **am Paar** standen statt
-im Regelwerk: die Richtung gehoert **an das System**. Drei Marken bieten sich an — der Sektor (dieselben
-Stufen wie im Block), wessen Grenze es zugewandt ist, und ob dahinter Unerkundetes liegt. Die letzte ist
-selbst ein Entscheidungsgrund: ein System am Rand des Unbekannten ist mehr wert, als seine Produktion
-vermuten laesst.
-
-**Abnahme:** ein LLM-Lauf über die vier Standard-Seeds, gegen `alliance-reflex-todo95/affirm-gate` als
-Baseline (gleiche Seeds, gleiche Rotationen, dazwischen genau die Wahrnehmung).
-
-⚠ **Ein anderer Spielverlauf ist KEIN Fehlschlag, sondern der Zweck.** Zwei Dinge sind hier zu trennen:
-eine **Balance**-Änderung (die Regeln bevorzugen etwas anderes) findet nicht statt — es wurde keine
-Mechanik angefasst; eine **Fähigkeits**-Änderung (die KI entscheidet besser) ist genau das Ziel, und
-bessere Entscheidungen verschieben Verläufe. „Keine Regeländerung, also kein anderer Ausgang" ist ein
-Fehlschluss.
-
-Damit die drei Größen:
-
-| | erwartet | Bedeutung |
-|---|---|---|
-| **Begründungen zitieren die Lage** | ja, und zwar bei der **Zielwahl**, nicht nur als vage Himmelsrichtung | der eigentliche Prüfpunkt (Kriterium wie FUT-40 D) |
-| **Verläufe/Ausgänge verschieben sich** | möglich, ausdrücklich in Ordnung | die Änderung ist **symmetrisch** — alle vier Spieler bekommen den Block, also gibt es keine gerichtete Erwartung, wer gewinnt |
-| **Verschlechterung** | nein — das wäre das Warnsignal | mehr verworfene Orders, mehr Fallbacks, spürbar längere Antwortzeiten durch den größeren Prompt |
-
-⚠ **Was der Lauf NICHT kann:** eine Fähigkeitsverbesserung am Ausgang belegen. Bei vier Spielen dominiert
-die Startposition (§1, `perm24-…-seed7`); Siegverschiebungen sind bei diesem n weder Beleg noch Gegenbeleg.
-Beobachtbar sind der **Mechanismus** (Begründungen) und die **Abwesenheit von Verschlechterung**
-(Ausschussquote, Fallbacks, Latenz).
-
-Zusätzlich das A/B aus §6.5: schaden die Koordinaten jetzt, wo es die Verdichtung gibt?
-
-### Stufe 1g — die Lage AN DIE OPTION, doppelt genutzt (aus der Abnahme, 30.07.)
-
-**Befund der Abnahme** (`docs/sim-runs/perception-stage1-todo99`): der grobe Block wird gelesen
-(Raumsprache 12 % → 20 %), die **Marken am System nicht** — 0 Zitate über 392 Entscheidungen. Keine
-Verschlechterung, und der Block kostet nur 126 Zeichen.
-
-**Die Erklärung ist strukturell.** Der Prompt sagt ausdrücklich *„every option below is ALREADY scored for
-you … trust them and pick"*: entschieden wird aus den **Optionslisten**. Die Marken hängen in der
-**Bestandsliste**. Eine Angriffsoption trägt heute `S12[p2 d340 t3 prod4 estDef9 CAN-TAKE regrows+4]` —
-Entfernung, Zeit, Produktion, Stärke, **keine Lage**. Exakt FUT-40 D vor dem Fix.
-
-**Dieselbe Rechnung, zwei Verbraucher:**
-
-| | Marke an | Inhalt |
-|---|---|---|
-| **militärisch** | Angriffs-, Expansions-, Reinforce-Option | Sektor; wessen Grenze sie berührt; ob sie Unerkundetes aufschließt |
-| **diplomatisch** | Partner-Option | wie breit er angrenzt; **wie viele unbesetzte Sterne näher an ihm liegen als an mir** |
-
-Die diplomatische Hälfte ist der Punkt, an dem §6 endlich greift: eine Bündniswahl braucht **wer wächst**,
-nicht wer *ist* groß — und die Wachstumsraum-Zahl aus 1c beantwortet das, sobald sie am Partner steht statt
-in der Übersicht.
-
-**Der grobe Block bleibt.** Er trägt die **Haltung** (Runden-Stufe 1), die Per-Option-Marke die
-**Zielwahl** (Runden-Stufe 2). Damit stützt die Wahrnehmung dieselbe Zweiteilung, die #17 verteidigt hat.
-
-⚠ **Zwei Risiken.** Der Token-Preis skaliert anders: eine Marke pro Option multipliziert sich mit der
-Kandidatenzahl, während der Block einmalig 126 Zeichen kostet. Und nach §7.9 wird jede angebotene Größe
-ausgeübt, *weil* sie angeboten wird — ein „opens the dark east" an jeder zweiten Option könnte das Modell
-Ränder jagen lassen statt Produktion. Prüfkriterium unverändert: Nennung in der **Begründung**, und keine
-Verschlechterung.
+**Abnahme:** ein LLM-Lauf über die vier Standard-Seeds; erwartet wird *keine* Verhaltensänderung im
+Ausgang, wohl aber, dass die Begründungen die Lage zitieren (dasselbe Kriterium wie FUT-40 D: taucht die
+neue Information im `reason` auf?). Zusätzlich das A/B aus §6.5: schaden die Koordinaten jetzt?
 
 ### Stufe 2 — Punktewertung 3/1/0 als KI-Zielfunktion (E4)
 
@@ -621,10 +575,27 @@ Verändert Verhalten, aber keine Regeln: die OBJECTIVE-Zeile (AL-70) sagt statt 
 was ein Alleinsieg (3), ein geteilter Sieg (1) und eine Niederlage (0) wert sind, und dass solo klar
 vorzuziehen ist.
 
-- Test: die Zeile erscheint mit den richtigen Werten je Siegbedingung und bei allied victory an/aus.
-- **Messung Pflicht:** vier Seeds gegen das Archiv `alliance-reflex-todo95/affirm-gate`. Erwartet:
-  weniger geteilte Siege, mehr späte Kündigungen. ⚠ Genau hier hat eine Prompt-Zeile schon einmal 4/4
-  gekippt — ohne Messlauf nicht committen.
+**Stufe 2 hat ZWEI Hälften** — die Ansage und die Anwendung:
+
+1. die **OBJECTIVE-Zeile** nennt, was ein Ausgang wert ist (LM-92);
+2. die **Kündigungs- und Angebotsoption** nennen die Beträge, mit denen dieser Wert dort ausgerechnet
+   wird: Bestandsdauer, Kündigungsfrist als Preis des Ausstiegs, sichtbare Stärke des Partners, und um
+   wie viel ein Alleinsieg das Teilen schlägt (LM-96).
+
+⚠ **Diese zweite Hälfte ist kein Folgeschritt.** Ein erster Lauf ohne sie
+(`docs/sim-runs/scoring-incomplete-todo99`) maß den Zustand, in dem der Prompt die Währung *nennt* und
+sie genau dort *verschweigt*, wo damit zu rechnen wäre — strukturell dasselbe wie Stufe 1a–1f ohne 1g.
+Er wurde nach drei Seeds abgebrochen. Belege daraus, mit Vorbehalt: geteilte Siege 1 → 0 (ein Spiel ging
+von „Runde 18, geteilt" auf „Runde 100, kein Sieger" — **mehr Patt statt mehr Sieg**, die Gefahr aus §5),
+Bündnisdauern **nicht stabil** (nach zwei Seeds sah es nach Vergleichmäßigung aus, der dritte lieferte
+1 und 1), Begründungsquote der Kündigungen unverändert schlecht (40 → 50 %).
+
+- Test: die Zeile erscheint mit den richtigen Werten je Siegbedingung und bei allied victory an/aus; die
+  ALLY- und OFFER-Option tragen ihre Beträge (beides in `run_checks.sh score` bzw. `situ`).
+- **Messung Pflicht, gegen `perception-quantified-lm95` (Stufe 1 abgenommen):** erwartet weniger geteilte
+  Siege und begründetere Kündigungen. ⚠ Genau hier hat eine Prompt-Zeile schon einmal 4/4 gekippt — ohne
+  Messlauf nicht abnehmen. Und **zwei Seeds reichen nicht**: sie haben in dieser Sitzung dreimal in die
+  Irre geführt.
 
 ### Stufe 3 — Blöcke statt Paare, mit skalierender Schwelle **und** blockweiter Rebellion (E3, §7.1, §7.8)
 
@@ -634,12 +605,15 @@ nicht, wäre der Block ein dominanter Zug.
 | # | Inhalt | Test |
 |---|---|---|
 | 3a | Beitritt zu bestehendem Pakt, Zustimmung **aller** Mitglieder | zwei Mitglieder, einer stimmt nicht zu → kein Beitritt |
-| 3b | Siegschwelle **wächst mit der Blockgröße** | Dreierblock erreicht die Zweier-Schwelle → gewinnt **nicht** |
+| 3b | Geteilter Sieg = **kombinierte** Produktion über der Schwelle, ohne Boden je Mitglied (V-07) | Riese trägt Mitläufer über die Linie → gewinnt, Block knapp darunter → gewinnt nicht |
 | 3c | Rebellion: Schwelle gegen Blockmacht, Risiko je Mitglied nach Anteil | Zwerg im Riesenblock bekommt Aufstandsdruck, aber weniger als der Riese |
 | 3d | Statistik-Kapitel zeigt Blöcke > 2 korrekt (SC-28a) | Dreierblock erscheint mit korrektem Anteil |
 
-**Messung Pflicht** (Balance): slot-rotiert, vier Seeds. Kalibriert wird 3b, bis ein Dreierblock nicht
-automatisch gewinnt.
+**Messung Pflicht** (Balance): slot-rotiert, vier Seeds, gegen `docs/sim-runs/scoring-complete-lm96`.
+Die offene Frage ist **nicht** 3b (dort gibt es nichts mehr zu kalibrieren), sondern ob der Preis allein
+trägt: bilden sich Dreierblöcke, und beenden sie Partien früh? Zu messen sind Blockgrößen über die Zeit,
+die Zahl geteilter Siege und die Rundenzahl beim Spielende. Fällt der Alleingang aus, ist der Punktabstand
+zu schwach — dann ist die Stellschraube `SCORE_SOLO_WIN`/`SCORE_SHARED_WIN`, nicht ein Boden.
 
 ### Stufe 4 — Laufzeit als verhandelter Term (§3, §3.1)
 
