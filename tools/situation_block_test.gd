@@ -152,27 +152,42 @@ func _check_direction_tags(b: Rect2) -> void:
 		_fail("1f: a rival across the whole map counted as adjoining")
 
 
-## 1g — the mark has to sit ON THE OPTION, and the partner facts ON THE PARTNER. The inventory placement
-## from 1f was cited 0 times in 392 decisions; the prompt tells the model to pick from the option lists, so
-## that is where a decision input belongs (same lesson as FUT-40 D).
+## 1g — the mark sits ON THE OPTION and carries a QUANTITY.
+##
+## The first version put a label there (`opens-dark`): it appeared on 378 options and was cited 0 times in
+## 141 decisions. What the model actually argues with are magnitudes — production 64%, estDef 45%,
+## arrival turn 46%, dominance 72% — so a label had nothing to be weighed against. It now counts the
+## unseen map sectors a system would REVEAL, i.e. what capturing it buys.
 func _check_option_marks(b: Rect2) -> void:
-	# Lean by design: an option line repeats per candidate, and the owner is already named there, so the
-	# option mark must NOT carry `faces pN` — only the sector and whether it opens new ground.
-	var rim := Vector2(b.position.x + b.size.x * 0.08, b.get_center().y)
-	var st := {"player_id": 0, "current_turn": 10, "owned_systems": [{"position": b.get_center()}],
-		"known_systems": []}
-	var mark: String = LlmPromptBuilder._opt_dir_tag(rim, st)
-	if not " W" in mark:
-		_fail("1g: a western target is not marked W — got '%s'" % mark)
-	if not "opens-dark" in mark:
-		_fail("1g: nothing known lies beyond it, yet it is not marked opens-dark — got '%s'" % mark)
-	if "faces p" in mark:
-		_fail("1g: the option mark repeats the owner, which the option already names — got '%s'" % mark)
-	# Control: with known territory further out it must NOT claim to open new ground.
-	var st2 := {"player_id": 0, "current_turn": 10, "owned_systems": [{"position": b.get_center()}],
-		"known_systems": [{"owner_id": 2, "position": Vector2(b.position.x + 2.0, b.get_center().y), "seen_turn": 9}]}
-	if "opens-dark" in LlmPromptBuilder._opt_dir_tag(rim, st2):
-		_fail("1g: still marked opens-dark although a known system lies beyond it")
+	# An empire in the west, the east unexplored: the count must RISE toward the dark, or it carries no
+	# information. A constant would pass any "the mark is present" check while telling the model nothing.
+	var owned: Array = []
+	for i in range(4):
+		owned.append({"position": Vector2(b.position.x + b.size.x * 0.15,
+			b.position.y + b.size.y * (0.2 + 0.2 * i))})
+	var st := {"player_id": 0, "current_turn": 10, "owned_systems": owned, "known_systems": []}
+	var home: String = LlmPromptBuilder._opt_dir_tag(
+		Vector2(b.position.x + b.size.x * 0.2, b.get_center().y), st)
+	var dark: String = LlmPromptBuilder._opt_dir_tag(
+		Vector2(b.position.x + b.size.x * 0.8, b.get_center().y), st)
+	var n_home := _count(home)
+	var n_dark := _count(dark)
+	if n_dark <= n_home:
+		_fail("1g: the count does not rise toward the unexplored (%d at home vs %d in the dark)" % [n_home, n_dark])
+	if not " E" in dark:
+		_fail("1g: an eastern target is not tagged E — got '%s'" % dark)
+	if "faces p" in dark:
+		_fail("1g: the option mark repeats the owner, which the option already names — got '%s'" % dark)
+
+	# Control: surrounded by own systems there is nothing new to reveal, so no count at all.
+	var dense: Array = []
+	for gx in range(5):
+		for gy in range(5):
+			dense.append({"position": Vector2(b.position.x + b.size.x * (0.1 + 0.2 * gx),
+				b.position.y + b.size.y * (0.1 + 0.2 * gy))})
+	var full := {"player_id": 0, "current_turn": 10, "owned_systems": dense, "known_systems": []}
+	if _count(LlmPromptBuilder._opt_dir_tag(b.get_center(), full)) != 0:
+		_fail("1g: still promises unseen ground although the whole map is known")
 
 	# The diplomacy half: how broadly they border, and how many known neutrals sit nearer to THEM.
 	var mine := Vector2(b.position.x + b.size.x * 0.2, b.get_center().y)
@@ -186,17 +201,15 @@ func _check_option_marks(b: Rect2) -> void:
 	var ps: String = LlmPromptBuilder.partner_situation(dst, 1)
 	if not "borders you along 2" in ps:
 		_fail("1g/diplo: border width wrong — got '%s'" % ps)
-	# Control: an unseen player yields nothing rather than a confident zero.
 	if LlmPromptBuilder.partner_situation(dst, 3) != "":
 		_fail("1g/diplo: a player never seen still produces a situation line")
 
-	# ⚠ The wiring, not just the helper. 1f failed precisely because a correct helper sat in the wrong
-	# place, so this drives diplomacy_options() and checks the PARTNER LINE itself carries the facts.
+	# The wiring, not just the helper — 1f failed because a correct helper sat in the wrong place.
 	var infos: Array = []
 	for i in range(3):
 		infos.append({"id": i, "is_eliminated": false})
 	var wst := dst.duplicate(true)
-	wst["current_turn"] = 9            # past ALLIANCE_OPENING_MIN_TURN
+	wst["current_turn"] = 9
 	wst["players_info"] = infos
 	wst["alliances"] = []
 	wst["negotiations"] = []
@@ -205,9 +218,17 @@ func _check_option_marks(b: Rect2) -> void:
 	wst["ruleset"] = Ruleset.new()
 	var opts: String = LlmPromptBuilder.diplomacy_options(wst)
 	if not "negotiate to propose" in opts:
-		_fail("1g/diplo: no partner option at all — the check would prove nothing (got: %s)" % opts.strip_edges().substr(0, 120))
+		_fail("1g/diplo: no partner option at all — the check would prove nothing")
 	elif not "borders you along" in opts:
-		_fail("1g/diplo: the partner OPTION does not carry the situation — helper right, placement wrong (got: %s)" % opts.strip_edges().substr(0, 200))
+		_fail("1g/diplo: the partner OPTION does not carry the situation — helper right, placement wrong")
+
+
+## Number in a "revealsN-unseen" mark, or 0 when the mark is absent.
+func _count(tag: String) -> int:
+	var re := RegEx.new()
+	re.compile("reveals([0-9]+)-unseen")
+	var m := re.search(tag)
+	return int(m.get_string(1)) if m else 0
 
 
 func _at(pos: Vector2) -> Array:
