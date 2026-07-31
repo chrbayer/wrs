@@ -706,7 +706,7 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 		return
 	# FUT-49 §8 Stufe 3a (AL-01a) — an allied player may take a further partner; that is joining a bloc.
 	# The rule is asked from AllianceRules so this copy cannot drift from main.gd's and the prompt's (#45).
-	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances):
+	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids()):
 		return
 	var terms_in: Dictionary = data.get("terms", {})
 	var terms := {
@@ -866,7 +866,7 @@ func _ai_alliance_negotiate(player_id: int, target_id: int,
 	if _game.players[target_id].is_eliminated:
 		return
 	# FUT-49 §8 Stufe 3a — same rule as the human path, from the same place (see _handle_alliance_negotiate).
-	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances):
+	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids()):
 		return
 	# FUT-37 Phase 1.5: player_id is player_a (initiator) → pay_a = what I give, pay_b = what I demand.
 	var terms := {
@@ -1015,7 +1015,7 @@ func _try_form_alliance(neg_id: String) -> void:
 	var to_cancel: Array = []
 	for nid in _alliance_negotiations:
 		var n = _alliance_negotiations[nid]
-		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], _game.alliances):
+		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], _game.alliances, _game._active_player_ids()):
 			to_cancel.append(nid)
 		elif n["player_a"] in new_bloc or n["player_b"] in new_bloc:
 			n["approved_by"] = []
@@ -2421,7 +2421,7 @@ func _state_for(pid: int) -> Dictionary:
 		# path) — a candidate the guard will reject is the #45 gap rebuilt in the offer form.
 		if other == pid or _game.players[other].is_eliminated or _game.players[other].is_ai:
 			continue
-		if AllianceRules.may_negotiate(pid, other, _game.alliances):
+		if AllianceRules.may_negotiate(pid, other, _game.alliances, _game._active_player_ids()):
 			eligible.append(other)
 	state["alliance_candidates"] = eligible
 	return state

@@ -63,8 +63,12 @@ func _process(_d: float) -> bool:
 		_phase = "creating"
 		_send(0, {"type": "create_game", "protocol": ShipTypes.PROTOCOL_VERSION,
 			"player_name": NAMES[0],
-			"settings": {"max_players": 3,
-				"slots": [{"type": "human"}, {"type": "human"}, {"type": "human"}],
+			# ⚠ FOUR slots, not three. With three players a bloc of three IS every active player, which
+			# AL-01b forbids — the join would be refused for the right reason and the test would prove
+			# nothing about consent. The fourth slot is an AI purely to keep the cap off.
+			"settings": {"max_players": 4,
+				"slots": [{"type": "human"}, {"type": "human"}, {"type": "human"},
+					{"type": "ai", "tactic": Player.AiTactic.BALANCED}],
 				"galaxy_size": "small", "victory": "dom60", "public": false, "diplomacy": true}})
 	# B and C join as soon as their sockets are open and the code is known.
 	if not _code.is_empty():

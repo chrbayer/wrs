@@ -38,6 +38,7 @@ const DE: Dictionary = {
 	"player_turn": "Spieler %d ist dran\n\n%s\n\nAuf Weiter klicken wenn bereit",
 	"wins": "%s gewinnt!",
 	"allied_wins": "%s und %s siegen gemeinsam (Bündnis-Sieg)!",
+	"bloc_wins": "%s gewinnen gemeinsam als Block!",
 	"game_over": "Spiel beendet",
 
 	# Buttons
@@ -723,6 +724,7 @@ const EN: Dictionary = {
 	"player_turn": "Player %d's Turn\n\n%s\n\nClick Continue when ready",
 	"wins": "%s Wins!",
 	"allied_wins": "%s and %s win together (Allied Victory)!",
+	"bloc_wins": "%s win together as a bloc!",
 	"game_over": "Game Over",
 
 	# Buttons

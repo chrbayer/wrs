@@ -365,6 +365,8 @@ Allianzen und Blöcke:
 • Wer jemanden anspricht, der schon Partner hat, tritt dessen Block bei — und dafür müssen ALLE bisherigen Mitglieder zustimmen. Ein einziges "Ablehnen" beendet die Verhandlung
 • Als Mitglied wirst du gefragt, wenn dein Partner jemanden aufnehmen will: du unterschreibst nicht und zahlst nichts, aber ohne dein Ja kommt es nicht zustande
 • Nicht möglich ist ein Pakt mit jemandem, der schon in deinem Block ist, oder solange einer von beiden in einer Kündigungsfrist steckt
+• ⚠ Ein Block darf nie ALLE noch aktiven Spieler umfassen. Sonst gewinnt er in dem Moment, in dem er entsteht — zusammen hält er dann die ganze Karte, jede Schwelle ist schon gerissen. Bei nur noch zwei Überlebenden ist deshalb gar kein neuer Pakt mehr möglich
+• ⚠ Entsteht ein solcher Gesamtblock durch Eliminierung — ein Dreierblock, und der vierte Spieler fällt —, dann löst er sich **sofort** auf, ohne Kündigungsfrist, und laufende Verhandlungen enden mit ihm. Die Frist schützt vor Überraschung; hier hat niemand gekündigt und niemand wird hintergangen. Bei eingeschaltetem Bündnis-Sieg greift die Auflösung nicht: dort gewinnt der Block vorher gemeinsam
 • ⚠ Ein Block gewinnt gemeinsam, wenn die SUMME der Produktion die Siegschwelle erreicht — auch dann, wenn ein Mitglied fast nichts beisteuert. Jedes Mitglied bekommt denselben einen Punkt, ein Alleingang bringt drei. Ein Mitläufer aufzunehmen ist deshalb ein echter Preis, kein Gefallen
 • ⚠ Für Aufstände zählt die Macht des ganzen Blocks, nicht nur die eigene: ein Bündnis mit einem Riesen schützt dich nicht vor Rebellionen, es bringt dir welche ein
 
@@ -400,7 +402,9 @@ Freiwillige Flottengeschenke:
 Bündnis-Sieg (optional):
 • Standardmäßig kann nur ein einzelner Spieler gewinnen. Die Spieloption "Allied Victory" erlaubt einen gemeinsamen Sieg.
 • Ein Alleinsieg wird immer zuerst geprüft — er zählt mehr als ein geteilter Sieg.
-• Ist die Option aktiv, siegt eine aktive Allianz gemeinsam, wenn (Eroberung) die letzten zwei Überlebenden verbündet sind oder (Dominanz) ihre KOMBINIERTE Produktion die Schwelle erreicht.
+• Ist die Option aktiv, siegt ein Block gemeinsam, wenn (Eroberung) alle Überlebenden ein intakter Block sind — nicht nur bei genau zweien — oder (Dominanz) seine KOMBINIERTE Produktion die Schwelle erreicht.
+• Gezählt wird nur ein INTAKTER Block: wer gekündigt hat, ist raus. Sonst könnte man Frist ansagen, alle Vorteile behalten und trotzdem mitgewinnen.
+• Jedes Mitglied bekommt denselben einen Punkt, ein Alleingang drei. Je größer der Block, desto schlechter das Geschäft.
 • Für einen schwachen Partner lohnt ein Bündnis dadurch auch langfristig — ohne die Option hilft es ihm nie bis zum Sieg.
 
 Allianz kündigen:
@@ -786,6 +790,8 @@ Alliances and blocs:
 - Approaching someone who already has partners means joining their bloc — and EVERY current member must consent. A single "Refuse" ends the negotiation
 - As a member you are asked whenever your partner wants to admit someone: you sign nothing and pay nothing, but it does not form without your yes
 - What is not possible: a pact with someone already in your bloc, or while either side is serving a notice period
+- ⚠ A bloc may never hold ALL remaining active players. It would win the instant it formed — together it holds the whole map, so every threshold is already met. With only two survivors left, no new pact is possible at all
+- ⚠ If elimination produces such a total bloc — three allied, and the fourth player falls — it dissolves **immediately**, with no notice period, and pending negotiations end with it. The notice protects against surprise; here nobody gave notice and nobody is being crossed. With allied victory switched on the dissolution never bites: the bloc wins together first
 - ⚠ A bloc wins together when the SUM of its production reaches the victory threshold — even if one member contributed almost nothing. Every member scores the same single point, while winning alone scores three. Admitting a passenger is a real price, not a favour
 - ⚠ Revolts measure the whole bloc's power, not just your own: allying with a giant does not shield you from rebellion, it earns you some
 
@@ -821,7 +827,9 @@ Voluntary fleet gifts:
 Allied Victory (optional):
 - By default only a single player can win. The "Allied Victory" game option allows a shared win.
 - A solo win is always checked first -- it is worth more than a shared win.
-- With the option on, an active alliance wins together when (conquest) the last two survivors are allied, or (dominance) their COMBINED production reaches the threshold.
+- With the option on, a bloc wins together when (conquest) all survivors form one intact bloc -- not only when there are exactly two -- or (dominance) its COMBINED production reaches the threshold.
+- Only an INTACT bloc counts: whoever gave notice is out. Otherwise you could serve notice, keep every benefit and still collect the shared win.
+- Every member scores the same single point; winning alone scores three. The larger the bloc, the worse the deal.
 - This makes an alliance worthwhile for a weak partner in the long run -- without the option it never helps them all the way to victory.
 
 Terminating an alliance:

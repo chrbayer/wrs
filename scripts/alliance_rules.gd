@@ -49,10 +49,16 @@ static func bloc_members(player_id: int, alliances: Array) -> Array:
 ##  - Already in the same bloc: a pact would add nothing, they are connected and already bound by AL-21.
 ##  - Either side is serving a NOTICE period: AL-23a says a terminating alliance still binds, so joining a
 ##    bloc mid-exit would drag the partner one is walking out on along with it.
-static func may_negotiate(a: int, b: int, alliances: Array) -> bool:
+static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array) -> bool:
 	if a == b or a < 0 or b < 0:
 		return false
 	if b in bloc_members(a, alliances):
+		return false
+	# ⚠ A bloc may never hold EVERY active player. Without the cap a pact that includes everyone wins the
+	# moment it forms — the combined share is the whole map, so any threshold is already met — and the
+	# game ends before it is played. The cap is also what makes the endgame pact impossible: with two
+	# survivors left, any pair IS everyone, so there is nothing left to negotiate about.
+	if active_ids.size() > 0 and required_approvers(a, b, alliances).size() >= active_ids.size():
 		return false
 	for al in alliances:
 		if str(al.get("status", "")) != "terminating":
@@ -92,3 +98,32 @@ static func pending_approvers(player_a: int, player_b: int, alliances: Array,
 ## pay ships and set logistics; consenting members just say yes.
 static func is_signatory(player_id: int, player_a: int, player_b: int) -> bool:
 	return player_id == player_a or player_id == player_b
+
+
+## Does this player's bloc already hold every active player? Elimination can bring this about with nobody
+## doing anything — a bloc of three among four is legal until the fourth falls — so the cap cannot be
+## enforced at formation alone.
+##
+## When shared victory is ON this is harmless: the victory check runs first and the bloc simply wins
+## together (provided its combined production clears the threshold; neutrals and rebels hold production
+## too, so "everyone is allied" does not by itself mean 100 %). When shared victory is OFF it is a dead
+## end — nobody can ever win, and AL-21 forbids the survivors from fighting — which is why such a bloc
+## dissolves at once (AL-01b).
+static func bloc_is_total(player_id: int, alliances: Array, active_ids: Array) -> bool:
+	if active_ids.size() < 2:
+		return false
+	var members: Array = bloc_members(player_id, alliances)
+	if members.size() < 2:
+		return false
+	for a in active_ids:
+		if not a in members:
+			return false
+	return true
+
+
+## The bloc as VICTORY sees it: only pacts that are `active`. AL-23a's exception — a pair must not be able
+## to give notice, keep every battlefield benefit and still collect the joint win — applies to a bloc of
+## any size, so the closure has to run on the narrower list rather than on all non-dissolved ones.
+static func intact_bloc_members(player_id: int, alliances: Array) -> Array:
+	return bloc_members(player_id, alliances.filter(
+		func(al): return str(al.get("status", "")) == "active"))

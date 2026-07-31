@@ -21,6 +21,7 @@ func _init() -> void:
 	_check_free_field_offers_everyone()
 	_check_allied_proposer_may_still_join()
 	_check_same_bloc_is_not_offered()
+	_check_cap_is_not_the_same_bloc_rule()
 	_check_notice_period_still_blocks()
 	_check_bloc_members_are_asked_to_consent()
 	_check_join_tag_is_quantified()
@@ -132,10 +133,31 @@ func _check_allied_proposer_may_still_join() -> void:
 func _check_same_bloc_is_not_offered() -> void:
 	_expect(_partners([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}]), [2, 3],
 		"the direct partner is not offered again")
+	# With four players a bloc of three leaves exactly one outsider — and admitting HIM would make the bloc
+	# total, which AL-01b forbids. So nobody is offered: p1 and p2 are already inside, p3 is barred by the
+	# cap. Both reasons at once, which is why the next check separates them.
 	_expect(_partners([
 		{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"},
 		{"player_a": 1, "player_b": 2, "status": "active", "id": "al_1"},
-	]), [3], "a bloc member reached through a chain is not offered")
+	]), [], "a chain of three among four players leaves nobody to approach")
+
+
+## AL-01b separated from the same-bloc rule: with FIVE players a bloc of three still has room, so the
+## outsiders are offered. Without this the check above could pass because the chain rule swallowed
+## everything, and the cap would be untested here.
+func _check_cap_is_not_the_same_bloc_rule() -> void:
+	var st := _state([
+		{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"},
+		{"player_a": 1, "player_b": 2, "status": "active", "id": "al_1"},
+	])
+	st["players_info"] = []
+	st["known_systems"] = [{"owner_id": 1}]
+	for i in range(5):
+		st["players_info"].append({"id": i, "is_eliminated": false})
+	var got: Array = LlmPromptBuilder.diplomacy_id_sets(st)["partner_ids"]
+	got.sort()
+	if got != [3, 4]:
+		_fails.append("with five players a bloc of three should still be offered p3 and p4 — got %s" % str(got))
 
 
 ## The engine waits for every bloc member's consent — so the question has to REACH them. A member who is

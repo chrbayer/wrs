@@ -128,7 +128,23 @@
     ⚠ Schwerwiegender war die **Aufstandszeile**: sie sagte seit V-08 das Gegenteil der Engine („Der
     Aufstand summiert die Blockmacht NICHT"). Jetzt steht dort der echte Druck je Mitglied, Einzel-
     dominanz in Klammern. Gegengeprüft: mit der alten Sammlung meldet der Test `[0, 1]` statt `[0,1,2]`.
+  - **Blockgrenze + Gesamtblock-Auflösung ✅** (AL-01b, geklärt mit dem Nutzer 2026-08-01): ein Block darf
+    nie **alle aktiven** Spieler umfassen — sonst gewinnt er in dem Moment, in dem er entsteht. Entsteht
+    er trotzdem durch Eliminierung, löst er sich **sofort** auf, ohne Frist: die Frist schützt vor
+    Überraschung, und hier gibt es keinen Kündigenden und keinen Hintergangenen.
+    ⚠ Meine erste Empfehlung („nur ein Hinweis, der Anreiz erledigt es") war **falsch** — AL-23b bestraft
+    das Kündigen mit sofortigem Sichtverlust, also warten beide, obwohl beide dasselbe wollen.
+  - **⚠ Siegprüfung war NICHT verdrahtet** (gefunden 2026-08-01): `_bloc_may_win` hatte **null Aufrufer**
+    außer seinem eigenen Test, `_check_victory` summierte weiter genau zwei Spieler. V-07 stand auf
+    „erledigt" und war tot. Schlimmer: `simulation_runner` trug eine **vierte** Kopie der Siegprüfung
+    („mirrors _check_victory in main.gd") — die Balancemessung hätte also die alte Regel gemessen.
+    Behoben durch `_victory_result()` (V-07a): eine UI-freie Entscheidung, die beide aufrufen.
   - **Offen in Stufe 3:** nur noch die Pflicht-Balancemessung, slot-rotiert.
+  - **Zu klären:** die Grenze macht bei **zwei** Überlebenden jeden NEUEN Pakt unmöglich (ein Paar ist
+    dann „alle Aktiven"). Bestehende Pakte gewinnen weiter gemeinsam, die Konquest-Fassung von FUT-44
+    bleibt also. Betroffen ist nur die Dominanz-Variante unterhalb der Schwelle: dort löst sich das Paar
+    auf, statt gemeinsam weiterzuwachsen. Falls das FUT-44 zu weit beschneidet, wäre die Auflösung mit
+    `not game_allied_victory` zu gaten — eine Zeile.
     Gemessen wird **nicht** 3b — dort gibt es nichts mehr zu kalibrieren —, sondern ob der Preis allein
     trägt: Blockgrößen über die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.

@@ -49,6 +49,7 @@ var game_ruleset: Ruleset = Ruleset.new()
 # FUT-44: set by _show_game_over to the shared-victory partner (or -1). Read server-side by
 # GameSession._on_game_over for MP logging, since the game_over signal only carries winner_id.
 var game_over_ally_id: int = -1
+var game_over_ally_ids: Array = []   # FUT-49 Stufe 3b: every co-winner, not just the first
 var game_started: bool = false
 var game_ended: bool = false
 var ai_paused: bool = false
@@ -5970,6 +5971,16 @@ func _bloc_may_win(members: Array, prod_by_pid: Dictionary, total_prod: float, t
 	return combined / total_prod >= threshold
 
 
+## Ids of every player still in the game. The bloc cap (AL-01b) is relative to this, not to `player_count`:
+## a bloc of three among four is legal, and becomes a total bloc the moment the fourth is eliminated.
+func _active_player_ids() -> Array:
+	var out: Array = []
+	for pid in range(player_count):
+		if not _is_player_eliminated(pid):
+			out.append(pid)
+	return out
+
+
 ## Thin wrapper over the shared rule so victory (V-07), revolts (V-08) and the join rule (3a) can never
 ## drift apart — the same closure decides all three. See scripts/alliance_rules.gd for why it is shared.
 func _bloc_members(player_id: int) -> Array:
@@ -10431,80 +10442,132 @@ func _format_fb(fighters: int, bombers: int) -> String:
 	return " / ".join(parts)
 
 
-func _check_victory() -> bool:
-	if game_victory_condition == "conquest":
-		var system_counts: Dictionary = {}
-		for i in range(player_count):
-			system_counts[i] = 0
+## Who has won, if anyone — a PURE decision: no UI, no signals, no state changes. Returns
+## `{"winner": int, "allies": Array}` with winner -1 when nobody has won yet.
+##
+## ⚠ It is split out because `simulation_runner` used to carry its own copy, openly labelled "mirrors
+## _check_victory in main.gd". That copy is what every balance measurement actually runs, so a rule fixed
+## only here would have been measured in its old form — the stage-3 run would have reported on a victory
+## check that could not see a bloc at all. Same lesson as #45, one layer down: a mirrored rule is a rule
+## with two values.
+func _victory_result(victory_cond: String, allied: bool) -> Dictionary:
+	var none := {"winner": -1, "allies": [] as Array}
+	if victory_cond == "conquest":
+		var survivors: Array = []
 		for system in systems:
-			if system.owner_id >= 0:
-				system_counts[system.owner_id] += 1
-		var players_with_systems: Array[int] = []
-		for player_id in system_counts:
-			if system_counts[player_id] > 0:
-				players_with_systems.append(player_id)
-		# Fleets keep a player alive — stations do NOT (can't produce without a home system)
+			if system.owner_id >= 0 and not system.owner_id in survivors:
+				survivors.append(system.owner_id)
+		# Fleets keep a player alive — stations do NOT (can't produce without a home system).
 		# Marauder fleets (owner_id < 0) don't count for victory purposes.
 		for fleet in fleets_in_transit:
-			if fleet.owner_id < 0:
-				continue
-			if fleet.owner_id not in players_with_systems:
-				players_with_systems.append(fleet.owner_id)
-		if players_with_systems.size() == 1:
-			_show_game_over(players_with_systems[0])
-			return true
-		# FUT-44: allied victory — the last two survivors, if allied, win together.
-		if game_allied_victory and players_with_systems.size() == 2 \
-				and _alliance_intact(players_with_systems[0], players_with_systems[1]):
-			_show_game_over(players_with_systems[0], players_with_systems[1])
-			return true
-		return false
+			if fleet.owner_id >= 0 and not fleet.owner_id in survivors:
+				survivors.append(fleet.owner_id)
+		survivors.sort()
+		if survivors.size() == 1:
+			return {"winner": survivors[0], "allies": [] as Array}
+		# FUT-44 + FUT-49 Stufe 3b: the survivors win together when they are ONE INTACT bloc — not only
+		# when there are exactly two of them. The pairwise version could not see a bloc of three, so three
+		# allied survivors simply played on for ever.
+		if allied and survivors.size() >= 2:
+			var surv_bloc: Array = AllianceRules.intact_bloc_members(survivors[0], alliances)
+			var all_in := true
+			for pid in survivors:
+				if not pid in surv_bloc:
+					all_in = false
+					break
+			if all_in:
+				return {"winner": survivors[0], "allies": survivors.slice(1)}
+		return none
 
 	# Dominance victory: basis = ALL map systems (incl. neutral + rebel)
-	var threshold := 0.75 if game_victory_condition == "dom75" else 0.60
+	var threshold := 0.75 if victory_cond == "dom75" else 0.60
 	var total_prod := 0.0
 	for system in systems:
 		total_prod += system.production_rate
 	if total_prod <= 0.0:
-		return false
+		return none
 	var prod_per_player: Dictionary = {}
 	for i in range(player_count):
 		prod_per_player[i] = 0.0
 	for system in systems:
 		if system.owner_id >= 0:
 			prod_per_player[system.owner_id] += system.production_rate
+	# Solo is checked first, so a solo win always ranks higher than a shared one.
 	for pid in prod_per_player:
 		if prod_per_player[pid] / total_prod >= threshold:
-			_show_game_over(pid)
-			return true
-	# FUT-44: allied victory — no solo winner, but an active alliance's COMBINED production reaches the
-	# threshold. Solo is checked first (above), so a solo win always ranks higher than a shared one.
-	if game_allied_victory:
-		for al in alliances:
-			if al.get("status", "") != "active":
-				continue  # AL-23a exception, same rule as _alliance_intact() above
-			var a: int = int(al.get("player_a", -1))
-			var b: int = int(al.get("player_b", -1))
-			if a < 0 or b < 0:
+			return {"winner": pid, "allies": [] as Array}
+	# FUT-49 Stufe 3b (V-07): the BLOC's combined production, through the shared rule. This used to sum
+	# exactly two players out of a pairwise alliance, which left _bloc_may_win — built and unit-tested —
+	# without a single caller, so a bloc of three could not win however much it held.
+	if allied:
+		var seen: Array = []
+		var active_count: int = _active_player_ids().size()
+		for pid in range(player_count):
+			if pid in seen or _is_player_eliminated(pid):
 				continue
-			if (prod_per_player.get(a, 0.0) + prod_per_player.get(b, 0.0)) / total_prod >= threshold:
-				_show_game_over(a, b)
-				return true
+			var members: Array = AllianceRules.intact_bloc_members(pid, alliances)  # AL-23a: active only
+			for m in members:
+				seen.append(m)
+			if _bloc_may_win(members, prod_per_player, total_prod, threshold, active_count):
+				return {"winner": members[0], "allies": members.slice(1)}
+	return none
+
+
+## The engine-side wrapper: decide, then either end the game or enforce the bloc cap.
+##
+## ⚠ The order is load-bearing. A bloc holding every active player is a dead end when shared victory is
+## OFF — nobody can ever win and AL-21 forbids the survivors from fighting — so it dissolves (AL-01b). But
+## when shared victory is ON that same bloc should simply WIN, which is why the decision runs first.
+func _check_victory() -> bool:
+	var r: Dictionary = _victory_result(game_victory_condition, game_allied_victory)
+	if int(r["winner"]) >= 0:
+		_show_game_over(int(r["winner"]), r["allies"])
+		return true
+	_dissolve_total_bloc()
 	return false
 
 
-func _show_game_over(winner_id: int, ally_id: int = -1) -> void:
+## AL-01b — a bloc may never hold every active player. The cap is enforced when a pact is forged, but
+## elimination can bring it about with nobody doing anything, so it is also checked here, every turn.
+##
+## Dissolution is IMMEDIATE, without the negotiated notice period. The notice protects against surprise:
+## a partner who suddenly turns. Here there is no surprise and no terminator — both sides see the same
+## board, nobody gave notice, nobody is being crossed. Serving a period would only prolong the dead end
+## it is meant to end. It also keeps AL-23b clean: with no terminator there is nobody to lose shared
+## vision first, so it ends for everyone at the same moment.
+func _dissolve_total_bloc() -> void:
+	var active: Array = _active_player_ids()
+	if active.size() < 2:
+		return
+	if not AllianceRules.bloc_is_total(active[0], alliances, active):
+		return
+	for al in alliances:
+		if str(al.get("status", "")) == "dissolved":
+			continue
+		al["status"] = "dissolved"
+		_game_logger.log_alliance_event(current_turn, "dissolved_total_bloc",
+			int(al.get("player_a", -1)), int(al.get("player_b", -1)), "", str(al.get("id", "")))
+	# Pending talks die with it: every pair left is now "all active players" and so barred anyway.
+	alliance_negotiations.clear()
+
+
+func _show_game_over(winner_id: int, allies = []) -> void:
 	game_ended = true
-	game_over_ally_id = ally_id  # FUT-44: expose to server-side MP logging (signal carries only winner_id)
+	# FUT-49 Stufe 3b: a shared win can now involve more than two. `allies` accepts a bare int so the
+	# existing two-player callers keep working unchanged; `game_over_ally_id` stays the FIRST ally for the
+	# consumers that only ever handled one (MP logging), with the full list beside it.
+	var ally_list: Array = allies if typeof(allies) == TYPE_ARRAY else ([allies] if int(allies) >= 0 else [])
+	game_over_ally_ids = ally_list
+	game_over_ally_id = int(ally_list[0]) if not ally_list.is_empty() else -1
 	# FUT-32: write game log (SP only; noop if logger disabled)
 	if not server_mode and _game_logger.enabled:
 		var _ts := Time.get_datetime_string_from_system(false, false).replace(" ", "T").replace(":", "-")
 		var _log_dir := "user://logs"
 		DirAccess.make_dir_recursive_absolute(_log_dir)
 		var _log_path := "%s/game_%s_%d.jsonl" % [_log_dir, _ts, _game_seed & 0xFFFFFF]
-		_game_logger.finish_and_write(winner_id, current_turn - 1, self, _log_path, ally_id)
+		_game_logger.finish_and_write(winner_id, current_turn - 1, self, _log_path, game_over_ally_id)
 	if server_mode:
-		game_over.emit(winner_id, ally_id)
+		game_over.emit(winner_id, game_over_ally_id)
 		return
 	# Show map from winner's perspective
 	current_player = winner_id
@@ -10514,9 +10577,17 @@ func _show_game_over(winner_id: int, ally_id: int = -1) -> void:
 	transition_screen.visible = false
 	game_over_blocker.visible = true
 	game_over_screen.visible = true
-	if ally_id >= 0 and ally_id < players.size():
+	if ally_list.size() == 1:
 		# FUT-44: shared (allied) victory — both partners named.
-		winner_label.text = _t("allied_wins") % [players[winner_id].player_name, players[ally_id].player_name]
+		winner_label.text = _t("allied_wins") % [players[winner_id].player_name,
+			players[int(ally_list[0])].player_name]
+	elif ally_list.size() > 1:
+		# FUT-49 Stufe 3b: a bloc of three or more. Naming every member, because "and 2 others" would hide
+		# who exactly is collecting a point here.
+		var names: Array[String] = [players[winner_id].player_name]
+		for a in ally_list:
+			names.append(players[int(a)].player_name)
+		winner_label.text = _t("bloc_wins") % ", ".join(names)
 	else:
 		winner_label.text = _t("wins") % players[winner_id].player_name
 	winner_label.add_theme_color_override("font_color", players[winner_id].color)
@@ -12992,7 +13063,7 @@ func _rebuild_new_offer_section() -> void:
 		for pid in range(players.size()):
 			if pid == current_player or players[pid].is_ai or players[pid].is_eliminated:
 				continue
-			if AllianceRules.may_negotiate(current_player, pid, alliances):
+			if AllianceRules.may_negotiate(current_player, pid, alliances, _active_player_ids()):
 				eligible.append(pid)
 
 	if eligible.is_empty():
@@ -13109,7 +13180,7 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	# proposals died here). The rule now has ONE home that diplomacy_id_sets() calls too, so the prompt and
 	# the engine cannot drift; the log line stays so that if they ever do, it shows up in games.jsonl
 	# instead of only in a hand-written analysis.
-	if not AllianceRules.may_negotiate(pa, partner_id, alliances):
+	if not AllianceRules.may_negotiate(pa, partner_id, alliances, _active_player_ids()):
 		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
 		return
 	var terms := {
@@ -13492,7 +13563,7 @@ func _hotseat_try_form_alliance(neg_id: String) -> void:
 	var new_bloc: Array = AllianceRules.bloc_members(pa, alliances)
 	var still_open: Array = []
 	for n in alliance_negotiations:
-		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], alliances):
+		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], alliances, _active_player_ids()):
 			_game_logger.log_alliance_event(current_turn, "negotiation_obsolete",
 				n["player_a"], n["player_b"], n["negotiation_id"])
 			continue

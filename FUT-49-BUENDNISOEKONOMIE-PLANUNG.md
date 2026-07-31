@@ -623,6 +623,28 @@ und die Formation räumt nicht mehr alle anderen Verhandlungen ab. Im MP kam ein
 `player_a`/`player_b` weglässt (#56) — der Server schickt darum `alliance_candidates` und die
 Zustimmungszähler mit.
 
+**Nachtrag 2026-08-01 — Obergrenze und Gesamtblock (AL-01b).** Ein Block darf nie **alle aktiven**
+Spieler umfassen; sonst gewinnt er in dem Moment, in dem er entsteht, weil seine kombinierte Produktion
+dann die ganze spielergehaltene Karte ist. Beim Schmieden wird das verweigert, und weil eine Eliminierung
+denselben Zustand herstellen kann, ohne dass jemand etwas tut, wird es **jede Runde** nachgeprüft: ein
+Gesamtblock löst sich **sofort** auf, ohne Kündigungsfrist.
+
+Die Reihenfolge gegen V-07 trägt: die **Siegentscheidung läuft zuerst**. Bei eingeschaltetem gemeinsamem
+Sieg gewinnt so ein Block also einfach zusammen; die Auflösung greift nur dort, wo er eine Sackgasse ist.
+
+⚠ Meine erste Empfehlung dazu war falsch und ist es wert, festgehalten zu werden: ich hielt einen bloßen
+Hinweis für ausreichend, weil die 3/1/0-Wertung das Halten streng dominiert (0 statt 3 Punkte). Das
+übersieht **AL-23b** — wer kündigt, verliert die geteilte Sicht sofort, der Partner behält sie. Beide
+wollen den Pakt weg, aber wer sich zuerst bewegt, zahlt. Ein Feiglingsspiel mit Strafe fürs Handeln, kein
+Anreiz. Sofort statt nach Frist, weil die Frist vor **Überraschung** schützt: hier hat niemand gekündigt,
+niemand wird hintergangen, und ohne Kündigenden entfällt die Asymmetrie aus AL-23b von selbst.
+
+⚠ **Die Siegprüfung war nicht verdrahtet.** `_bloc_may_win` hatte null Aufrufer außer seinem Test —
+V-07 stand auf „erledigt" und war tot. Und `simulation_runner` trug eine vierte Kopie der Siegprüfung,
+offen als „mirrors _check_victory in main.gd" beschriftet; die Pflichtmessung hätte also die **alte**
+Regel gemessen. Beides behoben über `_victory_result()` (V-07a), eine UI-freie Entscheidung, die Engine
+und Simulation gemeinsam aufrufen.
+
 **Messung Pflicht** (Balance): slot-rotiert, vier Seeds, gegen `docs/sim-runs/scoring-complete-lm96`.
 Die offene Frage ist **nicht** 3b (dort gibt es nichts mehr zu kalibrieren), sondern ob der Preis allein
 trägt: bilden sich Dreierblöcke, und beenden sie Partien früh? Zu messen sind Blockgrößen über die Zeit,

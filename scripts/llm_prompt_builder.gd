@@ -322,6 +322,18 @@ static func alliance_action_reason(state: Dictionary, partner: int) -> String:
 ## (diplomacy_options), the Stage-1 grammar (stage1_grammar — which turns these into literal alternatives,
 ## so an illegal id is structurally unreachable) and the parse-side filter (_parse_diplomacy).
 ## Returns {"offer_ids": Array[String], "alliance_ids": Array[String], "partner_ids": Array[int]}.
+## Ids of the players still in the game, for the bloc cap (AL-01b). `players_info` holds Player objects in
+## SP and dicts after a JSON round-trip, so both shapes are read.
+static func _active_ids(state: Dictionary) -> Array:
+	var out: Array = []
+	for p in state.get("players_info", []):
+		var is_obj: bool = typeof(p) == TYPE_OBJECT
+		var elim: bool = bool(p.is_eliminated) if is_obj else bool(p.get("is_eliminated", false))
+		if not elim:
+			out.append(int(p.id) if is_obj else int(p.get("id", -1)))
+	return out
+
+
 static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 	var out := {"offer_ids": [] as Array, "alliance_ids": [] as Array, "partner_ids": [] as Array}
 	if not _rs(state.get("ruleset")).diplomacy:
@@ -387,7 +399,7 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 				continue
 			if i in ally_ids:
 				continue
-			if not AllianceRules.may_negotiate(pid, i, alliances):
+			if not AllianceRules.may_negotiate(pid, i, alliances, _active_ids(state)):
 				continue
 			if cooldowns.has(i) and int(cooldowns[i]) > turn:
 				continue

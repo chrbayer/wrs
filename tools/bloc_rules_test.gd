@@ -22,8 +22,11 @@ func _init() -> void:
 	_check_shared_win_is_combined_only()
 	_check_revolt_sees_the_bloc()
 	_check_stats_show_the_whole_bloc()
+	_check_bloc_cap()
+	_check_victory_sees_the_bloc()
+	_check_total_bloc_dissolves_at_once()
 	if _fails.is_empty():
-		print("[bloc] RESULT PASS — membership, the floor-free shared win, bloc-aware revolts, honest stats")
+		print("[bloc] RESULT PASS — membership, shared win, revolts, stats, the cap and its dissolution")
 		quit(0)
 		return
 	for f in _fails:
@@ -132,3 +135,87 @@ func _check_stats_show_the_whole_bloc() -> void:
 	if not g._build_stats_bloc(0).is_empty():
 		_fails.append("an unallied player got a bloc chapter")
 	g.free()
+
+
+## AL-01b — a bloc may never hold every ACTIVE player. Without the cap, one pact including everyone wins
+## the instant it forms: the combined share is the whole map, so any threshold is already met.
+func _check_bloc_cap() -> void:
+	var four := [0, 1, 2, 3]
+	var pair := [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"}]
+	# Three of four is fine — the cap is "all", not "most".
+	if not AllianceRules.may_negotiate(2, 1, pair, four):
+		_fails.append("a third member was refused although a fourth player is still active")
+	var trio := pair + [{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active"}]
+	if AllianceRules.may_negotiate(3, 2, trio, four):
+		_fails.append("the last active player could join — the bloc cap does not bite")
+	# The same trio with the fourth eliminated is already total, so nothing more may be added anyway.
+	if not AllianceRules.bloc_is_total(0, trio, [0, 1, 2]):
+		_fails.append("a bloc holding all three survivors was not recognised as total")
+	# Controls: a partial bloc is not total, and neither is a lone player.
+	if AllianceRules.bloc_is_total(0, pair, four):
+		_fails.append("a two-member bloc among four actives counted as total")
+	if AllianceRules.bloc_is_total(0, [], four):
+		_fails.append("an unallied player counted as a total bloc")
+
+
+## V-07 has to be reachable from the VICTORY CHECK, not just from its own unit test. It was not: the
+## check summed exactly two players out of a pairwise alliance, so _bloc_may_win had no caller at all.
+func _check_victory_sees_the_bloc() -> void:
+	var g = _dom_game([0, 0, 1, 2], [2.0, 2.0, 2.0, 2.0])   # p0 holds 2 stars, p1 and p2 one each
+	g.alliances = [
+		{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"},
+		{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active"},
+	]
+	# All four systems are owned by the bloc of three → 100 % ≥ 60 %.
+	var r: Dictionary = g._victory_result("dom60", true)
+	if int(r["winner"]) < 0 or (r["allies"] as Array).size() != 2:
+		_fails.append("a bloc of three holding the whole map did not win — got %s" % str(r))
+	# Control: with shared victory OFF the same board has no winner at all.
+	if int(g._victory_result("dom60", false)["winner"]) >= 0:
+		_fails.append("a shared win was awarded although allied victory is off")
+	g.free()
+
+
+## AL-01b, second half: a bloc that becomes total through ELIMINATION dissolves at once — no notice
+## period, because there is no terminator and nobody is being crossed.
+func _check_total_bloc_dissolves_at_once() -> void:
+	var g = _dom_game([0, 1], [2.0, 2.0])   # only p0 and p1 hold anything
+	g.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active",
+		"notice_rounds": 5, "terminated_by": -1, "termination_turn": -1}]
+	g.alliance_negotiations = [{"negotiation_id": "neg_0", "player_a": 0, "player_b": 1,
+		"terms": {}, "approved_by": []}]
+	# p2 and p3 hold nothing, so the two survivors ARE the whole field.
+	g._dissolve_total_bloc()
+	if str(g.alliances[0]["status"]) != "dissolved":
+		_fails.append("the total bloc was not dissolved — status %s" % str(g.alliances[0]["status"]))
+	if str(g.alliances[0].get("status", "")) == "terminating":
+		_fails.append("the total bloc was put under notice instead of dissolved at once")
+	if not g.alliance_negotiations.is_empty():
+		_fails.append("pending talks survived the dissolution")
+	# Control: while a third player is still alive the same pact is untouched.
+	var h = _dom_game([0, 1, 2], [2.0, 2.0, 2.0])
+	h.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"}]
+	h._dissolve_total_bloc()
+	if str(h.alliances[0]["status"]) != "active":
+		_fails.append("a non-total bloc was dissolved")
+	g.free()
+	h.free()
+
+
+## A board of `owners.size()` systems with the given owners and production rates. Enough for the victory
+## decision and the cap, which look only at systems, fleets and alliances.
+func _dom_game(owners: Array, prods: Array):
+	var g = MainScript.new()
+	g.player_count = 4
+	g.current_turn = 20
+	g.alliances = []
+	g.alliance_negotiations = []
+	g._game_logger = load("res://scripts/game_logger.gd").new()
+	var sys_script = load("res://scripts/star_system.gd")
+	for i in range(owners.size()):
+		var sys = sys_script.new()
+		sys.system_id = i
+		sys.owner_id = int(owners[i])
+		sys.production_rate = float(prods[i])
+		g.systems.append(sys)
+	return g

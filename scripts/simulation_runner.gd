@@ -239,58 +239,25 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			if not game.players[pid].is_eliminated and game._is_player_eliminated(pid):
 				game.players[pid].is_eliminated = true
 
-		# Check victory (mirrors _check_victory in main.gd)
-		var victory_cond: String = _cfg.get("victory", "dom60")
-		if victory_cond == "conquest":
-			var alive: Array[int] = []
-			for pid in range(n):
-				if not game._is_player_eliminated(pid):
-					alive.append(pid)
-			for fleet in game.fleets_in_transit:
-				if fleet.owner_id not in alive:
-					alive.append(fleet.owner_id)
-			if alive.size() == 1:
-				winner_id = alive[0]
-				break
-			# FUT-44: allied victory — last two survivors, if allied, win together (solo checked first).
-			# AL-23a exception (#60): a shared win needs an INTACT alliance, not one under notice.
-			if allied_victory and alive.size() == 2 and game._alliance_intact(alive[0], alive[1]):
-				winner_id = alive[0]
-				ally_id = alive[1]
-				break
-			if alive.is_empty():
-				break
-		else:
-			var threshold := 0.75 if victory_cond == "dom75" else 0.60
-			var total_prod := 0.0
-			for sys in game.systems:
-				total_prod += sys.production_rate
-			if total_prod > 0.0:
-				var prod_by_pid := {}
-				for pid in range(n):
-					var pid_prod := 0.0
-					for sys in game.systems:
-						if sys.owner_id == pid:
-							pid_prod += sys.production_rate
-					prod_by_pid[pid] = pid_prod
-					if pid_prod / total_prod >= threshold:
-						winner_id = pid
-						break
-				# FUT-44: no solo winner, but an active alliance's COMBINED production reaches the threshold.
-				if winner_id < 0 and allied_victory:
-					for al in game.alliances:
-						if al.get("status", "") != "active":
-							continue
-						var a: int = int(al.get("player_a", -1))
-						var b: int = int(al.get("player_b", -1))
-						if a < 0 or b < 0:
-							continue
-						if (prod_by_pid.get(a, 0.0) + prod_by_pid.get(b, 0.0)) / total_prod >= threshold:
-							winner_id = a
-							ally_id = b
-							break
-			if winner_id >= 0:
-				break
+		# Victory — through main.gd's OWN decision, not a copy of it. This block used to mirror
+		# _check_victory by hand, which meant every balance measurement ran a second, silently diverging
+		# rule: when the bloc victory (V-07) landed in main.gd, this copy still summed exactly two
+		# players, so a measurement of the bloc rules would have reported on a check that could not see
+		# a bloc. _victory_result() is UI-free precisely so this caller can use it.
+		var vres: Dictionary = game._victory_result(_cfg.get("victory", "dom60"), allied_victory)
+		if int(vres["winner"]) >= 0:
+			winner_id = int(vres["winner"])
+			var vallies: Array = vres["allies"]
+			ally_id = int(vallies[0]) if not vallies.is_empty() else -1
+			break
+		# No winner: the same cap main.gd enforces — a bloc holding every survivor dissolves (AL-01b).
+		game._dissolve_total_bloc()
+		var still_alive := 0
+		for pid in range(n):
+			if not game._is_player_eliminated(pid):
+				still_alive += 1
+		if still_alive == 0:
+			break
 
 	if game.current_turn > _cfg["max_turns"]:
 		timed_out = true
