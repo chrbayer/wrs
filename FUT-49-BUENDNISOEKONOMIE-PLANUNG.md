@@ -594,6 +594,43 @@ beitreten, den geteilten Sieg mitnehmen, das Mitglied schlagen, mit dem man kein
 Damit bleiben Speicherformat, MP-Protokoll und der AL-71-Filter unangetastet — genau der Grund, aus dem
 der Block überhaupt abgeleitet statt gespeichert wird (V-07).
 
+### 7.12 Der Block braucht einen eigenen Chatkanal (geklärt 2026-08-01)
+
+Bei einem Zweierpakt reichte 1:1. Mit dem Block wird ein eigener Kanal **zwingend**, aus zwei Gründen —
+der erste steht schon in §7.1:
+
+1. **Verrat braucht ein Publikum.** §7.1 setzt darauf, dass „ein Dritter den Bruch **sieht**" und
+   Reputation dadurch wirksam wird, ohne sie mechanisch erzwingen zu müssen. Dieser Dritte kann heute
+   nichts sehen außer dem mechanischen Ereignis: der Chat kennt nur `recipient_id = -1` (global) oder eine
+   Spieler-ID (1:1), **keine Gruppe**. Die Kraft, auf die der Entwurf baut, hat also keinen Ort.
+2. **Einstimmigkeit ohne gemeinsamen Raum ist unbedienbar.** Wer einen Ausschluss will, müsste jedes
+   Mitglied einzeln überzeugen. Und die Plenumsänderung ist wörtlich ein Plenumsakt: ohne Kanal kann man
+   den Vorschlag stellen, aber nicht **begründen** — eine Abstimmung statt einer Verhandlung.
+
+Für die LLM-Seite kommt hinzu, dass sie sonst N−1 fast gleichlautende 1:1-Nachrichten absetzen müsste.
+Auf einem Single-Slot-Server ist das teuer und verunreinigt die Logs mit Dubletten.
+
+#### Entscheidungen
+
+- **Kein Rückblick für Neue.** Wer aufgenommen wird, sieht den bisherigen Verlauf **nicht** — die letzten
+  Nachrichten waren mit einiger Wahrscheinlichkeit *über ihn*. Wer geht, behält Gesehenes, bekommt aber
+  nichts Neues mehr.
+- **Wer kündigt oder ausgeschlossen wird, verlässt den Raum sofort** — in beide Richtungen, unabhängig
+  davon, wer den Zeitpunkt gewählt hat. ⚠ Die Analogie zu AL-23b ist hier bewusst **nicht** gezogen: Sicht
+  kann einseitig sein, ein Chatraum nicht. „Du hörst uns, wir dich nicht" wäre kein Raum, sondern eine
+  Wanze. Die Sichtasymmetrie bleibt als eigene Mechanik davon unberührt.
+- **AL-71 gilt sinngemäß:** nur aktuelle Mitglieder empfangen, und der Kanal darf in Statistik und Log
+  nicht an Außenstehende durchschlagen.
+- **`speak` bekommt ein Ziel** (an alle / an einen / an den Block) statt einer Ja/Nein-Entscheidung.
+  ⚠ Das geht in die GBNF-Grammatik — Regelnamen dürfen nur `[a-zA-Z0-9-]` enthalten, sonst stirbt die
+  **ganze** Grammatik still und jeder Zug fällt auf die Heuristik zurück.
+
+#### Einordnung
+
+**Kein Blocker für 3′a** — die Gruppenaufnahme funktioniert mechanisch auch ohne. Aber **zwingend vor
+Ausschluss und Plenumsänderung**, die ohne den Kanal zwar implementierbar, aber nicht spielbar wären.
+Deshalb als 3′e vor beide gezogen.
+
 ### 7.11 Verhandelbare Sichtbarkeit — offen, aber wichtig
 
 Heute ist geteilte Sicht **automatisch** (AL-48/AL-49) und nicht verhandelbar. Als zweiseitige Bedingung
@@ -720,8 +757,9 @@ Gestaffelt, weil jede Teilstufe für sich prüfbar ist und die spätere auf der 
 | 3′b | **Reihung**: ein Block führt nur einen Antrag zugleich (ab Blockgröße 2) | zweiter Bewerber wird abgewiesen, solange die erste Gruppe offen ist; nach deren Ende geht es |
 | 3′c | Der Neue **übernimmt** die gemeinsame Frist; Aufnahme **gesperrt**, solange jemand in einer Frist steht | Beitritt kann die Frist nicht ändern; Block mit Austretendem nimmt niemanden auf |
 | 3′d | **Austritt** trifft immer den ganzen Block (alle eigenen Pakte), Frist läuft | A tritt aus [A,B,C] aus → B und C bleiben verbündet, A ist mit keinem mehr im Pakt |
-| 3′e | **Ausschluss**: einstimmig unter den Übrigen, **mit** Frist; ausschließender Block verliert die Sicht sofort, der Betroffene behält sie | ein Nein verhindert den Ausschluss; während der Frist bindet der Pakt weiter (kein Erstschlag); Sichtasymmetrie in beide Richtungen geprüft |
-| 3′f | **Plenumsänderung** der gemeinsamen Frist: EIN Vorschlag, N Zustimmungen, schreibt alle Pakte gleichzeitig | ein Nein verhindert sie; nach dem Ja tragen **alle** Pakte den neuen Wert |
+| 3′e | **Block-Chatkanal** (§7.12) — neuer Empfängertyp neben global und 1:1 | Nachricht erreicht **alle** Mitglieder und **keinen** Außenstehenden; ein Aufgenommener sieht den bisherigen Verlauf **nicht**; wer kündigt, ist sofort draußen |
+| 3′f | **Ausschluss**: einstimmig unter den Übrigen, **mit** Frist; ausschließender Block verliert die Sicht sofort, der Betroffene behält sie | ein Nein verhindert den Ausschluss; während der Frist bindet der Pakt weiter (kein Erstschlag); Sichtasymmetrie in beide Richtungen geprüft |
+| 3′g | **Plenumsänderung** der gemeinsamen Frist: EIN Vorschlag, N Zustimmungen, schreibt alle Pakte gleichzeitig | ein Nein verhindert sie; nach dem Ja tragen **alle** Pakte den neuen Wert |
 
 **Was aus der Zustimmungsfassung bleibt:** `scripts/alliance_rules.gd` als einzige Quelle der Regel,
 `_bloc_members` als Weg von den paarweisen Sätzen zur Clique, die Obergrenze AL-01b, und der

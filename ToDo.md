@@ -147,6 +147,9 @@
     Verhandlungen**, ein Block führt nur **einen** Antrag zugleich, Kündigung trifft immer den ganzen
     Block, Ausschluss ist einstimmig unter den Übrigen und läuft mit Frist. Stufen 3′a–3′f in §8.
     ℹ Nebenwirkung: die Kettenfrage entfällt durch Konstruktion, und das MP-Protokoll wird **kleiner**.
+    ⚠ Dazu gehört ein **Block-Chatkanal** (§7.12): der Chat kennt heute nur global und 1:1, keine Gruppe —
+    damit hat „ein Dritter sieht den Verrat" (§7.1) keinen Ort, und Einstimmigkeit ist unbedienbar. Kein
+    Blocker für 3′a, aber zwingend vor Ausschluss und Plenumsänderung.
   - **Offen in Stufe 3:** der Umbau 3′a–3′f, danach die Pflicht-Balancemessung, slot-rotiert.
     ⚠ Die Messung erst NACH dem Umbau — vorher misst sie ein Bündnismodell, das so nicht bleibt.
   - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.
