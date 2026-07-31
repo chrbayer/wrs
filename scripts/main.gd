@@ -5942,36 +5942,30 @@ func _revolt_pressure(player_id: int, power_scores: Dictionary, avg_power: float
 	return maxf(power / avg_power, bloc_ratio)
 
 
-## FUT-49 §8 Stufe 3b — may this bloc win TOGETHER? Combined share over the threshold is necessary but not
-## sufficient: **every member must clear its own fair share** of the map (1 / active players, scaled by
-## SHARED_WIN_MEMBER_FLOOR). Without that floor a giant carries passengers over the line, which is precisely
-## the "coast behind a giant" the design is trying to remove — and it is why the size term lives here rather
-## than in the threshold, which cannot scale (see ship_types.gd).
+## FUT-49 §8 Stufe 3b — may this bloc win TOGETHER? Combined production over the threshold, full stop.
+##
+## ⚠ There is deliberately NO per-member floor. An earlier version required every member to clear its own
+## fair share so a giant could not carry a passenger over the line. That was backwards for this design: the
+## passenger case is the INTERESTING one. A member who contributed almost nothing collects the same point
+## as the one who did the work, and precisely that makes sharing galling and going alone attractive — the
+## incentive lives in the unfairness, and a floor legislates it away.
+##
+## Nor is it unfair in a way that needs fixing: both sides agreed to the pact. A player holding 3 % who
+## talks a 58 % giant into a joint win has negotiated well and would otherwise have scored nothing.
+##
+## Practical argument on top: a shared win occurs in only 1 of 4 games as it is (measured, see
+## docs/sim-runs/scoring-complete-lm96). Every extra condition makes the very outcome the scoring is meant
+## to price rarer still, and pricing an outcome that barely happens does nothing.
 func _bloc_may_win(members: Array, prod_by_pid: Dictionary, total_prod: float, threshold: float,
-		active_players: int) -> bool:
-	if members.size() < 2 or total_prod <= 0.0 or active_players <= 0:
+		_active_players: int) -> bool:
+	if members.size() < 2 or total_prod <= 0.0:
 		return false
 	var combined := 0.0
 	for pid in members:
 		combined += float(prod_by_pid.get(pid, 0.0))
-	if combined / total_prod < threshold:
-		return false
-	var floor_share: float = (1.0 / float(active_players)) * ShipTypes.SHARED_WIN_MEMBER_FLOOR
-	for pid in members:
-		if float(prod_by_pid.get(pid, 0.0)) / total_prod < floor_share:
-			return false   # a passenger — the bloc does not win on someone else's production
-	return true
+	return combined / total_prod >= threshold
 
 
-## FUT-49 §8 Stufe 3 — BLOCS. A bloc is the connected component of a player's non-dissolved alliances.
-##
-## Deliberately NOT a new record type. Keeping alliances pairwise and deriving the bloc means the save
-## format, the MP protocol, the diplomacy UI and the AL-71 fog filter all keep working untouched — a
-## multi-member alliance record would have touched every one of them. Joining a bloc is then simply
-## "form a pact with each member", which is also exactly where the unanimous-consent rule belongs.
-##
-## ⚠ The closure only stays sound BECAUSE joining requires every member's consent: if C could ally with A
-## alone while A is allied to B, C would sit inside the bloc yet be free to attack B.
 func _bloc_members(player_id: int) -> Array:
 	var members: Array = [player_id]
 	var frontier: Array = [player_id]

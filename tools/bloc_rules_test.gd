@@ -7,8 +7,8 @@ extends SceneTree
 ## while rebellion counts each player alone, so an alliance is a revolt-avoidance tool.
 ##
 ## Every case carries its control, because both rules are easy to satisfy vacuously — a victory rule that
-## never lets anyone win passes "the passenger does not win", and a revolt check that never fires passes
-## "the minnow is not torn apart".
+## lets EVERY bloc win passes "the passenger wins", and a revolt check that never fires passes "the minnow
+## is not torn apart".
 ##
 ## Run:  godot --headless --script res://tools/bloc_rules_test.gd
 
@@ -19,10 +19,10 @@ var _fails: Array[String] = []
 
 func _init() -> void:
 	_check_bloc_membership()
-	_check_shared_win_needs_every_member_to_pull()
+	_check_shared_win_is_combined_only()
 	_check_revolt_sees_the_bloc()
 	if _fails.is_empty():
-		print("[bloc] RESULT PASS — bloc membership, the pull-your-weight floor, and bloc-aware revolts")
+		print("[bloc] RESULT PASS — bloc membership, the floor-free shared win, and bloc-aware revolts")
 		quit(0)
 		return
 	for f in _fails:
@@ -52,23 +52,24 @@ func _check_bloc_membership() -> void:
 	g.free()
 
 
-## 3b: combined share over the threshold is necessary but NOT sufficient — every member must clear its own
-## fair share, or a giant carries passengers over the line.
-func _check_shared_win_needs_every_member_to_pull() -> void:
+## 3b: the ONLY condition is combined share over the threshold. No member floor — see the comment on
+## _bloc_may_win for why the passenger is deliberately allowed through.
+func _check_shared_win_is_combined_only() -> void:
 	var g = MainScript.new()
-	# Four players, threshold 0.60, fair share 25%.
-	# Case 1: 40 % + 25 % = 65 % — over the threshold and both pull their weight.
+	# Four players, threshold 0.60.
+	# Case 1: 40 % + 25 % = 65 % — over the threshold, evenly carried.
 	if not g._bloc_may_win([0, 1], {0: 40.0, 1: 25.0, 2: 20.0, 3: 15.0}, 100.0, 0.60, 4):
-		_fails.append("a bloc where both clear their fair share and the sum is over the threshold cannot win")
-	# Case 2: 61 % + 4 % = 65 % — same sum, but p1 is a passenger.
-	if g._bloc_may_win([0, 1], {0: 61.0, 1: 4.0, 2: 20.0, 3: 15.0}, 100.0, 0.60, 4):
-		_fails.append("a giant carried a passenger over the line — the floor does not bite")
-	# Case 3: both pull their weight but the sum is short.
-	if g._bloc_may_win([0, 1], {0: 30.0, 1: 28.0, 2: 22.0, 3: 20.0}, 100.0, 0.60, 4):
+		_fails.append("a bloc summing over the threshold cannot win")
+	# Case 2: 57 % + 3 % = 60 % — the passenger case, and it MUST win. Whoever holds 3 % negotiated a
+	# point they had no other route to; the giant collects the same single point and is meant to resent it.
+	if not g._bloc_may_win([0, 1], {0: 57.0, 1: 3.0, 2: 20.0, 3: 20.0}, 100.0, 0.60, 4):
+		_fails.append("the passenger was refused — a floor has crept back into the rule")
+	# Case 3 (the control that keeps case 2 from passing vacuously): one point short of the threshold.
+	if g._bloc_may_win([0, 1], {0: 56.0, 1: 3.0, 2: 21.0, 3: 20.0}, 100.0, 0.60, 4):
 		_fails.append("a bloc under the combined threshold still won")
-	# Case 4: a bloc of three, all above their 25 % floor and over the threshold.
-	if not g._bloc_may_win([0, 1, 2], {0: 30.0, 1: 28.0, 2: 26.0, 3: 16.0}, 100.0, 0.60, 4):
-		_fails.append("a three-member bloc where everyone pulls their weight cannot win")
+	# Case 4: three members, none of them near a quarter alone, but together over the line.
+	if not g._bloc_may_win([0, 1, 2], {0: 24.0, 1: 20.0, 2: 18.0, 3: 38.0}, 100.0, 0.60, 4):
+		_fails.append("a three-member bloc over the threshold cannot win")
 	# A single player is not a bloc — the solo path handles that.
 	if g._bloc_may_win([0], {0: 90.0}, 100.0, 0.60, 4):
 		_fails.append("a one-member 'bloc' won through the shared-win rule")

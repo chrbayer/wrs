@@ -309,9 +309,28 @@ in §1–§5 als Probleme benannt sind:
    Gegenteil von heute (§1.2), wo ein Paar seine Schwelle *leichter* erreicht als ein Einzelner.
 
 ⚠ **Neues Risiko:** ein Dreierblock in einer Viererpartie ist 3 gegen 1 und könnte das Spiel sofort
-beenden. Die Siegschwelle muss also mit der Blockgröße **wachsen**, sonst ersetzt der Block den Alleingang
-statt ihn zu ergänzen. Das ist die erste Stellschraube, die vor allen anderen kalibriert werden muss — und sie hängt mit §7.8
-zusammen: Sieg und Rebellion müssen dieselbe Antwort darauf geben, ob ein Block eine Einheit ist.
+beenden. Der Entwurf begegnet dem **nicht mit einer Regel, sondern mit dem Preis** (entschieden 2026-07-31):
+die Siegbedingung bleibt „kombinierte Produktion über der Schwelle", **ohne** Skalierung nach Blockgröße und
+**ohne** Mindestbeitrag je Mitglied. Was den Dreierblock unattraktiv macht, ist Punkt 4 oben — jedes
+Mitglied bekommt **einen** Punkt statt drei, und je größer der Block, desto schlechter das Geschäft für
+jeden, der auch allein gewinnen könnte. Dazu kommt die Zustimmungspflicht aller Mitglieder beim Beitritt
+(3a): wer führt, muss dem Beitritt eines Dritten aktiv zustimmen und verwässert damit seinen eigenen Sieg.
+
+Der **Mitläufer ist dabei ausdrücklich erlaubt**. Wer 3 % hält und einen Riesen zum gemeinsamen Sieg
+überredet, bekommt denselben Punkt wie der, der die Arbeit gemacht hat. Das ist kein Fehler, sondern der
+Motor: **der Anreiz lebt von der Ungerechtigkeit** — genau weil das Teilen ärgerlich ist, wird der
+Alleingang attraktiv. Und unfair ist es in keinem Sinn, der zu beheben wäre: beide haben dem Pakt
+zugestimmt, für den Schwachen ist es ein Verhandlungserfolg, der ihm sonst gar keine Punkte gebracht hätte.
+
+Ein früher Entwurf hatte hier einen **Boden je Mitglied** (jedes Mitglied muss seinen fairen Anteil
+erreichen). Er ist verworfen, aus zwei Gründen: er hätte genau die Ungerechtigkeit weggeräumt, die den
+Alleingang attraktiv macht, und er hätte einen ohnehin seltenen Ausgang weiter verknappt — geteilte Siege
+kommen in **1 von 4** Spielen vor (`docs/sim-runs/scoring-complete-lm96`), und was selten eintritt, kann
+man nicht abwägen.
+
+Die Kopplung zu §7.8 bleibt: Sieg und Rebellion müssen dieselbe Antwort darauf geben, ob ein Block eine
+Einheit ist. Der Sieg summiert den Block (V-07), die Rebellion misst ihn ebenfalls (V-08) — das schließt
+das Schlupfloch, das ein Bündnis heute zum Aufstandsvermeidungswerkzeug macht.
 
 ### 7.2 Tiebreaker: seltener ausgelöscht zu werden (E1, geklärt 2026-07-30)
 
@@ -586,12 +605,15 @@ nicht, wäre der Block ein dominanter Zug.
 | # | Inhalt | Test |
 |---|---|---|
 | 3a | Beitritt zu bestehendem Pakt, Zustimmung **aller** Mitglieder | zwei Mitglieder, einer stimmt nicht zu → kein Beitritt |
-| 3b | Siegschwelle **wächst mit der Blockgröße** | Dreierblock erreicht die Zweier-Schwelle → gewinnt **nicht** |
+| 3b | Geteilter Sieg = **kombinierte** Produktion über der Schwelle, ohne Boden je Mitglied (V-07) | Riese trägt Mitläufer über die Linie → gewinnt, Block knapp darunter → gewinnt nicht |
 | 3c | Rebellion: Schwelle gegen Blockmacht, Risiko je Mitglied nach Anteil | Zwerg im Riesenblock bekommt Aufstandsdruck, aber weniger als der Riese |
 | 3d | Statistik-Kapitel zeigt Blöcke > 2 korrekt (SC-28a) | Dreierblock erscheint mit korrektem Anteil |
 
-**Messung Pflicht** (Balance): slot-rotiert, vier Seeds. Kalibriert wird 3b, bis ein Dreierblock nicht
-automatisch gewinnt.
+**Messung Pflicht** (Balance): slot-rotiert, vier Seeds, gegen `docs/sim-runs/scoring-complete-lm96`.
+Die offene Frage ist **nicht** 3b (dort gibt es nichts mehr zu kalibrieren), sondern ob der Preis allein
+trägt: bilden sich Dreierblöcke, und beenden sie Partien früh? Zu messen sind Blockgrößen über die Zeit,
+die Zahl geteilter Siege und die Rundenzahl beim Spielende. Fällt der Alleingang aus, ist der Punktabstand
+zu schwach — dann ist die Stellschraube `SCORE_SOLO_WIN`/`SCORE_SHARED_WIN`, nicht ein Boden.
 
 ### Stufe 4 — Laufzeit als verhandelter Term (§3, §3.1)
 
