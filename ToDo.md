@@ -115,9 +115,15 @@
     nicht selbst ausrechnen kann, eine eigene UI-Zeile für Zustimmende und zweisprachige Hilfetexte.
     ⚠ Gegenprobe gemacht: mit der alten Zwei-Unterschriften-Regel scheitert `bloc_join_test` am
     gemeldeten Symptom („der Pakt formte sich nach 2 von 3 Zustimmungen").
-  - **Offen in Stufe 3:** **3d** Statistik-Kapitel für Blöcke > 2, ein **MP-Testszenario für den
-    dreiseitigen Beitritt** (der vorhandene Multiclient-Test fährt zwei Peers; die Serverregel ist
-    verdrahtet, aber über die Leitung unbewiesen) und danach die Pflicht-Balancemessung, slot-rotiert.
+  - **MP-Szenario `blocjoin` ✅** (`tools/mp_bloc_join_test.gd`, drei menschliche Peers — die kleinste
+    Aufstellung, auf der „alle Mitglieder" sich von „beide Unterzeichner" überhaupt unterscheidet).
+    ⚠ Zwei Anläufe waren **leer**, beide nur durch die Gegenprobe gegen die alte Regel aufgefallen:
+    (1) auf A's Bündniszähler zu prüfen sagt nichts, weil `_alliances_for` nur die *eigenen* Pakte
+    liefert und A am Pakt B↔C nie beteiligt ist; (2) im Moment der *gesendeten* Zustimmungen zu prüfen
+    ist ein Rennen. Die Barriere ist jetzt eine **aufgelöste Runde** — erst danach ist „C ist noch
+    draußen" eine Beobachtung.
+  - **Offen in Stufe 3:** **3d** Statistik-Kapitel für Blöcke > 2 und danach die Pflicht-Balancemessung,
+    slot-rotiert.
     Gemessen wird **nicht** 3b — dort gibt es nichts mehr zu kalibrieren —, sondern ob der Preis allein
     trägt: Blockgrößen über die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.

@@ -8,6 +8,7 @@
 #   protocol     NET-13/14: a mismatched protocol version is rejected, the matching one accepted
 #   diplomacy    AI-80: heuristic AI diplomacy runs on the MP server (FORTRESS accepts a human offer)
 #   multiclient  two human clients + an AI: 1:1 chat routing, alliance visible to both, several rounds
+#   blocjoin     three human clients: a sitting bloc member has to consent before a newcomer gets in
 #   heartbeat    a peer that stops replying to pings is dropped within the heartbeat timeout, and the
 #                drop reaches on_player_disconnected() (reconnect/AI-takeover engages normally)
 #   host_takeover  the HOST (slot 0) can reclaim their own seat via a fresh join after AI took it
@@ -29,7 +30,7 @@ HB_PORT=7779  # heartbeat gets its own server (needs a fast, non-default heartbe
 HAT_PORT=7780  # host_takeover gets its own server too (needs a fast --reconnect-timeout)
 SCENARIOS=("$@")
 if [ ${#SCENARIOS[@]} -eq 0 ]; then
-    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient heartbeat host_takeover postsubmit reveal)
+    SCENARIOS=(modules_on modules_off standing protocol diplomacy multiclient blocjoin heartbeat host_takeover postsubmit reveal)
 fi
 
 LOG_DIR="$(mktemp -d)"
@@ -80,6 +81,10 @@ for scenario in "${SCENARIOS[@]}"; do
         # Two clients on the shared server: A submits, B stalls, so A stays submitted long enough
         # for the refused order to be answered deterministically.
         OUT=$("$GODOT" --headless --script res://tools/post_submit_test.gd 2>&1 | grep -E "^\[psub\]")
+    elif [ "$scenario" = "blocjoin" ]; then
+        # THREE human clients: the smallest board on which "every member consents" differs from
+        # "both signatories consent" (FUT-49 Stufe 3a).
+        OUT=$("$GODOT" --headless --script res://tools/mp_bloc_join_test.gd 2>&1 | grep -E "^\[bjoin\]")
     elif [ "$scenario" = "multiclient" ]; then
         # Two human clients in one process — its own script (ToDo #5).
         OUT=$("$GODOT" --headless --script res://tools/mp_multiclient_test.gd 2>&1 | grep -E "^\[multi\]")

@@ -604,7 +604,7 @@ nicht, wäre der Block ein dominanter Zug.
 
 | # | Inhalt | Test |
 |---|---|---|
-| 3a ✅ | Beitritt zu bestehendem Pakt, Zustimmung **aller** Mitglieder (AL-01a) | `tools/bloc_join_test.gd`: einstimmig → Block von drei; ein Mitglied lehnt ab → kein Beitritt; Gegenprobe, dass die alte Zwei-Unterschriften-Regel daran scheitert |
+| 3a ✅ | Beitritt zu bestehendem Pakt, Zustimmung **aller** Mitglieder (AL-01a) | `tools/bloc_join_test.gd` (Engine) und `run_mp_test.sh blocjoin` (drei Peers über die Leitung): einstimmig → Block von drei; ein Mitglied lehnt ab → kein Beitritt. Beide gegengeprüft — mit der alten Zwei-Unterschriften-Regel scheitern sie am gemeldeten Symptom |
 | 3b | Geteilter Sieg = **kombinierte** Produktion über der Schwelle, ohne Boden je Mitglied (V-07) | Riese trägt Mitläufer über die Linie → gewinnt, Block knapp darunter → gewinnt nicht |
 | 3c | Rebellion: Schwelle gegen Blockmacht, Risiko je Mitglied nach Anteil | Zwerg im Riesenblock bekommt Aufstandsdruck, aber weniger als der Riese |
 | 3d | Statistik-Kapitel zeigt Blöcke > 2 korrekt (SC-28a) | Dreierblock erscheint mit korrektem Anteil |

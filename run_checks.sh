@@ -280,8 +280,8 @@ run_mp() {
     local out rc
     out=$(./run_mp_test.sh 2>&1)
     rc=$?
-    echo "$out" | grep -E "^\[(mp|multi|hb|hat|psub|rev)\] RESULT" | sed 's/^/   /'
-    verdict "$rc" "mp" "toggles, ordering, protocol, diplomacy, two clients, heartbeat, host reclaim, post-submit, fog stays on"
+    echo "$out" | grep -E "^\[(mp|multi|bjoin|hb|hat|psub|rev)\] RESULT" | sed 's/^/   /'
+    verdict "$rc" "mp" "toggles, ordering, protocol, diplomacy, two clients, bloc join, heartbeat, host reclaim, post-submit, fog"
 }
 
 for step in "${STEPS[@]}"; do
