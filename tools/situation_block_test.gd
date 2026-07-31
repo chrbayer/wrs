@@ -57,6 +57,7 @@ func _init() -> void:
 	_check_borders_and_age(b)
 	_check_direction_tags(b)
 	_check_option_marks(b)
+	_check_alliance_stakes(b)
 	_verdict()
 
 
@@ -221,6 +222,57 @@ func _check_option_marks(b: Rect2) -> void:
 		_fail("1g/diplo: no partner option at all — the check would prove nothing")
 	elif not "borders you along" in opts:
 		_fail("1g/diplo: the partner OPTION does not carry the situation — helper right, placement wrong")
+
+
+## The terminate/affirm option must carry NUMBERS, like every other option does.
+##
+## Measured over 18 terminations: only 56 % were argued in the reason at all, and the scoring stage did not
+## improve it — because that option carried no magnitude while every attack option carries prod/estDef/t.
+func _check_alliance_stakes(b: Rect2) -> void:
+	var mine := Vector2(b.position.x + b.size.x * 0.2, b.get_center().y)
+	var al := {"id": "al_0", "player_a": 0, "player_b": 1, "status": "active",
+		"formed_turn": 6, "notice_rounds": 3}
+	var st := {"player_id": 0, "current_turn": 20, "allied_victory": true,
+		"owned_systems": [{"position": mine}],
+		"known_systems": [
+			{"owner_id": 1, "position": mine + Vector2(60, 0), "seen_turn": 20},
+			{"owner_id": 1, "position": mine + Vector2(0, 60), "seen_turn": 20},
+		]}
+	var tag: String = LlmPromptBuilder.alliance_stakes(st, al, 1)
+	if not "held 14t" in tag:
+		_fail("stakes: the pact's age is missing or wrong — got '%s'" % tag)
+	if not "binds you both 3t" in tag:
+		_fail("stakes: the notice period — the actual PRICE of breaking early — is missing: '%s'" % tag)
+	if not "they hold 2 systems" in tag:
+		_fail("stakes: the ally's visible strength is missing — got '%s'" % tag)
+	var gap: int = ShipTypes.SCORE_SOLO_WIN - ShipTypes.SCORE_SHARED_WIN
+	if not ("scores %d more" % gap) in tag:
+		_fail("stakes: what breaking EARNS (the point gap) is missing — got '%s'" % tag)
+
+	# Control: with no shared win possible there is no point gap to quote — the model must not be told
+	# about a margin against an outcome the rules do not offer.
+	var st2 := st.duplicate(true)
+	st2["allied_victory"] = false
+	if "scores" in LlmPromptBuilder.alliance_stakes(st2, al, 1):
+		_fail("stakes: quotes a sharing margin although no shared win exists")
+
+	# The wiring: the ALLY line itself must carry it, not just the helper.
+	var infos: Array = []
+	for i in range(3):
+		infos.append({"id": i, "is_eliminated": false})
+	var wst := st.duplicate(true)
+	wst["players_info"] = infos
+	wst["alliances"] = [al]
+	wst["negotiations"] = []
+	wst["contested_ids"] = []
+	wst["new_ai_state"] = {}
+	wst["ruleset"] = Ruleset.new()
+	wst["relations"] = [{"a": 1, "t": 0, "attacks": 2, "systems_taken": 0, "betrayals": [], "gifts": 0, "last_turn": 19}]
+	var opts: String = LlmPromptBuilder.diplomacy_options(wst)
+	if not "terminate to break it" in opts:
+		_fail("stakes: no ALLY option at all — the check would prove nothing")
+	elif not "binds you both" in opts:
+		_fail("stakes: the ALLY OPTION does not carry the numbers — helper right, placement wrong")
 
 
 ## Number in a "revealsN-unseen" mark, or 0 when the mark is absent.

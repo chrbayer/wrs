@@ -439,7 +439,11 @@ static func diplomacy_options(state: Dictionary) -> String:
 		var terms_s: String = ""
 		if they_f + they_b + you_f + you_b > 0:
 			terms_s = " [they give you %dF/%dB, want %dF/%dB from you]" % [they_f, they_b, you_f, you_b]
-		lines.append("- OFFER id=\"%s\" from player %d%s — approve (form the alliance) or cancel (decline)%s" % [str(neg.get("negotiation_id", "")), partner, terms_s, _standing_tag(state, pid, partner)])
+		# Deciding whether to ACCEPT is the same question as whether to propose, seen from the other side —
+		# so it gets the same facts. Leaving them off the offer was an inconsistency, not a design.
+		lines.append("- OFFER id=\"%s\" from player %d%s — approve (form the alliance) or cancel (decline)%s%s" % [
+			str(neg.get("negotiation_id", "")), partner, terms_s, _standing_tag(state, pid, partner),
+			partner_situation(state, partner)])
 
 	# Active alliances we could terminate (betray).
 	for al in alliances:
@@ -451,8 +455,9 @@ static func diplomacy_options(state: Dictionary) -> String:
 		# #95: both moves are named, so keeping the pact is a move the model can MAKE rather than the
 		# absence of one. The line only appears at all when the gate opened, and it says WHY — an option
 		# without its reason gets exercised for its own sake (same finding as the shield costs, FUT-40 D).
-		lines.append("- ALLY player %d (alliance id=\"%s\") — UP FOR RECONSIDERATION: %s. affirm to stand by it, or terminate to break it%s" % [
-			apartner, str(al.get("id", "")), alliance_action_reason(state, apartner), _standing_tag(state, pid, apartner)])
+		lines.append("- ALLY player %d (alliance id=\"%s\") — UP FOR RECONSIDERATION: %s. affirm to stand by it, or terminate to break it%s%s" % [
+			apartner, str(al.get("id", "")), alliance_action_reason(state, apartner),
+			_standing_tag(state, pid, apartner), alliance_stakes(state, al, apartner)])
 
 	# Candidate partners for a NEW proposal.
 	for i in sets["partner_ids"]:
@@ -1047,6 +1052,41 @@ static func _opt_dir_tag(pos: Vector2, state: Dictionary) -> String:
 	if unseen > 0:
 		out += " reveals%d-unseen" % unseen
 	return out
+
+
+## FUT-49 — what BREAKING this pact costs and earns, as numbers.
+##
+## Measured over 18 terminations across three arms: only **56 %** were argued at all in the `reason`; the
+## rest never mentioned the alliance, and one said it would spare the ally while terminating in the same
+## breath. The #95 event gate cut the reflex but did not remove it, and the scoring stage changed nothing
+## about it — because the terminate option carries **no magnitude of any kind**, while every attack option
+## carries `prod4 estDef9 t3`. Same lesson as Stufe 1g: a label is not weighed, a number is.
+##
+## All four values are already known to the viewer: the pact's own terms, its age, the ally's systems it
+## can see, and the scoring from the OBJECTIVE line.
+static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> String:
+	var turn: int = int(state.get("current_turn", 0))
+	var parts: Array[String] = []
+	var formed: int = int(al.get("formed_turn", -1))
+	if formed >= 0 and turn > formed:
+		parts.append("held %dt" % (turn - formed))
+	var notice: int = int(al.get("notice_rounds", 0))
+	if notice > 0:
+		# AL-23a: the notice period binds BOTH sides, so breaking does not free you this turn — it is the
+		# concrete price of an early exit and the model never saw it.
+		parts.append("breaking still binds you both %dt" % notice)
+	var vis := 0
+	for k in state.get("known_systems", []):
+		if int(k.get("owner_id", -1)) == partner:
+			vis += 1
+	if vis > 0:
+		parts.append("they hold %d systems you can see" % vis)
+	if bool(state.get("allied_victory", false)):
+		var gap: int = ShipTypes.SCORE_SOLO_WIN - ShipTypes.SCORE_SHARED_WIN
+		parts.append("a solo win scores %d more than sharing" % gap)
+	if parts.is_empty():
+		return ""
+	return " [%s]" % "; ".join(parts)
 
 
 ## FUT-49 §8 Stufe 1g (diplomacy half) — the SAME geometry, turned onto a PLAYER instead of the map.
