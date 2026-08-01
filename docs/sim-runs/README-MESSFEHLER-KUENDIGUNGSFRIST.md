@@ -53,6 +53,36 @@ Kündigungen (geprüft: 0 Ereignisse). Ihre Aussagen stehen unverändert.
 - **Strukturelle Aussagen**, z. B. „größte Blockgröße 2 unter AL-01" — das erzwang die Regel, das war
   nie eine Messung.
 
+## ⚠ Die schwerste Folge: die Diplomatie war gedeckelt, nicht ausgehungert
+
+Bei **vier Spielern**, **einem Pakt je Spieler** (AL-01) und Pakten, die **nie sterben**, sind
+**zwei Bündnisse das strukturelle Maximum einer Partie**. Danach ist jeder gebunden, niemand darf einen
+neuen Partner nehmen, und niemand kann seinen Ex-Partner bekämpfen. Das System ist gesättigt und
+eingefroren.
+
+Nachgezählt über alle betroffenen Läufe — geschlossene Bündnisse je Spiel:
+
+| Bündnisse je Spiel | Spiele |
+|---|---|
+| 1 | 5 |
+| **2** | **37** |
+| 3 | 1 (nur der Cliquen-Lauf, wo ein Dreierblock 3 Pakte bedeutet) |
+
+**39 von 39 Spielen unter der alten Regel lagen bei höchstens zwei**, 37 davon exakt auf der Decke.
+
+**Das trifft die Begründung von FUT-49.** §7.1 leitet die Blöcke unter anderem daraus ab:
+
+> *Verrat wird überhaupt erst messbar. Bei einem Pakt je Spieler entstehen ~2 Bündnisse pro Partie […] —
+> und das ist die bindende Grenze, **nicht die Spiellänge**: ein Lauf mit 100 statt 40 Runden brachte
+> 11 statt 10 `terminate`-Ereignisse.*
+
+Genau dieses Muster erzeugt der Fehler. Dass mehr Runden nichts halfen, war nicht der Beleg für eine
+enge Mechanik, sondern das stärkste **Symptom** der Decke. Die Blöcke sind damit nicht widerlegt — aber
+sie sind nie als **nötig** gezeigt worden, und die im Dokument stehende Begründung trägt so nicht.
+
+Deshalb wird die Stufe-2-Baseline mit dem Fix neu gemessen (ToDo #104), **bevor** Stufe 3 gemessen wird:
+steigt die Zahl der Bündnisse je Spiel deutlich über zwei, war die Diplomatie nie ausgehungert.
+
 ## Warum es so lange unentdeckt blieb
 
 Der Fehler ist eine **Auslassung**, und Auslassungen erzeugen keine Fehlermeldung. Der Prüfschritt `sim`

@@ -222,9 +222,17 @@
   - Vollständige Bewertung: `docs/sim-runs/README-MESSFEHLER-KUENDIGUNGSFRIST.md`; Vorbehalt in allen
     sieben betroffenen `ANALYSIS.md` eingetragen. Die beiden `perm24`-Läufe sind **nicht** betroffen
     (Vor-Diplomatie-Binary, 0 Kündigungen).
-  - **Offen:** Stufe-2-Baseline mit dem Fix **neu messen** — Worktree auf Tag `fut49-stage2`, den
-    Zweizeiler aufsetzen, `.godot` hineinkopieren, bauen. Ohne sie sind „Endrunde", „Patt" und
-    „geteilte Siege" zwischen den Stufen nicht vergleichbar.
+  - ⚠ **Die schwerste Folge: die Diplomatie war GEDECKELT, nicht ausgehungert.** Bei 4 Spielern,
+    einem Pakt je Spieler und Pakten, die nie sterben, sind **zwei Bündnisse das strukturelle Maximum**
+    — danach ist jeder gebunden und niemand kann mehr handeln. Nachgezählt: **37 von 39 Spielen lagen
+    exakt auf dieser Decke**, keines darüber.
+    **Das trifft die Begründung von FUT-49 §7.1**, die aus „~2 Bündnisse je Partie, und mehr Runden
+    helfen nicht" ableitete, Diplomatie sei zu eng, und darauf die **Blöcke** begründete. Genau dieses
+    Muster erzeugt der Fehler. Blöcke sind damit nicht widerlegt, aber nie als **nötig** gezeigt.
+  - **Läuft (2026-08-01):** Stufe-2-Baseline mit dem Fix, `exports/wrs_sim_stage2fix` aus einem Worktree
+    auf Tag `fut49-stage2` (Kontrolle: `_bloc_members`/`AllianceRules` 0×, nur der Zweizeiler ist neu).
+    **Vor** der Stufe-3-Messung, weil sie die größere Frage beantwortet: steigt die Zahl der Bündnisse
+    je Spiel deutlich über zwei, war die Prämisse ein Artefakt.
 
 - **#102** **Gegenseitige Sichtbarkeit verhandelbar machen** (FUT-49 §7.11). Heute ist geteilte Sicht
   automatisch (AL-48/AL-49) und nicht Teil der Bedingungen. Als zweiseitige Bedingung wäre sie ein echter
