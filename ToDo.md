@@ -251,8 +251,12 @@
     Dominanz 75,6 %. Das sind **4 Treffer gegen 1** — Rauschen in genau der Größenordnung, die in dieser
     Sitzung schon dreimal in die Irre führte. Zum Vergleich bewegte LM-95 0 von 141 auf **44** von 870.
     Der Hebel — die Angabe, für die #108 überhaupt gebaut wurde — ging sogar auf null.
-  - Der Lauf trug allerdings noch das Parser-Leck (#109), die Diplomatie war also verzerrt.
-    **Wiederholen nach #109**, und wenn es dann bei ~2 % bleibt, war es wieder ein Etikett.
+  - ⚠ **Wiederholung nach #109 (probe109): #108 ist GESCHEITERT.** 0 % / 0 % / 0 % / 2,3 % von 44
+    Entscheidungen, Dominanz **90,9 %**. Über alle drei Läufe: **4 Treffer in 234** Diplomatie-
+    Entscheidungen. Das vorab festgelegte Kriterium ist damit erfüllt — **nicht nachbessern**.
+  - Der Grund steht in **#110** und war keine meiner drei Vorab-Vermutungen: nicht „zu viele Angaben"
+    und nicht „Dominanz erdrückt durch Menge", sondern **der Prompt erklärt nie, wozu ein Bündnis gut
+    ist**. Die Angaben trafen auf keinen Begriff, an den sie hätten andocken können.
   - Zusammen mit #106: das **Gate** ist dann das kleinere Problem. Sieht das Modell die Geometrie,
     schlägt es aus den richtigen Gründen vor; Dominanz als Gate-Grund kann trotzdem weg.
 
@@ -268,6 +272,21 @@
     #105 (Regel nur in einem Pfad geschrieben), jetzt der Parser, der beiden widerspricht. Die Menge
     kommt aus `diplomacy_id_sets`, damit Prompt, Grammatik und Parser nicht auseinanderlaufen können —
     genauso, wie #95 es für `alliance_ids` gemacht hat.
+
+- **#110** **⚠ Der Prompt erklärt, was ein Bündnis VERBIETET — nie, was es bringt.** Gemessen an einem
+  echten Prompt (probe109): der einzige erklärende Satz über Bündnisse lautet
+  *„An alliance means you cannot attack that player while it holds."* — eine reine **Einschränkung**.
+  Kein Wort über geteilte Sicht (`shared vision`: **0×** im Prompt), Garnisonsrecht, gebündelte Angriffe
+  oder freigewordene Grenzen.
+  - **Dominanz dagegen** bekommt eine Formel *(systems×4 + …)*, ihre Gewichte und eine Handlungsanweisung
+    („each extra SYSTEM raises your dominance the most"). Das Modell hat gelernt, **damit zu rechnen**.
+  - ⚠ **Nicht die Menge ist das Problem:** `ally`/`alliance` kommen 45/19× vor, `dominance` nur 16×.
+    Bündnisse sind häufiger — aber nur als **Syntax und Optionsliste**. Erklärt ist einzig der Verzicht.
+  - **Damit ist #108s Fehlschlag erklärt:** vier Angaben an der Option saßen auf einem Rahmen, der sagt,
+    ein Bündnis sei ein Verzicht. Fakten ohne Begriff.
+  - **Nächster Versuch wäre also nicht mehr Information an der Option**, sondern ein Regelabsatz von
+    vergleichbarem Gewicht wie der Rebellions-Absatz: was ein Bündnis kauft (Front frei, geteiltes Radar,
+    Durchmarsch, gebündelter Angriff) und was es kostet (Expansionsrichtung zu, V-08, 1 statt 3 Punkte).
 
 - **#106** **⚠ Das Kündigungs-Gate (#95) schließt für einen Führenden nie — es mischt Ereignis und Zustand.**
   `alliance_action_reason` öffnet u. a. bei `own_dominance >= REBELLION_DOMINANCE_FACTOR` (1,3). Gemessen
