@@ -212,6 +212,17 @@
   Blöcke überhaupt erlaubt sein soll oder nur der Beitritt Einzelner (der Nutzer sprach von „einem
   Dritten"; die Verschmelzung fällt aus `pairs_to_negotiate` nur zufällig mit heraus).
 
+- **#105** **⚠ Die Bündnis-Abkühlzeit (AL-63) fehlt im LLM-Pfad — Bündnisse oszillieren.** Gesetzt wird
+  sie nur in `ai_controller.gd:3297`, also im **Heuristik**-Zweig; `llm_prompt_builder` **liest** sie nur.
+  Der LLM kündigt über seinen eigenen Diplomatie-Pfad und trägt nichts ein, also ist der Partner direkt
+  nach der Auflösung wieder im Angebot. **Dieselbe Form wie #45**: eine Regel, die in einem Pfad existiert
+  und im anderen fehlt.
+  - Sichtbar geworden, sobald Fristen überhaupt abliefen (#104). In Seed 42 des korrigierten
+    Stufe-2-Laufs: p2–p3 schließen/kündigen/lösen **sechsmal** in Folge auf, Periode ~7 Runden, danach
+    p0–p1 dasselbe. 13 Bündnisse in einer Partie, davon der Großteil aus zwei Zyklen.
+  - ⚠ **Nicht mitten im laufenden Messlauf beheben** — das würde die Seeds 43–45 gegen andere Regeln
+    laufen lassen als 42. Erst messen, dann reparieren, dann neu messen.
+
 - **#104** **⚠ Messfehler in ALLEN Simulationsläufen bis 2026-08-01: Kündigungsfristen liefen nie ab.**
   `simulation_runner.gd` rief die Fristverarbeitung nie auf (MP und Hotseat schon) — seit der Simulator
   im März entstand, also kein Regress. Ein gekündigter Pakt blieb für immer `terminating`, und AL-23a
