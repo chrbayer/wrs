@@ -273,6 +273,23 @@
     kommt aus `diplomacy_id_sets`, damit Prompt, Grammatik und Parser nicht auseinanderlaufen können —
     genauso, wie #95 es für `alliance_ids` gemacht hat.
 
+- **#111** **Wirkt die Persona auf die Bündniswahl? — der Aufbau, der die richtige Frage stellt.**
+  ⚠ **Selbstkorrektur:** drei Läufe lang wurde gemessen, ob das Modell die neuen Angaben **erwähnt**.
+  Das ist nicht die Frage. Die Frage ist: **wählen verschiedene Personas in derselben Lage verschiedene
+  Partner?** Wenn ja, ist die Information angekommen und die Persönlichkeit wirkt — unabhängig von den
+  Begründungen. ToDo #12 hatte genau das schon festgestellt (Verhalten pro Entscheidung statt Siegrate)
+  und es wurde hier wieder vergessen.
+  - **Aufbau** (`tools/run_persona_divergence.py`): vier Läufe, **Seed fest**, gleiche Karte, gleiche
+    Startpositionen — nur die Persona→Slot-Zuordnung rotiert. ⚠ Die bisherigen Vierseed-Läufe können das
+    **nicht** beantworten: dort wechseln Seed und Persona gemeinsam, Karte und Charakter sind konfundiert.
+  - **Auswertung** (`tools/analyze_persona_divergence.py`) steht **je Slot** und trennt **früh** (erster
+    Antrag, erster Pakt — noch vergleichbar) von **spät** (nach der ersten Abweichung laufen die Partien
+    auseinander, Unterschiede beweisen dort nichts).
+  - **Was das Ergebnis bedeutet, in beide Richtungen:** wandert die Wahl mit der Persona, wirkt sie und
+    darf nicht wegoptimiert werden. Bleibt sie gleich, entscheidet die **Lage** — und dann ist die
+    Partnerwahl vorrechenbar, ohne dass Persönlichkeit verloren geht (FUT-49 §7.13).
+  - Kosten ~4 h. Läuft nach #110.
+
 - **#110 ✅ gebaut** (Prüfschritt `alli`) — **der Prompt erklärte, was ein Bündnis VERBIETET, nie was es bringt.** Gemessen an einem
   echten Prompt (probe109): der einzige erklärende Satz über Bündnisse lautet
   *„An alliance means you cannot attack that player while it holds."* — eine reine **Einschränkung**.

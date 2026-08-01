@@ -635,6 +635,61 @@ Auf einem Single-Slot-Server ist das teuer und verunreinigt die Logs mit Dublett
 Ausschluss und Plenumsänderung**, die ohne den Kanal zwar implementierbar, aber nicht spielbar wären.
 Deshalb als 3′e vor beide gezogen.
 
+### 7.13 Was vorgerechnet werden darf — filtern statt ranken (2026-08-01)
+
+Aus drei gescheiterten Anläufen (#108, wahrscheinlich #110) und der Frage, was ein LLM hier überhaupt
+beiträgt, ist ein Prinzip geworden, das für jede künftige Prompt-Arbeit gilt.
+
+**Der Prompt sagt dem Modell ausdrücklich, dass es NICHT abwägen soll:**
+
+> *„BE DECISIVE: every option below is ALREADY scored for you (distance, travel turns, estDef, CAN-TAKE,
+> revolt risk, regrowth). Do NOT recompute or re-derive these numbers — trust them and pick."*
+
+Damit war #108 zum Scheitern verurteilt: es legte **Rohzahlen** an die Bündnisoption, aus denen sich das
+Modell ein Urteil hätte herleiten sollen — genau die Tätigkeit, die zwei Absätze weiter oben untersagt
+wird. Zum Vergleich ist `estDef` ein Eingabewert, **`CAN-TAKE` aber ein Urteil**: vorberechnet, binär,
+nur zu lesen. Deshalb funktioniert die Angriffsseite.
+
+**Die Grenze verläuft nicht zwischen „Zahl" und „Text", sondern zwischen Filtern und Ranken:**
+
+| | |
+|---|---|
+| **Ein Urteil filtert** | entfernt, was objektiv falsch ist (`CAN-TAKE`, „Falle: kein Wachstumsraum mehr"). Die Entscheidung bleibt stehen. |
+| **Ein Score rankt** | drückt eine Präferenz aus. Damit ist die Entscheidung getroffen, und das Modell ist Dekoration. |
+
+⚠ **Daraus folgt die Zulässigkeitsregel: vorrechnen darf man nur, was eine eindeutige Antwort hat.**
+Sobald eine Rechnung eine Vorliebe ausdrückt, hat sie die Persona ersetzt — und die Persona ist der
+Grund, warum hier überhaupt ein Modell steht.
+
+Was nach dem Filtern übrig bleiben soll, sind Optionen, die sich nicht in „besser/schlechter" sortieren
+lassen, sondern in **Arten**: der ruhige Pakt, der den Rücken freihält; der aggressive mit dem Fernen,
+der den Führenden in die Zange nimmt; oder gar keiner. Zwischen diesen dreien gibt es keine objektiv
+richtige Antwort — und **genau dort sollen Warlord und Merchant auseinanderlaufen**.
+
+### 7.14 Die richtige Messung ist Persona-Divergenz, nicht die Zitatquote
+
+⚠ Selbstkorrektur. Drei Läufe lang wurde gemessen, ob das Modell die neuen Angaben **erwähnt**. Das ist
+nicht die Frage. Die Frage ist:
+
+> **Wählen verschiedene Personas in derselben Lage verschiedene Partner?**
+
+Wenn ja, ist die Information angekommen und die Persönlichkeit wirkt — unabhängig davon, was in den
+Begründungen steht. Wenn nein, hilft keine Zitatquote weiter.
+
+Das Projekt hatte diesen Maßstab schon: ToDo #12 endete mit dem Befund, dass die **Siegrate** für
+Persona-Fragen das falsche Maß ist und **Verhalten pro Entscheidung** das richtige. Er wurde hier wieder
+vergessen.
+
+**Aufbau:** vier Läufe, **derselbe Seed**, dieselbe Karte und dieselben Startpositionen, nur die
+Persona→Slot-Zuordnung rotiert. Dann steht viermal dieselbe Position mit einem anderen Charakter da.
+⚠ Die bisherigen Vierseed-Läufe können das **nicht** beantworten: dort wechseln Seed und Persona
+gemeinsam, Karte und Charakter sind also konfundiert — genau der Fehler, vor dem die Slot-Rotationsregel
+(BALANCE §17a) warnt.
+
+⚠ **Grenze des Aufbaus:** ab der ersten abweichenden Entscheidung laufen die Partien auseinander.
+Vergleichbar sind deshalb vor allem die **frühen** Entscheidungen — der erste Antrag und der erste Pakt.
+Spätere Unterschiede können auch bloße Divergenz sein.
+
 ### 7.11 Verhandelbare Sichtbarkeit — offen, aber wichtig
 
 Heute ist geteilte Sicht **automatisch** (AL-48/AL-49) und nicht verhandelbar. Als zweiseitige Bedingung
