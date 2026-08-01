@@ -24,6 +24,7 @@ func _init() -> void:
 	_check_notice_amendment_writes_every_pact()
 	_check_notice_actually_dissolves()
 	_check_simulation_runs_the_notice()
+	_check_simulation_sets_the_victory_condition()
 	var ok := _fails.is_empty()
 	print("[motion] RESULT %s — collective acts are unanimous, and notice periods really elapse%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
@@ -182,3 +183,22 @@ func _check_simulation_runs_the_notice() -> void:
 		if not fn in src:
 			_fails.append("simulation_runner never calls %s — measured games would keep terminating "
 				% fn + "pacts alive for ever, and AL-23a would stop the two ever fighting again")
+
+
+## ⚠ ToDo #114, and the third wiring omission in the same file. `game_victory_condition` was never set
+## from the config, so the game object kept main.gd's default "conquest" while the harness evaluated
+## whatever --victory said. The model was told to be the last empire standing; the engine ended the game
+## on a production share. A source-level check again, because an omission raises no error — the run
+## completes, the numbers look plausible, and the two halves simply disagree about the goal.
+func _check_simulation_sets_the_victory_condition() -> void:
+	var f := FileAccess.open("res://scripts/simulation_runner.gd", FileAccess.READ)
+	if f == null:
+		_fails.append("could not read simulation_runner.gd")
+		return
+	var src := f.get_as_text()
+	f.close()
+	if not "game.game_victory_condition" in src:
+		_fails.append("simulation_runner never sets game_victory_condition — the model would be told "
+			+ "'conquest' whatever --victory says, and would play for the wrong goal")
+	if not "game.game_allied_victory" in src:
+		_fails.append("simulation_runner never sets game_allied_victory")

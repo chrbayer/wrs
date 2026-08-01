@@ -118,6 +118,12 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	game.game_marauders_enabled          = _cfg.get("marauders", true)
 	game.game_contested_enabled = _cfg.get("contested", false)
 	game.game_allied_victory = _cfg.get("allied_victory", false)  # FUT-44
+	# ⚠ ToDo #114 — this line was MISSING, and the game object kept main.gd's default "conquest" while
+	# the harness evaluated whatever --victory said. So in every LLM simulation ever run, the model was
+	# told "win by CONQUEST — be the last empire standing" and the engine ended the game on a production
+	# share. The two halves of the same run disagreed about what winning means.
+	# Third time the simulation runner lacks wiring that MP and hotseat have (see #104, #105).
+	game.game_victory_condition = str(_cfg.get("victory", "dom60"))
 	game.server_mode = true
 	add_child(game)
 

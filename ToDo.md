@@ -283,6 +283,25 @@
   - Jetzt wird der Antragsteller zuerst protokolliert. **Vor der nächsten Auswertung neu erheben.**
   - Lehre: eine Auswertung, die eine Richtung braucht, muss prüfen, ob das Log sie überhaupt noch trägt.
 
+- **#114 ✅ behoben — ⚠ DAS MODELL SPIELTE IN JEDEM LLM-LAUF AUF DAS FALSCHE ZIEL.**
+  `simulation_runner.gd` setzte `game.game_victory_condition` **nie**. Die Variable blieb auf main.gds
+  Vorgabe `"conquest"`, während der Läufer auswertete, was `--victory` sagte. Also stand im Prompt
+  *„win by CONQUEST — be the last empire standing"*, und die Engine beendete das Spiel über den
+  **Produktionsanteil**. Beide Hälften desselben Laufs waren sich uneinig, was Gewinnen heißt.
+  - **Belegt an probe112:** Spielende T28 mit geteiltem Sieg, `elimination_turns` = `[-1,-1,-1,-1]` —
+    niemand war eliminiert, es kann also kein Konquest-Sieg gewesen sein. Und 16 von 112 Begründungen
+    sprechen ausdrücklich vom Eliminieren („need to kill targets to feed the win condition").
+  - ⚠ **Dritte Auslassung derselben Art in derselben Datei** (nach #104 Fristen und #105 Abkühlzeit):
+    der Simulationsläufer ist der dritte Aufrufer und hatte die Verdrahtung nicht, die MP
+    (`game_session:1399`) und Hotseat längst haben. `game_allied_victory` wurde gesetzt, die
+    Siegbedingung daneben nicht.
+  - **Entwertet alle bisherigen LLM-Läufe** in allem, was von der Zielsetzung abhängt: Bündnisverhalten
+    (unter Konquest ist „die letzten zwei gewinnen gemeinsam" die Siegregel, unter dom60 zählt der
+    Produktionsanteil — völlig andere Rechnung), Verrat, Endspielverhalten. **Nicht** betroffen sind
+    reine Prompt-Messungen wie Zitatquoten.
+  - Bewacht in `tools/bloc_motion_test.gd` als Quelltextprüfung — eine Auslassung wirft keinen Fehler,
+    der Lauf kommt durch und die Zahlen sehen plausibel aus.
+
 - **#112 ✅ gebaut** (Prüfschritt `alli`) — **„unabhängig bleiben" war keine Antwort, nur eine Leerstelle.**
   Dieselbe Asymmetrie wie #95, nur am anderen Ende: dort war *Bündnis halten* nur die Abwesenheit von
   `terminate`, und das Modell brach jedes Bündnis, bis `affirm` als eigener Zug existierte. Am Eingang
