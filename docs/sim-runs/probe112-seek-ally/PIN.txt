@@ -1,0 +1,13 @@
+#112 — seek_ally (Vorgabe NEIN, bindend) + alliance_pressure. EIN Spiel, Seed 42, gleiche Rotation.
+Commit: a6a2406   Binary: exports/wrs_sim_112
+Vorlaeufer: probe110 (#105/#108/#109/#110, aber OHNE seek_ally)
+Neustart: der erste Anlauf wurde beim Sitzungsende beendet, bevor er etwas geschrieben hat (0 Daten).
+
+Drei Fragen in einem Lauf:
+ 1) BRICHT das ausdrueckliche Nein die Paktzahl? probe110 hatte 10 Pakte ueber alle 6 Paare.
+    ⚠ Erwartet ist WENIGER, nicht NULL — dafuer ist alliance_pressure der Gegendruck.
+    Ein Absturz auf 0-1 Pakte waere der Spiegelfehler und genauso ein Fehlschlag.
+ 2) Wird die Ja/Nein-Entscheidung getroffen — und wie oft ja? (seit a6a2406 im Eval-Log)
+ 3) Traegt LM-96 jetzt, wo #110 den Rahmen liefert? probe110: noch 0 von 59.
+Nebenbei: die vier #108-Quoten und der Dominanzanteil (bisher hartnaeckig 76-91 %).
+#113 ist drin — negotiation_started protokolliert den Antragsteller, Sperrverletzungen wieder belastbar.

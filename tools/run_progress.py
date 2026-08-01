@@ -56,6 +56,26 @@ for tag in tags:
     # Bei einem FERTIGEN Spiel ist die Laufzeit start->letzte Entscheidung. `now` zu nehmen liess die
     # Zahl nach dem Ende weiterwachsen, sodass ein vor Stunden beendetes Spiel immer laenger aussah.
     mins = max(0.1, ((last if finished else now) - start).total_seconds() / 60.0)
+    # ⚠ Eine Systemsuspendierung sieht wie ein extrem langsamer Lauf aus: die Wanduhr laeuft weiter,
+    # das Spiel nicht. Gemessen wurde eine Luecke von 12646 s (Maschine schlief 3,5 h), was die Restzeit
+    # auf 12 Stunden schaetzen liess — beinahe der Abbruch eines gesunden Laufs. Deshalb wird die Rate
+    # aus dem MEDIAN der Abstaende zwischen Entscheidungen gebildet, den ein einzelner Ausreisser nicht
+    # bewegt, und lange Luecken werden ausgewiesen statt eingerechnet.
+    deltas = []
+    for a, b in zip(rows, rows[1:]):
+        d = (datetime.datetime.fromisoformat(b["ts"])
+             - datetime.datetime.fromisoformat(a["ts"])).total_seconds()
+        if d >= 0:
+            deltas.append(d)
+    stalled = sum(d for d in deltas if d > 600)
+    if deltas:
+        deltas_sorted = sorted(deltas)
+        med = deltas_sorted[len(deltas_sorted) // 2]
+        active_mins = (med * len(deltas)) / 60.0
+        if stalled > 600:
+            print("  %-12s ⚠ %.0f min Stillstand (Suspend?) — Rate aus dem Median gerechnet"
+                  % ("", stalled / 60.0))
+            mins = max(0.1, active_mins)
 
     # Noch lebende LLM-Spieler: wer in der letzten VOLLSTAENDIGEN Runde entschieden hat. Die hoechste
     # Runde laeuft gerade und ist unvollstaendig — dort zu zaehlen meldet zu wenige Spieler.
