@@ -212,6 +212,39 @@
   Blöcke überhaupt erlaubt sein soll oder nur der Beitritt Einzelner (der Nutzer sprach von „einem
   Dritten"; die Verschmelzung fällt aus `pairs_to_negotiate` nur zufällig mit heraus).
 
+- **#107** **Dürfen die LETZTEN Spieler noch ein Bündnis schließen?** AL-01b sagt derzeit nein: bei zwei
+  Aktiven ist jedes Paar „alle aktiven Spieler", also verboten. Das war bewusst entschieden (2026-08-01,
+  siehe `project_alliance_bloc_cap`) — aber es gibt jetzt **Daten dagegen zu halten**.
+  - **Der beobachtete Fall** (korrigierter Stufe-2-Lauf, Seed 42, T73): p0 fiel bei T52, p2 bei T70.
+    Bei T73 schloss **p3 (3 Sterne) dem p1 (13 Sterne) ein Bündnis an** — und beide gewannen sofort
+    gemeinsam. p1 lag allein **unter** der Produktionsschwelle (der Alleinsieg wird zuerst geprüft und
+    feuerte nicht), erst p3s drei Sterne kippten es. **Der Schwache hat eröffnet, der Starke angenommen.**
+    Wörtlich die Verhandlung, mit der die Mitläufer-Entscheidung begründet wurde.
+  - **Dagegen:** es ist ein „lass uns beide gewinnen"-Knopf in der letzten Runde, ohne dass etwas dafür
+    getan wurde. p1 tauschte 3 Punkte gegen 1, p3 ging von 0 auf 1.
+  - ⚠ **Der Fall ist als Beleg unsauber**: p1 war wegen #105 exakt **eine Runde** frei, bevor p3 zugriff.
+    Mit funktionierender Abkühlzeit hätte es das Fenster nicht gegeben. Vor der Bewertung also #105
+    reparieren und neu beobachten.
+  - Zu klären: ganz verbieten (Status quo), erlauben aber erst ab einem Mindestalter des Paktes (dann
+    zählt nur ein Bündnis, das VOR dem Endspiel bestand), oder erlauben und den Preis über die Wertung
+    regeln.
+
+- **#108** **Die Partner-Option zeigt nur die halbe Entscheidung — Wachstumsraum und Hebel fehlen.**
+  Ein Bündnis nimmt eine Front weg, **schließt aber auch eine Expansionsrichtung**. Für einen
+  Eingekesselten ist der Pakt mit dem Umzingler deshalb nie sinnvoll: er tauscht Sicherheit gegen die
+  Garantie, klein zu bleiben — also gegen null Punkte. Sein Zug ist, dem Umzingler eine **zweite Front**
+  aufzuzwingen, und dafür braucht er einen Verbündeten, der **den Umzingler** berührt, nicht ihn selbst.
+  - ⚠ **Genau den kann das Modell heute nicht sehen.** `partner_situation` liefert **leeren Text**, wenn
+    der Partner nicht an einen grenzt und keinen Wachstumsraum beansprucht. Der wertvollste Verbündete
+    erscheint damit als die **informationsloseste Option** der Liste.
+  - Drei Angaben je Partner, alle aus `known_systems` berechenbar und damit FoW-ehrlich:
+    1. **Sicherheit** — grenzt an dich entlang N deiner Sterne *(gibt es schon)*
+    2. **Preis** — schließt M von K erreichbaren unbeanspruchten Sternen; ist K−M ≈ 0, das **ausdrücklich
+       sagen** („du hast dann keinen Weg mehr außer durch ihn")
+    3. **Hebel** — grenzt an p*X* entlang J Sternen, setzt p*X* also zwischen zwei Fronten *(fehlt ganz)*
+  - Zusammen mit #106: das **Gate** ist dann das kleinere Problem. Sieht das Modell die Geometrie,
+    schlägt es aus den richtigen Gründen vor; Dominanz als Gate-Grund kann trotzdem weg.
+
 - **#106** **⚠ Das Kündigungs-Gate (#95) schließt für einen Führenden nie — es mischt Ereignis und Zustand.**
   `alliance_action_reason` öffnet u. a. bei `own_dominance >= REBELLION_DOMINANCE_FACTOR` (1,3). Gemessen
   in Seed 42: p1s Dominanz lag in **58 von 58** Nennungen darüber (min 1,41), p3 in 29 von 43. Für den
