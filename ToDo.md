@@ -212,6 +212,20 @@
   Blöcke überhaupt erlaubt sein soll oder nur der Beitritt Einzelner (der Nutzer sprach von „einem
   Dritten"; die Verschmelzung fällt aus `pairs_to_negotiate` nur zufällig mit heraus).
 
+- **#106** **⚠ Das Kündigungs-Gate (#95) schließt für einen Führenden nie — es mischt Ereignis und Zustand.**
+  `alliance_action_reason` öffnet u. a. bei `own_dominance >= REBELLION_DOMINANCE_FACTOR` (1,3). Gemessen
+  in Seed 42: p1s Dominanz lag in **58 von 58** Nennungen darüber (min 1,41), p3 in 29 von 43. Für den
+  führenden Spieler war die Kündigungsoption also in **jeder Runde** auf dem Tisch — genau das, was #95
+  abstellen sollte („the gate must be SHUT on a quiet turn").
+  - **Die Diagnose ist allgemeiner als der Zahlenwert:** „Verbündeter hat angegriffen" und „Verbündeter
+    hat gesprochen" sind **Ereignisse**. „Dominanz ≥ X" ist ein **Zustand**, und ein anhaltender Zustand
+    ist kein Gate, sondern eine Dauereinladung. Zu ändern ist die Bedingung, nicht die Schwelle:
+    z. B. „Dominanz hat die Schwelle seit dem letzten Angebot **überschritten**" oder ein Mindestanstieg.
+  - ⚠ #95 konnte das nicht sehen: unter dem Fristfehler (#104) war ein Wiederbündnis nach zwei Pakten
+    ohnehin unmöglich, also blieb die Oszillation unsichtbar. Erst #104 + #105 machen sie messbar.
+  - Zusammen mit **#105** ergibt das den beobachteten Kreis: Dauereinladung zum Bruch **plus** keine
+    Sperre für den Wiedereintritt.
+
 - **#105** **⚠ Die Bündnis-Abkühlzeit (AL-63) fehlt im LLM-Pfad — Bündnisse oszillieren.** Gesetzt wird
   sie nur in `ai_controller.gd:3297`, also im **Heuristik**-Zweig; `llm_prompt_builder` **liest** sie nur.
   Der LLM kündigt über seinen eigenen Diplomatie-Pfad und trägt nichts ein, also ist der Partner direkt
