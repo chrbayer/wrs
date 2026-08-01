@@ -1,5 +1,18 @@
 # Der Bündnis-Reflex und wie er geschlossen wurde (ToDo #95, 2026-07-30)
 
+
+> ⚠ **Vorbehalt (2026-08-01): Kündigungsfristen liefen in diesem Lauf nie ab.**
+> `simulation_runner.gd` rief die Fristverarbeitung nie auf, also blieb jeder gekündigte Pakt für immer
+> `"terminating"` — und AL-23a lässt einen solchen Pakt **weiter binden**. Zwei Ex-Partner konnten
+> einander nie wieder bekämpfen. In diesem Lauf: **15 Kündigungen, 0 Auflösungen.**
+>
+> **Betroffen sind hier besonders** der Satz, alle vier Spiele endeten im geteilten Sieg, und die Ausgangs-Spalte: ein Paar, das sich getrennt hat, galt der Engine weiter als verbündet und konnte den gemeinsamen Sieg trotzdem einsammeln. Die `affirm`/`terminate`-Zahlen und die Dauer bis zum Bruch sind Entscheidungen und bleiben gültig.
+>
+> **Nicht betroffen** bleibt alles Prompt-Nahe (Zitate, Ausschuss, Latenz) und die Bündnisdauer als
+> Zeitspanne zwischen Schließen und Kündigen — das ist die Entscheidung, nicht ihr Ausgang.
+> Vollständig: [README-MESSFEHLER-KUENDIGUNGSFRIST.md](../README-MESSFEHLER-KUENDIGUNGSFRIST.md),
+> behoben in `8a9224c`.
+
 Drei Arme, **dieselben vier Seeds und Persona→Slot-Rotationen**, 100 Runden, `--allied-victory=1`.
 Zwischen den Armen liegt jeweils genau eine Änderung.
 

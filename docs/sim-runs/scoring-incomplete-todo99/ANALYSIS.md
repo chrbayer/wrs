@@ -1,5 +1,18 @@
 # Stufe 2 OHNE ihre zweite Hälfte — Zwischenstand, kein Abnahmelauf (2026-07-31)
 
+
+> ⚠ **Vorbehalt (2026-08-01): Kündigungsfristen liefen in diesem Lauf nie ab.**
+> `simulation_runner.gd` rief die Fristverarbeitung nie auf, also blieb jeder gekündigte Pakt für immer
+> `"terminating"` — und AL-23a lässt einen solchen Pakt **weiter binden**. Zwei Ex-Partner konnten
+> einander nie wieder bekämpfen. In diesem Lauf: **6 Kündigungen, 0 Auflösungen.**
+>
+> **Betroffen sind hier** die Spalten zu geteilten Siegen und Ausgängen sowie der daraus gezogene Verdacht, es entstehe mehr Patt statt mehr Sieg.
+>
+> **Nicht betroffen** bleibt alles Prompt-Nahe (Zitate, Ausschuss, Latenz) und die Bündnisdauer als
+> Zeitspanne zwischen Schließen und Kündigen — das ist die Entscheidung, nicht ihr Ausgang.
+> Vollständig: [README-MESSFEHLER-KUENDIGUNGSFRIST.md](../README-MESSFEHLER-KUENDIGUNGSFRIST.md),
+> behoben in `8a9224c`.
+
 ⚠ **Dieser Lauf misst einen unvollständigen Zustand und ist deshalb abgebrochen worden.**
 
 Stufe 2 nennt in der OBJECTIVE-Zeile, was ein Ausgang **wert** ist (solo 3, geteilt 1, sonst 0). Die

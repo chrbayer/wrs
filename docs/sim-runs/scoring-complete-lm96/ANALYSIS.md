@@ -1,5 +1,18 @@
 # Stufe 2 vollständig (Punktewertung + Beträge an der Kündigung) — nicht abnehmbar (2026-07-31)
 
+
+> ⚠ **Vorbehalt (2026-08-01): Kündigungsfristen liefen in diesem Lauf nie ab.**
+> `simulation_runner.gd` rief die Fristverarbeitung nie auf, also blieb jeder gekündigte Pakt für immer
+> `"terminating"` — und AL-23a lässt einen solchen Pakt **weiter binden**. Zwei Ex-Partner konnten
+> einander nie wieder bekämpfen. In diesem Lauf: **7 Kündigungen, 0 Auflösungen.**
+>
+> **Betroffen sind hier** die Spalten zu geteilten Siegen und Ausgängen der Ergebnistabelle, und damit auch der Schluss, es gebe mehr **Patt** statt mehr Entscheidung — der die Motivation für Stufe 3 war. Der harte Befund des Laufs (Beträge werden 0× in 1103 Entscheidungen zitiert) ist davon unberührt.
+>
+> **Nicht betroffen** bleibt alles Prompt-Nahe (Zitate, Ausschuss, Latenz) und die Bündnisdauer als
+> Zeitspanne zwischen Schließen und Kündigen — das ist die Entscheidung, nicht ihr Ausgang.
+> Vollständig: [README-MESSFEHLER-KUENDIGUNGSFRIST.md](../README-MESSFEHLER-KUENDIGUNGSFRIST.md),
+> behoben in `8a9224c`.
+
 **Aufbau.** Binary aus Tag `fut49-stage2` (= 2fd68aa; der Branch `fut49-scoring` ist nach dem
 Rückmerge entfallen): Stufe 1 in der abgenommenen Fassung + **beide Hälften** von
 Stufe 2 — die OBJECTIVE-Zeile mit den Punkten (LM-92) **und** die Beträge an Kündigungs- und

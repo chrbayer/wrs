@@ -1,5 +1,18 @@
 # Wahrnehmung: eine ZAHL wird zitiert, ein Etikett nie (FUT-49 Stufe 1, LM-95, 2026-07-31)
 
+
+> ⚠ **Vorbehalt (2026-08-01): Kündigungsfristen liefen in diesem Lauf nie ab.**
+> `simulation_runner.gd` rief die Fristverarbeitung nie auf, also blieb jeder gekündigte Pakt für immer
+> `"terminating"` — und AL-23a lässt einen solchen Pakt **weiter binden**. Zwei Ex-Partner konnten
+> einander nie wieder bekämpfen. In diesem Lauf: **6 Kündigungen, 0 Auflösungen.**
+>
+> **Betroffen sind hier** nur die Ausgänge (T100/T66/T18/T100, ein geteilter Sieg), die der Text ohnehin ausdrücklich weder als Beleg noch als Gegenbeleg führt. Der Kernbefund — eine Zahl wird zitiert, ein Etikett nie — ist eine Prompt-Messung und steht.
+>
+> **Nicht betroffen** bleibt alles Prompt-Nahe (Zitate, Ausschuss, Latenz) und die Bündnisdauer als
+> Zeitspanne zwischen Schließen und Kündigen — das ist die Entscheidung, nicht ihr Ausgang.
+> Vollständig: [README-MESSFEHLER-KUENDIGUNGSFRIST.md](../README-MESSFEHLER-KUENDIGUNGSFRIST.md),
+> behoben in `8a9224c`.
+
 **Aufbau.** Binary aus Tag `fut49-stage1` (= 1747824; der Branch `fut49-perception` ist nach dem
 Rückmerge auf den Feature-Branch entfallen) — Stufe 1 vollständig, **ohne** Stufe 2/3 — funktional bestätigt:
 Marke im Prompt, `SCORING` 0×). Vier Seeds 42–45 mit denselben Persona→Slot-Rotationen wie

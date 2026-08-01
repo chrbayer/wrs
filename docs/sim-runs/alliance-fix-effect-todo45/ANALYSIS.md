@@ -1,5 +1,18 @@
 # Wirkt der #45-Fix? Vorher/Nachher auf denselben Aufstellungen (2026-07-30)
 
+
+> ⚠ **Vorbehalt (2026-08-01): Kündigungsfristen liefen in diesem Lauf nie ab.**
+> `simulation_runner.gd` rief die Fristverarbeitung nie auf, also blieb jeder gekündigte Pakt für immer
+> `"terminating"` — und AL-23a lässt einen solchen Pakt **weiter binden**. Zwei Ex-Partner konnten
+> einander nie wieder bekämpfen. In diesem Lauf: **7 Kündigungen, 0 Auflösungen.**
+>
+> **Betroffen sind hier** alle Aussagen über Spielausgänge. Der Kernbefund des Laufs — dass Bündnisangebote überhaupt ankommen (#45) — hängt nicht daran.
+>
+> **Nicht betroffen** bleibt alles Prompt-Nahe (Zitate, Ausschuss, Latenz) und die Bündnisdauer als
+> Zeitspanne zwischen Schließen und Kündigen — das ist die Entscheidung, nicht ihr Ausgang.
+> Vollständig: [README-MESSFEHLER-KUENDIGUNGSFRIST.md](../README-MESSFEHLER-KUENDIGUNGSFRIST.md),
+> behoben in `8a9224c`.
+
 **Vorher-Arm:** die vier `dom60`-Spiele aus `../objective-ab-conquest-dom60` (Stand b7e8e76).
 **Nachher-Arm:** dieselben vier Aufstellungen — gleiche Seeds, gleiche Persona→Slot-Rotationen, gleiche
 Karte, gleiche Rundengrenze — mit dem gefixten Stand (d3fbf28). Dazwischen liegt genau **eine**

@@ -1,5 +1,18 @@
 # Zwei-Stufen vs. Ein-Aufruf — verdient Stage 1 seine Latenz? (ToDo #17, 2026-07-29)
 
+
+> ⚠ **Vorbehalt (2026-08-01): Kündigungsfristen liefen in diesem Lauf nie ab.**
+> `simulation_runner.gd` rief die Fristverarbeitung nie auf, also blieb jeder gekündigte Pakt für immer
+> `"terminating"` — und AL-23a lässt einen solchen Pakt **weiter binden**. Zwei Ex-Partner konnten
+> einander nie wieder bekämpfen. In diesem Lauf: **6 Kündigungen, 0 Auflösungen.**
+>
+> **Betroffen sind hier** etwaige Aussagen über Spielausgänge. Der Kernbefund — ein Aufruf gegen zwei Phasen — ist eine Prompt- und Ausschussmessung und steht.
+>
+> **Nicht betroffen** bleibt alles Prompt-Nahe (Zitate, Ausschuss, Latenz) und die Bündnisdauer als
+> Zeitspanne zwischen Schließen und Kündigen — das ist die Entscheidung, nicht ihr Ausgang.
+> Vollständig: [README-MESSFEHLER-KUENDIGUNGSFRIST.md](../README-MESSFEHLER-KUENDIGUNGSFRIST.md),
+> behoben in `8a9224c`.
+
 **Frage.** Das LLM entscheidet in zwei grammatikbeschränkten Aufrufen: Stage 1 setzt die Doktrin (heiß,
 Temperatur 0,7), Stage 2 die Orders (kalt, 0,3). Lohnt der zweite Aufruf?
 

@@ -1,5 +1,18 @@
 # OBJECTIVE-Zeile (AL-70) — gepaarter A/B conquest vs dom60 (ToDo #15, 2026-07-29)
 
+
+> ⚠ **Vorbehalt (2026-08-01): Kündigungsfristen liefen in diesem Lauf nie ab.**
+> `simulation_runner.gd` rief die Fristverarbeitung nie auf, also blieb jeder gekündigte Pakt für immer
+> `"terminating"` — und AL-23a lässt einen solchen Pakt **weiter binden**. Zwei Ex-Partner konnten
+> einander nie wieder bekämpfen. In diesem Lauf: **12 Kündigungen, 0 Auflösungen.**
+>
+> **Betroffen sind hier** die Ausgänge und damit der Satz, die Endspiel-Lage sei nie eingetreten — sie konnte gar nicht eintreten, solange gekündigte Pakte weiterbinden.
+>
+> **Nicht betroffen** bleibt alles Prompt-Nahe (Zitate, Ausschuss, Latenz) und die Bündnisdauer als
+> Zeitspanne zwischen Schließen und Kündigen — das ist die Entscheidung, nicht ihr Ausgang.
+> Vollständig: [README-MESSFEHLER-KUENDIGUNGSFRIST.md](../README-MESSFEHLER-KUENDIGUNGSFRIST.md),
+> behoben in `8a9224c`.
+
 **Frage.** Differenziert die echte OBJECTIVE-Zeile im Prompt — die dem Modell sagt, *wie* dieses Spiel
 gewonnen wird — die Zielwahl und den persona-getriebenen Verrat?
 

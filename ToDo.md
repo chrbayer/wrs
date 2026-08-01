@@ -212,6 +212,20 @@
   Blöcke überhaupt erlaubt sein soll oder nur der Beitritt Einzelner (der Nutzer sprach von „einem
   Dritten"; die Verschmelzung fällt aus `pairs_to_negotiate` nur zufällig mit heraus).
 
+- **#104** **⚠ Messfehler in ALLEN Simulationsläufen bis 2026-08-01: Kündigungsfristen liefen nie ab.**
+  `simulation_runner.gd` rief die Fristverarbeitung nie auf (MP und Hotseat schon) — seit der Simulator
+  im März entstand, also kein Regress. Ein gekündigter Pakt blieb für immer `terminating`, und AL-23a
+  lässt ihn dabei **weiter binden**: zwei Ex-Partner konnten einander nie wieder bekämpfen.
+  **64 Kündigungen über 8 Läufe, null Auflösungen.** Behoben in `8a9224c`, bewacht in
+  `tools/bloc_motion_test.gd` (Fristablauf **und** Quelltextprüfung auf den Aufruf — gegen reine
+  Auslassung hilft nur eine Prüfung auf das Vorhandensein).
+  - Vollständige Bewertung: `docs/sim-runs/README-MESSFEHLER-KUENDIGUNGSFRIST.md`; Vorbehalt in allen
+    sieben betroffenen `ANALYSIS.md` eingetragen. Die beiden `perm24`-Läufe sind **nicht** betroffen
+    (Vor-Diplomatie-Binary, 0 Kündigungen).
+  - **Offen:** Stufe-2-Baseline mit dem Fix **neu messen** — Worktree auf Tag `fut49-stage2`, den
+    Zweizeiler aufsetzen, `.godot` hineinkopieren, bauen. Ohne sie sind „Endrunde", „Patt" und
+    „geteilte Siege" zwischen den Stufen nicht vergleichbar.
+
 - **#102** **Gegenseitige Sichtbarkeit verhandelbar machen** (FUT-49 §7.11). Heute ist geteilte Sicht
   automatisch (AL-48/AL-49) und nicht Teil der Bedingungen. Als zweiseitige Bedingung wäre sie ein echter
   Preis — „ich sehe dich, du mich nicht" kann man verlangen oder zahlen. Berührt `_get_vision_ally_ids`,
