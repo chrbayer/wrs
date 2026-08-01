@@ -345,7 +345,18 @@ static func _build_state(player_id: int, tactic: int,
 	# ── Combat-derived state (force ratios, nemesis, defensive mode) ──────────
 	var cds: Dictionary = _compute_combat_derived_state(player_id, p_combat_reports, p_ai_state)
 
+	# ⚠ ToDo #105 — AL-63's cooldown must be CARRIED FORWARD. `new_ai_state` is a fresh literal every
+	# turn, and `alliance_cooldowns` was only ever read from and written to THAT dict (three readers, one
+	# writer), never seeded from the previous turn. So a cooldown survived exactly one decision and was
+	# then discarded — the rule has never worked, for the heuristic any more than for the LLM. The keys
+	# are normalised to int on the way in: a dictionary that has been through a save file comes back with
+	# float keys, and `has()`/`in` then silently miss (the same JSON hazard as the alliance restore).
+	var carried_cooldowns: Dictionary = {}
+	for k in p_ai_state.get("alliance_cooldowns", {}):
+		carried_cooldowns[int(k)] = int(p_ai_state["alliance_cooldowns"][k])
+
 	var new_ai_state: Dictionary = {
+		"alliance_cooldowns": carried_cooldowns,
 		"attack_target_id": attack_target_id,
 		"attack_target_age": attack_target_age,
 		"expansion_stall_turns": expansion_stall_turns,
@@ -3292,8 +3303,11 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 		var al_partner: int = al_pb if al_pa == pid else al_pa
 		if _evaluate_terminate_alliance(state, al_partner):
 			actions.append({"type": "terminate", "alliance_id": al.get("id", "")})
-			# AL-63: record cooldown immediately so it persists in ai_state
-			cooldowns[al_partner] = state["current_turn"] + 10
+			# AL-63: record cooldown immediately so it persists in ai_state.
+			# ⚠ This write must STAY even though main._apply_diplomacy_actions writes the same thing:
+			# simulation_runner calls that function for LLM players ONLY, so the heuristic never reaches
+			# it there. Two writers of one rule, with a reason — see ToDo #105.
+			cooldowns[al_partner] = state["current_turn"] + ShipTypes.ALLIANCE_COOLDOWN_TURNS
 			state["new_ai_state"]["alliance_cooldowns"] = cooldowns
 
 	# Phase C: initiate new alliance if conditions are met (AL-59/AL-60)

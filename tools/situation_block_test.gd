@@ -199,11 +199,45 @@ func _check_option_marks(b: Rect2) -> void:
 			{"owner_id": 1, "position": mine + Vector2(60, 0), "seen_turn": 10},
 			{"owner_id": -1, "position": far, "seen_turn": 10},
 		]}
+	# ToDo #108: the option now names the CONSEQUENCE, not the partner. Four facts, of which the first
+	# three carry the decision — security freed, growth room left, and whom they press on.
 	var ps: String = LlmPromptBuilder.partner_situation(dst, 1)
-	if not "borders you along 2" in ps:
-		_fail("1g/diplo: border width wrong — got '%s'" % ps)
+	if not "frees 2 of your systems" in ps:
+		_fail("1g/diplo: security not stated as freed systems — got '%s'" % ps)
+	# ⚠ TWO fixtures, not one `or`: the free star in `dst` lies nearer to p1, so this IS the trap case
+	# and must say so outright. A single or-condition passed either way and proved nothing.
+	if not "NO unclaimed system" in ps:
+		_fail("1g/diplo: growth room is gone but the option does not say so — got '%s'" % ps)
+	# ...and the ordinary case must state what REMAINS, with a number.
+	var roomy := dst.duplicate(true)
+	roomy["known_systems"] = [
+		{"owner_id": 1, "position": mine + Vector2(60, 0), "seen_turn": 10},
+		{"owner_id": -1, "position": mine + Vector2(-40, 0), "seen_turn": 10, "system_id": 7,
+			"production_rate": 5},
+	]
+	var rs: String = LlmPromptBuilder.partner_situation(roomy, 1)
+	if not "leaves you 1 unclaimed" in rs:
+		_fail("1g/diplo: remaining growth room not stated as a number — got '%s'" % rs)
+	if not "S7 (prod 5)" in rs:
+		_fail("1g/diplo: the remaining room is not named, so it stays abstract — got '%s'" % rs)
+	if not "shared vision" in ps:
+		_fail("1g/diplo: does not say the pact opens their books — got '%s'" % ps)
 	if LlmPromptBuilder.partner_situation(dst, 3) != "":
 		_fail("1g/diplo: a player never seen still produces a situation line")
+
+	# ⚠ THE case #108 exists for: a partner who does not border me at all, but presses on my rival.
+	# Before, this produced an EMPTY string — the most valuable ally rendered as the blankest option.
+	var boxed := {"player_id": 0, "current_turn": 10,
+		"owned_systems": [{"position": mine}],
+		"known_systems": [
+			{"owner_id": 1, "position": mine + Vector2(300, 0), "seen_turn": 10},   # my oppressor
+			{"owner_id": 2, "position": mine + Vector2(400, 0), "seen_turn": 10},   # far side of p1
+		]}
+	var lev: String = LlmPromptBuilder.partner_situation(boxed, 2)
+	if not "borders p1" in lev or not "two fronts" in lev:
+		_fail("1g/diplo: a distant partner pressing on my rival says nothing about it — got '%s'" % lev)
+	if "frees" in lev:
+		_fail("1g/diplo: claims to free a border that does not exist — got '%s'" % lev)
 
 	# The wiring, not just the helper — 1f failed because a correct helper sat in the wrong place.
 	var infos: Array = []
@@ -220,7 +254,7 @@ func _check_option_marks(b: Rect2) -> void:
 	var opts: String = LlmPromptBuilder.diplomacy_options(wst)
 	if not "negotiate to propose" in opts:
 		_fail("1g/diplo: no partner option at all — the check would prove nothing")
-	elif not "borders you along" in opts:
+	elif not "frees" in opts:
 		_fail("1g/diplo: the partner OPTION does not carry the situation — helper right, placement wrong")
 
 

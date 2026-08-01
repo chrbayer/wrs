@@ -229,7 +229,7 @@
     zählt nur ein Bündnis, das VOR dem Endspiel bestand), oder erlauben und den Preis über die Wertung
     regeln.
 
-- **#108** **Die Partner-Option zeigt nur die halbe Entscheidung — Wachstumsraum und Hebel fehlen.**
+- **#108 ✅ gebaut** (Prüfschritt `situ`, Messung `tools/analyze_partner_citations.py`) — **die Partner-Option zeigte nur die halbe Entscheidung.**
   Ein Bündnis nimmt eine Front weg, **schließt aber auch eine Expansionsrichtung**. Für einen
   Eingekesselten ist der Pakt mit dem Umzingler deshalb nie sinnvoll: er tauscht Sicherheit gegen die
   Garantie, klein zu bleiben — also gegen null Punkte. Sein Zug ist, dem Umzingler eine **zweite Front**
@@ -242,6 +242,12 @@
     2. **Preis** — schließt M von K erreichbaren unbeanspruchten Sternen; ist K−M ≈ 0, das **ausdrücklich
        sagen** („du hast dann keinen Weg mehr außer durch ihn")
     3. **Hebel** — grenzt an p*X* entlang J Sternen, setzt p*X* also zwischen zwei Fronten *(fehlt ganz)*
+  - **Gebaut als vier Angaben:** „macht N Sterne frei", „es blieben K−M (beste: S7 prod 5)" bzw. bei
+    null ausdrücklich „kein Weg mehr außer durch ihn", „grenzt an p*X*, setzt ihn zwischen zwei Fronten",
+    und „du siehst N seiner Sterne — der Pakt öffnet den Rest".
+  - **Abnahme ist die Zitatquote, nicht das Gefühl.** Vorher-Messung am alten Lauf:
+    Sicherheit **0 %**, Preis **0 %**, Hebel **0,9 %**, Sicht **0 %** — bei **83 % Dominanz**.
+    Bewegt sich das nicht, war es wieder ein Etikett (dieselbe Lehre wie LM-95).
   - Zusammen mit #106: das **Gate** ist dann das kleinere Problem. Sieht das Modell die Geometrie,
     schlägt es aus den richtigen Gründen vor; Dominanz als Gate-Grund kann trotzdem weg.
 
@@ -259,7 +265,7 @@
   - Zusammen mit **#105** ergibt das den beobachteten Kreis: Dauereinladung zum Bruch **plus** keine
     Sperre für den Wiedereintritt.
 
-- **#105** **⚠ Die Bündnis-Abkühlzeit (AL-63) fehlt im LLM-Pfad — Bündnisse oszillieren.** Gesetzt wird
+- **#105 ✅ behoben** (Prüfschritt `run_checks.sh cool`) — **die Abkühlzeit hatte ZWEI Löcher.** Gesetzt wird
   sie nur in `ai_controller.gd:3297`, also im **Heuristik**-Zweig; `llm_prompt_builder` **liest** sie nur.
   Der LLM kündigt über seinen eigenen Diplomatie-Pfad und trägt nichts ein, also ist der Partner direkt
   nach der Auflösung wieder im Angebot. **Dieselbe Form wie #45**: eine Regel, die in einem Pfad existiert
@@ -267,8 +273,15 @@
   - Sichtbar geworden, sobald Fristen überhaupt abliefen (#104). In Seed 42 des korrigierten
     Stufe-2-Laufs: p2–p3 schließen/kündigen/lösen **sechsmal** in Folge auf, Periode ~7 Runden, danach
     p0–p1 dasselbe. 13 Bündnisse in einer Partie, davon der Großteil aus zwei Zyklen.
-  - ⚠ **Nicht mitten im laufenden Messlauf beheben** — das würde die Seeds 43–45 gegen andere Regeln
-    laufen lassen als 42. Erst messen, dann reparieren, dann neu messen.
+  - ⚠ **Der tiefere Fehler lag woanders und traf BEIDE Pfade:** `alliance_cooldowns` wurde aus
+    `new_ai_state` gelesen und geschrieben — aber `new_ai_state` ist jede Runde ein **frisches Literal**
+    und übernahm den Wert nie aus dem Vorzustand. Eine Sperre überlebte also genau **eine Entscheidung**.
+    AL-63 hat damit **nie** funktioniert, auch nicht für die Heuristik. Behoben durch Weiterreichen
+    (mit `int()`-Normalisierung der Schlüssel gegen die JSON-Float-Falle).
+  - Zwei Schreibstellen bleiben mit Absicht: der Simulationsläufer ruft `_apply_diplomacy_actions`
+    **nur für LLM-Spieler** auf, die Heuristik erreicht die zentrale Stelle dort also nie.
+  - Begründung der Sperre, statt einer Zahl aus der Luft: ein Bündnis gewährt geteilte Sicht, das erste
+    ist also ein **Informationskauf**. Ein sofort erneuerter Pakt kauft dieselbe Information zweimal.
 
 - **#104** **⚠ Messfehler in ALLEN Simulationsläufen bis 2026-08-01: Kündigungsfristen liefen nie ab.**
   `simulation_runner.gd` rief die Fristverarbeitung nie auf (MP und Hotseat schon) — seit der Simulator

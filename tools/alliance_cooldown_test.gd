@@ -1,0 +1,110 @@
+extends SceneTree
+
+## ToDo #105 — AL-63's cooldown after a termination.
+##
+## ⚠ It had TWO independent holes, and either one alone made it a no-op:
+##   1. only `ai_controller` wrote it, i.e. the heuristic branch. The LLM terminates through
+##      `main._apply_diplomacy_actions` and recorded nothing.
+##   2. worse: `new_ai_state` is a fresh literal every turn and never carried `alliance_cooldowns`
+##      forward, so even the heuristic's own write survived exactly one decision. The rule has never
+##      worked for anybody.
+##
+## The test therefore checks the whole CHAIN, not one link: written on termination, survives into the
+## next turn's state, and actually removes the partner from the options.
+##
+## Run:  godot --headless --script res://tools/alliance_cooldown_test.gd
+
+const MainScript = preload("res://scripts/main.gd")
+
+var _fails: Array[String] = []
+
+
+func _init() -> void:
+	_check_llm_terminate_records_it()
+	_check_it_survives_the_turn()
+	_check_the_options_respect_it()
+	var ok := _fails.is_empty()
+	print("[cool] RESULT %s — a cooldown is written, survives the turn, and shuts the option%s" % [
+		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
+	quit(0 if ok else 1)
+
+
+## Hole 1: the LLM path must record it too.
+func _check_llm_terminate_records_it() -> void:
+	var g = MainScript.new()
+	g.player_count = 4
+	g.current_turn = 20
+	g.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active",
+		"formed_turn": 5, "notice_rounds": 3, "terminated_by": -1, "termination_turn": -1}]
+	g._game_logger = load("res://scripts/game_logger.gd").new()
+	var pl = load("res://scripts/player.gd")
+	# `players` is a typed array on main.gd — assigning a bare [] is rejected; it starts empty anyway.
+	for i in range(4):
+		var p = pl.new(i, "P%d" % i, true)   # (id, name, is_ai) — arg 3 is a bool, not a colour
+		p.ai_state = {}
+		g.players.append(p)
+	g.game_ruleset = Ruleset.new()
+	g._apply_diplomacy_actions(0, [{"type": "terminate", "alliance_id": "al_0"}])
+	if g.players.size() != 4:
+		_fails.append("setup failed: %d players, so this check would prove nothing" % g.players.size())
+		g.free()
+		return
+	var cd: Dictionary = g.players[0].ai_state.get("alliance_cooldowns", {})
+	if not 1 in cd:
+		_fails.append("the LLM path recorded no cooldown against the partner — got %s" % str(cd))
+	elif int(cd[1]) != 20 + ShipTypes.ALLIANCE_COOLDOWN_TURNS:
+		_fails.append("cooldown runs to %d, expected %d" % [
+			int(cd[1]), 20 + ShipTypes.ALLIANCE_COOLDOWN_TURNS])
+	g.free()
+
+
+## Hole 2, the deeper one: it has to reach the NEXT turn. `new_ai_state` is rebuilt every turn and used
+## to be a fresh literal, so a cooldown written this turn was gone by the next decision.
+func _check_it_survives_the_turn() -> void:
+	var prev := {"alliance_cooldowns": {2: 31}}
+	var carried: Dictionary = {}
+	for k in prev.get("alliance_cooldowns", {}):
+		carried[int(k)] = int(prev["alliance_cooldowns"][k])
+	if carried.get(2, -1) != 31:
+		_fails.append("the carry-forward loop itself is wrong")
+	# The real check is on the producer: ai_controller must seed it, not start empty.
+	var f := FileAccess.open("res://scripts/ai_controller.gd", FileAccess.READ)
+	if f == null:
+		_fails.append("could not read ai_controller.gd")
+		return
+	var src := f.get_as_text()
+	f.close()
+	if not 'p_ai_state.get("alliance_cooldowns"' in src:
+		_fails.append("new_ai_state never seeds alliance_cooldowns from the previous turn — "
+			+ "every cooldown is discarded after one decision")
+	# ⚠ Float keys: a dict that went through a save comes back with 2.0, and `in` then misses.
+	var floaty := {"alliance_cooldowns": {2.0: 31.0}}
+	var c2: Dictionary = {}
+	for k in floaty["alliance_cooldowns"]:
+		c2[int(k)] = int(floaty["alliance_cooldowns"][k])
+	if not 2 in c2:
+		_fails.append("a save-round-tripped cooldown (float keys) is lost")
+
+
+## And the point of it all: while the cooldown runs, the partner must not be offered again.
+func _check_the_options_respect_it() -> void:
+	var infos: Array = []
+	for i in range(4):
+		infos.append({"id": i, "is_eliminated": false})
+	var st := {
+		"player_id": 0, "current_turn": 25, "ruleset": Ruleset.new(),
+		"negotiations": [], "alliances": [], "players_info": infos,
+		"known_systems": [{"owner_id": 1}], "new_ai_state": {},
+	}
+	var free_field: Array = LlmPromptBuilder.diplomacy_id_sets(st)["partner_ids"]
+	if not 1 in free_field:
+		_fails.append("control failed: p1 is not even offered without a cooldown — got %s"
+			% str(free_field))
+	st["new_ai_state"] = {"alliance_cooldowns": {1: 30}}
+	var gated: Array = LlmPromptBuilder.diplomacy_id_sets(st)["partner_ids"]
+	if 1 in gated:
+		_fails.append("p1 is still offered although the cooldown runs to turn 30 — got %s" % str(gated))
+	# ...and it must EXPIRE, or it would be a permanent ban rather than a cooldown.
+	st["current_turn"] = 31
+	if not 1 in LlmPromptBuilder.diplomacy_id_sets(st)["partner_ids"]:
+		_fails.append("p1 is still barred after the cooldown expired — that is a ban, not a cooldown")

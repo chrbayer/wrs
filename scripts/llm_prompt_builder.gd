@@ -1162,43 +1162,115 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 		merged.size(), ", ".join(who), seen, merged.size()]
 
 
+## FUT-49 / ToDo #108 — what allying with this player would actually DO.
+##
+## An alliance in this game is a REALLOCATION OF ATTENTION: it turns a watched border into a free flank,
+## and it is worth exactly what you spend the freed force on. So the option has to name the purpose, the
+## price and the leverage, not just describe the partner.
+##
+## Four facts, all derived from `known_systems` and therefore fog-honest — the viewer only ever sees what
+## it has scouted:
+##   1. SECURITY — how many of your systems stop needing a garrison.
+##   2. PRICE — what is LEFT of your growth room afterwards. Not "they claim M" but "you would have K−M",
+##      because adjacency alone is no objection: a neighbour is a fine partner while you still have
+##      somewhere else to go. It is only a trap when nothing remains, and that case is stated outright.
+##   3. LEVERAGE — which of your rivals THEY border. This was missing entirely, and it is the whole
+##      offensive use of diplomacy: a player boxed into a corner by p1 gains nothing from a pact with p1
+##      (it would freeze them small for ever) and everything from a pact with whoever presses p1 from the
+##      other side. ⚠ Before this, such a partner produced an EMPTY string — no border, no claim on your
+##      growth — so the most valuable ally on the board rendered as the least informative option.
+##   4. WHAT YOU CANNOT SEE — an alliance grants shared vision (AL-48/49), so the pact itself opens their
+##      books. The first alliance with anybody is partly an information purchase, and saying so makes the
+##      "ally once, then you know" move available instead of accidental.
+##
+## Deliberately NOT ranked or recommended: which rival matters is situational, so every rival the partner
+## touches is listed and the choice stays the model's.
 static func partner_situation(state: Dictionary, other: int) -> String:
 	var pid: int = int(state.get("player_id", -1))
 	var owned: Array = state.get("owned_systems", [])
 	var known: Array = state.get("known_systems", [])
 	if owned.is_empty():
 		return ""
+	var reach: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
+
+	# Their known territory, and everyone else's, in one pass.
 	var theirs: Array = []
+	var rivals: Dictionary = {}
+	var free_stars: Array = []
 	for k in known:
-		if int(k.get("owner_id", -1)) == other:
-			theirs.append(_sys_pos(k))
-	if theirs.is_empty():
-		return ""
+		var oid: int = int(k.get("owner_id", -1))
+		var kp := _sys_pos(k)
+		if oid == other:
+			theirs.append(kp)
+		elif oid < 0:
+			free_stars.append(k)
+		elif oid != pid:
+			if not rivals.has(oid):
+				rivals[oid] = []
+			rivals[oid].append(kp)
+
+	var parts: Array[String] = []
+
+	# 1 — security: your systems that touch theirs.
 	var border := 0
 	for sys in owned:
 		var spos := _sys_pos(sys)
 		for tpos in theirs:
-			if spos.distance_to(tpos) <= UniverseGenerator.MAX_SYSTEM_DISTANCE:
+			if spos.distance_to(tpos) <= reach:
 				border += 1
 				break
-	var nearer := 0
-	for k in known:
-		if int(k.get("owner_id", -1)) >= 0:
-			continue
+	if border > 0:
+		parts.append("frees %d of your systems from watching a border" % border)
+
+	# 2 — price: what is LEFT of your growth room. Unclaimed stars nearer to you than to them survive
+	# the pact; the rest effectively becomes theirs.
+	var mine_after := 0
+	var theirs_after := 0
+	var best: Array = []
+	for k in free_stars:
 		var npos := _sys_pos(k)
 		var dmine := INF
 		for sys2 in owned:
 			dmine = minf(dmine, npos.distance_squared_to(_sys_pos(sys2)))
-		var dtheirs := INF
+		var dth := INF
 		for tpos2 in theirs:
-			dtheirs = minf(dtheirs, npos.distance_squared_to(tpos2))
-		if dtheirs < dmine:
-			nearer += 1
-	var parts: Array[String] = []
-	if border > 0:
-		parts.append("borders you along %d of your systems" % border)
-	if nearer > 0:
-		parts.append("%d unclaimed systems you know lie nearer to them than to you" % nearer)
+			dth = minf(dth, npos.distance_squared_to(tpos2))
+		if dth < dmine:
+			theirs_after += 1
+		else:
+			mine_after += 1
+			best.append(k)
+	if not theirs.is_empty():
+		if mine_after == 0:
+			# The trap, stated as such: a pact here buys security at the price of every option.
+			parts.append("would leave you NO unclaimed system to grow into except through them")
+		else:
+			best.sort_custom(func(a, b):
+				return int(a.get("production_rate", 0)) > int(b.get("production_rate", 0)))
+			var names: Array[String] = []
+			for k2 in best.slice(0, mini(2, best.size())):
+				names.append("S%d (prod %d)" % [int(k2.get("system_id", -1)),
+					int(k2.get("production_rate", 0))])
+			parts.append("leaves you %d unclaimed systems to grow into%s" % [
+				mine_after, (" — best " + ", ".join(names)) if not names.is_empty() else ""])
+
+	# 3 — leverage: whom THEY press on. The offensive half of the decision.
+	for r in rivals:
+		var touch := 0
+		for rpos in rivals[r]:
+			for tpos3 in theirs:
+				if rpos.distance_to(tpos3) <= reach:
+					touch += 1
+					break
+		if touch > 0:
+			parts.append("borders p%d along %d systems, so a pact puts p%d between two fronts" % [
+				int(r), touch, int(r)])
+
+	# 4 — and what the pact would reveal.
+	if not theirs.is_empty():
+		parts.append("you can see %d of their systems; allying opens the rest to you (shared vision)"
+			% theirs.size())
+
 	if parts.is_empty():
 		return ""
 	return " [%s]" % "; ".join(parts)

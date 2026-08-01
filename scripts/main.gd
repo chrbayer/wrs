@@ -6036,7 +6036,17 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 		elif _dip_type == "cancel":
 			_hotseat_alliance_cancel(str(_dip_action.get("negotiation_id", "")))
 		elif _dip_type == "terminate":
+			# ToDo #105 — AL-63's cooldown was written ONLY in ai_controller, i.e. the heuristic branch.
+			# The LLM terminates through here and recorded nothing, so its partner was back on offer the
+			# moment the pact dissolved: in one measured game the same two players cycled through
+			# form/terminate/dissolve SIX times. Same shape as #45 — a rule living in one path only.
+			var _t_partner: int = _alliance_partner_of(
+				str(_dip_action.get("alliance_id", "")), player_id)
 			_hotseat_alliance_terminate(str(_dip_action.get("alliance_id", "")))
+			if _t_partner >= 0 and player_id >= 0 and player_id < players.size():
+				var _cd: Dictionary = players[player_id].ai_state.get("alliance_cooldowns", {})
+				_cd[_t_partner] = current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
+				players[player_id].ai_state["alliance_cooldowns"] = _cd
 		elif _dip_type == "affirm":
 			# #95: no state change by design — logged so that "stood by the pact" is visible in
 			# games.jsonl next to `terminate`, which is what makes the choice measurable at all.

@@ -255,6 +255,15 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # single field implements both decisions from §7.12 without any extra state: a player admitted later is
 # not in the list, so it sees no history; a player that leaves stays in the lists of what it already
 # saw but appears in no new one, so it is out at once.
+# AL-63 / ToDo #105 — nach einer Kündigung ist derselbe Partner so viele Runden gesperrt.
+#
+# ⚠ Die Begründung ist nicht "Abkühlung" im luftleeren Raum: ein Bündnis gewährt geteilte Sicht
+# (AL-48/49), das erste Bündnis mit jemandem ist also ein INFORMATIONSKAUF — man sieht danach, wie groß
+# er wirklich ist. Ein sofort erneuerter Pakt kauft dieselbe Information ein zweites Mal und ist damit
+# sinnlos; die Sperre verhindert genau das. Ohne sie oszillierten dieselben zwei Spieler in einer
+# gemessenen Partie SECHSMAL durch schließen/kündigen/auflösen, Periode ~7 Runden.
+const ALLIANCE_COOLDOWN_TURNS: int = 10
+
 const CHAT_RECIPIENT_BLOC: int = -3
 
 const PROTOCOL_VERSION: int = 9  # v9: the bloc's collective acts (FUT-49 Stufe 3′f/3′g) —
