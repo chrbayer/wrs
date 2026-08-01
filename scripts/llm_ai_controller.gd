@@ -768,6 +768,9 @@ func _parse_doctrine(content: String) -> Dictionary:
 		"primary_target_owner": int(data.get("primary_target_owner", -1)),
 		"production_stance": str(data.get("production_stance", "")),
 		"reason": str(data.get("reason", "")),
+		# ToDo #112 — carried so the DECISION is measurable, not just its effect. The binding happens in
+		# _parse_diplomacy off the raw content; without this line the field would work and be invisible.
+		"seek_ally": bool(data.get("seek_ally", true)),
 		"notes": notes,
 	}
 

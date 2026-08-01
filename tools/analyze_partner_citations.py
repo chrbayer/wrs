@@ -34,6 +34,11 @@ FACETS = [
                                 r"\bsurround(ed|ing)?\b.{0,20}p[0-9]|p[0-9].{0,24}\bbetween\b"),
     ("Sicht (Bücher öffnen)",   r"\bshared vision|\bsee (their|his|its) (whole|full|rest)|"
                                 r"\breveal.{0,16}(their|ally|partner)|\bopens? (their|the) books"),
+    # LM-96 (alliance_stakes) — gemessen 0 von 1103, ABER das war vor #110. Wenn Betraege ohne Begriff
+    # der Grund waren, koennte dieselbe Information jetzt tragen, ohne dass sie angefasst wurde.
+    ("Einsatz (LM-96: Dauer/Frist/Punkte)",
+                                r"\bheld (for )?\d+|\bfor \d+ turns?\b|\bstill binds?|\bnotice period|"
+                                r"\bsolo win (is worth|scores)|\b(one|1) point|\bpoints? more\b"),
 ]
 DIPLO = ("negotiate", "approve", "affirm", "terminate", "cancel")
 
@@ -78,6 +83,14 @@ def main():
                 print("        z.B. T%-3d p%d: %s" % (
                     r["turn"], r["player"],
                     str(r.get("doctrine", {}).get("reason", ""))[:120]))
+        # ToDo #112 — wurde die ausdrueckliche Ja/Nein-Entscheidung ueberhaupt getroffen, und wie?
+        seek = [r for r in rows if "seek_ally" in r.get("doctrine", {})]
+        if seek:
+            yes = sum(1 for r in seek if r["doctrine"]["seek_ally"])
+            print("   %-26s %3d von %3d Zuegen ja  (%4.1f %%)  <- seek_ally, Vorgabe ist NEIN" % (
+                "Buendnis gesucht", yes, len(seek), 100.0 * yes / len(seek)))
+        else:
+            print("   (seek_ally nicht im Log — Feld fehlt oder Binary ist aelter)")
         # Der Kontrast: Dominanz war bisher der Grund fuer praktisch alles.
         dom = sum(1 for r in diplo_rows
                   if re.search(r"dominan", str(r.get("doctrine", {}).get("reason", "")), re.I))
