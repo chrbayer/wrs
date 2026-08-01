@@ -902,29 +902,36 @@ func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
 
 func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
 	var alliance_id: String = str(data.get("alliance_id", ""))
-	var found := false
+	# FUT-49 §7.10 / Stufe 3′d — leaving concerns the WHOLE BLOC (AL-22a); mirrors
+	# main._hotseat_alliance_terminate, see there for why the clique depends on it.
+	var is_party := false
 	for al in _game.alliances:
-		if al["id"] != alliance_id:
+		if al["id"] == alliance_id and (al["player_a"] == player_id or al["player_b"] == player_id):
+			is_party = true
+			break
+	if not is_party:
+		push_warning("GameSession: alliance_terminate — alliance '%s' not found for p%d" % [
+			alliance_id, player_id])
+		return
+	var touched: Array = [player_id]
+	for al in _game.alliances:
+		if str(al.get("status", "")) != "active":
 			continue
 		if al["player_a"] != player_id and al["player_b"] != player_id:
-			return
-		if al["status"] != "active":
-			return
+			continue
 		al["status"] = "terminating"
 		al["terminated_by"] = player_id
 		al["termination_turn"] = _game.current_turn
-		found = true
 		var other: int = al["player_b"] if al["player_a"] == player_id else al["player_a"]
+		if not other in touched:
+			touched.append(other)
 		_game._game_logger.log_alliance_event(_game.current_turn, "terminate_initiated",
-			player_id, other, "", alliance_id)
+			player_id, other, "", str(al["id"]))
 		_game._record_relation(player_id, other, "betray")  # FUT-47: MP betray path (human + AI)
 		_send_alliance_event([other], {
-			"type": "alliance_event", "event": "termination_notice", "alliance_id": alliance_id,
+			"type": "alliance_event", "event": "termination_notice", "alliance_id": str(al["id"]),
 		})
-		_push_state_to([player_id, other])
-		break
-	if not found:
-		push_warning("GameSession: alliance_terminate — alliance '%s' not found" % alliance_id)
+	_push_state_to(touched)
 
 
 ## AL-60: AI-initiated alliance negotiation — like _handle_alliance_negotiate but

@@ -12743,6 +12743,7 @@ func _refresh_diplomacy_panel() -> void:
 		no_al.text = _t("diplomacy_no_alliances")
 		diplomacy_content.add_child(no_al)
 	else:
+		_alliance_leave_btn_placed = false   # Stufe 3′d: the leave action goes on exactly one row
 		for al in active_alliances:
 			_rebuild_alliance_row(al)
 
@@ -12770,6 +12771,11 @@ func _refresh_diplomacy_panel() -> void:
 	_rebuild_new_offer_section()
 
 
+## Set false before the Active Alliances section is rebuilt: with a bloc of more than two, the "leave"
+## action belongs on exactly ONE row, not on every pact (Stufe 3′d — leaving concerns the whole bloc).
+var _alliance_leave_btn_placed: bool = false
+
+
 func _rebuild_alliance_row(al: Dictionary) -> void:
 	var row := VBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -12788,11 +12794,24 @@ func _rebuild_alliance_row(al: Dictionary) -> void:
 		dissolve_lbl.text = _t("diplomacy_dissolves") % dissolve_turn
 		row.add_child(dissolve_lbl)
 	elif al.get("status") == "active":
-		var terminate_btn := Button.new()
-		terminate_btn.text = _t("diplomacy_terminate")
-		var al_id: String = al.get("alliance_id", "")
-		terminate_btn.pressed.connect(func(): _do_alliance_terminate(al_id))
-		row.add_child(terminate_btn)
+		# Stufe 3′d: terminating leaves the WHOLE bloc, so with more than one partner a per-pact button
+		# would be a lie — two buttons doing the same thing. One row carries the action and says what it
+		# does; the others say where to find it.
+		var partner_count: int = _personalized_alliances().filter(
+			func(a): return str(a.get("status", "")) == "active").size()
+		if partner_count > 1 and not _alliance_leave_btn_placed:
+			_alliance_leave_btn_placed = true
+			var leave_btn := Button.new()
+			leave_btn.text = _t("diplomacy_leave_bloc") % partner_count
+			var al_id2: String = al.get("alliance_id", "")
+			leave_btn.pressed.connect(func(): _do_alliance_terminate(al_id2))
+			row.add_child(leave_btn)
+		elif partner_count == 1:
+			var terminate_btn := Button.new()
+			terminate_btn.text = _t("diplomacy_terminate")
+			var al_id: String = al.get("alliance_id", "")
+			terminate_btn.pressed.connect(func(): _do_alliance_terminate(al_id))
+			row.add_child(terminate_btn)
 	diplomacy_content.add_child(row)
 
 
@@ -13495,22 +13514,35 @@ func _are_allied(pid_a: int, pid_b: int) -> bool:
 	return false
 
 
+## FUT-49 §7.10 / Stufe 3′d — terminating always concerns the WHOLE BLOC (AL-22a). A member leaves every
+## pact it holds at once, unilaterally and without anyone's consent; the remaining members stay allied
+## among themselves. `alliance_id` only identifies who is leaving — which pact was clicked is immaterial.
+##
+## ⚠ This is what keeps the bloc a clique, and with it the agreement between non-aggression, victory and
+## revolts. Were single pacts terminable, A could drop C while both stayed connected through B, and the
+## two would be in one bloc for V-07 and V-08 while free to attack each other — precisely the hole
+## AL-01a closes. Every rule that assumes "same bloc means allied" rests on this one.
 func _hotseat_alliance_terminate(alliance_id: String) -> void:
+	var leaving := -1
 	for al in alliances:
-		if al["id"] != alliance_id:
+		if al["id"] == alliance_id:
+			if al.get("player_a") == current_player or al.get("player_b") == current_player:
+				leaving = current_player
+			break
+	if leaving < 0:
+		return
+	for al in alliances:
+		if str(al.get("status", "")) != "active":
 			continue
-		if al.get("player_a") != current_player and al.get("player_b") != current_player:
-			return
-		if al["status"] != "active":
-			return
+		if al["player_a"] != leaving and al["player_b"] != leaving:
+			continue
 		al["status"] = "terminating"
-		al["terminated_by"] = current_player
+		al["terminated_by"] = leaving
 		al["termination_turn"] = current_turn
-		var _tp: int = al["player_b"] if al["player_a"] == current_player else al["player_a"]
+		var _tp: int = al["player_b"] if al["player_a"] == leaving else al["player_a"]
 		_game_logger.log_alliance_event(current_turn, "terminate_initiated",
-			current_player, _tp, "", al["id"])
-		_record_relation(current_player, _tp, "betray")  # FUT-47: the terminator betrayed its partner
-		break
+			leaving, _tp, "", al["id"])
+		_record_relation(leaving, _tp, "betray")  # FUT-47: the leaver betrayed each partner it had
 
 
 func _hotseat_logistics_complete(neg: Dictionary, pid: int) -> bool:

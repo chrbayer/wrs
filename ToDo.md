@@ -167,7 +167,15 @@
     Mitglied in einer Frist steht. ⚠ Gegengeprüft in beide Richtungen: Frist wieder vom Antragsteller →
     „carries notice 1, not the bloc's 7"; Sperre wieder paarweise → „an admission opened while a member
     of the bloc was under notice".
-  - **Offen in Stufe 3:** 3′d–3′g (Austritt, Block-Chat, Ausschluss, Plenumsänderung), danach die
+  - **3′d ✅ gebaut** (AL-22a): Austritt trifft **immer den ganzen Block** — welcher Pakt angeklickt
+    wurde, ist gleichgültig, die ID sagt nur, wer geht. Die Zurückbleibenden bleiben untereinander
+    verbündet. UI: **ein** Knopf „Block verlassen", nicht einer je Pakt. FUT-47 bucht den Verrat gegen
+    **jeden** verlassenen Partner. ⚠ Gegengeprüft: nur den angeklickten Pakt zu kündigen meldet
+    „pact al_1 is 'active', expected 'terminating' after p0 left".
+    ℹ **Das ist die Regel, die die Clique trägt** — wären Einzelpakte kündbar, könnte A den C fallen
+    lassen und bliebe über B mit ihm im selben Block: ein Block für Sieg und Aufstand, aber gegenseitig
+    angreifbar. Genau das Loch, das AL-01a schließt.
+  - **Offen in Stufe 3:** 3′e–3′g (Block-Chat, Ausschluss, Plenumsänderung), danach die
     Pflicht-Balancemessung, slot-rotiert.
     ⚠ Die Messung erst NACH dem Umbau — vorher misst sie ein Bündnismodell, das so nicht bleibt.
   - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.

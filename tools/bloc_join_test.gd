@@ -32,9 +32,10 @@ func _init() -> void:
 	_check_lone_players_keep_parallel_offers()
 	_check_newcomer_takes_over_the_notice()
 	_check_notice_blocks_the_whole_bloc()
+	_check_leaving_ends_every_own_pact()
 
 	var ok := _fails.is_empty()
-	print("[join] RESULT %s — admissions are atomic, queued, clique-forming, on the bloc's terms%s" % [
+	print("[join] RESULT %s — admission atomic+queued+clique, on the bloc's terms; leaving is total%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
 
@@ -284,3 +285,33 @@ func _check_notice_blocks_the_whole_bloc() -> void:
 		_fail("without a notice the application should open 3 pairs — got %d"
 			% m.alliance_negotiations.size())
 	m.free()
+
+
+## Stufe 3′d — leaving concerns the WHOLE bloc. Which pact was clicked is immaterial: the member drops
+## every pact it holds, the rest stay allied among themselves.
+##
+## This is what keeps the bloc a clique. Were single pacts terminable, A could drop C while both stayed
+## connected through B — one bloc for victory and revolts, yet free to attack each other, which is the
+## hole AL-01a closes.
+func _check_leaving_ends_every_own_pact() -> void:
+	var m = _game()
+	m.alliances = [_pact("al_0", 0, 1), _pact("al_1", 0, 2), _pact("al_2", 1, 2)]
+	m.current_player = 0
+	m._hotseat_alliance_terminate("al_0")   # p0 clicks the pact with p1
+	for al in m.alliances:
+		var involves_0: bool = al["player_a"] == 0 or al["player_b"] == 0
+		var want := "terminating" if involves_0 else "active"
+		if str(al["status"]) != want:
+			_fail("pact %s is '%s', expected '%s' after p0 left" % [al["id"], al["status"], want])
+	# The remaining two stay allied, so the bloc splits rather than dissolving.
+	if not m._are_allied(1, 2):
+		_fail("the members left behind stopped being allied")
+	# Control: someone not in the pact cannot make anyone leave.
+	var h = _game()
+	h.alliances = [_pact("al_0", 0, 1)]
+	h.current_player = 2
+	h._hotseat_alliance_terminate("al_0")
+	if str(h.alliances[0]["status"]) != "active":
+		_fail("an outsider terminated a pact it is not part of")
+	m.free()
+	h.free()
