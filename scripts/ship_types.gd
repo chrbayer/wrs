@@ -257,7 +257,11 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # saw but appears in no new one, so it is out at once.
 const CHAT_RECIPIENT_BLOC: int = -3
 
-const PROTOCOL_VERSION: int = 8  # v8: an admission is a GROUP of bilateral negotiations forming
+const PROTOCOL_VERSION: int = 9  # v9: the bloc's collective acts (FUT-49 Stufe 3′f/3′g) —
+                                 #     `bloc_motion` / `bloc_motion_vote` client messages and a
+                                 #     `bloc_motions` array in the state, filtered to the motions this
+                                 #     player may vote on. Also the bloc chat recipient -3 (CH-30)
+                                 # v8: an admission is a GROUP of bilateral negotiations forming
                                  #     together (FUT-49 §7.10). A negotiation record carries
                                  #     `group_total` and `group_settled` instead of v7's consent
                                  #     fields; the server still supplies them, because the

@@ -29,7 +29,7 @@
 #  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
 # Usage: ./run_checks.sh [step ...]  (all twenty-one: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow draw situ score bloc join bchat alli llmc exit hotseat mp)
+# defer overlay fow draw situ score bloc join bchat motion alli llmc exit hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -41,7 +41,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc join bchat alli llmc exit hotseat mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc join bchat motion alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -212,6 +212,15 @@ run_situ() {
     verdict "$rc" "situ" "map situation: position, darkness, growth room, borders, intel age (FUT-49 §6)"
 }
 
+run_motion() {
+    step_header "motion"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/bloc_motion_test.gd 2>&1 | grep -E "^\[motion\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "motion" "expulsion and the notice amendment are unanimous acts (FUT-49 3'f/3'g)"
+}
+
 run_bchat() {
     step_header "bchat"
     local out rc
@@ -314,11 +323,12 @@ for step in "${STEPS[@]}"; do
         alli)  run_alli ;;
         join)  run_join ;;
         bchat) run_bchat ;;
+        motion) run_motion ;;
         llmc)  run_llmc ;;
         exit)  run_exit ;;
         hotseat) run_hotseat ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|join|bchat|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|join|bchat|motion|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
     esac
 done
 

@@ -597,6 +597,10 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 			_handle_alliance_cancel(player_id, data)
 		"alliance_terminate":
 			_handle_alliance_terminate(player_id, data)
+		"bloc_motion":
+			_handle_bloc_motion(player_id, data)
+		"bloc_motion_vote":
+			_handle_bloc_motion_vote(player_id, data)
 		_:
 			push_warning("GameSession %s: unknown message type '%s'" % [game_code, msg_type])
 
@@ -908,6 +912,33 @@ func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
 		"type": "alliance_event", "event": "negotiation_cancelled", "negotiation_id": neg_id,
 	})
 	_push_state_to(c_involved)
+
+
+## FUT-49 Stufe 3′f/3′g — the bloc's collective acts over the wire. The rule and the effect live on the
+## game object (`main.gd`), so this is routing plus the personalised push; a second implementation of
+## "who votes and what carrying it does" is exactly the drift that made #45 possible.
+func _handle_bloc_motion(player_id: int, data: Dictionary) -> void:
+	if _game == null:
+		return
+	var prev: int = _game.current_player
+	_game.current_player = player_id
+	_game._hotseat_bloc_motion(str(data.get("kind", "")), int(data.get("target", -1)),
+		int(data.get("value", 0)))
+	_game.current_player = prev
+	_push_state_to(_game._bloc_members(player_id))
+
+
+func _handle_bloc_motion_vote(player_id: int, data: Dictionary) -> void:
+	if _game == null:
+		return
+	var prev: int = _game.current_player
+	_game.current_player = player_id
+	if bool(data.get("agree", false)):
+		_game._hotseat_bloc_motion_approve(str(data.get("motion_id", "")))
+	else:
+		_game._hotseat_bloc_motion_reject(str(data.get("motion_id", "")))
+	_game.current_player = prev
+	_push_state_to(_game._bloc_members(player_id))
 
 
 func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
@@ -2537,6 +2568,25 @@ func _state_for(pid: int) -> Dictionary:
 				and not AllianceRules.bloc_busy(other, pid, _game.alliances, _alliance_negotiations.values()):
 			eligible.append(other)
 	state["alliance_candidates"] = eligible
+	# Stufe 3′f/3′g — motions this player is entitled to vote on. Filtered server-side for the same
+	# reason as the negotiations: the personalised alliance shape drops player_a/player_b (#56), so a
+	# client cannot work out who the voters are.
+	var motions: Array = []
+	for m in _game.bloc_motions:
+		var voters: Array = AllianceRules.motion_approvers(str(m["kind"]), int(m["target"]),
+			int(m["proposer"]), _game.alliances)
+		if not pid in voters:
+			continue
+		motions.append({
+			"motion_id": str(m["motion_id"]), "kind": str(m["kind"]),
+			"target": int(m["target"]), "value": int(m["value"]),
+			"proposer": int(m["proposer"]),
+			"i_agreed": pid in m["approved_by"],
+			"agreed_count": voters.filter(func(v): return v in m["approved_by"]).size(),
+			"voters_total": voters.size(),
+			"expires_turn": int(m["expires_turn"]),
+		})
+	state["bloc_motions"] = motions
 	return state
 
 

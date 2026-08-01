@@ -162,6 +162,12 @@ func alliance_cancel(neg_id: String) -> void:
 
 func alliance_terminate(alliance_id: String) -> void:
 	_client.send_alliance_terminate(alliance_id)
+func bloc_motion(kind: String, target: int, value: int) -> void:
+	_client.send_bloc_motion(kind, target, value)
+
+
+func bloc_motion_vote(motion_id: String, agree: bool) -> void:
+	_client.send_bloc_motion_vote(motion_id, agree)
 
 
 ## Pre-populate the initial game state when reconnecting mid-game.

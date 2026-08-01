@@ -246,6 +246,16 @@ func send_alliance_terminate(alliance_id: String) -> void:
 	_send({"type": "alliance_terminate", "alliance_id": alliance_id})
 
 
+## FUT-49 Stufe 3′f/3′g — the bloc's collective acts. One message for both, because they have the same
+## shape: kind "expel" (target = the member) or "notice" (value = the new common period).
+func send_bloc_motion(kind: String, target: int, value: int) -> void:
+	_send({"type": "bloc_motion", "kind": kind, "target": target, "value": value})
+
+
+func send_bloc_motion_vote(motion_id: String, agree: bool) -> void:
+	_send({"type": "bloc_motion_vote", "motion_id": motion_id, "agree": agree})
+
+
 # ── Message dispatch ───────────────────────────────────────────────────────────
 
 func _dispatch(data: Dictionary) -> void:

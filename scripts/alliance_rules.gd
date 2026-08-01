@@ -242,3 +242,34 @@ static func bloc_under_notice(player_id: int, alliances: Array) -> bool:
 		if int(al.get("player_a", -1)) in members or int(al.get("player_b", -1)) in members:
 			return true
 	return false
+
+
+## FUT-49 §7.10 / Stufe 3′f+3′g — who must agree to a bloc MOTION.
+##
+## Two collective acts share one shape — one proposal, N approvals — so they share one mechanism:
+##   `expel`  the bloc throws a member out. Everyone EXCEPT the target votes; the target has no say in
+##            its own expulsion, which is the whole point of the act.
+##   `notice` the bloc changes its common notice period (AL-01d). Everyone votes, the target field unused.
+##
+## Only the member's own departure is unilateral (AL-22a); everything the bloc does to somebody needs
+## unanimity, for as long as the bloc exists.
+static func motion_approvers(kind: String, target: int, player_id: int, alliances: Array) -> Array:
+	var out: Array = []
+	for m in bloc_members(player_id, alliances):
+		if kind == "expel" and m == target:
+			continue
+		out.append(m)
+	out.sort()
+	return out
+
+
+## Is this motion carried? Empty bloc or a single member means no — there is nothing collective about it.
+static func motion_carried(kind: String, target: int, player_id: int, alliances: Array,
+		approved_by: Array) -> bool:
+	var need: Array = motion_approvers(kind, target, player_id, alliances)
+	if need.size() < 2:
+		return false
+	for m in need:
+		if not m in approved_by:
+			return false
+	return true

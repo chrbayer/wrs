@@ -371,10 +371,19 @@ var _relations: Dictionary = {}
 # Alliance / Diplomacy state (FUT-29)
 var alliances: Array = []             # Array of alliance dicts (shared game state)
 var alliance_negotiations: Array = [] # Array of negotiation dicts (hotseat or server snapshot)
+## FUT-49 Stufe 3′f/3′g — collective acts of a bloc: {motion_id, kind, target, value, proposer,
+## approved_by, expires_turn}. Deliberately ONE list for both kinds, because expulsion and the notice
+## amendment have the same shape (one proposal, N approvals) and differ only in who votes and what
+## carrying it does.
+var bloc_motions: Array = []
+var _next_motion_seq: int = 0
 # MP only (protocol v7): whom the server says this player may still approach for a pact. Derived
 # server-side because the personalised alliance shape has no player_a/player_b (#56), so a client cannot
 # compute a bloc — see _state_for() in game_session.gd.
 var _mp_alliance_candidates: Array = []
+## MP only (protocol v9): the bloc motions this player may vote on, already filtered by the server —
+## the client cannot derive the voters, since the personalised alliance shape has no player_a/player_b.
+var _mp_bloc_motions: Array = []
 var _next_neg_seq: int = 0            # Hotseat only: negotiation ID counter
 var _next_alliance_seq: int = 0       # Hotseat only: alliance ID counter
 
@@ -1504,6 +1513,7 @@ func _start_game(player_configs: Array = []) -> void:
 	_chat_has_unread = false
 	alliances.clear()
 	alliance_negotiations.clear()
+	bloc_motions.clear()
 	_next_neg_seq = 0
 	_next_alliance_seq = 0
 	_next_marauder_turn = ShipTypes.MARAUDER_FIRST_ATTACK_TURN
@@ -10556,6 +10566,7 @@ func _dissolve_total_bloc() -> void:
 			int(al.get("player_a", -1)), int(al.get("player_b", -1)), "", str(al.get("id", "")))
 	# Pending talks die with it: every pair left is now "all active players" and so barred anyway.
 	alliance_negotiations.clear()
+	bloc_motions.clear()
 
 
 func _show_game_over(winner_id: int, allies = []) -> void:
@@ -12074,6 +12085,7 @@ func _init_universe_from_state(state: Dictionary, player_id: int) -> void:
 	next_station_id = 0
 	alliances.clear()
 	alliance_negotiations.clear()
+	bloc_motions.clear()
 	gift_fleet_mode = false
 	_llm_prefetch.clear()  # FUT-46: drop stale AI decisions on (re)init; the round is re-prefetched fresh
 	                       # by the following player transition (SP load restores it on start-of-round state)
@@ -12300,6 +12312,13 @@ func _apply_network_state(state: Dictionary) -> void:
 	_mp_alliance_candidates = []
 	for c in state.get("alliance_candidates", []):
 		_mp_alliance_candidates.append(int(c))   # same JSON float→int hazard as the two normalisers above
+	# Stufe 3′f/3′g — motions arrive already filtered to the ones this player votes on (protocol v9).
+	_mp_bloc_motions = []
+	for m in state.get("bloc_motions", []):
+		var mm: Dictionary = (m as Dictionary).duplicate()
+		for k in ["target", "value", "proposer", "agreed_count", "voters_total", "expires_turn"]:
+			mm[k] = int(mm.get(k, 0))
+		_mp_bloc_motions.append(mm)
 	# FUT-34: restore marauder state from server snapshot
 	_next_marauder_turn = int(state.get("next_marauder_turn", state.get("next_raid_turn", _next_marauder_turn)))
 	_marauder_held_systems = state.get("marauder_held_systems", state.get("raider_held_systems", _marauder_held_systems))
@@ -12749,6 +12768,8 @@ func _refresh_diplomacy_panel() -> void:
 		for al in active_alliances:
 			_rebuild_alliance_row(al)
 
+	_rebuild_bloc_motion_section()
+
 	# Separator
 	diplomacy_content.add_child(HSeparator.new())
 
@@ -12776,6 +12797,104 @@ func _refresh_diplomacy_panel() -> void:
 ## Set false before the Active Alliances section is rebuilt: with a bloc of more than two, the "leave"
 ## action belongs on exactly ONE row, not on every pact (Stufe 3′d — leaving concerns the whole bloc).
 var _alliance_leave_btn_placed: bool = false
+
+
+## FUT-49 Stufe 3′f/3′g — the bloc's collective acts. Only shown while there IS a bloc: with a single
+## partner there is nothing to vote on, since expelling your only partner is the same as leaving (AL-22a)
+## and the notice period is then a plain two-party term.
+func _rebuild_bloc_motion_section() -> void:
+	var mp: bool = _network_backend != null
+	var members: Array = AllianceRules.intact_bloc_members(
+		_network_backend.get_local_player_id() if mp else current_player, alliances)
+	var open_motions: Array = _mp_bloc_motions if mp else bloc_motions
+	if members.size() < 3 and open_motions.is_empty():
+		return
+	var hdr := Label.new()
+	hdr.text = _t("diplomacy_motions")
+	diplomacy_content.add_child(hdr)
+
+	for m in open_motions:
+		# In MP the server already filtered to this player's motions and counted the votes; in hotseat we
+		# derive both here. Same fields either way, so the row below does not care which mode it is in.
+		var voters_total: int = int(m["voters_total"]) if mp else AllianceRules.motion_approvers(
+			str(m["kind"]), int(m["target"]), int(m["proposer"]), alliances).size()
+		var agreed: int = int(m["agreed_count"]) if mp else \
+			AllianceRules.motion_approvers(str(m["kind"]), int(m["target"]), int(m["proposer"]),
+				alliances).filter(func(v): return v in m["approved_by"]).size()
+		var i_agreed: bool = bool(m["i_agreed"]) if mp else (current_player in m["approved_by"])
+		if not mp and not current_player in AllianceRules.motion_approvers(
+				str(m["kind"]), int(m["target"]), int(m["proposer"]), alliances):
+			continue
+		var row := VBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var lbl := Label.new()
+		lbl.autowrap_mode = 3
+		if str(m["kind"]) == "expel":
+			lbl.text = _t("diplomacy_motion_expel") % [_get_player_name(int(m["proposer"])),
+				_get_player_name(int(m["target"]))]
+		else:
+			lbl.text = _t("diplomacy_motion_notice") % [_get_player_name(int(m["proposer"])),
+				int(m["value"])]
+		row.add_child(lbl)
+		var cnt := Label.new()
+		cnt.text = _t("diplomacy_motion_pending") % [agreed, voters_total]
+		row.add_child(cnt)
+		if i_agreed:
+			var done := Label.new()
+			done.text = _t("diplomacy_approved_waiting")
+			row.add_child(done)
+		else:
+			var btns := HBoxContainer.new()
+			btns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var mid: String = str(m["motion_id"])
+			var yes := Button.new()
+			yes.text = _t("diplomacy_motion_yes")
+			yes.modulate = BTN_AVAILABLE
+			yes.pressed.connect(func():
+				if mp: _network_backend.bloc_motion_vote(mid, true)
+				else: _hotseat_bloc_motion_approve(mid)
+				_refresh_diplomacy_panel())
+			btns.add_child(yes)
+			var no := Button.new()
+			no.text = _t("diplomacy_motion_no")
+			no.pressed.connect(func():
+				if mp: _network_backend.bloc_motion_vote(mid, false)
+				else: _hotseat_bloc_motion_reject(mid)
+				_refresh_diplomacy_panel())
+			btns.add_child(no)
+			row.add_child(btns)
+		diplomacy_content.add_child(row)
+
+	if members.size() < 3:
+		return
+	# Table a new motion: expel a member, or amend the common notice period.
+	var expel_opt := OptionButton.new()
+	for pid in members:
+		if pid == current_player:
+			continue
+		expel_opt.add_item(_get_player_name(pid))
+		expel_opt.set_item_metadata(expel_opt.item_count - 1, pid)
+	_diplo_row(diplomacy_content, _t("diplomacy_motion_expel_lbl"), expel_opt)
+	var expel_btn := Button.new()
+	expel_btn.text = _t("diplomacy_motion_expel_btn")
+	expel_btn.pressed.connect(func():
+		if expel_opt.item_count > 0:
+			var t: int = int(expel_opt.get_item_metadata(expel_opt.selected))
+			if mp: _network_backend.bloc_motion("expel", t, 0)
+			else: _hotseat_bloc_motion("expel", t, 0)
+			_refresh_diplomacy_panel())
+	diplomacy_content.add_child(expel_btn)
+
+	var notice_spin := SpinBox.new(); notice_spin.min_value = 1; notice_spin.max_value = 50
+	notice_spin.value = maxi(1, AllianceRules.bloc_notice(current_player, alliances))
+	_diplo_row(diplomacy_content, _t("diplomacy_motion_notice_lbl"), notice_spin)
+	var notice_btn := Button.new()
+	notice_btn.text = _t("diplomacy_motion_notice_btn")
+	notice_btn.pressed.connect(func():
+		if mp: _network_backend.bloc_motion("notice", -1, int(notice_spin.value))
+		else: _hotseat_bloc_motion("notice", -1, int(notice_spin.value))
+		_refresh_diplomacy_panel())
+	diplomacy_content.add_child(notice_btn)
 
 
 func _rebuild_alliance_row(al: Dictionary) -> void:
@@ -13524,6 +13643,105 @@ func _are_allied(pid_a: int, pid_b: int) -> bool:
 ## revolts. Were single pacts terminable, A could drop C while both stayed connected through B, and the
 ## two would be in one bloc for V-07 and V-08 while free to attack each other — precisely the hole
 ## AL-01a closes. Every rule that assumes "same bloc means allied" rests on this one.
+## FUT-49 Stufe 3′f/3′g — table a bloc motion. `kind` is "expel" (target = the member to remove) or
+## "notice" (value = the new common notice period). The proposer approves by tabling it.
+func _hotseat_bloc_motion(kind: String, target: int, value: int) -> void:
+	var members: Array = _bloc_members(current_player)
+	if members.size() < 2:
+		return
+	if kind == "expel" and (not target in members or target == current_player):
+		return   # you cannot expel a non-member, and leaving is AL-22a's unilateral act, not a motion
+	if kind == "notice" and value < 1:
+		return
+	for m in bloc_motions:
+		if m["kind"] == kind and int(m.get("target", -1)) == target \
+				and current_player in _bloc_members(int(m["proposer"])):
+			return   # this bloc is already voting on exactly this
+	var motion := {
+		"motion_id": "mot_%d" % _next_motion_seq,
+		"kind": kind, "target": target, "value": value,
+		"proposer": current_player,
+		"approved_by": [current_player],
+		"expires_turn": current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS,
+	}
+	_next_motion_seq += 1
+	bloc_motions.append(motion)
+	_game_logger.log_alliance_event(current_turn, "motion_" + kind, current_player, target, "")
+	if AllianceRules.motion_carried(kind, target, current_player, alliances, motion["approved_by"]):
+		_hotseat_apply_motion(motion)
+
+
+func _hotseat_bloc_motion_approve(motion_id: String) -> void:
+	for m in bloc_motions:
+		if str(m["motion_id"]) != motion_id:
+			continue
+		if not current_player in AllianceRules.motion_approvers(
+				str(m["kind"]), int(m["target"]), int(m["proposer"]), alliances):
+			return
+		if not current_player in m["approved_by"]:
+			m["approved_by"].append(current_player)
+		_game_logger.log_alliance_event(current_turn, "motion_approved",
+			current_player, int(m["target"]), "")
+		if AllianceRules.motion_carried(str(m["kind"]), int(m["target"]), int(m["proposer"]),
+				alliances, m["approved_by"]):
+			_hotseat_apply_motion(m)
+		return
+
+
+## A member that does not want the motion kills it outright, rather than letting it hang until it expires.
+func _hotseat_bloc_motion_reject(motion_id: String) -> void:
+	for m in bloc_motions:
+		if str(m["motion_id"]) != motion_id:
+			continue
+		if not current_player in AllianceRules.motion_approvers(
+				str(m["kind"]), int(m["target"]), int(m["proposer"]), alliances):
+			return
+		_game_logger.log_alliance_event(current_turn, "motion_rejected",
+			current_player, int(m["target"]), "")
+		break
+	bloc_motions = bloc_motions.filter(func(x): return str(x["motion_id"]) != motion_id)
+
+
+func _hotseat_apply_motion(motion: Dictionary) -> void:
+	var kind: String = str(motion["kind"])
+	var target: int = int(motion["target"])
+	if kind == "expel":
+		# ⚠ The notice period RUNS. Without it an expulsion would be a licence for a first strike:
+		# unanimous vote and attack in the same turn. With it AL-23a keeps binding both sides, so the
+		# expelled player is warned and can position itself — which is what a notice period is for.
+		#
+		# `terminated_by` is set to the EXPELLING member on each pact, and that one line gives AL-23b's
+		# asymmetry for free: the bloc loses sight of the target at once, the target keeps sight of the
+		# bloc. Whoever picks the moment pays — which is exactly what makes an expulsion expensive
+		# enough not to be routine.
+		for al in alliances:
+			if str(al.get("status", "")) != "active":
+				continue
+			var pa: int = int(al["player_a"])
+			var pb: int = int(al["player_b"])
+			if pa != target and pb != target:
+				continue
+			var expeller: int = pb if pa == target else pa
+			if not expeller in motion["approved_by"]:
+				continue
+			al["status"] = "terminating"
+			al["terminated_by"] = expeller
+			al["termination_turn"] = current_turn
+			_game_logger.log_alliance_event(current_turn, "expelled", expeller, target, "",
+				str(al["id"]))
+	elif kind == "notice":
+		# AL-01d: the period is replicated in every pact, so an amendment writes them all at once.
+		var value: int = maxi(1, int(motion["value"]))
+		for al in alliances:
+			if str(al.get("status", "")) == "dissolved":
+				continue
+			if int(al["player_a"]) in motion["approved_by"] or int(al["player_b"]) in motion["approved_by"]:
+				al["notice_rounds"] = value
+		_game_logger.log_alliance_event(current_turn, "notice_amended",
+			int(motion["proposer"]), value, "")
+	bloc_motions = bloc_motions.filter(func(x): return x["motion_id"] != motion["motion_id"])
+
+
 func _hotseat_alliance_terminate(alliance_id: String) -> void:
 	var leaving := -1
 	for al in alliances:
@@ -13683,6 +13901,15 @@ func _hotseat_process_alliance_expirations() -> void:
 	alliance_negotiations = alliance_negotiations.filter(func(neg):
 		return current_turn < neg.get("expires_turn", 0)
 	)
+	# Stufe 3′f/3′g: motions expire the same way, and one whose bloc has changed under it is dropped —
+	# the approvals it holds were given by a different set of members than the one that would now be
+	# bound by it.
+	bloc_motions = bloc_motions.filter(func(m):
+		if current_turn >= int(m.get("expires_turn", 0)):
+			return false
+		return AllianceRules.motion_approvers(str(m["kind"]), int(m["target"]),
+			int(m["proposer"]), alliances).size() >= 2
+	)
 
 
 func _hotseat_process_alliance_terminations() -> void:
@@ -13817,6 +14044,8 @@ func save_game(slot_name: String) -> void:
 		"state": state,
 		"alliances": alliances,
 		"alliance_negotiations": alliance_negotiations,
+		"bloc_motions": bloc_motions,                  # FUT-49 Stufe 3′f/3′g
+		"alliance_next_motion_seq": _next_motion_seq,
 		"alliance_next_neg_seq": _next_neg_seq,
 		"alliance_next_seq": _next_alliance_seq,
 		"chat_messages": _chat_messages.duplicate(true),  # FUT-37: persist the chat log across save/load
@@ -13893,6 +14122,21 @@ func load_game(slot_name: String) -> bool:
 	# JSON numbers come back as floats (same hazard as the chat_messages re-cast below) — normalise.
 	alliances = _normalize_alliances(migrated.get("alliances", []))
 	alliance_negotiations = _normalize_negotiations(migrated.get("alliance_negotiations", []))
+	# Stufe 3′f/3′g: same JSON float/int hazard as the two normalisers above — `approved_by` is checked
+	# with `in`, which silently fails against floats (see reference: 1 vs 1.0 are different dictionary keys).
+	bloc_motions = []
+	for _m in migrated.get("bloc_motions", []):
+		var mm: Dictionary = (_m as Dictionary).duplicate()
+		mm["target"] = int(mm.get("target", -1))
+		mm["value"] = int(mm.get("value", 0))
+		mm["proposer"] = int(mm.get("proposer", -1))
+		mm["expires_turn"] = int(mm.get("expires_turn", 0))
+		var ab: Array = []
+		for _v in mm.get("approved_by", []):
+			ab.append(int(_v))
+		mm["approved_by"] = ab
+		bloc_motions.append(mm)
+	_next_motion_seq = int(migrated.get("alliance_next_motion_seq", 0))
 	_next_neg_seq = int(migrated.get("alliance_next_neg_seq", 0))
 	_next_alliance_seq = int(migrated.get("alliance_next_seq", 0))
 
@@ -13953,6 +14197,7 @@ func _start_game_from_state(state: Dictionary) -> void:
 	_station_shield_source_idx = -1
 	alliances.clear()
 	alliance_negotiations.clear()
+	bloc_motions.clear()
 	gift_fleet_mode = false
 	_llm_prefetch.clear()  # FUT-46: drop stale AI decisions on (re)init; the round is re-prefetched fresh
 	                       # by the following player transition (SP load restores it on start-of-round state)
@@ -14443,7 +14688,7 @@ func _populate_chat_recipients() -> void:
 		first_id = -2
 	# Stufe 3′e: the bloc room, only while there is a bloc. It appears the moment a pact forms and is gone
 	# again the moment the player leaves — a room without members would be a place to talk to nobody.
-	var _bloc: Array = _bloc_members(local_pid)
+	var _bloc: Array = AllianceRules.intact_bloc_members(local_pid, alliances)
 	if _bloc.size() > 1:
 		var bloc_btn := _make_recipient_btn(_t("chat_bloc") % (_bloc.size() - 1),
 			ShipTypes.CHAT_RECIPIENT_BLOC)
@@ -14616,7 +14861,11 @@ func _send_chat_message() -> void:
 		"sealed": not is_global,  # global messages are visible to everyone immediately; 1:1 stays sealed
 	}
 	if store_recipient == ShipTypes.CHAT_RECIPIENT_BLOC:
-		entry["recipients"] = _bloc_members(current_player)
+		# ⚠ INTACT members only, not `_bloc_members`: §7.12 says whoever leaves or is expelled is out of
+		# the room AT ONCE, and a terminating pact still counts as bloc membership everywhere else
+		# (AL-23a). Using the wider set would have kept a departing member in the room for the whole
+		# notice period, listening to the bloc plan around it.
+		entry["recipients"] = AllianceRules.intact_bloc_members(current_player, alliances)
 	_chat_messages.append(entry)
 	chat_input.text = ""
 	chat_char_count_label.text = "0/%d" % CHAT_MAX_LENGTH

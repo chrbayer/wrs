@@ -416,6 +416,9 @@ Bündnis-Sieg (optional):
 Allianz kündigen:
 • ⚠ Im Block kündigt man IMMER den ganzen Block: wer geht, beendet alle seine Pakte auf einmal. Die Zurückbleibenden bleiben untereinander verbündet. Deshalb steht bei mehreren Partnern nur EIN Knopf ("Block verlassen"), nicht einer je Pakt
 • Dafür braucht es niemandes Zustimmung — nur das eigene Ausscheiden ist einseitig
+• AUSSCHLIESSEN kann der Block jemanden nur einstimmig, und zwar alle außer dem Betroffenen. Die Kündigungsfrist läuft dabei mit: sonst könnte man jemanden rauswerfen und im selben Zug angreifen
+• Beim Ausschluss verliert der BLOCK sofort die Sicht auf den Betroffenen, der Betroffene behält sie — wer den Zeitpunkt wählt, zahlt dafür. Aus dem Block-Chat ist er sofort draußen
+• Die gemeinsame Kündigungsfrist lässt sich nachträglich ändern: ein Antrag, dem ALLE Mitglieder zustimmen müssen; danach tragen alle Pakte den neuen Wert
 • "Terminate Alliance" im Panel starten; Allianz wechselt in Status "Terminating"
 • Nach Ablauf der vereinbarten Kündigungsfrist wird die Allianz aufgelöst
 • Während der Kündigungsfrist gilt die Allianz WEITER: kein Kampf gegeneinander, Garnison, kombinierte Wellen und Geschenke bleiben. Keiner von beiden kann vorher ein neues Bündnis eingehen.
@@ -849,6 +852,9 @@ Allied Victory (optional):
 Terminating an alliance:
 - ⚠ In a bloc you always leave the WHOLE bloc: whoever goes ends all their pacts at once, and those left behind stay allied among themselves. That is why more than one partner shows a single button ("leave the bloc"), not one per pact
 - Leaving needs nobody's consent — your own departure is the one unilateral act
+- EXPELLING somebody takes unanimous agreement of everyone except the target. The notice period runs: otherwise you could vote a player out and attack in the same turn
+- On an expulsion the BLOC loses sight of the target at once while the target keeps sight of the bloc — whoever picks the moment pays. The target is out of the bloc chat immediately
+- The common notice period can be changed afterwards: one motion that EVERY member must agree to, after which all pacts carry the new value
 - Click "Terminate Alliance"; status changes to "Terminating"
 - After the agreed notice period the alliance is dissolved
 - Through the notice period the alliance STILL HOLDS: no combat between you, garrison, combined waves and gifts all continue. Neither side may take a new partner before it expires.

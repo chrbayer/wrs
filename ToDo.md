@@ -182,7 +182,17 @@
     ℹ Die angekündigte GBNF-Änderung entfiel: `int` lässt negative Zahlen längst zu, `"to": -3` genügte.
     ⚠ Der Prompt-Digest hätte Blocknachrichten für **jedes Mitglied außer dem Sender** verschluckt —
     gefangen durch die Gegenprobe, die auch das Leck in die andere Richtung prüft.
-  - **Offen in Stufe 3:** 3′f–3′g (Ausschluss, Plenumsänderung), danach die Pflicht-Balancemessung.
+  - **3′f + 3′g ✅ gebaut** (AL-22b/AL-22c, Prüfschritt `run_checks.sh motion`, Protokoll **v9**):
+    **ein** Mechanismus für beide, weil sie dieselbe Form haben — ein Vorschlag, N Zustimmungen.
+    Ausschluss: einstimmig unter allen **außer** dem Betroffenen, **mit** Frist (sonst wäre er ein
+    Freifahrtschein für den Erstschlag). Friständerung: Plenum, schreibt alle Pakte gleichzeitig.
+    ℹ Die AL-23b-Asymmetrie fiel **ohne neuen Code** an — `terminated_by` je Pakt auf das ausschließende
+    Mitglied, den Rest erledigt die vorhandene Sichtlogik.
+    ⚠ Dabei ist ein Fehler in 3′e aufgefallen: der Chatraum nahm `_bloc_members` und hätte einen
+    Austretenden die ganze Frist über mithören lassen. Jetzt `intact_bloc_members`.
+    ⚠ Gegengeprüft: Ausschluss ohne Frist → 4 Fehlschläge, Einstimmigkeit ignoriert → 5.
+  - **Offen in Stufe 3:** nur noch die Pflicht-Balancemessung, slot-rotiert — jetzt sinnvoll, weil das
+    Bündnismodell steht.
     ⚠ Die Messung erst NACH dem Umbau — vorher misst sie ein Bündnismodell, das so nicht bleibt.
   - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.
     Folge: bei **zwei** Überlebenden ist jedes Paar „alle Aktiven", ein NEUER Pakt also unmöglich, und ein

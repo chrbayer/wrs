@@ -762,8 +762,17 @@ Gestaffelt, weil jede Teilstufe für sich prüfbar ist und die spätere auf der 
 | 3′c ✅ | Der Neue **übernimmt** die gemeinsame Frist (AL-01d); Aufnahme **gesperrt**, solange jemand in einer Frist steht (AL-01e) | Beitritt kann die Frist nicht ändern; Block mit Austretendem nimmt niemanden auf |
 | 3′d ✅ | **Austritt** trifft immer den ganzen Block (alle eigenen Pakte, AL-22a), Frist läuft | A tritt aus [A,B,C] aus → B und C bleiben verbündet, A ist mit keinem mehr im Pakt |
 | 3′e ✅ | **Block-Chatkanal** (§7.12, CH-30/CH-31) — neuer Empfängertyp neben global und 1:1 | Nachricht erreicht **alle** Mitglieder und **keinen** Außenstehenden; ein Aufgenommener sieht den bisherigen Verlauf **nicht**; wer kündigt, ist sofort draußen |
-| 3′f | **Ausschluss**: einstimmig unter den Übrigen, **mit** Frist; ausschließender Block verliert die Sicht sofort, der Betroffene behält sie | ein Nein verhindert den Ausschluss; während der Frist bindet der Pakt weiter (kein Erstschlag); Sichtasymmetrie in beide Richtungen geprüft |
-| 3′g | **Plenumsänderung** der gemeinsamen Frist: EIN Vorschlag, N Zustimmungen, schreibt alle Pakte gleichzeitig | ein Nein verhindert sie; nach dem Ja tragen **alle** Pakte den neuen Wert |
+| 3′f ✅ | **Ausschluss** (AL-22b): einstimmig unter den Übrigen, **mit** Frist; ausschließender Block verliert die Sicht sofort, der Betroffene behält sie | ein Nein verhindert den Ausschluss; während der Frist bindet der Pakt weiter (kein Erstschlag); Sichtasymmetrie in beide Richtungen geprüft |
+| 3′g ✅ | **Plenumsänderung** (AL-22c) der gemeinsamen Frist: EIN Vorschlag, N Zustimmungen, schreibt alle Pakte gleichzeitig | ein Nein verhindert sie; nach dem Ja tragen **alle** Pakte den neuen Wert |
+
+**Ein Mechanismus für 3′f und 3′g.** Ausschluss und Friständerung haben dieselbe Form — ein Vorschlag,
+N Zustimmungen — und teilen sich deshalb eine Liste (`bloc_motions`) und ein Regelpaar
+(`motion_approvers` / `motion_carried`). Sie unterscheiden sich nur darin, **wer abstimmt** (beim
+Ausschluss alle außer dem Betroffenen) und **was das Durchkommen bewirkt**. Zwei getrennte Umsetzungen
+derselben Form wären genau die Doppelung gewesen, die #45 möglich gemacht hat.
+
+⚠ Beim Ausschluss fällt die AL-23b-Asymmetrie **ohne neuen Code** an: `terminated_by` wird je Pakt auf
+das **ausschließende** Mitglied gesetzt, und die vorhandene Sichtlogik erledigt den Rest.
 
 **Was aus der Zustimmungsfassung bleibt:** `scripts/alliance_rules.gd` als einzige Quelle der Regel,
 `_bloc_members` als Weg von den paarweisen Sätzen zur Clique, die Obergrenze AL-01b, und der
