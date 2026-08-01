@@ -12677,6 +12677,9 @@ func _personalized_negotiations() -> Array:
 			# a plain two-player pact both are 1 and the UI stays silent.
 			"group_total": grp.size(),
 			"group_settled": grp_settled,
+			# Stufe 3′c: the bloc already has a notice period, so this row must not offer to change it.
+			"notice_locked": AllianceRules.bloc_notice(current_player, alliances) > 0
+				or AllianceRules.bloc_notice(partner_id, alliances) > 0,
 		})
 	return result
 
@@ -12851,7 +12854,8 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 		)
 		row.add_child(edit_btn)
 		_build_terms_edit_form(edit_form, neg_id, partner_id,
-			terms.get("notice_rounds", 5), my_f, my_b, pt_f, pt_b)
+			terms.get("notice_rounds", 5), my_f, my_b, pt_f, pt_b,
+			bool(neg.get("notice_locked", false)))
 		row.add_child(edit_form)
 
 	# Action buttons
@@ -12977,10 +12981,17 @@ func _rebuild_logistics_section(parent: VBoxContainer, neg: Dictionary,
 
 
 func _build_terms_edit_form(parent: VBoxContainer, neg_id: String, _partner_id: int,
-		cur_notice: int, cur_my_f: int, cur_my_b: int, cur_pt_f: int, cur_pt_b: int) -> void:
+		cur_notice: int, cur_my_f: int, cur_my_b: int, cur_pt_f: int, cur_pt_b: int,
+		notice_locked: bool = false) -> void:
 	var notice_spin := SpinBox.new(); notice_spin.min_value = 1; notice_spin.max_value = 50
 	notice_spin.value = cur_notice
-	_diplo_row(parent, _t("diplomacy_notice"), notice_spin)
+	# Stufe 3′c: the bloc's notice period is not up for negotiation at an admission — a newcomer must not
+	# be able to shorten a protection the sitting members agreed among themselves. Shown, not hidden, so
+	# the applicant sees what it is signing up to; changed later only by the plenum (3′g).
+	notice_spin.editable = not notice_locked
+	notice_spin.modulate = BTN_DIM if notice_locked else BTN_AVAILABLE
+	_diplo_row(parent, _t("diplomacy_notice_locked") if notice_locked else _t("diplomacy_notice"),
+		notice_spin)
 
 	var my_f_spin := SpinBox.new(); my_f_spin.min_value = 0; my_f_spin.max_value = 9999
 	my_f_spin.value = cur_my_f
@@ -13161,8 +13172,10 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	var pairs: Array = AllianceRules.pairs_to_negotiate(pa, partner_id, alliances)
 	var mine: Array = [pa, partner_id]
 	mine.sort()
+	# Stufe 3′c — the notice period belongs to the BLOC. A newcomer takes it over and cannot make joining
+	# conditional on shortening it; only between two unallied players does the proposer's figure apply.
 	var terms := {
-		"notice_rounds": max(1, notice_rounds),
+		"notice_rounds": AllianceRules.admission_notice(pa, partner_id, alliances, notice_rounds),
 		"pay_a_fighters": max(0, my_f), "pay_a_bombers": max(0, my_b),
 		"pay_b_fighters": max(0, pt_f), "pay_b_bombers": max(0, pt_b),
 	}

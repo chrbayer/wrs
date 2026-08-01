@@ -60,13 +60,10 @@ static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array) -
 	# survivors left, any pair IS everyone, so there is nothing left to negotiate about.
 	if active_ids.size() > 0 and required_approvers(a, b, alliances).size() >= active_ids.size():
 		return false
-	for al in alliances:
-		if str(al.get("status", "")) != "terminating":
-			continue
-		var pa: int = int(al.get("player_a", -1))
-		var pb: int = int(al.get("player_b", -1))
-		if pa == a or pb == a or pa == b or pb == b:
-			return false
+	# Stufe 3′c — bloc-wide, not just the two: a newcomer must not be forced into a pact with a departing
+	# member for the remaining rounds, having negotiated with nobody about it.
+	if bloc_under_notice(a, alliances) or bloc_under_notice(b, alliances):
+		return false
 	return true
 
 
@@ -192,4 +189,56 @@ static func bloc_busy(player_id: int, other: int, alliances: Array, negotiations
 		if (na in mine and nb in theirs) or (nb in mine and na in theirs):
 			continue
 		return true
+	return false
+
+
+## FUT-49 §7.10 / Stufe 3′c — the bloc's COMMON notice period, or -1 if this player has no pacts.
+##
+## Stored replicated in every pact rather than in a bloc record, so save format, MP protocol and the
+## AL-71 filter stay untouched (the same reason the bloc itself is derived). They are equal by
+## construction: an admission writes one value into all its pacts, and the plenum amendment (3′g) will
+## rewrite all of them together. The maximum is taken defensively — if they ever diverged, the answer
+## should be the most protective one rather than an arbitrary pick.
+static func bloc_notice(player_id: int, alliances: Array) -> int:
+	var best := -1
+	for m in bloc_members(player_id, alliances):
+		for al in alliances:
+			if str(al.get("status", "")) == "dissolved":
+				continue
+			if int(al.get("player_a", -1)) == m or int(al.get("player_b", -1)) == m:
+				best = maxi(best, int(al.get("notice_rounds", 0)))
+	return best
+
+
+## The notice period an admission between these two must carry.
+##
+## The newcomer TAKES OVER what the bloc already has; it may not make joining conditional on shortening
+## it. Otherwise a third party would have cut A's protection against B — a term A never put up for
+## negotiation. The applicant knows the figure before applying and can decline: informed consent, not
+## coercion. Only when neither side has any pact does the proposer's own figure apply.
+##
+## ⚠ When two BLOCS merge and their periods differ, the LONGER one wins. §7.10's concern is protection
+## being shortened without agreement, and the maximum is the only choice that shortens nobody's. It does
+## bind the other side for longer than it agreed, which is a real cost — see ToDo #103, which asks
+## whether bloc-to-bloc merges should be constrained further.
+static func admission_notice(a: int, b: int, alliances: Array, proposed: int) -> int:
+	var na: int = bloc_notice(a, alliances)
+	var nb: int = bloc_notice(b, alliances)
+	var established: int = maxi(na, nb)
+	return established if established > 0 else maxi(1, proposed)
+
+
+## Is anybody in either bloc serving a notice period? Then no admission (AL-23a, extended to the bloc).
+##
+## A newcomer would otherwise be forced into a pact with the departing member for the remaining rounds —
+## one it never negotiated with anyone. In a clique the pairwise check would already catch it, since every
+## member holds a pact with the leaver; this states it bloc-wide so the rule does not silently depend on
+## that invariant.
+static func bloc_under_notice(player_id: int, alliances: Array) -> bool:
+	var members: Array = bloc_members(player_id, alliances)
+	for al in alliances:
+		if str(al.get("status", "")) != "terminating":
+			continue
+		if int(al.get("player_a", -1)) in members or int(al.get("player_b", -1)) in members:
+			return true
 	return false

@@ -162,8 +162,13 @@
     bewusst **neben** `may_negotiate` — dort geht es um strukturelle Zulässigkeit, hier um Reihung.
     ⚠ Gegengeprüft: ohne die Regel meldet der Test „a second application was accepted while the first
     was open — 4 negotiations now". Bündnislose Spieler behalten mehrere parallele Angebote.
-  - **Offen in Stufe 3:** 3′c–3′g (Fristübernahme, Austritt, Block-Chat, Ausschluss, Plenumsänderung),
-    danach die Pflicht-Balancemessung, slot-rotiert.
+  - **3′c ✅ gebaut** (AL-01d/AL-01e): die Kündigungsfrist gehört dem **Block** — repliziert in jedem
+    Pakt, vom Neuen übernommen, im Formular sichtbar aber gesperrt. Und keine Aufnahme, solange ein
+    Mitglied in einer Frist steht. ⚠ Gegengeprüft in beide Richtungen: Frist wieder vom Antragsteller →
+    „carries notice 1, not the bloc's 7"; Sperre wieder paarweise → „an admission opened while a member
+    of the bloc was under notice".
+  - **Offen in Stufe 3:** 3′d–3′g (Austritt, Block-Chat, Ausschluss, Plenumsänderung), danach die
+    Pflicht-Balancemessung, slot-rotiert.
     ⚠ Die Messung erst NACH dem Umbau — vorher misst sie ein Bündnismodell, das so nicht bleibt.
   - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.
     Folge: bei **zwei** Überlebenden ist jedes Paar „alle Aktiven", ein NEUER Pakt also unmöglich, und ein
@@ -175,6 +180,13 @@
     Gemessen wird **nicht** 3b — dort gibt es nichts mehr zu kalibrieren —, sondern ob der Preis allein
     trägt: Blockgrößen über die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
+
+- **#103** **Blockverschmelzung: wessen Kündigungsfrist gilt?** Wenn zwei Blöcke mit **verschiedenen**
+  Fristen verschmelzen, gewinnt derzeit die **längere** — §7.10 sorgt sich um Fristen, die ohne
+  Zustimmung *gekürzt* werden, und das Maximum kürzt niemandem etwas. Es bindet die andere Seite aber
+  länger, als sie zugestimmt hat, und das ist auch ein Preis. Offen ist, ob eine Verschmelzung zweier
+  Blöcke überhaupt erlaubt sein soll oder nur der Beitritt Einzelner (der Nutzer sprach von „einem
+  Dritten"; die Verschmelzung fällt aus `pairs_to_negotiate` nur zufällig mit heraus).
 
 - **#102** **Gegenseitige Sichtbarkeit verhandelbar machen** (FUT-49 §7.11). Heute ist geteilte Sicht
   automatisch (AL-48/AL-49) und nicht Teil der Bedingungen. Als zweiseitige Bedingung wäre sie ein echter

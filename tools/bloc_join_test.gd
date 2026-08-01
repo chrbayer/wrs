@@ -30,9 +30,11 @@ func _init() -> void:
 	_check_notice_period_blocks_joining()
 	_check_one_admission_at_a_time()
 	_check_lone_players_keep_parallel_offers()
+	_check_newcomer_takes_over_the_notice()
+	_check_notice_blocks_the_whole_bloc()
 
 	var ok := _fails.is_empty()
-	print("[join] RESULT %s — an admission is atomic, queued, and leaves a clique%s" % [
+	print("[join] RESULT %s — admissions are atomic, queued, clique-forming, on the bloc's terms%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
 
@@ -195,14 +197,18 @@ func _check_one_admission_at_a_time() -> void:
 		_fail("a second application was accepted while the first was open — %d negotiations now"
 			% m.alliance_negotiations.size())
 	# Control 1: the FIRST applicant may still restate its terms; the queue must not lock the open group.
+	# ⚠ Restated via a PAYMENT, not the notice period — since 3′c the latter comes from the bloc and is
+	# not the applicant's to change, so using it here would test the wrong rule.
 	m.current_player = 2
-	m._hotseat_alliance_negotiate(1, 4, 0, 0, 0, 0)
+	m._hotseat_alliance_negotiate(1, 4, 6, 0, 0, 0)
 	if m.alliance_negotiations.size() != after_first:
 		_fail("re-proposing to the same partner disturbed the open group")
 	var restated := false
 	for n in m.alliance_negotiations:
 		if (n["player_a"] == 1 or n["player_b"] == 1) and (n["player_a"] == 2 or n["player_b"] == 2):
-			restated = int(n["terms"]["notice_rounds"]) == 4
+			var mine_f: int = int(n["terms"]["pay_a_fighters"] if n["player_a"] == 2
+				else n["terms"]["pay_b_fighters"])
+			restated = mine_f == 6
 	if not restated:
 		_fail("the applicant could not restate its own terms while its group was open")
 	# Control 2: once the group is gone, the next applicant gets in.
@@ -222,5 +228,59 @@ func _check_lone_players_keep_parallel_offers() -> void:
 	_propose(m, 0, 2)
 	if m.alliance_negotiations.size() != 2:
 		_fail("an unallied player could not hold two parallel offers — got %d"
+			% m.alliance_negotiations.size())
+	m.free()
+
+
+## Stufe 3′c — the notice period belongs to the bloc. A newcomer takes it over and cannot make joining
+## conditional on shortening it, which would cut a protection the sitting members agreed among themselves.
+func _check_newcomer_takes_over_the_notice() -> void:
+	var m = _game()
+	m.player_count = 5
+	var pact := _pact("al_0", 0, 1)
+	pact["notice_rounds"] = 7
+	m.alliances = [pact]
+	m.current_player = 2
+	m._hotseat_alliance_negotiate(1, 1, 0, 0, 0, 0)   # p2 applies asking for notice 1
+	if m.alliance_negotiations.is_empty():
+		_fail("the application was refused outright")
+		m.free()
+		return
+	for n in m.alliance_negotiations:
+		if int(n["terms"]["notice_rounds"]) != 7:
+			_fail("a pair of the admission carries notice %d, not the bloc's 7"
+				% int(n["terms"]["notice_rounds"]))
+	# Control: between two UNALLIED players the proposer's own figure still applies, or the rule above
+	# would pass simply because everything is forced to one value.
+	var h = _game()
+	h.player_count = 5
+	h.current_player = 0
+	h._hotseat_alliance_negotiate(1, 3, 0, 0, 0, 0)
+	if int(h.alliance_negotiations[0]["terms"]["notice_rounds"]) != 3:
+		_fail("two unallied players could not set their own notice period — got %d"
+			% int(h.alliance_negotiations[0]["terms"]["notice_rounds"]))
+	m.free()
+	h.free()
+
+
+## Stufe 3′c, second half — no admission while ANY member of either bloc is serving notice. The newcomer
+## would otherwise be bound to the departing member for the remaining rounds, having negotiated with
+## nobody about it.
+func _check_notice_blocks_the_whole_bloc() -> void:
+	var m = _game()
+	m.player_count = 5
+	# Bloc {0,1,2} as a clique; p0 is leaving, so its two pacts are terminating.
+	var a01 := _pact("al_0", 0, 1); a01["status"] = "terminating"
+	var a02 := _pact("al_1", 0, 2); a02["status"] = "terminating"
+	m.alliances = [a01, a02, _pact("al_2", 1, 2)]
+	_propose(m, 3, 2)   # p3 applies via p2, who is NOT the one leaving
+	if not m.alliance_negotiations.is_empty():
+		_fail("an admission opened while a member of the bloc was under notice")
+	# Control: the same bloc without a notice takes the application.
+	a01["status"] = "active"
+	a02["status"] = "active"
+	_propose(m, 3, 2)
+	if m.alliance_negotiations.size() != 3:
+		_fail("without a notice the application should open 3 pairs — got %d"
 			% m.alliance_negotiations.size())
 	m.free()

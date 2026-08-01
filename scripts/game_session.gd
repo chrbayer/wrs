@@ -709,8 +709,10 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids()):
 		return
 	var terms_in: Dictionary = data.get("terms", {})
+	# Stufe 3′c — the notice period belongs to the bloc (see AllianceRules.admission_notice).
 	var terms := {
-		"notice_rounds": max(1, int(terms_in.get("notice_rounds", 1))),
+		"notice_rounds": AllianceRules.admission_notice(player_id, target_id, _game.alliances,
+			int(terms_in.get("notice_rounds", 1))),
 		"pay_a_fighters": max(0, int(terms_in.get("pay_a_fighters", 0))),
 		"pay_a_bombers":  max(0, int(terms_in.get("pay_a_bombers",  0))),
 		"pay_b_fighters": max(0, int(terms_in.get("pay_b_fighters", 0))),
@@ -941,7 +943,7 @@ func _ai_alliance_negotiate(player_id: int, target_id: int,
 		return
 	# FUT-37 Phase 1.5: player_id is player_a (initiator) → pay_a = what I give, pay_b = what I demand.
 	var terms := {
-		"notice_rounds": 5,
+		"notice_rounds": AllianceRules.admission_notice(player_id, target_id, _game.alliances, 5),
 		"pay_a_fighters": maxi(0, my_f), "pay_a_bombers": maxi(0, my_b),
 		"pay_b_fighters": maxi(0, pt_f), "pay_b_bombers": maxi(0, pt_b),
 	}
@@ -1224,6 +1226,8 @@ func _negotiations_for(pid: int) -> Array:
 			"i_am_player_a": pa_id == pid,
 			"group_total": maxi(1, g_ids.size()),
 			"group_settled": g_settled,
+			"notice_locked": AllianceRules.bloc_notice(pid, _game.alliances) > 0
+				or AllianceRules.bloc_notice(partner_id, _game.alliances) > 0,
 			"last_modified_by": neg.get("last_modified_by", -1),
 		})
 	return result

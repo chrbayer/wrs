@@ -365,6 +365,8 @@ Allianzen und Blöcke:
 • Im Block hat JEDER mit JEDEM einen Pakt. Wer jemanden anspricht, der schon Partner hat, tritt dessen Block bei — und das eröffnet gleich mehrere Verhandlungen: eine mit jedem Mitglied
 • Jedes Paar handelt seine Bedingungen selbst aus (Zahlungen, Logistik). Erst wenn ALLE Paare einig sind, entstehen alle Pakte gleichzeitig. Ein einziges "Cancel" beendet die ganze Aufnahme
 • Deine Zeile zeigt, wie viele Paare der Aufnahme schon einig sind — deine Zustimmung allein schließt also noch nichts ab
+• Die Kündigungsfrist gehört dem BLOCK: wer beitritt, übernimmt sie und kann sie nicht als Beitrittsbedingung herunterhandeln — sonst würde ein Dritter den Schutz kürzen, den sich die anderen untereinander gegeben haben. Das Feld ist sichtbar, aber gesperrt; ändern lässt sie sich später nur einstimmig im ganzen Block
+• Solange ein Mitglied in einer Kündigungsfrist steht, nimmt der Block niemanden auf — der Neue säße sonst für die Restrunden mit jemandem in einem Pakt, mit dem er nie verhandelt hat
 • Ein Block bearbeitet immer nur EINE Bewerbung. Wer zuerst kommt, verhandelt zuerst; der nächste darf erst danach anfragen (bei bündnislosen Spielern gilt das nicht, dort sind mehrere Angebote parallel möglich)
 • Nicht möglich ist ein Pakt mit jemandem, der schon in deinem Block ist, oder solange einer von beiden in einer Kündigungsfrist steckt
 • ⚠ Ein Block darf nie ALLE noch aktiven Spieler umfassen. Sonst gewinnt er in dem Moment, in dem er entsteht — zusammen hält er dann die ganze Karte, jede Schwelle ist schon gerissen. Bei nur noch zwei Überlebenden ist deshalb gar kein neuer Pakt mehr möglich
@@ -792,6 +794,8 @@ Alliances and blocs:
 - Inside a bloc EVERYONE holds a pact with EVERYONE. Approaching someone who already has partners means joining their bloc, and that opens several negotiations at once: one with each member
 - Each pair settles its own terms (payments, logistics). Only when ALL pairs agree do all the pacts form, at the same moment. A single "Cancel" ends the whole admission
 - Your row shows how many pairs of the admission already agree — so your approval alone does not close anything
+- The notice period belongs to the BLOC: a newcomer takes it over and cannot haggle it down as a condition of joining — that would cut a protection the sitting members agreed among themselves. The field is shown but disabled; changing it later takes a unanimous decision of the whole bloc
+- While any member is serving a notice period the bloc admits nobody — the newcomer would otherwise be bound for the remaining rounds to someone it never negotiated with
 - A bloc handles ONE application at a time: first come, first served; the next may only apply afterwards (this does not apply between unallied players, who may still hold several offers in parallel)
 - What is not possible: a pact with someone already in your bloc, or while either side is serving a notice period
 - ⚠ A bloc may never hold ALL remaining active players. It would win the instant it formed — together it holds the whole map, so every threshold is already met. With only two survivors left, no new pact is possible at all

@@ -663,6 +663,7 @@ const DE: Dictionary = {
 	"diplomacy_partner_approved": "Partner hat zugestimmt",
 	# FUT-49 Stufe 3′a — eine Aufnahme ist eine Gruppe zweiseitiger Verhandlungen, die zusammen stehen.
 	"diplomacy_group_fmt": "Teil einer Aufnahme: %d von %d Paaren einig",
+	"diplomacy_notice_locked": "Kündigungsfrist (vom Block vorgegeben):",
 	"diplomacy_payment_fmt": "Zahlung: %dF %dB",
 	"diplomacy_no_opponents": "Keine Mitspieler ohne Bündnis verfügbar",
 	"diplomacy_logistics_src": "Quellstern:",
@@ -1344,6 +1345,7 @@ const EN: Dictionary = {
 	"diplomacy_approved_waiting": "You approved — waiting for partner",
 	"diplomacy_partner_approved": "Partner approved",
 	"diplomacy_group_fmt": "part of an admission: %d of %d pairs agreed",
+	"diplomacy_notice_locked": "Notice period (set by the bloc):",
 	"diplomacy_payment_fmt": "Payment: %dF %dB",
 	"diplomacy_no_opponents": "No players available for alliance",
 	"diplomacy_logistics_src": "Source star:",
