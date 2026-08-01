@@ -245,11 +245,29 @@
   - **Gebaut als vier Angaben:** „macht N Sterne frei", „es blieben K−M (beste: S7 prod 5)" bzw. bei
     null ausdrücklich „kein Weg mehr außer durch ihn", „grenzt an p*X*, setzt ihn zwischen zwei Fronten",
     und „du siehst N seiner Sterne — der Pakt öffnet den Rest".
-  - **Abnahme ist die Zitatquote, nicht das Gefühl.** Vorher-Messung am alten Lauf:
-    Sicherheit **0 %**, Preis **0 %**, Hebel **0,9 %**, Sicht **0 %** — bei **83 % Dominanz**.
-    Bewegt sich das nicht, war es wieder ein Etikett (dieselbe Lehre wie LM-95).
+  - **Abnahme ist die Zitatquote, nicht das Gefühl.** Vorher am alten Lauf: Sicherheit **0 %**,
+    Preis **0 %**, Hebel **0,9 %**, Sicht **0 %** — bei **83 % Dominanz**.
+  - ⚠ **Erste Richtungsprobe (1 Spiel, Seed 42): KEIN Effekt gezeigt.** 2,6 % / 1,3 % / **0 %** / 1,3 %,
+    Dominanz 75,6 %. Das sind **4 Treffer gegen 1** — Rauschen in genau der Größenordnung, die in dieser
+    Sitzung schon dreimal in die Irre führte. Zum Vergleich bewegte LM-95 0 von 141 auf **44** von 870.
+    Der Hebel — die Angabe, für die #108 überhaupt gebaut wurde — ging sogar auf null.
+  - Der Lauf trug allerdings noch das Parser-Leck (#109), die Diplomatie war also verzerrt.
+    **Wiederholen nach #109**, und wenn es dann bei ~2 % bleibt, war es wieder ein Etikett.
   - Zusammen mit #106: das **Gate** ist dann das kleinere Problem. Sieht das Modell die Geometrie,
     schlägt es aus den richtigen Gründen vor; Dominanz als Gate-Grund kann trotzdem weg.
+
+- **#109 ✅ behoben** (Prüfschritt `alli`) — **der Parser prüfte `negotiate` gegen NICHTS.**
+  Jede andere Diplomatie-Aktion wird gegen ihre gültige Menge geprüft (`valid_offers`, `valid_alliances`);
+  `negotiate` nahm eine **frei getippte Spieler-ID** und ließ sie durch, sobald das Eröffnungsgate offen
+  war. Damit war jede Regel, die in der Optionsliste lebt, nur ein Vorschlag: die AL-63-Sperre,
+  `may_negotiate` (gleicher Block, Kündigungsfrist, AL-01b-Deckel) und die Reihung aus 3′b.
+  - **Gemessen**, nicht vermutet: p0 kündigte bei T7 und schlug demselben Partner bei T12 wieder vor —
+    mitten in der eigenen Sperre. Deshalb halbierte #105 die Oszillation nur (13→6 Pakte), statt sie zu
+    beenden.
+  - ⚠ **Dritter Fall derselben Form in diesem Feature**: #45 (Engine wies ab, Prompt bot weiter an),
+    #105 (Regel nur in einem Pfad geschrieben), jetzt der Parser, der beiden widerspricht. Die Menge
+    kommt aus `diplomacy_id_sets`, damit Prompt, Grammatik und Parser nicht auseinanderlaufen können —
+    genauso, wie #95 es für `alliance_ids` gemacht hat.
 
 - **#106** **⚠ Das Kündigungs-Gate (#95) schließt für einen Führenden nie — es mischt Ereignis und Zustand.**
   `alliance_action_reason` öffnet u. a. bei `own_dominance >= REBELLION_DOMINANCE_FACTOR` (1,3). Gemessen

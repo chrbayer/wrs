@@ -802,9 +802,23 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 	# applies the event gate, and the parser has to agree with the prompt and the grammar or the gate leaks
 	# on the one path that does not go through GBNF.
 	var valid_alliances: Dictionary = {}
+	var valid_partners: Dictionary = {}
 	if has_state:
-		for aid in LlmPromptBuilder.diplomacy_id_sets(state)["alliance_ids"]:
+		var sets: Dictionary = LlmPromptBuilder.diplomacy_id_sets(state)
+		for aid in sets["alliance_ids"]:
 			valid_alliances[str(aid)] = true
+		# ToDo #109 — `negotiate` was checked against NOTHING but the opening gate and "is it an int".
+		# Every other action validates against its own set; this one took a free-typed player id, so every
+		# rule that lives in the options list leaked: the AL-63 cooldown, may_negotiate (same bloc, notice
+		# period, the AL-01b cap) and the one-application-at-a-time queue. Measured: a player terminated
+		# at T7 and proposed to the same partner again at T12, inside its own cooldown.
+		#
+		# ⚠ Third instance of one pattern in this feature — #45 (engine rejected, prompt kept offering),
+		# #105 (rule written in one path only), and now the parser disagreeing with both. The set comes
+		# from diplomacy_id_sets so prompt, grammar and parser cannot drift, exactly as #95 did for
+		# alliance_ids.
+		for pidx in sets["partner_ids"]:
+			valid_partners[str(int(pidx))] = true
 
 	var actions: Array = []
 	var seen: Dictionary = {}  # "type|id" -> true
@@ -822,7 +836,8 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 		if seen.has(key):
 			continue
 		seen[key] = true
-		if t == "negotiate" and ids.is_valid_int() and allow_new:
+		if t == "negotiate" and ids.is_valid_int() and allow_new \
+				and (not has_state or valid_partners.has(str(ids.to_int()))):
 			actions.append({"type": "negotiate", "partner_id": ids.to_int(),
 				"offer_f": maxi(0, int(a.get("offer_f", 0))), "offer_b": maxi(0, int(a.get("offer_b", 0))),
 				"demand_f": maxi(0, int(a.get("demand_f", 0))), "demand_b": maxi(0, int(a.get("demand_b", 0)))})

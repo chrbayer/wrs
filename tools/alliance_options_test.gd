@@ -25,6 +25,7 @@ func _init() -> void:
 	_check_notice_period_still_blocks()
 	_check_member_gets_its_own_negotiation()
 	_check_join_tag_is_quantified()
+	_check_parser_refuses_a_barred_partner()
 	_check_affirm_is_offered_beside_terminate()
 	_check_quiet_turn_offers_no_alliance_action()
 	_check_each_gate_event_opens_it()
@@ -243,3 +244,24 @@ func _check_notice_period_still_blocks() -> void:
 		"own alliance under notice")
 	_expect(_partners([{"player_a": 0, "player_b": 1, "status": "dissolved", "id": "al_0"}]), [1, 2, 3],
 		"dissolved alliance frees both sides")
+
+
+## ToDo #109 — the PARSER has to agree with the options, or every rule that lives in the list leaks.
+## `negotiate` used to be checked against nothing but the opening gate: a free-typed player id went
+## straight through, so the cooldown, may_negotiate and the queue were all advisory. Measured in a real
+## game: terminated at T7, proposed to the same partner at T12, inside its own cooldown.
+func _check_parser_refuses_a_barred_partner() -> void:
+	var ctl = load("res://scripts/llm_ai_controller.gd").new()
+	var st := _state([])
+	var doctrine := '{"posture":"expand","primary_target_owner":-1,"production_stance":"fighters",' \
+		+ '"reason":"x","notes":[],"diplomacy":[{"type":"negotiate","id":"1"}],"speak":false}'
+	# Control: with p1 a legal partner the action must survive, or the check below proves nothing.
+	var ok: Array = ctl._parse_diplomacy(doctrine, st)
+	if ok.size() != 1 or int(ok[0].get("partner_id", -1)) != 1:
+		_fails.append("a legal negotiate was dropped — got %s" % str(ok))
+	# Now bar p1 by a running cooldown; the parser must refuse it, not just the prompt.
+	st["new_ai_state"] = {"alliance_cooldowns": {1: 99}}
+	if not ctl._parse_diplomacy(doctrine, st).is_empty():
+		_fails.append("the parser accepted a proposal to a partner under cooldown — "
+			+ "every rule that lives in the options list leaks this way")
+	ctl.free()
