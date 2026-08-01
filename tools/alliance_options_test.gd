@@ -27,6 +27,8 @@ func _init() -> void:
 	_check_join_tag_is_quantified()
 	_check_parser_refuses_a_barred_partner()
 	_check_rules_explain_what_a_pact_buys()
+	_check_grammar_rule_names_are_legal()
+	_check_seek_ally_is_binding()
 	_check_affirm_is_offered_beside_terminate()
 	_check_quiet_turn_offers_no_alliance_action()
 	_check_each_gate_event_opens_it()
@@ -298,3 +300,48 @@ func _check_rules_explain_what_a_pact_buys() -> void:
 	off.diplomacy = false
 	if "ALLIANCES (what a pact actually does)" in LlmPromptBuilder.rules_digest(off):
 		_fails.append("the alliance rules appear although the diplomacy module is off")
+
+
+## ⚠ llama.cpp accepts only [a-zA-Z0-9-] in a GBNF rule name. An underscore does not fail loudly — it
+## kills the WHOLE grammar, the request comes back 400, and every turn silently falls through to the
+## heuristic. That has happened in this project once already; a rule name is cheap to check offline, and
+## the server-side probe (POST the grammar, expect 200) is the manual counterpart.
+func _check_grammar_rule_names_are_legal() -> void:
+	var st := _state([])
+	for label in ["stage1", "stage2"]:
+		var g: String = LlmPromptBuilder.stage1_grammar(Ruleset.new(), st) if label == "stage1" \
+			else LlmPromptBuilder.stage2_grammar(Ruleset.new())
+		for line in g.split("\n"):
+			var i := line.find("::=")
+			if i <= 0:
+				continue
+			var name := line.substr(0, i).strip_edges()
+			for ch in name:
+				var ok: bool = (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z") \
+					or (ch >= "0" and ch <= "9") or ch == "-"
+				if not ok:
+					_fails.append("%s grammar rule '%s' has an illegal character '%s' — llama.cpp "
+						% [label, name, ch] + "rejects the whole grammar and every turn falls back "
+						+ "to the heuristic, silently")
+					break
+
+
+## ToDo #112 — `seek_ally` must BIND, the way `speak` gates `message`. A field the engine ignores is
+## decoration, and the point is to make "stay independent" an answer the model gives rather than the mere
+## absence of a proposal — the #95 shape, one end earlier.
+func _check_seek_ally_is_binding() -> void:
+	var ctl = load("res://scripts/llm_ai_controller.gd").new()
+	var st := _state([])
+	var body := '"posture":"expand","primary_target_owner":-1,"production_stance":"fighters",' \
+		+ '"reason":"x","notes":[],"diplomacy":[{"type":"negotiate","id":"1"}],"speak":false'
+	# seek_ally true → the proposal survives (control: without this the check below proves nothing).
+	if ctl._parse_diplomacy('{"seek_ally":true,' + body + '}', st).size() != 1:
+		_fails.append("a proposal was dropped although seek_ally is true")
+	# seek_ally false → it must be dropped, however the model filled the diplomacy list.
+	if not ctl._parse_diplomacy('{"seek_ally":false,' + body + '}', st).is_empty():
+		_fails.append("a proposal survived although the model said it does not seek an ally — "
+			+ "the field is decoration")
+	# A missing field keeps the old behaviour, so nothing breaks on a non-grammar path.
+	if ctl._parse_diplomacy("{" + body + "}", st).size() != 1:
+		_fails.append("omitting seek_ally changed behaviour — old logs and the fallback path break")
+	ctl.free()

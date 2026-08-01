@@ -794,6 +794,12 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 	# AND a rival scouted). Enforced here too because negotiate takes a free-typed player id that never went
 	# through the options list, so the prompt gate alone can't stop it. terminate/cancel stay allowed.
 	var allow_new: bool = (not has_state) or LlmPromptBuilder.alliance_proposals_allowed(state)
+	# ToDo #112 — `seek_ally` is BINDING, exactly as `speak` gates `message`. A field the engine ignores
+	# is decoration, and the point of it is to make "stay independent" an answer the model has to give
+	# rather than the mere absence of a proposal (the #95 shape, one end earlier).
+	var seek: bool = bool(data.get("seek_ally", true))   # missing field = old behaviour, nothing breaks
+	if not seek:
+		allow_new = false
 	var valid_offers: Dictionary = {}
 	for neg in state.get("negotiations", []):
 		if int(neg.get("player_a", -1)) == pid or int(neg.get("player_b", -1)) == pid:

@@ -233,6 +233,7 @@ static func output_schema(ruleset = null) -> String:
 	var s1 := "{\"posture\": \"expand\"|\"attack\"|\"consolidate\"|\"defend\", \"primary_target_owner\": <player_id or -1>, \"production_stance\": \"fighters\"|\"bombers\"|\"upgrade\"|\"batteries\", \"reason\": \"<short>\""
 	if rs.diplomacy:
 		s1 += ", \"notes\": [{\"p\": <player id>, \"trust\": \"hostile\"|\"wary\"|\"neutral\"|\"reliable\", \"why\": \"<what they DID to earn it, max %d chars>\"}] — usually [], see YOUR READ" % _NOTE_MAX_LEN
+		s1 += ", \"seek_ally\": <false is the DEFAULT — you stay INDEPENDENT and propose nothing. Set true ONLY when the board gives you a concrete reason this turn (see PRESSURE TO ALLY); a `negotiate` is IGNORED while this is false>"
 		s1 += ", \"diplomacy\": [{\"type\": \"negotiate\"|\"approve\"|\"cancel\"|\"terminate\"|\"affirm\", \"id\": \"<id from the DIPLOMACY OPTIONS>\", \"offer_f\": <int, negotiate only, optional>, \"offer_b\": <int>, \"demand_f\": <int>, \"demand_b\": <int>}], \"speak\": <false is the DEFAULT — you send NOTHING; set true ONLY at a rare inflection point when you truly have a message worth sending>, \"message\": {\"text\": \"<in-character>\", \"to\": <player id or -1 all>} — include the \"message\" field ONLY when \"speak\" is true"
 	s1 += "}"
 	var raidpart := ", \"raid\": <bool, hit-and-run: damage then return, never occupies>" if rs.raid_mode else ""
@@ -511,12 +512,13 @@ static func diplomacy_options(state: Dictionary) -> String:
 			i, _standing_tag(state, pid, i), partner_situation(state, i),
 			bloc_join_tag(state, pid, i)])
 
+	var pressure := alliance_pressure(state)
 	if lines.is_empty():
-		return "\n\n== DIPLOMACY OPTIONS ==\n(none available this turn — output \"diplomacy\": [])"
+		return "\n\n== DIPLOMACY OPTIONS ==\n(none available this turn — output \"diplomacy\": [])" + pressure
 	# FUT-47 B: each line carries your read of that player and their record — decide WITH them, not despite
 	# them (allying with someone you judged hostile, or holding a pact with a proven backstabber, is a choice
 	# you must be able to justify, not an oversight).
-	return "\n\n== DIPLOMACY OPTIONS (use these ids in the \"diplomacy\" list; usually leave it []; [your read: …] is your own standing judgement of that player — weigh it) ==\n" + "\n".join(lines)
+	return "\n\n== DIPLOMACY OPTIONS (use these ids in the \"diplomacy\" list; usually leave it []; [your read: …] is your own standing judgement of that player — weigh it) ==\n" + "\n".join(lines) + pressure
 
 
 ## Stage 2 user instruction — appended after the model's doctrine answer. Asks for concrete orders.
@@ -1180,6 +1182,67 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 		merged.size(), ", ".join(who), seen, merged.size()]
 
 
+## FUT-49 / ToDo #112 — the case FOR a pact this turn, computed.
+##
+## ⚠ Why this exists next to the seek_ally field and not instead of it. Making "stay independent" a real
+## answer (default false) fixes one half of an asymmetry — before it, proposing was a move and NOT
+## proposing was merely the absence of one, exactly the shape that made the model break every alliance
+## before `affirm` existed (#95). But a bare default-false would just invert the reflex: never ally.
+## So the board has to be able to ARGUE for a pact, the way alliance_action_reason argues for leaving.
+##
+## Per §7.13 these are reasons, not a ranking: they say a pact is warranted, never with whom. The partner
+## is the persona's choice.
+static func alliance_pressure(state: Dictionary) -> String:
+	var pid: int = int(state.get("player_id", -1))
+	var owned: Array = state.get("owned_systems", [])
+	var known: Array = state.get("known_systems", [])
+	if owned.is_empty():
+		return ""
+	var reach: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
+	var parts: Array[String] = []
+
+	# 1 — fronts. The two-front problem is the classic reason to buy peace on one side.
+	var border: Dictionary = {}
+	var free_near := 0
+	for sys in owned:
+		var spos := _sys_pos(sys)
+		for k in known:
+			var koid: int = int(k.get("owner_id", -1))
+			if koid == pid:
+				continue
+			if spos.distance_to(_sys_pos(k)) > reach:
+				continue
+			if koid < 0:
+				free_near += 1
+			else:
+				if not border.has(koid):
+					border[koid] = {}
+				border[koid][sys] = true
+	if border.size() >= 2:
+		var widths: Array[String] = []
+		var total := 0
+		for o in border:
+			var w: int = (border[o] as Dictionary).size()
+			total += w
+			widths.append("p%d along %d" % [int(o), w])
+		parts.append("you are pressed on %d fronts at once (%s) — a pact closes one of them and frees those ships" % [
+			border.size(), ", ".join(widths)])
+
+	# 2 — nowhere left to grow except through somebody. Then a pact is a decision about WHICH war.
+	if free_near == 0 and not border.is_empty():
+		parts.append("no unclaimed system is within reach any more, so every gain must be taken from a player")
+
+	# 3 — somebody is running away with it. Fog-honest: only what this player can see.
+	var dom: float = float(state.get("own_dominance", -1.0))
+	if dom >= 0.0 and dom < 1.0 and border.size() >= 1:
+		parts.append("you are below the average power (dominance %.2f) — the weaker side gains the most from a pact, and can offer more for it" % dom)
+
+	if parts.is_empty():
+		return ""
+	return "\n\nPRESSURE TO ALLY (why a pact could pay THIS turn — it does not say with whom): " \
+		+ "; ".join(parts) + "."
+
+
 ## FUT-49 / ToDo #108 — what allying with this player would actually DO.
 ##
 ## An alliance in this game is a REALLOCATION OF ATTENTION: it turns a watched border into a free flank,
@@ -1453,10 +1516,11 @@ static func _sys_pos(sys) -> Vector2:
 ## the model never even emits them (the sub-rules stay defined but unreferenced — harmless in GBNF). Keeps
 ## the grammar consistent with output_schema, which also drops those keys.
 static func stage1_grammar(ruleset = null, state: Dictionary = {}) -> String:
-	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
+	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws yesno ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
 notes   ::= "[" ws ( note ( ws "," ws note )* ws )? "]"
 note    ::= "{" ws "\\"p\\"" ws ":" ws int ws "," ws "\\"trust\\"" ws ":" ws trustval ws "," ws "\\"why\\"" ws ":" ws string ws "}"
 trustval ::= "\\"hostile\\"" | "\\"wary\\"" | "\\"neutral\\"" | "\\"reliable\\""
+yesno   ::= "true" | "false"
 chatpart ::= "false" | "true" ws "," ws "\\"message\\"" ws ":" ws msg
 msg     ::= "{" ws "\\"text\\"" ws ":" ws string ws "," ws "\\"to\\"" ws ":" ws int ws "}"
 posture ::= "\\"expand\\"" | "\\"attack\\"" | "\\"consolidate\\"" | "\\"defend\\""
@@ -1469,7 +1533,7 @@ ws      ::= [ \\t\\n]*"""
 	if not _rs(ruleset).diplomacy:
 		# FUT-47 B: the subjective notes go with diplomacy — they capture SOCIAL reads (lies, taunts,
 		# broken promises) that only exist once chat/alliances do. Removed in the same replace.
-		g = g.replace(""" ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart""", "")
+		g = g.replace(""" ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws yesno ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart""", "")
 	return g
 
 

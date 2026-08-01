@@ -273,6 +273,27 @@
     kommt aus `diplomacy_id_sets`, damit Prompt, Grammatik und Parser nicht auseinanderlaufen können —
     genauso, wie #95 es für `alliance_ids` gemacht hat.
 
+- **#112 ✅ gebaut** (Prüfschritt `alli`) — **„unabhängig bleiben" war keine Antwort, nur eine Leerstelle.**
+  Dieselbe Asymmetrie wie #95, nur am anderen Ende: dort war *Bündnis halten* nur die Abwesenheit von
+  `terminate`, und das Modell brach jedes Bündnis, bis `affirm` als eigener Zug existierte. Am Eingang
+  gab es bisher nur `negotiate` — wer nicht verhandelte, hatte nichts entschieden.
+  - ⚠ **Und es war verkehrt herum gewichtet:** der **Ausstieg** ist ereignisgesteuert
+    (`alliance_action_reason`), der **Eingang** nicht — nach dem Eröffnungsgate standen die Partner
+    **jede Runde** auf der Liste. Es wurde also dauernd nach dem Schließen gefragt und nur bei Anlass
+    nach dem Halten.
+  - **Gebaut als `seek_ally`** im Muster von `speak`: voreingestellt **false**, muss aktiv umgedreht
+    werden, und es **bindet** — ein `negotiate` wird verworfen, solange es false ist. Ein Feld, das die
+    Engine ignoriert, wäre Zierde.
+  - **Dazu der Gegendruck** (`alliance_pressure`), damit kein Spiegelfehler entsteht: ein bloßes
+    Vorgabe-Nein würde den Reflex nur umdrehen. Die Lage muss FÜR einen Pakt argumentieren können, so wie
+    `alliance_action_reason` für das Verlassen argumentiert. Drei berechnete Gründe: an **zwei oder mehr
+    Fronten** gedrückt, **kein freier Stern mehr in Reichweite**, oder **unter dem Durchschnitt** (dann
+    gewinnt der Schwächere am meisten und kann am meisten bieten). Nach §7.13 sind das **Gründe, kein
+    Ranking** — sie sagen *ob*, nie *mit wem*.
+  - ⚠ **Grammatik gegen den echten Server geprüft** (POST an :8001 → HTTP 200), und die Regelnamen jetzt
+    dauerhaft offline bewacht: ein Unterstrich sprengt bei llama.cpp die **ganze** Grammatik, still, und
+    jeder Zug fällt auf die Heuristik zurück. Genau das ist hier schon einmal passiert.
+
 - **#111** **Wirkt die Persona auf die Bündniswahl? — der Aufbau, der die richtige Frage stellt.**
   ⚠ **Selbstkorrektur:** drei Läufe lang wurde gemessen, ob das Modell die neuen Angaben **erwähnt**.
   Das ist nicht die Frage. Die Frage ist: **wählen verschiedene Personas in derselben Lage verschiedene
