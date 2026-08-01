@@ -22,8 +22,10 @@ func _init() -> void:
 	_check_expulsion_serves_notice_and_flips_vision()
 	_check_one_refusal_kills_the_motion()
 	_check_notice_amendment_writes_every_pact()
+	_check_notice_actually_dissolves()
+	_check_simulation_runs_the_notice()
 	var ok := _fails.is_empty()
-	print("[motion] RESULT %s — expulsion and the notice amendment are unanimous acts%s" % [
+	print("[motion] RESULT %s — collective acts are unanimous, and notice periods really elapse%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
 
@@ -137,3 +139,46 @@ func _clique3():
 			"player_a": pair[0], "player_b": pair[1], "status": "active",
 			"formed_turn": 1, "notice_rounds": 3, "terminated_by": -1, "termination_turn": -1})
 	return g
+
+
+## The notice period must actually ELAPSE. AL-23a makes a terminating pact keep binding, so one that never
+## dissolves locks two players together for good — they can never fight again.
+func _check_notice_actually_dissolves() -> void:
+	var g = _clique3()
+	g.current_player = 0
+	g._hotseat_alliance_terminate("al_01")          # p0 leaves; its pacts get notice 3
+	g.current_turn += 2
+	g._hotseat_process_alliance_terminations()
+	for al in g.alliances:
+		if (int(al["player_a"]) == 0 or int(al["player_b"]) == 0) and str(al["status"]) == "dissolved":
+			_fails.append("pact %s dissolved BEFORE its notice period elapsed" % al["id"])
+	g.current_turn += 2                              # now past termination_turn + notice_rounds
+	g._hotseat_process_alliance_terminations()
+	for al in g.alliances:
+		var mine: bool = int(al["player_a"]) == 0 or int(al["player_b"]) == 0
+		if mine and str(al["status"]) != "dissolved":
+			_fails.append("pact %s is still '%s' after the notice elapsed" % [al["id"], al["status"]])
+		if not mine and str(al["status"]) != "active":
+			_fails.append("a pact between the remaining members was dissolved too")
+	if g._are_allied(0, 1) or g._are_allied(0, 2):
+		_fails.append("the leaver is still bound after dissolution — AL-23a never released it")
+	g.free()
+
+
+## ⚠ A WIRING check, deliberately at source level, because the bug it guards was pure omission: the
+## simulation runner never called this processing at all. 49 `terminate_initiated` events across seven
+## archived runs produced ZERO dissolutions, so every measured pact stayed "terminating" for ever and the
+## two players could never fight again — the stalemates in those runs are an artefact of the harness.
+## MP does it in _resolve_turn (AL-32), hotseat in _advance_to_next_player (AL-35); the sim is the third
+## caller and simply lacked it.
+func _check_simulation_runs_the_notice() -> void:
+	var f := FileAccess.open("res://scripts/simulation_runner.gd", FileAccess.READ)
+	if f == null:
+		_fails.append("could not read simulation_runner.gd")
+		return
+	var src := f.get_as_text()
+	f.close()
+	for fn in ["_hotseat_process_alliance_terminations", "_hotseat_process_alliance_expirations"]:
+		if not fn in src:
+			_fails.append("simulation_runner never calls %s — measured games would keep terminating "
+				% fn + "pacts alive for ever, and AL-23a would stop the two ever fighting again")

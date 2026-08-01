@@ -162,7 +162,8 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 
 	# Synchronous turn loop
 	var winner_id := -1
-	var ally_id := -1  # FUT-44: shared-victory partner (or -1)
+	var ally_id := -1           # FUT-44: shared-victory partner (or -1)
+	var all_allies: Array = []  # FUT-49 V-07: every co-winner, since a bloc of three can share a win
 	var allied_victory: bool = _cfg.get("allied_victory", false)
 	var timed_out := false
 	printraw("          ")  # indent for dot progress line
@@ -234,6 +235,16 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 		game.current_turn += 1
 		game._purge_blip_memory()
 
+		# ⚠ Alliance expirations and terminations — the simulation did NOT do this, and it silently
+		# distorted every archived run: 49 `terminate_initiated` events across 7 runs, ZERO dissolutions.
+		# A pact stays "terminating" for ever, and AL-23a says a terminating pact still BINDS, so two
+		# players who broke their alliance could never fight again. That is very probably where the
+		# stalemates in those runs came from — an artefact of the harness, not a property of the balance.
+		# MP does this in _resolve_turn (AL-32), hotseat in _advance_to_next_player (AL-35); the sim is
+		# the third caller and simply never had it.
+		game._hotseat_process_alliance_expirations()
+		game._hotseat_process_alliance_terminations()
+
 		# Update is_eliminated flag (mirrors GameSession._resolve_turn)
 		for pid in range(n):
 			if not game.players[pid].is_eliminated and game._is_player_eliminated(pid):
@@ -249,6 +260,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			winner_id = int(vres["winner"])
 			var vallies: Array = vres["allies"]
 			ally_id = int(vallies[0]) if not vallies.is_empty() else -1
+			all_allies = vallies.duplicate()
 			break
 		# No winner: the same cap main.gd enforces — a bloc holding every survivor dissolves (AL-01b).
 		game._dissolve_total_bloc()
@@ -265,6 +277,10 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	# Collect result
 	var result: Dictionary = game._game_logger.finish_game(winner_id, game.current_turn - 1, game, ally_id)
 	result["timed_out"] = timed_out
+	# ⚠ `co_winner` holds ONE id, which was enough while only pairs could share a win. Since V-07 a bloc
+	# of three can win together, and the first such win was recorded as a two-way one. The full list is
+	# kept beside it rather than changing the old field, so existing analyses keep reading.
+	result["co_winners"] = all_allies
 	GameLogger.write_game(games_path, result)
 
 	# Build sorted elimination suffix shared by all outcome lines

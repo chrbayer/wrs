@@ -1,0 +1,9 @@
+FUT-49 Stufe 3 — Pflicht-Balancemessung
+Commit:  674a458ba9bd199ca534c9955d04900037864512
+Kurz:    674a458
+Binary:  exports/wrs_sim_stage3 (gebaut 2026-08-01 07:53 aus sauberem Baum)
+Aufbau:  4 Seeds 42-45, zyklische Persona->Slot-Rotation, 100 Runden, small, dom60, allied victory
+Vergleich: docs/sim-runs/scoring-complete-lm96 (Tag fut49-stage2)
+Frage:   NICHT ob 3b kalibriert ist (dort gibt es nichts zu kalibrieren), sondern ob der Preis allein
+         traegt — bilden sich Dreierbloecke, und beenden sie Partien frueh?
+Zu messen: Blockgroessen ueber die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
