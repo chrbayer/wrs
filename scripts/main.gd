@@ -12558,6 +12558,8 @@ func _on_network_chat_message(msg: Dictionary) -> void:
 		if chat_panel.visible:
 			var sel := _chat_selected_recipient
 			var shows_this_msg: bool = (sel == -2 and entry.get("recipient_id", -99) == -1) \
+				or (sel == ShipTypes.CHAT_RECIPIENT_BLOC
+					and entry.get("recipient_id", -99) == ShipTypes.CHAT_RECIPIENT_BLOC) \
 				or (sel == entry.get("sender_id", -99))
 			if shows_this_msg:
 				_refresh_chat_display()
@@ -14439,6 +14441,15 @@ func _populate_chat_recipients() -> void:
 		var btn := _make_recipient_btn(_t("chat_global"), -2)
 		chat_recipient_buttons.add_child(btn)
 		first_id = -2
+	# Stufe 3′e: the bloc room, only while there is a bloc. It appears the moment a pact forms and is gone
+	# again the moment the player leaves — a room without members would be a place to talk to nobody.
+	var _bloc: Array = _bloc_members(local_pid)
+	if _bloc.size() > 1:
+		var bloc_btn := _make_recipient_btn(_t("chat_bloc") % (_bloc.size() - 1),
+			ShipTypes.CHAT_RECIPIENT_BLOC)
+		chat_recipient_buttons.add_child(bloc_btn)
+		if first_id == -99:
+			first_id = ShipTypes.CHAT_RECIPIENT_BLOC
 	# AI players ARE valid recipients (the LLM AI reads & answers chat, FUT-37; a heuristic AI simply
 	# won't reply). This makes the chat panel usable in single-player, not just in multi-human/MP games.
 	for i in range(players.size()):
@@ -14503,6 +14514,18 @@ func _refresh_chat_display() -> void:
 				continue
 			is_from_me = msg["sender_id"] == local_id
 			is_to_me = not is_from_me
+		elif recipient_id == ShipTypes.CHAT_RECIPIENT_BLOC:
+			# Stufe 3′e: the bloc room. Membership is read off the message's own recipients snapshot, so
+			# a later arrival sees no history and someone who has left receives nothing new — without
+			# any separate bookkeeping about who was in the room when.
+			if int(msg.get("recipient_id", -99)) != ShipTypes.CHAT_RECIPIENT_BLOC:
+				continue
+			if not local_id in msg.get("recipients", []):
+				continue
+			is_from_me = msg["sender_id"] == local_id
+			is_to_me = not is_from_me
+			if is_to_me and msg.get("sealed", false):
+				continue
 		else:
 			# 1:1 Hotseat chat
 			is_to_me = msg["recipient_id"] == local_id and msg["sender_id"] == recipient_id
@@ -14572,6 +14595,7 @@ func _send_chat_message() -> void:
 	text = _chat_names_to_ids(text)
 	# In MP mode all chat goes through the server; translate UI GLOBAL_ID (-2) → data -1
 	if _network_backend != null:
+		# -2 is the UI's id for global and maps to the stored -1; the bloc id (-3) travels unchanged.
 		var net_recipient: int = -1 if recipient_id == -2 else recipient_id
 		var anonymous: bool = net_recipient == -1 and chat_anon_check.button_pressed
 		_network_backend.send_chat(text, net_recipient, anonymous)
@@ -14581,7 +14605,7 @@ func _send_chat_message() -> void:
 	# Store the UI GLOBAL id (-2) as the canonical global recipient (-1), matching the display filter and MP.
 	var store_recipient: int = -1 if recipient_id == -2 else recipient_id
 	var is_global: bool = store_recipient == -1
-	_chat_messages.append({
+	var entry := {
 		"sender_id": current_player,
 		"sender_name": players[current_player].player_name,
 		"recipient_id": store_recipient,
@@ -14590,7 +14614,10 @@ func _send_chat_message() -> void:
 		"ts": int(Time.get_unix_time_from_system()),
 		"anonymous": is_global and chat_anon_check.button_pressed,
 		"sealed": not is_global,  # global messages are visible to everyone immediately; 1:1 stays sealed
-	})
+	}
+	if store_recipient == ShipTypes.CHAT_RECIPIENT_BLOC:
+		entry["recipients"] = _bloc_members(current_player)
+	_chat_messages.append(entry)
 	chat_input.text = ""
 	chat_char_count_label.text = "0/%d" % CHAT_MAX_LENGTH
 	_refresh_chat_display()

@@ -624,9 +624,10 @@ Auf einem Single-Slot-Server ist das teuer und verunreinigt die Logs mit Dublett
   Wanze. Die Sichtasymmetrie bleibt als eigene Mechanik davon unberührt.
 - **AL-71 gilt sinngemäß:** nur aktuelle Mitglieder empfangen, und der Kanal darf in Statistik und Log
   nicht an Außenstehende durchschlagen.
-- **`speak` bekommt ein Ziel** (an alle / an einen / an den Block) statt einer Ja/Nein-Entscheidung.
-  ⚠ Das geht in die GBNF-Grammatik — Regelnamen dürfen nur `[a-zA-Z0-9-]` enthalten, sonst stirbt die
-  **ganze** Grammatik still und jeder Zug fällt auf die Heuristik zurück.
+- **`speak` bekommt ein Ziel** (an alle / an einen / an den Block). ⚠ **Korrektur:** ich hatte hier eine
+  GBNF-Änderung und damit das Unterstrich-Risiko angekündigt. Es trat **nicht** ein — das ausgelieferte
+  `int ::= "-"? ( "0" | [1-9] [0-9]* )` lässt negative Zahlen längst zu, also genügte `"to": -3` plus
+  eine Zeile Prompt-Text. Die Grammatik blieb unangetastet.
 
 #### Einordnung
 
@@ -760,7 +761,7 @@ Gestaffelt, weil jede Teilstufe für sich prüfbar ist und die spätere auf der 
 | 3′b ✅ | **Reihung**: ein Block führt nur einen Antrag zugleich (ab Blockgröße 2, AL-01c) | zweiter Bewerber wird abgewiesen, solange die erste Gruppe offen ist; nach deren Ende geht es |
 | 3′c ✅ | Der Neue **übernimmt** die gemeinsame Frist (AL-01d); Aufnahme **gesperrt**, solange jemand in einer Frist steht (AL-01e) | Beitritt kann die Frist nicht ändern; Block mit Austretendem nimmt niemanden auf |
 | 3′d ✅ | **Austritt** trifft immer den ganzen Block (alle eigenen Pakte, AL-22a), Frist läuft | A tritt aus [A,B,C] aus → B und C bleiben verbündet, A ist mit keinem mehr im Pakt |
-| 3′e | **Block-Chatkanal** (§7.12) — neuer Empfängertyp neben global und 1:1 | Nachricht erreicht **alle** Mitglieder und **keinen** Außenstehenden; ein Aufgenommener sieht den bisherigen Verlauf **nicht**; wer kündigt, ist sofort draußen |
+| 3′e ✅ | **Block-Chatkanal** (§7.12, CH-30/CH-31) — neuer Empfängertyp neben global und 1:1 | Nachricht erreicht **alle** Mitglieder und **keinen** Außenstehenden; ein Aufgenommener sieht den bisherigen Verlauf **nicht**; wer kündigt, ist sofort draußen |
 | 3′f | **Ausschluss**: einstimmig unter den Übrigen, **mit** Frist; ausschließender Block verliert die Sicht sofort, der Betroffene behält sie | ein Nein verhindert den Ausschluss; während der Frist bindet der Pakt weiter (kein Erstschlag); Sichtasymmetrie in beide Richtungen geprüft |
 | 3′g | **Plenumsänderung** der gemeinsamen Frist: EIN Vorschlag, N Zustimmungen, schreibt alle Pakte gleichzeitig | ein Nein verhindert sie; nach dem Ja tragen **alle** Pakte den neuen Wert |
 

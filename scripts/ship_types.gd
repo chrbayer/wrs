@@ -248,6 +248,15 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # or removed one, a new required field, or a changed field meaning. There is deliberately NO backward
 # compatibility: an old client talking to a new server is rejected, which is the honest outcome, since
 # nothing in the protocol is negotiated per-feature.
+# FUT-49 §7.12 / Stufe 3′e — a third chat recipient beside global (-1) and a player id (>=0): the
+# sender's own BLOC. Sender-relative, so one value serves every bloc.
+#
+# ⚠ Bloc messages carry a `recipients` snapshot of who was in the bloc when they were sent, and that
+# single field implements both decisions from §7.12 without any extra state: a player admitted later is
+# not in the list, so it sees no history; a player that leaves stays in the lists of what it already
+# saw but appears in no new one, so it is out at once.
+const CHAT_RECIPIENT_BLOC: int = -3
+
 const PROTOCOL_VERSION: int = 8  # v8: an admission is a GROUP of bilateral negotiations forming
                                  #     together (FUT-49 §7.10). A negotiation record carries
                                  #     `group_total` and `group_settled` instead of v7's consent

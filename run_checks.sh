@@ -29,7 +29,7 @@
 #  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
 # Usage: ./run_checks.sh [step ...]  (all twenty-one: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow draw situ score bloc join alli llmc exit hotseat mp)
+# defer overlay fow draw situ score bloc join bchat alli llmc exit hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -41,7 +41,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc join alli llmc exit hotseat mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc join bchat alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -212,6 +212,15 @@ run_situ() {
     verdict "$rc" "situ" "map situation: position, darkness, growth room, borders, intel age (FUT-49 §6)"
 }
 
+run_bchat() {
+    step_header "bchat"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/bloc_chat_test.gd 2>&1 | grep -E "^\[chat\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "bchat" "the bloc chat room is its own recipients snapshot (FUT-49 3'e)"
+}
+
 run_join() {
     step_header "join"
     local out rc
@@ -304,11 +313,12 @@ for step in "${STEPS[@]}"; do
         bloc)  run_bloc ;;
         alli)  run_alli ;;
         join)  run_join ;;
+        bchat) run_bchat ;;
         llmc)  run_llmc ;;
         exit)  run_exit ;;
         hotseat) run_hotseat ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|join|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|join|bchat|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
     esac
 done
 

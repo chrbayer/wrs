@@ -642,7 +642,17 @@ func _handle_chat_send(player_id: int, data: Dictionary) -> void:
 	if _chat_history.size() >= CHAT_HISTORY_MAX:
 		_chat_history.pop_front()
 	_chat_history.append(msg)  # History retains real sender_id for moderation
-	if recipient_id == -1:
+	if recipient_id == ShipTypes.CHAT_RECIPIENT_BLOC:
+		# Stufe 3′e — the sender's bloc. The snapshot of members travels WITH the message, so a player
+		# admitted later sees no history and one that has left receives nothing new, without the server
+		# having to remember who was in the room when. AL-71 discipline: nobody outside the list.
+		var room: Array = _game._bloc_members(player_id) if _game != null else [player_id]
+		msg["recipients"] = room
+		for member in room:
+			var e = _find_player(member)
+			if e != null and not e["is_ai"] and not e["disconnected"]:
+				_deliver_chat(member, msg, seq)
+	elif recipient_id == -1:
 		if anonymous:
 			# Send the real message to the sender so they see their own name
 			_deliver_chat(player_id, msg, seq)

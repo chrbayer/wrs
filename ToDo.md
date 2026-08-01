@@ -175,8 +175,14 @@
     ℹ **Das ist die Regel, die die Clique trägt** — wären Einzelpakte kündbar, könnte A den C fallen
     lassen und bliebe über B mit ihm im selben Block: ein Block für Sieg und Aufstand, aber gegenseitig
     angreifbar. Genau das Loch, das AL-01a schließt.
-  - **Offen in Stufe 3:** 3′e–3′g (Block-Chat, Ausschluss, Plenumsänderung), danach die
-    Pflicht-Balancemessung, slot-rotiert.
+  - **3′e ✅ gebaut** (CH-30/CH-31, Prüfschritt `run_checks.sh bchat`): Block-Chatkanal als dritter
+    Empfängertyp (−3, senderrelativ). ⚠ **Kein eigenes Mitgliederverzeichnis**: jede Nachricht trägt
+    einen `recipients`-Schnappschuss, und dieses eine Feld erledigt beide §7.12-Entscheidungen —
+    später Aufgenommene sehen keinen Verlauf, Ausgetretene bekommen nichts Neues.
+    ℹ Die angekündigte GBNF-Änderung entfiel: `int` lässt negative Zahlen längst zu, `"to": -3` genügte.
+    ⚠ Der Prompt-Digest hätte Blocknachrichten für **jedes Mitglied außer dem Sender** verschluckt —
+    gefangen durch die Gegenprobe, die auch das Leck in die andere Richtung prüft.
+  - **Offen in Stufe 3:** 3′f–3′g (Ausschluss, Plenumsänderung), danach die Pflicht-Balancemessung.
     ⚠ Die Messung erst NACH dem Umbau — vorher misst sie ein Bündnismodell, das so nicht bleibt.
   - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.
     Folge: bei **zwei** Überlebenden ist jedes Paar „alle Aktiven", ein NEUER Pakt also unmöglich, und ein
