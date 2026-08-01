@@ -13383,7 +13383,12 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 			"approved_by": [],
 			"last_modified_by": pa if is_addressed else -1,
 		})
-		_game_logger.log_alliance_event(current_turn, "negotiation_started", x, y, neg_id)
+		# ⚠ The APPLICANT first, not the sorted pair. Since 3′a the pairs come out of
+		# pairs_to_negotiate() sorted, and logging them that way threw the direction away — an analysis
+		# could no longer tell who proposed to whom, which silently produced false "cooldown violations"
+		# when checking whether a player re-approached a partner it had itself just left.
+		_game_logger.log_alliance_event(current_turn, "negotiation_started",
+			pa if (x == pa or y == pa) else x, y if x == pa else x, neg_id)
 
 
 ## Every negotiation belonging to one admission. A plain two-player pact is a group of one.

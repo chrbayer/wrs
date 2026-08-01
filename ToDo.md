@@ -273,6 +273,16 @@
     kommt aus `diplomacy_id_sets`, damit Prompt, Grammatik und Parser nicht auseinanderlaufen können —
     genauso, wie #95 es für `alliance_ids` gemacht hat.
 
+- **#113 ✅ behoben** — **`negotiation_started` protokollierte das sortierte Paar statt des Antragstellers.**
+  Seit 3′a kommen die Paare aus `pairs_to_negotiate()` **sortiert**; die Log-Zeile `a=p0 b=p1` sagte damit
+  nur „Paar {0,1}" und nicht mehr, wer wen angesprochen hat.
+  - ⚠ **Das hat meine eigene Messung verdorben:** der Zähler für Sperrverletzungen („schlägt jemand
+    innerhalb 10 Runden nach der EIGENEN Kündigung wieder vor?") unterstellte eine Richtung, die es nicht
+    mehr gab. Die gemeldeten Verletzungen in probe108 (3) und probe110 (1) sind daher **nicht belastbar**;
+    die zwei in `stage2fix` schon, weil dort noch der alte Code lief.
+  - Jetzt wird der Antragsteller zuerst protokolliert. **Vor der nächsten Auswertung neu erheben.**
+  - Lehre: eine Auswertung, die eine Richtung braucht, muss prüfen, ob das Log sie überhaupt noch trägt.
+
 - **#112 ✅ gebaut** (Prüfschritt `alli`) — **„unabhängig bleiben" war keine Antwort, nur eine Leerstelle.**
   Dieselbe Asymmetrie wie #95, nur am anderen Ende: dort war *Bündnis halten* nur die Abwesenheit von
   `terminate`, und das Modell brach jedes Bündnis, bis `affirm` als eigener Zug existierte. Am Eingang
@@ -293,6 +303,22 @@
   - ⚠ **Grammatik gegen den echten Server geprüft** (POST an :8001 → HTTP 200), und die Regelnamen jetzt
     dauerhaft offline bewacht: ein Unterstrich sprengt bei llama.cpp die **ganze** Grammatik, still, und
     jeder Zug fällt auf die Heuristik zurück. Genau das ist hier schon einmal passiert.
+
+- **#110 gemessen (probe110, 1 Spiel): TEILERGEBNIS, Kriterium nicht erfüllt.**
+  Vorab galt: **beides** muss sich bewegen — Zitatquoten hoch **und** Dominanzanteil runter.
+  | | ohne Absatz | mit Absatz |
+  |---|---|---|
+  | Sicherheit (Front frei) | 0 von 44 | **4 von 59 (6,8 %)** |
+  | Preis / Hebel / Sicht | 0 / 0 / 1 | 0 / 1 / 0 |
+  | **Dominanz** | 90,9 % | **89,8 %** |
+  - **Eine** Angabe wurde erstmals über vier Läufe hinweg zitiert (4 Ereignisse). Die **Dominanz bewegte
+    sich nicht** — der Rahmen hat sie also nicht als Linse verdrängt. Nach eigenem Vorab-Kriterium:
+    Teilerfolg, kein Erfolg.
+  - ⚠ **Aber ein Effekt, den die Zitatquote NICHT misst:** die Pakte stiegen von 4 auf **10**, und
+    erstmals war **jedes** der sechs Paare beteiligt. Der Absatz verkauft Bündnisse also wirksam — er
+    ändert das **Verhalten**, ohne die **Begründung** zu ändern.
+  - Das ist genau das Argument für **#112**: wenn der Rahmen den Appetit weckt, braucht es die
+    ausdrückliche Ja/Nein-Entscheidung, damit daraus eine Wahl wird und keine Gier.
 
 - **#111** **Wirkt die Persona auf die Bündniswahl? — der Aufbau, der die richtige Frage stellt.**
   ⚠ **Selbstkorrektur:** drei Läufe lang wurde gemessen, ob das Modell die neuen Angaben **erwähnt**.
