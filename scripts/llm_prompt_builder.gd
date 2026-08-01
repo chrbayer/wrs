@@ -400,6 +400,11 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 				continue
 			if not AllianceRules.may_negotiate(pid, i, alliances, _active_ids(state)):
 				continue
+			# Stufe 3′b: a bloc already handling an application takes no second one — offering it would
+			# be #45 again, a proposal the engine drops without a word.
+			if AllianceRules.bloc_busy(pid, i, alliances, negotiations) \
+					or AllianceRules.bloc_busy(i, pid, alliances, negotiations):
+				continue
 			if cooldowns.has(i) and int(cooldowns[i]) > turn:
 				continue
 			var in_neg := false

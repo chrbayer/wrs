@@ -752,6 +752,12 @@ func _open_negotiation_group(player_id: int, target_id: int, terms: Dictionary) 
 			_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_updated",
 				player_id, target_id, nid)
 			return []
+	# Stufe 3′b — one admission per bloc at a time (see AllianceRules.bloc_busy).
+	if AllianceRules.bloc_busy(player_id, target_id, _game.alliances, _alliance_negotiations.values()) \
+			or AllianceRules.bloc_busy(target_id, player_id, _game.alliances, _alliance_negotiations.values()):
+		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_blocked",
+			player_id, target_id, "")
+		return []
 	var group_id := "grp_%d" % _next_neg_seq
 	var expires: int = _game.current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS
 	var mine: Array = [player_id, target_id]
@@ -2505,7 +2511,9 @@ func _state_for(pid: int) -> Dictionary:
 		# path) — a candidate the guard will reject is the #45 gap rebuilt in the offer form.
 		if other == pid or _game.players[other].is_eliminated or _game.players[other].is_ai:
 			continue
-		if AllianceRules.may_negotiate(pid, other, _game.alliances, _game._active_player_ids()):
+		if AllianceRules.may_negotiate(pid, other, _game.alliances, _game._active_player_ids()) \
+				and not AllianceRules.bloc_busy(pid, other, _game.alliances, _alliance_negotiations.values()) \
+				and not AllianceRules.bloc_busy(other, pid, _game.alliances, _alliance_negotiations.values()):
 			eligible.append(other)
 	state["alliance_candidates"] = eligible
 	return state

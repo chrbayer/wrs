@@ -158,3 +158,38 @@ static func group_settled(group: Array) -> bool:
 		if not int(neg.get("player_a", -1)) in by or not int(neg.get("player_b", -1)) in by:
 			return false
 	return true
+
+
+## FUT-49 §7.10 / Stufe 3′b — is this bloc already busy with an admission?
+##
+## A bloc runs **one application at a time**: whoever applies first negotiates first, the next may only
+## apply afterwards. Deliberately a SEPARATE question from may_negotiate(), which asks whether a pact is
+## structurally legal — this one is pure queueing, and folding the two together would have meant passing
+## the negotiation list into a function that has no business knowing about it.
+##
+## The queue is not tidiness. Two admissions running at once would each have been agreed against a bloc
+## that did not yet contain the other's newcomer: every member would owe the second newcomer a bilateral
+## pact nobody opened, and two groups each legal on their own could together breach the AL-01b cap.
+## Serialising removes both without a single re-synchronisation rule.
+##
+## ⚠ Applies only from bloc size 2. Two unallied players keep today's behaviour of several parallel
+## offers (AL-01's "multiple simultaneous negotiations are permitted") — there is no bloc to protect yet.
+##
+## `other` is the player being approached: the admission BETWEEN these two is not what makes the bloc
+## busy, or re-proposing terms to the same partner would refuse itself.
+static func bloc_busy(player_id: int, other: int, alliances: Array, negotiations: Array) -> bool:
+	var mine: Array = bloc_members(player_id, alliances)
+	if mine.size() < 2:
+		return false
+	var theirs: Array = bloc_members(other, alliances)
+	for neg in negotiations:
+		var na: int = int(neg.get("player_a", -1))
+		var nb: int = int(neg.get("player_b", -1))
+		var a_in: bool = na in mine or nb in mine
+		if not a_in:
+			continue
+		# The pending admission between exactly these two blocs is the one being (re-)proposed.
+		if (na in mine and nb in theirs) or (nb in mine and na in theirs):
+			continue
+		return true
+	return false

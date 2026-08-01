@@ -757,7 +757,7 @@ Gestaffelt, weil jede Teilstufe für sich prüfbar ist und die spätere auf der 
 | # | Inhalt | Test |
 |---|---|---|
 | 3′a ✅ | Aufnahme als **Gruppe von N bilateralen Verhandlungen**; alle Pakte entstehen gleichzeitig, eine Absage tötet die Gruppe, eine Verfallsfrist für alle | Dreierblock entsteht als Clique (3 Pakte, nicht 2); `_are_allied` gilt für **jedes** Paar; eine Absage eines Mitglieds lässt **null** Pakte zurück |
-| 3′b | **Reihung**: ein Block führt nur einen Antrag zugleich (ab Blockgröße 2) | zweiter Bewerber wird abgewiesen, solange die erste Gruppe offen ist; nach deren Ende geht es |
+| 3′b ✅ | **Reihung**: ein Block führt nur einen Antrag zugleich (ab Blockgröße 2, AL-01c) | zweiter Bewerber wird abgewiesen, solange die erste Gruppe offen ist; nach deren Ende geht es |
 | 3′c | Der Neue **übernimmt** die gemeinsame Frist; Aufnahme **gesperrt**, solange jemand in einer Frist steht | Beitritt kann die Frist nicht ändern; Block mit Austretendem nimmt niemanden auf |
 | 3′d | **Austritt** trifft immer den ganzen Block (alle eigenen Pakte), Frist läuft | A tritt aus [A,B,C] aus → B und C bleiben verbündet, A ist mit keinem mehr im Pakt |
 | 3′e | **Block-Chatkanal** (§7.12) — neuer Empfängertyp neben global und 1:1 | Nachricht erreicht **alle** Mitglieder und **keinen** Außenstehenden; ein Aufgenommener sieht den bisherigen Verlauf **nicht**; wer kündigt, ist sofort draußen |

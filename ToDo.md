@@ -158,8 +158,12 @@
     die Gruppenprüfung im MP zu umgehen meldet „newcomer stayed OUT until it answered: **false**".
     ℹ Korrektur zu §7.10: `alliance_candidates` **bleibt** im Protokoll — der Client kennt seinen eigenen
     Block, aber für AL-01b braucht es den Block des *anderen*, und den sieht er wegen #56 nicht.
-  - **Offen in Stufe 3:** 3′b–3′g (Reihung, Fristübernahme, Austritt, Block-Chat, Ausschluss,
-    Plenumsänderung), danach die Pflicht-Balancemessung, slot-rotiert.
+  - **3′b ✅ gebaut** (AL-01c): ein Block bearbeitet nur **eine** Bewerbung zugleich. `bloc_busy` liegt
+    bewusst **neben** `may_negotiate` — dort geht es um strukturelle Zulässigkeit, hier um Reihung.
+    ⚠ Gegengeprüft: ohne die Regel meldet der Test „a second application was accepted while the first
+    was open — 4 negotiations now". Bündnislose Spieler behalten mehrere parallele Angebote.
+  - **Offen in Stufe 3:** 3′c–3′g (Fristübernahme, Austritt, Block-Chat, Ausschluss, Plenumsänderung),
+    danach die Pflicht-Balancemessung, slot-rotiert.
     ⚠ Die Messung erst NACH dem Umbau — vorher misst sie ein Bündnismodell, das so nicht bleibt.
   - **Geklärt (2026-08-01): die Auflösung bleibt bedingungslos**, auch bei eingeschaltetem Bündnis-Sieg.
     Folge: bei **zwei** Überlebenden ist jedes Paar „alle Aktiven", ein NEUER Pakt also unmöglich, und ein

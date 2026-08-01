@@ -28,9 +28,11 @@ func _init() -> void:
 	_check_one_refusal_kills_the_group()
 	_check_same_bloc_cannot_negotiate()
 	_check_notice_period_blocks_joining()
+	_check_one_admission_at_a_time()
+	_check_lone_players_keep_parallel_offers()
 
 	var ok := _fails.is_empty()
-	print("[join] RESULT %s — an admission is atomic and leaves a clique%s" % [
+	print("[join] RESULT %s — an admission is atomic, queued, and leaves a clique%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
 
@@ -176,3 +178,49 @@ func _approve_neg(m, who: int, neg_id: String) -> void:
 func _fail(msg: String) -> void:
 	_fails.append(msg)
 	print("[join] FAIL — %s" % msg)
+
+
+## Stufe 3′b — a bloc handles ONE application at a time. Two at once would each have been agreed against
+## a bloc that did not yet contain the other's newcomer, leaving every member owing a pact nobody opened.
+func _check_one_admission_at_a_time() -> void:
+	var m = _game()
+	m.player_count = 5
+	m.alliances = [_pact("al_0", 0, 1)]
+	_propose(m, 2, 1)                       # p2 applies to the bloc {0,1}
+	var after_first: int = m.alliance_negotiations.size()
+	if after_first != 2:
+		_fail("the first application opened %d negotiation(s), expected 2" % after_first)
+	_propose(m, 3, 1)                       # p3 applies while p2's admission is open
+	if m.alliance_negotiations.size() != after_first:
+		_fail("a second application was accepted while the first was open — %d negotiations now"
+			% m.alliance_negotiations.size())
+	# Control 1: the FIRST applicant may still restate its terms; the queue must not lock the open group.
+	m.current_player = 2
+	m._hotseat_alliance_negotiate(1, 4, 0, 0, 0, 0)
+	if m.alliance_negotiations.size() != after_first:
+		_fail("re-proposing to the same partner disturbed the open group")
+	var restated := false
+	for n in m.alliance_negotiations:
+		if (n["player_a"] == 1 or n["player_b"] == 1) and (n["player_a"] == 2 or n["player_b"] == 2):
+			restated = int(n["terms"]["notice_rounds"]) == 4
+	if not restated:
+		_fail("the applicant could not restate its own terms while its group was open")
+	# Control 2: once the group is gone, the next applicant gets in.
+	m.alliance_negotiations.clear()
+	_propose(m, 3, 1)
+	if m.alliance_negotiations.size() != 2:
+		_fail("after the first admission ended, the next applicant was still refused")
+	m.free()
+
+
+## Two unallied players keep today's behaviour — several parallel offers, because there is no bloc yet
+## whose members could be dragged into an admission they never negotiated.
+func _check_lone_players_keep_parallel_offers() -> void:
+	var m = _game()
+	m.player_count = 5
+	_propose(m, 0, 1)
+	_propose(m, 0, 2)
+	if m.alliance_negotiations.size() != 2:
+		_fail("an unallied player could not hold two parallel offers — got %d"
+			% m.alliance_negotiations.size())
+	m.free()

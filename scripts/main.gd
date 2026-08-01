@@ -13033,7 +13033,9 @@ func _rebuild_new_offer_section() -> void:
 		for pid in range(players.size()):
 			if pid == current_player or players[pid].is_ai or players[pid].is_eliminated:
 				continue
-			if AllianceRules.may_negotiate(current_player, pid, alliances, _active_player_ids()):
+			if AllianceRules.may_negotiate(current_player, pid, alliances, _active_player_ids()) \
+					and not AllianceRules.bloc_busy(current_player, pid, alliances, alliance_negotiations) \
+					and not AllianceRules.bloc_busy(pid, current_player, alliances, alliance_negotiations):
 				eligible.append(pid)
 
 	if eligible.is_empty():
@@ -13181,6 +13183,12 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 				neg["negotiation_id"])
 			return
 
+	# Stufe 3′b — one admission per bloc at a time. Checked HERE and not in may_negotiate, because the
+	# update path above must still work while this very group is open.
+	if AllianceRules.bloc_busy(pa, partner_id, alliances, alliance_negotiations) \
+			or AllianceRules.bloc_busy(partner_id, pa, alliances, alliance_negotiations):
+		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
+		return
 	var group_id := "grp_%d" % _next_neg_seq
 	var expires: int = current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS
 	for pair in pairs:
