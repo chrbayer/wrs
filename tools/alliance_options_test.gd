@@ -26,6 +26,7 @@ func _init() -> void:
 	_check_member_gets_its_own_negotiation()
 	_check_join_tag_is_quantified()
 	_check_parser_refuses_a_barred_partner()
+	_check_rules_explain_what_a_pact_buys()
 	_check_affirm_is_offered_beside_terminate()
 	_check_quiet_turn_offers_no_alliance_action()
 	_check_each_gate_event_opens_it()
@@ -265,3 +266,35 @@ func _check_parser_refuses_a_barred_partner() -> void:
 		_fails.append("the parser accepted a proposal to a partner under cooldown — "
 			+ "every rule that lives in the options list leaks this way")
 	ctl.free()
+
+
+## ToDo #110 — the rules must explain what an alliance BUYS, not only what it forbids.
+##
+## ⚠ Measured cause of #108's failure: the digest carried one explanatory sentence about alliances
+## ("you cannot attack that player while it holds") — a pure restriction — while REBELLION got a
+## formula, its weights and an instruction. The model therefore reasoned WITH dominance (76-91% of every
+## diplomacy decision) and merely FORMATTED alliances. Four quantified facts placed on the option itself
+## scored 4 hits in 234 decisions, because they had no concept to attach to.
+##
+## So the check is on SUBSTANCE, not wording: each of the four benefits and the costs must be there.
+func _check_rules_explain_what_a_pact_buys() -> void:
+	var on := Ruleset.new()
+	var txt := LlmPromptBuilder.rules_digest(on)
+	for needed in ["ALLIANCES", "SHARED VISION", "GARRISON", "COMBINED ATTACK"]:
+		if not needed in txt:
+			_fails.append("the rules never mention %s — an alliance still reads as pure restriction"
+				% needed)
+	# The costs, because a paragraph that only sells the pact is as one-sided as the old sentence was.
+	if not "growth room" in txt:
+		_fails.append("the rules do not name the price in growth room")
+	if not "notice period" in txt:
+		_fails.append("the rules do not say leaving is not instant")
+	# And the reconnaissance frame, which is what makes 'ally once with the wrong partner' a normal move.
+	if not "RECONNAISSANCE" in txt:
+		_fails.append("the rules do not say a first pact opens their books")
+	# Control: with the diplomacy module OFF none of it may appear (FUT-45 P2 — rules describe only
+	# what is switched on, or the model is taught mechanics the game does not have).
+	var off := Ruleset.new()
+	off.diplomacy = false
+	if "ALLIANCES (what a pact actually does)" in LlmPromptBuilder.rules_digest(off):
+		_fails.append("the alliance rules appear although the diplomacy module is off")

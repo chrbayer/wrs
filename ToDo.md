@@ -273,7 +273,7 @@
     kommt aus `diplomacy_id_sets`, damit Prompt, Grammatik und Parser nicht auseinanderlaufen können —
     genauso, wie #95 es für `alliance_ids` gemacht hat.
 
-- **#110** **⚠ Der Prompt erklärt, was ein Bündnis VERBIETET — nie, was es bringt.** Gemessen an einem
+- **#110 ✅ gebaut** (Prüfschritt `alli`) — **der Prompt erklärte, was ein Bündnis VERBIETET, nie was es bringt.** Gemessen an einem
   echten Prompt (probe109): der einzige erklärende Satz über Bündnisse lautet
   *„An alliance means you cannot attack that player while it holds."* — eine reine **Einschränkung**.
   Kein Wort über geteilte Sicht (`shared vision`: **0×** im Prompt), Garnisonsrecht, gebündelte Angriffe
@@ -284,9 +284,17 @@
     Bündnisse sind häufiger — aber nur als **Syntax und Optionsliste**. Erklärt ist einzig der Verzicht.
   - **Damit ist #108s Fehlschlag erklärt:** vier Angaben an der Option saßen auf einem Rahmen, der sagt,
     ein Bündnis sei ein Verzicht. Fakten ohne Begriff.
-  - **Nächster Versuch wäre also nicht mehr Information an der Option**, sondern ein Regelabsatz von
-    vergleichbarem Gewicht wie der Rebellions-Absatz: was ein Bündnis kauft (Front frei, geteiltes Radar,
-    Durchmarsch, gebündelter Angriff) und was es kostet (Expansionsrichtung zu, V-08, 1 statt 3 Punkte).
+  - **Gebaut als Regelabsatz** im Muster des Rebellions-Absatzes: zuerst der **Rahmen** („ein Bündnis
+    ist eine Umschichtung von Aufmerksamkeit — es ist so viel wert wie das, wofür die freigewordenen
+    Schiffe eingesetzt werden"), dann die vier Gegenleistungen (kein Angriff/Abfangen, geteilte Sicht,
+    Garnison als Korridor, gebündelter Angriff und Verteidigung), dann die Kosten (Wachstumsraum,
+    Kündigungsfrist, bei aktiver Rebellion die Blockmacht), dann der **Aufklärungsrahmen**: man sieht
+    die Stärke erst nach der Unterschrift, ein erster Fehlgriff ist ein normaler Preis — ein zweiter
+    mit demselben Partner kauft nichts Neues.
+  - Prompt wächst um ~1200 Zeichen (~4 %); Latenz als Nebenmessung mitführen.
+  - **Vorab festgelegt:** Abnahme, wenn die vier Zitatquoten deutlich über die bisherigen 0–2,6 %
+    steigen **und** der Dominanzanteil unter die bisherigen 76–91 % fällt. Bewegt sich nur das eine,
+    ist das ein Teilerfolg und gehört als solcher notiert, nicht als Erfolg.
 
 - **#106** **⚠ Das Kündigungs-Gate (#95) schließt für einen Führenden nie — es mischt Ereignis und Zustand.**
   `alliance_action_reason` öffnet u. a. bei `own_dominance >= REBELLION_DOMINANCE_FACTOR` (1,3). Gemessen
