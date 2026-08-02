@@ -364,6 +364,37 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#125 ⚠ „Zeile oder Lage" bleibt UNENTSCHIEDEN — und ein Teil von #120s p-Wert ist die Lage.**
+  Kontrollarm in `docs/sim-runs/arms4-ablation` (`WRS_ABLATE=ally_pressure`: Druck berechnet und
+  geloggt, aber nicht im Prompt; nachgewiesen — 17 echte Druckzeilen im Vergleichsarm gegen **0**).
+
+  | `seek_ally` ja | unter Druck | ohne |
+  |---|---|---|
+  | Zeile **gezeigt** | 6/17 = **35 %** | 6 % |
+  | Zeile **verborgen** | 4/24 = **17 %** | 8 % |
+
+  - Direktvergleich der Quoten unter Druck: **p = 0,159** — bei 17 und 24 Druckzügen nicht auflösbar.
+  - ⚠ **Was der Arm ausschließt, ist die starke Lesart:** auch OHNE die Zeile liegt die Ja-Quote unter
+    Druck doppelt so hoch (17 % gegen 8 %). **Ein guter Teil des p = 2,3·10⁻⁴ aus #120 ist die
+    Situation, nicht der Text.** Ich hatte den Befund als Wirkung der Änderung berichtet; er ist eine
+    Assoziation, deren kausaler Anteil offen bleibt.
+  - ⚠ **Die Ablation war nicht sauber:** 213 mal blieb im Schema *„see PRESSURE TO ALLY"* stehen, ein
+    Verweis auf einen fehlenden Abschnitt — kann `seek_ally` durch Verwirrung drücken, also genau die
+    Größe des Arms, und zwar **in Richtung des gefundenen Ergebnisses**. Behoben samt Test (#124),
+    dieser Lauf trägt den Mangel.
+  - **Nötig für eine Antwort: ~5 Spiele je Arm**, nicht eines. Offen.
+
+- **#123 ✅ WIRKT — Kündigungsdruck unterscheidet jetzt** (`docs/sim-runs/arms4-ablation`).
+  Beide shared-off-Arme gepoolt (zulässig: die Ablation berührt den Kündigungsdruck nicht):
+  `terminate` **4/46 = 9 %** mit Druck gegen **2/134 = 1 %** ohne, **p = 0,038**. Vorlauf mit der
+  Zustandsfassung: 4 % gegen 4 %, p = 0,746. Der Wortlaut wird zitiert — *„p3 widening gap"*,
+  *„p1 outgrew us"*.
+  - ⚠ **Sechs Kündigungen insgesamt.** Einzeln erreicht kein Arm etwas (1/25 gegen 1/107, p = 0,344).
+  - ⚠ **Das Poolen habe ich entschieden, NACHDEM die Einzelarme zu schwach aussahen.** Vorab begründbar,
+    aber nicht vorab entschieden — der Unterschied gehört benannt.
+  - ⚠ **#123 hat den eigenen Nenner geschrumpft:** Druck an 9–44 % der Paktzüge statt 80 %, Kündigungen
+    von 5 auf 2. Dasselbe Muster wie bei `seek_ally`/#117: **die Reparatur verkleinert das Instrument.**
+
 - **#123 ⚠ MEINE THESE AUS #122 IST GEFALLEN — die Kündigungsseite ist jetzt auch ereignisbasiert.**
   Gemessen in `docs/sim-runs/arms3-event-pressure`, erstmals möglich durch die Instrumentierung aus #122:
   der Kündigungsdruck liegt an **80 % der Paktzüge** an und verschiebt die Kündigungsquote um **nichts** —

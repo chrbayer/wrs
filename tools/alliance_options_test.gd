@@ -580,6 +580,18 @@ func _check_ablation_hides_the_line_but_not_the_measurement() -> void:
 	if parts.is_empty():
 		_fails.append("the ablation also killed the measurement — the control arm would then compare "
 			+ "seek_ally against nothing and read as a clean null")
+	# ⚠ ...and it must leave NO dangling pointer. arms4-ablate still told the model 213 times to "see
+	# PRESSURE TO ALLY" while the section was gone — a reference to something absent can depress the very
+	# answer the control arm measures, by confusion rather than by information.
+	OS.set_environment("WRS_ABLATE", "ally_pressure")
+	var proto_off := LlmPromptBuilder.output_schema(Ruleset.new())
+	OS.set_environment("WRS_ABLATE", "")
+	var proto_on := LlmPromptBuilder.output_schema(Ruleset.new())
+	if "PRESSURE TO ALLY" in proto_off:
+		_fails.append("the ablated schema still points at the suppressed section — got a dangling reference")
+	if not "PRESSURE TO ALLY" in proto_on:
+		_fails.append("control failed — the un-ablated schema lost the pointer too, so the check above "
+			+ "would pass for the wrong reason")
 	# And it must switch back off, or every later run is silently ablated.
 	if LlmPromptBuilder.alliance_pressure(st).is_empty():
 		_fails.append("the pressure stayed suppressed after the switch was cleared")

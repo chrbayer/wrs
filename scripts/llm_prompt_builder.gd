@@ -233,7 +233,12 @@ static func output_schema(ruleset = null) -> String:
 	var s1 := "{\"posture\": \"expand\"|\"attack\"|\"consolidate\"|\"defend\", \"primary_target_owner\": <player_id or -1>, \"production_stance\": \"fighters\"|\"bombers\"|\"upgrade\"|\"batteries\", \"reason\": \"<short>\""
 	if rs.diplomacy:
 		s1 += ", \"notes\": [{\"p\": <player id>, \"trust\": \"hostile\"|\"wary\"|\"neutral\"|\"reliable\", \"why\": \"<what they DID to earn it, max %d chars>\"}] — usually [], see YOUR READ" % _NOTE_MAX_LEN
-		s1 += ", \"seek_ally\": <false is the DEFAULT — you stay INDEPENDENT and propose nothing. Set true ONLY when the board gives you a concrete reason this turn (see PRESSURE TO ALLY), and then say why in \"ally_why\" (<= %d chars); a `negotiate` is IGNORED while this is false>" % _NOTE_MAX_LEN
+		# ⚠ ToDo #124: the pointer must go when the section does. In arms4-ablate the schema still said
+		# "see PRESSURE TO ALLY" 213 times while the section was suppressed — the control arm was told to
+		# consult something absent, which could depress seek_ally by confusion alone and bias the very
+		# comparison the arm exists for. An ablation that leaves a dangling reference is not clean.
+		var where: String = "" if _ablated("ally_pressure") else " (see PRESSURE TO ALLY)"
+		s1 += ", \"seek_ally\": <false is the DEFAULT — you stay INDEPENDENT and propose nothing. Set true ONLY when the board gives you a concrete reason this turn%s, and then say why in \"ally_why\" (<= %d chars); a `negotiate` is IGNORED while this is false>" % [where, _NOTE_MAX_LEN]
 		s1 += ", \"diplomacy\": [{\"type\": \"negotiate\"|\"approve\"|\"cancel\"|\"terminate\"|\"affirm\", \"id\": \"<id from the DIPLOMACY OPTIONS>\", \"why\": \"<why THIS one, in your own words>\", \"offer_f\": <int, negotiate only, optional>, \"offer_b\": <int>, \"demand_f\": <int>, \"demand_b\": <int>}], \"speak\": <false is the DEFAULT — you send NOTHING; set true ONLY at a rare inflection point when you truly have a message worth sending>, \"message\": {\"text\": \"<in-character>\", \"to\": <player id or -1 all>} — include the \"message\" field ONLY when \"speak\" is true"
 	s1 += "}"
 	var raidpart := ", \"raid\": <bool, hit-and-run: damage then return, never occupies>" if rs.raid_mode else ""

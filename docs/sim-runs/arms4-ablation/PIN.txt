@@ -1,0 +1,28 @@
+Vierter Durchgang — #123 (Kuendigungsdruck als EREIGNIS) und der KONTROLLARM zu #120.
+Commit: 7a86362   Binary: exports/wrs_sim_arms4
+Seed 42, gleiche Rotation, dom60, 100 Runden.
+Vorlauf: docs/sim-runs/arms3-event-pressure
+
+DREI Arme:
+  arms4-on      --allied-victory=1
+  arms4-off     --allied-victory=0
+  arms4-ablate  --allied-victory=0  PLUS  WRS_ABLATE=ally_pressure
+                -> identisches Brett wie arms4-off, aber das Modell SIEHT die
+                   Eintrittsdruck-Zeile nicht; geloggt wird sie weiter.
+
+Die Fragen:
+ 1) ⚠ WIRKT #123? Kuendigungsquote mit gegen ohne Druck, bei pacts_open > 0.
+    Vorlauf (Zustandsfassung): 4% gegen 4%, p=0,746 — komplett inert.
+    Traegt der Umbau, muss hier eine Spreizung stehen wie am Eingang (60% gegen 10%).
+ 2) ⚠ KAUSALITAET von #120: arms4-ablate gegen arms4-off.
+    - Bleibt der seek_ally-Ausschlag an Druckzuegen auch OHNE die Zeile bestehen,
+      dann misst die Kreuztabelle die LAGE, nicht die Zeile. #120 waere dann
+      folgenlos richtig, aber nicht wirksam — und der Befund p=2,3e-04 waere
+      ueberinterpretiert.
+    - Verschwindet er, wirkt die Zeile.
+    ⚠ Kein gepaarter Test: die Arme laufen auseinander, sobald eine Entscheidung
+      abweicht. Vergleichbar sind die Quoten, nicht die Runden.
+ 3) Faellt das Alter des Pakts jetzt weg, ohne dass die Begruendungen aermer werden?
+    (#123 nahm "haelt seit N Runden" als eigenen Grund heraus)
+ 4) Haelt #117/#121: affirm-zu-terminate-Verhaeltnis, Frist korrekt gelesen?
+⚠ Ein Spiel je Arm — Richtung, nicht Groesse.
