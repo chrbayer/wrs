@@ -224,6 +224,22 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# actions instead cannot separate "yes, but proposed nothing" from "no" — and the yes-rate against the
 	# pressure is the whole measurement, so it must not depend on reconstructing it.
 	rec["seek_ally"] = bool(doctrine.get("seek_ally", false))
+	# ToDo #120 follow-up: the EXIT side measured the same way, or the asymmetry between the two stays an
+	# assumption. How many pacts stood, and how many reasons to leave they carried — with this the next run
+	# can crosstab terminate-rate against pressure exactly as seek_ally is crosstabbed against it now.
+	var pacts := 0
+	var bp_parts := 0
+	for al in state.get("alliances", []):
+		if str(al.get("status", "")) != "active":
+			continue
+		var pa: int = int(al.get("player_a", -1))
+		var pb: int = int(al.get("player_b", -1))
+		if pa != player_id and pb != player_id:
+			continue
+		pacts += 1
+		bp_parts += LlmPromptBuilder.alliance_break_pressure_parts(state, pb if pa == player_id else pa).size()
+	rec["pacts_open"] = pacts
+	rec["break_pressure_parts"] = bp_parts
 	rec["doctrine_parsed"] = not doctrine.is_empty()
 	# FUT-47 B: fold THIS turn's reads in before anything downstream reads them — a judgement the model just
 	# formed (a downgrade to "hostile" after a broken promise) has to colour the very message that answers it,

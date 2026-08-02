@@ -360,6 +360,25 @@
     daraufhin gegen 0 gehen, hat die Dauerfassung doch etwas bewirkt, das die Kreuztabelle nicht sieht —
     dann ist die Lehre, dass Häufigkeit hier zählt und nicht nur Varianz. **Nächster Lauf misst das.**
 
+- **#122 Die KÜNDIGUNGSseite ist NICHT ereignisorientiert — und das ist vorerst Absicht.**
+  Nachgesehen nach der Frage, ob #120 dort auch fällig ist: von fünf Gründen in
+  `alliance_break_pressure` ist **einer** ein Ereignis (der Angriff innerhalb `ALLY_GRIEVANCE_WINDOW`),
+  einer eine wachsende Größe („hält seit 19 Runden"), **drei sind Zustände** (Größenverhältnis ≥ 1,25;
+  ein schwächerer Rivale ist frei; nur noch zwei am Leben).
+  - **Trotzdem nicht umgebaut**, weil die Lage anders ist als am Eingang: der Text **ändert sich hier
+    von Runde zu Runde** (1,25× → 3,0×, 8t → 19t), während der Eintrittsdruck jede Runde denselben Satz
+    sagte. Und er wird nachweislich benutzt — 25 `affirm` gegen 4 `terminate`, mit Begründungen, die
+    Alter und Frist zitieren (`docs/sim-runs/arms2-pressure-reasons`).
+  - ⚠ **Aber belegt ist das nicht.** Für den Eingang habe ich die Kreuztabelle (6 % gegen 5 %); für den
+    Ausgang gibt es keine, weil der Druck nie geloggt wurde. „Wirkt, weil zitiert" ist genau die Art
+    Schluss, die #118 kassiert hat.
+  - ✅ **Deshalb jetzt messbar:** `alliance_break_pressure` in Formatter + `_parts` geteilt (dieselbe
+    Form wie am Eingang), und `pacts_open` / `break_pressure_parts` je Entscheidung im Eval-Log. Der
+    nächste Lauf kann die Kündigungsquote **gegen den Druck** kreuztabellieren, genau wie `seek_ally`.
+  - **These, die dabei auf dem Prüfstand steht:** inert macht nicht die *Häufigkeit*, sondern die
+    *Invarianz* — derselbe Satz jede Runde. Trifft sie zu, darf die Kündigungsseite bleiben, wie sie
+    ist. Trifft sie nicht zu, gehört #120 auch hierher.
+
 - **#121 Frist-Zeile umformuliert** (Teil von #120, LM-96): aus *„breaking still binds you both 5t"* wird
   *„breaking takes 5t to take effect, and until it does NEITHER of you may attack the other"*.
   T58 in `arms2-pressure-reasons` kündigte, um *„the 5t notice period"* für einen Angriff zu **nutzen** —

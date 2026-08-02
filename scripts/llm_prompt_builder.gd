@@ -295,6 +295,21 @@ static func alliance_proposals_allowed(state: Dictionary) -> bool:
 ##
 ## So these are magnitudes that GROW as the situation worsens, never a verdict (§7.13).
 static func alliance_break_pressure(state: Dictionary, partner: int) -> String:
+	var parts: Array = alliance_break_pressure_parts(state, partner)
+	if parts.is_empty():
+		return ""
+	return " [PRESSURE TO BREAK: %s]" % "; ".join(parts)
+
+
+## ToDo #120 follow-up — the same split as on the entry side, so WHICH reasons stood can be logged.
+## ⚠ Unlike alliance_pressure these are deliberately NOT restricted to what changed this turn, and
+## that asymmetry is a measured position, not an oversight: this side carries magnitudes that move
+## continuously (1.25x → 3.0x, held 8t → 19t), so the text differs from turn to turn even while the
+## situation persists, and the run in docs/sim-runs/arms2-pressure-reasons shows it being argued with
+## (25 affirm against 4 terminate, reasons quoting the age and the notice period). The entry side was
+## inert because its text was the SAME every turn, not merely because it was frequent. Whether that
+## reading is right is now measurable rather than assumed — see rec["break_pressure_parts"].
+static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Array:
 	var pid: int = int(state.get("player_id", -1))
 	var turn: int = int(state.get("current_turn", 0))
 	var parts: Array[String] = []
@@ -357,9 +372,7 @@ static func alliance_break_pressure(state: Dictionary, partner: int) -> String:
 	if alive <= 2:
 		parts.append("you two are the last empires standing — this pact decides the game")
 
-	if parts.is_empty():
-		return ""
-	return " [PRESSURE TO BREAK: %s]" % "; ".join(parts)
+	return parts
 
 
 static func _active_ids(state: Dictionary) -> Array:
