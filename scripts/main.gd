@@ -13194,7 +13194,7 @@ func _rebuild_new_offer_section() -> void:
 		for pid in range(players.size()):
 			if pid == current_player or players[pid].is_ai or players[pid].is_eliminated:
 				continue
-			if AllianceRules.may_negotiate(current_player, pid, alliances, _active_player_ids()) \
+			if AllianceRules.may_negotiate(current_player, pid, alliances, _active_player_ids(), game_ruleset.blocs) \
 					and not AllianceRules.bloc_busy(current_player, pid, alliances, alliance_negotiations) \
 					and not AllianceRules.bloc_busy(pid, current_player, alliances, alliance_negotiations):
 				eligible.append(pid)
@@ -13313,7 +13313,7 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	# proposals died here). The rule now has ONE home that diplomacy_id_sets() calls too, so the prompt and
 	# the engine cannot drift; the log line stays so that if they ever do, it shows up in games.jsonl
 	# instead of only in a hand-written analysis.
-	if not AllianceRules.may_negotiate(pa, partner_id, alliances, _active_player_ids()):
+	if not AllianceRules.may_negotiate(pa, partner_id, alliances, _active_player_ids(), game_ruleset.blocs):
 		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
 		return
 	# FUT-49 §7.10 / Stufe 3′a — a proposal opens a GROUP: one bilateral negotiation per cross pair, so
@@ -13852,7 +13852,7 @@ func _hotseat_try_form_group(group_id: String) -> void:
 	var new_bloc: Array = AllianceRules.bloc_members(int(group[0]["player_a"]), alliances)
 	var still_open: Array = []
 	for n in alliance_negotiations:
-		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], alliances, _active_player_ids()):
+		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], alliances, _active_player_ids(), game_ruleset.blocs):
 			_game_logger.log_alliance_event(current_turn, "negotiation_obsolete",
 				n["player_a"], n["player_b"], n["negotiation_id"])
 			continue

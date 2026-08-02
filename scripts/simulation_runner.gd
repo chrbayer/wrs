@@ -32,6 +32,7 @@ extends Node
 ##   --marauders=0|1        Marauder attacks on/off (default: 1)
 ##   --contested=0|1      Contested Systems mechanic on/off (default: 0)
 ##   --allied-victory=0|1 Allied (shared) victory on/off (default: 0) — FUT-44
+##   --blocs=0|1          Alliances may grow past two (default: 1). 0 = strictly pairwise — ToDo #126
 ##
 ## Output:
 ##   <out>/games.jsonl   — one JSONL line per completed game
@@ -118,6 +119,10 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	game.game_marauders_enabled          = _cfg.get("marauders", true)
 	game.game_contested_enabled = _cfg.get("contested", false)
 	game.game_allied_victory = _cfg.get("allied_victory", false)  # FUT-44
+	# ToDo #126 — the bloc module. Set on the RULESET, which is what AllianceRules reads; the legacy
+	# game_*_enabled bools have no counterpart here. normalize() then enforces the dependency.
+	game.game_ruleset.blocs = bool(_cfg.get("blocs", true))
+	game.game_ruleset.normalize()
 	# ⚠ ToDo #114 — this line was MISSING, and the game object kept main.gd's default "conquest" while
 	# the harness evaluated whatever --victory said. So in every LLM simulation ever run, the model was
 	# told "win by CONQUEST — be the last empire standing" and the engine ended the game on a production
@@ -407,6 +412,7 @@ func _write_summary(out_dir: String) -> void:
 			"marauders": _cfg["marauders"],
 			"contested": _cfg["contested"],
 			"allied_victory": _cfg["allied_victory"],
+			"blocs": _cfg["blocs"],
 		},
 		"total_games": total,
 		"games_timed_out": timed_out_count,
@@ -490,6 +496,7 @@ func _parse_args() -> bool:
 		"marauders": args.get("marauders", args.get("raiders", "1")) != "0",
 		"contested": args.get("contested", "0") != "0",
 		"allied_victory": args.get("allied-victory", "0") != "0",
+		"blocs": args.get("blocs", "1") != "0",
 		"max_turns": int(args.get("max-turns", MAX_TURNS)),
 	}
 	# FUT-45 P2/P6: per-module ruleset overrides via flags named exactly like the Ruleset fields

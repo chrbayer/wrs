@@ -201,6 +201,13 @@ static func rules_digest(ruleset = null) -> String:
 		if rs.rebellion:
 			cost_parts.append("revolt pressure counts your whole bloc, so a big partner RAISES your risk instead of lowering it")
 		lines.append("- It COSTS you: %s." % "; ".join(cost_parts))
+		# ToDo #126 — say which of the two shapes this game uses. Without it the model reasons about
+		# admissions and consent in a pairwise game, or misses that a pact can GROW in a bloc game; either
+		# way it is planning against rules that are not in force.
+		if rs.blocs:
+			lines.append("- A pact can GROW: an outsider may be admitted, but only if EVERY current member agrees, and they then negotiate with each one separately. All members are bound to each other, and a bloc may never hold every surviving player.")
+		else:
+			lines.append("- A pact is strictly BETWEEN TWO: while you have a partner you cannot take a second, and neither can they. Choosing one partner is therefore choosing against every other for as long as it lasts.")
 		lines.append("- ⚠ You cannot see how strong a player is until you ally: shared vision opens their books on signature. So a first pact is partly RECONNAISSANCE — and leaving again costs you the notice period, then %d turns before you may approach that same player again. Allying once with the wrong partner is a normal price; doing it twice with the same one buys nothing you did not already know." % s.ALLIANCE_COOLDOWN_TURNS)
 	lines.append("BATTERIES & SHIELDS (defense):" if rs.shields else "BATTERIES (defense):")
 	lines.append("- Batteries fire BEFORE ship combat (%d dmg/round, half vs bombers); they saturate against repeated waves the same turn. Bombers can destroy them." % int(s.BATTERY_DAMAGE_PER_ROUND))
@@ -508,7 +515,7 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 				continue
 			if i in ally_ids:
 				continue
-			if not AllianceRules.may_negotiate(pid, i, alliances, _active_ids(state)):
+			if not AllianceRules.may_negotiate(pid, i, alliances, _active_ids(state), _rs(state.get("ruleset")).blocs):
 				continue
 			# Stufe 3′b: a bloc already handling an application takes no second one — offering it would
 			# be #45 again, a proposal the engine drops without a word.

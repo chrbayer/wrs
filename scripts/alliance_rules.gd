@@ -49,9 +49,23 @@ static func bloc_members(player_id: int, alliances: Array) -> Array:
 ##  - Already in the same bloc: a pact would add nothing, they are connected and already bound by AL-21.
 ##  - Either side is serving a NOTICE period: AL-23a says a terminating alliance still binds, so joining a
 ##    bloc mid-exit would drag the partner one is walking out on along with it.
-static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array) -> bool:
+static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
+		blocs: bool = true) -> bool:
 	if a == b or a < 0 or b < 0:
 		return false
+	# FUT-49 / ToDo #126 — with the bloc module off an alliance is strictly PAIRWISE: whoever already has
+	# a partner has no room for a second. Everything else about a pact is unchanged (terms, notice period,
+	# shared vision, shared win), so the toggle isolates exactly one question — does letting alliances GROW
+	# make them a decision, or merely a bigger version of the same one? That is what FUT-49 Stufe 3 claims,
+	# and until this switch existed there was nothing to claim it against.
+	if not blocs:
+		for al in alliances:
+			if not str(al.get("status", "")) in ["active", "terminating"]:
+				continue
+			var pa: int = int(al.get("player_a", -1))
+			var pb: int = int(al.get("player_b", -1))
+			if pa == a or pb == a or pa == b or pb == b:
+				return false
 	if b in bloc_members(a, alliances):
 		return false
 	# ⚠ A bloc may never hold EVERY active player. Without the cap a pact that includes everyone wins the

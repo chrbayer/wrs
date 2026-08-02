@@ -20,6 +20,8 @@ var marauders: bool = true       # marauder faction (MARAUDER_*, FUT-34; legacy 
 var contested: bool = true       # contested high-value systems + bounties
 var diplomacy: bool = true       # alliances / chat / negotiation
 var allied_victory: bool = true  # shared win — SUB-TOGGLE of diplomacy
+var blocs: bool = true           # alliances may GROW past two (FUT-49 Stufe 3) — SUB-TOGGLE of diplomacy
+                                 # off = strictly pairwise: one partner at a time, no admissions
 var stations: bool = true        # free-space stations (FUT-20)
 var shields: bool = true         # shield lines (FUT-19)
 var raid_mode: bool = true       # hit-and-run fleet order (FUT-42) — NOT the marauder faction
@@ -29,7 +31,7 @@ var carriers: bool = true        # carrier / transporter (FUT-38)
 
 ## Field order = the canonical key list for (de)serialisation and iteration.
 const KEYS: Array[String] = ["fow", "rebellion", "marauders", "contested", "diplomacy", "allied_victory",
-	"stations", "shields", "raid_mode", "patrols", "intercept", "carriers"]
+	"blocs", "stations", "shields", "raid_mode", "patrols", "intercept", "carriers"]
 
 
 ## Enforce the FUT-45 §3 dependency graph — a module whose prerequisite is off cannot be on. Idempotent;
@@ -37,6 +39,7 @@ const KEYS: Array[String] = ["fow", "rebellion", "marauders", "contested", "dipl
 func normalize() -> void:
 	if not diplomacy:
 		allied_victory = false          # no alliances → no shared win
+		blocs = false                   # no alliances → nothing to grow past two (FUT-49)
 	if not stations:
 		carriers = false                # carriers are BUILT at a station (mechanical, FUT-38)
 	# Intercept is NOT forced by carriers: the ruleset is a SHARED, symmetric setting, so "carriers on,

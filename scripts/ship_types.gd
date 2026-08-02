@@ -266,7 +266,10 @@ const ALLIANCE_COOLDOWN_TURNS: int = 10
 
 const CHAT_RECIPIENT_BLOC: int = -3
 
-const PROTOCOL_VERSION: int = 9  # v9: the bloc's collective acts (FUT-49 Stufe 3′f/3′g) —
+const PROTOCOL_VERSION: int = 10  # v10: ruleset key `blocs` (ToDo #126) — the serialised ruleset
+                                 #     grew a key, and an old client would silently play a different
+                                 #     rule (pairwise vs blocs) rather than fail
+                                 # v9: the bloc's collective acts (FUT-49 Stufe 3′f/3′g) —
                                  #     `bloc_motion` / `bloc_motion_vote` client messages and a
                                  #     `bloc_motions` array in the state, filtered to the motions this
                                  #     player may vote on. Also the bloc chat recipient -3 (CH-30)

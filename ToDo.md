@@ -364,6 +364,25 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#126 ✅ `blocs` als Ruleset-Schalter — endlich lässt sich FUT-49s eigene Frage prüfen** (AL-72,
+  Prüfschritt `bloc`). Aus heißt **paarweise**: wer einen Partner hat, bekommt keinen zweiten, von keiner
+  Seite; ein Pakt in der Frist belegt den Platz weiter (AL-23a). Alles andere bleibt gleich — Konditionen,
+  Frist, geteilte Sicht, geteilter Sieg, Aufstandsdruck.
+  - **Warum das nötig war:** Stufe 3 behauptet, dass wachsende Bündnisse aus einer Abmachung eine
+    Entscheidung machen. Dagegen gemessen wurde nie. Der naheliegende Vergleich gegen `fut49-stage2`
+    ginge nicht — dieser Stand trägt #104 (Fristen liefen nie ab) und #114 (falsches Siegziel), man
+    würde die Fehler messen, nicht den Entwurf.
+  - Und es ist ein **echter Spielparameter**, kein Testgerüst: paarweise Bündnisse sind eine Spielart,
+    die man wollen kann.
+  - Protokoll auf **v10**: die serialisierte Ruleset-Form hat einen Schlüssel mehr, ein alter Client
+    spielte sonst still die andere Regel, statt abgewiesen zu werden.
+  - ⚠ **Gegengeprüft:** mit wirkungslos gemachtem Schalter fallen beide Paarweise-Zusicherungen. Der
+    Test prüft BEIDE Richtungen samt blocs-an-Kontrolle — ein Schalter, der alles sperrt, bestünde eine
+    einseitige Prüfung genauso.
+  - **Offen: der Messlauf.** Mehrere Spiele je Arm, slot-rotiert (BALANCE §17a). Grobkörnige Größen
+    (Siegraten, Paktzahlen, Spiellänge, Eliminierungen) statt Quoten pro Entscheidung — der Nenner
+    bricht dabei nicht weg, anders als bei #115/#117/#123.
+
 - **#125 ⚠ „Zeile oder Lage" bleibt UNENTSCHIEDEN — und ein Teil von #120s p-Wert ist die Lage.**
   Kontrollarm in `docs/sim-runs/arms4-ablation` (`WRS_ABLATE=ally_pressure`: Druck berechnet und
   geloggt, aber nicht im Prompt; nachgewiesen — 17 echte Druckzeilen im Vergleichsarm gegen **0**).

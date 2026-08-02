@@ -720,7 +720,7 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 		return
 	# FUT-49 §8 Stufe 3a (AL-01a) — an allied player may take a further partner; that is joining a bloc.
 	# The rule is asked from AllianceRules so this copy cannot drift from main.gd's and the prompt's (#45).
-	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids()):
+	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids(), _game.game_ruleset.blocs):
 		return
 	var terms_in: Dictionary = data.get("terms", {})
 	# Stufe 3′c — the notice period belongs to the bloc (see AllianceRules.admission_notice).
@@ -987,7 +987,7 @@ func _ai_alliance_negotiate(player_id: int, target_id: int,
 	if _game.players[target_id].is_eliminated:
 		return
 	# FUT-49 §8 Stufe 3a — same rule as the human path, from the same place (see _handle_alliance_negotiate).
-	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids()):
+	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids(), _game.game_ruleset.blocs):
 		return
 	# FUT-37 Phase 1.5: player_id is player_a (initiator) → pay_a = what I give, pay_b = what I demand.
 	var terms := {
@@ -1134,7 +1134,7 @@ func _try_form_group(group_id: String) -> void:
 	for nid2 in _alliance_negotiations:
 		var n2 = _alliance_negotiations[nid2]
 		if not AllianceRules.may_negotiate(n2["player_a"], n2["player_b"], _game.alliances,
-				_game._active_player_ids()):
+				_game._active_player_ids(), _game.game_ruleset.blocs):
 			to_cancel.append(nid2)
 		elif n2["player_a"] in new_bloc or n2["player_b"] in new_bloc:
 			n2["approved_by"] = []
@@ -2563,7 +2563,7 @@ func _state_for(pid: int) -> Dictionary:
 		# path) — a candidate the guard will reject is the #45 gap rebuilt in the offer form.
 		if other == pid or _game.players[other].is_eliminated or _game.players[other].is_ai:
 			continue
-		if AllianceRules.may_negotiate(pid, other, _game.alliances, _game._active_player_ids()) \
+		if AllianceRules.may_negotiate(pid, other, _game.alliances, _game._active_player_ids(), _game.game_ruleset.blocs) \
 				and not AllianceRules.bloc_busy(pid, other, _game.alliances, _alliance_negotiations.values()) \
 				and not AllianceRules.bloc_busy(other, pid, _game.alliances, _alliance_negotiations.values()):
 			eligible.append(other)

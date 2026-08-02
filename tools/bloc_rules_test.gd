@@ -18,6 +18,8 @@ var _fails: Array[String] = []
 
 
 func _init() -> void:
+	_check_pairwise_mode_allows_one_partner_only()
+	_check_blocs_depend_on_diplomacy()
 	_check_bloc_membership()
 	_check_shared_win_is_combined_only()
 	_check_revolt_sees_the_bloc()
@@ -219,3 +221,48 @@ func _dom_game(owners: Array, prods: Array):
 		sys.production_rate = float(prods[i])
 		g.systems.append(sys)
 	return g
+
+
+## FUT-49 / ToDo #126 — with the bloc module OFF an alliance is strictly pairwise.
+##
+## This is the switch FUT-49 Stufe 3 never had to argue against: everything else about a pact stays
+## identical (terms, notice period, shared vision, shared win), so blocs-on against blocs-off isolates
+## exactly one question — does letting alliances GROW make them a decision, or only a bigger version of
+## the same one? Both directions are asserted; a flag that blocked everything would pass a one-sided check
+## just as well as one that blocked nothing.
+func _check_pairwise_mode_allows_one_partner_only() -> void:
+	var four: Array = [0, 1, 2, 3]
+	var pair: Array = [{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}]
+
+	# Free players may still pair up — the module removes GROWTH, not alliances.
+	if not AllianceRules.may_negotiate(2, 3, pair, four, false):
+		_fails.append("pairwise mode refused a pact between two UNALLIED players — it removed alliances, "
+			+ "not just their growth")
+	# ...but nobody may take a second partner, from either side.
+	if AllianceRules.may_negotiate(2, 1, pair, four, false):
+		_fails.append("pairwise mode let p2 join an already-allied p1")
+	if AllianceRules.may_negotiate(0, 2, pair, four, false):
+		_fails.append("pairwise mode let the allied p0 take a second partner")
+	# ⚠ Control: the SAME board with blocs on must allow exactly that, or the check above proves nothing
+	# about the flag — only that the board happens to be barred for some other reason.
+	if not AllianceRules.may_negotiate(2, 1, pair, four, true):
+		_fails.append("control failed — with blocs ON the same join is refused, so the pairwise "
+			+ "assertions above are not about the flag")
+	# A pact under notice still counts as one: leaving is not a free slot until it has actually dissolved.
+	var leaving: Array = [{"player_a": 0, "player_b": 1, "status": "terminating", "id": "al_0",
+		"notice_rounds": 3}]
+	if AllianceRules.may_negotiate(0, 2, leaving, four, false):
+		_fails.append("pairwise mode treated a pact under notice as a free slot — the notice period binds "
+			+ "(AL-23a), so the partner is not free yet")
+
+
+## And the dependency has to hold: no diplomacy → no blocs.
+func _check_blocs_depend_on_diplomacy() -> void:
+	var r := Ruleset.new()
+	r.diplomacy = false
+	r.blocs = true
+	r.normalize()
+	if r.blocs:
+		_fails.append("blocs survived diplomacy being switched off")
+	if not "blocs" in Ruleset.KEYS:
+		_fails.append("blocs is missing from KEYS — it would not survive save/load or the wire")
