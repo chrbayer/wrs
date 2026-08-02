@@ -364,6 +364,7 @@ static func _build_state(player_id: int, tactic: int,
 		# report a CHANGE. -1 means "no history yet" and reports nothing, which is right on turn 1.
 		"llm_prev_fronts": int(p_ai_state.get("llm_prev_fronts", -1)),
 		"llm_prev_free_near": int(p_ai_state.get("llm_prev_free_near", -1)),
+		"llm_prev_ally": p_ai_state.get("llm_prev_ally", {}),  # ToDo #123 — per-partner, same carry
 		"attack_target_id": attack_target_id,
 		"attack_target_age": attack_target_age,
 		"expansion_stall_turns": expansion_stall_turns,

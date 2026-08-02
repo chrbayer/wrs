@@ -312,10 +312,14 @@ static func alliance_break_pressure(state: Dictionary, partner: int) -> String:
 static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Array:
 	var pid: int = int(state.get("player_id", -1))
 	var turn: int = int(state.get("current_turn", 0))
-	var parts: Array[String] = []
+	var parts: Array = []
 
-	# 1 — how far ahead the ally has got. The core of the weak-partner case: an ally that outgrows you is
-	# not a shield any more, it is the player you will have to beat.
+	# Last turn's figures for THIS partner, carried like #120's fronts/free room. Missing (first turn of the
+	# pact, or a save from before this change) means "no history", and no history reports no change.
+	var prev_all: Dictionary = state.get("prev_ally", {})
+	var prev: Dictionary = prev_all.get(str(partner), {})
+	var had_hist: bool = not prev.is_empty()
+
 	var mine: int = state.get("owned_systems", []).size()
 	var theirs := 0
 	var others: Dictionary = {}
@@ -325,24 +329,21 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 			theirs += 1
 		elif o >= 0 and o != pid:
 			others[o] = int(others.get(o, 0)) + 1
-	if theirs > 0 and mine > 0 and float(theirs) / float(mine) >= 1.25:
-		parts.append("your ally holds %.1fx your systems (%d against %d) — an ally that outgrows you is the player you will have to beat" % [float(theirs) / float(mine), theirs, mine])
+	var ratio: float = (float(theirs) / float(mine)) if mine > 0 else 0.0
 
-	# 2 — how long it has run. A pact that has held a long time without closing the gap is an arrangement,
-	# not a plan.
-	for al in state.get("alliances", []):
-		if str(al.get("status", "")) != "active":
-			continue
-		var a: int = int(al.get("player_a", -1))
-		var b: int = int(al.get("player_b", -1))
-		if (a != pid or b != partner) and (b != pid or a != partner):
-			continue
-		var held: int = turn - int(al.get("formed_turn", turn))
-		if held >= 8:
-			parts.append("it has held %d turns" % held)
+	# 1 — the ally PULLED AHEAD. Standing at 3x for twenty turns is the shape of the game; the turn the gap
+	# opens, or widens materially, is the news. Threshold and step both, for the same reason #120 counts a
+	# slide as well as a crossing: a partner who was already ahead when the pact was signed never crosses.
+	var prev_ratio: float = float(prev.get("ratio", -1.0))
+	if theirs > 0 and mine > 0 and ratio >= 1.25 and had_hist and prev_ratio >= 0.0:
+		if prev_ratio < 1.25:
+			parts.append("your ally pulled ahead of you this turn (%.1fx your systems, %d against %d) — an ally that outgrows you is the player you will have to beat" % [ratio, theirs, mine])
+		elif ratio - prev_ratio >= 0.25:
+			parts.append("your ally widened the gap this turn (%.1fx your systems, was %.1fx) — an ally that outgrows you is the player you will have to beat" % [ratio, prev_ratio])
 
-	# 3 — the alternative, which the old gate could never suggest: side with a WEAKER rival and put the
-	# overmighty ally between two fronts.
+	# 2 — the alternative APPEARED: a weaker rival, still free, whom you could side with to put the
+	# overmighty ally between two fronts. The move the old gate could never suggest — but only worth saying
+	# on the turn it becomes possible.
 	var best_alt := -1
 	var best_sz := 1 << 30
 	for o2 in others:
@@ -350,10 +351,11 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 		if sz < theirs and sz < best_sz:
 			best_sz = sz
 			best_alt = int(o2)
-	if best_alt >= 0 and theirs > mine:
+	if best_alt >= 0 and theirs > mine and had_hist and int(prev.get("alt", -1)) < 0:
 		parts.append("p%d is weaker (%d systems) and still free — siding with them would put your ally between two fronts" % [best_alt, best_sz])
 
-	# 4 — what they did to you. Genuine events, kept from the old gate.
+	# 3 — what they did to you. Genuine events all along; unchanged, and the betrayal record is deliberately
+	# NOT time-limited (a broken pact is a fact about the partner, not a passing condition).
 	for r in state.get("relations", []):
 		if int(r.get("a", -1)) != partner or int(r.get("t", -1)) != pid:
 			continue
@@ -363,7 +365,8 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 				and (int(r.get("attacks", 0)) > 0 or int(r.get("systems_taken", 0)) > 0):
 			parts.append("they moved against you as recently as turn %d" % int(r.get("last_turn", 0)))
 
-	# 5 — the endgame. Still the sharpest case when it arrives, but no longer the only one.
+	# 4 — the endgame. A state, but one that arrives once and decides the game; it is an event in every
+	# sense that matters here.
 	var alive := 0
 	for p in state.get("players_info", []):
 		var elim: bool = bool(p.is_eliminated) if (typeof(p) == TYPE_OBJECT) else bool(p.get("is_eliminated", false))
@@ -372,7 +375,54 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 	if alive <= 2:
 		parts.append("you two are the last empires standing — this pact decides the game")
 
+	# The pact's AGE is no longer a reason of its own — it fired every turn from turn 8 on and was the
+	# clearest piece of wallpaper in the block. It is worth saying only ALONGSIDE something that happened,
+	# where it sets the scale: "and it has held 19 turns" answers "how long has this been going wrong".
+	if not parts.is_empty():
+		for al in state.get("alliances", []):
+			if str(al.get("status", "")) != "active":
+				continue
+			var a: int = int(al.get("player_a", -1))
+			var b: int = int(al.get("player_b", -1))
+			if (a != pid or b != partner) and (b != pid or a != partner):
+				continue
+			var held: int = turn - int(al.get("formed_turn", turn))
+			if held >= 8:
+				parts.append("the pact has held %d turns" % held)
 	return parts
+
+
+## ToDo #123 — this turn's figures per ally, to be carried into the next. Mirrors ally_situation() on the
+## entry side; the caller stores it in ai_state under `llm_prev_ally`.
+static func ally_pact_situation(state: Dictionary) -> Dictionary:
+	var pid: int = int(state.get("player_id", -1))
+	var mine: int = state.get("owned_systems", []).size()
+	var counts: Dictionary = {}
+	for k in state.get("known_systems", []):
+		var o: int = int(k.get("owner_id", -1))
+		if o >= 0 and o != pid:
+			counts[o] = int(counts.get(o, 0)) + 1
+	var out: Dictionary = {}
+	for al in state.get("alliances", []):
+		if str(al.get("status", "")) != "active":
+			continue
+		var a: int = int(al.get("player_a", -1))
+		var b: int = int(al.get("player_b", -1))
+		if a != pid and b != pid:
+			continue
+		var partner: int = b if a == pid else a
+		var theirs: int = int(counts.get(partner, 0))
+		var alt := -1
+		var alt_sz := 1 << 30
+		for o2 in counts:
+			if int(o2) == partner:
+				continue
+			var sz: int = int(counts[o2])
+			if sz < theirs and sz < alt_sz:
+				alt_sz = sz
+				alt = int(o2)
+		out[str(partner)] = {"ratio": (float(theirs) / float(mine)) if mine > 0 else 0.0, "alt": alt}
+	return out
 
 
 static func _active_ids(state: Dictionary) -> Array:

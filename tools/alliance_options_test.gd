@@ -32,7 +32,7 @@ func _init() -> void:
 	_check_seek_ally_is_binding()
 	_check_affirm_is_offered_beside_terminate()
 	_check_the_pact_is_always_on_the_table()
-	_check_pressure_grows_with_the_situation()
+	_check_break_pressure_reports_a_change_not_a_state()
 	_check_real_events_still_show_as_pressure()
 	_check_entry_pressure_reports_a_change_not_a_state()
 	_check_entry_pressure_is_silent_when_it_points_nowhere()
@@ -81,33 +81,64 @@ func _check_the_pact_is_always_on_the_table() -> void:
 	ctl.free()
 
 
-## The pressure has to GROW with the situation, and it has to name the move the old gate never could:
-## side with a weaker rival to put an overmighty ally between two fronts.
-func _check_pressure_grows_with_the_situation() -> void:
-	# An ally three times your size, and a weaker rival still free.
-	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
-		"formed_turn": 1}])
-	st["current_turn"] = 20
-	st["owned_systems"] = [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}]
-	var known: Array = []
-	for i in range(6):
-		known.append({"owner_id": 1, "position": Vector2(100 + i, 0)})
-	for i in range(2):
-		known.append({"owner_id": 2, "position": Vector2(300 + i, 0)})
-	st["known_systems"] = known
-	var pr := LlmPromptBuilder.alliance_break_pressure(st, 1)
+## ToDo #123 — the exit-side pressure reports a CHANGE, exactly like the entry side since #120.
+##
+## ⚠ This test exists because the version it replaces was WRONG, and I argued for keeping it. #122 reasoned
+## that this side may stay state-based because its text moves from turn to turn (1.25x → 3.0x) — measured
+## in docs/sim-runs/arms3-event-pressure and falsified: pressure stood on 80 % of pact-turns and the
+## termination rate was 4 % either way (p = 0.746), the same inertness the entry side had at 6 % vs 5 %.
+## A moving number is not a moment. So the assertions below are the PAIR shape #120 uses — same board,
+## once changed and once merely persisting — which is the check the old version could not have passed.
+func _check_break_pressure_reports_a_change_not_a_state() -> void:
+	var board := func(prev: Dictionary) -> Dictionary:
+		var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+			"formed_turn": 1}])
+		st["current_turn"] = 20
+		st["owned_systems"] = [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}]
+		var known: Array = []
+		for i in range(6):
+			known.append({"owner_id": 1, "position": Vector2(100 + i, 0)})
+		for i in range(2):
+			known.append({"owner_id": 2, "position": Vector2(300 + i, 0)})
+		st["known_systems"] = known
+		st["prev_ally"] = prev
+		return st
+
+	# a) the ally pulled ahead THIS turn (was level, now 3.0x) — news, and the alternative comes with it.
+	var opened: Dictionary = board.call({"1": {"ratio": 1.0, "alt": -1}})
+	var pr := LlmPromptBuilder.alliance_break_pressure(opened, 1)
 	if not "3.0x your systems" in pr:
-		_fails.append("the size gap is not quantified — got '%s'" % pr)
+		_fails.append("the size gap is not quantified on the turn it opens — got '%s'" % pr)
+	if not "this turn" in pr:
+		_fails.append("the reason does not mark itself as new — got '%s'" % pr)
 	if not "p2 is weaker" in pr:
 		_fails.append("the weaker rival is not named as the alternative — this is the move the old gate "
 			+ "could never suggest — got '%s'" % pr)
+	# The age is context now, not a reason of its own: it may ride along, never appear alone.
 	if not "held 19 turns" in pr:
-		_fails.append("how long the pact has run is not stated — got '%s'" % pr)
-	# ⚠ Control: an ally NO bigger than you, freshly formed, with no rival — nothing to argue.
+		_fails.append("the pact's age is missing where something DID happen — got '%s'" % pr)
+
+	# b) ⚠ the same 3.0x board one turn later, nothing changed — silence. This is the half that convicts
+	# the state-based version, and the half #122 claimed was unnecessary.
+	var held: Dictionary = board.call({"1": {"ratio": 3.0, "alt": 2}})
+	var still := LlmPromptBuilder.alliance_break_pressure(held, 1)
+	if not still.is_empty():
+		_fails.append("a gap that merely PERSISTS was reported as pressure — got '%s'; " % still
+			+ "measured inert at 4 % vs 4 %, p=0.746 (arms3-event-pressure)")
+	# ...and the age must not carry the block on its own, or the wallpaper is back under another name.
+	if "held" in still:
+		_fails.append("the pact's age appeared as a reason by itself — got '%s'" % still)
+
+	# c) no history at all (the turn the pact is signed) reports nothing.
+	if not LlmPromptBuilder.alliance_break_pressure(board.call({}), 1).is_empty():
+		_fails.append("pressure was reported without a previous turn to compare against")
+
+	# ⚠ Control: an ally NO bigger than you, with history, no rival — nothing to argue either way.
 	var calm := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
 		"formed_turn": 9}])
 	calm["owned_systems"] = [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}]
 	calm["known_systems"] = [{"owner_id": 1, "position": Vector2(100, 0)}]
+	calm["prev_ally"] = {"1": {"ratio": 0.5, "alt": -1}}
 	if not LlmPromptBuilder.alliance_break_pressure(calm, 1).is_empty():
 		_fails.append("pressure was reported where there is none — got '%s'"
 			% LlmPromptBuilder.alliance_break_pressure(calm, 1))

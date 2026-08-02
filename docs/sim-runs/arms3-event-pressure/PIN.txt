@@ -1,0 +1,18 @@
+Dritter Durchgang beider Arme — mit #120 (Eintrittsdruck als EREIGNIS + Unterdrueckung),
+#121 (Frist-Zeile sagt, was sie verbietet) und #122 (Kuendigungsdruck erstmals GELOGGT).
+Commit: dbac6f6   Binary: exports/wrs_sim_arms3
+Gleicher Seed 42, gleiche Rotation, dom60, 100 Runden. Unterschied: nur --allied-victory.
+Vorlauf: docs/sim-runs/arms2-pressure-reasons
+
+Die Fragen:
+ 1) ⚠ HAUPTRISIKO von #120: der Druck ist jetzt SELTEN. Geht seek_ally deshalb gegen 0?
+    Dann hat die Dauerfassung doch gewirkt und die Kreuztabelle (6% vs 5%) hat es nicht gesehen.
+    Gegenprobe im Log: ally_pressure_parts > 0 an wie vielen Zuegen?
+ 2) Bewegt der Druck die Antwort JETZT? Ja-Quote mit gegen ohne — das war 6% vs 5%.
+ 3) ⚠ DIE THESE AUS #122: inert macht die INVARIANZ, nicht die Haeufigkeit.
+    Erstmals messbar: break_pressure_parts + pacts_open. Kuendigungsquote gegen Druck kreuzen.
+    Traegt die These, darf die Kuendigungsseite als Zustand bleiben. Traegt sie nicht,
+    gehoert #120 auch dorthin — und meine Begruendung war eine Rationalisierung.
+ 4) #121: kuendigt noch jemand, um die Frist als Angriffsfenster zu "nutzen"? (T58 im Vorlauf)
+ 5) Haelt der #117-Befund? Vorlauf: 25 affirm gegen 4 terminate, kein Reihenbruch.
+⚠ Ein Spiel je Arm — Richtung, nicht Groesse.

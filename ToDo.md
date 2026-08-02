@@ -356,9 +356,32 @@
     Der Test ist bewusst ein **Paar** — dasselbe Brett, einmal verändert, einmal unverändert; eine
     Ein-Brett-Prüfung besteht auch die wirkungslose Fassung, und genau daran ist der Defekt vier Läufe
     lang vorbeigekommen.
-  - ⚠ **Offenes Risiko, vor der Messung benannt:** der Druck wird jetzt selten. Sollte `seek_ally`
-    daraufhin gegen 0 gehen, hat die Dauerfassung doch etwas bewirkt, das die Kreuztabelle nicht sieht —
-    dann ist die Lehre, dass Häufigkeit hier zählt und nicht nur Varianz. **Nächster Lauf misst das.**
+  - ✅ **Risiko ausgeräumt, Wirkung belegt** (`docs/sim-runs/arms3-event-pressure`): der Druck feuert
+    jetzt an **3–4 %** der Züge statt 77 %, und `seek_ally` fällt NICHT mit — 11,7 % gegen 6,0 % im
+    Vorlauf. Vor allem **bewegt er die Antwort jetzt**: ja bei Druck **60 %** gegen **10 %** ohne
+    (Fisher einseitig **p = 2,3·10⁻⁴**), vorher 6 % gegen 5 %, also nichts.
+  - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
+    Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
+    `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+
+- **#123 ⚠ MEINE THESE AUS #122 IST GEFALLEN — die Kündigungsseite ist jetzt auch ereignisbasiert.**
+  Gemessen in `docs/sim-runs/arms3-event-pressure`, erstmals möglich durch die Instrumentierung aus #122:
+  der Kündigungsdruck liegt an **80 % der Paktzüge** an und verschiebt die Kündigungsquote um **nichts** —
+  **4 % mit gegen 4 % ohne, p = 0,746**. Exakt das Bild, das der Eintrittsdruck vor #120 bot (6 % gegen 5 %).
+  - **Damit war meine Begründung genau die Rationalisierung, die ich als Möglichkeit benannt hatte.**
+    Das Argument lautete: der Text bewegt sich (1,25× → 3,0×), also ist er nicht invariant, also wirkt er.
+    Falsch. **Eine sich bewegende Zahl ist kein Moment.** Was zählt, ist nicht ob der Satz sich ändert,
+    sondern ob er etwas markiert, das GERADE passiert ist.
+  - ✅ Umgebaut wie #120: der Verbündete **zog diese Runde davon** (Übertritt über 1,25× oder Zuwachs
+    ≥ 0,25), die schwächere Alternative **tauchte auf**, Angriff/Verrat bleiben Ereignisse, Endspiel bleibt.
+  - ✅ **Das Alter ist kein eigener Grund mehr.** „hält seit 8 Runden" feuerte ab Runde 8 jede Runde und war
+    das klarste Stück Tapete im Block. Es reitet jetzt mit, wenn etwas passiert ist, und setzt dort den
+    Maßstab — allein erscheint es nie.
+  - ✅ `llm_prev_ally` je Partner durchgereicht **und in `new_ai_state` zurückgeseedet** (#105/#106-Falle).
+  - ⚠ **Gegengeprüft**: mit zurückgedrehter Zustandslogik fallen drei der neuen Zusicherungen, darunter
+    beide Hälften des Paar-Tests. Der Test hat die Form aus #120 — dasselbe Brett, einmal verändert,
+    einmal bloß andauernd —, denn die alte Ein-Brett-Prüfung hätte die wirkungslose Fassung durchgelassen.
+    **Sie hat sie durchgelassen, vier Läufe lang.**
 
 - **#122 Die KÜNDIGUNGSseite ist NICHT ereignisorientiert — und das ist vorerst Absicht.**
   Nachgesehen nach der Frage, ob #120 dort auch fällig ist: von fünf Gründen in
