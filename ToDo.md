@@ -327,6 +327,34 @@
     von etwas anderem handelte. Eine **eigene Begründung für die Bündnisentscheidung** würde beides
     verbessern: die Entscheidung und ihre Messbarkeit.
 
+- **#120 ⚠ Die Druckanzeige ZUM Bündnis hin wirkt nicht — derselbe Defekt, den #106 auf der
+  Gegenseite behoben hat.** Gemessen in `docs/sim-runs/arms2-pressure-reasons`, in **beiden Armen
+  gleich**: `ally_pressure` verschiebt `seek_ally` nicht.
+
+  | | ja bei Druck | ja ohne Druck |
+  |---|---|---|
+  | shared-off, ohne Pakt | 5/80 = **6 %** | 2/42 = **5 %** |
+  | shared-off, schon verbündet | 6/102 = **6 %** | 1/11 = 9 % |
+
+  - Der Grund steht daneben: der Druck liegt an **182 von 235 Zügen (77 %)** an. Was drei von vier
+    Runden feuert, ist kein Ereignis, sondern Hintergrundrauschen — **exakt die Diagnose aus #106**
+    („ein anhaltender Zustand ist kein Gate, sondern eine Dauereinladung"), nur auf der Eingangsseite.
+  - Zu tun: `alliance_pressure()` auf **Übergänge** umstellen, wie es #106 mit `llm_prev_dominance`
+    vormacht — nicht „du bist bedrängt", sondern „du bist **seit dieser Runde** bedrängt". Und prüfen,
+    ob sie überhaupt anliegen darf, wenn der Spieler bereits alle erreichbaren Partner hat.
+  - ℹ Der shared-on-Arm hat für diese Frage zu kleine Zellen (3/28/16/1) und ist nicht gewertet.
+
+- **#119 ✅ gemessen** — **jede Diplomatie-Aktion trägt ihre eigene Begründung**, 43 von 43, kein
+  leeres Feld, kein Fallback. Inhaltlich überwiegend zweckgebunden im Sinne von #110 („das Bündnis
+  kauft eine Front frei"), und die `ally_why` zitieren **Zahlen aus dem Prompt**: *„p1 is most
+  aggressive (10 attacks)"* (Ledger), *„We are weaker (dom 0.92)"*. Das #115-Format kommt an.
+  - ⚠ **Slot-Konfundierung:** 18 der 25 `affirm` stammen von *warden* — dem Spieler, der in diesem
+    Seed lange lebt und lange verbündet ist. **Keine Aussage über die Persona**; dafür gilt weiter
+    BALANCE §17a (slot-rotiert), siehe #111.
+  - ⚠ **Loglücke:** `seek_ally` steht nur innerhalb von `doctrine`, nicht als eigenes Feld. Wer nur
+    die Diplomatie-Aktionen liest, kann ein „Ja ohne Vorschlag" nicht von einem „Nein" unterscheiden.
+    Beim nächsten Eingriff mitziehen.
+
 - **#117 ✅ gebaut** (Prüfschritt `alli`) — **Druckanzeige statt Gate beim Kündigen.**
   Kehrt die Hälfte von #95 bewusst um. Der Fix machte damals **zwei** Dinge zugleich — `affirm` als Zug
   benennen **und** die Optionen an stillen Zügen verstecken — und gemessen wurde nur das Paar. Das
@@ -338,6 +366,21 @@
   - ⚠ **Risiko benannt:** ohne Gate könnte das Modell wieder jedes Bündnis brechen (der #95-Befund:
     8 von 8). Dagegen stehen jetzt die ausdrückliche Vermutung („STANDS unless you act"), `affirm` als
     echter Zug und der quantifizierte Druck — statt eines versteckten Angebots. **Das ist zu messen.**
+  - ✅ **GEMESSEN, Risiko nicht eingetreten** (`docs/sim-runs/arms2-pressure-reasons`, beide Arme):
+    **25 `affirm` gegen 4 `terminate`** im langen Arm, rund **6:1 zugunsten des Haltens**. Kein
+    #95-Modus.
+  - ✅ **Und der Verrat sitzt jetzt richtig:** Kündigungen bei **T20/T38/T41/T58**, verteilt über die
+    Partie, bei **null Eliminierungen** im ganzen Lauf. Klarster Beleg, T14, warlord, an einem
+    `affirm`: *„Keep p2 stable to focus on crushing p3. **Break pact later when ready for p2.**"* —
+    ein terminierter Plan, den ein binäres Gate gar nicht ausdrücken kann.
+  - ✅ **Die Kündigungsfrist wird zum Argument**, erstmals: *„breaking costs 5t notice"* (T19),
+    *„too early to break (5t notice)"* (T41), und am schärfsten *„Notice period binds us for 5 turns,
+    but we can win before it matters"* (T41) — die Frist gegen den erwarteten Siegzeitpunkt gerechnet.
+    Das ist FUT-49s Laufzeit-als-Verhandlungsachse, und sie kommt ohne weiteres Zutun an.
+  - ⚠ **Ein Missverständnis** bei T58: *„Exploit the 5t notice period to attack p2's weaker systems"* —
+    geht nicht, `_alliance_binds()` (AL-23a) hält den Pakt während der Frist bindend, und der Prompt
+    sagt es im Regelteil auch. 3 von 4 Kündigungen behandeln die Frist korrekt. Erwägen, die Zeile
+    **beim Kündigen selbst** zu wiederholen statt nur in den Regeln.
   - Gegengeprüft in beide Richtungen: ohne Druck bleiben die Größen leer, mit wiederhergestelltem Gate
     verschwinden `affirm`/`terminate` aus Text und Grammatik.
 

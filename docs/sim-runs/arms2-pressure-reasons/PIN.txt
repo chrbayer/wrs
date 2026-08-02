@@ -1,0 +1,13 @@
+Zweiter Durchgang beider Arme — mit #117 (Druckanzeige statt Gate) und #119 (Begruendung je Entscheidung).
+Commit: 3d4b8b4   Binary: exports/wrs_sim_arms2
+Gleicher Seed 42, gleiche Rotation, dom60, 100 Runden. Unterschied: nur --allied-victory.
+Vorlauf: docs/sim-runs/arms-shared-on-off (ohne #117/#119)
+
+Die Fragen:
+ 1) ⚠ HAUPTRISIKO: bricht das Modell ohne Gate wieder JEDES Buendnis? #95 mass 8 von 8.
+    Dagegen stehen die Vermutung ("STANDS unless you act"), affirm als echter Zug und der Druck.
+ 2) Bricht es dort, WO der Druck steht — also beim schwaecheren Partner mit schlagbarem Rivalen?
+ 3) Was sagen die neuen why-Felder? Erstmals eine Begruendung JE ENTSCHEIDUNG statt einer pro Zug.
+ 4) NEIN UNTER DRUCK gegen JA OHNE DRUCK (ally_pressure) — erwogene Ablehnung gegen Reflex.
+ 5) Unterscheiden sich die Arme im Buendnisverhalten? Beim letzten Mal: gar nicht.
+⚠ Ein Spiel je Arm — Richtung, nicht Groesse.
