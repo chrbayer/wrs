@@ -1,0 +1,21 @@
+FUT-49 — erste Messung auf KORRIGIERTER Grundlage. Zwei Arme, gleicher Seed 42, gleiche Rotation.
+Commit: e07f545   Binary: exports/wrs_sim_arms
+Unterschied zwischen den Armen: NUR --allied-victory. Sonst identisch (dom60, small, 100 Runden).
+
+Was seit der letzten Messung repariert ist:
+  #104 Kuendigungsfristen laufen ueberhaupt ab      #105/#109 Abkuehlzeit wirkt und der Parser haelt sie
+  #112 seek_ally (ob ueberhaupt) + Gegendruck        #106 Kuendigungsgate ist ein Ereignis, kein Zustand
+  #110 der Prompt erklaert, was ein Buendnis bringt  #115 Partneroption im Angriffsformat mit Urteil
+  #114 ⚠ das Modell spielt jetzt auf das RICHTIGE Ziel — vorher stand CONQUEST im Prompt bei dom60
+
+Die Frage je Arm:
+  shared-on  — Buendnis kann in einen Sieg umgewandelt werden. Erwartung: Paktbereitschaft hoeher,
+               Kuendigung selten, Endspiel als geteilter Sieg plausibel.
+  shared-off — ein Buendnis kann NIE zum Sieg fuehren, es ist rein instrumentell: ueberleben, dann
+               verraten. Das ist die Lage, fuer die AL-69/LM-45 gebaut wurden und die nie sauber
+               gemessen wurde. Erwartung: Pakte entstehen spaeter und werden gebrochen.
+  ⚠ Faellt der Unterschied AUS, ist das der Befund — dann richtet sich das Modell nicht nach dem Ziel.
+
+Nebenbei je Arm: seek_ally-Quote, die #115-Zitatquoten (Vorab-Kriterium: deutlich ueber 0-2,6 %),
+Dominanzanteil (bisher 76-91 %), Paktzahl, Kuendigungen, Sperrverletzungen.
+⚠ EIN Spiel je Arm — Richtung, nicht Groesse.

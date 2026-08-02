@@ -283,6 +283,21 @@
   - Jetzt wird der Antragsteller zuerst protokolliert. **Vor der nächsten Auswertung neu erheben.**
   - Lehre: eine Auswertung, die eine Richtung braucht, muss prüfen, ob das Log sie überhaupt noch trägt.
 
+- **#116** **AL-01b nimmt den letzten beiden die Verratsentscheidung ab — `alive <= 2` ist toter Code.**
+  Gemessen im shared-off-Arm (`docs/sim-runs/arms-shared-on-off`): bei T52 waren nur noch p2 und p3
+  übrig **und verbündet**, also ein Block aus allen Aktiven — `dissolved_total_bloc` löste beide Pakte
+  sofort auf, p2 gewann T53 allein.
+  - Die Regel tut damit genau, was sie soll. Aber die **Endspiel-Bedingung des Kündigungsgates**
+    (`alive <= 2` → „ihr beide seid die letzten, dieser Pakt entscheidet das Spiel") kann bei vier
+    Spielern **nie feuern**: entweder sind die letzten beiden verbündet — dann löst AL-01b vorher auf —
+    oder sie sind es nicht, dann gibt es nichts zu kündigen.
+  - ⚠ Damit tritt die Lage, für die **AL-69 und LM-45** gebaut wurden, nie ein. Zu klären: ist das
+    gewollt (die Obergrenze ersetzt die Entscheidung) oder soll der Verrat die Gelegenheit behalten?
+  - ⚠ **Zweitbefund zur Messbarkeit:** `seek_ally` unterdrückt Vorschläge so wirksam, dass nur noch
+    **10 Diplomatie-Entscheidungen je Arm** anfielen (vorher 30–59). Die Zitatquote für #115 hat damit
+    keinen tragfähigen Nenner mehr — **die Reparatur hat das Messinstrument unbrauchbar gemacht.**
+    Entweder mehr Spiele oder ein Maß, das nicht an Diplomatie-Aktionen hängt.
+
 - **#106 ✅ behoben** (Prüfschritt `alli`) — **das Kündigungsgate schließt wieder.**
   Die Dominanzbedingung war ein **Zustand** („deine Dominanz ist hoch"), drei der vier Gate-Gründe sind
   **Ereignisse**. Ein anhaltender Zustand ist kein Gate, sondern eine Dauereinladung: p1s Dominanz fiel in
