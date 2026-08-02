@@ -1362,9 +1362,24 @@ static func alliance_pressure_parts(state: Dictionary) -> Array:
 	return parts
 
 
+## ToDo #124 — ABLATION HOOK, for measurement only. `WRS_ABLATE=ally_pressure` computes the pressure and
+## logs it exactly as usual, but does not put it in the prompt.
+##
+## ⚠ Why this has to exist in the shipped code rather than in a patched throwaway build. #120 measured
+## seek_ally at 60 % under pressure against 10 % without (p = 2.3e-04) — but the pressure fires precisely
+## when a front opens or dominance slides, which are the turns a pact makes sense anyway. The crosstab
+## therefore cannot separate "the LINE moved the model" from "the SITUATION moved the model, and the line
+## merely happened to be there". Only an arm that sees the same boards WITHOUT the line can, and it is
+## worth nothing unless the suppressed pressure is still recorded — the comparison is seek_ally against a
+## pressure the model never read. A patched binary would leave no trace of what was patched; this is one
+## documented switch, testable and re-runnable.
+static func _ablated(what: String) -> bool:
+	return what in OS.get_environment("WRS_ABLATE").split(",", false)
+
+
 static func alliance_pressure(state: Dictionary) -> String:
 	var parts: Array = alliance_pressure_parts(state)
-	if parts.is_empty():
+	if parts.is_empty() or _ablated("ally_pressure"):
 		return ""
 	return "\n\nPRESSURE TO ALLY (what CHANGED this turn to make a pact pay — it does not say with whom): " \
 		+ "; ".join(parts) + "."

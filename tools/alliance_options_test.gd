@@ -36,6 +36,7 @@ func _init() -> void:
 	_check_real_events_still_show_as_pressure()
 	_check_entry_pressure_reports_a_change_not_a_state()
 	_check_entry_pressure_is_silent_when_it_points_nowhere()
+	_check_ablation_hides_the_line_but_not_the_measurement()
 	_check_notice_says_what_it_forbids()
 	if _fails.is_empty():
 		print("[alli] RESULT PASS — options match the join rule; each member gets its own negotiation")
@@ -553,3 +554,32 @@ func _check_notice_says_what_it_forbids() -> void:
 	if not ("attack" in stakes and ("NEITHER" in stakes or "neither" in stakes)):
 		_fails.append("the notice period does not say that attacking stays barred during it — got '%s'"
 			% stakes + "; that is the reading that produced a termination for a window that does not exist")
+
+
+## ToDo #124 — the ablation switch must hide the LINE and keep the MEASUREMENT.
+## The control arm compares seek_ally against a pressure the model never read; if the switch also silenced
+## the logging there would be nothing left to compare against, and the arm would look like a clean null.
+func _check_ablation_hides_the_line_but_not_the_measurement() -> void:
+	var st := _state([])
+	st["owned_systems"] = [{"position": Vector2(0, 0)}]
+	st["known_systems"] = [{"owner_id": 1, "position": Vector2(10, 0)},
+		{"owner_id": 2, "position": Vector2(-10, 0)}]
+	st["own_dominance"] = 0.70
+	st["prev_fronts"] = 1
+	st["prev_free_near"] = 2
+	st["prev_dominance"] = 0.95
+	# Control first — without pressure on this board the ablation would prove nothing.
+	if LlmPromptBuilder.alliance_pressure(st).is_empty():
+		_fails.append("control failed — no pressure on the reference board, so the ablation proves nothing")
+	OS.set_environment("WRS_ABLATE", "ally_pressure")
+	var text := LlmPromptBuilder.alliance_pressure(st)
+	var parts: Array = LlmPromptBuilder.alliance_pressure_parts(st)
+	OS.set_environment("WRS_ABLATE", "")
+	if not text.is_empty():
+		_fails.append("the ablation did not remove the line from the prompt — got '%s'" % text)
+	if parts.is_empty():
+		_fails.append("the ablation also killed the measurement — the control arm would then compare "
+			+ "seek_ally against nothing and read as a clean null")
+	# And it must switch back off, or every later run is silently ablated.
+	if LlmPromptBuilder.alliance_pressure(st).is_empty():
+		_fails.append("the pressure stayed suppressed after the switch was cleared")
