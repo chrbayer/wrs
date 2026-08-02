@@ -28,6 +28,7 @@ func _init() -> void:
 	_check_parser_refuses_a_barred_partner()
 	_check_rules_explain_what_a_pact_buys()
 	_check_grammar_rule_names_are_legal()
+	_check_every_decision_carries_its_own_reason()
 	_check_seek_ally_is_binding()
 	_check_affirm_is_offered_beside_terminate()
 	_check_the_pact_is_always_on_the_table()
@@ -378,4 +379,45 @@ func _check_seek_ally_is_binding() -> void:
 	# A missing field keeps the old behaviour, so nothing breaks on a non-grammar path.
 	if ctl._parse_diplomacy("{" + body + "}", st).size() != 1:
 		_fails.append("omitting seek_ally changed behaviour — old logs and the fallback path break")
+	ctl.free()
+
+
+## ToDo #119 — each diplomacy decision states ITS OWN reason.
+##
+## ⚠ Measured cause: the doctrine carries ONE `reason` for the whole turn — posture, production and
+## diplomacy together — so in 6 of 20 alliance decisions it said nothing about the pact at all. Not
+## because the information was missing, but because the turn was about something else. A shared reason
+## also gives the citation measure the wrong denominator.
+##
+## `ally_why` follows the speak/message shape and exists only when the answer is YES: forcing a
+## justification out of every "no" would yield boilerplate that looks like thought and is not.
+func _check_every_decision_carries_its_own_reason() -> void:
+	# ⚠ TWO fixtures: with an open negotiation the queue (3′b) bars new proposals, so `dneg` is absent
+	# for the right reason — asking for it there would have failed on the wrong rule.
+	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
+	st["negotiations"] = [{"negotiation_id": "neg_0", "player_a": 2, "player_b": 0,
+		"terms": {}, "approved_by": [2], "last_modified_by": 2}]
+	var g := LlmPromptBuilder.stage1_grammar(Ruleset.new(), st)
+	var free_board := _state([])
+	var gneg := LlmPromptBuilder.stage1_grammar(Ruleset.new(), free_board)
+	for line in gneg.split("\n"):
+		if line.begins_with("dneg") and not "why" in line:
+			_fails.append("grammar rule dneg carries no \"why\" — the partner choice stays unexplained")
+	for rule in ["dappr", "dterm", "daff"]:
+		var found := false
+		for line in g.split("\n"):
+			if line.begins_with(rule) and "why" in line:
+				found = true
+		if not found:
+			_fails.append("grammar rule %s carries no \"why\" — that decision stays unexplained" % rule)
+	if not "ally-why" in g and not "ally_why" in g:
+		_fails.append("seek_ally carries no reason when it is yes")
+	# The parser must keep it, or the field would be write-only.
+	var ctl = load("res://scripts/llm_ai_controller.gd").new()
+	var doc := '{"posture":"defend","primary_target_owner":-1,"production_stance":"fighters",' \
+		+ '"reason":"x","notes":[],"seek_ally":false,"speak":false,' \
+		+ '"diplomacy":[{"type":"affirm","id":"al_0","why":"holds my north flank"}]}'
+	var acts: Array = ctl._parse_diplomacy(doc, st)
+	if acts.size() != 1 or not "flank" in str(acts[0].get("why", "")):
+		_fails.append("the parser dropped the per-action why — got %s" % str(acts))
 	ctl.free()

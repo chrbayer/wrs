@@ -233,8 +233,8 @@ static func output_schema(ruleset = null) -> String:
 	var s1 := "{\"posture\": \"expand\"|\"attack\"|\"consolidate\"|\"defend\", \"primary_target_owner\": <player_id or -1>, \"production_stance\": \"fighters\"|\"bombers\"|\"upgrade\"|\"batteries\", \"reason\": \"<short>\""
 	if rs.diplomacy:
 		s1 += ", \"notes\": [{\"p\": <player id>, \"trust\": \"hostile\"|\"wary\"|\"neutral\"|\"reliable\", \"why\": \"<what they DID to earn it, max %d chars>\"}] — usually [], see YOUR READ" % _NOTE_MAX_LEN
-		s1 += ", \"seek_ally\": <false is the DEFAULT — you stay INDEPENDENT and propose nothing. Set true ONLY when the board gives you a concrete reason this turn (see PRESSURE TO ALLY); a `negotiate` is IGNORED while this is false>"
-		s1 += ", \"diplomacy\": [{\"type\": \"negotiate\"|\"approve\"|\"cancel\"|\"terminate\"|\"affirm\", \"id\": \"<id from the DIPLOMACY OPTIONS>\", \"offer_f\": <int, negotiate only, optional>, \"offer_b\": <int>, \"demand_f\": <int>, \"demand_b\": <int>}], \"speak\": <false is the DEFAULT — you send NOTHING; set true ONLY at a rare inflection point when you truly have a message worth sending>, \"message\": {\"text\": \"<in-character>\", \"to\": <player id or -1 all>} — include the \"message\" field ONLY when \"speak\" is true"
+		s1 += ", \"seek_ally\": <false is the DEFAULT — you stay INDEPENDENT and propose nothing. Set true ONLY when the board gives you a concrete reason this turn (see PRESSURE TO ALLY), and then say why in \"ally_why\" (<= %d chars); a `negotiate` is IGNORED while this is false>" % _NOTE_MAX_LEN
+		s1 += ", \"diplomacy\": [{\"type\": \"negotiate\"|\"approve\"|\"cancel\"|\"terminate\"|\"affirm\", \"id\": \"<id from the DIPLOMACY OPTIONS>\", \"why\": \"<why THIS one, in your own words>\", \"offer_f\": <int, negotiate only, optional>, \"offer_b\": <int>, \"demand_f\": <int>, \"demand_b\": <int>}], \"speak\": <false is the DEFAULT — you send NOTHING; set true ONLY at a rare inflection point when you truly have a message worth sending>, \"message\": {\"text\": \"<in-character>\", \"to\": <player id or -1 all>} — include the \"message\" field ONLY when \"speak\" is true"
 	s1 += "}"
 	var raidpart := ", \"raid\": <bool, hit-and-run: damage then return, never occupies>" if rs.raid_mode else ""
 	var keys: Array[String] = []
@@ -959,7 +959,7 @@ static func _gbnf_str_lit(s: String) -> String:
 static func _diplo_rules(state: Dictionary) -> String:
 	var lines: Array[String] = ['diplo   ::= "[" ws ( dact ( ws "," ws dact )* ws )? "]"']
 	if state.is_empty():
-		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ( ws "," ws ship )? ws "}"')
+		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )? ws "}"')
 		lines.append('dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\"" | "\\"affirm\\""')
 		return "\n".join(lines)
 
@@ -971,7 +971,7 @@ static func _diplo_rules(state: Dictionary) -> String:
 		var pids: Array[String] = []
 		for i in sets["partner_ids"]:
 			pids.append(_gbnf_str_lit(str(i)))
-		rules.append('dneg    ::= "{" ws "\\"type\\"" ws ":" ws "\\"negotiate\\"" ws "," ws "\\"id\\"" ws ":" ws dpid ( ws "," ws ship )? ws "}"')
+		rules.append('dneg    ::= "{" ws "\\"type\\"" ws ":" ws "\\"negotiate\\"" ws "," ws "\\"id\\"" ws ":" ws dpid ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )? ws "}"')
 		rules.append("dpid    ::= " + " | ".join(pids))
 	if not sets["offer_ids"].is_empty():
 		alts.append("dappr")
@@ -979,8 +979,8 @@ static func _diplo_rules(state: Dictionary) -> String:
 		var oids: Array[String] = []
 		for o in sets["offer_ids"]:
 			oids.append(_gbnf_str_lit(str(o)))
-		rules.append('dappr   ::= "{" ws "\\"type\\"" ws ":" ws "\\"approve\\"" ws "," ws "\\"id\\"" ws ":" ws doff ws "}"')
-		rules.append('dcanc   ::= "{" ws "\\"type\\"" ws ":" ws "\\"cancel\\"" ws "," ws "\\"id\\"" ws ":" ws doff ws "}"')
+		rules.append('dappr   ::= "{" ws "\\"type\\"" ws ":" ws "\\"approve\\"" ws "," ws "\\"id\\"" ws ":" ws doff ws "," ws "\\"why\\"" ws ":" ws string ws "}"')
+		rules.append('dcanc   ::= "{" ws "\\"type\\"" ws ":" ws "\\"cancel\\"" ws "," ws "\\"id\\"" ws ":" ws doff ws "," ws "\\"why\\"" ws ":" ws string ws "}"')
 		rules.append("doff    ::= " + " | ".join(oids))
 	if not sets["alliance_ids"].is_empty():
 		# #95: `affirm` sits beside `terminate` on purpose. While breaking the pact was the ONLY legal
@@ -994,8 +994,8 @@ static func _diplo_rules(state: Dictionary) -> String:
 		var aids: Array[String] = []
 		for a in sets["alliance_ids"]:
 			aids.append(_gbnf_str_lit(str(a)))
-		rules.append('dterm   ::= "{" ws "\\"type\\"" ws ":" ws "\\"terminate\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "}"')
-		rules.append('daff    ::= "{" ws "\\"type\\"" ws ":" ws "\\"affirm\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "}"')
+		rules.append('dterm   ::= "{" ws "\\"type\\"" ws ":" ws "\\"terminate\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "," ws "\\"why\\"" ws ":" ws string ws "}"')
+		rules.append('daff    ::= "{" ws "\\"type\\"" ws ":" ws "\\"affirm\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "," ws "\\"why\\"" ws ":" ws string ws "}"')
 		rules.append("dall    ::= " + " | ".join(aids))
 	if alts.is_empty():
 		# Nothing legal this turn — the list can only stay empty. NO `ws` between the brackets: with a
@@ -1515,11 +1515,11 @@ static func _sys_pos(sys) -> Vector2:
 ## the model never even emits them (the sub-rules stay defined but unreferenced — harmless in GBNF). Keeps
 ## the grammar consistent with output_schema, which also drops those keys.
 static func stage1_grammar(ruleset = null, state: Dictionary = {}) -> String:
-	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws yesno ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
+	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws allypart ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
 notes   ::= "[" ws ( note ( ws "," ws note )* ws )? "]"
 note    ::= "{" ws "\\"p\\"" ws ":" ws int ws "," ws "\\"trust\\"" ws ":" ws trustval ws "," ws "\\"why\\"" ws ":" ws string ws "}"
 trustval ::= "\\"hostile\\"" | "\\"wary\\"" | "\\"neutral\\"" | "\\"reliable\\""
-yesno   ::= "true" | "false"
+allypart ::= "false" | "true" ws "," ws "\\"ally_why\\"" ws ":" ws string
 chatpart ::= "false" | "true" ws "," ws "\\"message\\"" ws ":" ws msg
 msg     ::= "{" ws "\\"text\\"" ws ":" ws string ws "," ws "\\"to\\"" ws ":" ws int ws "}"
 posture ::= "\\"expand\\"" | "\\"attack\\"" | "\\"consolidate\\"" | "\\"defend\\""
@@ -1532,7 +1532,7 @@ ws      ::= [ \\t\\n]*"""
 	if not _rs(ruleset).diplomacy:
 		# FUT-47 B: the subjective notes go with diplomacy — they capture SOCIAL reads (lies, taunts,
 		# broken promises) that only exist once chat/alliances do. Removed in the same replace.
-		g = g.replace(""" ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws yesno ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart""", "")
+		g = g.replace(""" ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws allypart ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart""", "")
 	return g
 
 

@@ -82,21 +82,36 @@ def main():
             for a in r.get("diplomacy", []):
                 per_kind[str(a.get("type"))] += 1
         print("   Aktionen: %s" % ", ".join("%s %d" % kv for kv in sorted(per_kind.items())))
+        # ToDo #119 — zaehle ueber die Begruendung DIESER Entscheidung, nicht ueber die gemeinsame
+        # Zug-Begruendung. Letztere handelt in 6 von 20 Faellen von etwas ganz anderem, was den Nenner
+        # verdirbt. Faellt why weg (aeltere Binaries), wird auf die alte Quelle zurueckgefallen.
+        def _text(r):
+            whys = " ".join(str(a.get("why", "")) for a in r.get("diplomacy", []))
+            return whys if whys.strip() else str(r.get("doctrine", {}).get("reason", ""))
         for label, pat in FACETS:
             rx = re.compile(pat, re.I)
-            hits = [r for r in diplo_rows if rx.search(str(r.get("doctrine", {}).get("reason", "")))]
+            hits = [r for r in diplo_rows if rx.search(_text(r))]
             print("   %-26s %3d von %3d  (%4.1f %%)" % (
                 label, len(hits), len(diplo_rows), 100.0 * len(hits) / len(diplo_rows)))
             for r in hits[:2]:
                 print("        z.B. T%-3d p%d: %s" % (
                     r["turn"], r["player"],
-                    str(r.get("doctrine", {}).get("reason", ""))[:120]))
+                    _text(r)[:120]))
         # ToDo #112 — wurde die ausdrueckliche Ja/Nein-Entscheidung ueberhaupt getroffen, und wie?
         seek = [r for r in rows if "seek_ally" in r.get("doctrine", {})]
         if seek:
             yes = sum(1 for r in seek if r["doctrine"]["seek_ally"])
             print("   %-26s %3d von %3d Zuegen ja  (%4.1f %%)  <- seek_ally, Vorgabe ist NEIN" % (
                 "Buendnis gesucht", yes, len(seek), 100.0 * yes / len(seek)))
+            # ToDo #119 — die interessante Zahl ist das NEIN UNTER DRUCK: eine erwogene Ablehnung.
+            pres = [r for r in seek if "ally_pressure" in r]
+            if pres:
+                pn = [r for r in pres if r["ally_pressure"]]
+                no_p = sum(1 for r in pn if not r["doctrine"]["seek_ally"])
+                yes_np = sum(1 for r in pres if not r["ally_pressure"] and r["doctrine"]["seek_ally"])
+                print("   %-26s Druck lag an: %d Zuege | davon NEIN: %d (erwogene Ablehnung)" % (
+                    "", len(pn), no_p))
+                print("   %-26s ⚠ JA OHNE Druck: %d — das waere der Reflex" % ("", yes_np))
         else:
             print("   (seek_ally nicht im Log — Feld fehlt oder Binary ist aelter)")
         # Der Kontrast: Dominanz war bisher der Grund fuer praktisch alles.

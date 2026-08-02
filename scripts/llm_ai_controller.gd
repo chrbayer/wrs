@@ -207,6 +207,10 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	if doctrine_raw.is_empty():
 		return fb.call("no Stage 1 response" + (" — " + last_chat_error if not last_chat_error.is_empty() else " (empty content)"))
 	rec["doctrine"] = doctrine
+	# ToDo #119 — was the board ARGUING for a pact when the answer came? Without this the 95 % of turns
+	# answering "no" are indistinguishable: a considered refusal under pressure and a trivial one with
+	# nothing to weigh look identical. One boolean beats forcing a justification out of every non-action.
+	rec["ally_pressure"] = not LlmPromptBuilder.alliance_pressure(state).is_empty()
 	rec["doctrine_parsed"] = not doctrine.is_empty()
 	# FUT-47 B: fold THIS turn's reads in before anything downstream reads them — a judgement the model just
 	# formed (a downgrade to "hostile" after a broken promise) has to colour the very message that answers it,
@@ -771,6 +775,9 @@ func _parse_doctrine(content: String) -> Dictionary:
 		# ToDo #112 — carried so the DECISION is measurable, not just its effect. The binding happens in
 		# _parse_diplomacy off the raw content; without this line the field would work and be invisible.
 		"seek_ally": bool(data.get("seek_ally", true)),
+		# ToDo #119 — the reason for SEEKING one, present only when the answer is yes (the speak/message
+		# shape). A justification forced on every "no" would produce boilerplate that looks like thought.
+		"ally_why": str(data.get("ally_why", "")),
 		"notes": notes,
 	}
 
@@ -847,19 +854,19 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 		seen[key] = true
 		if t == "negotiate" and ids.is_valid_int() and allow_new \
 				and (not has_state or valid_partners.has(str(ids.to_int()))):
-			actions.append({"type": "negotiate", "partner_id": ids.to_int(),
+			actions.append({"type": "negotiate", "partner_id": ids.to_int(), "why": str(a.get("why", "")),
 				"offer_f": maxi(0, int(a.get("offer_f", 0))), "offer_b": maxi(0, int(a.get("offer_b", 0))),
 				"demand_f": maxi(0, int(a.get("demand_f", 0))), "demand_b": maxi(0, int(a.get("demand_b", 0)))})
 		elif t == "approve" and allow_new and (not has_state or valid_offers.has(ids)):
-			actions.append({"type": "approve", "negotiation_id": ids})
+			actions.append({"type": "approve", "negotiation_id": ids, "why": str(a.get("why", ""))})
 		elif t == "cancel" and (not has_state or valid_offers.has(ids)):
-			actions.append({"type": "cancel", "negotiation_id": ids})
+			actions.append({"type": "cancel", "negotiation_id": ids, "why": str(a.get("why", ""))})
 		elif t == "terminate" and (not has_state or valid_alliances.has(ids)):
-			actions.append({"type": "terminate", "alliance_id": ids})
+			actions.append({"type": "terminate", "alliance_id": ids, "why": str(a.get("why", ""))})
 		elif t == "affirm" and (not has_state or valid_alliances.has(ids)):
 			# #95: standing by the pact. Deliberately a no-op on the map — it exists so that "keep the
 			# alliance" is a move the model can make, not merely the absence of one. See _diplo_rules.
-			actions.append({"type": "affirm", "alliance_id": ids})
+			actions.append({"type": "affirm", "alliance_id": ids, "why": str(a.get("why", ""))})
 	return actions
 
 
