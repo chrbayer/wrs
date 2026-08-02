@@ -279,90 +279,89 @@ static func alliance_proposals_allowed(state: Dictionary) -> bool:
 		if o >= 0 and o != pid:
 			return true  # a rival system is on the map for us — real intel exists
 	return false
-
-
-## #95: EVENT GATE on the alliance actions (terminate / affirm).
+## FUT-49 / ToDo #117 — PRESSURE to break the pact, quantified, EVERY turn. Not a gate.
 ##
-## Why a gate and not an instruction. The model treats the "diplomacy" list as something to FILL, and the
-## prompt already asks it not to ("MOST turns leave it EMPTY []") — that does not hold. Measured twice on
-## the same seeds: while `terminate` was the only legal move an allied player had, it broke 8 of 8
-## alliances, median lifetime 1 turn, with reasons that never mentioned the alliance. Adding `affirm`
-## beside it flipped the reflex instead of removing it — 506 affirmations over 762 decisions (66% of all
-## turns), 1 of 8 alliances broken, and every game ended in a shared win where every game had been solo.
-## Same lesson as the FUT-47 B notes, where a text rule got the conduct share to 56% and an EVENT GATE got
-## it to 67%: gating beats instructing.
+## ⚠ This replaces the event gate of #95/#106, on the same reasoning that fixed the entry side. There,
+## "stay independent" was the absence of a move and the model proposed constantly; the answer was NOT to
+## hide partners but to ask explicitly every turn (`seek_ally`, default no) and to compute the reasons FOR
+## a pact (`alliance_pressure`). The exit had the mirror defect — the option was hidden on most turns, so
+## the decision was never put — and it takes the mirror answer: ask every turn, and quantify.
 ##
-## So the pact is only up for reconsideration when something actually happened. On a quiet turn the ids are
-## absent, the grammar has nothing to offer, and silence is structural rather than requested. Returns the
-## REASON (shown in the options, so the model knows what it is being asked about — the same salience move
-## as putting shield costs on the pair, FUT-40 D), or "" when nothing warrants it.
-static func alliance_action_reason(state: Dictionary, partner: int) -> String:
+## The gate also put betrayal in the wrong PLACE. Its sharpest condition was "only two of you left", which
+## is far too late: the moment that matters is when a weaker partner sees its ally running away with the
+## game while a beatable rival is still on the board. Breaking then and siding with that rival is the only
+## move that does anything about an overmighty partner — and how quickly a player reaches for it is
+## exactly what a PERSONA should decide, which a binary gate cannot express at all.
+##
+## So these are magnitudes that GROW as the situation worsens, never a verdict (§7.13).
+static func alliance_break_pressure(state: Dictionary, partner: int) -> String:
 	var pid: int = int(state.get("player_id", -1))
 	var turn: int = int(state.get("current_turn", 0))
+	var parts: Array[String] = []
 
-	# (1) Endgame: only the two of you left. LM-45 names exactly this case — a pact that can no longer be
-	# converted is a stalemate, so the decision has to be ON THE TABLE here.
+	# 1 — how far ahead the ally has got. The core of the weak-partner case: an ally that outgrows you is
+	# not a shield any more, it is the player you will have to beat.
+	var mine: int = state.get("owned_systems", []).size()
+	var theirs := 0
+	var others: Dictionary = {}
+	for k in state.get("known_systems", []):
+		var o: int = int(k.get("owner_id", -1))
+		if o == partner:
+			theirs += 1
+		elif o >= 0 and o != pid:
+			others[o] = int(others.get(o, 0)) + 1
+	if theirs > 0 and mine > 0 and float(theirs) / float(mine) >= 1.25:
+		parts.append("your ally holds %.1fx your systems (%d against %d) — an ally that outgrows you is the player you will have to beat" % [float(theirs) / float(mine), theirs, mine])
+
+	# 2 — how long it has run. A pact that has held a long time without closing the gap is an arrangement,
+	# not a plan.
+	for al in state.get("alliances", []):
+		if str(al.get("status", "")) != "active":
+			continue
+		var a: int = int(al.get("player_a", -1))
+		var b: int = int(al.get("player_b", -1))
+		if (a != pid or b != partner) and (b != pid or a != partner):
+			continue
+		var held: int = turn - int(al.get("formed_turn", turn))
+		if held >= 8:
+			parts.append("it has held %d turns" % held)
+
+	# 3 — the alternative, which the old gate could never suggest: side with a WEAKER rival and put the
+	# overmighty ally between two fronts.
+	var best_alt := -1
+	var best_sz := 1 << 30
+	for o2 in others:
+		var sz: int = int(others[o2])
+		if sz < theirs and sz < best_sz:
+			best_sz = sz
+			best_alt = int(o2)
+	if best_alt >= 0 and theirs > mine:
+		parts.append("p%d is weaker (%d systems) and still free — siding with them would put your ally between two fronts" % [best_alt, best_sz])
+
+	# 4 — what they did to you. Genuine events, kept from the old gate.
+	for r in state.get("relations", []):
+		if int(r.get("a", -1)) != partner or int(r.get("t", -1)) != pid:
+			continue
+		if not (r.get("betrayals", []) as Array).is_empty():
+			parts.append("they have broken a pact with you before")
+		if turn - int(r.get("last_turn", -99)) <= ShipTypes.ALLY_GRIEVANCE_WINDOW \
+				and (int(r.get("attacks", 0)) > 0 or int(r.get("systems_taken", 0)) > 0):
+			parts.append("they moved against you as recently as turn %d" % int(r.get("last_turn", 0)))
+
+	# 5 — the endgame. Still the sharpest case when it arrives, but no longer the only one.
 	var alive := 0
 	for p in state.get("players_info", []):
 		var elim: bool = bool(p.is_eliminated) if (typeof(p) == TYPE_OBJECT) else bool(p.get("is_eliminated", false))
 		if not elim:
 			alive += 1
 	if alive <= 2:
-		return "you two are the last empires standing — this pact decides the game"
+		parts.append("you two are the last empires standing — this pact decides the game")
 
-	# (2) ToDo #106 — a solo win has JUST come into reach. Measured before this change: p1's dominance
-	# never fell below 1.41 across 58 mentions, so this condition was true every single turn and the
-	# option to break the pact sat permanently on the table — for exactly the player whose betrayal
-	# matters most. That is not a gate, it is a standing invitation, and it is the same defect the entry
-	# side had before #112.
-	#
-	# ⚠ The distinction is EVENT versus STATE. "Your ally attacked you" and "your ally spoke" are things
-	# that happened; "your dominance is high" is a condition that persists. A gate built on a persisting
-	# condition never shuts. So the trigger is the CROSSING: it fires on the turn the leader passes the
-	# threshold, once, and then stays quiet while the lead simply continues.
-	#
-	# The presumption toward keeping the pact falls out of this rather than needing a field of its own:
-	# when the gate is genuinely rare, the alliance stands on every other turn without being questioned.
-	var dom: float = float(state.get("own_dominance", -1.0))
-	var prev_dom: float = float(state.get("new_ai_state", {}).get("llm_prev_dominance", -1.0))
-	if dom >= ShipTypes.REBELLION_DOMINANCE_FACTOR \
-			and (prev_dom < 0.0 or prev_dom < ShipTypes.REBELLION_DOMINANCE_FACTOR):
-		return "your dominance just passed %.2f (now %.2f) — a solo win has come into reach" % [
-			ShipTypes.REBELLION_DOMINANCE_FACTOR, dom]
-
-	# (3) The ally wronged you recently — attacks, taken systems or a recorded betrayal.
-	for r in state.get("relations", []):
-		if int(r.get("a", -1)) != partner or int(r.get("t", -1)) != pid:
-			continue
-		var recent: bool = int(r.get("last_turn", -99)) >= turn - ShipTypes.ALLY_GRIEVANCE_WINDOW
-		var betrayed: bool = not (r.get("betrayals", []) as Array).is_empty()
-		if betrayed:
-			return "they have broken a pact with you before"
-		if recent and (int(r.get("attacks", 0)) > 0 or int(r.get("systems_taken", 0)) > 0):
-			return "they moved against you as recently as turn %d" % int(r.get("last_turn", 0))
-
-	# (4) They said something to you since your last turn — a pact under discussion is a live question.
-	for m in state.get("chat", []):
-		if int(m.get("sender_id", -1)) != partner:
-			continue
-		# Stufe 3′e: bloc messages count as addressed to us when we were in the room at the time — the
-		# recipients snapshot on the message is the authority (AL-71: never anyone else's room).
-		var _to: int = int(m.get("recipient_id", -1))
-		var _for_me: bool = _to in [pid, -1] or (_to == ShipTypes.CHAT_RECIPIENT_BLOC
-			and pid in m.get("recipients", []))
-		if int(m.get("turn", -99)) >= turn - 1 and _for_me:
-			return "they spoke to you on turn %d" % int(m.get("turn", 0))
-
-	return ""
+	if parts.is_empty():
+		return ""
+	return " [PRESSURE TO BREAK: %s]" % "; ".join(parts)
 
 
-## FUT-37: the exact set of diplomacy actions that are legal for this player THIS turn, as ids.
-## Single source of truth for three consumers that must not drift apart: the DIPLOMACY OPTIONS text
-## (diplomacy_options), the Stage-1 grammar (stage1_grammar — which turns these into literal alternatives,
-## so an illegal id is structurally unreachable) and the parse-side filter (_parse_diplomacy).
-## Returns {"offer_ids": Array[String], "alliance_ids": Array[String], "partner_ids": Array[int]}.
-## Ids of the players still in the game, for the bloc cap (AL-01b). `players_info` holds Player objects in
-## SP and dicts after a JSON round-trip, so both shapes are read.
 static func _active_ids(state: Dictionary) -> Array:
 	var out: Array = []
 	for p in state.get("players_info", []):
@@ -411,8 +410,12 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 		if apa != pid and apb != pid:
 			continue
 		var apartner2: int = apb if apa == pid else apa
-		if alliance_action_reason(state, apartner2).is_empty():
-			continue
+		# ToDo #117 — EVERY active pact of ours is on the table EVERY turn. The event gate is gone: it put
+		# the decision in the wrong place (its sharpest condition was "only two left", far too late) and it
+		# could not express SPEED, which is exactly what a persona should decide. What holds pacts together
+		# now is the same thing that holds independence at the entry: a stated presumption plus quantified
+		# pressure, not a hidden option.
+		var _unused_partner := apartner2
 		out["alliance_ids"].append(str(al.get("id", "")))
 
 	# Candidate partners for a NEW proposal (only when we have no pending outgoing offer, and past the
@@ -516,8 +519,8 @@ static func diplomacy_options(state: Dictionary) -> String:
 		# #95: both moves are named, so keeping the pact is a move the model can MAKE rather than the
 		# absence of one. The line only appears at all when the gate opened, and it says WHY — an option
 		# without its reason gets exercised for its own sake (same finding as the shield costs, FUT-40 D).
-		lines.append("- ALLY player %d (alliance id=\"%s\") — UP FOR RECONSIDERATION: %s. affirm to stand by it, or terminate to break it%s%s" % [
-			apartner, str(al.get("id", "")), alliance_action_reason(state, apartner),
+		lines.append("- ALLY player %d (alliance id=\"%s\") — it STANDS unless you act: affirm to keep it (the presumption), or terminate to break it%s%s%s" % [
+			apartner, str(al.get("id", "")), alliance_break_pressure(state, apartner),
 			_standing_tag(state, pid, apartner), alliance_stakes(state, al, apartner)])
 
 	# Candidate partners for a NEW proposal.
@@ -1203,7 +1206,7 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 ## answer (default false) fixes one half of an asymmetry — before it, proposing was a move and NOT
 ## proposing was merely the absence of one, exactly the shape that made the model break every alliance
 ## before `affirm` existed (#95). But a bare default-false would just invert the reflex: never ally.
-## So the board has to be able to ARGUE for a pact, the way alliance_action_reason argues for leaving.
+## So the board has to be able to ARGUE for a pact, the way alliance_break_pressure argues for leaving.
 ##
 ## Per §7.13 these are reasons, not a ranking: they say a pact is warranted, never with whom. The partner
 ## is the persona's choice.

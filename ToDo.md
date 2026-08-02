@@ -283,7 +283,7 @@
   - Jetzt wird der Antragsteller zuerst protokolliert. **Vor der nächsten Auswertung neu erheben.**
   - Lehre: eine Auswertung, die eine Richtung braucht, muss prüfen, ob das Log sie überhaupt noch trägt.
 
-- **#116** **AL-01b nimmt den letzten beiden die Verratsentscheidung ab — `alive <= 2` ist toter Code.**
+- **#116 ✅ geklärt (Nutzer, 2026-08-02): die Verratsentscheidung bleibt** — und das starre Gate war der Fehler, nicht AL-01b.
   Gemessen im shared-off-Arm (`docs/sim-runs/arms-shared-on-off`): bei T52 waren nur noch p2 und p3
   übrig **und verbündet**, also ein Block aus allen Aktiven — `dissolved_total_bloc` löste beide Pakte
   sofort auf, p2 gewann T53 allein.
@@ -293,10 +293,33 @@
     oder sie sind es nicht, dann gibt es nichts zu kündigen.
   - ⚠ Damit tritt die Lage, für die **AL-69 und LM-45** gebaut wurden, nie ein. Zu klären: ist das
     gewollt (die Obergrenze ersetzt die Entscheidung) oder soll der Verrat die Gelegenheit behalten?
+  - ⚠ **Die Auflösung war nie der Mechanismus, sondern der letzte Ausweg.** Verrat gehört viel früher:
+    wenn ein schwächerer Partner sieht, dass sein Verbündeter davonzieht, und noch ein **schlagbarer
+    Gegner** auf dem Brett steht. Sich dann mit dem Schwächeren zusammenzutun ist der einzige Zug, der
+    gegen einen übermächtigen Partner überhaupt etwas ausrichtet — und **wie schnell** ein Spieler dazu
+    greift, ist genau das, was eine Persona entscheiden soll. Ein binäres Gate kann das gar nicht
+    ausdrücken.
+  - **Umgesetzt als #117:** kein Gate mehr, sondern eine **Druckanzeige jede Runde**, spiegelbildlich zu
+    `seek_ally`/`PRESSURE TO ALLY` am Eingang. Der Pakt **steht, sofern man nicht handelt**; `affirm`
+    bleibt ein echter Zug; die Gründe sind quantifiziert und wachsen mit der Lage.
   - ⚠ **Zweitbefund zur Messbarkeit:** `seek_ally` unterdrückt Vorschläge so wirksam, dass nur noch
     **10 Diplomatie-Entscheidungen je Arm** anfielen (vorher 30–59). Die Zitatquote für #115 hat damit
     keinen tragfähigen Nenner mehr — **die Reparatur hat das Messinstrument unbrauchbar gemacht.**
     Entweder mehr Spiele oder ein Maß, das nicht an Diplomatie-Aktionen hängt.
+
+- **#117 ✅ gebaut** (Prüfschritt `alli`) — **Druckanzeige statt Gate beim Kündigen.**
+  Kehrt die Hälfte von #95 bewusst um. Der Fix machte damals **zwei** Dinge zugleich — `affirm` als Zug
+  benennen **und** die Optionen an stillen Zügen verstecken — und gemessen wurde nur das Paar. Das
+  Verstecken hat den Verrat an den falschen Ort gelegt.
+  - **Vier quantifizierte Drücke**, die mit der Lage wachsen: *dein Verbündeter hält das 3,0-fache deiner
+    Sterne*, *der Pakt hält seit 19 Runden*, *p2 ist schwächer und noch frei — mit ihm setzt du deinen
+    Verbündeten zwischen zwei Fronten*, dazu die echten Ereignisse (Angriff, früherer Bruch, Endspiel).
+  - Der dritte Punkt ist der Zug, den das alte Gate **nie vorschlagen konnte**.
+  - ⚠ **Risiko benannt:** ohne Gate könnte das Modell wieder jedes Bündnis brechen (der #95-Befund:
+    8 von 8). Dagegen stehen jetzt die ausdrückliche Vermutung („STANDS unless you act"), `affirm` als
+    echter Zug und der quantifizierte Druck — statt eines versteckten Angebots. **Das ist zu messen.**
+  - Gegengeprüft in beide Richtungen: ohne Druck bleiben die Größen leer, mit wiederhergestelltem Gate
+    verschwinden `affirm`/`terminate` aus Text und Grammatik.
 
 - **#106 ✅ behoben** (Prüfschritt `alli`) — **das Kündigungsgate schließt wieder.**
   Die Dominanzbedingung war ein **Zustand** („deine Dominanz ist hoch"), drei der vier Gate-Gründe sind

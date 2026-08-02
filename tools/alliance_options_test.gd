@@ -30,9 +30,9 @@ func _init() -> void:
 	_check_grammar_rule_names_are_legal()
 	_check_seek_ally_is_binding()
 	_check_affirm_is_offered_beside_terminate()
-	_check_quiet_turn_offers_no_alliance_action()
-	_check_each_gate_event_opens_it()
-	_check_a_lasting_lead_does_not_reopen_the_gate()
+	_check_the_pact_is_always_on_the_table()
+	_check_pressure_grows_with_the_situation()
+	_check_real_events_still_show_as_pressure()
 	if _fails.is_empty():
 		print("[alli] RESULT PASS — options match the join rule; each member gets its own negotiation")
 		quit(0)
@@ -43,56 +43,90 @@ func _init() -> void:
 	quit(1)
 
 
-## #95: the gate must be SHUT on a quiet turn — that is the whole point. With the actions permanently on
-## offer the model filled the slot every round: first breaking 8 of 8 pacts, then affirming on 66% of turns.
-func _check_quiet_turn_offers_no_alliance_action() -> void:
+## ToDo #117 — the pact is on the table EVERY turn; what holds it is the presumption, not a hidden option.
+##
+## ⚠ This deliberately reverses half of #95. That fix did two things at once — it named `affirm` as a move
+## AND it hid the options on quiet turns — and only the pair was ever measured. The hiding put betrayal in
+## the wrong place: its sharpest trigger was "only two of you left", far too late for the case that
+## matters, where a weaker partner watches its ally run away with the game while a beatable rival is still
+## on the board. A binary gate also cannot express SPEED, and how fast a player reaches for betrayal is
+## exactly what a persona should decide.
+##
+## So the option stays, and three things carry the load instead: `affirm` remains a real move, the line
+## states that the pact STANDS unless you act, and the pressure is quantified.
+func _check_the_pact_is_always_on_the_table() -> void:
 	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
 	var ids: Array = LlmPromptBuilder.diplomacy_id_sets(st)["alliance_ids"]
-	if not ids.is_empty():
-		_fails.append("quiet turn still offers the alliance actions — got %s" % str(ids))
-	if "al_0" in LlmPromptBuilder.diplomacy_options(st):
-		_fails.append("quiet turn still names the alliance in the options text")
-	# The grammar must not carry the rules either, or the model could still emit them.
-	var g := LlmPromptBuilder.stage1_grammar(Ruleset.new(), st)
-	if "dterm" in g or "daff" in g:
-		_fails.append("quiet turn still has terminate/affirm in the grammar")
-	# And the parser must reject them on the non-GBNF path.
+	if ids != ["al_0"]:
+		_fails.append("an active pact is not offered for a decision — got %s" % str(ids))
+	var opts := LlmPromptBuilder.diplomacy_options(st)
+	if not "STANDS unless you act" in opts:
+		_fails.append("the option does not state the presumption to KEEP — got: %s" % opts.substr(0, 200))
+	if not ("affirm" in opts and "terminate" in opts):
+		_fails.append("both moves must stay named (the half of #95 that holds) — got: %s" % opts.substr(0, 200))
+	# On a quiet board there is nothing to argue, so the pressure line is absent — but the option is not.
+	if "PRESSURE TO BREAK" in opts:
+		_fails.append("pressure was invented on a quiet board — got: %s" % opts.substr(0, 240))
+	# And the parser must accept both, or the option would be decoration.
 	var ctl = load("res://scripts/llm_ai_controller.gd").new()
-	var doctrine := '{"posture":"defend","primary_target_owner":-1,"production_stance":"fighters",' \
-		+ '"reason":"x","notes":[],"diplomacy":[{"type":"terminate","id":"al_0"}],"speak":false}'
-	if not ctl._parse_diplomacy(doctrine, st).is_empty():
-		_fails.append("parser accepted terminate on a quiet turn — the gate leaks off the grammar path")
+	var body := '{"posture":"defend","primary_target_owner":-1,"production_stance":"fighters",' \
+		+ '"reason":"x","notes":[],"seek_ally":false,"diplomacy":[{"type":"%s","id":"al_0"}],"speak":false}'
+	for mv in ["affirm", "terminate"]:
+		if ctl._parse_diplomacy(body % mv, st).size() != 1:
+			_fails.append("the parser dropped %s although the pact is on the table" % mv)
 	ctl.free()
 
 
-## Every gate condition must actually open it, or the AI can never act on a real grievance.
-func _check_each_gate_event_opens_it() -> void:
+## The pressure has to GROW with the situation, and it has to name the move the old gate never could:
+## side with a weaker rival to put an overmighty ally between two fronts.
+func _check_pressure_grows_with_the_situation() -> void:
+	# An ally three times your size, and a weaker rival still free.
+	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+		"formed_turn": 1}])
+	st["current_turn"] = 20
+	st["owned_systems"] = [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}]
+	var known: Array = []
+	for i in range(6):
+		known.append({"owner_id": 1, "position": Vector2(100 + i, 0)})
+	for i in range(2):
+		known.append({"owner_id": 2, "position": Vector2(300 + i, 0)})
+	st["known_systems"] = known
+	var pr := LlmPromptBuilder.alliance_break_pressure(st, 1)
+	if not "3.0x your systems" in pr:
+		_fails.append("the size gap is not quantified — got '%s'" % pr)
+	if not "p2 is weaker" in pr:
+		_fails.append("the weaker rival is not named as the alternative — this is the move the old gate "
+			+ "could never suggest — got '%s'" % pr)
+	if not "held 19 turns" in pr:
+		_fails.append("how long the pact has run is not stated — got '%s'" % pr)
+	# ⚠ Control: an ally NO bigger than you, freshly formed, with no rival — nothing to argue.
+	var calm := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+		"formed_turn": 9}])
+	calm["owned_systems"] = [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}]
+	calm["known_systems"] = [{"owner_id": 1, "position": Vector2(100, 0)}]
+	if not LlmPromptBuilder.alliance_break_pressure(calm, 1).is_empty():
+		_fails.append("pressure was reported where there is none — got '%s'"
+			% LlmPromptBuilder.alliance_break_pressure(calm, 1))
+
+
+## The genuine EVENTS still have to show up in the pressure — they were never the defect, the hiding was.
+func _check_real_events_still_show_as_pressure() -> void:
 	var cases := {
+		"ally attacked us": func(st: Dictionary) -> void:
+			st["relations"] = [{"a": 1, "t": 0, "attacks": 2, "systems_taken": 1,
+				"betrayals": [], "gifts": 0, "last_turn": int(st["current_turn"])}],
+		"ally broke a pact before": func(st: Dictionary) -> void:
+			st["relations"] = [{"a": 1, "t": 0, "attacks": 0, "systems_taken": 0,
+				"betrayals": [4], "gifts": 0, "last_turn": 4}],
 		"endgame (only two left)": func(st: Dictionary) -> void:
 			st["players_info"] = [{"id": 0, "is_eliminated": false}, {"id": 1, "is_eliminated": false},
 				{"id": 2, "is_eliminated": true}, {"id": 3, "is_eliminated": true}],
-		"solo win JUST came into reach (dominance crossed)": func(st: Dictionary) -> void:
-			st["own_dominance"] = ShipTypes.REBELLION_DOMINANCE_FACTOR + 0.1
-			st["new_ai_state"] = {"llm_prev_dominance": ShipTypes.REBELLION_DOMINANCE_FACTOR - 0.2},
-		"ally attacked us recently": func(st: Dictionary) -> void:
-			st["relations"] = [{"a": 1, "t": 0, "attacks": 2, "systems_taken": 1,
-				"betrayals": [], "gifts": 0, "last_turn": int(st["current_turn"])}],
-		"ally has broken a pact before": func(st: Dictionary) -> void:
-			st["relations"] = [{"a": 1, "t": 0, "attacks": 0, "systems_taken": 0,
-				"betrayals": [4], "gifts": 0, "last_turn": 4}],
-		"ally spoke to us": func(st: Dictionary) -> void:
-			st["chat"] = [{"sender_id": 1, "recipient_id": 0, "text": "hold the line",
-				"turn": int(st["current_turn"])}],
 	}
 	for label in cases:
 		var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
 		(cases[label] as Callable).call(st)
-		var ids: Array = LlmPromptBuilder.diplomacy_id_sets(st)["alliance_ids"]
-		if ids != ["al_0"]:
-			_fails.append("gate stayed shut on: %s (got %s)" % [label, str(ids)])
-			continue
-		if not "UP FOR RECONSIDERATION" in LlmPromptBuilder.diplomacy_options(st):
-			_fails.append("gate opened but the options text gives no reason: %s" % label)
+		if LlmPromptBuilder.alliance_break_pressure(st, 1).is_empty():
+			_fails.append("no pressure reported for: %s" % label)
 
 
 func _state(alliances: Array) -> Dictionary:
@@ -217,9 +251,7 @@ func _check_join_tag_is_quantified() -> void:
 ## the options text, the grammar and the parser — or the choice is not really on offer.
 func _check_affirm_is_offered_beside_terminate() -> void:
 	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
-	# The gate has to be OPEN for this check — on a quiet turn neither move is on offer, which is what
-	# _check_quiet_turn_offers_no_alliance_action verifies. Here the ally just spoke to us.
-	st["chat"] = [{"sender_id": 1, "recipient_id": 0, "text": "hold the line", "turn": int(st["current_turn"])}]
+	# #117: no gate any more — the pact is on the table every turn, so nothing has to be arranged here.
 	var opts := LlmPromptBuilder.diplomacy_options(st)
 	if not ("affirm" in opts and "terminate" in opts):
 		_fails.append("options text names both moves — got: %s" % opts.strip_edges().substr(0, 160))
@@ -347,34 +379,3 @@ func _check_seek_ally_is_binding() -> void:
 	if ctl._parse_diplomacy("{" + body + "}", st).size() != 1:
 		_fails.append("omitting seek_ally changed behaviour — old logs and the fallback path break")
 	ctl.free()
-
-
-## ToDo #106 — the gate must SHUT again once the lead merely persists.
-##
-## ⚠ This is the assertion the old test lacked, and its absence is why the defect outlived #95: the
-## condition was "dominance is high", a STATE, so it held every turn and the option to break the pact
-## never left the table. Measured: p1's dominance never fell below 1.41 across 58 mentions. The trigger is
-## now the CROSSING, and a lead that simply continues must not re-open anything.
-func _check_a_lasting_lead_does_not_reopen_the_gate() -> void:
-	var high := ShipTypes.REBELLION_DOMINANCE_FACTOR + 0.5
-	# Just crossed -> open. Control: without it the next check could pass on a gate that never opens.
-	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
-	st["own_dominance"] = high
-	st["new_ai_state"] = {"llm_prev_dominance": ShipTypes.REBELLION_DOMINANCE_FACTOR - 0.1}
-	if LlmPromptBuilder.alliance_action_reason(st, 1).is_empty():
-		_fails.append("the gate stayed shut on the turn dominance crossed the threshold")
-	# Still high next turn -> SHUT. A lead that persists is not news.
-	var st2 := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
-	st2["own_dominance"] = high + 0.4
-	st2["new_ai_state"] = {"llm_prev_dominance": high}
-	var still := LlmPromptBuilder.alliance_action_reason(st2, 1)
-	if not still.is_empty():
-		_fails.append("a lead that merely CONTINUES re-opened the gate — got '%s'; that is a standing "
-			% still + "invitation to break the pact, not an event")
-	# And a real event must still open it while dominance is unchanged and high.
-	var st3 := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
-	st3["own_dominance"] = high
-	st3["new_ai_state"] = {"llm_prev_dominance": high}
-	st3["chat"] = [{"sender_id": 1, "recipient_id": 0, "text": "hold", "turn": int(st3["current_turn"])}]
-	if LlmPromptBuilder.alliance_action_reason(st3, 1).is_empty():
-		_fails.append("a real event (the ally spoke) no longer opens the gate — the fix cut too much")
