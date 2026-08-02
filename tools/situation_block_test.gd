@@ -284,8 +284,13 @@ func _check_alliance_stakes(b: Rect2) -> void:
 	var tag: String = LlmPromptBuilder.alliance_stakes(st, al, 1)
 	if not "held 14t" in tag:
 		_fail("stakes: the pact's age is missing or wrong — got '%s'" % tag)
-	if not "binds you both 3t" in tag:
-		_fail("stakes: the notice period — the actual PRICE of breaking early — is missing: '%s'" % tag)
+	# ⚠ #118's lesson applied to my own test: assert the MEANING, not my wording. This used to demand the
+	# exact string "binds you both 3t", so rewording the line for #120 broke a check about whether the
+	# price is stated at all. Length and prohibition are what the model needs; the phrasing is free.
+	if not "3t" in tag:
+		_fail("stakes: the notice LENGTH — the actual price of breaking early — is missing: '%s'" % tag)
+	if not ("attack" in tag and ("NEITHER" in tag or "neither" in tag)):
+		_fail("stakes: #120 — the notice period does not say attacking stays barred during it: '%s'" % tag)
 	if not "they hold 2 systems" in tag:
 		_fail("stakes: the ally's visible strength is missing — got '%s'" % tag)
 	var gap: int = ShipTypes.SCORE_SOLO_WIN - ShipTypes.SCORE_SHARED_WIN
@@ -314,7 +319,7 @@ func _check_alliance_stakes(b: Rect2) -> void:
 	var opts: String = LlmPromptBuilder.diplomacy_options(wst)
 	if not "terminate to break it" in opts:
 		_fail("stakes: no ALLY option at all — the check would prove nothing")
-	elif not "binds you both" in opts:
+	elif not ("3t" in opts and "attack" in opts):
 		_fail("stakes: the ALLY OPTION does not carry the numbers — helper right, placement wrong")
 
 

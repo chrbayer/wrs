@@ -124,6 +124,11 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	state["allied_victory"] = allied_victory
 	state["prev_doctrine"] = p_ai_state.get("llm_doctrine", {})
 	state["prev_dominance"] = float(p_ai_state.get("llm_prev_dominance", -1.0))
+	# ToDo #120: last turn's front count and free room, so the entry-side pressure can report what
+	# CHANGED instead of what merely holds. Same carry shape as prev_dominance (#106) — and the same
+	# trap: written here, it must also be SEEDED in AiController.new_ai_state or it is always -1.
+	state["prev_fronts"] = int(p_ai_state.get("llm_prev_fronts", -1))
+	state["prev_free_near"] = int(p_ai_state.get("llm_prev_free_near", -1))
 	state["prev_notes"] = p_ai_state.get("llm_notes", {})  # FUT-47 B: own subjective reads of others
 	state["chat"] = p_chat  # FUT-47 B: needed to decide who we have real social history with
 
@@ -210,7 +215,15 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# ToDo #119 — was the board ARGUING for a pact when the answer came? Without this the 95 % of turns
 	# answering "no" are indistinguishable: a considered refusal under pressure and a trivial one with
 	# nothing to weigh look identical. One boolean beats forcing a justification out of every non-action.
-	rec["ally_pressure"] = not LlmPromptBuilder.alliance_pressure(state).is_empty()
+	# ToDo #120: WHICH reasons fired, not just whether any did. The boolean could not distinguish an
+	# inert reason from a rare one, which is how the always-on version survived four runs.
+	var ap_parts: Array = LlmPromptBuilder.alliance_pressure_parts(state)
+	rec["ally_pressure"] = not ap_parts.is_empty()
+	rec["ally_pressure_parts"] = ap_parts.size()
+	# ToDo #120: the ANSWER as its own field, not only inside `doctrine`. Reading it off the diplomacy
+	# actions instead cannot separate "yes, but proposed nothing" from "no" — and the yes-rate against the
+	# pressure is the whole measurement, so it must not depend on reconstructing it.
+	rec["seek_ally"] = bool(doctrine.get("seek_ally", false))
 	rec["doctrine_parsed"] = not doctrine.is_empty()
 	# FUT-47 B: fold THIS turn's reads in before anything downstream reads them — a judgement the model just
 	# formed (a downgrade to "hostile" after a broken promise) has to colour the very message that answers it,
@@ -302,6 +315,9 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		doc_store.erase("notes")  # FUT-47 B: notes live in llm_notes; don't duplicate them into the doctrine
 		orders["ai_state"]["llm_doctrine"] = doc_store  # carry for next-turn continuity
 	orders["ai_state"]["llm_prev_dominance"] = float(state.get("own_dominance", -1.0))  # for trend next turn
+	var sit_now: Dictionary = LlmPromptBuilder.ally_situation(state)  # ToDo #120: for the trend next turn
+	orders["ai_state"]["llm_prev_fronts"] = int(sit_now["fronts"])
+	orders["ai_state"]["llm_prev_free_near"] = int(sit_now["free_near"])
 	# FUT-47 B: the notes were already merged before the chat stage (see _merge_notes) — carry them on.
 	if not state["prev_notes"].is_empty():
 		orders["ai_state"]["llm_notes"] = state["prev_notes"]

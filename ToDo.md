@@ -339,10 +339,33 @@
   - Der Grund steht daneben: der Druck liegt an **182 von 235 Zügen (77 %)** an. Was drei von vier
     Runden feuert, ist kein Ereignis, sondern Hintergrundrauschen — **exakt die Diagnose aus #106**
     („ein anhaltender Zustand ist kein Gate, sondern eine Dauereinladung"), nur auf der Eingangsseite.
-  - Zu tun: `alliance_pressure()` auf **Übergänge** umstellen, wie es #106 mit `llm_prev_dominance`
-    vormacht — nicht „du bist bedrängt", sondern „du bist **seit dieser Runde** bedrängt". Und prüfen,
-    ob sie überhaupt anliegen darf, wenn der Spieler bereits alle erreichbaren Partner hat.
   - ℹ Der shared-on-Arm hat für diese Frage zu kleine Zellen (3/28/16/1) und ist nicht gewertet.
+  - ✅ **Gebaut** (Prüfschritt `alli`, Anforderung LM-97): jeder Grund feuert **in der Runde, in der er
+    wahr wird**, nicht solange er wahr bleibt — neue Front geöffnet, letzter freier Stern in Reichweite
+    weg, Dominanz gefallen (Schwellenübertritt **oder** Absacken um ≥ 0,10, die Erweiterung gegenüber
+    #106). Ohne Vorrunde (-1) feuert nichts, was auf Zug 1 richtig ist.
+  - ✅ **Und unterdrückt, wo er ins Leere zeigt:** kein Druck, wenn `alliance_proposals_allowed()` sperrt
+    oder `partner_ids` leer ist. Für einen Pakt zu argumentieren, den niemand schließen darf, trainiert
+    das Modell darauf, die Zeile zu überlesen.
+  - ✅ **Durchgereicht wie bei #106** — `llm_prev_fronts`/`llm_prev_free_near` in `ai_state`, **und in
+    `AiController.new_ai_state` zurückgeseedet**. Genau die Auslassung, die #105 und #106 waren.
+  - ✅ **Messbar gemacht:** `ally_pressure_parts` (welche Gründe) und `seek_ally` als **eigenes** Feld im
+    Eval-Log. Aus den Diplomatie-Aktionen rekonstruiert ließ sich „ja, aber nichts vorgeschlagen" nicht
+    von „nein" trennen — und genau diese Quote ist die Messung.
+  - ⚠ **Gegengeprüft:** mit der alten, zustandsbasierten Logik fallen alle vier neuen Zusicherungen um.
+    Der Test ist bewusst ein **Paar** — dasselbe Brett, einmal verändert, einmal unverändert; eine
+    Ein-Brett-Prüfung besteht auch die wirkungslose Fassung, und genau daran ist der Defekt vier Läufe
+    lang vorbeigekommen.
+  - ⚠ **Offenes Risiko, vor der Messung benannt:** der Druck wird jetzt selten. Sollte `seek_ally`
+    daraufhin gegen 0 gehen, hat die Dauerfassung doch etwas bewirkt, das die Kreuztabelle nicht sieht —
+    dann ist die Lehre, dass Häufigkeit hier zählt und nicht nur Varianz. **Nächster Lauf misst das.**
+
+- **#121 Frist-Zeile umformuliert** (Teil von #120, LM-96): aus *„breaking still binds you both 5t"* wird
+  *„breaking takes 5t to take effect, and until it does NEITHER of you may attack the other"*.
+  T58 in `arms2-pressure-reasons` kündigte, um *„the 5t notice period"* für einen Angriff zu **nutzen** —
+  `_alliance_binds()` (AL-23a) verbietet genau das. Die alte Zeile las sich als Countdown, nicht als
+  Schutz. Der `situ`-Test verlangte dabei meinen **exakten Wortlaut** und brach an der Umformulierung —
+  #118 noch einmal, diesmal im eigenen Test; jetzt prüft er Länge **und** Verbot statt der Phrase.
 
 - **#119 ✅ gemessen** — **jede Diplomatie-Aktion trägt ihre eigene Begründung**, 43 von 43, kein
   leeres Feld, kein Fallback. Inhaltlich überwiegend zweckgebunden im Sinne von #110 („das Bündnis

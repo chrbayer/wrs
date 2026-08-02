@@ -34,6 +34,9 @@ func _init() -> void:
 	_check_the_pact_is_always_on_the_table()
 	_check_pressure_grows_with_the_situation()
 	_check_real_events_still_show_as_pressure()
+	_check_entry_pressure_reports_a_change_not_a_state()
+	_check_entry_pressure_is_silent_when_it_points_nowhere()
+	_check_notice_says_what_it_forbids()
 	if _fails.is_empty():
 		print("[alli] RESULT PASS — options match the join rule; each member gets its own negotiation")
 		quit(0)
@@ -421,3 +424,101 @@ func _check_every_decision_carries_its_own_reason() -> void:
 	if acts.size() != 1 or not "flank" in str(acts[0].get("why", "")):
 		_fails.append("the parser dropped the per-action why — got %s" % str(acts))
 	ctl.free()
+
+
+## ToDo #120 — the entry-side pressure must report what CHANGED, not what merely holds.
+##
+## ⚠ This is the assertion the #112 tests lacked, and its absence is why the defect shipped and survived
+## four runs: they only ever checked that pressure APPEARS on a pressed board. It appeared on 182 of 235
+## turns and moved `seek_ally` not at all — 6 % yes under pressure, 5 % without, in both arms of
+## docs/sim-runs/arms2-pressure-reasons. That is precisely the diagnosis of #106 on the other side.
+##
+## So the pair below is the real test: the SAME pressed board reports a reason the turn it becomes true and
+## says nothing the turn after, when only the state persists. A version that argues from states passes the
+## first half and fails the second.
+func _check_entry_pressure_reports_a_change_not_a_state() -> void:
+	# Two fronts, no room left, dominance sliding — everything the old version argued from.
+	var pressed := func() -> Dictionary:
+		var st := _state([])
+		st["owned_systems"] = [{"position": Vector2(0, 0)}]
+		st["known_systems"] = [{"owner_id": 1, "position": Vector2(10, 0)},
+			{"owner_id": 2, "position": Vector2(-10, 0)}]
+		st["own_dominance"] = 0.70
+		return st
+
+	# a) the turn the second front opens -> it is news.
+	var opened: Dictionary = pressed.call()
+	opened["prev_fronts"] = 1
+	opened["prev_free_near"] = 2
+	opened["prev_dominance"] = 0.95
+	var news: Array = LlmPromptBuilder.alliance_pressure_parts(opened)
+	if news.is_empty():
+		_fails.append("nothing reported on the turn a second front opened — the pressure has gone silent")
+	var joined := " ".join(PackedStringArray(news))
+	if not "THIS turn" in joined:
+		_fails.append("the reason does not say it is new — got '%s'" % joined)
+	if not "0.70" in joined or not "0.95" in joined:
+		_fails.append("the slide is not quantified against last turn — got '%s'" % joined)
+
+	# b) ⚠ the SAME board one turn later, nothing changed -> silence. This is the half that fails on the
+	# old code, and the reason the test is written as a pair rather than as one board.
+	var held: Dictionary = pressed.call()
+	held["prev_fronts"] = 2
+	held["prev_free_near"] = 0
+	held["prev_dominance"] = 0.70
+	var still: Array = LlmPromptBuilder.alliance_pressure_parts(held)
+	if not still.is_empty():
+		_fails.append("a situation that merely PERSISTS was reported as pressure — got %s; that is "
+			% str(still) + "wallpaper, not an argument (the measured 77 %-of-turns defect)")
+
+	# c) no history yet (turn 1) must not fire either — -1 means unknown, not "it improved".
+	var fresh: Dictionary = pressed.call()
+	if not LlmPromptBuilder.alliance_pressure_parts(fresh).is_empty():
+		_fails.append("pressure was reported without a previous turn to compare against")
+
+
+## And an argument for a pact nobody may sign is noise. Both bars are real: the opening gate, and having
+## no candidate partner left at all.
+func _check_entry_pressure_is_silent_when_it_points_nowhere() -> void:
+	var base := func() -> Dictionary:
+		var st := _state([])
+		st["owned_systems"] = [{"position": Vector2(0, 0)}]
+		st["known_systems"] = [{"owner_id": 1, "position": Vector2(10, 0)},
+			{"owner_id": 2, "position": Vector2(-10, 0)}]
+		st["own_dominance"] = 0.70
+		st["prev_fronts"] = 1
+		st["prev_free_near"] = 2
+		st["prev_dominance"] = 0.95
+		return st
+	# Control first: on this board it DOES fire, or the two checks below would pass vacuously.
+	if LlmPromptBuilder.alliance_pressure_parts(base.call()).is_empty():
+		_fails.append("control failed — the reference board reports no pressure, so the bars below prove nothing")
+	# Opening gate shut (turn 1).
+	var early: Dictionary = base.call()
+	early["current_turn"] = 1
+	if not LlmPromptBuilder.alliance_pressure_parts(early).is_empty():
+		_fails.append("pressure to ally before the opening turn, when no proposal is legal")
+	# Every rival already in our bloc -> partner_ids empty.
+	var allied: Dictionary = base.call()
+	allied["alliances"] = [{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"},
+		{"player_a": 0, "player_b": 2, "status": "active", "id": "al_1"},
+		{"player_a": 0, "player_b": 3, "status": "active", "id": "al_2"}]
+	if not LlmPromptBuilder.alliance_pressure_parts(allied).is_empty():
+		_fails.append("pressure to ally with nobody left to ally with — got %s"
+			% str(LlmPromptBuilder.alliance_pressure_parts(allied)))
+
+
+## ToDo #120 — the notice period has to say what it FORBIDS.
+## T58 of arms2-pressure-reasons terminated in order to "exploit the 5t notice period to attack p2's
+## weaker systems before they can fully reinforce". _alliance_binds() (AL-23a) bars exactly that. The old
+## wording, "breaking still binds you both 5t", was read as a countdown rather than as protection.
+func _check_notice_says_what_it_forbids() -> void:
+	var st := _state([])
+	var al := {"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+		"formed_turn": 2, "notice_rounds": 5}
+	var stakes := LlmPromptBuilder.alliance_stakes(st, al, 1)
+	if not "5t" in stakes:
+		_fails.append("the notice length is gone from the stakes — got '%s'" % stakes)
+	if not ("attack" in stakes and ("NEITHER" in stakes or "neither" in stakes)):
+		_fails.append("the notice period does not say that attacking stays barred during it — got '%s'"
+			% stakes + "; that is the reading that produced a termination for a window that does not exist")

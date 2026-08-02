@@ -1148,7 +1148,10 @@ static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> 
 	if notice > 0:
 		# AL-23a: the notice period binds BOTH sides, so breaking does not free you this turn — it is the
 		# concrete price of an early exit and the model never saw it.
-		parts.append("breaking still binds you both %dt" % notice)
+		# ⚠ ToDo #120: "binds you both %dt" was read as a countdown, not as protection — T58 of
+		# arms2-pressure-reasons terminated in order to "exploit the 5t notice period to attack p2's
+		# weaker systems". _alliance_binds() bars exactly that. Say what it forbids, not that it binds.
+		parts.append("breaking takes %dt to take effect, and until it does NEITHER of you may attack the other" % notice)
 	var vis := 0
 	for k in state.get("known_systems", []):
 		if int(k.get("owner_id", -1)) == partner:
@@ -1210,16 +1213,11 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 ##
 ## Per §7.13 these are reasons, not a ranking: they say a pact is warranted, never with whom. The partner
 ## is the persona's choice.
-static func alliance_pressure(state: Dictionary) -> String:
+static func ally_situation(state: Dictionary) -> Dictionary:
 	var pid: int = int(state.get("player_id", -1))
 	var owned: Array = state.get("owned_systems", [])
 	var known: Array = state.get("known_systems", [])
-	if owned.is_empty():
-		return ""
 	var reach: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
-	var parts: Array[String] = []
-
-	# 1 — fronts. The two-front problem is the classic reason to buy peace on one side.
 	var border: Dictionary = {}
 	var free_near := 0
 	for sys in owned:
@@ -1236,28 +1234,76 @@ static func alliance_pressure(state: Dictionary) -> String:
 				if not border.has(koid):
 					border[koid] = {}
 				border[koid][sys] = true
-	if border.size() >= 2:
+	return {"border": border, "fronts": border.size(), "free_near": free_near,
+		"dominance": float(state.get("own_dominance", -1.0))}
+
+
+## FUT-49 / ToDo #112 — the case FOR a pact this turn, computed.
+##
+## ⚠ Why this exists next to the seek_ally field and not instead of it. Making "stay independent" a real
+## answer (default false) fixes one half of an asymmetry — before it, proposing was a move and NOT
+## proposing was merely the absence of one, exactly the shape that made the model break every alliance
+## before `affirm` existed (#95). But a bare default-false would just invert the reflex: never ally.
+## So the board has to be able to ARGUE for a pact, the way alliance_break_pressure argues for leaving.
+##
+## Per §7.13 these are reasons, not a ranking: they say a pact is warranted, never with whom. The partner
+## is the persona's choice.
+##
+## ⚠ ToDo #120 — the first version argued from STATES and was measured inert. It fired on 182 of 235 turns
+## (77 %) and `seek_ally` said yes at the same rate either way: 6 % under pressure, 5 % without, in BOTH
+## arms of `docs/sim-runs/arms2-pressure-reasons`. That is the defect #106 removed on the exit side — "a
+## lasting condition is not a gate, it is a standing invitation" — and it was rebuilt here unnoticed.
+##
+## So each reason now fires on the TURN IT BECOMES TRUE, not for as long as it stays true, and the whole
+## block is suppressed when it points nowhere (no partner may be proposed to). Which parts fired is logged
+## per turn (`ally_pressure_parts`), because the old boolean could not tell an inert reason from a rare one.
+static func alliance_pressure_parts(state: Dictionary) -> Array:
+	# 0 — an argument for a pact nobody may sign is noise. The opening gate and the queue of Stufe 3′b both
+	# bar proposals for good reasons; arguing anyway trains the model to ignore the line.
+	if not alliance_proposals_allowed(state):
+		return []
+	if (diplomacy_id_sets(state).get("partner_ids", []) as Array).is_empty():
+		return []
+	var now: Dictionary = ally_situation(state)
+	if (state.get("owned_systems", []) as Array).is_empty():
+		return []
+	var prev_fronts: int = int(state.get("prev_fronts", -1))
+	var prev_free: int = int(state.get("prev_free_near", -1))
+	var prev_dom: float = float(state.get("prev_dominance", -1.0))
+	var parts: Array = []
+
+	# 1 — a front OPENED. The two-front problem is the classic reason to buy peace on one side, but only the
+	# turn it appears; standing on two borders for twenty turns is the shape of the game, not an argument.
+	var fronts: int = int(now["fronts"])
+	var border: Dictionary = now["border"]
+	if fronts >= 2 and prev_fronts >= 0 and fronts > prev_fronts:
 		var widths: Array[String] = []
-		var total := 0
 		for o in border:
-			var w: int = (border[o] as Dictionary).size()
-			total += w
-			widths.append("p%d along %d" % [int(o), w])
-		parts.append("you are pressed on %d fronts at once (%s) — a pact closes one of them and frees those ships" % [
-			border.size(), ", ".join(widths)])
+			widths.append("p%d along %d" % [int(o), (border[o] as Dictionary).size()])
+		parts.append("a new front opened THIS turn — %d players now press you at once (%s); a pact closes one of them and frees those ships" % [
+			fronts, ", ".join(widths)])
 
-	# 2 — nowhere left to grow except through somebody. Then a pact is a decision about WHICH war.
-	if free_near == 0 and not border.is_empty():
-		parts.append("no unclaimed system is within reach any more, so every gain must be taken from a player")
+	# 2 — the room to grow RAN OUT. Once true this stays true for the rest of the game, so only the crossing
+	# carries information: from here on every gain must be taken from a player, which is a choice of war.
+	if int(now["free_near"]) == 0 and prev_free > 0 and not border.is_empty():
+		parts.append("the last unclaimed system within reach is gone as of this turn — every further gain must now be taken from a player")
 
-	# 3 — somebody is running away with it. Fog-honest: only what this player can see.
-	var dom: float = float(state.get("own_dominance", -1.0))
-	if dom >= 0.0 and dom < 1.0 and border.size() >= 1:
-		parts.append("you are below the average power (dominance %.2f) — the weaker side gains the most from a pact, and can offer more for it" % dom)
+	# 3 — you LOST ground. #106 took the crossing of the threshold; a slide while already behind is the same
+	# kind of news, so both count, and merely being below average does not.
+	var dom: float = float(now["dominance"])
+	if dom >= 0.0 and dom < 1.0 and prev_dom >= 0.0 and not border.is_empty():
+		if prev_dom >= 1.0:
+			parts.append("you dropped below the average power this turn (dominance %.2f, was %.2f) — the weaker side gains the most from a pact, and can offer more for it" % [dom, prev_dom])
+		elif prev_dom - dom >= 0.10:
+			parts.append("you lost further ground this turn (dominance %.2f, was %.2f) — the weaker side gains the most from a pact, and can offer more for it" % [dom, prev_dom])
+	return parts
 
+
+static func alliance_pressure(state: Dictionary) -> String:
+	var parts: Array = alliance_pressure_parts(state)
 	if parts.is_empty():
 		return ""
-	return "\n\nPRESSURE TO ALLY (why a pact could pay THIS turn — it does not say with whom): " \
+	return "\n\nPRESSURE TO ALLY (what CHANGED this turn to make a pact pay — it does not say with whom): " \
 		+ "; ".join(parts) + "."
 
 
