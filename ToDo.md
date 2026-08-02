@@ -307,6 +307,26 @@
     keinen tragfähigen Nenner mehr — **die Reparatur hat das Messinstrument unbrauchbar gemacht.**
     Entweder mehr Spiele oder ein Maß, das nicht an Diplomatie-Aktionen hängt.
 
+- **#118 ⚠ MEINE ZITATMESSUNG HAT UNTERZÄHLT — #110/#115 wirken doch.**
+  Die Muster verlangten das Wort *„free"*; das Modell schreibt aber meist *„secure the flank"* oder
+  *„without fearing a two-front war"*. Im Kopfkommentar meines eigenen Skripts steht „inhaltlich statt
+  wörtlich — wer den exakten Wortlaut sucht, misst Papageien statt Verstehen", und genau daran habe ich
+  mich nicht gehalten.
+  - **Von Hand nachgezählt** über beide Arme: 14 von 20 Bündnisentscheidungen erwähnen das Bündnis,
+    **7 von 10 Zweckangaben sind echt darüber** — mit genau dem Begriff, den #110 beibringen sollte:
+    *„close the eastern front, freeing ships"*, *„without fearing a two-front war"*,
+    *„neutralize the northern threat, freeing my forces"*.
+  - **Korrigierte Quoten** („Front frei"): shared-on **50 %**, shared-off **50 %**, probe112 **60 %** —
+    gemeldet waren 20 / 0 / 13 %. Zum Vergleich galt LM-95 mit **5,1 %** als klarer Erfolg.
+  - **Was weiterhin NICHT ankommt:** der **Hebel** (`squeezes-pN`, den Rivalen zwischen zwei Fronten
+    setzen) liegt bei 0–3 %. Die Sicherheitshälfte trägt, die offensive nicht.
+  - ⚠ **Damit ist auch das Urteil „#108 ist gescheitert" fraglich** — es wurde mit denselben zu engen
+    Mustern gefällt. Nachmessen geht nicht mehr: probe108/109/110 lagen im Scratchpad und sind gelöscht.
+  - **Und die `reason` ist EINE pro Zug**, gemeinsam für Haltung, Produktion und Diplomatie. In 6 von 20
+    Fällen sagt sie über das Bündnis gar nichts — nicht weil die Information fehlt, sondern weil der Zug
+    von etwas anderem handelte. Eine **eigene Begründung für die Bündnisentscheidung** würde beides
+    verbessern: die Entscheidung und ihre Messbarkeit.
+
 - **#117 ✅ gebaut** (Prüfschritt `alli`) — **Druckanzeige statt Gate beim Kündigen.**
   Kehrt die Hälfte von #95 bewusst um. Der Fix machte damals **zwei** Dinge zugleich — `affirm` als Zug
   benennen **und** die Optionen an stillen Zügen verstecken — und gemessen wurde nur das Paar. Das

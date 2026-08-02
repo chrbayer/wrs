@@ -26,12 +26,20 @@ import json, os, sys, glob, re, collections
 # Bewusst inhaltlich statt wörtlich: das Modell schreibt "frees up my western border", nicht die
 # Prompt-Zeile ab. Wer nur den exakten Wortlaut sucht, misst Papageien statt Verstehen.
 FACETS = [
-    ("Sicherheit (Front frei)", r"\bfree(s|d|ing)?\b.{0,24}\b(border|front|flank|system)|"
-                                r"\b(border|front|flank)\b.{0,24}\bfree"),
+    # ⚠ KORRIGIERT 2026-08-02. Die erste Fassung verlangte das Wort "free" und uebersah damit, dass das
+    # Modell meist "secure the flank" oder "without fearing a two-front war" schreibt. Nachgezaehlt von
+    # Hand: 7 von 10 Zweckangaben waren echt ueber das Buendnis, gemeldet hatte das Skript 0-6,8 %.
+    # Der Kopfkommentar oben sagt "inhaltlich statt woertlich" — und genau daran habe ich mich nicht
+    # gehalten. Wer nach der eigenen Formulierung sucht, misst, ob das Modell nachplappert.
+    ("Sicherheit (Front frei)", r"\b(secure|hold|cover|close|neutralize|protect)\w*\b.{0,30}\b(flank|front|border|rear|side)\b|"
+                                r"\bfree(s|d|ing)?\b.{0,30}\b(border|front|flank|system|force|ship)|"
+                                r"\b(border|front|flank)\b.{0,30}\bfree|"
+                                r"\btwo[- ]front war|\bwithout fearing\b"),
     ("Preis (was bleibt)",      r"\bgrow(th)?\s*room|\broom to (grow|expand)|"
                                 r"\bno(where| room| unclaimed)|\bboxed in|\bhemmed"),
-    ("Hebel (Rivale in Zange)", r"\btwo[- ]front|\bsecond front|\bboth sides|\bpincer|\bvice\b|"
-                                r"\bsurround(ed|ing)?\b.{0,20}p[0-9]|p[0-9].{0,24}\bbetween\b"),
+    ("Hebel (Rivale in Zange)", r"\bsecond front|\bboth sides|\bpincer|\bvice\b|\bsqueez\w*|"
+                                r"\bsurround(ed|ing)?\b.{0,20}p[0-9]|p[0-9].{0,24}\bbetween\b|"
+                                r"\bgang(ing)? up\b.{0,30}p[0-9]|\bcoalition\b"),
     ("Sicht (Bücher öffnen)",   r"\bshared vision|\bsee (their|his|its) (whole|full|rest)|"
                                 r"\breveal.{0,16}(their|ally|partner)|\bopens? (their|the) books"),
     # LM-96 (alliance_stakes) — gemessen 0 von 1103, ABER das war vor #110. Wenn Betraege ohne Begriff
