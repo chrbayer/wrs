@@ -202,12 +202,16 @@ func _check_option_marks(b: Rect2) -> void:
 	# ToDo #108: the option now names the CONSEQUENCE, not the partner. Four facts, of which the first
 	# three carry the decision — security freed, growth room left, and whom they press on.
 	var ps: String = LlmPromptBuilder.partner_situation(dst, 1)
-	if not "frees 2 of your systems" in ps:
-		_fail("1g/diplo: security not stated as freed systems — got '%s'" % ps)
+	# ToDo #115: the same facts in the ATTACK-TARGET shape — compact tokens plus a binary verdict, where
+	# #108's prose failed (4 citations in 234 decisions). `estDef` is an input, `CAN-TAKE` is a verdict.
+	if not "frees2" in ps:
+		_fail("1g/diplo: security not stated as a frees<N> token — got '%s'" % ps)
+	if not ("VIABLE" in ps or "TRAP" in ps):
+		_fail("1g/diplo: no VERDICT on the option — that is the part CAN-TAKE plays — got '%s'" % ps)
 	# ⚠ TWO fixtures, not one `or`: the free star in `dst` lies nearer to p1, so this IS the trap case
 	# and must say so outright. A single or-condition passed either way and proved nothing.
-	if not "NO unclaimed system" in ps:
-		_fail("1g/diplo: growth room is gone but the option does not say so — got '%s'" % ps)
+	if not "TRAP-no-room" in ps:
+		_fail("1g/diplo: growth room is gone but the verdict is not TRAP — got '%s'" % ps)
 	# ...and the ordinary case must state what REMAINS, with a number.
 	var roomy := dst.duplicate(true)
 	roomy["known_systems"] = [
@@ -216,14 +220,19 @@ func _check_option_marks(b: Rect2) -> void:
 			"production_rate": 5},
 	]
 	var rs: String = LlmPromptBuilder.partner_situation(roomy, 1)
-	if not "leaves you 1 unclaimed" in rs:
-		_fail("1g/diplo: remaining growth room not stated as a number — got '%s'" % rs)
-	if not "S7 (prod 5)" in rs:
-		_fail("1g/diplo: the remaining room is not named, so it stays abstract — got '%s'" % rs)
-	if not "shared vision" in ps:
-		_fail("1g/diplo: does not say the pact opens their books — got '%s'" % ps)
-	if LlmPromptBuilder.partner_situation(dst, 3) != "":
-		_fail("1g/diplo: a player never seen still produces a situation line")
+	if not "keeps1" in rs:
+		_fail("1g/diplo: remaining growth room not stated as a keeps<N> token — got '%s'" % rs)
+	if not "VIABLE" in rs:
+		_fail("1g/diplo: room remains, so the verdict must be VIABLE — got '%s'" % rs)
+	if not "seen1sys" in ps:
+		_fail("1g/diplo: how much of them you can see is not stated — got '%s'" % ps)
+	# ⚠ Never scouted: a token saying so, but NO verdict — judging an unknown player VIABLE would be a
+	# verdict without grounds, and that is worse than saying nothing.
+	var uns: String = LlmPromptBuilder.partner_situation(dst, 3)
+	if not "unseen" in uns:
+		_fail("1g/diplo: a never-seen player is not marked as unknown — got '%s'" % uns)
+	if "VIABLE" in uns or "TRAP" in uns:
+		_fail("1g/diplo: a verdict was passed on a player never scouted — got '%s'" % uns)
 
 	# ⚠ THE case #108 exists for: a partner who does not border me at all, but presses on my rival.
 	# Before, this produced an EMPTY string — the most valuable ally rendered as the blankest option.
@@ -234,9 +243,9 @@ func _check_option_marks(b: Rect2) -> void:
 			{"owner_id": 2, "position": mine + Vector2(400, 0), "seen_turn": 10},   # far side of p1
 		]}
 	var lev: String = LlmPromptBuilder.partner_situation(boxed, 2)
-	if not "borders p1" in lev or not "two fronts" in lev:
-		_fail("1g/diplo: a distant partner pressing on my rival says nothing about it — got '%s'" % lev)
-	if "frees" in lev:
+	if not "squeezes-p1" in lev:
+		_fail("1g/diplo: a distant partner pressing on my rival is not marked — got '%s'" % lev)
+	if not "frees0" in lev:
 		_fail("1g/diplo: claims to free a border that does not exist — got '%s'" % lev)
 
 	# The wiring, not just the helper — 1f failed because a correct helper sat in the wrong place.

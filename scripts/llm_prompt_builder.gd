@@ -310,10 +310,25 @@ static func alliance_action_reason(state: Dictionary, partner: int) -> String:
 	if alive <= 2:
 		return "you two are the last empires standing — this pact decides the game"
 
-	# (2) A solo win is within reach: at this dominance you are the leader and could take it alone.
+	# (2) ToDo #106 — a solo win has JUST come into reach. Measured before this change: p1's dominance
+	# never fell below 1.41 across 58 mentions, so this condition was true every single turn and the
+	# option to break the pact sat permanently on the table — for exactly the player whose betrayal
+	# matters most. That is not a gate, it is a standing invitation, and it is the same defect the entry
+	# side had before #112.
+	#
+	# ⚠ The distinction is EVENT versus STATE. "Your ally attacked you" and "your ally spoke" are things
+	# that happened; "your dominance is high" is a condition that persists. A gate built on a persisting
+	# condition never shuts. So the trigger is the CROSSING: it fires on the turn the leader passes the
+	# threshold, once, and then stays quiet while the lead simply continues.
+	#
+	# The presumption toward keeping the pact falls out of this rather than needing a field of its own:
+	# when the gate is genuinely rare, the alliance stands on every other turn without being questioned.
 	var dom: float = float(state.get("own_dominance", -1.0))
-	if dom >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
-		return "your dominance is %.2f — a solo win is in reach" % dom
+	var prev_dom: float = float(state.get("new_ai_state", {}).get("llm_prev_dominance", -1.0))
+	if dom >= ShipTypes.REBELLION_DOMINANCE_FACTOR \
+			and (prev_dom < 0.0 or prev_dom < ShipTypes.REBELLION_DOMINANCE_FACTOR):
+		return "your dominance just passed %.2f (now %.2f) — a solo win has come into reach" % [
+			ShipTypes.REBELLION_DOMINANCE_FACTOR, dom]
 
 	# (3) The ally wronged you recently — attacks, taken systems or a recorded betrayal.
 	for r in state.get("relations", []):
@@ -1243,29 +1258,24 @@ static func alliance_pressure(state: Dictionary) -> String:
 		+ "; ".join(parts) + "."
 
 
-## FUT-49 / ToDo #108 — what allying with this player would actually DO.
+## FUT-49 / ToDo #115 — the partner option in the SAME shape as an attack target.
 ##
-## An alliance in this game is a REALLOCATION OF ATTENTION: it turns a watched border into a free flank,
-## and it is worth exactly what you spend the freed force on. So the option has to name the purpose, the
-## price and the leverage, not just describe the partner.
+## ⚠ #108 put the same facts here as PROSE — "frees 4 of your systems from watching a border; leaves you
+## 2 unclaimed systems to grow into; borders p1 along 3 systems…". Measured over three runs: 4 citations
+## in 234 diplomacy decisions. It failed, and the reason is two screens up in this same file:
 ##
-## Four facts, all derived from `known_systems` and therefore fog-honest — the viewer only ever sees what
-## it has scouted:
-##   1. SECURITY — how many of your systems stop needing a garrison.
-##   2. PRICE — what is LEFT of your growth room afterwards. Not "they claim M" but "you would have K−M",
-##      because adjacency alone is no objection: a neighbour is a fine partner while you still have
-##      somewhere else to go. It is only a trap when nothing remains, and that case is stated outright.
-##   3. LEVERAGE — which of your rivals THEY border. This was missing entirely, and it is the whole
-##      offensive use of diplomacy: a player boxed into a corner by p1 gains nothing from a pact with p1
-##      (it would freeze them small for ever) and everything from a pact with whoever presses p1 from the
-##      other side. ⚠ Before this, such a partner produced an EMPTY string — no border, no claim on your
-##      growth — so the most valuable ally on the board rendered as the least informative option.
-##   4. WHAT YOU CANNOT SEE — an alliance grants shared vision (AL-48/49), so the pact itself opens their
-##      books. The first alliance with anybody is partly an information purchase, and saying so makes the
-##      "ally once, then you know" move available instead of accidental.
+##     "BE DECISIVE: every option below is ALREADY scored for you (distance, travel turns, estDef,
+##      CAN-TAKE, revolt risk, regrowth). Do NOT recompute or re-derive these numbers — trust them and
+##      pick."
 ##
-## Deliberately NOT ranked or recommended: which rival matters is situational, so every rival the partner
-## touches is listed and the choice stays the model's.
+## The prompt tells the model not to weigh raw numbers, and #108 handed it raw numbers to weigh. An attack
+## target looks like `S8[NEUTRAL d199 t2 prod1 estDef3 CAN-TAKE reveals7-unseen]`: compact tokens plus a
+## binary VERDICT. `estDef` is an input; `CAN-TAKE` is a verdict — and the verdict is what carries.
+##
+## So the same information now takes the same shape, with `VIABLE` / `TRAP` where `CAN-TAKE` /
+## `too-strong` sits. Per §7.13 that FILTERS without RANKING: it removes the pact that would leave you
+## nowhere to grow, and leaves every remaining choice — the quiet neighbour, the distant one who squeezes
+## your rival — to the persona. A score would have ranked them and made the model decoration.
 static func partner_situation(state: Dictionary, other: int) -> String:
 	var pid: int = int(state.get("player_id", -1))
 	var owned: Array = state.get("owned_systems", [])
@@ -1274,7 +1284,6 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 		return ""
 	var reach: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
 
-	# Their known territory, and everyone else's, in one pass.
 	var theirs: Array = []
 	var rivals: Dictionary = {}
 	var free_stars: Array = []
@@ -1290,9 +1299,15 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 				rivals[oid] = []
 			rivals[oid].append(kp)
 
-	var parts: Array[String] = []
+	# ⚠ Never scouted: no verdict, because there is nothing to judge. Calling an unknown player VIABLE
+	# would be a judgement without grounds — worse than #108's blank option, which at least said nothing.
+	if theirs.is_empty():
+		return "[unseen — you know nothing of them]"
 
-	# 1 — security: your systems that touch theirs.
+	var tok: Array[String] = []
+
+	# frees<N> — your systems that stop needing a garrison. The attack side calls this kind of thing
+	# estDef: a plain count, no sentence around it.
 	var border := 0
 	for sys in owned:
 		var spos := _sys_pos(sys)
@@ -1300,14 +1315,10 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 			if spos.distance_to(tpos) <= reach:
 				border += 1
 				break
-	if border > 0:
-		parts.append("frees %d of your systems from watching a border" % border)
+	tok.append("frees%d" % border)
 
-	# 2 — price: what is LEFT of your growth room. Unclaimed stars nearer to you than to them survive
-	# the pact; the rest effectively becomes theirs.
+	# keeps<N> — what is LEFT of your growth room, which is the half that decides whether this is a trap.
 	var mine_after := 0
-	var theirs_after := 0
-	var best: Array = []
 	for k in free_stars:
 		var npos := _sys_pos(k)
 		var dmine := INF
@@ -1316,45 +1327,30 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 		var dth := INF
 		for tpos2 in theirs:
 			dth = minf(dth, npos.distance_squared_to(tpos2))
-		if dth < dmine:
-			theirs_after += 1
-		else:
+		if dth >= dmine:
 			mine_after += 1
-			best.append(k)
-	if not theirs.is_empty():
-		if mine_after == 0:
-			# The trap, stated as such: a pact here buys security at the price of every option.
-			parts.append("would leave you NO unclaimed system to grow into except through them")
-		else:
-			best.sort_custom(func(a, b):
-				return int(a.get("production_rate", 0)) > int(b.get("production_rate", 0)))
-			var names: Array[String] = []
-			for k2 in best.slice(0, mini(2, best.size())):
-				names.append("S%d (prod %d)" % [int(k2.get("system_id", -1)),
-					int(k2.get("production_rate", 0))])
-			parts.append("leaves you %d unclaimed systems to grow into%s" % [
-				mine_after, (" — best " + ", ".join(names)) if not names.is_empty() else ""])
+	tok.append("keeps%d" % mine_after)
 
-	# 3 — leverage: whom THEY press on. The offensive half of the decision.
+	# squeezes-pN — whom THEY border. The offensive half, and the one #108 added to the game at all.
 	for r in rivals:
-		var touch := 0
 		for rpos in rivals[r]:
+			var touching := false
 			for tpos3 in theirs:
 				if rpos.distance_to(tpos3) <= reach:
-					touch += 1
+					touching = true
 					break
-		if touch > 0:
-			parts.append("borders p%d along %d systems, so a pact puts p%d between two fronts" % [
-				int(r), touch, int(r)])
+			if touching:
+				tok.append("squeezes-p%d" % int(r))
+				break
 
-	# 4 — and what the pact would reveal.
-	if not theirs.is_empty():
-		parts.append("you can see %d of their systems; allying opens the rest to you (shared vision)"
-			% theirs.size())
+	# seen<N> — how much of them you can actually see, so "the pact opens their books" has a size.
+	tok.append("seen%dsys" % theirs.size())
 
-	if parts.is_empty():
-		return ""
-	return " [%s]" % "; ".join(parts)
+	# ⚠ THE VERDICT, in the position CAN-TAKE occupies. A pact that leaves no growth room is a trap
+	# whatever else it offers: it buys security at the price of every remaining option.
+	tok.append("TRAP-no-room" if mine_after == 0 else "VIABLE")
+
+	return "[%s]" % " ".join(tok)
 
 
 ## FUT-49 §6 / Stufe 1a: the viewer's place in the UNIVERSE.

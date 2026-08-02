@@ -357,6 +357,9 @@ static func _build_state(player_id: int, tactic: int,
 
 	var new_ai_state: Dictionary = {
 		"alliance_cooldowns": carried_cooldowns,
+		# ToDo #106 — carried so the gate can ask whether dominance ROSE, not merely whether it is high.
+		# Same omission shape as the cooldown: written by the LLM path into ai_state, never seeded back.
+		"llm_prev_dominance": float(p_ai_state.get("llm_prev_dominance", -1.0)),
 		"attack_target_id": attack_target_id,
 		"attack_target_age": attack_target_age,
 		"expansion_stall_turns": expansion_stall_turns,

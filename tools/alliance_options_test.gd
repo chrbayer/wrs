@@ -32,6 +32,7 @@ func _init() -> void:
 	_check_affirm_is_offered_beside_terminate()
 	_check_quiet_turn_offers_no_alliance_action()
 	_check_each_gate_event_opens_it()
+	_check_a_lasting_lead_does_not_reopen_the_gate()
 	if _fails.is_empty():
 		print("[alli] RESULT PASS — options match the join rule; each member gets its own negotiation")
 		quit(0)
@@ -70,8 +71,9 @@ func _check_each_gate_event_opens_it() -> void:
 		"endgame (only two left)": func(st: Dictionary) -> void:
 			st["players_info"] = [{"id": 0, "is_eliminated": false}, {"id": 1, "is_eliminated": false},
 				{"id": 2, "is_eliminated": true}, {"id": 3, "is_eliminated": true}],
-		"solo win in reach (high dominance)": func(st: Dictionary) -> void:
-			st["own_dominance"] = ShipTypes.REBELLION_DOMINANCE_FACTOR + 0.1,
+		"solo win JUST came into reach (dominance crossed)": func(st: Dictionary) -> void:
+			st["own_dominance"] = ShipTypes.REBELLION_DOMINANCE_FACTOR + 0.1
+			st["new_ai_state"] = {"llm_prev_dominance": ShipTypes.REBELLION_DOMINANCE_FACTOR - 0.2},
 		"ally attacked us recently": func(st: Dictionary) -> void:
 			st["relations"] = [{"a": 1, "t": 0, "attacks": 2, "systems_taken": 1,
 				"betrayals": [], "gifts": 0, "last_turn": int(st["current_turn"])}],
@@ -345,3 +347,34 @@ func _check_seek_ally_is_binding() -> void:
 	if ctl._parse_diplomacy("{" + body + "}", st).size() != 1:
 		_fails.append("omitting seek_ally changed behaviour — old logs and the fallback path break")
 	ctl.free()
+
+
+## ToDo #106 — the gate must SHUT again once the lead merely persists.
+##
+## ⚠ This is the assertion the old test lacked, and its absence is why the defect outlived #95: the
+## condition was "dominance is high", a STATE, so it held every turn and the option to break the pact
+## never left the table. Measured: p1's dominance never fell below 1.41 across 58 mentions. The trigger is
+## now the CROSSING, and a lead that simply continues must not re-open anything.
+func _check_a_lasting_lead_does_not_reopen_the_gate() -> void:
+	var high := ShipTypes.REBELLION_DOMINANCE_FACTOR + 0.5
+	# Just crossed -> open. Control: without it the next check could pass on a gate that never opens.
+	var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
+	st["own_dominance"] = high
+	st["new_ai_state"] = {"llm_prev_dominance": ShipTypes.REBELLION_DOMINANCE_FACTOR - 0.1}
+	if LlmPromptBuilder.alliance_action_reason(st, 1).is_empty():
+		_fails.append("the gate stayed shut on the turn dominance crossed the threshold")
+	# Still high next turn -> SHUT. A lead that persists is not news.
+	var st2 := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
+	st2["own_dominance"] = high + 0.4
+	st2["new_ai_state"] = {"llm_prev_dominance": high}
+	var still := LlmPromptBuilder.alliance_action_reason(st2, 1)
+	if not still.is_empty():
+		_fails.append("a lead that merely CONTINUES re-opened the gate — got '%s'; that is a standing "
+			% still + "invitation to break the pact, not an event")
+	# And a real event must still open it while dominance is unchanged and high.
+	var st3 := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}])
+	st3["own_dominance"] = high
+	st3["new_ai_state"] = {"llm_prev_dominance": high}
+	st3["chat"] = [{"sender_id": 1, "recipient_id": 0, "text": "hold", "turn": int(st3["current_turn"])}]
+	if LlmPromptBuilder.alliance_action_reason(st3, 1).is_empty():
+		_fails.append("a real event (the ally spoke) no longer opens the gate — the fix cut too much")

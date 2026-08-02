@@ -283,6 +283,31 @@
   - Jetzt wird der Antragsteller zuerst protokolliert. **Vor der nächsten Auswertung neu erheben.**
   - Lehre: eine Auswertung, die eine Richtung braucht, muss prüfen, ob das Log sie überhaupt noch trägt.
 
+- **#106 ✅ behoben** (Prüfschritt `alli`) — **das Kündigungsgate schließt wieder.**
+  Die Dominanzbedingung war ein **Zustand** („deine Dominanz ist hoch"), drei der vier Gate-Gründe sind
+  **Ereignisse**. Ein anhaltender Zustand ist kein Gate, sondern eine Dauereinladung: p1s Dominanz fiel in
+  58 von 58 Nennungen nie unter 1,41, die Kündigungsoption stand also jede Runde auf dem Tisch.
+  - Jetzt feuert der **Übergang**: einmal in der Runde, in der die Schwelle überschritten wird, danach
+    nicht mehr, solange der Vorsprung bloß anhält. Dafür wird `llm_prev_dominance` weitergereicht —
+    dieselbe Auslassung wie bei der Abkühlzeit (#105), vom LLM-Pfad geschrieben, nie zurückgeseedet.
+  - ℹ **Die Vermutung zugunsten des Haltens fällt daraus ab** und braucht kein eigenes Feld: wenn das
+    Gate selten ist, steht der Pakt an allen anderen Runden ungefragt.
+  - ⚠ Der alte Test hatte die entscheidende Behauptung nicht — deshalb überlebte der Defekt #95. Jetzt
+    geprüft: Übergang öffnet, **anhaltender Vorsprung öffnet nicht**, echte Ereignisse öffnen weiterhin.
+- **#115 gebaut** (Partnerwahl im **Angriffsformat**, Prüfschritt `situ`) — **#108s Prosa ist ersetzt.**
+  Ein Angriffsziel steht als `S8[NEUTRAL d199 t2 prod1 estDef3 CAN-TAKE reveals7-unseen]`: knappe Marken
+  plus ein **binäres Urteil**. `estDef` ist ein Eingabewert, `CAN-TAKE` ist das Urteil — und das Urteil
+  trägt. #108 legte dieselben Fakten als Fließtext daneben und erreichte 4 Zitate in 234 Entscheidungen,
+  obwohl der Prompt zwei Bildschirme weiter oben sagt: *„Do NOT recompute or re-derive these numbers —
+  trust them and pick."*
+  - Neu: `p1[frees2 keeps1 seen1sys VIABLE]`, `p2[frees0 keeps1 seen1sys squeezes-p1 VIABLE]`,
+    Falle als `TRAP-no-room` an der Stelle, an der `too-strong` steht.
+  - Nach §7.13 **filtert** das, ohne zu **ranken**: es entfernt den Pakt, nach dem kein Wachstumsraum
+    bleibt, und überlässt jede verbleibende Wahl der Persona.
+  - ⚠ Über einen **nie gesehenen** Spieler wird **kein Urteil** gefällt (`[unseen]`) — ein VIABLE ohne
+    Grundlage wäre schlimmer als #108s leere Option.
+  - **Vorab-Kriterium unverändert:** die Zitatquoten müssen deutlich über die bisherigen 0–2,6 %.
+
 - **#114 ✅ behoben — ⚠ DAS MODELL SPIELTE IN JEDEM LLM-LAUF AUF DAS FALSCHE ZIEL.**
   `simulation_runner.gd` setzte `game.game_victory_condition` **nie**. Die Variable blieb auf main.gds
   Vorgabe `"conquest"`, während der Läufer auswertete, was `--victory` sagte. Also stand im Prompt
