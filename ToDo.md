@@ -364,6 +364,29 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#127 ⚠ BEI VIER SPIELERN SPERRT SICH DAS BLOCKMODUL SELBST AUS — gemessen, AL-01b ist die Ursache.**
+  Gepaarter Lauf `docs/sim-runs/blocs-ab-al72` (4 Seeds × 2 Arme, slot-rotiert, 7,4 h): im Blocks-Arm
+  entstand in **drei von vier** Spielen nie ein Block — es bildeten sich zwei getrennte Zweierbündnisse,
+  also genau das, was der paarweise Arm auch liefert.
+  - **Der Grund ist strukturell:** bei vier Spielern decken zwei disjunkte Paare das ganze Feld ab. Jede
+    weitere Allianz verbände beide Paare und legte damit **alle vier aktiven Spieler** in einen Block —
+    was AL-01b verbietet. Ab dem zweiten disjunkten Paar ist das Modul für den Rest der Partie tot.
+  - Es ist ein **Wettlauf**: wächst das erste Bündnis durch eine Aufnahme, bevor ein zweites Paar steht,
+    gibt es einen Block; sonst nie. Beobachtet 1 zu 3 (nur s43, dort Aufnahme bei T13).
+  - ⚠ **Speziell für VIER.** Bei 5–6 Spielern verbindet die Verschmelzung zweier Paare nur 4 Spieler,
+    bleibt unter der Kappe und ist erlaubt. **Die gesamte LLM-Messreihe läuft bei vier Spielern** — der
+    einen Zahl, bei der sich das Modul selbst aussperrt.
+  - Dieselbe Regel wie in #116, wo AL-01b die Endspiel-Bedingung `alive <= 2` unerreichbar machte.
+    **AL-01b nimmt mehr Entwurfsraum weg, als beim Aufstellen sichtbar war.**
+  - ⚠ **Die aggregierten Zahlen taugen deshalb NICHT als Blockbefund**: der Blocks-Arm läuft länger
+    (48,5 gegen 32,2 Runden) und hält Pakte länger (32,0 gegen 20,6), in jedem der vier Paare — aber in
+    drei der vier Spiele gab es gar keinen Block. Immer verschieden war nur der **Regeltext im Prompt**.
+  - **Zu entscheiden, bevor weiter gemessen wird:**
+    1. bei **5–6 Spielern** messen (dort sperrt AL-01b nicht), oder
+    2. AL-01b überdenken: statt die Aufnahme zu VERHINDERN die ohnehin vorhandene sofortige Auflösung
+       (`dissolved_total_bloc`) greifen lassen. ⚠ Widerspricht `project_alliance_bloc_cap` — nur mit
+       ausdrücklichem Entschluss.
+
 - **#126 ✅ `blocs` als Ruleset-Schalter — endlich lässt sich FUT-49s eigene Frage prüfen** (AL-72,
   Prüfschritt `bloc`). Aus heißt **paarweise**: wer einen Partner hat, bekommt keinen zweiten, von keiner
   Seite; ein Pakt in der Frist belegt den Platz weiter (AL-23a). Alles andere bleibt gleich — Konditionen,
