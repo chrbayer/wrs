@@ -14,7 +14,49 @@ Those denominators are games and pacts, and they do not collapse when the prompt
 Run with `--allied-victory=1`: a bloc's payoff IS the shared win, so switching it off would test the
 module in the one setting where it has least to offer.
 """
-import subprocess, json, os, time
+import subprocess, json, os, time, shutil, sys, urllib.request
+
+# ⚠ A suspended machine kills the llama server, and the engine then falls back to the HEURISTIC AI for
+# every turn — quietly, one push_warning per turn, while the run keeps going and the games keep landing in
+# the manifest looking exactly like LLM games. It happened on 2026-08-03 and cost s43-blocs (53 % of its
+# decisions heuristic) plus five and a half hours. The earlier incident (see the notes on run_progress.py)
+# only distorted TIMING; this one silently swapped the thing being measured.
+#
+# So both ends are guarded: refuse to START a game when the decision server is unreachable, and refuse to
+# RECORD one that fell back. A contaminated game is worse than a missing one — a gap is visible.
+FALLBACK_TOLERANCE = float(os.environ.get("FALLBACK_TOLERANCE", "0.02"))
+
+
+def _server_up(url, timeout=5):
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def _require_servers():
+    for port in (8001, 8002):
+        if not _server_up("http://127.0.0.1:%d/health" % port):
+            sys.exit("ABORT: llama server on :%d is not answering. Start it and re-run — the manifest "
+                     "makes this resumable, finished games are skipped." % port)
+
+
+def _fallback_rate(xdg):
+    f = xdg + "/godot/app_userdata/Weltraumschlacht/llm_eval.jsonl"
+    n = fb = 0
+    if not os.path.exists(f):
+        return 1.0, 0, 0
+    for line in open(f, encoding="utf-8", errors="replace"):
+        if not line.strip():
+            continue
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        n += 1
+        fb += 1 if d.get("fallback") else 0
+    return (fb / n if n else 1.0), fb, n
 
 SC = "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad"
 BASE = SC + "/" + os.environ.get("RUN_TAG", "blocs-ab")
@@ -48,16 +90,27 @@ for i, seed in enumerate(SEEDS):
         os.makedirs(xdg + "/godot/app_userdata/Weltraumschlacht", exist_ok=True)
         env = dict(os.environ, XDG_DATA_HOME=xdg)
         t0 = time.time()
+        _require_servers()
         print("=== %s  slots=%s ===" % (tag, rot), flush=True)
         subprocess.run([BIN, "--headless", "--", "--sim", "--players=%d" % PLAYERS,
                         "--tactics=" + tactics, "--games=1", "--map=" + MAP,
                         "--seed=%d" % seed, "--max-turns=%d" % MAXT, "--victory=dom60",
                         "--allied-victory=1", "--blocs=" + flag, "--out=" + out],
                        env=env, check=False)
+        rate, fb, ndec = _fallback_rate(xdg)
+        if rate > FALLBACK_TOLERANCE:
+            shutil.rmtree(out, ignore_errors=True)
+            shutil.rmtree(xdg, ignore_errors=True)
+            json.dump(manifest, open(manifest_path, "w"), indent=1)
+            sys.exit("ABORT: %s fell back to the heuristic on %d of %d decisions (%.0f%%) — discarded, "
+                     "not recorded. The decision server most likely died mid-game (a machine suspend does "
+                     "it). Restart it and re-run; the %d finished games are skipped."
+                     % (tag, fb, ndec, 100 * rate, len(manifest)))
         manifest.append({"seed": seed, "arm": arm, "blocs": flag == "1", "slot_persona": rot,
-                         "players": PLAYERS,
+                         "players": PLAYERS, "fallbacks": fb, "decisions": ndec,
                          "out": out, "xdg": xdg, "max_turns": MAXT, "map": MAP,
                          "secs": round(time.time() - t0, 1)})
         json.dump(manifest, open(manifest_path, "w"), indent=1)
-        print("--- %s done in %.1f min ---" % (tag, (time.time() - t0) / 60.0), flush=True)
+        print("--- %s done in %.1f min (%d decisions, %d fallbacks) ---"
+              % (tag, (time.time() - t0) / 60.0, ndec, fb), flush=True)
 print("BLOCS_AB_ALL_DONE", flush=True)
