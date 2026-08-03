@@ -364,28 +364,33 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
-- **#127 ⚠ BEI VIER SPIELERN SPERRT SICH DAS BLOCKMODUL SELBST AUS — gemessen, AL-01b ist die Ursache.**
+- **#127 ⚠ Blöcke entstehen bei vier Spielern kaum — ZWEI Ursachen, und meine erste Diagnose war halb falsch.**
   Gepaarter Lauf `docs/sim-runs/blocs-ab-al72` (4 Seeds × 2 Arme, slot-rotiert, 7,4 h): im Blocks-Arm
-  entstand in **drei von vier** Spielen nie ein Block — es bildeten sich zwei getrennte Zweierbündnisse,
-  also genau das, was der paarweise Arm auch liefert.
-  - **Der Grund ist strukturell:** bei vier Spielern decken zwei disjunkte Paare das ganze Feld ab. Jede
-    weitere Allianz verbände beide Paare und legte damit **alle vier aktiven Spieler** in einen Block —
-    was AL-01b verbietet. Ab dem zweiten disjunkten Paar ist das Modul für den Rest der Partie tot.
-  - Es ist ein **Wettlauf**: wächst das erste Bündnis durch eine Aufnahme, bevor ein zweites Paar steht,
-    gibt es einen Block; sonst nie. Beobachtet 1 zu 3 (nur s43, dort Aufnahme bei T13).
-  - ⚠ **Speziell für VIER.** Bei 5–6 Spielern verbindet die Verschmelzung zweier Paare nur 4 Spieler,
-    bleibt unter der Kappe und ist erlaubt. **Die gesamte LLM-Messreihe läuft bei vier Spielern** — der
-    einen Zahl, bei der sich das Modul selbst aussperrt.
-  - Dieselbe Regel wie in #116, wo AL-01b die Endspiel-Bedingung `alive <= 2` unerreichbar machte.
-    **AL-01b nimmt mehr Entwurfsraum weg, als beim Aufstellen sichtbar war.**
-  - ⚠ **Die aggregierten Zahlen taugen deshalb NICHT als Blockbefund**: der Blocks-Arm läuft länger
-    (48,5 gegen 32,2 Runden) und hält Pakte länger (32,0 gegen 20,6), in jedem der vier Paare — aber in
-    drei der vier Spiele gab es gar keinen Block. Immer verschieden war nur der **Regeltext im Prompt**.
-  - **Zu entscheiden, bevor weiter gemessen wird:**
-    1. bei **5–6 Spielern** messen (dort sperrt AL-01b nicht), oder
-    2. AL-01b überdenken: statt die Aufnahme zu VERHINDERN die ohnehin vorhandene sofortige Auflösung
-       (`dissolved_total_bloc`) greifen lassen. ⚠ Widerspricht `project_alliance_bloc_cap` — nur mit
-       ausdrücklichem Entschluss.
+  entstand in **drei von vier** Spielen nie ein Block, sondern zwei getrennte Zweierbündnisse.
+  - **Erste, zu starke Lesart (Nutzer-Einwand, zu Recht):** ich hatte geschlossen, ab dem zweiten
+    disjunkten Paar sei das Modul „für den Rest der Partie tot“. **Falsch** — eine Kündigung öffnet das
+    Feld wieder, und s45 zeigt genau das: T28 löst p0/p1 auf, sieben Runden offen, und bei T35 schließen
+    dieselben beiden **wieder dasselbe Paar**. Die Kappe macht Blöcke nicht unmöglich, sie verlangt eine
+    Kündigung samt Frist als Vorleistung.
+  - **Nachgezählt**, in wie vielen Runden eine Aufnahme überhaupt legal war (ein Verbündeter + ein Freier):
+    **69 von 194 Runden = 36 % offen**, 55 % durch die Kappe gesperrt, 10 % ganz ohne Pakt.
+  - ⚠ **In diesen 69 offenen Runden: genau EINE Aufnahme.** Schärfster Fall s44 — 19 Runden offen, kein
+    Block. **Das ist ein Prompt-Befund, kein Regelbefund.**
+  - **Nicht bestätigt: „dom60 endet zu früh“** (zweite Vermutung des Nutzers). Zwei der vier Spiele liefen
+    die vollen 60 Runden, s43 lief 46. Zeit war da, sie wurde nicht genutzt.
+  - **Konsequenz, zwei trennbare Schritte:**
+    1. **bei 5–6 Spielern messen** — dort bleibt die Verschmelzung zweier Paare unter der Kappe; ändert
+       keine Regel und ist der billigste Schritt.
+    2. **sagen, was eine ERWEITERUNG bringt.** Der Prompt nennt bisher nur die Bedingung („nur wenn jedes
+       Mitglied zustimmt“) — den Preis, nicht den Ertrag: dass ein Dreierblock die kombinierte Schwelle
+       schneller erreicht als jedes Paar und der Vierte allein gegen drei steht. **Dieselbe Lücke, die
+       #110 für das Bündnis selbst geschlossen hat.**
+  - ✅ **AL-01b bleibt unangetastet.** Der Vorschlag aus der ersten Fassung (Aufnahme erlauben, Gesamtblock
+    sofort auflösen) ist zurückgezogen — die Kappe verhindert Blöcke nicht, sie verteuert sie, und
+    `project_alliance_bloc_cap` steht.
+  - ⚠ **Die aggregierten Zahlen bleiben KEIN Blockbefund**: Blocks-Arm 48,5 gegen 32,2 Runden, Haltedauer
+    32,0 gegen 20,6 — aber drei der vier Spiele enthielten keinen Block. Immer verschieden war nur der
+    Regeltext im Prompt.
 
 - **#126 ✅ `blocs` als Ruleset-Schalter — endlich lässt sich FUT-49s eigene Frage prüfen** (AL-72,
   Prüfschritt `bloc`). Aus heißt **paarweise**: wer einen Partner hat, bekommt keinen zweiten, von keiner
