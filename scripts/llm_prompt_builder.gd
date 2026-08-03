@@ -1274,8 +1274,57 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 	for m in merged:
 		if m != pid:
 			who.append("p%d" % m)
-	return " [JOINING a bloc: would bind %d players (%s) holding %d systems you can see; all %d must consent, and a shared win pays each of you the same 1 point]" % [
-		merged.size(), ", ".join(who), seen, merged.size()]
+	# ToDo #128 — what the extension BUYS, not only what it costs.
+	#
+	# ⚠ Measured in docs/sim-runs/blocs-ab-al72: across four games an admission was legal on 69 turns and
+	# happened once. The option was there and was not taken. This tag named the price throughout — how many
+	# must consent, that a shared win pays only 1 point each — and never the return, which is exactly the
+	# gap #110 closed for the pact itself ("the prompt explained what an alliance FORBIDS, never what it
+	# BUYS"). Two returns, both computable from what this player can see:
+	#
+	#   (1) how close the bloc's COMBINED share already is to the winning threshold — the whole point of a
+	#       shared win is that three middling empires reach it where none of them would alone;
+	#   (2) who is left OUTSIDE, because a bloc of three at four players leaves exactly one player facing
+	#       all of them.
+	#
+	# Per §7.13 both are magnitudes, not a verdict: they say what the move is worth, never whether to make
+	# it. Fog-honest — `known_systems` holds only what this player has actually seen.
+	var total_seen: int = state.get("owned_systems", []).size()
+	for k in state.get("known_systems", []):
+		if int(k.get("owner_id", -1)) >= 0:
+			total_seen += 1
+	var gain: Array[String] = []
+	if total_seen > 0:
+		var share: float = 100.0 * float(seen) / float(total_seen)
+		var need: int = int(round(100.0 * _victory_share(state)))
+		if need > 0:
+			gain.append("together you would hold %d%% of the empire systems you can see and a shared win needs %d%%" % [int(round(share)), need])
+		else:
+			gain.append("together you would hold %d%% of the empire systems you can see" % int(round(share)))
+	var outside: Array[String] = []
+	for a in _active_ids(state):
+		if not int(a) in merged:
+			outside.append("p%d" % int(a))
+	if outside.size() == 1:
+		gain.append("%s would then stand alone against all %d of you" % [outside[0], merged.size()])
+	elif outside.size() > 1:
+		gain.append("%s would remain outside" % ", ".join(outside))
+	var gain_s: String = ("; " + "; ".join(gain)) if not gain.is_empty() else ""
+	return " [JOINING a bloc: would bind %d players (%s) holding %d systems you can see%s; all %d must consent, and a shared win pays each of you the same 1 point]" % [
+		merged.size(), ", ".join(who), seen, gain_s, merged.size()]
+
+
+## The production share a win needs under this game's victory condition, as a fraction; 0.0 when the
+## condition is conquest (no threshold to be close to). Read from the SAME setting the engine scores by —
+## #114 was exactly the failure of letting the two drift apart.
+static func _victory_share(state: Dictionary) -> float:
+	match str(state.get("victory_condition", "conquest")):
+		"dom60":
+			return 0.60
+		"dom75":
+			return 0.75
+		_:
+			return 0.0
 
 
 ## FUT-49 / ToDo #112 — the case FOR a pact this turn, computed.

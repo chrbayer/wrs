@@ -364,6 +364,22 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#128 ✅ Der Beitritt sagt jetzt, was er BRINGT** (LM-98, Prüfschritt `alli`). Folgt direkt aus #127:
+  eine Aufnahme war in 69 Runden legal und geschah einmal. Das Schild nannte durchweg nur den **Preis**
+  (wie viele zustimmen müssen, dass ein geteilter Sieg jedem nur einen Punkt zahlt) und nie den Ertrag.
+  - Neu, beides aus dem, was der Spieler sehen kann: **der kombinierte Anteil** des erweiterten Blocks an
+    den sichtbaren Reichssternen **gegen die Siegschwelle** dieses Spiels, und **wer draußen bliebe** —
+    bei vier Spielern steht dann genau einer allein gegen drei, und das ist der ganze Witz daran.
+  - Neutrale zählen nicht in den Anteil; unter `conquest` wird **keine** Schwelle genannt, weil es keine
+    gibt (dieselbe Disziplin wie LM-92 bei der OBJECTIVE-Zeile).
+  - **Dieselbe Lücke wie #110, eine Ebene höher.** Dort war nicht klar, was ein Bündnis bringt; hier
+    nicht, was seine Erweiterung bringt.
+  - ⚠ **Gegengeprüft:** ohne den Ertragsteil fallen alle vier neuen Zusicherungen; die Conquest-Kontrolle
+    verhindert, dass eine Schwelle genannt wird, wo die Regeln keine kennen.
+  - **Offen: der Messlauf bei FÜNF Spielern** — dort bleibt die Verschmelzung zweier Paare unter der
+    AL-01b-Kappe, die Gelegenheit ist also nicht mehr der Engpass, und der Ertragssatz kann zeigen, ob er
+    den Zugriff ändert.
+
 - **#127 ⚠ Blöcke entstehen bei vier Spielern kaum — ZWEI Ursachen, und meine erste Diagnose war halb falsch.**
   Gepaarter Lauf `docs/sim-runs/blocs-ab-al72` (4 Seeds × 2 Arme, slot-rotiert, 7,4 h): im Blocks-Arm
   entstand in **drei von vier** Spielen nie ein Block, sondern zwei getrennte Zweierbündnisse.

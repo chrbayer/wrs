@@ -17,10 +17,15 @@ module in the one setting where it has least to offer.
 import subprocess, json, os, time
 
 SC = "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad"
-BASE = SC + "/blocs-ab"
+BASE = SC + "/" + os.environ.get("RUN_TAG", "blocs-ab")
 BIN = os.environ.get("WRS_SIM_BIN", "/home/chrbayer/wrs/exports/wrs_sim_blocs")
 PERSONAS = ["warlord", "merchant", "warden", "opportunist"]
-SEEDS = [int(x) for x in os.environ.get("SEEDS", "42,43,44,45").split(",")]
+PLAYERS = int(os.environ.get("PLAYERS", "4"))
+# With more slots than personas one persona necessarily repeats. Build the slot list to LENGTH = PLAYERS by
+# cycling the four, then rotate THAT list per seed: every slot then sees every list position exactly once
+# across PLAYERS seeds, so the duplicate is spread evenly instead of sitting in one slot all run.
+SLOTS = [PERSONAS[i % len(PERSONAS)] for i in range(PLAYERS)]
+SEEDS = [int(x) for x in os.environ.get("SEEDS", ",".join(str(42 + i) for i in range(PLAYERS))).split(",")]
 ARMS = [("blocs", "1"), ("pairs", "0")]
 MAXT = int(os.environ.get("MAXT", "60"))
 MAP = "small"
@@ -31,7 +36,7 @@ manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else 
 done = {(m["seed"], m["arm"]) for m in manifest}
 
 for i, seed in enumerate(SEEDS):
-    rot = PERSONAS[i % 4:] + PERSONAS[:i % 4]   # each persona once per slot across the four seeds
+    rot = SLOTS[i % PLAYERS:] + SLOTS[:i % PLAYERS]   # cyclic: each slot sees each list position once
     tactics = ",".join("LLM:" + p for p in rot)
     for arm, flag in ARMS:
         if (seed, arm) in done:
@@ -44,12 +49,13 @@ for i, seed in enumerate(SEEDS):
         env = dict(os.environ, XDG_DATA_HOME=xdg)
         t0 = time.time()
         print("=== %s  slots=%s ===" % (tag, rot), flush=True)
-        subprocess.run([BIN, "--headless", "--", "--sim", "--players=4",
+        subprocess.run([BIN, "--headless", "--", "--sim", "--players=%d" % PLAYERS,
                         "--tactics=" + tactics, "--games=1", "--map=" + MAP,
                         "--seed=%d" % seed, "--max-turns=%d" % MAXT, "--victory=dom60",
                         "--allied-victory=1", "--blocs=" + flag, "--out=" + out],
                        env=env, check=False)
         manifest.append({"seed": seed, "arm": arm, "blocs": flag == "1", "slot_persona": rot,
+                         "players": PLAYERS,
                          "out": out, "xdg": xdg, "max_turns": MAXT, "map": MAP,
                          "secs": round(time.time() - t0, 1)})
         json.dump(manifest, open(manifest_path, "w"), indent=1)

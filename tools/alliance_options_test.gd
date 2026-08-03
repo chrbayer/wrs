@@ -25,6 +25,7 @@ func _init() -> void:
 	_check_notice_period_still_blocks()
 	_check_member_gets_its_own_negotiation()
 	_check_join_tag_is_quantified()
+	_check_join_tag_states_what_it_BUYS()
 	_check_parser_refuses_a_barred_partner()
 	_check_rules_explain_what_a_pact_buys()
 	_check_grammar_rule_names_are_legal()
@@ -595,3 +596,46 @@ func _check_ablation_hides_the_line_but_not_the_measurement() -> void:
 	# And it must switch back off, or every later run is silently ablated.
 	if LlmPromptBuilder.alliance_pressure(st).is_empty():
 		_fails.append("the pressure stayed suppressed after the switch was cleared")
+
+
+## ToDo #128 — the join tag has to name the RETURN, not only the price.
+##
+## ⚠ Measured in docs/sim-runs/blocs-ab-al72: an admission was legal on 69 turns across four games and
+## happened once. The option existed and went untaken. The tag named the price throughout — how many must
+## consent, that a shared win pays 1 point each — and never what the extension is worth. That is the gap
+## #110 closed for the pact itself, reappearing one level up.
+func _check_join_tag_states_what_it_BUYS() -> void:
+	var st := _state([{"player_a": 2, "player_b": 3, "status": "active", "id": "al_0"}])
+	st["victory_condition"] = "dom60"
+	st["owned_systems"] = [{"owner_id": 0}, {"owner_id": 0}]
+	var known: Array = []
+	for i in range(3):
+		known.append({"owner_id": 2})
+	for i in range(2):
+		known.append({"owner_id": 3})
+	known.append({"owner_id": 1})      # the one who would be left outside
+	known.append({"owner_id": -1})     # neutral — must NOT count toward the share
+	st["known_systems"] = known
+	var tag := LlmPromptBuilder.bloc_join_tag(st, 0, 2)
+
+	# (1) how close the combined bloc already is to the winning threshold, against that threshold.
+	if not "60%" in tag:
+		_fails.append("the join tag does not state the threshold a shared win needs — got '%s'" % tag)
+	# 2 own + 3 (p2) + 2 (p3) = 7 of 8 empire systems seen; the neutral is not an empire system.
+	if not "88%" in tag:
+		_fails.append("the combined share is wrong or missing (expected 88%% of 8 empire systems, "
+			+ "neutrals excluded) — got '%s'" % tag)
+	# (2) who is left outside — at four players a trio leaves exactly one, and that is the whole point.
+	if not ("p1" in tag and "alone" in tag):
+		_fails.append("the tag does not name who would stand alone against the bloc — got '%s'" % tag)
+
+	# ⚠ Control: with conquest there is no threshold to be close to, so none may be quoted — the same
+	# discipline LM-92 applies to the OBJECTIVE line (never quote a margin against an outcome the rules
+	# do not offer).
+	var conq := st.duplicate(true)
+	conq["victory_condition"] = "conquest"
+	var ctag := LlmPromptBuilder.bloc_join_tag(conq, 0, 2)
+	if "needs" in ctag:
+		_fails.append("a winning threshold was quoted under conquest, where none exists — got '%s'" % ctag)
+	if not "88%" in ctag:
+		_fails.append("the combined share vanished with the threshold — it is worth knowing either way")
