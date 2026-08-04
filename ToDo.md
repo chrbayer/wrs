@@ -212,23 +212,6 @@
   beantwortet werden zu müssen.
 
 
-- **#107** **Dürfen die LETZTEN Spieler noch ein Bündnis schließen?** AL-01b sagt derzeit nein: bei zwei
-  Aktiven ist jedes Paar „alle aktiven Spieler", also verboten. Das war bewusst entschieden (2026-08-01,
-  siehe `project_alliance_bloc_cap`) — aber es gibt jetzt **Daten dagegen zu halten**.
-  - **Der beobachtete Fall** (korrigierter Stufe-2-Lauf, Seed 42, T73): p0 fiel bei T52, p2 bei T70.
-    Bei T73 schloss **p3 (3 Sterne) dem p1 (13 Sterne) ein Bündnis an** — und beide gewannen sofort
-    gemeinsam. p1 lag allein **unter** der Produktionsschwelle (der Alleinsieg wird zuerst geprüft und
-    feuerte nicht), erst p3s drei Sterne kippten es. **Der Schwache hat eröffnet, der Starke angenommen.**
-    Wörtlich die Verhandlung, mit der die Mitläufer-Entscheidung begründet wurde.
-  - **Dagegen:** es ist ein „lass uns beide gewinnen"-Knopf in der letzten Runde, ohne dass etwas dafür
-    getan wurde. p1 tauschte 3 Punkte gegen 1, p3 ging von 0 auf 1.
-  - ⚠ **Der Fall ist als Beleg unsauber**: p1 war wegen #105 exakt **eine Runde** frei, bevor p3 zugriff.
-    Mit funktionierender Abkühlzeit hätte es das Fenster nicht gegeben. Vor der Bewertung also #105
-    reparieren und neu beobachten.
-  - Zu klären: ganz verbieten (Status quo), erlauben aber erst ab einem Mindestalter des Paktes (dann
-    zählt nur ein Bündnis, das VOR dem Endspiel bestand), oder erlauben und den Preis über die Wertung
-    regeln.
-
 - **#108 ✅ gebaut** (Prüfschritt `situ`, Messung `tools/analyze_partner_citations.py`) — **die Partner-Option zeigte nur die halbe Entscheidung.**
   Ein Bündnis nimmt eine Front weg, **schließt aber auch eine Expansionsrichtung**. Für einen
   Eingekesselten ist der Pakt mit dem Umzingler deshalb nie sinnvoll: er tauscht Sicherheit gegen die
@@ -540,25 +523,6 @@
     (Siegraten, Paktzahlen, Spiellänge, Eliminierungen) statt Quoten pro Entscheidung — der Nenner
     bricht dabei nicht weg, anders als bei #115/#117/#123.
 
-- **#125 ⚠ „Zeile oder Lage" bleibt UNENTSCHIEDEN — und ein Teil von #120s p-Wert ist die Lage.**
-  Kontrollarm in `docs/sim-runs/arms4-ablation` (`WRS_ABLATE=ally_pressure`: Druck berechnet und
-  geloggt, aber nicht im Prompt; nachgewiesen — 17 echte Druckzeilen im Vergleichsarm gegen **0**).
-
-  | `seek_ally` ja | unter Druck | ohne |
-  |---|---|---|
-  | Zeile **gezeigt** | 6/17 = **35 %** | 6 % |
-  | Zeile **verborgen** | 4/24 = **17 %** | 8 % |
-
-  - Direktvergleich der Quoten unter Druck: **p = 0,159** — bei 17 und 24 Druckzügen nicht auflösbar.
-  - ⚠ **Was der Arm ausschließt, ist die starke Lesart:** auch OHNE die Zeile liegt die Ja-Quote unter
-    Druck doppelt so hoch (17 % gegen 8 %). **Ein guter Teil des p = 2,3·10⁻⁴ aus #120 ist die
-    Situation, nicht der Text.** Ich hatte den Befund als Wirkung der Änderung berichtet; er ist eine
-    Assoziation, deren kausaler Anteil offen bleibt.
-  - ⚠ **Die Ablation war nicht sauber:** 213 mal blieb im Schema *„see PRESSURE TO ALLY"* stehen, ein
-    Verweis auf einen fehlenden Abschnitt — kann `seek_ally` durch Verwirrung drücken, also genau die
-    Größe des Arms, und zwar **in Richtung des gefundenen Ergebnisses**. Behoben samt Test (#124),
-    dieser Lauf trägt den Mangel.
-  - **Nötig für eine Antwort: ~5 Spiele je Arm**, nicht eines. Offen.
 
 - **#123 ✅ WIRKT — Kündigungsdruck unterscheidet jetzt** (`docs/sim-runs/arms4-ablation`).
   Beide shared-off-Arme gepoolt (zulässig: die Ablation berührt den Kündigungsdruck nicht):
@@ -570,44 +534,24 @@
     aber nicht vorab entschieden — der Unterschied gehört benannt.
   - ⚠ **#123 hat den eigenen Nenner geschrumpft:** Druck an 9–44 % der Paktzüge statt 80 %, Kündigungen
     von 5 auf 2. Dasselbe Muster wie bei `seek_ally`/#117: **die Reparatur verkleinert das Instrument.**
-
-- **#123 ⚠ MEINE THESE AUS #122 IST GEFALLEN — die Kündigungsseite ist jetzt auch ereignisbasiert.**
-  Gemessen in `docs/sim-runs/arms3-event-pressure`, erstmals möglich durch die Instrumentierung aus #122:
-  der Kündigungsdruck liegt an **80 % der Paktzüge** an und verschiebt die Kündigungsquote um **nichts** —
-  **4 % mit gegen 4 % ohne, p = 0,746**. Exakt das Bild, das der Eintrittsdruck vor #120 bot (6 % gegen 5 %).
-  - **Damit war meine Begründung genau die Rationalisierung, die ich als Möglichkeit benannt hatte.**
-    Das Argument lautete: der Text bewegt sich (1,25× → 3,0×), also ist er nicht invariant, also wirkt er.
-    Falsch. **Eine sich bewegende Zahl ist kein Moment.** Was zählt, ist nicht ob der Satz sich ändert,
-    sondern ob er etwas markiert, das GERADE passiert ist.
-  - ✅ Umgebaut wie #120: der Verbündete **zog diese Runde davon** (Übertritt über 1,25× oder Zuwachs
-    ≥ 0,25), die schwächere Alternative **tauchte auf**, Angriff/Verrat bleiben Ereignisse, Endspiel bleibt.
-  - ✅ **Das Alter ist kein eigener Grund mehr.** „hält seit 8 Runden" feuerte ab Runde 8 jede Runde und war
-    das klarste Stück Tapete im Block. Es reitet jetzt mit, wenn etwas passiert ist, und setzt dort den
-    Maßstab — allein erscheint es nie.
-  - ✅ `llm_prev_ally` je Partner durchgereicht **und in `new_ai_state` zurückgeseedet** (#105/#106-Falle).
-  - ⚠ **Gegengeprüft**: mit zurückgedrehter Zustandslogik fallen drei der neuen Zusicherungen, darunter
-    beide Hälften des Paar-Tests. Der Test hat die Form aus #120 — dasselbe Brett, einmal verändert,
-    einmal bloß andauernd —, denn die alte Ein-Brett-Prüfung hätte die wirkungslose Fassung durchgelassen.
-    **Sie hat sie durchgelassen, vier Läufe lang.**
-
-- **#122 Die KÜNDIGUNGSseite ist NICHT ereignisorientiert — und das ist vorerst Absicht.**
-  Nachgesehen nach der Frage, ob #120 dort auch fällig ist: von fünf Gründen in
-  `alliance_break_pressure` ist **einer** ein Ereignis (der Angriff innerhalb `ALLY_GRIEVANCE_WINDOW`),
-  einer eine wachsende Größe („hält seit 19 Runden"), **drei sind Zustände** (Größenverhältnis ≥ 1,25;
-  ein schwächerer Rivale ist frei; nur noch zwei am Leben).
-  - **Trotzdem nicht umgebaut**, weil die Lage anders ist als am Eingang: der Text **ändert sich hier
-    von Runde zu Runde** (1,25× → 3,0×, 8t → 19t), während der Eintrittsdruck jede Runde denselben Satz
-    sagte. Und er wird nachweislich benutzt — 25 `affirm` gegen 4 `terminate`, mit Begründungen, die
-    Alter und Frist zitieren (`docs/sim-runs/arms2-pressure-reasons`).
-  - ⚠ **Aber belegt ist das nicht.** Für den Eingang habe ich die Kreuztabelle (6 % gegen 5 %); für den
-    Ausgang gibt es keine, weil der Druck nie geloggt wurde. „Wirkt, weil zitiert" ist genau die Art
-    Schluss, die #118 kassiert hat.
-  - ✅ **Deshalb jetzt messbar:** `alliance_break_pressure` in Formatter + `_parts` geteilt (dieselbe
-    Form wie am Eingang), und `pacts_open` / `break_pressure_parts` je Entscheidung im Eval-Log. Der
-    nächste Lauf kann die Kündigungsquote **gegen den Druck** kreuztabellieren, genau wie `seek_ally`.
-  - **These, die dabei auf dem Prüfstand steht:** inert macht nicht die *Häufigkeit*, sondern die
-    *Invarianz* — derselbe Satz jede Runde. Trifft sie zu, darf die Kündigungsseite bleiben, wie sie
-    ist. Trifft sie nicht zu, gehört #120 auch hierher.
+  - **Vorgeschichte (urspr. Eintrag, hier eingegliedert):** **⚠ MEINE THESE AUS #122 IST GEFALLEN — die Kündigungsseite ist jetzt auch ereignisbasiert.**
+    Gemessen in `docs/sim-runs/arms3-event-pressure`, erstmals möglich durch die Instrumentierung aus #122:
+    der Kündigungsdruck liegt an **80 % der Paktzüge** an und verschiebt die Kündigungsquote um **nichts** —
+    **4 % mit gegen 4 % ohne, p = 0,746**. Exakt das Bild, das der Eintrittsdruck vor #120 bot (6 % gegen 5 %).
+    - **Damit war meine Begründung genau die Rationalisierung, die ich als Möglichkeit benannt hatte.**
+      Das Argument lautete: der Text bewegt sich (1,25× → 3,0×), also ist er nicht invariant, also wirkt er.
+      Falsch. **Eine sich bewegende Zahl ist kein Moment.** Was zählt, ist nicht ob der Satz sich ändert,
+      sondern ob er etwas markiert, das GERADE passiert ist.
+    - ✅ Umgebaut wie #120: der Verbündete **zog diese Runde davon** (Übertritt über 1,25× oder Zuwachs
+      ≥ 0,25), die schwächere Alternative **tauchte auf**, Angriff/Verrat bleiben Ereignisse, Endspiel bleibt.
+    - ✅ **Das Alter ist kein eigener Grund mehr.** „hält seit 8 Runden" feuerte ab Runde 8 jede Runde und war
+      das klarste Stück Tapete im Block. Es reitet jetzt mit, wenn etwas passiert ist, und setzt dort den
+      Maßstab — allein erscheint es nie.
+    - ✅ `llm_prev_ally` je Partner durchgereicht **und in `new_ai_state` zurückgeseedet** (#105/#106-Falle).
+    - ⚠ **Gegengeprüft**: mit zurückgedrehter Zustandslogik fallen drei der neuen Zusicherungen, darunter
+      beide Hälften des Paar-Tests. Der Test hat die Form aus #120 — dasselbe Brett, einmal verändert,
+      einmal bloß andauernd —, denn die alte Ein-Brett-Prüfung hätte die wirkungslose Fassung durchgelassen.
+      **Sie hat sie durchgelassen, vier Läufe lang.**
 
 - **#121 Frist-Zeile umformuliert** (Teil von #120, LM-96): aus *„breaking still binds you both 5t"* wird
   *„breaking takes 5t to take effect, and until it does NEITHER of you may attack the other"*.
@@ -667,6 +611,20 @@
     Gate selten ist, steht der Pakt an allen anderen Runden ungefragt.
   - ⚠ Der alte Test hatte die entscheidende Behauptung nicht — deshalb überlebte der Defekt #95. Jetzt
     geprüft: Übergang öffnet, **anhaltender Vorsprung öffnet nicht**, echte Ereignisse öffnen weiterhin.
+  - **Vorgeschichte (urspr. Eintrag, hier eingegliedert):** **⚠ Das Kündigungs-Gate (#95) schließt für einen Führenden nie — es mischt Ereignis und Zustand.**
+    `alliance_action_reason` öffnet u. a. bei `own_dominance >= REBELLION_DOMINANCE_FACTOR` (1,3). Gemessen
+    in Seed 42: p1s Dominanz lag in **58 von 58** Nennungen darüber (min 1,41), p3 in 29 von 43. Für den
+    führenden Spieler war die Kündigungsoption also in **jeder Runde** auf dem Tisch — genau das, was #95
+    abstellen sollte („the gate must be SHUT on a quiet turn").
+    - **Die Diagnose ist allgemeiner als der Zahlenwert:** „Verbündeter hat angegriffen" und „Verbündeter
+      hat gesprochen" sind **Ereignisse**. „Dominanz ≥ X" ist ein **Zustand**, und ein anhaltender Zustand
+      ist kein Gate, sondern eine Dauereinladung. Zu ändern ist die Bedingung, nicht die Schwelle:
+      z. B. „Dominanz hat die Schwelle seit dem letzten Angebot **überschritten**" oder ein Mindestanstieg.
+    - ⚠ #95 konnte das nicht sehen: unter dem Fristfehler (#104) war ein Wiederbündnis nach zwei Pakten
+      ohnehin unmöglich, also blieb die Oszillation unsichtbar. Erst #104 + #105 machen sie messbar.
+    - Zusammen mit **#105** ergibt das den beobachteten Kreis: Dauereinladung zum Bruch **plus** keine
+      Sperre für den Wiedereintritt.
+
 - **#115 gebaut** (Partnerwahl im **Angriffsformat**, Prüfschritt `situ`) — **#108s Prosa ist ersetzt.**
   Ein Angriffsziel steht als `S8[NEUTRAL d199 t2 prod1 estDef3 CAN-TAKE reveals7-unseen]`: knappe Marken
   plus ein **binäres Urteil**. `estDef` ist ein Eingabewert, `CAN-TAKE` ist das Urteil — und das Urteil
@@ -736,6 +694,28 @@
     ändert das **Verhalten**, ohne die **Begründung** zu ändern.
   - Das ist genau das Argument für **#112**: wenn der Rahmen den Appetit weckt, braucht es die
     ausdrückliche Ja/Nein-Entscheidung, damit daraus eine Wahl wird und keine Gier.
+  - **Vorgeschichte (urspr. Eintrag, hier eingegliedert):** **✅ gebaut** (Prüfschritt `alli`) — **der Prompt erklärte, was ein Bündnis VERBIETET, nie was es bringt.** Gemessen an einem
+    echten Prompt (probe109): der einzige erklärende Satz über Bündnisse lautet
+    *„An alliance means you cannot attack that player while it holds."* — eine reine **Einschränkung**.
+    Kein Wort über geteilte Sicht (`shared vision`: **0×** im Prompt), Garnisonsrecht, gebündelte Angriffe
+    oder freigewordene Grenzen.
+    - **Dominanz dagegen** bekommt eine Formel *(systems×4 + …)*, ihre Gewichte und eine Handlungsanweisung
+      („each extra SYSTEM raises your dominance the most"). Das Modell hat gelernt, **damit zu rechnen**.
+    - ⚠ **Nicht die Menge ist das Problem:** `ally`/`alliance` kommen 45/19× vor, `dominance` nur 16×.
+      Bündnisse sind häufiger — aber nur als **Syntax und Optionsliste**. Erklärt ist einzig der Verzicht.
+    - **Damit ist #108s Fehlschlag erklärt:** vier Angaben an der Option saßen auf einem Rahmen, der sagt,
+      ein Bündnis sei ein Verzicht. Fakten ohne Begriff.
+    - **Gebaut als Regelabsatz** im Muster des Rebellions-Absatzes: zuerst der **Rahmen** („ein Bündnis
+      ist eine Umschichtung von Aufmerksamkeit — es ist so viel wert wie das, wofür die freigewordenen
+      Schiffe eingesetzt werden"), dann die vier Gegenleistungen (kein Angriff/Abfangen, geteilte Sicht,
+      Garnison als Korridor, gebündelter Angriff und Verteidigung), dann die Kosten (Wachstumsraum,
+      Kündigungsfrist, bei aktiver Rebellion die Blockmacht), dann der **Aufklärungsrahmen**: man sieht
+      die Stärke erst nach der Unterschrift, ein erster Fehlgriff ist ein normaler Preis — ein zweiter
+      mit demselben Partner kauft nichts Neues.
+    - Prompt wächst um ~1200 Zeichen (~4 %); Latenz als Nebenmessung mitführen.
+    - **Vorab festgelegt:** Abnahme, wenn die vier Zitatquoten deutlich über die bisherigen 0–2,6 %
+      steigen **und** der Dominanzanteil unter die bisherigen 76–91 % fällt. Bewegt sich nur das eine,
+      ist das ein Teilerfolg und gehört als solcher notiert, nicht als Erfolg.
 
 - **#111** **Wirkt die Persona auf die Bündniswahl? — der Aufbau, der die richtige Frage stellt.**
   ⚠ **Selbstkorrektur:** drei Läufe lang wurde gemessen, ob das Modell die neuen Angaben **erwähnt**.
@@ -753,43 +733,6 @@
     darf nicht wegoptimiert werden. Bleibt sie gleich, entscheidet die **Lage** — und dann ist die
     Partnerwahl vorrechenbar, ohne dass Persönlichkeit verloren geht (FUT-49 §7.13).
   - Kosten ~4 h. Läuft nach #110.
-
-- **#110 ✅ gebaut** (Prüfschritt `alli`) — **der Prompt erklärte, was ein Bündnis VERBIETET, nie was es bringt.** Gemessen an einem
-  echten Prompt (probe109): der einzige erklärende Satz über Bündnisse lautet
-  *„An alliance means you cannot attack that player while it holds."* — eine reine **Einschränkung**.
-  Kein Wort über geteilte Sicht (`shared vision`: **0×** im Prompt), Garnisonsrecht, gebündelte Angriffe
-  oder freigewordene Grenzen.
-  - **Dominanz dagegen** bekommt eine Formel *(systems×4 + …)*, ihre Gewichte und eine Handlungsanweisung
-    („each extra SYSTEM raises your dominance the most"). Das Modell hat gelernt, **damit zu rechnen**.
-  - ⚠ **Nicht die Menge ist das Problem:** `ally`/`alliance` kommen 45/19× vor, `dominance` nur 16×.
-    Bündnisse sind häufiger — aber nur als **Syntax und Optionsliste**. Erklärt ist einzig der Verzicht.
-  - **Damit ist #108s Fehlschlag erklärt:** vier Angaben an der Option saßen auf einem Rahmen, der sagt,
-    ein Bündnis sei ein Verzicht. Fakten ohne Begriff.
-  - **Gebaut als Regelabsatz** im Muster des Rebellions-Absatzes: zuerst der **Rahmen** („ein Bündnis
-    ist eine Umschichtung von Aufmerksamkeit — es ist so viel wert wie das, wofür die freigewordenen
-    Schiffe eingesetzt werden"), dann die vier Gegenleistungen (kein Angriff/Abfangen, geteilte Sicht,
-    Garnison als Korridor, gebündelter Angriff und Verteidigung), dann die Kosten (Wachstumsraum,
-    Kündigungsfrist, bei aktiver Rebellion die Blockmacht), dann der **Aufklärungsrahmen**: man sieht
-    die Stärke erst nach der Unterschrift, ein erster Fehlgriff ist ein normaler Preis — ein zweiter
-    mit demselben Partner kauft nichts Neues.
-  - Prompt wächst um ~1200 Zeichen (~4 %); Latenz als Nebenmessung mitführen.
-  - **Vorab festgelegt:** Abnahme, wenn die vier Zitatquoten deutlich über die bisherigen 0–2,6 %
-    steigen **und** der Dominanzanteil unter die bisherigen 76–91 % fällt. Bewegt sich nur das eine,
-    ist das ein Teilerfolg und gehört als solcher notiert, nicht als Erfolg.
-
-- **#106** **⚠ Das Kündigungs-Gate (#95) schließt für einen Führenden nie — es mischt Ereignis und Zustand.**
-  `alliance_action_reason` öffnet u. a. bei `own_dominance >= REBELLION_DOMINANCE_FACTOR` (1,3). Gemessen
-  in Seed 42: p1s Dominanz lag in **58 von 58** Nennungen darüber (min 1,41), p3 in 29 von 43. Für den
-  führenden Spieler war die Kündigungsoption also in **jeder Runde** auf dem Tisch — genau das, was #95
-  abstellen sollte („the gate must be SHUT on a quiet turn").
-  - **Die Diagnose ist allgemeiner als der Zahlenwert:** „Verbündeter hat angegriffen" und „Verbündeter
-    hat gesprochen" sind **Ereignisse**. „Dominanz ≥ X" ist ein **Zustand**, und ein anhaltender Zustand
-    ist kein Gate, sondern eine Dauereinladung. Zu ändern ist die Bedingung, nicht die Schwelle:
-    z. B. „Dominanz hat die Schwelle seit dem letzten Angebot **überschritten**" oder ein Mindestanstieg.
-  - ⚠ #95 konnte das nicht sehen: unter dem Fristfehler (#104) war ein Wiederbündnis nach zwei Pakten
-    ohnehin unmöglich, also blieb die Oszillation unsichtbar. Erst #104 + #105 machen sie messbar.
-  - Zusammen mit **#105** ergibt das den beobachteten Kreis: Dauereinladung zum Bruch **plus** keine
-    Sperre für den Wiedereintritt.
 
 - **#105 ✅ behoben** (Prüfschritt `run_checks.sh cool`) — **die Abkühlzeit hatte ZWEI Löcher.** Gesetzt wird
   sie nur in `ai_controller.gd:3297`, also im **Heuristik**-Zweig; `llm_prompt_builder` **liest** sie nur.
@@ -1045,6 +988,48 @@
 ---
 
 # Erledigt
+
+- **#107 ✅ BEANTWORTET durch #132/#135** (2026-08-04) — **dürfen die letzten Spieler noch ein Bündnis
+  schließen?** Die Frage stand offen, weil AL-01b sie mit „nein" beantwortete und ein beobachteter Fall
+  dagegen sprach. Beide Hälften sind inzwischen entschieden, und zwar **nach Spielmodus getrennt**:
+  - **Mit geteiltem Sieg: JA.** Die Kappe ist gefallen (#132), der Pakt muss aber
+    `SHARED_WIN_MIN_HOLD_TURNS` stehen und, sobald er alle Überlebenden hält, eine Bestätigungsrunde
+    überstehen. Damit ist der Einwand von damals — „ein Knopf in der letzten Runde, ohne dass etwas dafür
+    getan wurde" — mechanisch beantwortet: fünf Runden lang kann jeder aussteigen, und wer allein gewinnen
+    kann, tauscht 1 gegen 3.
+  - **Ohne geteilten Sieg: NEIN**, unverändert (#135). Dort ist der Gesamtblock eine Sackgasse: niemand
+    kann gewinnen, AL-21 verbietet den Angriff, das Spiel liefe leer.
+  - Die damals aufgeworfene Variante „erlauben, aber erst ab einem Mindestalter des Paktes" ist damit
+    **umgesetzt** — nur nicht als Sonderregel fürs Endspiel, sondern als allgemeine Bedingung des
+    geteilten Sieges.
+  - ⚠ Der Beleg von damals bleibt unsauber (p1 war wegen #105 genau eine Runde frei) und wird **nicht**
+    nachgemessen — die Regel steht jetzt aus anderen Gründen, nicht wegen jenes Falls.
+
+- **#125 ✅ GESCHLOSSEN — so weit gemessen, wie es sich lohnt** (2026-08-04, Nutzerentscheidung).
+  Die Frage war, ob #120s Wirkung (`seek_ally` 60 % unter Druck gegen 10 % ohne, p = 2,3·10⁻⁴) die
+  **Zeile** ist oder die **Lage**. Der Kontrollarm in `docs/sim-runs/arms4-ablation` hat sie nicht
+  entschieden: 35 % mit gezeigter Zeile gegen 17 % ohne, **p = 0,159** bei 17 und 24 Druckzügen.
+  - **Was er ausschließt, bleibt gültig:** die starke Lesart. Auch ohne die Zeile liegt die Ja-Quote unter
+    Druck doppelt so hoch wie sonst — **ein guter Teil des ursprünglichen p-Werts ist die Situation.**
+  - **Warum nicht weiter:** eine Auflösung bräuchte rund fünf Spiele je Arm, etwa fünfzehn Stunden. Das
+    Ergebnis änderte **nichts an dem, was ausgeliefert wird** — die Zeile bleibt so oder so, sie schadet
+    nicht. Eine Messung ohne Entscheidungswert ist die Rechenzeit nicht wert.
+  - ⚠ Festgehalten bleibt der Mangel des Arms: das Antwortschema verwies 213-mal auf einen unterdrückten
+    Abschnitt. Behoben (#124), aber jener Lauf trägt es.
+
+- **#122 ✅ GESCHLOSSEN — die These ist gefallen, der Umbau ist erfolgt** (2026-08-04).
+  Der Eintrag hielt fest, warum die **Kündigungsseite** vorerst zustandsbasiert bleiben durfte: ihr Text
+  ändere sich von Runde zu Runde, inert mache die *Invarianz* und nicht die *Häufigkeit*. Dazu wurde sie
+  messbar gemacht (`alliance_break_pressure` in Formatter + `_parts`, `pacts_open` /
+  `break_pressure_parts` im Eval-Log) — **genau damit die These fallen konnte.**
+  - **Sie ist gefallen** (`docs/sim-runs/arms3-event-pressure`): Druck an **80 %** der Paktzüge,
+    Kündigungsquote **4 % mit gegen 4 % ohne, p = 0,746**. Eine sich bewegende Zahl ist kein Moment.
+  - **Umgebaut als #123**, und dort **wirkt** es (`arms4-ablation`, beide shared-off-Arme gepoolt):
+    9 % gegen 1 %, p = 0,038.
+  - **Nichts mehr zu tun.** Die Instrumentierung bleibt und wird von #123 genutzt; die Begründung, die
+    dieser Eintrag verteidigte, existiert nicht mehr.
+  - ⚠ Der Wert des Eintrags lag nicht in seiner These, sondern darin, dass er sie **falsifizierbar
+    aufgeschrieben** hat, bevor gemessen wurde.
 
 - **#94 ✅ ERLEDIGT** — die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6; von den drei
   Folgen sind jetzt alle abgearbeitet. Punkt 2 (Export-Templates) und 3 (`config/features`) waren
