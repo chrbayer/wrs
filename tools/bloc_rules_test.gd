@@ -19,6 +19,7 @@ var _fails: Array[String] = []
 
 func _init() -> void:
 	_check_pairwise_mode_allows_one_partner_only()
+	_check_blocs_grow_by_recruitment_not_by_merger()
 	_check_blocs_depend_on_diplomacy()
 	_check_bloc_membership()
 	_check_shared_win_is_combined_only()
@@ -266,3 +267,44 @@ func _check_blocs_depend_on_diplomacy() -> void:
 		_fails.append("blocs survived diplomacy being switched off")
 	if not "blocs" in Ruleset.KEYS:
 		_fails.append("blocs is missing from KEYS — it would not survive save/load or the wire")
+
+
+## FUT-49 / ToDo #131 — a bloc grows by RECRUITMENT, never by MERGER.
+##
+## Measured before deciding: one bloc-to-bloc merge against six single admissions across nine games, and
+## the one that happened produced a four-of-five shared win at T14. The cost is multiplicative (m*n
+## bilateral negotiations against k for an admission) and it was the sole source of ToDo #103, the clash
+## of two notice periods. All three directions are asserted, because a condition that refused everything
+## would satisfy the merge check just as well as one that refuses only merges.
+func _check_blocs_grow_by_recruitment_not_by_merger() -> void:
+	var five: Array = [0, 1, 2, 3, 4]
+	var two_pairs: Array = [
+		{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"},
+		{"player_a": 2, "player_b": 3, "status": "active", "id": "al_1"}]
+
+	# The merge itself — both sides already bound.
+	if AllianceRules.may_negotiate(0, 2, two_pairs, five):
+		_fails.append("two blocs were allowed to merge — a bloc must grow by recruitment only")
+	# ...but recruiting the free player must still work, from either direction.
+	if not AllianceRules.may_negotiate(0, 4, two_pairs, five):
+		_fails.append("a bloc was refused a FREE applicant — the rule cut recruitment, not just merging")
+	if not AllianceRules.may_negotiate(4, 2, two_pairs, five):
+		_fails.append("a free applicant was refused when applying to a bloc")
+	# ...and two unattached players must still be able to pair up at all.
+	var one_pair: Array = [{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}]
+	if not AllianceRules.may_negotiate(2, 3, one_pair, five):
+		_fails.append("two free players were refused a fresh pact")
+
+	# ⚠ A pact under notice still BINDS (AL-23a), so its holder is not a free applicant yet — otherwise
+	# giving notice would be a way to merge one turn early.
+	var leaving: Array = [
+		{"player_a": 0, "player_b": 1, "status": "terminating", "id": "al_0", "notice_rounds": 3},
+		{"player_a": 2, "player_b": 3, "status": "active", "id": "al_1"}]
+	if AllianceRules.may_negotiate(0, 2, leaving, five):
+		_fails.append("a member serving notice counted as free, so giving notice merges a turn early")
+
+	# has_partner is the named rule now; both states must read correctly or the checks above are luck.
+	if not AllianceRules.has_partner(0, two_pairs) or AllianceRules.has_partner(4, two_pairs):
+		_fails.append("has_partner misreads who is bound")
+	if not AllianceRules.has_partner(0, leaving):
+		_fails.append("has_partner treats a pact under notice as gone — AL-23a says it still binds")

@@ -266,7 +266,10 @@ const ALLIANCE_COOLDOWN_TURNS: int = 10
 
 const CHAT_RECIPIENT_BLOC: int = -3
 
-const PROTOCOL_VERSION: int = 10  # v10: ruleset key `blocs` (ToDo #126) — the serialised ruleset
+const PROTOCOL_VERSION: int = 11  # v11: only UNALLIED players may be admitted (ToDo #131) — the
+                                 #      wire shape is unchanged, but an old client would offer a
+                                 #      bloc-to-bloc merge the server now refuses
+                                 # v10: ruleset key `blocs` (ToDo #126) — the serialised ruleset
                                  #     grew a key, and an old client would silently play a different
                                  #     rule (pairwise vs blocs) rather than fail
                                  # v9: the bloc's collective acts (FUT-49 Stufe 3′f/3′g) —

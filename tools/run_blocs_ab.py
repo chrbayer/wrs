@@ -68,7 +68,11 @@ PLAYERS = int(os.environ.get("PLAYERS", "4"))
 # across PLAYERS seeds, so the duplicate is spread evenly instead of sitting in one slot all run.
 SLOTS = [PERSONAS[i % len(PERSONAS)] for i in range(PLAYERS)]
 SEEDS = [int(x) for x in os.environ.get("SEEDS", ",".join(str(42 + i) for i in range(PLAYERS))).split(",")]
-ARMS = [("blocs", "1"), ("pairs", "0")]
+# ToDo #130: ARMS=blocs runs the bloc arm only. The ablation control needs no pairwise arm — with
+# blocs off there are no admissions to count, so that half would cost hours and answer nothing.
+_ALL = [("blocs", "1"), ("pairs", "0")]
+_want = os.environ.get("ARMS", "")
+ARMS = [a for a in _ALL if a[0] in _want.split(",")] if _want else _ALL
 MAXT = int(os.environ.get("MAXT", "60"))
 MAP = "small"
 

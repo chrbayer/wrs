@@ -49,6 +49,17 @@ static func bloc_members(player_id: int, alliances: Array) -> Array:
 ##  - Already in the same bloc: a pact would add nothing, they are connected and already bound by AL-21.
 ##  - Either side is serving a NOTICE period: AL-23a says a terminating alliance still binds, so joining a
 ##    bloc mid-exit would drag the partner one is walking out on along with it.
+## Is this player bound by any pact that still holds? A notice period counts (AL-23a binds until the
+## alliance actually dissolves), so leaving does not free the slot early.
+static func has_partner(p: int, alliances: Array) -> bool:
+	for al in alliances:
+		if not str(al.get("status", "")) in ["active", "terminating"]:
+			continue
+		if int(al.get("player_a", -1)) == p or int(al.get("player_b", -1)) == p:
+			return true
+	return false
+
+
 static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
 		blocs: bool = true) -> bool:
 	if a == b or a < 0 or b < 0:
@@ -58,14 +69,30 @@ static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
 	# shared vision, shared win), so the toggle isolates exactly one question — does letting alliances GROW
 	# make them a decision, or merely a bigger version of the same one? That is what FUT-49 Stufe 3 claims,
 	# and until this switch existed there was nothing to claim it against.
+	var a_bound: bool = has_partner(a, alliances)
+	var b_bound: bool = has_partner(b, alliances)
 	if not blocs:
-		for al in alliances:
-			if not str(al.get("status", "")) in ["active", "terminating"]:
-				continue
-			var pa: int = int(al.get("player_a", -1))
-			var pb: int = int(al.get("player_b", -1))
-			if pa == a or pb == a or pa == b or pb == b:
-				return false
+		if a_bound or b_bound:
+			return false
+	# FUT-49 / ToDo #131 — a bloc GROWS by recruitment, never by merger: whoever applies must be free.
+	#
+	# ⚠ Measured before deciding (`docs/sim-runs/blocs5-al72`, corrected count): across nine bloc-arm games
+	# there was exactly ONE bloc-to-bloc merge, against six single admissions. At four players the cap makes
+	# a merge impossible outright; at five it fits through a single gap (2+2 = one short of everyone), and
+	# the one that occurred produced a four-of-five shared win at T14 — formally under the cap, in effect
+	# the "let us all win" button AL-01b exists to prevent.
+	#
+	# Against that: the cost of a merge is MULTIPLICATIVE. Admitting one player into a bloc of k needs k
+	# bilateral negotiations; merging blocs of m and n needs m*n, all of which must settle together. And it
+	# is the sole reason ToDo #103 existed at all — two notice periods meeting, with no principled way to
+	# pick one. A free applicant brings none, so the question disappears rather than being answered.
+	#
+	# ⚠ The condition has to be about the APPLICANT, not about "one join at a time": a bloc member who
+	# joins elsewhere drags their whole bloc along, which IS a merger. So both sides bound = refused.
+	# Nothing becomes unreachable — a bloc can still dissolve and its members join singly. That costs turns,
+	# which in a game about notice periods and commitment is the right price.
+	if blocs and a_bound and b_bound:
+		return false
 	if b in bloc_members(a, alliances):
 		return false
 	# ⚠ A bloc may never hold EVERY active player. Without the cap a pact that includes everyone wins the

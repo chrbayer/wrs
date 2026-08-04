@@ -206,12 +206,11 @@
     trägt: Blockgrößen über die Zeit, Zahl geteilter Siege, Rundenzahl beim Spielende.
   - Stufen 4–5 (Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
 
-- **#103** **Blockverschmelzung: wessen Kündigungsfrist gilt?** Wenn zwei Blöcke mit **verschiedenen**
-  Fristen verschmelzen, gewinnt derzeit die **längere** — §7.10 sorgt sich um Fristen, die ohne
-  Zustimmung *gekürzt* werden, und das Maximum kürzt niemandem etwas. Es bindet die andere Seite aber
-  länger, als sie zugestimmt hat, und das ist auch ein Preis. Offen ist, ob eine Verschmelzung zweier
-  Blöcke überhaupt erlaubt sein soll oder nur der Beitritt Einzelner (der Nutzer sprach von „einem
-  Dritten"; die Verschmelzung fällt aus `pairs_to_negotiate` nur zufällig mit heraus).
+- **#103 ✅ GEGENSTANDSLOS** (2026-08-04, Nutzerentscheidung) — **die Verschmelzung zweier Blöcke ist
+  abgeschafft**, siehe #131. Die Frage „wessen Kündigungsfrist gilt?" gab es nur, weil beide Seiten eine
+  mitbrachten; ein unverbündeter Beitretender bringt keine mit. Damit **entfällt** die Frage, statt
+  beantwortet werden zu müssen.
+
 
 - **#107** **Dürfen die LETZTEN Spieler noch ein Bündnis schließen?** AL-01b sagt derzeit nein: bei zwei
   Aktiven ist jedes Paar „alle aktiven Spieler", also verboten. Das war bewusst entschieden (2026-08-01,
@@ -365,17 +364,37 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#131 ✅ Blöcke wachsen durch ANWERBUNG, nicht durch Fusion** (AL-73, Prüfschritt `bloc`).
+  Eine Verhandlung ist nur legal, wenn **mindestens eine Seite ungebunden** ist. Ein Pakt in der Frist
+  bindet weiter (AL-23a), Kündigen macht den Platz also nicht früher frei.
+  - **Vorher gemessen, nicht vermutet:** in neun Partien des blocs-Arms **eine** Verschmelzung gegen
+    **sechs** Einzelaufnahmen. Bei vier Spielern verbietet die Kappe sie ohnehin; bei fünf passt sie
+    durch eine einzige Lücke (2+2), und die eine beobachtete erzeugte bei T14 einen geteilten Sieg von
+    vier der fünf Spieler — formal unter der Kappe, faktisch der „lass uns alle gewinnen"-Knopf,
+    gegen den AL-01b gebaut wurde.
+  - **Der Aufwand ist multiplikativ:** Aufnahme in einen Block der Größe *k* = *k* Verhandlungen,
+    Verschmelzung von *m* und *n* = *m·n*, alle gemeinsam abzuschließen.
+  - ⚠ **Die Bedingung muss am ANTRAGSTELLER hängen**, nicht an „einer nach dem anderen": ein
+    Blockmitglied, das anderswo beitritt, zieht seinen Block mit — das IST eine Fusion.
+  - **Nichts wird unerreichbar:** ein Block kann sich auflösen, die Mitglieder treten einzeln bei. Das
+    kostet Runden statt Optionen — in einem Spiel über Fristen und Verbindlichkeit der richtige Preis.
+  - Protokoll **v11**: die Drahtform ändert sich nicht, aber ein alter Client böte einen Zug an, den der
+    Server jetzt ablehnt.
+  - ⚠ **Gegengeprüft in drei Richtungen**, alle lassen den Test fallen: Bedingung wirkungslos; Bedingung
+    zu scharf (jeder Gebundene abgelehnt, also auch die Anwerbung); Frist zählt nicht mehr als gebunden.
+
 - **#129 ✅ Die Aufnahme wird jetzt GENUTZT — und meine Begründung für fünf Spieler war falsch.**
   `docs/sim-runs/blocs5-al72`: 5 Seeds × 2 Arme, 5 Spieler, mit #128, 10,4 h, **0 Fallbacks**.
 
   | | Runden | Aufnahme legal | Aufnahmen | Quote |
   |---|---|---|---|---|
-  | vier Spieler, ohne #128 | 194 | 46 (24 %) | 2 | **4 %** |
-  | fünf Spieler, mit #128 | 163 | 44 (27 %) | 13 | **30 %** |
+  | vier Spieler, ohne #128 | 194 | 46 (24 %) | 1 | **2 %** |
+  | fünf Spieler, mit #128 | 163 | 44 (27 %) | 6 | **14 %** |
 
   - ⚠ **Ich hatte fünf Spieler vorgeschlagen, weil dort die Kappe nicht dazwischenfunkt — die Gelegenheit
     sollte der Engpass sein. Sie ist praktisch unverändert (24 % gegen 27 %).** Geändert hat sich der
-    ZUGRIFF. Nebenbei war meine erste Kennzahl („es gibt noch einen Freien") zu grob; nachgerechnet
+    ZUGRIFF. ⚠ **Zahlen am 2026-08-04 korrigiert** (waren 4 %/30 %): gezählt waren Paktzeilen statt
+    Vorgänge — eine Aufnahme erzeugt im Cliquen-Modell mehrere `formed`-Zeilen je Runde. Faktor bleibt. Nebenbei war meine erste Kennzahl („es gibt noch einen Freien") zu grob; nachgerechnet
     wurde mit der echten Regel samt AL-01b-Kappe.
   - Blöcke in **5 von 5** Spielen (vorher 1 von 4), Größe 3–4. **35 %** der `negotiate`/`approve`-Gründe
     zitieren Anteil oder Schwelle: *„aligns win condition with stronger partner"*, *„join the dominant

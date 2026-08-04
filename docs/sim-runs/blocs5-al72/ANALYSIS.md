@@ -16,12 +16,18 @@ Näherung „es gibt noch einen Freien":
 
 | | Runden | Aufnahme **legal** | Aufnahmen | **Quote** |
 |---|---|---|---|---|
-| vier Spieler, ohne #128 | 194 | 46 (24 %) | 2 | **4 %** |
-| fünf Spieler, mit #128 | 163 | 44 (27 %) | 13 | **30 %** |
+| vier Spieler, ohne #128 | 194 | 46 (24 %) | 1 | **2 %** |
+| fünf Spieler, mit #128 | 163 | 44 (27 %) | 6 | **14 %** |
+
+⚠ **Korrigiert am 2026-08-04.** Die erste Fassung meldete 2 und 13 Aufnahmen (4 % und 30 %) — das waren
+**Paktzeilen, keine Vorgänge**. Eine Aufnahme in einen Dreierblock erzeugt im Cliquen-Modell drei
+`formed`-Ereignisse in derselben Runde; nacheinander gelesen sehen die Geschwisterpakte wie weitere
+Aufnahmen aus. Richtig gezählt wird je **atomarem Vorgang**, mit dem Blockzustand **vor** der Runde als
+Bezug. Richtung und Größenordnung (~7-fach) bleiben, die Absolutwerte halbieren sich.
 
 ⚠ **Damit ist meine eigene Erwartung widerlegt.** Ich hatte fünf Spieler vorgeschlagen, weil dort „die
 Kappe nicht dazwischenfunkt" — die Gelegenheit sollte der Engpass sein. Sie ist praktisch **unverändert**
-(24 % gegen 27 %). Was sich geändert hat, ist, dass das Modell zugreift: **von 4 % auf 30 % der Runden,
+(24 % gegen 27 %). Was sich geändert hat, ist, dass das Modell zugreift: **von 2 % auf 14 % der Runden,
 in denen es könnte.**
 
 Blöcke entstehen jetzt in **5 von 5** Spielen (vorher 1 von 4), Größe 3 bis 4.
