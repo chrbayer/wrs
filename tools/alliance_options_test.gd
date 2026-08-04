@@ -173,7 +173,9 @@ func _state(alliances: Array) -> Dictionary:
 	for i in range(4):
 		infos.append({"id": i, "is_eliminated": false})
 	return {
-		"player_id": 0, "current_turn": 9, "ruleset": Ruleset.new(),
+		# ToDo #135: shared victory ON is the FULL-ruleset default, and it has to be stated — with it off the
+		# total-bloc formation bar applies and half these fixtures would be testing that instead.
+		"player_id": 0, "current_turn": 9, "ruleset": Ruleset.new(), "allied_victory": true,
 		"negotiations": [], "alliances": alliances, "players_info": infos,
 		"known_systems": [{"owner_id": 1}], "new_ai_state": {},
 	}

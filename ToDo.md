@@ -364,6 +364,24 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#135 ✅ Ohne geteilten Sieg bleibt der Gesamtblock verboten** (AL-75, Prüfschritt `bloc`).
+  - ⚠ **Regression aus #132, vom Nutzer gefunden:** ich hatte `_dissolve_total_bloc()` ersatzlos
+    gelöscht. Damit konnte eine Partie mit ausgeschaltetem geteilten Sieg **dauerhaft feststecken** —
+    der geteilte Zweig der Siegprüfung ist auf `allied` gegated, also gewinnt niemand, und AL-21
+    verbietet Verbündeten den Angriff aufeinander. Das Spiel wäre bis zum Rundenlimit gelaufen.
+  - **Zwei Hälften, beide nötig:** die **Bildung** ist gesperrt (die alte AL-01b-Kappe, jetzt an
+    `allied_victory` gebunden und wie `blocs` durchgereicht), und was durch **Eliminierung** entsteht,
+    löst sich sofort auf. Das Sperren allein genügt nicht — der letzte Außenstehende fällt, ohne dass
+    jemand etwas tut.
+  - **Warum nicht wie bei eingeschaltetem geteilten Sieg:** dort ist der Gesamtblock ein **Ergebnis**
+    (1 Punkt je Mitglied), hier eine **Sackgasse** (nie ein Punkt). Es gibt nichts zu entscheiden;
+    „willst du drinbleiben?" hieße dort „willst du, dass niemand gewinnt?".
+  - ⚠ **Gegengeprüft in vier Richtungen**, alle lassen den Test fallen: Sperre wirkungslos; Sperre greift
+    immer (auch mit geteiltem Sieg); Auflösung wieder bedingungslos; Auflösung fehlt ganz — die letzte
+    ist genau die Regression, die ich gebaut hatte.
+  - Nebenbei: die Prompt-Test-Vorlage setzte `allied_victory` nicht und lief damit still im
+    Sperr-Modus. Jetzt ausdrücklich auf `true`, passend zum FULL-Ruleset.
+
 - **#132/#133/#134 ✅ Der geteilte Sieg wird BEZAHLT, nicht verboten** (AL-74, UI-44; Prüfschritte
   `bloc` und `tbloc`). Ersetzt die AL-01b-Kappe.
   - **Haltedauer** `SHARED_WIN_MIN_HOLD_TURNS = 5`, am **jüngsten** aktiven Pakt gemessen — wer jemanden

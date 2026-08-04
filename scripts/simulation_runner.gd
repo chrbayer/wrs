@@ -277,6 +277,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 		# "bloc holds everyone" marker, because the confirmation round counts from that turn. Mirroring the
 		# ENGINE call rather than a copy of its logic — V-07a was exactly this omission.
 		game._update_total_bloc_state()
+		game._dissolve_total_bloc()   # ToDo #135: no-op with shared victory on
 		var still_alive := 0
 		for pid in range(n):
 			if not game._is_player_eliminated(pid):

@@ -26,6 +26,7 @@ func _init() -> void:
 	_check_revolt_sees_the_bloc()
 	_check_stats_show_the_whole_bloc()
 	_check_the_cap_is_gone_but_the_other_rules_are_not()
+	_check_without_shared_victory_the_total_bloc_is_barred_and_dissolved()
 	_check_victory_sees_the_bloc()
 	_check_shared_win_needs_the_bloc_to_have_STOOD()
 	_check_total_bloc_needs_a_confirmation_round()
@@ -382,3 +383,50 @@ func _check_blocs_grow_by_recruitment_not_by_merger() -> void:
 		_fails.append("has_partner misreads who is bound")
 	if not AllianceRules.has_partner(0, leaving):
 		_fails.append("has_partner treats a pact under notice as gone — AL-23a says it still binds")
+
+
+## ToDo #135 — with shared victory OFF the total bloc is a DEAD END, not an outcome, and is treated as one.
+##
+## ⚠ #132 deleted the dissolution outright and left this case able to deadlock for ever: no shared win
+## exists to take, AL-21 forbids allies from fighting, so the clock just ran out. The two halves below are
+## the repair, and both are needed — barring the formation does not help when ELIMINATION brings the state
+## about with nobody doing anything.
+func _check_without_shared_victory_the_total_bloc_is_barred_and_dissolved() -> void:
+	var four := [0, 1, 2, 3]
+	var trio := [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"},
+		{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active"},
+		{"id": "al_2", "player_a": 0, "player_b": 2, "status": "active"}]
+	# Half one: the pact that would make the bloc total is refused when there is no shared win to earn.
+	if AllianceRules.may_negotiate(3, 2, trio, four, true, false):
+		_fails.append("without shared victory the last free player could still join — that bloc can never "
+			+ "win and nobody could ever attack out of it")
+	# ⚠ Control: the SAME move is allowed with shared victory on (#132). Without this the assertion above
+	# would pass just as well on a build that barred everything.
+	if not AllianceRules.may_negotiate(3, 2, trio, four, true, true):
+		_fails.append("control failed — with shared victory ON the same join is refused, so the bar above "
+			+ "is not about allied_victory")
+
+	# Half two: brought about by ELIMINATION, it dissolves at once — no notice period, no terminator.
+	var g = _dom_game([0, 1], [2.0, 2.0])
+	g.game_allied_victory = false
+	g.current_turn = 30
+	g.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2,
+		"notice_rounds": 5, "terminated_by": -1, "termination_turn": -1}]
+	g.alliance_negotiations = [{"negotiation_id": "neg_0", "player_a": 0, "player_b": 1,
+		"terms": {}, "approved_by": []}]
+	g._dissolve_total_bloc()
+	if str(g.alliances[0]["status"]) != "dissolved":
+		_fails.append("the dead-end bloc was not dissolved — status %s" % str(g.alliances[0]["status"]))
+	if not g.alliance_negotiations.is_empty():
+		_fails.append("pending talks survived the dissolution")
+	# ⚠ Control: with shared victory ON the same board must be left ALONE — that bloc is an outcome now,
+	# and dissolving it would take away the very win #132 built.
+	var h = _dom_game([0, 1], [2.0, 2.0])
+	h.game_allied_victory = true
+	h.current_turn = 30
+	h.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	h._dissolve_total_bloc()
+	if str(h.alliances[0]["status"]) != "active":
+		_fails.append("a bloc was dissolved although shared victory is ON — it should be earning the win")
+	g.free()
+	h.free()

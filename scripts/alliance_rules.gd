@@ -60,8 +60,8 @@ static func has_partner(p: int, alliances: Array) -> bool:
 	return false
 
 
-static func may_negotiate(a: int, b: int, alliances: Array, _active_ids: Array,
-		blocs: bool = true) -> bool:
+static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
+		blocs: bool = true, allied_victory: bool = true) -> bool:
 	if a == b or a < 0 or b < 0:
 		return false
 	# FUT-49 / ToDo #126 — with the bloc module off an alliance is strictly PAIRWISE: whoever already has
@@ -95,7 +95,16 @@ static func may_negotiate(a: int, b: int, alliances: Array, _active_ids: Array,
 		return false
 	if b in bloc_members(a, alliances):
 		return false
-	# ⚠ ToDo #132 — the AL-01b cap USED to stand here: a bloc could never hold every active player. Its
+	# ToDo #135 — the cap survives in ONE case: with shared victory OFF a bloc of every survivor is a dead
+	# end, not an outcome. Nobody can win (the shared branch of _victory_result is gated on `allied`) and
+	# AL-21 forbids allies from fighting, so the game would simply run out the clock. There is no decision
+	# to put to anyone — "do you want to stay in?" would mean "do you want nobody to win?" — so the move is
+	# barred rather than priced. Elimination can still bring the state about with nobody doing anything,
+	# which _dissolve_total_bloc handles.
+	if not allied_victory and active_ids.size() > 0 \
+			and required_approvers(a, b, alliances).size() >= active_ids.size():
+		return false
+	# ⚠ ToDo #132 — with shared victory ON the cap is GONE: a bloc could never hold every active player. Its
 	# reason was sound (100 % of production meets any threshold the instant the pact is signed, so the game
 	# would end as it began) but the remedy forbade the move instead of pricing it, and that cost more than
 	# it saved: the endgame pact became impossible, the betrayal decision AL-69/LM-45 were built for could

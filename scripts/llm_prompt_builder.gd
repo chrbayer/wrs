@@ -530,7 +530,7 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 				continue
 			if i in ally_ids:
 				continue
-			if not AllianceRules.may_negotiate(pid, i, alliances, _active_ids(state), _rs(state.get("ruleset")).blocs):
+			if not AllianceRules.may_negotiate(pid, i, alliances, _active_ids(state), _rs(state.get("ruleset")).blocs, bool(state.get("allied_victory", false))):
 				continue
 			# Stufe 3′b: a bloc already handling an application takes no second one — offering it would
 			# be #45 again, a proposal the engine drops without a word.

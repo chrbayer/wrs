@@ -10573,8 +10573,9 @@ func _victory_result(victory_cond: String, allied: bool) -> Dictionary:
 ## The engine-side wrapper: decide, then either end the game or enforce the bloc cap.
 ##
 ## ⚠ The order is load-bearing. A bloc holding every active player is a dead end when shared victory is
-## OFF — nobody can ever win and AL-21 forbids the survivors from fighting — so it dissolves (AL-01b). But
-## when shared victory is ON that same bloc should simply WIN, which is why the decision runs first.
+## OFF — nobody can ever win and AL-21 forbids the survivors from fighting — so it dissolves (#135). But
+## when shared victory is ON that same bloc should simply WIN once it has stood long enough (#132), which
+## is why the decision runs first.
 func _check_victory() -> bool:
 	# ToDo #132 — track "the bloc holds everyone" BEFORE deciding, so the confirmation round is counted
 	# from the turn it became true rather than from the turn we first looked.
@@ -10583,7 +10584,39 @@ func _check_victory() -> bool:
 	if int(r["winner"]) >= 0:
 		_show_game_over(int(r["winner"]), r["allies"])
 		return true
+	_dissolve_total_bloc()
 	return false
+
+
+## ToDo #135 — a bloc of every survivor dissolves at once, but ONLY with shared victory OFF.
+##
+## ⚠ This used to be deliberately UNCONDITIONAL (AL-01b), and #132 deleted it outright — which left a
+## shared-victory-OFF game able to deadlock for ever: no shared win exists to take, and AL-21 forbids
+## allies from fighting, so the clock simply ran out. Restored with the condition it now needs, because
+## with shared victory ON the very same bloc is an OUTCOME and must be left alone to earn it.
+##
+## Dissolution is IMMEDIATE, without the negotiated notice period. The notice protects against surprise:
+## a partner who suddenly turns. Here there is no surprise and no terminator — both sides see the same
+## board, nobody gave notice, nobody is being crossed. Serving a period would only prolong the dead end it
+## is meant to end. It also keeps AL-23b clean: with no terminator there is nobody to lose shared vision
+## first, so it ends for everyone at the same moment.
+func _dissolve_total_bloc() -> void:
+	if game_allied_victory:
+		return
+	var active: Array = _active_player_ids()
+	if active.size() < 2:
+		return
+	if not AllianceRules.bloc_is_total(active[0], alliances, active):
+		return
+	for al in alliances:
+		if str(al.get("status", "")) == "dissolved":
+			continue
+		al["status"] = "dissolved"
+		_game_logger.log_alliance_event(current_turn, "dissolved_total_bloc",
+			int(al.get("player_a", -1)), int(al.get("player_b", -1)), "", str(al.get("id", "")))
+	# Pending talks die with it: every pair left is now "all active players" and so barred anyway.
+	alliance_negotiations.clear()
+	bloc_motions.clear()
 
 
 ## ToDo #132 — maintain `_total_bloc_since`, and tell a human the one thing they need to know: the pact
@@ -13237,7 +13270,7 @@ func _rebuild_new_offer_section() -> void:
 		for pid in range(players.size()):
 			if pid == current_player or players[pid].is_ai or players[pid].is_eliminated:
 				continue
-			if AllianceRules.may_negotiate(current_player, pid, alliances, _active_player_ids(), game_ruleset.blocs) \
+			if AllianceRules.may_negotiate(current_player, pid, alliances, _active_player_ids(), game_ruleset.blocs, game_allied_victory) \
 					and not AllianceRules.bloc_busy(current_player, pid, alliances, alliance_negotiations) \
 					and not AllianceRules.bloc_busy(pid, current_player, alliances, alliance_negotiations):
 				eligible.append(pid)
@@ -13356,7 +13389,7 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	# proposals died here). The rule now has ONE home that diplomacy_id_sets() calls too, so the prompt and
 	# the engine cannot drift; the log line stays so that if they ever do, it shows up in games.jsonl
 	# instead of only in a hand-written analysis.
-	if not AllianceRules.may_negotiate(pa, partner_id, alliances, _active_player_ids(), game_ruleset.blocs):
+	if not AllianceRules.may_negotiate(pa, partner_id, alliances, _active_player_ids(), game_ruleset.blocs, game_allied_victory):
 		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
 		return
 	# FUT-49 §7.10 / Stufe 3′a — a proposal opens a GROUP: one bilateral negotiation per cross pair, so
@@ -13895,7 +13928,7 @@ func _hotseat_try_form_group(group_id: String) -> void:
 	var new_bloc: Array = AllianceRules.bloc_members(int(group[0]["player_a"]), alliances)
 	var still_open: Array = []
 	for n in alliance_negotiations:
-		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], alliances, _active_player_ids(), game_ruleset.blocs):
+		if not AllianceRules.may_negotiate(n["player_a"], n["player_b"], alliances, _active_player_ids(), game_ruleset.blocs, game_allied_victory):
 			_game_logger.log_alliance_event(current_turn, "negotiation_obsolete",
 				n["player_a"], n["player_b"], n["negotiation_id"])
 			continue
