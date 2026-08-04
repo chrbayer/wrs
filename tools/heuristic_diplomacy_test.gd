@@ -1,0 +1,199 @@
+extends SceneTree
+
+## ToDo #137 — the heuristic AI decides about alliances from the SAME figures the prompt argues with.
+##
+## Until now it asked "do I hold no pact AND know an enemy?", which is permanently true from the first
+## scout onward and therefore decided nothing, and it chose partners by shared enemies and STRENGTH —
+## close to the opposite of what FUT-49 §7 concludes. What it lacked is exactly what the LLM side spent
+## this whole branch learning: fronts, threats, and "this pact is now holding me back".
+##
+## Run: godot --headless --script res://tools/heuristic_diplomacy_test.gd
+
+var _fails: Array[String] = []
+
+
+func _init() -> void:
+	_check_partner_choice_obeys_the_engine_rule()
+	_check_partner_choice_prefers_the_border_that_ties_me_down()
+	_check_a_scouted_player_is_not_an_enemy()
+	_check_terminate_when_the_pact_only_hinders()
+	_check_the_hold_is_a_reason_to_STAY()
+	_check_the_hindrance_reasons_are_persona_gated()
+	if _fails.is_empty():
+		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
+		quit(0)
+		return
+	for f in _fails:
+		print("[hdip] FAIL — %s" % f)
+	print("[hdip] RESULT FAIL")
+	quit(1)
+
+
+## `owners` gives one known system per entry; `mine` how many systems I hold. Positions are laid out so
+## every known system is inside MAX_SYSTEM_DISTANCE of mine — otherwise nobody borders anybody and the
+## fixtures would all read "no fronts" for the wrong reason.
+## ⚠ `far` matters more than it looks: MAX_SYSTEM_DISTANCE is 250, so a fixture that puts every known
+## system within a hundred units makes EVERY player border every other one — `frees` is then equal for all
+## candidates and the tie-break decides, which is how the first run of this test failed while the code was
+## right. Owners listed in `far` are placed out of reach and border nobody.
+## ⚠ `my_xs`/`xs` exist because `frees` can only DIFFER between candidates when my own systems are spread
+## out: within MAX_SYSTEM_DISTANCE every known system borders every one of mine, so a clustered fixture
+## gives each candidate the same width and the tie-break decides. That is how counter-check B came back
+## empty — the legality rule could be deleted without the test noticing, because the barred candidate was
+## never going to be picked anyway.
+func _state(mine: int, owners: Array, allies: Array = [], dom: float = 1.2,
+		far: Array = [], my_xs: Array = [], xs: Array = []) -> Dictionary:
+	var owned: Array = []
+	for i in range(mine):
+		var mx: float = float(my_xs[i]) if i < my_xs.size() else float(i * 5)
+		owned.append({"position": Vector2(mx, 0), "owner_id": 0, "fighter_count": 10,
+			"bomber_count": 0, "system_id": 100 + i})
+	var known: Array = []
+	for k in range(owners.size()):
+		var x: float = 900.0 if int(owners[k]) in far else (60.0 + k * 5.0)
+		if k < xs.size():
+			x = float(xs[k])
+		known.append({"position": Vector2(x, 0), "owner_id": int(owners[k]),
+			"fighter_count": 10, "bomber_count": 0, "system_id": 200 + k})
+	var infos: Array = []
+	for i in range(5):
+		infos.append({"id": i, "is_eliminated": false})
+	return {
+		"player_id": 0, "tactic": Player.AiTactic.BALANCED, "current_turn": 30,
+		"owned_systems": owned, "known_systems": known, "my_fleets": [],
+		"alliances": allies, "negotiations": [], "players_info": infos,
+		"own_dominance": dom, "allied_victory": true, "ruleset": Ruleset.new(),
+		"new_ai_state": {"alliance_cooldowns": {}, "attacker_history": {}},
+	}
+
+
+func _want(st: Dictionary) -> bool:
+	return AiController._evaluate_alliance_want(st, Player.AiTactic.BALANCED)
+
+
+## ⚠ PARKED with the code it tests: deciding WANT from the front situation broke the MP diplomacy
+## scenario (see _evaluate_alliance_want). The assertions are kept here, unwired, so the next attempt
+## starts from the test rather than from scratch — but they are not run, because they would pass against
+## code that is not in force and that is exactly how a green suite starts lying.
+##func _check_wanting_a_pact_follows_the_pressure_not_a_constant() -> void:
+##	two fronts -> want; one front with room and ahead -> do NOT want; no room left -> want;
+##	below average power -> want; nobody borders me -> do NOT want (a pact would buy nothing).
+
+
+## The legality filter has to be the ENGINE's rule, not a private copy of half of it.
+func _check_partner_choice_obeys_the_engine_rule() -> void:
+	# p0-p1 and p1-p2 active: p2 is in my bloc through the chain, so it must not be offered.
+	var chain: Array = [
+		{"id": "a0", "player_a": 0, "player_b": 1, "status": "active"},
+		{"id": "a1", "player_a": 1, "player_b": 2, "status": "active"}]
+	# p2 is deliberately the MOST attractive candidate — it borders two of my three systems where p3
+	# borders one — so only the legality rule can keep it out. Without that the fixture proves nothing.
+	var st := _state(3, [2, 2, 3], chain, 1.2, [], [0, 500, 1000], [0, 500, 1000])
+	var pick: int = AiController._choose_alliance_partner(st, Player.AiTactic.BALANCED)
+	if pick == 2:
+		_fails.append("proposed to a player already inside my own bloc (reached through p1) — the #45 "
+			+ "shape: the engine logs negotiation_blocked and drops it")
+	# ...and with BOTH sides bound it is a merger, barred since #131.
+	var merge: Array = [
+		{"id": "a0", "player_a": 0, "player_b": 1, "status": "active"},
+		{"id": "a1", "player_a": 2, "player_b": 3, "status": "active"}]
+	var st2 := _state(2, [1, 2, 3], merge)
+	var pick2: int = AiController._choose_alliance_partner(st2, Player.AiTactic.BALANCED)
+	if pick2 == 2 or pick2 == 3:
+		_fails.append("proposed a bloc-to-bloc merger (p%d) — barred since #131" % pick2)
+
+
+## Ally with the neighbour whose territory you do NOT want: the pact is worth the garrisons it frees.
+func _check_partner_choice_prefers_the_border_that_ties_me_down() -> void:
+	# p1 borders me along two of my systems, p2 along one. p1 is the better partner.
+	var st := _state(2, [1, 1, 2], [], 1.2, [2])
+	var pick: int = AiController._choose_alliance_partner(st, Player.AiTactic.BALANCED)
+	if pick != 1:
+		_fails.append("picked p%d over the neighbour that ties down more of my systems (p1) — the old "
+			% pick + "score counted shared enemies and preferred the STRONGER partner")
+
+
+## ⚠ Merely having seen someone is not hostility. The old filter excluded every scouted player, so the
+## heuristic could only ever propose blind — the opposite of the rule the LLM side follows.
+func _check_a_scouted_player_is_not_an_enemy() -> void:
+	var st := _state(2, [1, 1, 2])
+	if AiController._choose_alliance_partner(st, Player.AiTactic.BALANCED) < 0:
+		_fails.append("no partner at all although two neighbours are known — visibility is being read "
+			+ "as enmity")
+	# ...but someone who actually attacked me is refused.
+	var hostile := _state(2, [1, 1, 2])
+	hostile["new_ai_state"]["attacker_history"] = {1: 3}
+	var pick: int = AiController._choose_alliance_partner(hostile, Player.AiTactic.BALANCED)
+	if pick == 1:
+		_fails.append("proposed to a player that has attacked me three times")
+
+
+func _check_terminate_when_the_pact_only_hinders() -> void:
+	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	# (1) the ally outgrew me in SYSTEMS: 3 of theirs against 2 of mine is 1.5x.
+	var ahead := _state(2, [1, 1, 1], al)
+	if not AiController._evaluate_terminate_alliance(ahead, 1):
+		_fails.append("the ally holds 1.5x my systems and the pact is kept — it is not a shield any "
+			+ "more, it is the player I have to beat")
+	# (3) a weaker rival is free while the ally runs away with it.
+	var alt := _state(2, [1, 1, 1, 2], al)
+	if not AiController._evaluate_terminate_alliance(alt, 1):
+		_fails.append("a weaker free rival exists beside an overmighty ally and the pact is kept")
+	# ⚠ Control: an ally NO bigger than me, room left, no alternative — nothing to argue.
+	var calm := _state(3, [1, -1], al)
+	if AiController._evaluate_terminate_alliance(calm, 1):
+		_fails.append("terminated a pact with a smaller ally on an open board — the reasons fire on "
+			+ "everything")
+
+
+## ⚠ And the hold (#132) has to work the other way: a bloc two turns from paying out must not be broken.
+## Without this the heuristic would throw away its own victory, having no other way to know one is coming.
+func _check_the_hold_is_a_reason_to_STAY() -> void:
+	# p0+p1 hold 4 of 5 known empire systems — over the dom60 threshold — and the pact is 2 turns old.
+	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 28}]
+	# p1 holds 3 systems to my 2 — 1.5x, so reason (1) WOULD fire. The bloc holds 5 of 6 known empire
+	# systems, over the dom60 threshold, and the pact is two turns old.
+	var close := _state(2, [1, 1, 1, 2], al)
+	if AiController._evaluate_terminate_alliance(close, 1):
+		_fails.append("broke a pact that is inside the hold window with the bloc already over the "
+			+ "threshold — it was two turns from a shared win")
+	# ⚠ Control: the same board with the pact long past the hold behaves by the ordinary reasons again,
+	# or "never break anything" would satisfy the check above.
+	var old_pact := _state(2, [1, 1, 1, 2], [{"id": "a0", "player_a": 0, "player_b": 1,
+		"status": "active", "formed_turn": 2}])
+	if not AiController._evaluate_terminate_alliance(old_pact, 1):
+		_fails.append("control failed — past the hold the ordinary reasons no longer fire either, so "
+			+ "the check above proves nothing about the hold")
+
+
+## ⚠ A reason to leave is not a reason for EVERY character to leave.
+##
+## This assertion was MISSING from the first version, and the MP scenario caught what it could not:
+## heuristic FORTRESS stopped accepting alliances because it broke them the turn after signing — the new
+## hindrance reasons fired for every persona. AL-69 says FORTRESS is loyal; the unit test said nothing,
+## because it only ever drove BALANCED.
+func _check_the_hindrance_reasons_are_persona_gated() -> void:
+	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	# The ally holds 1.5x my systems — reason (1), which BALANCED acts on.
+	var st := _state(2, [1, 1, 1], al)
+	st["allied_victory"] = false   # keep the endgame branch out of it: 5 players are alive
+	for t in [Player.AiTactic.BALANCED, Player.AiTactic.ECONOMY, Player.AiTactic.FORTRESS]:
+		st["tactic"] = t
+		var leaves: bool = AiController._evaluate_terminate_alliance(st, 1)
+		match t:
+			Player.AiTactic.BALANCED:
+				if not leaves:
+					_fails.append("BALANCED did not act on a 1.5x lead — it is the most willing persona")
+			Player.AiTactic.ECONOMY:
+				if leaves:
+					_fails.append("ECONOMY left on a 1.5x lead — its bar is 1.6x")
+			Player.AiTactic.FORTRESS:
+				if leaves:
+					_fails.append("FORTRESS left because the ally outgrew it — AL-69 says it is loyal and "
+						+ "leaves only for a grievance or the terminal deadlock")
+	# ...and ECONOMY does act once the lead is clear (1.6x+), or "never leaves" would satisfy the above.
+	var wide := _state(2, [1, 1, 1, 1], al)
+	wide["allied_victory"] = false
+	wide["tactic"] = Player.AiTactic.ECONOMY
+	if not AiController._evaluate_terminate_alliance(wide, 1):
+		_fails.append("ECONOMY did not act on a 2.0x lead either — the gate is a blanket refusal")

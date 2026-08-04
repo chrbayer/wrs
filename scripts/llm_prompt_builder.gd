@@ -1356,29 +1356,10 @@ static func _victory_share(state: Dictionary) -> float:
 ##
 ## Per §7.13 these are reasons, not a ranking: they say a pact is warranted, never with whom. The partner
 ## is the persona's choice.
+## ToDo #137 — moved to AllianceRules so BOTH branches decide from the same figures. Kept as a
+## delegate because the prompt path calls it in three places and a rename would be churn.
 static func ally_situation(state: Dictionary) -> Dictionary:
-	var pid: int = int(state.get("player_id", -1))
-	var owned: Array = state.get("owned_systems", [])
-	var known: Array = state.get("known_systems", [])
-	var reach: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
-	var border: Dictionary = {}
-	var free_near := 0
-	for sys in owned:
-		var spos := _sys_pos(sys)
-		for k in known:
-			var koid: int = int(k.get("owner_id", -1))
-			if koid == pid:
-				continue
-			if spos.distance_to(_sys_pos(k)) > reach:
-				continue
-			if koid < 0:
-				free_near += 1
-			else:
-				if not border.has(koid):
-					border[koid] = {}
-				border[koid][sys] = true
-	return {"border": border, "fronts": border.size(), "free_near": free_near,
-		"dominance": float(state.get("own_dominance", -1.0))}
+	return AllianceRules.front_situation(state)
 
 
 ## FUT-49 / ToDo #112 — the case FOR a pact this turn, computed.

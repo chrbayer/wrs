@@ -29,7 +29,7 @@
 #  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
 # Usage: ./run_checks.sh [step ...]  (all twenty-one: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow draw situ score bloc tbloc join bchat motion cool alli llmc exit hotseat mp)
+# defer overlay fow draw situ score bloc tbloc hdip join bchat motion cool alli llmc exit hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -41,7 +41,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc tbloc join bchat motion cool alli llmc exit hotseat mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc tbloc hdip join bchat motion cool alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -205,6 +205,15 @@ run_tbloc() {
     verdict "$rc" "tbloc" "the total-bloc notice appears once, is gated, and leaving is bloc-wide (#134)"
 }
 
+run_hdip() {
+    step_header "hdip"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/heuristic_diplomacy_test.gd 2>&1 | grep -E "^\[hdip\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "hdip" "the heuristic decides alliances from fronts, threats and hindrance (#137)"
+}
+
 run_bloc() {
     step_header "bloc"
     local out rc
@@ -349,6 +358,7 @@ for step in "${STEPS[@]}"; do
         situ)  run_situ ;;
         score) run_score ;;
         bloc)  run_bloc ;;
+        hdip)  run_hdip ;;
         tbloc) run_tbloc ;;
         alli)  run_alli ;;
         join)  run_join ;;

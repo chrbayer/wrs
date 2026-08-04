@@ -24,7 +24,7 @@ var _t0: int = Time.get_ticks_msec()
 var _game_code := ""
 var _turns_played := 0
 var _alliance_turn := -1
-var _approved := false
+var _approved_ids: Array[String] = []
 var _eliminated := false
 var _game_over := false
 const DIPLO_SEED := 424242    # pinned so the offer outcome is reproducible
@@ -203,13 +203,20 @@ func _on_resolved() -> void:
 		# approved_by, and the proposer is not auto-approved. With empty terms there is no logistics to
 		# settle first. FORTRESS approves on its side via _evaluate_incoming_offer (the tested path); the
 		# alliance forms once both are in.
-		if not _approved:
-			for neg in _state.get("negotiations", []):
-				if int(neg.get("partner_id", -1)) == FORTRESS_SLOT:
-					_send({"type": "alliance_approve", "negotiation_id": str(neg.get("negotiation_id", ""))})
-					_approved = true
-					print("[mp] human approved its own offer to FORTRESS")
-					break
+		# ⚠ ToDo #137 — approve EVERY negotiation we are party to, not just the FORTRESS one. Since the
+		# heuristic began accepting offers from scouted neighbours (visibility is not enmity), the AIs pair
+		# up among themselves, and joining FORTRESS is then an ADMISSION into its bloc: Stufe 3'a opens one
+		# bilateral negotiation per member and NOTHING forms until every one is settled. Approving only the
+		# FORTRESS pair left the group permanently one signature short, and the scenario failed for a reason
+		# that has nothing to do with its claim.
+		for neg in _state.get("negotiations", []):
+			var nid: String = str(neg.get("negotiation_id", ""))
+			if nid.is_empty() or nid in _approved_ids:
+				continue
+			_send({"type": "alliance_approve", "negotiation_id": nid})
+			_approved_ids.append(nid)
+			print("[mp] human approved negotiation %s (partner p%d)"
+				% [nid, int(neg.get("partner_id", -1))])
 		# The claim is settled the instant the alliance is active: FORTRESS ran _evaluate_incoming_offer
 		# on the server and accepted. Stop there rather than play a degenerating game further.
 		if _human_fortress_alliance_active():

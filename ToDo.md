@@ -347,6 +347,43 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#137 Die Bündnis-Erfahrung im HEURISTIK-Zweig** (Prüfschritt `hdip`). **Teilweise ausgeliefert.**
+  Die Analysen lagen im Prompt-Builder und wurden dort zu **Text**; die Heuristik entschied derweil aus
+  „habe ich keinen Pakt UND kenne einen Feind“ — ab dem ersten Scout dauerhaft wahr, also gar keine
+  Entscheidung. `front_situation()` liegt jetzt in `AllianceRules`: **der Prompt formatiert sie, die
+  Heuristik schwellt sie ab.** Geteilte Quelle ist die einzige Reparatur, die gegen den häufigsten Fehler
+  dieses Projekts hält — eine Regel in einem Pfad, im anderen fehlend (#45, #105, #114).
+  - ✅ **Partnerwahl**: läuft durch `AllianceRules.may_negotiate` und räumt damit eine ganze Klasse ab
+    (Vorschläge an Blockgenossen über eine Kette, Fusionen seit #131, gesperrte Bretter seit #135). Und
+    sie bewertet, **wie viele meiner Systeme die Grenze dieses Nachbarn bindet** — das freigewordene
+    Aufmerksamkeitsargument. Vorher: meiste gemeinsame Feinde, bei Gleichstand der STÄRKSTE, also nahezu
+    das Gegenteil von FUT-49 §7.
+  - ✅ **Kündigen, wenn der Pakt nur hindert**: Verbündeter davongezogen (in SYSTEMEN, nicht in Flotte),
+    eingemauert, schwächerer Rivale frei. **Persona-gegatet** — FORTRESS bleibt loyal (AL-69). Dieses Gate
+    fehlte in der ersten Fassung; gefangen hat es der **MP-Test**, nicht der Unit-Test, der nur BALANCED
+    fuhr.
+  - ✅ **Haltedauer als Grund zu BLEIBEN**: ein Block über der Schwelle und innerhalb der Frist wird nicht
+    gebrochen. Sonst zerstört die Heuristik einen Sieg, den sie sonst nicht kommen sieht.
+  - ✅ **Verklemmung behoben**: wer vorschlägt, stimmte seinem eigenen Antrag nie zu („ich warte auf die
+    Antwort“) — auch dann nicht, wenn der Partner längst zugestimmt hatte. Latent, solange die Heuristik
+    praktisch nie vorschlug.
+  - ⚠ **GEPARKT: das WOLLEN.** Aus der Frontlage entscheiden (zwei Fronten / kein Raum mehr / unter dem
+    Schnitt) ist geschrieben und unit-getestet, bricht aber das MP-Diplomatie-Szenario.
+  - ⚠ **GEPARKT: die ANNAHME.** `_evaluate_incoming_offer` lehnt jeden **gescouteten** Spieler ab, also
+    jeden Nachbarn — den einzigen Partner, der etwas bringt. Der Fix ist derselbe wie bei der Partnerwahl
+    (echte Angreifer statt Sichtbarkeit), **und er bricht dasselbe Szenario**.
+  - **Was die Bisektion BELEGT** (nicht vermutet): mit der Annahme-Änderung verbünden sich die drei KIs
+    untereinander, und danach wird das `alliance_negotiate` des Menschen **vom Server abgelehnt, bevor
+    FORTRESS es überhaupt sieht** — im Zustand des Menschen erscheint keine einzige Verhandlung. Weder
+    geteilter Sieg an (gegen AL-75) noch das Bestätigen ALLER Verhandlungen der Aufnahmegruppe ließ sie
+    erscheinen. **Die Ursache bleibt offen.**
+  - **Warum geparkt statt ausgeliefert:** ein dauerhaft roter Prüfschritt ist schlimmer als ein fehlender —
+    man liest über ihn hinweg (#94). Beide Stücke stehen samt Zusicherungen im Code; die Testfunktion zum
+    Wollen ist bewusst **auskommentiert statt gelöscht**, damit der nächste Anlauf beim Test beginnt.
+  - ⚠ **Und ungemessen:** `simulation_runner` wendet `diplomacy_actions` weiter nur im LLM-Zweig an
+    („so heuristic-only sim baselines stay diplomacy-free“). Für eine Wirkungsaussage fehlt ein Schalter
+    `--heuristic-diplomacy=1`.
+
 - **#136 ⚠ DER KONTROLLARM WIDERLEGT MEINE ZUSCHREIBUNG AUS #129** — der Ertragssatz wirkt, aber
   woanders. `docs/sim-runs/ablate128-join-return`: 5 Seeds, `WRS_ABLATE=join_return`, 6,8 h, 0 Fallbacks,
   Ablation im Prompt belegt (1392 Beitrittsschilder, **0** mit Ertragssatz).

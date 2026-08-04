@@ -43,6 +43,50 @@ static func bloc_members(player_id: int, alliances: Array) -> Array:
 	return members
 
 
+## FUT-49 / ToDo #137 — the SHARED alliance analysis: how many fronts press this player, how much room
+## is left to grow into, and where they stand.
+##
+## ⚠ It used to live in LlmPromptBuilder, which meant the heuristic AI had none of it. The prompt turned
+## these figures into sentences for the model to weigh; the heuristic decided from "do I know an enemy?",
+## a condition that is permanently true from the first scout onward. Both branches now read the SAME
+## numbers — the prompt formats them, the heuristic thresholds them. This project's most repeated defect
+## is a rule that exists in one path and is missing in the other (#45, #105, #114); sharing the source is
+## the only fix that holds.
+##
+## ⚠ Deliberately the STATE, not the event. #120 converted the prompt side to events because a sentence
+## repeated every turn stops being read — a saliency problem. The heuristic does not read, it computes,
+## so "I stand on two fronts" is the right input for it, not "since this turn".
+static func _pos(sys) -> Vector2:
+	if sys is Dictionary:
+		return sys.get("position", Vector2.ZERO)
+	return sys.position
+
+
+static func front_situation(state: Dictionary) -> Dictionary:
+	var pid: int = int(state.get("player_id", -1))
+	var owned: Array = state.get("owned_systems", [])
+	var known: Array = state.get("known_systems", [])
+	var reach: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
+	var border: Dictionary = {}
+	var free_near := 0
+	for sys in owned:
+		var spos := _pos(sys)
+		for k in known:
+			var koid: int = int(k.get("owner_id", -1))
+			if koid == pid:
+				continue
+			if spos.distance_to(_pos(k)) > reach:
+				continue
+			if koid < 0:
+				free_near += 1
+			else:
+				if not border.has(koid):
+					border[koid] = {}
+				border[koid][sys] = true
+	return {"border": border, "fronts": border.size(), "free_near": free_near,
+		"dominance": float(state.get("own_dominance", -1.0))}
+
+
 ## May these two even open a negotiation? Replaces the old blanket "either side is allied → no" (AL-01).
 ##
 ## Two things still block, for reasons that are not the old one:

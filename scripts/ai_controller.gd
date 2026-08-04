@@ -3135,7 +3135,14 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
 	if cooldowns.has(partner_id) and (cooldowns[partner_id] as int) > state["current_turn"]:
 		return false
-	# Reject if partner is currently a known enemy (owns systems we consider hostile)
+	# ⚠ ToDo #137 — this SHOULD read attacker_history, not visibility: `_get_known_enemies_filtered`
+	# returns every SCOUTED player, so an AI refuses any offer from a neighbour — the only kind of partner
+	# a pact is worth having. PARKED, because changing it breaks the MP diplomacy scenario and I did not
+	# pin down why. What is established by bisection: with the change the three AIs ally among themselves,
+	# the human's `alliance_negotiate` is then refused by the SERVER before FORTRESS ever sees it (no
+	# negotiation reaches the human's state at all), and neither enabling shared victory nor approving
+	# every negotiation of the admission group makes it appear. The partner-choice half of the same fix is
+	# in force and green; only acceptance is held back.
 	var known_enemies: Array = _get_known_enemies_filtered(state)
 	if partner_id in known_enemies:
 		return false
@@ -3182,6 +3189,71 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	var partner_str: float = _compute_known_strength(state, partner_id)
 	if partner_str > own_str * 1.5 and own_str > 0.0:
 		return true
+	# ToDo #137 — three reasons FUT-49 §7 adds, from the same figures alliance_break_pressure() states to
+	# the model, thresholded instead of narrated.
+	#
+	# ⚠ The check above already covers "the partner outgrew me", but in STRENGTH (fighters). These count
+	# SYSTEMS, which is what production and therefore the dominance threshold are made of — a partner can
+	# sit on twice my stars with a smaller fleet and still be the one who wins. Deliberately both, not a
+	# duplicate.
+	var sit_t: Dictionary = AllianceRules.front_situation(state)
+	var mine_t: int = state.get("owned_systems", []).size()
+	var theirs_t: int = 0
+	var others_t: Dictionary = {}
+	for k in state.get("known_systems", []):
+		var o: int = int(k.get("owner_id", -1)) if k is Dictionary else int(k.owner_id)
+		if o == partner_id:
+			theirs_t += 1
+		elif o >= 0 and o != state["player_id"]:
+			others_t[o] = int(others_t.get(o, 0)) + 1
+	# ⚠ ...but FIRST the reason to STAY. Since #132 a shared win needs the bloc to have stood
+	# SHARED_WIN_MIN_HOLD_TURNS, so a pact two turns from paying out is worth more than anything below.
+	# Without this the heuristic would break its own victory — it has no other way to know one is coming.
+	if bool(state.get("allied_victory", false)):
+		var age_t: int = AllianceRules.bloc_age(state["player_id"], state["alliances"],
+			int(state.get("current_turn", 0)))
+		if age_t >= 0 and age_t < ShipTypes.SHARED_WIN_MIN_HOLD_TURNS:
+			var members_t: Array = AllianceRules.intact_bloc_members(state["player_id"], state["alliances"])
+			var share_t: int = mine_t + theirs_t
+			var seen_t: int = mine_t
+			for k2 in state.get("known_systems", []):
+				var o2: int = int(k2.get("owner_id", -1)) if k2 is Dictionary else int(k2.owner_id)
+				if o2 >= 0:
+					seen_t += 1
+			if members_t.size() >= 2 and seen_t > 0 and float(share_t) / float(seen_t) >= 0.6:
+				return false   # a win is close and the clock is still running — do not throw it away
+	# ⚠ PERSONA-GATED, and it was not in the first version — the MP scenario caught it where the unit test
+	# did not: FORTRESS is loyal (AL-69) and started breaking pacts the turn after signing them, because
+	# these reasons fired for everyone. A reason to leave is not a reason for EVERY character to leave.
+	#   BALANCED: acts on all three — the most willing.
+	#   ECONOMY:  pragmatic, only the clearest case (the ally has run well away, >= 1.6x).
+	#   FORTRESS: loyal, none of them; it leaves only for a grievance or the terminal deadlock above.
+	var t_h: int = state.get("tactic", Player.AiTactic.BALANCED)
+	if t_h == Player.AiTactic.FORTRESS:
+		return _terminate_grievance_reasons(state, partner_id)
+	var lead_bar: float = 1.6 if t_h == Player.AiTactic.ECONOMY else 1.25
+	# (1) the ally outgrew me: a partner that keeps pulling ahead is not a shield, it is the player I will
+	# have to beat, and every turn inside the pact is a turn I cannot.
+	if mine_t > 0 and theirs_t > 0 and float(theirs_t) / float(mine_t) >= lead_bar:
+		return true
+	if t_h == Player.AiTactic.ECONOMY:
+		return _terminate_grievance_reasons(state, partner_id)
+	# (2) the pact fenced me in: no unclaimed system left within reach, and my remaining borders are all
+	# allies. Then the alliance IS the thing stopping me — literally "es hindert mich nur".
+	if int(sit_t["free_near"]) == 0 and (sit_t["border"] as Dictionary).is_empty():
+		return true
+	# (3) a weaker rival is free: siding with them instead puts the overmighty ally between two fronts.
+	for o3 in others_t:
+		if int(others_t[o3]) < theirs_t and theirs_t > mine_t:
+			return true
+	return _terminate_grievance_reasons(state, partner_id)
+
+
+## The GRIEVANCE half of AL-62, split out by ToDo #137 so every persona can reach it while the
+## "this pact hinders me" reasons stay gated. FORTRESS leaves only for these.
+static func _terminate_grievance_reasons(state: Dictionary, partner_id: int) -> bool:
+	var own_str: float = _compute_known_strength(state, state["player_id"])
+	var partner_str: float = _compute_known_strength(state, partner_id)
 	# Conflict of interest: partner also allied with an enemy of ours
 	var partner_allies: Array = _get_ally_ids(partner_id, state["alliances"])
 	for eid in _get_known_enemies_filtered(state):
@@ -3216,6 +3288,18 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 
 ## AL-59: Should the AI seek a new alliance this turn?
 ## True if: no active/terminating alliance, has known enemies, viable partner exists.
+## AL-59: Should the AI want a new alliance at all?
+##
+## ⚠ ToDo #137 — an attempt to decide this from the FRONT SITUATION (pressed on two fronts / no room left
+## to grow / below average power, the same case alliance_pressure() makes to the model) is written and
+## unit-tested, but PARKED: it breaks the MP diplomacy scenario, where a human could join FORTRESS in 8
+## turns and then could not join at all. The mechanism is not pinned down — with the front conditions the
+## AIs pair up among themselves early, which turns a human's offer into a bloc ADMISSION needing unanimous
+## consent, and that no longer completes inside the scenario's 12-turn cap. Restoring the "already allied →
+## want nothing" guard did not fix it, so the frequency of first pacts is what matters, not bloc growth.
+##
+## Shipping it would have left run_checks red on a real end-to-end claim, which is worse than not shipping
+## it (#94: a permanently red step is one you read past). The condition below is the old one, unchanged.
 static func _evaluate_alliance_want(state: Dictionary, tactic: int) -> bool:
 	if not _can_use_diplomacy(tactic):
 		return false
@@ -3244,24 +3328,50 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
 	var best_id: int = -1
 	var best_score: int = -1
-	var best_str: float = -1.0
+	var best_str: float = 1e30
+	# ToDo #137 — the engine's OWN rule decides legality, not a private copy of half of it. The old filter
+	# knew about direct partners and cooldowns but not about blocs reached through a chain (#45's shape),
+	# mergers (#131), a bloc under notice (3'c) or the total-bloc bar without shared victory (#135). Every
+	# one of those produced a proposal the engine logs as `negotiation_blocked` and drops.
+	var active_ids: Array = []
+	for k in range(state["players_info"].size()):
+		var pk = state["players_info"][k]
+		var elim_k: bool = bool(pk.is_eliminated) if (typeof(pk) == TYPE_OBJECT) else bool(pk.get("is_eliminated", false))
+		if not elim_k:
+			active_ids.append(k)
+	var rs = state.get("ruleset")
+	var blocs_on: bool = true if rs == null else bool(rs.blocs)
+	var sit: Dictionary = AllianceRules.front_situation(state)
+	var border: Dictionary = sit["border"]
+	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
 	for i in range(state["players_info"].size()):
 		var p = state["players_info"][i]
 		if p.is_eliminated or i == pid:
 			continue
-		if i in ally_ids:
-			continue
 		if cooldowns.has(i) and (cooldowns[i] as int) > state["current_turn"]:
 			continue
-		if i in known_enemies:
-			continue  # Don't ally with known enemies
-		# Count AI enemies that are not this candidate (shared threat value)
-		var score := 0
+		# ⚠ ToDo #137 — this used to read `if i in known_enemies`, and `_get_known_enemies_filtered`
+		# returns EVERY scouted player. The heuristic could therefore only ever propose to someone it had
+		# never seen: an ally chosen blind, about whom `frees` is 0 by construction. That is the exact
+		# opposite of the rule the LLM side follows, where a pact requires a scouted rival precisely so it
+		# rests on information. The intent behind the line was "do not ally with someone hostile", and the
+		# honest signal for that is who actually ATTACKED us — attacker_history, fed by the combat reports.
+		if attackers.has(i):
+			continue
+		if not AllianceRules.may_negotiate(pid, i, state["alliances"], active_ids, blocs_on,
+				bool(state.get("allied_victory", false))):
+			continue
+		# ToDo #137 — what the pact actually BUYS: how many of MY systems this player's border ties down.
+		# That is the freed-attention argument (#110), and it is what the LLM sees as `freesN`. The old
+		# score counted shared enemies and broke ties by the partner's STRENGTH — close to the opposite of
+		# what FUT-49 §7 concludes ("ally with the neighbour whose territory you do NOT want").
+		var frees: int = (border[i] as Dictionary).size() if border.has(i) else 0
+		var score := frees * 10
 		for eid in known_enemies:
 			if eid != i:
 				score += 1
 		var cand_str: float = _compute_known_strength(state, i)
-		if score > best_score or (score == best_score and cand_str > best_str):
+		if score > best_score or (score == best_score and cand_str < best_str) or best_id < 0:
 			best_score = score
 			best_str = cand_str
 			best_id = i
@@ -3288,9 +3398,18 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 		# Skip if we already approved (or cancelled implies it's gone)
 		if pid in approved_by:
 			continue
-		# Skip if we were the last to modify — we're waiting for the partner's reply
+		# Skip if we were the last to modify — we're waiting for the partner's reply.
+		#
+		# ⚠ ToDo #137 — but NOT once the partner has answered by approving. An alliance needs both parties
+		# in `approved_by` and the proposer is not auto-approved, so "wait for their reply" turned into
+		# waiting for ever: the AI proposed, the partner approved, and the AI kept skipping its own
+		# negotiation because it was still the last to modify it. The pact never formed.
+		#
+		# This never surfaced while the partner filter excluded every scouted player — the heuristic
+		# practically never proposed, so the deadlock had nothing to happen to. Enabling proposals is what
+		# exposed it, which is the ordinary way a latent bug becomes a real one.
 		var last_mod: int = neg.get("last_modified_by", -1)
-		if last_mod == pid:
+		if last_mod == pid and not (partner_id in approved_by):
 			continue
 		# It's the partner's proposal (or partner just modified terms): evaluate
 		var neg_id: String = neg.get("negotiation_id", "")
