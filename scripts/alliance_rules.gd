@@ -60,7 +60,7 @@ static func has_partner(p: int, alliances: Array) -> bool:
 	return false
 
 
-static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
+static func may_negotiate(a: int, b: int, alliances: Array, _active_ids: Array,
 		blocs: bool = true) -> bool:
 	if a == b or a < 0 or b < 0:
 		return false
@@ -95,12 +95,14 @@ static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
 		return false
 	if b in bloc_members(a, alliances):
 		return false
-	# ⚠ A bloc may never hold EVERY active player. Without the cap a pact that includes everyone wins the
-	# moment it forms — the combined share is the whole map, so any threshold is already met — and the
-	# game ends before it is played. The cap is also what makes the endgame pact impossible: with two
-	# survivors left, any pair IS everyone, so there is nothing left to negotiate about.
-	if active_ids.size() > 0 and required_approvers(a, b, alliances).size() >= active_ids.size():
-		return false
+	# ⚠ ToDo #132 — the AL-01b cap USED to stand here: a bloc could never hold every active player. Its
+	# reason was sound (100 % of production meets any threshold the instant the pact is signed, so the game
+	# would end as it began) but the remedy forbade the move instead of pricing it, and that cost more than
+	# it saved: the endgame pact became impossible, the betrayal decision AL-69/LM-45 were built for could
+	# never arise (#116), and at four players two disjoint pairs locked the bloc module out for the rest of
+	# the game (#127). The price now sits on the WIN instead — SHARED_WIN_MIN_HOLD_TURNS, plus a
+	# confirmation round once the bloc holds everyone — so the same move becomes a dilemma that each member
+	# can defect from, rather than a rule nobody may test.
 	# Stufe 3′c — bloc-wide, not just the two: a newcomer must not be forced into a pact with a departing
 	# member for the remaining rounds, having negotiated with nobody about it.
 	if bloc_under_notice(a, alliances) or bloc_under_notice(b, alliances):
@@ -162,6 +164,54 @@ static func bloc_is_total(player_id: int, alliances: Array, active_ids: Array) -
 ## The bloc as VICTORY sees it: only pacts that are `active`. AL-23a's exception — a pair must not be able
 ## to give notice, keep every battlefield benefit and still collect the joint win — applies to a bloc of
 ## any size, so the closure has to run on the narrower list rather than on all non-dissolved ones.
+## FUT-49 / ToDo #132 — how long this bloc has stood, measured on its YOUNGEST active pact.
+##
+## The youngest and not the oldest, because admitting a member is what a bloc can do to itself in one
+## turn: taking the oldest would let a long-standing pair absorb a third and win in the same breath, which
+## is the move the hold exists to prevent. Returns -1 when the player is in no active pact at all.
+## FUT-49 / ToDo #132 — is this bloc a complete CLIQUE of active pacts, every pair signed?
+##
+## ⚠ Found by a counter-check that produced nothing, which is how a vacuous assertion announces itself.
+## "Terminating one pact vetoes the shared win" is only true of a PAIR: in a bloc of three, dropping 0-2
+## leaves 0 and 2 connected through 1, so membership is unchanged and the win would still pay. But that
+## state is precisely the inconsistency the clique model exists to prevent — 0 and 2 would sit in one bloc
+## for victory while `_are_allied(0, 2)` is false, i.e. free to attack each other. So the win asks for the
+## clique, not merely for connectivity, and `terminate` becomes a real veto at every bloc size.
+static func bloc_is_clique(members: Array, alliances: Array) -> bool:
+	if members.size() < 2:
+		return false
+	for i in range(members.size()):
+		for j in range(i + 1, members.size()):
+			var found := false
+			for al in alliances:
+				if str(al.get("status", "")) != "active":
+					continue
+				var a: int = int(al.get("player_a", -1))
+				var b: int = int(al.get("player_b", -1))
+				if (a == members[i] and b == members[j]) or (a == members[j] and b == members[i]):
+					found = true
+					break
+			if not found:
+				return false
+	return true
+
+
+static func bloc_age(player_id: int, alliances: Array, current_turn: int) -> int:
+	var members: Array = intact_bloc_members(player_id, alliances)
+	if members.size() < 2:
+		return -1
+	var youngest: int = 1 << 30
+	for al in alliances:
+		if str(al.get("status", "")) != "active":
+			continue
+		var a: int = int(al.get("player_a", -1))
+		var b: int = int(al.get("player_b", -1))
+		if not (a in members and b in members):
+			continue
+		youngest = mini(youngest, current_turn - int(al.get("formed_turn", current_turn)))
+	return -1 if youngest == (1 << 30) else maxi(0, youngest)
+
+
 static func intact_bloc_members(player_id: int, alliances: Array) -> Array:
 	return bloc_members(player_id, alliances.filter(
 		func(al): return str(al.get("status", "")) == "active"))

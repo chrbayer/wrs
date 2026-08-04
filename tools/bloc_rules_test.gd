@@ -25,9 +25,11 @@ func _init() -> void:
 	_check_shared_win_is_combined_only()
 	_check_revolt_sees_the_bloc()
 	_check_stats_show_the_whole_bloc()
-	_check_bloc_cap()
+	_check_the_cap_is_gone_but_the_other_rules_are_not()
 	_check_victory_sees_the_bloc()
-	_check_total_bloc_dissolves_at_once()
+	_check_shared_win_needs_the_bloc_to_have_STOOD()
+	_check_total_bloc_needs_a_confirmation_round()
+	_check_notice_vetoes_the_shared_win_in_a_TRIO()
 	if _fails.is_empty():
 		print("[bloc] RESULT PASS — membership, shared win, revolts, stats, the cap and its dissolution")
 		quit(0)
@@ -65,20 +67,20 @@ func _check_shared_win_is_combined_only() -> void:
 	var g = MainScript.new()
 	# Four players, threshold 0.60.
 	# Case 1: 40 % + 25 % = 65 % — over the threshold, evenly carried.
-	if not g._bloc_may_win([0, 1], {0: 40.0, 1: 25.0, 2: 20.0, 3: 15.0}, 100.0, 0.60, 4):
+	if not g._bloc_may_win([0, 1], {0: 40.0, 1: 25.0, 2: 20.0, 3: 15.0}, 100.0, 0.60, 4, 9):
 		_fails.append("a bloc summing over the threshold cannot win")
 	# Case 2: 57 % + 3 % = 60 % — the passenger case, and it MUST win. Whoever holds 3 % negotiated a
 	# point they had no other route to; the giant collects the same single point and is meant to resent it.
-	if not g._bloc_may_win([0, 1], {0: 57.0, 1: 3.0, 2: 20.0, 3: 20.0}, 100.0, 0.60, 4):
+	if not g._bloc_may_win([0, 1], {0: 57.0, 1: 3.0, 2: 20.0, 3: 20.0}, 100.0, 0.60, 4, 9):
 		_fails.append("the passenger was refused — a floor has crept back into the rule")
 	# Case 3 (the control that keeps case 2 from passing vacuously): one point short of the threshold.
-	if g._bloc_may_win([0, 1], {0: 56.0, 1: 3.0, 2: 21.0, 3: 20.0}, 100.0, 0.60, 4):
+	if g._bloc_may_win([0, 1], {0: 56.0, 1: 3.0, 2: 21.0, 3: 20.0}, 100.0, 0.60, 4, 9):
 		_fails.append("a bloc under the combined threshold still won")
 	# Case 4: three members, none of them near a quarter alone, but together over the line.
-	if not g._bloc_may_win([0, 1, 2], {0: 24.0, 1: 20.0, 2: 18.0, 3: 38.0}, 100.0, 0.60, 4):
+	if not g._bloc_may_win([0, 1, 2], {0: 24.0, 1: 20.0, 2: 18.0, 3: 38.0}, 100.0, 0.60, 4, 9):
 		_fails.append("a three-member bloc over the threshold cannot win")
 	# A single player is not a bloc — the solo path handles that.
-	if g._bloc_may_win([0], {0: 90.0}, 100.0, 0.60, 4):
+	if g._bloc_may_win([0], {0: 90.0}, 100.0, 0.60, 4, 9):
 		_fails.append("a one-member 'bloc' won through the shared-win rule")
 	g.free()
 
@@ -140,35 +142,45 @@ func _check_stats_show_the_whole_bloc() -> void:
 	g.free()
 
 
-## AL-01b — a bloc may never hold every ACTIVE player. Without the cap, one pact including everyone wins
-## the instant it forms: the combined share is the whole map, so any threshold is already met.
-func _check_bloc_cap() -> void:
+## ToDo #132 — the cap is GONE: a bloc may now hold every active player. What used to be forbidden is
+## priced instead (SHARED_WIN_MIN_HOLD_TURNS plus a confirmation round), so the negotiation rule must let
+## it through. Both directions matter: the same-bloc rule and the notice rule still bite, or "everything
+## is allowed now" would pass this just as well.
+func _check_the_cap_is_gone_but_the_other_rules_are_not() -> void:
 	var four := [0, 1, 2, 3]
-	var pair := [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"}]
-	# Three of four is fine — the cap is "all", not "most".
-	if not AllianceRules.may_negotiate(2, 1, pair, four):
-		_fails.append("a third member was refused although a fourth player is still active")
-	var trio := pair + [{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active"}]
-	if AllianceRules.may_negotiate(3, 2, trio, four):
-		_fails.append("the last active player could join — the bloc cap does not bite")
-	# The same trio with the fourth eliminated is already total, so nothing more may be added anyway.
-	if not AllianceRules.bloc_is_total(0, trio, [0, 1, 2]):
-		_fails.append("a bloc holding all three survivors was not recognised as total")
-	# Controls: a partial bloc is not total, and neither is a lone player.
-	if AllianceRules.bloc_is_total(0, pair, four):
-		_fails.append("a two-member bloc among four actives counted as total")
-	if AllianceRules.bloc_is_total(0, [], four):
-		_fails.append("an unallied player counted as a total bloc")
+	var trio := [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"},
+		{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active"},
+		{"id": "al_2", "player_a": 0, "player_b": 2, "status": "active"}]
+	# The last free player may now join, making the bloc total. That is the whole point of #132.
+	if not AllianceRules.may_negotiate(3, 2, trio, four):
+		_fails.append("the last free player was refused — the AL-01b cap is still in force")
+	# ...but two members of the SAME bloc still have nothing to negotiate.
+	if AllianceRules.may_negotiate(0, 1, trio, four):
+		_fails.append("two members of one bloc were offered a pact")
+	# ...and a bloc serving notice still takes nobody in (Stufe 3'c).
+	var leaving := [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "terminating",
+		"notice_rounds": 3}]
+	if AllianceRules.may_negotiate(2, 0, leaving, four):
+		_fails.append("a bloc under notice admitted a newcomer")
 
 
 ## V-07 has to be reachable from the VICTORY CHECK, not just from its own unit test. It was not: the
 ## check summed exactly two players out of a pairwise alliance, so _bloc_may_win had no caller at all.
 func _check_victory_sees_the_bloc() -> void:
 	var g = _dom_game([0, 0, 1, 2], [2.0, 2.0, 2.0, 2.0])   # p0 holds 2 stars, p1 and p2 one each
+	g.current_turn = 20
 	g.alliances = [
-		{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"},
-		{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active"},
+		{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2},
+		{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active", "formed_turn": 2},
+		# ToDo #132: 0-2 belongs here — a real bloc of three is a CLIQUE (pairs_to_negotiate signs every
+		# cross pair), and the win now asks for that. The chain this fixture used to carry could not occur
+		# in a game.
+		{"id": "al_2", "player_a": 0, "player_b": 2, "status": "active", "formed_turn": 2},
 	]
+	# ToDo #132: this bloc holds every survivor, so besides standing long enough it also needs its
+	# confirmation round behind it. Recorded a turn earlier — the scenario is "they have been allied for
+	# ages and nobody objected", not "it became total this instant".
+	g._total_bloc_since = 19
 	# All four systems are owned by the bloc of three → 100 % ≥ 60 %.
 	var r: Dictionary = g._victory_result("dom60", true)
 	if int(r["winner"]) < 0 or (r["allies"] as Array).size() != 2:
@@ -179,30 +191,75 @@ func _check_victory_sees_the_bloc() -> void:
 	g.free()
 
 
-## AL-01b, second half: a bloc that becomes total through ELIMINATION dissolves at once — no notice
-## period, because there is no terminator and nobody is being crossed.
-func _check_total_bloc_dissolves_at_once() -> void:
-	var g = _dom_game([0, 1], [2.0, 2.0])   # only p0 and p1 hold anything
-	g.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active",
-		"notice_rounds": 5, "terminated_by": -1, "termination_turn": -1}]
-	g.alliance_negotiations = [{"negotiation_id": "neg_0", "player_a": 0, "player_b": 1,
-		"terms": {}, "approved_by": []}]
-	# p2 and p3 hold nothing, so the two survivors ARE the whole field.
-	g._dissolve_total_bloc()
-	if str(g.alliances[0]["status"]) != "dissolved":
-		_fails.append("the total bloc was not dissolved — status %s" % str(g.alliances[0]["status"]))
-	if str(g.alliances[0].get("status", "")) == "terminating":
-		_fails.append("the total bloc was put under notice instead of dissolved at once")
-	if not g.alliance_negotiations.is_empty():
-		_fails.append("pending talks survived the dissolution")
-	# Control: while a third player is still alive the same pact is untouched.
-	var h = _dom_game([0, 1, 2], [2.0, 2.0, 2.0])
-	h.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"}]
-	h._dissolve_total_bloc()
-	if str(h.alliances[0]["status"]) != "active":
-		_fails.append("a non-total bloc was dissolved")
+## ToDo #132 — the shared win is PRICED now, not forbidden. Two prices, both asserted here.
+##
+## ⚠ This replaces the AL-01b dissolution test. That rule forbade a bloc holding every survivor outright;
+## it was sound about the danger (100 % of production meets any threshold the instant the pact is signed)
+## and wrong about the remedy, because forbidding the move also removed the betrayal decision AL-69/LM-45
+## exist for (#116) and locked the bloc module out entirely at four players (#127).
+func _check_shared_win_needs_the_bloc_to_have_STOOD() -> void:
+	var g = _dom_game([0, 1, 2], [3.0, 3.0, 1.0])   # p0+p1 hold 6 of 7 — over the dom60 threshold
+	g.current_turn = 20
+	g.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	var r: Dictionary = g._victory_result("dom60", true)
+	if int(r["winner"]) < 0:
+		_fails.append("a bloc that has stood 18 turns and holds the map did not win — got %s" % str(r))
+	# ⚠ The same board with a pact signed THIS turn must not pay. This is the half the old cap handled by
+	# forbidding the pact; a check that only asserts the first half passes on a build with no hold at all.
+	g.alliances[0]["formed_turn"] = g.current_turn
+	if int(g._victory_result("dom60", true)["winner"]) >= 0:
+		_fails.append("a bloc signed this very turn won at once — the hold is not being applied")
+	# And the youngest pact governs: an old pair that admits a third cannot cash in on the old pact's age.
+	g.alliances = [
+		{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2},
+		{"id": "al_1", "player_a": 0, "player_b": 2, "status": "active", "formed_turn": 20},
+		{"id": "al_2", "player_a": 1, "player_b": 2, "status": "active", "formed_turn": 20}]
+	if int(g._victory_result("dom60", true)["winner"]) >= 0:
+		_fails.append("a fresh admission cashed in on the OLD pact's age — bloc_age must take the youngest")
 	g.free()
-	h.free()
+
+
+## And once the bloc holds EVERY survivor, one more decision round has to pass. Nobody chose that moment:
+## it arrives because somebody else was eliminated. The round is where the keep-or-break call (#117) gets
+## made, and one `terminate` vetoes the win by dropping that pact out of intact_bloc_members.
+func _check_total_bloc_needs_a_confirmation_round() -> void:
+	var g = _dom_game([0, 1], [2.0, 2.0])          # p0 and p1 are the whole field
+	g.current_turn = 30
+	g.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	g._update_total_bloc_state()                    # becomes total NOW
+	if g._total_bloc_since != 30:
+		_fails.append("the turn the bloc became total was not recorded — got %s" % str(g._total_bloc_since))
+	if int(g._victory_result("dom60", true)["winner"]) >= 0:
+		_fails.append("the total bloc won in the same turn it became total — no round to object in")
+	# One round later, nobody having objected: it pays.
+	g.current_turn = 31
+	g._update_total_bloc_state()
+	if int(g._victory_result("dom60", true)["winner"]) < 0:
+		_fails.append("the total bloc did not win after its confirmation round, although nobody objected")
+	g.free()
+
+
+## ⚠ And `terminate` has to veto the win at EVERY bloc size, which needs its own board: in a pair the
+## notice also empties bloc_age, so a two-player fixture passes without the clique rule ever running —
+## a counter-check that removed the rule changed nothing, which is how the vacuity showed up.
+func _check_notice_vetoes_the_shared_win_in_a_TRIO() -> void:
+	var g = _dom_game([0, 0, 1, 2], [2.0, 2.0, 2.0, 2.0])
+	g.current_turn = 30
+	g._total_bloc_since = 10
+	g.alliances = [
+		{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2},
+		{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active", "formed_turn": 2},
+		{"id": "al_2", "player_a": 0, "player_b": 2, "status": "active", "formed_turn": 2}]
+	# Control: intact and old, it wins — otherwise the veto below proves nothing.
+	if int(g._victory_result("dom60", true)["winner"]) < 0:
+		_fails.append("control failed — the intact trio does not win, so the veto check means nothing")
+	# One pact under notice. Membership is UNCHANGED (0 and 2 still meet through 1), so only the clique
+	# rule can stop this — and it must, or the pact pays out while two of its members may attack each other.
+	g.alliances[2]["status"] = "terminating"
+	if int(g._victory_result("dom60", true)["winner"]) >= 0:
+		_fails.append("a trio with one pact under notice still won — terminate is not a veto, and the "
+			+ "bloc is no longer a clique (0 and 2 could attack each other while sharing the win)")
+	g.free()
 
 
 ## A board of `owners.size()` systems with the given owners and production rates. Enough for the victory

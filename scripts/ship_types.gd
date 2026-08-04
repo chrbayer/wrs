@@ -264,6 +264,27 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # gemessenen Partie SECHSMAL durch schließen/kündigen/auflösen, Periode ~7 Runden.
 const ALLIANCE_COOLDOWN_TURNS: int = 10
 
+# FUT-49 / ToDo #132 — how long a bloc must have STOOD before a shared win counts, measured on its
+# youngest pact. A bloc that just admitted someone starts over: you cannot bolt on a member and cash in.
+#
+# ⚠ This is what replaces the AL-01b cap. That rule forbade a bloc holding every active player, because
+# such a bloc has 100 % of production and therefore meets any threshold the instant it is signed — an
+# alliance that ends the game as it forms is not an alliance but a scoring shortcut in alliance clothing.
+# The hold turns the same move into a real dilemma instead: for these turns every member may still break
+# it, and whoever can win alone trades 1 point for 3.
+#
+# 5 was chosen against the measured distribution, not by feel: across 16 shared wins the winning bloc had
+# stood a MEDIAN of 25 turns, and only 3 were under 5 (one of them at 0 — the merge that #131 has since
+# removed). So it costs ordinary play almost nothing and bites exactly the group hug.
+const SHARED_WIN_MIN_HOLD_TURNS: int = 5
+
+# FUT-49 / ToDo #132 — once a bloc holds EVERY surviving player, the shared win must still survive one
+# full decision round before it pays. Nobody chose that moment: it arrives because somebody else was
+# eliminated, and the pact silently changes character — while others live it is a tool, once they are gone
+# it is the ending. The round gives every member the keep-or-break decision they already make each turn
+# (#117), now under the pressure line that names the situation, and one `terminate` vetoes the win.
+const TOTAL_BLOC_CONFIRM_TURNS: int = 1
+
 const CHAT_RECIPIENT_BLOC: int = -3
 
 const PROTOCOL_VERSION: int = 11  # v11: only UNALLIED players may be admitted (ToDo #131) — the

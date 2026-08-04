@@ -211,13 +211,15 @@ func _check_allied_proposer_may_still_join() -> void:
 func _check_same_bloc_is_not_offered() -> void:
 	_expect(_partners([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"}]), [2, 3],
 		"the direct partner is not offered again")
-	# With four players a bloc of three leaves exactly one outsider — and admitting HIM would make the bloc
-	# total, which AL-01b forbids. So nobody is offered: p1 and p2 are already inside, p3 is barred by the
-	# cap. Both reasons at once, which is why the next check separates them.
+	# ⚠ ToDo #132 — this used to expect NOBODY: with four players a bloc of three leaves one outsider, and
+	# admitting him would make the bloc total, which AL-01b forbade. The cap is gone (the price sits on the
+	# WIN now — hold plus confirmation round), so the outsider IS offered and only the two members inside
+	# the bloc are filtered out. That is the whole point of #132: the move becomes available and expensive
+	# instead of unavailable.
 	_expect(_partners([
 		{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0"},
 		{"player_a": 1, "player_b": 2, "status": "active", "id": "al_1"},
-	]), [], "a chain of three among four players leaves nobody to approach")
+	]), [3], "the outsider is offered although admitting him makes the bloc total")
 
 
 ## AL-01b separated from the same-bloc rule: with FIVE players a bloc of three still has room, so the

@@ -273,8 +273,10 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			ally_id = int(vallies[0]) if not vallies.is_empty() else -1
 			all_allies = vallies.duplicate()
 			break
-		# No winner: the same cap main.gd enforces — a bloc holding every survivor dissolves (AL-01b).
-		game._dissolve_total_bloc()
+		# ToDo #132: the cap is gone; what main.gd now does after a turn without a winner is maintain the
+		# "bloc holds everyone" marker, because the confirmation round counts from that turn. Mirroring the
+		# ENGINE call rather than a copy of its logic — V-07a was exactly this omission.
+		game._update_total_bloc_state()
 		var still_alive := 0
 		for pid in range(n):
 			if not game._is_player_eliminated(pid):

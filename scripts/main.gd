@@ -370,6 +370,12 @@ var _relations: Dictionary = {}
 
 # Alliance / Diplomacy state (FUT-29)
 var alliances: Array = []             # Array of alliance dicts (shared game state)
+# ToDo #132 — the turn on which a bloc first held EVERY surviving player, or -1. Not derivable after the
+# fact: it can arrive either by a pact forming (then the hold covers it) or by an elimination (then
+# nothing about the bloc changed at all), and the second case has no other trace. Serialised with the
+# game so it survives save/load and the wire; -1 means "not total".
+var _total_bloc_since: int = -1
+var _total_bloc_notified: bool = false   # ToDo #132: the human dialog is shown once, not every turn
 var alliance_negotiations: Array = [] # Array of negotiation dicts (hotseat or server snapshot)
 ## FUT-49 Stufe 3′f/3′g — collective acts of a bloc: {motion_id, kind, target, value, proposer,
 ## approved_by, expires_turn}. Deliberately ONE list for both kinds, because expulsion and the notice
@@ -5971,14 +5977,40 @@ func _revolt_pressure(player_id: int, power_scores: Dictionary, avg_power: float
 ## Practical argument on top: a shared win occurs in only 1 of 4 games as it is (measured, see
 ## docs/sim-runs/scoring-complete-lm96). Every extra condition makes the very outcome the scoring is meant
 ## to price rarer still, and pricing an outcome that barely happens does nothing.
+## ⚠ `bloc_age` and `total_since` are PARAMETERS, not reads of the game state. Making them reads was the
+## first version of #132 and it broke every unit test of this function at once — which was the right
+## complaint: the rule is worth testing on a table of numbers, and a function that reaches into `self`
+## for half its inputs cannot be. `current_turn` is the only exception, and only because it is the clock.
 func _bloc_may_win(members: Array, prod_by_pid: Dictionary, total_prod: float, threshold: float,
-		_active_players: int) -> bool:
+		active_players: int, bloc_age: int = 1 << 30, total_since: int = -1,
+		is_clique: bool = true) -> bool:
 	if members.size() < 2 or total_prod <= 0.0:
 		return false
 	var combined := 0.0
 	for pid in members:
 		combined += float(prod_by_pid.get(pid, 0.0))
-	return combined / total_prod >= threshold
+	if combined / total_prod < threshold:
+		return false
+	# ToDo #132 — the bloc has to have STOOD. Measured on its youngest active pact, so admitting a member
+	# restarts the clock; otherwise a long pair could absorb a third and cash in the same turn (which is
+	# exactly what the one 0-turn shared win in the archive was).
+	if bloc_age < ShipTypes.SHARED_WIN_MIN_HOLD_TURNS:
+		return false
+	# ToDo #132 — and every pair inside the bloc must still hold. Connectivity is not enough: in a bloc of
+	# three, one terminating pact leaves the other two joining the same members, so membership does not
+	# change and the win would pay on a bloc that is no longer a clique. A PARAMETER for the same reason as
+	# bloc_age — this function stays testable on a table of numbers.
+	if not is_clique:
+		return false
+	# ToDo #132 — and a bloc that holds EVERY survivor must survive one more decision round first. Nobody
+	# chose this moment; it arrived because somebody else was eliminated. The round is where each member
+	# makes the keep-or-break call they make every turn anyway (#117) — now with the pressure line that
+	# names the situation — and a single `terminate` drops that pact out of intact_bloc_members and vetoes
+	# the win. Doing nothing keeps the pact, which is the presumption the prompt and the dialog both state.
+	if members.size() >= active_players and total_since >= 0:
+		if current_turn - total_since < ShipTypes.TOTAL_BLOC_CONFIRM_TURNS:
+			return false
+	return true
 
 
 ## Ids of every player still in the game. The bloc cap (AL-01b) is relative to this, not to `player_count`:
@@ -10528,7 +10560,9 @@ func _victory_result(victory_cond: String, allied: bool) -> Dictionary:
 			var members: Array = AllianceRules.intact_bloc_members(pid, alliances)  # AL-23a: active only
 			for m in members:
 				seen.append(m)
-			if _bloc_may_win(members, prod_per_player, total_prod, threshold, active_count):
+			var age: int = AllianceRules.bloc_age(pid, alliances, current_turn)
+			if _bloc_may_win(members, prod_per_player, total_prod, threshold, active_count,
+					age, _total_bloc_since, AllianceRules.bloc_is_clique(members, alliances)):
 				return {"winner": members[0], "allies": members.slice(1)}
 	return none
 
@@ -10539,44 +10573,38 @@ func _victory_result(victory_cond: String, allied: bool) -> Dictionary:
 ## OFF — nobody can ever win and AL-21 forbids the survivors from fighting — so it dissolves (AL-01b). But
 ## when shared victory is ON that same bloc should simply WIN, which is why the decision runs first.
 func _check_victory() -> bool:
+	# ToDo #132 — track "the bloc holds everyone" BEFORE deciding, so the confirmation round is counted
+	# from the turn it became true rather than from the turn we first looked.
+	_update_total_bloc_state()
 	var r: Dictionary = _victory_result(game_victory_condition, game_allied_victory)
 	if int(r["winner"]) >= 0:
 		_show_game_over(int(r["winner"]), r["allies"])
 		return true
-	_dissolve_total_bloc()
 	return false
 
 
-## AL-01b — a bloc may never hold every active player. The cap is enforced when a pact is forged, but
-## elimination can bring it about with nobody doing anything, so it is also checked here, every turn.
+## ToDo #132 — maintain `_total_bloc_since`, and tell a human the one thing they need to know: the pact
+## now decides the game, and it holds unless they act.
 ##
-## Dissolution is IMMEDIATE, without the negotiated notice period. The notice protects against surprise:
-## a partner who suddenly turns. Here there is no surprise and no terminator — both sides see the same
-## board, nobody gave notice, nobody is being crossed. Serving a period would only prolong the dead end
-## it is meant to end. It also keeps AL-23b clean: with no terminator there is nobody to lose shared
-## vision first, so it ends for everyone at the same moment.
-##
-## ⚠ Deliberately UNCONDITIONAL — it does not ask whether shared victory is on. With two survivors that
-## means no new pact can be forged at all (any pair is every active player), and an existing pair below the
-## dominance threshold is dissolved rather than left to grow into the shared win. That trims FUT-44 on
-## purpose: a weak player still standing at that point has dug in or found other means, and should take the
-## win from its own position rather than from a last-round arrangement. The conquest form of FUT-44 is
-## untouched, because the victory decision runs first and an intact bloc of survivors wins there.
-func _dissolve_total_bloc() -> void:
+## ⚠ Replaces AL-01b's automatic dissolution. The cap forbade this state outright; the hold plus this
+## confirmation round turn it into a decision instead. See ship_types.SHARED_WIN_MIN_HOLD_TURNS.
+func _update_total_bloc_state() -> void:
 	var active: Array = _active_player_ids()
-	if active.size() < 2:
+	var total := false
+	if active.size() >= 2:
+		var bloc: Array = AllianceRules.intact_bloc_members(int(active[0]), alliances)
+		total = true
+		for pid in active:
+			if not pid in bloc:
+				total = false
+				break
+	if not total:
+		_total_bloc_since = -1
+		_total_bloc_notified = false
 		return
-	if not AllianceRules.bloc_is_total(active[0], alliances, active):
-		return
-	for al in alliances:
-		if str(al.get("status", "")) == "dissolved":
-			continue
-		al["status"] = "dissolved"
-		_game_logger.log_alliance_event(current_turn, "dissolved_total_bloc",
-			int(al.get("player_a", -1)), int(al.get("player_b", -1)), "", str(al.get("id", "")))
-	# Pending talks die with it: every pair left is now "all active players" and so barred anyway.
-	alliance_negotiations.clear()
-	bloc_motions.clear()
+	if _total_bloc_since < 0:
+		_total_bloc_since = current_turn
+		_game_logger.log_alliance_event(current_turn, "total_bloc", int(active[0]), -1, "")
 
 
 func _show_game_over(winner_id: int, allies = []) -> void:
