@@ -38,6 +38,7 @@ func _init() -> void:
 	_check_entry_pressure_reports_a_change_not_a_state()
 	_check_entry_pressure_is_silent_when_it_points_nowhere()
 	_check_ablation_hides_the_line_but_not_the_measurement()
+	_check_join_return_ablation_leaves_the_rest_intact()
 	_check_notice_says_what_it_forbids()
 	if _fails.is_empty():
 		print("[alli] RESULT PASS — options match the join rule; each member gets its own negotiation")
@@ -639,3 +640,43 @@ func _check_join_tag_states_what_it_BUYS() -> void:
 		_fails.append("a winning threshold was quoted under conquest, where none exists — got '%s'" % ctag)
 	if not "88%" in ctag:
 		_fails.append("the combined share vanished with the threshold — it is worth knowing either way")
+
+
+## ToDo #130 — the ablation for #128's RETURN half, so the control arm sees the pre-#128 wording exactly.
+##
+## The claim to be tested is that stating what an extension BUYS is what made the model start taking
+## admissions (4 % -> 30 % of the turns where one was legal). That measurement changed TWO things at once,
+## player count and this sentence, so it needs an arm with the same board and the sentence removed. The
+## ablation must therefore take away the return and NOTHING else — if it also dropped the price half, the
+## arm would differ from the pre-#128 build in a second way and prove just as little.
+func _check_join_return_ablation_leaves_the_rest_intact() -> void:
+	var st := _state([{"player_a": 2, "player_b": 3, "status": "active", "id": "al_0"}])
+	st["victory_condition"] = "dom60"
+	st["owned_systems"] = [{"owner_id": 0}, {"owner_id": 0}]
+	var known: Array = []
+	for i in range(3):
+		known.append({"owner_id": 2})
+	for i in range(2):
+		known.append({"owner_id": 3})
+	known.append({"owner_id": 1})
+	st["known_systems"] = known
+
+	var full := LlmPromptBuilder.bloc_join_tag(st, 0, 2)
+	if not ("60%" in full and "88%" in full and "alone" in full):
+		_fails.append("control failed — the un-ablated tag has no return to remove, so the check below "
+			+ "would pass for the wrong reason: '%s'" % full)
+	OS.set_environment("WRS_ABLATE", "join_return")
+	var cut := LlmPromptBuilder.bloc_join_tag(st, 0, 2)
+	OS.set_environment("WRS_ABLATE", "")
+
+	for gone in ["60%", "88%", "alone"]:
+		if gone in cut:
+			_fails.append("the ablation left the return in the tag ('%s') — got '%s'" % [gone, cut])
+	# ...and it must keep the PRICE, or the arm differs from the pre-#128 build in a second way.
+	for kept in ["JOINING", "must consent", "1 point"]:
+		if not kept in cut:
+			_fails.append("the ablation also removed '%s', which predates #128 — the control arm would "
+				% kept + "then test two changes at once: '%s'" % cut)
+	# And it must switch back off, or every later call in the process is silently ablated.
+	if not "60%" in LlmPromptBuilder.bloc_join_tag(st, 0, 2):
+		_fails.append("the return stayed suppressed after the switch was cleared")

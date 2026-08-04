@@ -1309,7 +1309,11 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 		gain.append("%s would then stand alone against all %d of you" % [outside[0], merged.size()])
 	elif outside.size() > 1:
 		gain.append("%s would remain outside" % ", ".join(outside))
-	var gain_s: String = ("; " + "; ".join(gain)) if not gain.is_empty() else ""
+	# ToDo #130 — ablation for the RETURN half only (see _ablated). Everything else about the tag stays,
+	# so the ablated arm sees exactly the pre-#128 wording: how many must consent and what a shared win
+	# pays, with no statement of what the extension is worth. The figures are still COMPUTED above, so a
+	# later measurement can ask what the model did on boards where the return would have been quoted.
+	var gain_s: String = ("; " + "; ".join(gain)) if (not gain.is_empty() and not _ablated("join_return")) else ""
 	return " [JOINING a bloc: would bind %d players (%s) holding %d systems you can see%s; all %d must consent, and a shared win pays each of you the same 1 point]" % [
 		merged.size(), ", ".join(who), seen, gain_s, merged.size()]
 
