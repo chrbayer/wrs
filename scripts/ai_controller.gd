@@ -3228,6 +3228,18 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	if t_h == Player.AiTactic.FORTRESS:
 		return _terminate_grievance_reasons(state, partner_id)
 	var lead_bar: float = 1.6 if t_h == Player.AiTactic.ECONOMY else 1.25
+	# ⚠ ToDo #141 — a partner that has moved against us before needs LESS of a lead to be worth leaving.
+	#
+	# Deliberately a scale and not a trigger: AL-21 forbids allies from attacking each other, so
+	# `attacker_history` can only hold attacks from BEFORE the pact. Terminating on it outright would make
+	# every alliance with a former enemy pointless the moment it is signed — and a former enemy is exactly
+	# who a pact is most worth having with. The record is a reason for less patience, not for a walk-out.
+	#
+	# ⚠ Floored above parity. Without the floor the scale pushed BALANCED`s bar to exactly 1.0, so a
+	# partner merely the SAME size counted as "outgrowing me" — which is not what the phrase means and
+	# would end most pacts on their first turn. The test caught it.
+	if (state["new_ai_state"].get("attacker_history", {}) as Dictionary).has(partner_id):
+		lead_bar = maxf(1.1, lead_bar * 0.8)
 	# (1) the ally outgrew me: a partner that keeps pulling ahead is not a shield, it is the player I will
 	# have to beat, and every turn inside the pact is a turn I cannot.
 	if mine_t > 0 and theirs_t > 0 and float(theirs_t) / float(mine_t) >= lead_bar:
@@ -3305,16 +3317,37 @@ static func _evaluate_alliance_want(state: Dictionary, tactic: int) -> bool:
 			continue
 		if int(al.get("player_a", -1)) == pid_w or int(al.get("player_b", -1)) == pid_w:
 			return false
+	var t_w: int = state.get("tactic", tactic)
 	var sit: Dictionary = AllianceRules.front_situation(state)
 	var border: Dictionary = sit["border"]
 	if border.is_empty():
 		return false   # nobody borders us — a pact would buy nothing
-	if int(sit["fronts"]) >= 2:
-		return true
-	if int(sit["free_near"]) == 0:
-		return true
+	# ToDo #141 — the same three reasons, weighted by character. Without this a fortress, a merchant and an
+	# opportunist all want a pact under identical conditions, which is no character at all. On the LLM side
+	# the figures stay identical BECAUSE the model interprets them (§7.13); a heuristic has no interpreter,
+	# so the persona has to live in the thresholds or it does not exist.
+	var fronts: int = int(sit["fronts"])
+	var fenced: bool = int(sit["free_near"]) == 0
 	var dom: float = float(sit["dominance"])
-	return dom >= 0.0 and dom < 1.0
+	var behind: bool = dom >= 0.0 and dom < 1.0
+	match t_w:
+		Player.AiTactic.FORTRESS:
+			# Defensive: one pressed border is already reason enough to buy a safe flank.
+			return fronts >= 1 or fenced
+		Player.AiTactic.ECONOMY:
+			# Pragmatic: only when growth has actually stopped or it is losing the race.
+			return fenced or behind
+		_:
+			# BALANCED and the rest: the two-front problem, or either of the sharper cases.
+			return fronts >= 2 or fenced or behind
+
+
+## ToDo #141 — who wins a tie, by character. FORTRESS already scores on strength, so among equals it
+## takes the wider border; the others prefer the weaker partner (cheaper, and less likely to outgrow them).
+static func _tie_better(tactic: int, cand: float, best: float) -> bool:
+	if tactic == Player.AiTactic.FORTRESS:
+		return cand > best
+	return cand < best
 
 
 ## AL-60: Choose the best alliance partner.
@@ -3344,6 +3377,7 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 	var sit: Dictionary = AllianceRules.front_situation(state)
 	var border: Dictionary = sit["border"]
 	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
+	var t_p: int = state.get("tactic", tactic)
 	for i in range(state["players_info"].size()):
 		var p = state["players_info"][i]
 		if p.is_eliminated or i == pid:
@@ -3371,7 +3405,17 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 			if eid != i:
 				score += 1
 		var cand_str: float = _compute_known_strength(state, i)
-		if score > best_score or (score == best_score and cand_str < best_str) or best_id < 0:
+		# ToDo #141 — WHICH neighbour, by character. `tactic` was a parameter this function never read, so
+		# every persona picked the same partner.
+		#   FORTRESS: the STRONGEST neighbour — a powerful ally is the better shield, and shielding is the
+		#             whole point for it. Border width only breaks ties.
+		#   ECONOMY:  the widest border it can close, and among equals the WEAKER partner: cheaper, and less
+		#             likely to outgrow it into the thing it would have to beat.
+		#   BALANCED: widest border, weaker partner on ties — the plain freed-attention reading.
+		if t_p == Player.AiTactic.FORTRESS:
+			score = int(cand_str) * 10 + frees
+		if score > best_score or (score == best_score and _tie_better(t_p, cand_str, best_str)) \
+				or best_id < 0:
 			best_score = score
 			best_str = cand_str
 			best_id = i

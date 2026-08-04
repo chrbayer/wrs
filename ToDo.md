@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#141`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#142`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -346,6 +346,30 @@
   - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+
+- **#141 ✅ Persona erreicht jetzt auch WOLLEN und PARTNERWAHL** (Prüfschritt `hdip`).
+  Vorher wirkte sie nur beim Kündigen: eine Festung, ein Händler und ein Opportunist wollten unter
+  identischen Bedingungen ein Bündnis und wählten denselben Partner — `tactic` stand in der Signatur von
+  `_choose_alliance_partner` und wurde **kein einziges Mal gelesen**.
+  - **Wollen:** FORTRESS schon bei **einer** bedrängten Grenze (Absicherung ist sein Zweck), BALANCED beim
+    Zweifrontenproblem, ECONOMY erst wenn das Wachstum steht oder es zurückfällt.
+  - **Partnerwahl:** FORTRESS nimmt den **stärksten** Nachbarn (ein mächtiger Verbündeter ist der bessere
+    Schild), BALANCED und ECONOMY die **breiteste Grenze**, bei Gleichstand den Schwächeren.
+  - **Warum überhaupt:** auf der LLM-Seite halten wir die Zahlen für alle Personas gleich, **weil** das
+    Modell sie deutet (§7.13). Die Heuristik hat keinen Deuter — dort lebt die Persona in den Schwellen
+    oder gar nicht.
+  - ⚠ **Mein Vorschlag „Angriff als Kündigungsgrund" war falsch, und die Prüfung hat es gezeigt:**
+    **AL-21 verbietet Angriffe zwischen Verbündeten**, `attacker_history` kann also nur Angriffe von VOR
+    dem Pakt enthalten. Daraus eine Kündigung abzuleiten hieße, jeden Pakt mit einem ehemaligen Gegner
+    sofort zu brechen — und genau mit dem lohnt sich ein Pakt am meisten. Umgesetzt ist er deshalb als
+    **Maßstab**: eine Vorgeschichte senkt die Geduldsschwelle (×0,8).
+  - ⚠ **Und der Test fand gleich den nächsten Fehler darin:** ohne Untergrenze drückte der Faktor die
+    Schwelle bei BALANCED auf **genau 1,0** — dann gilt schon „nicht kleiner als ich" als Davonziehen.
+    Jetzt bei 1,1 gedeckelt.
+  - ⚠ **Gegengeprüft in drei Richtungen**, alle lassen den Test fallen: Persona im Wollen entfernt, Persona
+    in der Partnerwahl entfernt, Vorgeschichte ohne Wirkung.
+  - **Offen bleibt** der Schalter `--heuristic-diplomacy=1`: ohne ihn ist das alles durch Tests
+    abgesichert, aber **nicht gemessen**.
 
 - **#140 ✅ Der Server verwarf JEDES Angebot eines Menschen an eine KI — stumm, seit jeher.**
   In `_handle_alliance_negotiate` stand vor jeder Regelprüfung:

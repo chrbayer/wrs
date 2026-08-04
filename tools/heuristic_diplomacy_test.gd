@@ -20,6 +20,8 @@ func _init() -> void:
 	_check_terminate_when_the_pact_only_hinders()
 	_check_the_hold_is_a_reason_to_STAY()
 	_check_the_hindrance_reasons_are_persona_gated()
+	_check_persona_shapes_wanting_and_choosing()
+	_check_a_record_lowers_the_bar_but_does_not_trigger()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
 		quit(0)
@@ -209,3 +211,69 @@ func _check_the_hindrance_reasons_are_persona_gated() -> void:
 	wide["tactic"] = Player.AiTactic.ECONOMY
 	if not AiController._evaluate_terminate_alliance(wide, 1):
 		_fails.append("ECONOMY did not act on a 2.0x lead either — the gate is a blanket refusal")
+
+
+## ToDo #141 — the persona has to reach WANTING and CHOOSING, not only leaving.
+##
+## ⚠ Until now a fortress, a merchant and an opportunist wanted a pact under identical conditions and
+## picked the same partner: `tactic` was a parameter _choose_alliance_partner never read. On the LLM side
+## the figures stay identical for every persona BECAUSE the model interprets them (§7.13). A heuristic has
+## no interpreter — the persona lives in the thresholds or it does not exist.
+func _check_persona_shapes_wanting_and_choosing() -> void:
+	# One pressed border, room still free, ahead on power.
+	var one_front := _state(3, [1, -1, -1], [], 1.4)
+	for t in [Player.AiTactic.FORTRESS, Player.AiTactic.BALANCED, Player.AiTactic.ECONOMY]:
+		one_front["tactic"] = t
+		var wants: bool = AiController._evaluate_alliance_want(one_front, t)
+		if t == Player.AiTactic.FORTRESS and not wants:
+			_fails.append("FORTRESS does not want a pact at one pressed border — buying a safe flank is "
+				+ "the whole point for it")
+		if t != Player.AiTactic.FORTRESS and wants:
+			_fails.append("a non-defensive persona wants a pact on one front with room to spare")
+	# Two fronts, room free, ahead: BALANCED yes, ECONOMY still no (it waits for growth to stop).
+	var two := _state(3, [1, 2, -1], [], 1.4)
+	two["tactic"] = Player.AiTactic.BALANCED
+	if not AiController._evaluate_alliance_want(two, Player.AiTactic.BALANCED):
+		_fails.append("BALANCED ignores the two-front problem")
+	two["tactic"] = Player.AiTactic.ECONOMY
+	if AiController._evaluate_alliance_want(two, Player.AiTactic.ECONOMY):
+		_fails.append("ECONOMY allies on two fronts while still growing and ahead — it is the pragmatic "
+			+ "one, not the anxious one")
+
+	# Partner choice: p1 borders two of my systems but is weak; p2 borders one and is strong.
+	var st := _state(3, [1, 1, 2], [], 1.2, [], [0, 500, 1000], [0, 500, 1000])
+	for k in st["known_systems"]:
+		if int(k["owner_id"]) == 2:
+			k["fighter_count"] = 90     # p2 is the powerful neighbour
+	st["tactic"] = Player.AiTactic.FORTRESS
+	if AiController._choose_alliance_partner(st, Player.AiTactic.FORTRESS) != 2:
+		_fails.append("FORTRESS did not pick the STRONGEST neighbour — a powerful ally is the better shield")
+	st["tactic"] = Player.AiTactic.BALANCED
+	if AiController._choose_alliance_partner(st, Player.AiTactic.BALANCED) != 1:
+		_fails.append("BALANCED did not pick the widest border — that is the freed-attention reading")
+
+
+## ⚠ A partner that attacked us BEFORE the pact lowers the bar; it does not trigger a walk-out.
+## AL-21 forbids allies from attacking each other, so attacker_history can only hold pre-alliance attacks —
+## treating them as a grievance would make every pact with a former enemy pointless the moment it is signed,
+## and a former enemy is exactly who a pact is most worth having with.
+func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
+	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	# 3 systems against my 3 = 1.0x: below every bar, so a record alone must NOT end the pact.
+	var level := _state(3, [1, 1, 1], al)
+	level["allied_victory"] = false
+	level["tactic"] = Player.AiTactic.BALANCED
+	level["new_ai_state"]["attacker_history"] = {1: 4}
+	if AiController._evaluate_terminate_alliance(level, 1):
+		_fails.append("terminated purely because the partner attacked before the pact — AL-21 means that "
+			+ "can only be pre-alliance history, and a former enemy is the point of a pact")
+	# 4 against 3 = 1.33x: above the lowered bar (1.25 * 0.8 = 1.0) but the record is what tips it.
+	var lead := _state(3, [1, 1, 1, 1], al)
+	lead["allied_victory"] = false
+	lead["tactic"] = Player.AiTactic.ECONOMY          # bar 1.6, lowered to 1.28 by the record
+	if AiController._evaluate_terminate_alliance(lead, 1):
+		_fails.append("control failed — ECONOMY left at 1.33x WITHOUT a record, so the check below says "
+			+ "nothing about the record")
+	lead["new_ai_state"]["attacker_history"] = {1: 2}
+	if not AiController._evaluate_terminate_alliance(lead, 1):
+		_fails.append("the partner`s record did not lower ECONOMY`s bar — 1.33x should clear 1.6*0.8")
