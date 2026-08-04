@@ -1,0 +1,17 @@
+# Ablationsnachweis (#130) — Zaehlung aus den Prompt-Logs, 2026-08-04
+#
+# Die llm_log.txt sind zu gross fuers Archiv. Diese Zaehlung ist der Beleg dafuer, dass
+# WRS_ABLATE=join_return im ECHTEN Prompt gegriffen hat — nicht nur im Unit-Test.
+#
+Spiel          JOINING-Schilder   davon mit Ertragssatz
+s42-blocs      260                0
+s43-blocs      423                0
+s44-blocs      559                0
+s45-blocs      70                 0
+s46-blocs      80                 0
+--- Vergleichsarm blocs5 (Satz vorhanden) ---
+s42-blocs      66                 66
+s43-blocs      44                 44
+s44-blocs      25                 25
+s45-blocs      31                 31
+s46-blocs      28                 28
