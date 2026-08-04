@@ -364,6 +364,30 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#136 ⚠ DER KONTROLLARM WIDERLEGT MEINE ZUSCHREIBUNG AUS #129** — der Ertragssatz wirkt, aber
+  woanders. `docs/sim-runs/ablate128-join-return`: 5 Seeds, `WRS_ABLATE=join_return`, 6,8 h, 0 Fallbacks,
+  Ablation im Prompt belegt (1392 Beitrittsschilder, **0** mit Ertragssatz).
+
+  | | mit | ohne |
+  |---|---|---|
+  | Aufnahmen je Spiel | **1,20** | **1,00** |
+  | Spiele mit Block ≥ 3 | 5/5 | 5/5 |
+  | **geteilte Siege** | **4/5** | **2/5** |
+  | Ø Spiellänge | 32,6 | 48,8 |
+
+  - **Nicht die Bildung, die UMSETZUNG.** Blöcke entstehen ohne den Satz genauso. Mit ihm werden sie in
+    Siege umgesetzt; ohne ihn bleiben sie ein Arrangement und die Partie läuft aus — dreimal in die
+    vollen 60 Runden, obwohl ein Dreier- oder Viererblock steht.
+  - ⚠ **Und mein Maß war irreführend.** „Aufnahmen je offener Runde" zeigt auch hier 14 % gegen 4 % —
+    aber der Zähler ist fast gleich (6 gegen 5), der **Nenner** dreifach (44 gegen 142), weil die Spiele
+    ohne den Satz länger laufen. **Die Quote darf nicht allein stehen, wenn die Spiellänge selbst zur
+    Messgröße gehört.** Gilt rückwirkend für die 2-%-gegen-14-%-Zahl in #129.
+  - ⚠ **Nicht belastbar:** 4/5 gegen 2/5 ist einseitig **p = 0,262**. Richtung, keine Größe; für eine
+    Aussage bräuchte es etwa das Dreifache an Seeds.
+  - **#128 bleibt**, mit anderer Begründung: keine Aufnahmehilfe, sondern eine **Zielanzeige** — der Satz
+    macht sichtbar, dass ein bestehender Block gewinnen KANN. LM-98s „Warum" ist entsprechend korrigiert,
+    ebenso der Nachtrag in `blocs5-al72/ANALYSIS.md`.
+
 - **#135 ✅ Ohne geteilten Sieg bleibt der Gesamtblock verboten** (AL-75, Prüfschritt `bloc`).
   - ⚠ **Regression aus #132, vom Nutzer gefunden:** ich hatte `_dissolve_total_bloc()` ersatzlos
     gelöscht. Damit konnte eine Partie mit ausgeschaltetem geteilten Sieg **dauerhaft feststecken** —

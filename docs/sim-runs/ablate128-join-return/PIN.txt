@@ -1,0 +1,25 @@
+KONTROLLARM zu #128 — der Ertragssatz im Beitrittsschild wird UNTERDRUECKT.
+Commit: 1fcd2c6   Binary: exports/wrs_sim_ablate128
+WRS_ABLATE=join_return, sonst identisch zu docs/sim-runs/blocs5-al72:
+5 Spieler, 5 Seeds (42-46), gleiche Rotation, dom60, geteilter Sieg AN, small, max 60 Runden.
+NUR der blocs-Arm (ohne Bloecke gibt es keine Aufnahmen zu zaehlen).
+
+DIE EINE FRAGE:
+  blocs5 (Ertragssatz DA):        13 Aufnahmen in 44 legalen Runden = 30%
+  dieser Arm (Ertragssatz WEG):   ?
+  Vorlauf 4 Spieler, ohne #128:   2 in 46 = 4%
+
+  Faellt die Quote deutlich -> #128 ist der Hebel, wie behauptet.
+  Bleibt sie oben          -> es waren die fuenf Spieler, und meine Zuschreibung war falsch;
+                              dann steht #128 als wirkungslose Prompt-Erweiterung da.
+
+⚠ Vergleich ist NICHT gepaart: gleiche Seeds und Rotation, aber die Bretter laufen
+  auseinander, sobald eine Entscheidung abweicht. Vergleichbar sind die Quoten.
+⚠ 5 Spiele. Richtung, nicht Groesse.
+Nebenbei ablesbar: zitieren die Begruendungen weiter Anteil/Schwelle? Wenn ja, obwohl
+  der Satz fehlt, rechnet das Modell selbst - und #128 waere nur eine Abkuerzung.
+
+⚠ NACHTRAG 2026-08-04: waehrend dieses Arms wurde #131 gebaut (Blockverschmelzung abgeschafft).
+   Das Binary wrs_sim_ablate128 stammt von VOR #131 — es erlaubt Verschmelzungen, genau wie das
+   Vergleichsbinary wrs_sim_blocs5. Die beiden Arme sind also weiterhin vergleichbar.
+   Ein Neubau waehrend des Laufs haette zwei Unterschiede statt einem erzeugt.

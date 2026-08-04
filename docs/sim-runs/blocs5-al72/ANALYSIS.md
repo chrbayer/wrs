@@ -43,6 +43,17 @@ Blöcke entstehen jetzt in **5 von 5** Spielen (vorher 1 von 4), Größe 3 bis 4
 
 Die letzte Zeile ist die zweite Hälfte von #128 — wer draußen bleibt — und sie kommt an.
 
+## ⚠ NACHTRAG 2026-08-04: Abschnitt 1 ist durch den Kontrollarm WIDERLEGT
+
+`docs/sim-runs/ablate128-join-return` hat denselben Lauf mit unterdrücktem Ertragssatz gefahren.
+Ergebnis: **Aufnahmen je Spiel 1,20 mit gegen 1,00 ohne**, Blöcke in 5 von 5 Spielen in **beiden** Armen.
+Der Satz ändert die Aufnahmen **nicht**.
+
+Die Quote „14 % gegen 2 %" oben ist ein **Längenartefakt**: der Zähler ist fast gleich, der Nenner
+unterscheidet sich um das Dreifache, weil Partien ohne den Satz länger laufen. Was der Satz wirklich tut,
+steht im Kontrollarm — er wirkt auf die **Umsetzung** eines bestehenden Blocks in einen Sieg (4 von 5
+gegen 2 von 5), nicht auf dessen Entstehung.
+
 ## 3. ⚠ Was dieser Lauf NICHT trennt
 
 **Zwei Dinge haben sich gleichzeitig geändert: die Spielerzahl UND #128.** Die Zuschreibung an den
@@ -52,7 +63,7 @@ Ertragssatz stützt sich darauf, dass die *Gelegenheit* nahezu gleich blieb — 
 
 **Sauber wäre:** derselbe Lauf mit unterdrücktem Ertragssatz (`WRS_ABLATE`, wie bei #124 für die
 Druckzeile) — gleiches Brett, gleiche Spielerzahl, nur der Satz fehlt. Bis dahin ist #128 die
-**führende**, nicht die belegte Erklärung.
+**führende**, nicht die belegte Erklärung. ⚠ **Inzwischen gemessen und widerlegt — siehe den Nachtrag oben.**
 
 ## 4. Erst jetzt der Armvergleich — und er dreht sich um
 
