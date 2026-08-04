@@ -13389,8 +13389,11 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	# proposals died here). The rule now has ONE home that diplomacy_id_sets() calls too, so the prompt and
 	# the engine cannot drift; the log line stays so that if they ever do, it shows up in games.jsonl
 	# instead of only in a hand-written analysis.
-	if not AllianceRules.may_negotiate(pa, partner_id, alliances, _active_player_ids(), game_ruleset.blocs, game_allied_victory):
-		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
+	# ToDo #138 — say WHY. A silent refusal is how #45 stayed invisible for 534 proposals.
+	var _blk: String = AllianceRules.negotiate_block_reason(pa, partner_id, alliances,
+		_active_player_ids(), game_ruleset.blocs, game_allied_victory)
+	if not _blk.is_empty():
+		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "", "", _blk)
 		return
 	# FUT-49 §7.10 / Stufe 3′a — a proposal opens a GROUP: one bilateral negotiation per cross pair, so
 	# the resulting bloc is a clique. The pair the proposer actually addressed carries its terms; the
@@ -13426,7 +13429,8 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	# update path above must still work while this very group is open.
 	if AllianceRules.bloc_busy(pa, partner_id, alliances, alliance_negotiations) \
 			or AllianceRules.bloc_busy(partner_id, pa, alliances, alliance_negotiations):
-		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "")
+		_game_logger.log_alliance_event(current_turn, "negotiation_blocked", pa, partner_id, "", "",
+			"bloc_busy")
 		return
 	var group_id := "grp_%d" % _next_neg_seq
 	var expires: int = current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS

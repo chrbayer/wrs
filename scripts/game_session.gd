@@ -720,7 +720,15 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 		return
 	# FUT-49 §8 Stufe 3a (AL-01a) — an allied player may take a further partner; that is joining a bloc.
 	# The rule is asked from AllianceRules so this copy cannot drift from main.gd's and the prompt's (#45).
-	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids(), _game.game_ruleset.blocs, _game.game_allied_victory):
+	# ToDo #138 — the server refused these silently, which is why a heuristic AI that proposes into a wall
+	# was indistinguishable from one that never proposes. `negotiations` is passed so the answer also
+	# covers Stufe 3′b's one-admission-per-bloc queue, which is checked separately below.
+	var _blk: String = AllianceRules.negotiate_block_reason(player_id, target_id, _game.alliances,
+		_game._active_player_ids(), _game.game_ruleset.blocs, _game.game_allied_victory,
+		_alliance_negotiations.values())
+	if not _blk.is_empty():
+		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_blocked",
+			player_id, target_id, "", "", _blk)
 		return
 	var terms_in: Dictionary = data.get("terms", {})
 	# Stufe 3′c — the notice period belongs to the bloc (see AllianceRules.admission_notice).
@@ -772,7 +780,7 @@ func _open_negotiation_group(player_id: int, target_id: int, terms: Dictionary) 
 	if AllianceRules.bloc_busy(player_id, target_id, _game.alliances, _alliance_negotiations.values()) \
 			or AllianceRules.bloc_busy(target_id, player_id, _game.alliances, _alliance_negotiations.values()):
 		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_blocked",
-			player_id, target_id, "")
+			player_id, target_id, "", "", "bloc_busy")
 		return []
 	var group_id := "grp_%d" % _next_neg_seq
 	var expires: int = _game.current_turn + ShipTypes.ALLIANCE_NEGOTIATION_TURNS

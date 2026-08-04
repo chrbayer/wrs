@@ -20,6 +20,7 @@ var _fails: Array[String] = []
 func _init() -> void:
 	_check_pairwise_mode_allows_one_partner_only()
 	_check_blocs_grow_by_recruitment_not_by_merger()
+	_check_every_refusal_names_its_reason()
 	_check_blocs_depend_on_diplomacy()
 	_check_bloc_membership()
 	_check_shared_win_is_combined_only()
@@ -430,3 +431,53 @@ func _check_without_shared_victory_the_total_bloc_is_barred_and_dissolved() -> v
 		_fails.append("a bloc was dissolved although shared victory is ON — it should be earning the win")
 	g.free()
 	h.free()
+
+
+## ToDo #138 — a refused negotiation has to say WHICH rule refused it.
+##
+## ⚠ Every one of these was a silent `return`, and silence is exactly how #45 stayed invisible while 97 %
+## of 534 proposals died. It is also why the current heuristic investigation is stuck: an AI proposing into
+## a wall looks identical to an AI that never proposes. The boolean form must stay in lockstep with the
+## reasons, or the two drift and the log starts lying.
+func _check_every_refusal_names_its_reason() -> void:
+	var four := [0, 1, 2, 3]
+	var cases := {
+		"same_bloc": [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active"}],
+		"bloc_under_notice": [{"id": "a0", "player_a": 0, "player_b": 2, "status": "terminating",
+			"notice_rounds": 3}],
+	}
+	# same_bloc: 0 and 1 are already partners.
+	if AllianceRules.negotiate_block_reason(0, 1, cases["same_bloc"], four) != "same_bloc":
+		_fails.append("a pact inside one bloc was refused without naming same_bloc — got '%s'"
+			% AllianceRules.negotiate_block_reason(0, 1, cases["same_bloc"], four))
+	# bloc_under_notice: 0 is serving notice, so it takes nobody in.
+	if AllianceRules.negotiate_block_reason(0, 1, cases["bloc_under_notice"], four) != "bloc_under_notice":
+		_fails.append("a bloc serving notice refused without naming bloc_under_notice")
+	# merger: both sides bound (#131).
+	var merge := [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active"},
+		{"id": "a1", "player_a": 2, "player_b": 3, "status": "active"}]
+	if AllianceRules.negotiate_block_reason(0, 2, merge, four) != "merger_barred":
+		_fails.append("a merger was refused without naming merger_barred")
+	# pairwise mode (#126).
+	if AllianceRules.negotiate_block_reason(2, 1, [{"id": "a0", "player_a": 0, "player_b": 1,
+			"status": "active"}], four, false) != "pairwise_only":
+		_fails.append("pairwise mode refused without naming pairwise_only")
+	# total bloc without a shared win (#135).
+	var trio := [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active"},
+		{"id": "a1", "player_a": 1, "player_b": 2, "status": "active"},
+		{"id": "a2", "player_a": 0, "player_b": 2, "status": "active"}]
+	if AllianceRules.negotiate_block_reason(3, 2, trio, four, true, false) \
+			!= "total_bloc_without_shared_win":
+		_fails.append("the total-bloc bar refused without naming total_bloc_without_shared_win")
+	# ⚠ ...and an ALLOWED pact returns the empty string, or every check above passes on a function that
+	# simply always refuses.
+	if AllianceRules.negotiate_block_reason(0, 1, [], four) != "":
+		_fails.append("a legal pact was given a rejection reason — the function refuses everything")
+	# ⚠ The boolean wrapper must agree with the reasons on every one of these boards.
+	for label in ["same_bloc", "bloc_under_notice"]:
+		var als: Array = cases[label]
+		var allowed: bool = AllianceRules.may_negotiate(0, 1, als, four)
+		var reason: String = AllianceRules.negotiate_block_reason(0, 1, als, four)
+		if allowed != reason.is_empty():
+			_fails.append("may_negotiate and negotiate_block_reason disagree on %s — the log would lie"
+				% label)

@@ -104,10 +104,19 @@ static func has_partner(p: int, alliances: Array) -> bool:
 	return false
 
 
-static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
-		blocs: bool = true, allied_victory: bool = true) -> bool:
+## FUT-49 / ToDo #138 — WHY a negotiation is refused, as a token; "" means it is allowed.
+##
+## ⚠ Every one of these rejections used to be silent, and silence is how #45 happened: 97 % of 534
+## proposals died on a `return` while the option list went on offering them. The reason is logged now, so
+## an AI that proposes into a wall is visible in the game log instead of merely looking passive — and so a
+## measurement can tell "the AI never tried" from "the AI tried and the rule said no".
+##
+## may_negotiate() is the boolean wrapper. Keeping ONE body means the two can never disagree, which is the
+## same reason the rule is shared with the prompt and the engine in the first place.
+static func negotiate_block_reason(a: int, b: int, alliances: Array, active_ids: Array,
+		blocs: bool = true, allied_victory: bool = true, negotiations: Array = []) -> String:
 	if a == b or a < 0 or b < 0:
-		return false
+		return "not_a_pair"
 	# FUT-49 / ToDo #126 — with the bloc module off an alliance is strictly PAIRWISE: whoever already has
 	# a partner has no room for a second. Everything else about a pact is unchanged (terms, notice period,
 	# shared vision, shared win), so the toggle isolates exactly one question — does letting alliances GROW
@@ -117,7 +126,12 @@ static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
 	var b_bound: bool = has_partner(b, alliances)
 	if not blocs:
 		if a_bound or b_bound:
-			return false
+			return "pairwise_only"
+	# ⚠ ToDo #138 — the MORE SPECIFIC reason first. Two members of one bloc are both bound, so the merger
+	# rule below would answer "merger_barred" for a pair that is simply already allied — true but useless
+	# to whoever reads the log.
+	if b in bloc_members(a, alliances):
+		return "same_bloc"
 	# FUT-49 / ToDo #131 — a bloc GROWS by recruitment, never by merger: whoever applies must be free.
 	#
 	# ⚠ Measured before deciding (`docs/sim-runs/blocs5-al72`, corrected count): across nine bloc-arm games
@@ -136,9 +150,7 @@ static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
 	# Nothing becomes unreachable — a bloc can still dissolve and its members join singly. That costs turns,
 	# which in a game about notice periods and commitment is the right price.
 	if blocs and a_bound and b_bound:
-		return false
-	if b in bloc_members(a, alliances):
-		return false
+		return "merger_barred"
 	# ToDo #135 — the cap survives in ONE case: with shared victory OFF a bloc of every survivor is a dead
 	# end, not an outcome. Nobody can win (the shared branch of _victory_result is gated on `allied`) and
 	# AL-21 forbids allies from fighting, so the game would simply run out the clock. There is no decision
@@ -147,7 +159,7 @@ static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
 	# which _dissolve_total_bloc handles.
 	if not allied_victory and active_ids.size() > 0 \
 			and required_approvers(a, b, alliances).size() >= active_ids.size():
-		return false
+		return "total_bloc_without_shared_win"
 	# ⚠ ToDo #132 — with shared victory ON the cap is GONE: a bloc could never hold every active player. Its
 	# reason was sound (100 % of production meets any threshold the instant the pact is signed, so the game
 	# would end as it began) but the remedy forbade the move instead of pricing it, and that cost more than
@@ -159,8 +171,20 @@ static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
 	# Stufe 3′c — bloc-wide, not just the two: a newcomer must not be forced into a pact with a departing
 	# member for the remaining rounds, having negotiated with nobody about it.
 	if bloc_under_notice(a, alliances) or bloc_under_notice(b, alliances):
-		return false
-	return true
+		return "bloc_under_notice"
+	# Stufe 3′b — one admission per bloc at a time. The callers check this separately (it must not block
+	# the UPDATE of the very group that is open), so it is folded in here only when negotiations are
+	# supplied — which is what makes the answer complete for a rejection.
+	if not negotiations.is_empty():
+		if bloc_busy(a, b, alliances, negotiations) or bloc_busy(b, a, alliances, negotiations):
+			return "bloc_busy"
+	return ""
+
+
+## Boolean form of the rule. See negotiate_block_reason for the reasons.
+static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,
+		blocs: bool = true, allied_victory: bool = true) -> bool:
+	return negotiate_block_reason(a, b, alliances, active_ids, blocs, allied_victory).is_empty()
 
 
 ## Whose approval the pact needs: BOTH blocs in full, not just the two signatories. That is what "joining

@@ -347,6 +347,32 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#138 ✅ Eine abgelehnte Verhandlung sagt jetzt, WORAN sie scheitert** (Prüfschritt `bloc`).
+  `negotiate_block_reason()` liefert ein Token statt eines stummen `false`: `same_bloc`, `merger_barred`,
+  `pairwise_only`, `bloc_under_notice`, `total_bloc_without_shared_win`, `bloc_busy`, `not_a_pair`.
+  `may_negotiate()` ist nur noch ihr Wrapper — **ein Rumpf, damit beide nie auseinanderlaufen**.
+  - **Warum:** genau diese Stummheit war #45 — 97 % von 534 Vorschlägen starben an einem `return`, während
+    die Optionsliste sie weiter anbot. Und sie ist der Grund, warum die #137-Untersuchung feststeckt: eine
+    KI, die gegen eine Wand vorschlägt, sieht aus wie eine, die nie vorschlägt.
+  - **Der Server protokollierte bisher GAR NICHT**, wenn er ein `alliance_negotiate` ablehnte; `main.gd`
+    protokollierte ohne Grund. Beide Pfade schreiben ihn jetzt, ebenso `bloc_busy` (Stufe 3′b), das als
+    zweite, ebenfalls stumme Sperre danebenstand.
+  - **Reihenfolge korrigiert:** zwei Mitglieder desselben Blocks sind beide gebunden, also meldete die
+    Fusionsregel zuerst — wahr, aber nutzlos. Der **genauere** Grund gewinnt.
+  - ⚠ **Gegengeprüft**: alle Gründe zu einem Token verschmelzen lässt den Test fallen, ebenso ein Wrapper,
+    der von den Gründen abweicht. Dazu die Kontrolle, dass ein **erlaubter** Pakt `""` liefert — sonst
+    bestünde jede Prüfung auch gegen eine Funktion, die alles ablehnt.
+  - **Erster Ertrag, noch bevor ein Log gelesen war:** mit wieder eingeschalteter Annahme-Änderung zeigte
+    der Testclient `human approved negotiation neg_1 (partner p1)` — das Angebot an FORTRESS war zur
+    **Aufnahme in dessen Block** geworden, und die verlangt die Zustimmung JEDES Mitglieds. Ein Mitglied
+    mit einer Beschwerde legt die ganze Gruppe still. Damit ist die Prämisse des Szenarios („der Mensch
+    bietet FORTRESS an, FORTRESS nimmt an") nicht mehr wohlgestellt, sobald FORTRESS in einem Block sitzt.
+  - ⚠ **Trotzdem nicht gelöst:** die Füll-KIs auf RUSH zu setzen (diplomatieunfähig, FORTRESS bleibt also
+    frei) ließ die Verhandlung *ganz* verschwinden statt sie durchzulassen. Die Ursache bleibt **offen**;
+    die Annahme-Änderung aus #137 bleibt geparkt. **Nächster Schritt ist jetzt aber billig:** das
+    Serverspielprotokoll trägt den Grund, es muss nur noch aus dem temporären Verzeichnis von
+    `run_mp_test.sh` gesichert werden.
+
 - **#137 Die Bündnis-Erfahrung im HEURISTIK-Zweig** (Prüfschritt `hdip`). **Teilweise ausgeliefert.**
   Die Analysen lagen im Prompt-Builder und wurden dort zu **Text**; die Heuristik entschied derweil aus
   „habe ich keinen Pakt UND kenne einen Feind“ — ab dem ersten Scout dauerhaft wahr, also gar keine
