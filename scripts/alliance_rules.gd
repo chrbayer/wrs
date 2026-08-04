@@ -62,13 +62,20 @@ static func _pos(sys) -> Vector2:
 	return sys.position
 
 
+## Identity of a known system for counting purposes: its id when it has one, else its position.
+static func _sys_key(sys) -> Variant:
+	if sys is Dictionary:
+		return sys.get("system_id", sys.get("position", Vector2.ZERO))
+	return sys.system_id
+
+
 static func front_situation(state: Dictionary) -> Dictionary:
 	var pid: int = int(state.get("player_id", -1))
 	var owned: Array = state.get("owned_systems", [])
 	var known: Array = state.get("known_systems", [])
 	var reach: float = UniverseGenerator.MAX_SYSTEM_DISTANCE
 	var border: Dictionary = {}
-	var free_near := 0
+	var free_ids: Dictionary = {}
 	for sys in owned:
 		var spos := _pos(sys)
 		for k in known:
@@ -78,12 +85,15 @@ static func front_situation(state: Dictionary) -> Dictionary:
 			if spos.distance_to(_pos(k)) > reach:
 				continue
 			if koid < 0:
-				free_near += 1
+				# ⚠ ToDo #142 — DISTINCT systems, not (own, neutral) pairs. It counted a pair per owned
+				# system, so "one free star left" read as three with three systems of my own. The `== 0`
+				# test everything used until now could not tell the difference; a threshold can.
+				free_ids[_sys_key(k)] = true
 			else:
 				if not border.has(koid):
 					border[koid] = {}
 				border[koid][sys] = true
-	return {"border": border, "fronts": border.size(), "free_near": free_near,
+	return {"border": border, "fronts": border.size(), "free_near": free_ids.size(),
 		"dominance": float(state.get("own_dominance", -1.0))}
 
 

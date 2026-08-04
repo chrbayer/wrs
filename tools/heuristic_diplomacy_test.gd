@@ -21,6 +21,7 @@ func _init() -> void:
 	_check_the_hold_is_a_reason_to_STAY()
 	_check_the_hindrance_reasons_are_persona_gated()
 	_check_persona_shapes_wanting_and_choosing()
+	_check_every_cause_is_graded_not_just_the_fronts()
 	_check_a_record_lowers_the_bar_but_does_not_trigger()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
@@ -230,8 +231,11 @@ func _check_persona_shapes_wanting_and_choosing() -> void:
 				+ "the whole point for it")
 		if t != Player.AiTactic.FORTRESS and wants:
 			_fails.append("a non-defensive persona wants a pact on one front with room to spare")
-	# Two fronts, room free, ahead: BALANCED yes, ECONOMY still no (it waits for growth to stop).
-	var two := _state(3, [1, 2, -1], [], 1.4)
+	# Two fronts, PLENTY of room, ahead: BALANCED yes, ECONOMY still no (it waits for growth to stop).
+	# ⚠ Three free stars, not one — with a single one left ECONOMY reacts to the room and the fixture would
+	# no longer isolate the fronts. That is exactly how this assertion started failing once the growth-room
+	# threshold became a threshold instead of "== 0".
+	var two := _state(3, [1, 2, -1, -1, -1], [], 1.4)
 	two["tactic"] = Player.AiTactic.BALANCED
 	if not AiController._evaluate_alliance_want(two, Player.AiTactic.BALANCED):
 		_fails.append("BALANCED ignores the two-front problem")
@@ -259,7 +263,7 @@ func _check_persona_shapes_wanting_and_choosing() -> void:
 ## and a former enemy is exactly who a pact is most worth having with.
 func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
 	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
-	# 3 systems against my 3 = 1.0x: below every bar, so a record alone must NOT end the pact.
+	# Level partner, 3 against 3: below every bar, so a record ALONE must not end the pact.
 	var level := _state(3, [1, 1, 1], al)
 	level["allied_victory"] = false
 	level["tactic"] = Player.AiTactic.BALANCED
@@ -267,13 +271,88 @@ func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
 	if AiController._evaluate_terminate_alliance(level, 1):
 		_fails.append("terminated purely because the partner attacked before the pact — AL-21 means that "
 			+ "can only be pre-alliance history, and a former enemy is the point of a pact")
-	# 4 against 3 = 1.33x: above the lowered bar (1.25 * 0.8 = 1.0) but the record is what tips it.
-	var lead := _state(3, [1, 1, 1, 1], al)
-	lead["allied_victory"] = false
-	lead["tactic"] = Player.AiTactic.ECONOMY          # bar 1.6, lowered to 1.28 by the record
-	if AiController._evaluate_terminate_alliance(lead, 1):
-		_fails.append("control failed — ECONOMY left at 1.33x WITHOUT a record, so the check below says "
-			+ "nothing about the record")
-	lead["new_ai_state"]["attacker_history"] = {1: 2}
-	if not AiController._evaluate_terminate_alliance(lead, 1):
-		_fails.append("the partner`s record did not lower ECONOMY`s bar — 1.33x should clear 1.6*0.8")
+
+	# ⚠ ToDo #142 — the DISCOUNT is graded too. BALANCED holds a grudge (x0.8, floored at 1.1), ECONOMY is
+	# pragmatic about it (x0.92). Each persona gets a board that sits between its two bars, so the check
+	# fails if the factors are ever made equal again.
+	# BALANCED: bar 1.25, with a record 1.1. Seven systems against six is 1.17 — between the two.
+	var b := _state(6, [1, 1, 1, 1, 1, 1, 1], al)
+	b["allied_victory"] = false
+	b["tactic"] = Player.AiTactic.BALANCED
+	if AiController._evaluate_terminate_alliance(b, 1):
+		_fails.append("control failed — BALANCED left at 1.17x WITHOUT a record, so the record proves nothing")
+	b["new_ai_state"]["attacker_history"] = {1: 2}
+	if not AiController._evaluate_terminate_alliance(b, 1):
+		_fails.append("BALANCED`s bar did not drop with the record — 1.17x should clear the floored 1.1")
+	# ECONOMY: bar 1.6, with a record 1.47. Three against two is 1.5 — between the two.
+	var e := _state(2, [1, 1, 1], al)
+	e["allied_victory"] = false
+	e["tactic"] = Player.AiTactic.ECONOMY
+	if AiController._evaluate_terminate_alliance(e, 1):
+		_fails.append("control failed — ECONOMY left at 1.5x WITHOUT a record")
+	e["new_ai_state"]["attacker_history"] = {1: 2}
+	if not AiController._evaluate_terminate_alliance(e, 1):
+		_fails.append("ECONOMY`s bar did not drop with the record — 1.5x should clear 1.6*0.92")
+	# ⚠ ...and the grudge must be MILDER for ECONOMY. The board has to sit between the two discounted bars
+	# or the assertion is vacuous: 1.6*0.92 = 1.47 against 1.6*0.8 = 1.28. Seven systems to my five is
+	# 1.40 — above the harsh discount, below the mild one. A first version used 1.17x, which is under BOTH,
+	# so making the two factors equal changed nothing and the counter-check came back empty.
+	var e2 := _state(5, [1, 1, 1, 1, 1, 1, 1], al)
+	e2["allied_victory"] = false
+	e2["tactic"] = Player.AiTactic.ECONOMY
+	e2["new_ai_state"]["attacker_history"] = {1: 2}
+	if AiController._evaluate_terminate_alliance(e2, 1):
+		_fails.append("ECONOMY left at 1.40x with a record — that clears the HARSH discount (1.28) but not "
+			+ "its own milder one (1.47), so the two factors have become one")
+
+
+## ToDo #142 — EVERY cause has to be graded by persona, not only the fronts.
+##
+## ⚠ Before this, "no room left to grow" fired identically for all three personas and "below the average
+## power" identically for two of them — so two of the three arguments for a pact carried no character at
+## all. The same held on the way out: ECONOMY returned to the grievances before the one reason that is
+## entirely about GROWTH, which is the very thing that persona exists for.
+func _check_every_cause_is_graded_not_just_the_fronts() -> void:
+	# ── growth room ─────────────────────────────────────────────────────────────────────────────
+	# ONE unclaimed star left, no pressure, ahead on power. ECONOMY reads the writing on the wall;
+	# BALANCED waits until the room is actually gone; FORTRESS does not care about land at all.
+	var one_left := _state(3, [1, -1], [], 1.4)
+	for t in [Player.AiTactic.ECONOMY, Player.AiTactic.BALANCED, Player.AiTactic.FORTRESS]:
+		one_left["tactic"] = t
+		var wants: bool = AiController._evaluate_alliance_want(one_left, t)
+		if t == Player.AiTactic.ECONOMY and not wants:
+			_fails.append("ECONOMY ignores the last free star — anticipating the end of growth is its whole "
+				+ "reading of the board")
+		if t == Player.AiTactic.BALANCED and wants:
+			_fails.append("BALANCED already wants a pact with a free star left — that is ECONOMY`s timing")
+	# ⚠ Control: with the room actually gone, BALANCED must want one — otherwise the check above passes on
+	# a persona that never wants anything.
+	var none_left := _state(3, [1, 1], [], 1.4)
+	none_left["tactic"] = Player.AiTactic.BALANCED
+	if not AiController._evaluate_alliance_want(none_left, Player.AiTactic.BALANCED):
+		_fails.append("control failed — BALANCED does not want a pact even with no room left")
+
+	# ── falling behind ──────────────────────────────────────────────────────────────────────────
+	# Dominance 0.9 with a single quiet border: BALANCED and ECONOMY react to the slip, FORTRESS is
+	# already committed by the border itself.
+	var slip := _state(3, [1, -1, -1], [], 0.9)
+	for t in [Player.AiTactic.BALANCED, Player.AiTactic.ECONOMY]:
+		slip["tactic"] = t
+		if not AiController._evaluate_alliance_want(slip, t):
+			_fails.append("a slip below average does not move persona %d" % t)
+	# ⚠ FORTRESS is not graded on this cause AT ALL, and that is the honest state: with one front it
+	# already wants a pact, and with none `border.is_empty()` refuses regardless. A first draft gave it
+	# dominance and growth clauses; the test showed they could never decide anything. Asserted here so the
+	# next reader does not mistake the missing grading for an oversight.
+	slip["tactic"] = Player.AiTactic.FORTRESS
+	if not AiController._evaluate_alliance_want(slip, Player.AiTactic.FORTRESS):
+		_fails.append("FORTRESS does not want a pact at a border — that is its one and only cause")
+	var far_off := _state(3, [], [], 0.3)
+	far_off["tactic"] = Player.AiTactic.FORTRESS
+	if AiController._evaluate_alliance_want(far_off, Player.AiTactic.FORTRESS):
+		_fails.append("FORTRESS wants a pact with nobody bordering it, however far it has fallen behind")
+	# ⚠ And "unknown" (-1) must never read as "behind".
+	var unknown := _state(3, [1, -1, -1], [], -1.0)
+	unknown["tactic"] = Player.AiTactic.BALANCED
+	if AiController._evaluate_alliance_want(unknown, Player.AiTactic.BALANCED):
+		_fails.append("an UNKNOWN dominance (-1) was read as falling behind")

@@ -3238,18 +3238,27 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	# ⚠ Floored above parity. Without the floor the scale pushed BALANCED`s bar to exactly 1.0, so a
 	# partner merely the SAME size counted as "outgrowing me" — which is not what the phrase means and
 	# would end most pacts on their first turn. The test caught it.
+	# ToDo #142 — how much a record shortens the patience is itself a matter of character: BALANCED holds
+	# a grudge, ECONOMY is pragmatic about it and barely discounts.
 	if (state["new_ai_state"].get("attacker_history", {}) as Dictionary).has(partner_id):
-		lead_bar = maxf(1.1, lead_bar * 0.8)
+		var grudge: float = 0.92 if t_h == Player.AiTactic.ECONOMY else 0.8
+		lead_bar = maxf(1.1, lead_bar * grudge)
 	# (1) the ally outgrew me: a partner that keeps pulling ahead is not a shield, it is the player I will
 	# have to beat, and every turn inside the pact is a turn I cannot.
 	if mine_t > 0 and theirs_t > 0 and float(theirs_t) / float(mine_t) >= lead_bar:
 		return true
-	if t_h == Player.AiTactic.ECONOMY:
-		return _terminate_grievance_reasons(state, partner_id)
 	# (2) the pact fenced me in: no unclaimed system left within reach, and my remaining borders are all
 	# allies. Then the alliance IS the thing stopping me — literally "es hindert mich nur".
-	if int(sit_t["free_near"]) == 0 and (sit_t["border"] as Dictionary).is_empty():
+	#
+	# ⚠ ToDo #142 — ECONOMY used to return to the grievances just above this, so the one reason that is
+	# entirely about GROWTH never reached the persona whose purpose is growth. It reads it soonest now.
+	var room_bar: int = 1 if t_h == Player.AiTactic.ECONOMY else 0
+	if int(sit_t["free_near"]) <= room_bar and (sit_t["border"] as Dictionary).is_empty():
 		return true
+	if t_h == Player.AiTactic.ECONOMY:
+		# (3) is opportunism — siding with a weaker rival against an overmighty ally. Not this persona`s
+		# move; it leaves over the ledger, not over an opening.
+		return _terminate_grievance_reasons(state, partner_id)
 	# (3) a weaker rival is free: siding with them instead puts the overmighty ally between two fronts.
 	for o3 in others_t:
 		if int(others_t[o3]) < theirs_t and theirs_t > mine_t:
@@ -3296,6 +3305,12 @@ static func _terminate_grievance_reasons(state: Dictionary, partner_id: int) -> 
 
 ## AL-59: Should the AI seek a new alliance this turn?
 ## True if: no active/terminating alliance, has known enemies, viable partner exists.
+## ToDo #142 — is our own power below `bar`? A dominance of -1 means "not known", which must never read
+## as "falling behind" — the same shape as the -1 guards on the carried trend values in #120.
+static func dom_below(dom: float, bar: float) -> bool:
+	return dom >= 0.0 and dom < bar
+
+
 ## AL-59 / ToDo #137 — WHY a pact would pay, from the same figures the prompt argues with.
 ##
 ## The old rule was "I hold no pact AND I know an enemy". The second half is permanently true from the
@@ -3327,19 +3342,27 @@ static func _evaluate_alliance_want(state: Dictionary, tactic: int) -> bool:
 	# the figures stay identical BECAUSE the model interprets them (§7.13); a heuristic has no interpreter,
 	# so the persona has to live in the thresholds or it does not exist.
 	var fronts: int = int(sit["fronts"])
-	var fenced: bool = int(sit["free_near"]) == 0
 	var dom: float = float(sit["dominance"])
-	var behind: bool = dom >= 0.0 and dom < 1.0
+	# ToDo #142 — EVERY cause graded, not only the fronts. Before this, "no room left" fired identically
+	# for all three and "below average" identically for two of them, so two of the three arguments carried
+	# no character at all.
+	var free_near: int = int(sit["free_near"])
 	match t_w:
 		Player.AiTactic.FORTRESS:
-			# Defensive: one pressed border is already reason enough to buy a safe flank.
-			return fronts >= 1 or fenced
+			# Defensive: ONE pressed border already justifies buying a safe flank.
+			#
+			# ⚠ Deliberately its only cause. A first draft also gave it growth-room and dominance clauses,
+			# and the test showed them to be dead branches: with a single front it already wants a pact, and
+			# `border.is_empty()` above rules out the case where it has none. Grading a cause that can never
+			# decide anything is decoration — worse, it reads like differentiation that is not there.
+			return fronts >= 1
 		Player.AiTactic.ECONOMY:
-			# Pragmatic: only when growth has actually stopped or it is losing the race.
-			return fenced or behind
+			# Growth IS its purpose, so it reads the room ANTICIPATING: one star left is already the
+			# writing on the wall. Fronts alone never move it; it is pragmatic, not anxious.
+			return free_near <= 1 or dom_below(dom, 1.0)
 		_:
-			# BALANCED and the rest: the two-front problem, or either of the sharper cases.
-			return fronts >= 2 or fenced or behind
+			# BALANCED: the two-front problem, the moment growth actually stops, or falling behind.
+			return fronts >= 2 or free_near == 0 or dom_below(dom, 1.0)
 
 
 ## ToDo #141 — who wins a tie, by character. FORTRESS already scores on strength, so among equals it

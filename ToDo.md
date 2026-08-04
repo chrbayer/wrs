@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#142`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#143`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -346,6 +346,37 @@
   - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+
+- **#142 ✅ JEDE Druckursache ist jetzt persona-individuell — und zwei Zählfehler kamen dabei ans Licht**
+  (Prüfschritt `hdip`). Vorher waren nur Fronten und Größenverhältnis gestuft; „kein Wachstumsraum" wirkte
+  für **alle drei gleich**, „unter dem Schnitt" für zwei von dreien gleich, und der Groll-Faktor einheitlich.
+
+  | Ursache | FORTRESS | BALANCED | ECONOMY |
+  |---|---|---|---|
+  | Fronten | ≥ 1 | ≥ 2 | nie |
+  | Wachstumsraum | — | = 0 | **≤ 1** (vorausschauend) |
+  | unter dem Schnitt | — | < 1,0 | < 1,0 |
+  | Verbündeter zieht davon | — | 1,25× | 1,6× |
+  | Vorgeschichte senkt die Schwelle | — | **×0,8** | **×0,92** |
+  | eingemauert | — | ✅ | ✅ (neu) |
+  | schwächerer Rivale | — | ✅ | — (Opportunismus) |
+
+  - ⚠ **ECONOMY kam vorher gar nicht bis „eingemauert"** — es sprang vorher zu den Beschwerden zurück.
+    Ausgerechnet der Grund, der ganz von WACHSTUM handelt, erreichte die Persona nicht, deren Zweck
+    Wachstum ist.
+  - ⚠ **Zählfehler 1: `free_near` zählte PAARE, keine Sterne.** Je eigenem System wurde hochgezählt, bei
+    drei eigenen Systemen und einem freien Stern stand dort 3. Für den bisherigen Test `== 0` folgenlos —
+    für eine Schwelle wie `≤ 1` falsch. Jetzt distinkte Systeme.
+  - ⚠ **Zählfehler 2: FORTRESS hatte tote Zweige.** Mein erster Entwurf gab ihm auch Wachstumsraum- und
+    Dominanzklauseln; der Test zeigte, dass sie **nie etwas entscheiden können** — mit einer Front will es
+    ohnehin, ohne Front lehnt `border.is_empty()` ohnehin ab. Entfernt und im Test ausdrücklich
+    festgehalten, damit die fehlende Staffelung nicht als Versäumnis gelesen wird.
+  - ⚠ **Und eine vakuume Zusicherung, wieder von der Gegenprobe entlarvt:** die Staffelung des Grolls prüfte
+    ich auf einem Brett bei 1,17× — das liegt unter BEIDEN Schwellen, also änderte ein einheitlicher Faktor
+    nichts. Jetzt bei 1,40×, genau zwischen 1,28 und 1,47.
+  - **Gegengeprüft in drei Richtungen**, alle lassen den Test fallen: Wachstumsraum wieder einheitlich,
+    Groll wieder einheitlich, `free_near` wieder als Paare.
+  - **Offen bleibt** `--heuristic-diplomacy=1`: alles hier ist durch Tests belegt, **nicht durch Spiele**.
 
 - **#141 ✅ Persona erreicht jetzt auch WOLLEN und PARTNERWAHL** (Prüfschritt `hdip`).
   Vorher wirkte sie nur beim Kündigen: eine Festung, ein Händler und ein Opportunist wollten unter
