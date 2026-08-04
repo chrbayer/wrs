@@ -1,0 +1,20 @@
+Blocks an/aus bei FUENF Spielern — mit #128 (Ertrag der Erweiterung im Beitrittsschild).
+Commit: 97e4320   Binary: exports/wrs_sim_blocs5
+5 Seeds x 2 Arme, slot-rotiert (5er-Liste, eine Persona doppelt, gleichmaessig verteilt).
+dom60, geteilter Sieg AN, small, max 60 Runden.
+Vorlauf: docs/sim-runs/blocs-ab-al72 (VIER Spieler)
+
+Warum fuenf: bei vier deckten zwei disjunkte Paare das Feld ab, jede weitere Allianz haette
+alle vier verbunden -> AL-01b sperrt. 55% aller Runden waren so gesperrt. Bei fuenf verbindet
+die Verschmelzung zweier Paare nur 4 von 5, bleibt unter der Kappe und ist erlaubt.
+
+Die Fragen:
+ 1) ⚠ Ist die GELEGENHEIT jetzt da? Anteil der Runden, in denen eine Aufnahme legal waere.
+    Bei vier: 36% offen, 55% durch die Kappe gesperrt.
+ 2) ⚠ Und wird sie GENUTZT? Bei vier: 1 Aufnahme in 69 offenen Runden.
+    Das ist die eigentliche Frage — #128 soll genau hier wirken.
+ 3) Entstehen ueberhaupt Bloecke (>2), und wie gross?
+ 4) Wird der Ertragssatz zitiert? (kombinierter Anteil / Schwelle / "stands alone")
+    Suchen in den why-Feldern der approve/negotiate-Aktionen.
+ 5) Erst DANN die Armfrage: unterscheiden sich blocs und pairs ueberhaupt?
+⚠ 10 Spiele. Fuer Siegraten zu wenig; Buendnisverhalten ist die Groesse.

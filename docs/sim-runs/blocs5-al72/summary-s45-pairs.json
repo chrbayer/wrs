@@ -1,0 +1,29 @@
+{
+	"avg_elimination_turn_by_tactic": {
+		"LLM": 49.0
+	},
+	"avg_turns": 60.0,
+	"config": {
+		"allied_victory": true,
+		"base_seed": 45,
+		"blocs": false,
+		"contested": false,
+		"games": 1,
+		"log_level": "full",
+		"map": "small",
+		"marauders": true,
+		"rebels": true,
+		"tactics": [
+			"LLM",
+			"LLM",
+			"LLM",
+			"LLM",
+			"LLM"
+		]
+	},
+	"games_timed_out": 1,
+	"total_games": 1,
+	"win_rates": {
+		"LLM": 0.0
+	}
+}

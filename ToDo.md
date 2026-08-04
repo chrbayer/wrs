@@ -364,6 +364,29 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#129 ✅ Die Aufnahme wird jetzt GENUTZT — und meine Begründung für fünf Spieler war falsch.**
+  `docs/sim-runs/blocs5-al72`: 5 Seeds × 2 Arme, 5 Spieler, mit #128, 10,4 h, **0 Fallbacks**.
+
+  | | Runden | Aufnahme legal | Aufnahmen | Quote |
+  |---|---|---|---|---|
+  | vier Spieler, ohne #128 | 194 | 46 (24 %) | 2 | **4 %** |
+  | fünf Spieler, mit #128 | 163 | 44 (27 %) | 13 | **30 %** |
+
+  - ⚠ **Ich hatte fünf Spieler vorgeschlagen, weil dort die Kappe nicht dazwischenfunkt — die Gelegenheit
+    sollte der Engpass sein. Sie ist praktisch unverändert (24 % gegen 27 %).** Geändert hat sich der
+    ZUGRIFF. Nebenbei war meine erste Kennzahl („es gibt noch einen Freien") zu grob; nachgerechnet
+    wurde mit der echten Regel samt AL-01b-Kappe.
+  - Blöcke in **5 von 5** Spielen (vorher 1 von 4), Größe 3–4. **35 %** der `negotiate`/`approve`-Gründe
+    zitieren Anteil oder Schwelle: *„aligns win condition with stronger partner"*, *„join the dominant
+    bloc for a guaranteed shared win"*, *„secure shared win against lone p1"*.
+  - **Armvergleich, jetzt aussagekräftig:** blocs **32,6** Runden gegen pairs 47,2; 4 von 5 geteilten
+    Siegen gegen 3 von 5; zweimal gewinnt ein Trio gemeinsam bei **T14**. Beim Vorlauf war das Vorzeichen
+    umgekehrt — was bestätigt, dass jene Differenz kein Blockbefund war.
+  - ⚠ **NICHT getrennt: Spielerzahl und #128 haben sich gleichzeitig geändert.** Dass die Gelegenheit
+    gleich blieb, schließt „mehr Platz" aus, aber fünf Spieler ändern auch die Lage. **Sauber wäre ein
+    Arm mit unterdrücktem Ertragssatz** (`WRS_ABLATE`, wie #124 für die Druckzeile) — gleiches Brett,
+    gleiche Spielerzahl. Bis dahin ist #128 die führende, nicht die belegte Erklärung.
+
 - **#128 ✅ Der Beitritt sagt jetzt, was er BRINGT** (LM-98, Prüfschritt `alli`). Folgt direkt aus #127:
   eine Aufnahme war in 69 Runden legal und geschah einmal. Das Schild nannte durchweg nur den **Preis**
   (wie viele zustimmen müssen, dass ein geteilter Sieg jedem nur einen Punkt zahlt) und nie den Ertrag.
