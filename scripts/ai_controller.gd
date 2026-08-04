@@ -3135,16 +3135,12 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
 	if cooldowns.has(partner_id) and (cooldowns[partner_id] as int) > state["current_turn"]:
 		return false
-	# ⚠ ToDo #137 — this SHOULD read attacker_history, not visibility: `_get_known_enemies_filtered`
-	# returns every SCOUTED player, so an AI refuses any offer from a neighbour — the only kind of partner
-	# a pact is worth having. PARKED, because changing it breaks the MP diplomacy scenario and I did not
-	# pin down why. What is established by bisection: with the change the three AIs ally among themselves,
-	# the human's `alliance_negotiate` is then refused by the SERVER before FORTRESS ever sees it (no
-	# negotiation reaches the human's state at all), and neither enabling shared victory nor approving
-	# every negotiation of the admission group makes it appear. The partner-choice half of the same fix is
-	# in force and green; only acceptance is held back.
-	var known_enemies: Array = _get_known_enemies_filtered(state)
-	if partner_id in known_enemies:
+	# ToDo #137 — actual aggression, not mere visibility. `_get_known_enemies_filtered` returns every
+	# SCOUTED player, so this used to refuse any offer from a neighbour — the only kind of partner a pact
+	# is worth having. It was parked while the MP scenario failed; #140 found the real cause (the server
+	# dropped every human offer to an AI) and the block is gone.
+	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
+	if attackers.has(partner_id):
 		return false
 	# Reject if already allied (should not happen, but guard it)
 	if partner_id in _get_ally_ids(pid, state["alliances"]):
@@ -3288,33 +3284,37 @@ static func _terminate_grievance_reasons(state: Dictionary, partner_id: int) -> 
 
 ## AL-59: Should the AI seek a new alliance this turn?
 ## True if: no active/terminating alliance, has known enemies, viable partner exists.
-## AL-59: Should the AI want a new alliance at all?
+## AL-59 / ToDo #137 — WHY a pact would pay, from the same figures the prompt argues with.
 ##
-## ⚠ ToDo #137 — an attempt to decide this from the FRONT SITUATION (pressed on two fronts / no room left
-## to grow / below average power, the same case alliance_pressure() makes to the model) is written and
-## unit-tested, but PARKED: it breaks the MP diplomacy scenario, where a human could join FORTRESS in 8
-## turns and then could not join at all. The mechanism is not pinned down — with the front conditions the
-## AIs pair up among themselves early, which turns a human's offer into a bloc ADMISSION needing unanimous
-## consent, and that no longer completes inside the scenario's 12-turn cap. Restoring the "already allied →
-## want nothing" guard did not fix it, so the frequency of first pacts is what matters, not bloc growth.
+## The old rule was "I hold no pact AND I know an enemy". The second half is permanently true from the
+## first scout onward, so it decided nothing. What replaces it is the case FUT-49 §7 makes: an alliance is
+## a REALLOCATION OF ATTENTION — it turns a border that ties down garrisons into a safe flank, and it is
+## worth what the freed ships are spent on. The three conditions are the ones alliance_pressure() states
+## to the model: pressed on two fronts, no unclaimed system left in reach, or below the average power.
 ##
-## Shipping it would have left run_checks red on a real end-to-end claim, which is worse than not shipping
-## it (#94: a permanently red step is one you read past). The condition below is the old one, unchanged.
+## ⚠ Parked for a while because the MP scenario failed with it; #140 found the real cause (the server
+## dropped every human offer to an AI before any rule ran) and it holds now.
 static func _evaluate_alliance_want(state: Dictionary, tactic: int) -> bool:
 	if not _can_use_diplomacy(tactic):
 		return false
-	var pid: int = state["player_id"]
-	# Already in an alliance (active or terminating = still bound)
+	# Seek a pact only while holding none. Whether the heuristic should pursue further ADMISSIONS is a
+	# separate question with its own measurement; this decides why it wants a first pact.
+	var pid_w: int = state["player_id"]
 	for al in state["alliances"]:
-		var st: String = al.get("status", "")
-		if st == "dissolved":
+		if str(al.get("status", "")) == "dissolved":
 			continue
-		if al.get("player_a") == pid or al.get("player_b") == pid:
+		if int(al.get("player_a", -1)) == pid_w or int(al.get("player_b", -1)) == pid_w:
 			return false
-	# Need at least one enemy to justify an alliance
-	if _get_known_enemies_filtered(state).is_empty():
-		return false
-	return true
+	var sit: Dictionary = AllianceRules.front_situation(state)
+	var border: Dictionary = sit["border"]
+	if border.is_empty():
+		return false   # nobody borders us — a pact would buy nothing
+	if int(sit["fronts"]) >= 2:
+		return true
+	if int(sit["free_near"]) == 0:
+		return true
+	var dom: float = float(sit["dominance"])
+	return dom >= 0.0 and dom < 1.0
 
 
 ## AL-60: Choose the best alliance partner.

@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#140`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#141`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -347,6 +347,26 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#140 ✅ Der Server verwarf JEDES Angebot eines Menschen an eine KI — stumm, seit jeher.**
+  In `_handle_alliance_negotiate` stand vor jeder Regelprüfung:
+  `if _game.players[target_id].is_ai or ...: return`.
+  - **Die Engine unterstützt den Pfad:** eine KI beantwortet eingehende Angebote in
+    `_compute_diplomacy_actions` Phase B über `_evaluate_incoming_offer` — genau das, was das
+    MP-Diplomatie-Szenario zu prüfen behauptet.
+  - ⚠ **Das Szenario war grün aus dem falschen Grund.** Die Nachricht des Menschen wurde verworfen; das
+    Bündnis entstand nur, weil die **KI in die Gegenrichtung** vorschlug und der Mensch annahm. Von außen
+    sieht eine Verhandlung von beiden Enden gleich aus, der Testclient kann es nicht unterscheiden.
+    Beleg nach dem Entfernen: Bündnis aktiv in **Runde 2** statt in 6–8.
+  - **Gefunden nur, weil #137 die Partnerwahl änderte:** die KI wählte plötzlich einen anderen Partner,
+    das Szenario brach zusammen — und **keine Regel hatte etwas abgelehnt** (`negotiation_blocked`: null).
+    Genau diese Lücke zwischen „bricht zusammen" und „nichts wurde abgelehnt" hat mich hierher geführt.
+    Ohne #138 (Ablehnungsgründe) hätte ich weiter im Nebel gestochert.
+  - ✅ **Damit sind beide geparkten Stücke aus #137 entparkt und grün:** das WOLLEN aus der Frontlage und
+    die ANNAHME nach echter Aggression statt bloßer Sichtbarkeit.
+  - ⚠ **Lehre, teuer bezahlt:** ein Test, der eine Richtung behauptet, muss die Richtung auch prüfen.
+    Dieser hier hätte scheitern müssen, sobald der Mensch nicht mehr der Vorschlagende ist — er tat es nie,
+    weil er nur auf „Bündnis aktiv" schaute.
+
 - **#139** **Was geschieht mit einem ABGELEHNTEN Angebot? — vier Fragen, ein Kern.** Der Nutzer hat sie
   als eine gestellt, und das ist richtig: Ablehnen, Festsetzen durch Dauerangebote, Gruppeneintritt mit
   einem Neinsager, Verfall — es ist überall die Frage, **wann ein Angebot vom Tisch kommt**. Bestand
@@ -404,7 +424,7 @@
     Serverspielprotokoll trägt den Grund, es muss nur noch aus dem temporären Verzeichnis von
     `run_mp_test.sh` gesichert werden.
 
-- **#137 Die Bündnis-Erfahrung im HEURISTIK-Zweig** (Prüfschritt `hdip`). **Teilweise ausgeliefert.**
+- **#137 ✅ Die Bündnis-Erfahrung im HEURISTIK-Zweig** (Prüfschritt `hdip`). **Vollständig, seit #140.**
   Die Analysen lagen im Prompt-Builder und wurden dort zu **Text**; die Heuristik entschied derweil aus
   „habe ich keinen Pakt UND kenne einen Feind“ — ab dem ersten Scout dauerhaft wahr, also gar keine
   Entscheidung. `front_situation()` liegt jetzt in `AllianceRules`: **der Prompt formatiert sie, die
@@ -424,19 +444,18 @@
   - ✅ **Verklemmung behoben**: wer vorschlägt, stimmte seinem eigenen Antrag nie zu („ich warte auf die
     Antwort“) — auch dann nicht, wenn der Partner längst zugestimmt hatte. Latent, solange die Heuristik
     praktisch nie vorschlug.
-  - ⚠ **GEPARKT: das WOLLEN.** Aus der Frontlage entscheiden (zwei Fronten / kein Raum mehr / unter dem
-    Schnitt) ist geschrieben und unit-getestet, bricht aber das MP-Diplomatie-Szenario.
-  - ⚠ **GEPARKT: die ANNAHME.** `_evaluate_incoming_offer` lehnt jeden **gescouteten** Spieler ab, also
-    jeden Nachbarn — den einzigen Partner, der etwas bringt. Der Fix ist derselbe wie bei der Partnerwahl
-    (echte Angreifer statt Sichtbarkeit), **und er bricht dasselbe Szenario**.
+  - ✅ **Das WOLLEN** entscheidet aus der Frontlage (zwei Fronten / kein Raum mehr / unter dem Schnitt).
+    War geparkt, weil es das MP-Szenario brach; **#140 fand die wahre Ursache** und es läuft.
+  - ✅ **Die ANNAHME** liest echte Aggression (`attacker_history`) statt bloßer Sichtbarkeit. Vorher
+    lehnte eine KI jedes Angebot eines **gescouteten** Spielers ab — also jedes Nachbarn, des einzigen
+    Partners, der etwas bringt. Ebenfalls durch #140 entsperrt.
   - **Was die Bisektion BELEGT** (nicht vermutet): mit der Annahme-Änderung verbünden sich die drei KIs
     untereinander, und danach wird das `alliance_negotiate` des Menschen **vom Server abgelehnt, bevor
     FORTRESS es überhaupt sieht** — im Zustand des Menschen erscheint keine einzige Verhandlung. Weder
     geteilter Sieg an (gegen AL-75) noch das Bestätigen ALLER Verhandlungen der Aufnahmegruppe ließ sie
     erscheinen. **Die Ursache bleibt offen.**
-  - **Warum geparkt statt ausgeliefert:** ein dauerhaft roter Prüfschritt ist schlimmer als ein fehlender —
-    man liest über ihn hinweg (#94). Beide Stücke stehen samt Zusicherungen im Code; die Testfunktion zum
-    Wollen ist bewusst **auskommentiert statt gelöscht**, damit der nächste Anlauf beim Test beginnt.
+  - ℹ **Das Parken hat sich gelohnt:** statt einen roten Schritt zu akzeptieren (#94) blieb der Lauf
+    grün, bis die Ursache gefunden war — und sie lag gar nicht in diesem Code, sondern in #140.
   - ⚠ **Und ungemessen:** `simulation_runner` wendet `diplomacy_actions` weiter nur im LLM-Zweig an
     („so heuristic-only sim baselines stay diplomacy-free“). Für eine Wirkungsaussage fehlt ein Schalter
     `--heuristic-diplomacy=1`.

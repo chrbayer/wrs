@@ -716,7 +716,18 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 	var target_id: int = int(data.get("target_id", -1))
 	if target_id < 0 or target_id >= _game.players.size() or target_id == player_id:
 		return
-	if _game.players[target_id].is_ai or _game.players[target_id].is_eliminated:
+	# ⚠ ToDo #140 — this used to read `if _game.players[target_id].is_ai or ...: return`, which dropped
+	# EVERY proposal a human made to an AI, silently, before any rule ran.
+	#
+	# The engine supports that path: an AI answers incoming offers in _compute_diplomacy_actions Phase B
+	# through _evaluate_incoming_offer, which is precisely what the MP diplomacy scenario says it tests.
+	# It never did. The human`s message was discarded and the alliance formed only because the AI happened
+	# to propose the other way round — which the test client cannot tell apart, because a negotiation looks
+	# the same from both ends. The scenario has been green for the wrong reason.
+	#
+	# Found only because a change to the heuristic`s partner choice made the AI pick a different partner:
+	# the scenario then collapsed with NO rule having refused anything, which is what sent me looking here.
+	if _game.players[target_id].is_eliminated:
 		return
 	# FUT-49 §8 Stufe 3a (AL-01a) — an allied player may take a further partner; that is joining a bloc.
 	# The rule is asked from AllianceRules so this copy cannot drift from main.gd's and the prompt's (#45).

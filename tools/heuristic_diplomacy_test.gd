@@ -13,6 +13,7 @@ var _fails: Array[String] = []
 
 
 func _init() -> void:
+	_check_wanting_a_pact_follows_the_pressure_not_a_constant()
 	_check_partner_choice_obeys_the_engine_rule()
 	_check_partner_choice_prefers_the_border_that_ties_me_down()
 	_check_a_scouted_player_is_not_an_enemy()
@@ -71,13 +72,24 @@ func _want(st: Dictionary) -> bool:
 	return AiController._evaluate_alliance_want(st, Player.AiTactic.BALANCED)
 
 
-## ⚠ PARKED with the code it tests: deciding WANT from the front situation broke the MP diplomacy
-## scenario (see _evaluate_alliance_want). The assertions are kept here, unwired, so the next attempt
-## starts from the test rather than from scratch — but they are not run, because they would pass against
-## code that is not in force and that is exactly how a green suite starts lying.
-##func _check_wanting_a_pact_follows_the_pressure_not_a_constant() -> void:
-##	two fronts -> want; one front with room and ahead -> do NOT want; no room left -> want;
-##	below average power -> want; nobody borders me -> do NOT want (a pact would buy nothing).
+## The old condition was a constant. The new one has to answer differently on different boards.
+func _check_wanting_a_pact_follows_the_pressure_not_a_constant() -> void:
+	var two_fronts := _state(2, [1, 2, -1])
+	if not _want(two_fronts):
+		_fails.append("pressed on two fronts and the AI does not want a pact")
+	var calm := _state(3, [1, -1, -1], [], 1.4)
+	if _want(calm):
+		_fails.append("one front, room to grow, ahead on power — the AI still wants a pact; the rule is "
+			+ "still a constant")
+	var fenced := _state(2, [1, 1], [], 1.4)
+	if not _want(fenced):
+		_fails.append("no room left to grow and the AI does not want a pact")
+	var weak := _state(2, [1, -1], [], 0.7)
+	if not _want(weak):
+		_fails.append("below average power and the AI does not want a pact")
+	var alone := _state(1, [], [], 0.5)
+	if _want(alone):
+		_fails.append("wants a pact although no one borders it — there is no front to close")
 
 
 ## The legality filter has to be the ENGINE's rule, not a private copy of half of it.
