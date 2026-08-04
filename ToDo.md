@@ -1,6 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
-> bekommt die nächste freie. **Nächste freie Nummer: `#100`** (bei Vergabe hier hochzählen).
+
+> bekommt die nächste freie. **Nächste freie Nummer: `#130`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -747,35 +748,6 @@
   `serialize_for_player` und AL-23b, ist also **keine Beigabe zum Cliquen-Umbau**, sondern eine eigene
   Stufe. Vom Nutzer als wichtig eingestuft und ausdrücklich nachzuholen.
 
-- **#94** **Die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6 — zwei Werkzeuge sind
-  dadurch stumpf geworden.** Gefunden 2026-07-29, beides **auf sauberem HEAD reproduziert**, also
-  keine Regression im Code:
-  1. **`run_checks.sh exit` schlägt fehl** (Schritt `exit`, UI-42). Nicht der Prüffall reißt, sondern
-     die **Positivkontrolle**: `--case=parked_raw` soll absichtlich lecken und tut es nicht mehr.
-     ⚠ **Korrigiert 30.07.:** ich hatte hier zuerst „diese Engine meldet keine Leaks mehr" notiert —
-     **das stimmt nicht.** `tools/stats_snapshot_test.gd` erzeugt unter derselben Engine zwei
-     `leaked`-Zeilen („62 ObjectDB instances were leaked at exit"). Der **Detektor ist intakt**; was
-     fehlt, ist ein Szenario, das unter 4.7.1 noch wirklich leckt. Die Reparatur ist damit **kein neuer
-     Detektor**, sondern eine neue Positivkontrolle — und der Verdacht ist zu prüfen, ob `parked_raw`
-     überhaupt noch das tut, was es soll. Solange das offen ist, kann der Test nicht zwischen „die
-     Absicherung greift" und „hier würde ohnehin nichts lecken" unterscheiden, und **UI-42 ist
-     unbewacht**. **Entschieden 30.07.: neu absichern** — UI-42 war ein echter, zweimal aufgetretener
-     Fehler, den niemand mehr bemerken würde.
-  2. ~~**`./build_sim.sh` baut nicht mehr**~~ — **erledigt 2026-07-29:** die 4.7.1-Templates sind
-     nachinstalliert, `./build_sim.sh` läuft wieder durch, frisches `exports/wrs_sim` verifiziert
-     (2 Spiele bis zum Sieger). Die #15/#17-Läufe liefen noch im Quellmodus auf einer rsync-Kopie;
-     ab jetzt wieder das Binary bevorzugen (entkoppelt von live editierten `.gd`, SIM-07).
-  3. ⚠ **Die Engine migriert das Projekt still mit.** Der Editor schreibt `config/features` in
-     `project.godot` von `"4.6"` auf `"4.7"` um — ohne Nachfrage. Am 29.07. beim Stagen erwischt und
-     zurückgesetzt, weil die Engine-Frage da noch offen war; mit den installierten 4.7.1-Templates
-     ist sie faktisch entschieden, die Zeile darf also mit. **Sie steht noch auf `"4.6"`** — beim
-     nächsten Editor-Start kommt sie wieder und sollte dann *bewusst* mitcommittet werden, nicht
-     nebenbei in einem Commit über etwas anderes. Der Export funktioniert mit beiden Werten.
-  Damit bleibt von #94 nur noch **Punkt 1** offen: UI-42 ist unbewacht, bis der `exit`-Test einen
-  Detektor bekommt, der ohne den Leak-Bericht der Engine auskommt.
-
-
-
 # Offene Tests
 
 > Stand 2026-07-29: **keine offenen.** Alles über die Leitung oder headless Erreichbare deckt
@@ -984,6 +956,30 @@
 ---
 
 # Erledigt
+
+- **#94 ✅ ERLEDIGT** — die Godot-Installation steht auf 4.7.1, das Projekt auf 4.6; von den drei
+  Folgen sind jetzt alle abgearbeitet. Punkt 2 (Export-Templates) und 3 (`config/features`) waren
+  schon erledigt, **Punkt 1 ist es seit 2026-08-04**:
+  - Der `exit`-Schritt scheiterte an seiner **Positivkontrolle**: `--case=parked_raw` sollte absichtlich
+    lecken und tut das unter 4.7.1 nicht mehr. Damit war UI-42 wochenlang **unbewacht**, und der Schritt
+    stand dauerhaft auf FAIL — ein dauerhaft roter Test ist schlimmer als keiner, man liest darüber weg.
+  - **Nicht** repariert durch die Suche nach einer anderen leckenden Szene: eine Kontrolle, die an einer
+    **Nebenwirkung** hängt, nimmt einem die nächste Engine-Version wieder weg. Stattdessen prüft der Test
+    jetzt den **Mechanismus**: ein echt geparkter Wartender muss durch `_quit_app()` zurückkehren
+    (`--case=unpark`), und ohne den Quit-Pfad geparkt bleiben (`--case=no-unpark`).
+  - ⚠ **Der Unterscheider ist der RÜCKGABEWERT, nicht die Rückkehr.** `_quit_app()` gibt den Slot über
+    `cancel_inflight()` selbst frei — „ist zurückgekommen" allein kann die Absicherung deshalb nicht von
+    einem gewöhnlichen Slot-Erwerb unterscheiden. `_llm_infer_acquire()` liefert `false`, wenn es wegen
+    `_stop_waiting()` ausgestiegen ist, und `true`, wenn es den Slot bekam. Nur das erste ist UI-42.
+  - ⚠ **Zwei eigene Fallen, die erst die Gegenprobe gezeigt hat.** Die erste Fassung (a) **kopierte** die
+    drei Zeilen aus `_quit_app()`, statt die Funktion zu rufen — eine Änderung an der echten Funktion
+    hätte den Test nicht fallen lassen; (b) pumpte danach Frames, in denen die Rundenschleife den Slot
+    selbst freigeben kann, sodass der Wartende aus einem Grund zurückkam, der mit dem Beenden nichts zu
+    tun hat. **Beide Gegenproben liefen zunächst grün durch** und haben genau das aufgedeckt.
+  - **Gegengeprüft in drei Richtungen**, alle drei lassen den Test fallen: `_stop_waiting()` ignoriert
+    `_quitting`; `_quit_app()` emittiert kein `process_frame` mehr; `_quitting` wird nicht gesetzt.
+  - **`./run_checks.sh` steht damit wieder auf 25 von 25.**
+
 
 ## #98 Statistik: Kapitel „Bündnisse" (SC-28, 2026-07-30)
 

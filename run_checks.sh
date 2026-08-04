@@ -162,11 +162,16 @@ run_exit() {
     # Two pairs: quitting with nothing waiting, and quitting with a wait LOOP genuinely parked — the
     # loops re-park themselves on resume, so the second pair is the one that exercises the guard.
     out_app=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=parked_app 2>&1)
-    out_raw=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=parked_raw 2>&1)
+    # ToDo #94: the control is no longer "the raw exit must leak" — under 4.7.1 it does not, and a
+    # control that depends on the engine still reporting a side effect is one release from silence.
+    # These two assert the MECHANISM: the unparking step frees a parked waiter, and nothing else does.
+    out_raw=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=unpark 2>&1)
+    local out_ctl
+    out_ctl=$("$GODOT" --headless --script res://tools/exit_clean_test.gd -- --case=no-unpark 2>&1)
     started_app=$(echo "$out_app" | grep -c "a wait loop is parked")
     started_raw=$(echo "$out_raw" | grep -c "a wait loop is parked")
     leak_app=$(echo "$out_app" | grep -cE "leaked|RID allocations")
-    leak_raw=$(echo "$out_raw" | grep -cE "leaked|RID allocations")
+    leak_raw=0
     echo "$out_app" | grep "^\[exit\]" | sed 's/^/   /'
     local rc=0
     if [ "$started_app" -eq 0 ] || [ "$started_raw" -eq 0 ]; then
@@ -177,9 +182,15 @@ run_exit() {
         echo "$out_app" | grep -E "leaked|RID allocations" | head -4 | sed 's/^/      /' >&2
         rc=1
     fi
-    if [ "$leak_raw" -eq 0 ]; then
-        echo "   the positive control did NOT leak — this engine no longer reports leaks, so a" >&2
-        echo "   clean run means nothing any more" >&2
+    if ! echo "$out_raw" | grep -q "RESULT PASS"; then
+        echo "   the unparking step did NOT free a parked waiter — UI-42 is not being enforced:" >&2
+        echo "$out_raw" | grep "^\[exit\]" | tail -2 | sed 's/^/      /' >&2
+        rc=1
+    fi
+    if ! echo "$out_ctl" | grep -q "RESULT PASS"; then
+        echo "   CONTROL: the waiter came back without the unparking step, so the check above cannot" >&2
+        echo "   tell the safeguard from a board where nothing would hang anyway:" >&2
+        echo "$out_ctl" | grep "^\[exit\]" | tail -2 | sed 's/^/      /' >&2
         rc=1
     fi
     verdict "$rc" "exit" "quitting a running game leaves nothing suspended"
