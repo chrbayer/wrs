@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#130`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#140`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -346,6 +346,37 @@
   - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+
+- **#139** **Was geschieht mit einem ABGELEHNTEN Angebot? — vier Fragen, ein Kern.** Der Nutzer hat sie
+  als eine gestellt, und das ist richtig: Ablehnen, Festsetzen durch Dauerangebote, Gruppeneintritt mit
+  einem Neinsager, Verfall — es ist überall die Frage, **wann ein Angebot vom Tisch kommt**. Bestand
+  aufgenommen 2026-08-04, bevor entschieden wird:
+
+  1. ✅ **Ablehnen wirkt sofort und ganzheitlich.** `cancel` ruft `_hotseat_drop_group()` — die gesamte
+     Aufnahmegruppe fällt, nicht nur das eine Paar. Für den Gruppeneintritt ist die Frage damit
+     beantwortet: **ein Nein beendet den Vorgang für alle**, sofort.
+  2. ⚠ **Ein WIEDERHOLTER Vorschlag setzt `approved_by` zurück** (`_open_negotiation_group`: ein
+     bestehendes Paar wird als UPDATE behandelt, `ex["approved_by"] = []`). Damit kann ein Spieler durch
+     Vorschlagen in jeder Runde die Zustimmung des Partners **immer wieder löschen** — das Angebot lässt
+     sich nie abschließen. Das ist genau das „beliebig festsetzen", und es ist heute möglich.
+  3. ⚠ **Es gibt KEINE Sperrfrist nach einer Ablehnung.** `alliance_cooldowns` wird nur nach einer
+     KÜNDIGUNG gesetzt (AL-63, und nur im Heuristik-Pfad). Wer abgelehnt wird, darf in der nächsten Runde
+     erneut fragen — beliebig oft. Die einzige Bremse ist `bloc_busy` (eine Aufnahme je Block).
+  4. ⚠ **Der Verfall existiert nur im MEHRSPIELER.** `ALLIANCE_NEGOTIATION_TURNS = 10` wird in
+     `game_session._process_alliance_expirations()` ausgewertet; in `main.gd` gibt es **keine**
+     Verfallsprüfung für Verhandlungen (die dortige `expires_turn`-Prüfung bei 14003 gilt den ANTRÄGEN).
+     In Einzelspieler und Hotseat liegt ein Angebot also **für immer** auf dem Tisch.
+     ⚠ Dieselbe Form wie #45/#105/#114: eine Regel, die in einem Pfad existiert und im anderen fehlt.
+
+  **Zu entscheiden:**
+  - Soll eine Ablehnung eine **Sperrfrist** gegen denselben Antragsteller setzen (analog
+    `ALLIANCE_COOLDOWN_TURNS`), oder genügt der Verfall?
+  - Darf ein Vorschlag eine bereits erteilte **Zustimmung löschen**? Naheliegende Alternative: geänderte
+    Konditionen erzeugen ein NEUES Angebot, statt das alte zurückzusetzen — dann kostet Nachverhandeln
+    Zeit, statt den Partner festzuhalten.
+  - Soll der Verfall auch im Einzelspieler laufen? (Vermutlich schlicht ein Versäumnis, kein Entwurf.)
+  - Und für die KI: ein abgelehntes Angebot sollte im Prompt **als abgelehnt sichtbar** sein — heute
+    erfährt das Modell nur, dass die Option wieder dasteht, nicht dass sie schon einmal verneint wurde.
 
 - **#138 ✅ Eine abgelehnte Verhandlung sagt jetzt, WORAN sie scheitert** (Prüfschritt `bloc`).
   `negotiate_block_reason()` liefert ein Token statt eines stummen `false`: `same_bloc`, `merger_barred`,
