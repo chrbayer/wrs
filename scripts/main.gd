@@ -514,6 +514,8 @@ var _quit_pending: bool = false   # true when save panel was opened from the exi
 # UI-39: what to do once the pending save finishes — "menu" or "quit". Empty when no exit is pending.
 var _exit_pending_action: String = ""
 var _exit_panel: Panel = null
+var _bloc_total_panel: Panel = null   # ToDo #134
+var _bloc_total_body_lbl: Label = null
 var _exit_title_lbl: Label = null
 var _exit_save_menu_btn: Button = null
 var _exit_menu_btn: Button = null
@@ -641,6 +643,7 @@ func _ready() -> void:
 	_setup_ui_connections()
 	_create_save_load_ui()
 	_create_quit_confirm_ui()
+	_create_total_bloc_ui()
 	_ensure_seed_ui()
 	_load_language_pref()
 	_apply_loaded_setup_to_ui()  # apply the just-loaded config to the toggles (MUST be after the load)
@@ -10605,6 +10608,18 @@ func _update_total_bloc_state() -> void:
 	if _total_bloc_since < 0:
 		_total_bloc_since = current_turn
 		_game_logger.log_alliance_event(current_turn, "total_bloc", int(active[0]), -1, "")
+	# ToDo #134 — tell the human ONCE, and only while there is still something to decide. A bloc already
+	# serving notice has no shared win to opt out of, so the dialog would ask about nothing.
+	if _total_bloc_notified or server_mode:
+		return
+	if current_player < 0 or current_player >= players.size() or players[current_player].is_ai:
+		return
+	for al in alliances:
+		if str(al.get("status", "")) == "terminating" \
+				and (int(al.get("player_a", -1)) == current_player or int(al.get("player_b", -1)) == current_player):
+			return
+	_total_bloc_notified = true
+	_show_total_bloc_dialog()
 
 
 func _show_game_over(winner_id: int, allies = []) -> void:
@@ -14603,6 +14618,72 @@ func _begin_save_then_exit(action: String) -> void:
 	_quit_pending = true
 	_exit_pending_action = action
 	_show_save_load_panel("save")
+
+
+## ToDo #134 — the one thing a human has to be told when the bloc becomes total, and the one decision
+## that is still theirs.
+##
+## ⚠ The question is "do you stay in?", NOT "shall this alliance be dissolved?". Nobody can dissolve it
+## alone: leaving takes you out of the shared win and hands the rest a clear run at it. A dialog phrased
+## as dissolution would promise a veto that does not exist — which is exactly the reading I had to correct
+## in the rules themselves (#132/#133).
+func _show_total_bloc_dialog() -> void:
+	if _bloc_total_panel == null or _bloc_total_panel.visible:
+		return
+	_bloc_total_body_lbl.text = _t("bloc_total_body") % [
+		ShipTypes.SHARED_WIN_MIN_HOLD_TURNS, ShipTypes.SCORE_SHARED_WIN, ShipTypes.SCORE_SOLO_WIN]
+	_bloc_total_panel.visible = true
+
+
+func _on_bloc_total_stay_pressed() -> void:
+	_bloc_total_panel.visible = false   # doing nothing IS staying in (#117: the pact stands unless you act)
+
+
+func _on_bloc_total_leave_pressed() -> void:
+	_bloc_total_panel.visible = false
+	# Leaving is bloc-wide (Stufe 3'd), so any of my pacts identifies the move.
+	for al in alliances:
+		if str(al.get("status", "")) != "active":
+			continue
+		if int(al.get("player_a", -1)) == current_player or int(al.get("player_b", -1)) == current_player:
+			_hotseat_alliance_terminate(str(al["id"]))
+			return
+
+
+func _create_total_bloc_ui() -> void:
+	_bloc_total_panel = Panel.new()
+	_bloc_total_panel.visible = false
+	_bloc_total_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$TransitionLayer.add_child(_bloc_total_panel)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bloc_total_panel.add_child(center)
+	var inner := Panel.new()
+	inner.custom_minimum_size = Vector2(520, 0)
+	center.add_child(inner)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["margin_left", "margin_right"]:
+		margin.add_theme_constant_override(side, 28)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 24)
+	inner.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	margin.add_child(box)
+	var title := Label.new()
+	title.text = _t("bloc_total_title")
+	title.add_theme_font_size_override("font_size", 26)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	_bloc_total_body_lbl = Label.new()
+	_bloc_total_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bloc_total_body_lbl.custom_minimum_size = Vector2(460, 0)
+	box.add_child(_bloc_total_body_lbl)
+	# Staying is the presumption, so it leads and gets the active colour (UI colour scheme).
+	_add_exit_button(box, "bloc_total_stay", _on_bloc_total_stay_pressed).add_theme_color_override(
+		"font_color", Color(0.4, 0.9, 1.0))
+	_add_exit_button(box, "bloc_total_leave", _on_bloc_total_leave_pressed)
 
 
 ## Build the quit-confirmation overlay panel (called once from _ready).

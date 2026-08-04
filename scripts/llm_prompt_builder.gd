@@ -205,7 +205,12 @@ static func rules_digest(ruleset = null) -> String:
 		# admissions and consent in a pairwise game, or misses that a pact can GROW in a bloc game; either
 		# way it is planning against rules that are not in force.
 		if rs.blocs:
-			lines.append("- A pact can GROW: an outsider may be admitted, but only if EVERY current member agrees, and they then negotiate with each one separately. All members are bound to each other, and a bloc may never hold every surviving player.")
+			# ToDo #133: the cap is gone (#132) and the sentence that described it would now be a lie —
+			# exactly the #114 failure, where the model played for a victory condition the engine did not
+			# score. What replaced it has to be stated with the same precision: the hold, and that leaving
+			# is personal.
+			lines.append("- A pact can GROW: an unallied outsider may be admitted, but only if EVERY current member agrees, and they then negotiate with each one separately. All members are bound to each other. Two blocs cannot merge — whoever applies must be free.")
+			lines.append("- A shared win needs the bloc to have STOOD for %d turns unbroken, counted from its newest pact: admitting a member restarts that clock, so you cannot take someone in and cash in the same turn. Leaving is your own decision and yours only — it removes YOU from the shared win and leaves the rest to take it without you." % ShipTypes.SHARED_WIN_MIN_HOLD_TURNS)
 		else:
 			lines.append("- A pact is strictly BETWEEN TWO: while you have a partner you cannot take a second, and neither can they. Choosing one partner is therefore choosing against every other for as long as it lasts.")
 		lines.append("- ⚠ You cannot see how strong a player is until you ally: shared vision opens their books on signature. So a first pact is partly RECONNAISSANCE — and leaving again costs you the notice period, then %d turns before you may approach that same player again. Allying once with the wrong partner is a normal price; doing it twice with the same one buys nothing you did not already know." % s.ALLIANCE_COOLDOWN_TURNS)
@@ -385,7 +390,17 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 		if not elim:
 			alive += 1
 	if alive <= 2:
-		parts.append("you two are the last empires standing — this pact decides the game")
+		# ToDo #133 — say what the situation actually IS, not what it used to be. The old line assumed two
+		# survivors and a pact that could not be won with (AL-01b dissolved it). Now the bloc CAN take the
+		# shared win, and the decision each member faces is personal: leaving costs you your share and
+		# hands the rest a bigger one — it does not stop them. A model told "this pact decides the game"
+		# without that will read leaving as a veto and use it as one.
+		parts.append("everyone still alive is inside this bloc, so it can now take the shared win — but "
+			+ "only after it has stood %d turns unbroken. LEAVING IS YOUR OWN DECISION ALONE: it takes "
+			% ShipTypes.SHARED_WIN_MIN_HOLD_TURNS
+			+ "you out of the shared win and leaves the others to take it without you, so walk out only "
+			+ "if you believe you can win ALONE (worth %d against the %d a shared win pays)"
+			% [ShipTypes.SCORE_SOLO_WIN, ShipTypes.SCORE_SHARED_WIN])
 
 	# The pact's AGE is no longer a reason of its own — it fired every turn from turn 8 on and was the
 	# clearest piece of wallpaper in the block. It is worth saying only ALONGSIDE something that happened,

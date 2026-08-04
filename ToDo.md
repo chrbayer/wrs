@@ -364,6 +364,34 @@
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
 
+- **#132/#133/#134 ✅ Der geteilte Sieg wird BEZAHLT, nicht verboten** (AL-74, UI-44; Prüfschritte
+  `bloc` und `tbloc`). Ersetzt die AL-01b-Kappe.
+  - **Haltedauer** `SHARED_WIN_MIN_HOLD_TURNS = 5`, am **jüngsten** aktiven Pakt gemessen — wer jemanden
+    aufnimmt, fängt von vorn an. Gegen das Archiv gewählt, nicht nach Gefühl: über 16 geteilte Siege
+    stand der Block im **Median 25 Runden**, nur 3 unter 5.
+  - **Bestätigungsrunde** `TOTAL_BLOC_CONFIRM_TURNS = 1`, sobald der Block alle Überlebenden hält.
+    Niemand hat diesen Moment gewählt — er kommt, weil ein Dritter gefallen ist.
+  - **Cliquenpflicht**: jedes Paar im Block muss `active` sein.
+  - ⚠ **AUSTRITT IST PERSÖNLICH** (Nutzerkorrektur): wer geht, nimmt sich selbst aus dem Sieg und lässt
+    den anderen freie Bahn. **Ich hatte es zweimal falsch:** erst „Kündigen ist ein Veto" behauptet (gilt
+    nur für Zweierblöcke), dann eine Regel gebaut, die es zu einem echten Veto macht. Die Engine tat
+    ohnehin das Richtige — `_hotseat_alliance_terminate` kündigt blockweit, der Austretende fällt aus dem
+    aktiven Graphen, die übrigen behalten ihre Clique. Falsch war mein TEST, der einen Zustand nachbaute,
+    den das Spiel nicht erzeugen kann.
+  - **Prompt (#133)**: Haltedauer und der persönliche Austritt stehen im Regelabsatz UND in der
+    Endspiel-Druckzeile. Ohne das plant das Modell auf einen Sieg, den es nicht mehr gibt — #114.
+  - **Dialog (#134)**: einmalig, für Menschen, mit „Drinbleiben" als Vermutung. Unterdrückt, wenn der
+    Spieler schon kündigt.
+  - ⚠ **Zwei vakuume Zusicherungen, beide von Gegenproben entlarvt, die NICHTS meldeten:** die
+    Cliquenregel (im Zweierblock blockiert schon `bloc_age`) und das Dialog-Gate (im Zweierblock ist der
+    Block nach eigener Kündigung gar nicht mehr vollständig). Beide Vorlagen auf ein **Trio** umgebaut,
+    wo die geprüfte Regel die einzige ist, die greifen kann.
+  - ⚠ **Und ein Eigentor:** `git checkout scripts/alliance_rules.gd`, um eine Gegenprobe zurückzudrehen —
+    hat die uncommittete #132-Arbeit in der Datei gelöscht. Genau die Falle aus den eigenen Notizen. Von
+    Hand wiederhergestellt; danach nur noch Dateikopien.
+  - **Offen:** ein Messlauf. Die Haltedauer verschiebt, wann geteilte Siege fallen — 3 der 16
+    archivierten Ausgänge lägen unter der Schwelle. **Vor einer Balance-Aussage neu messen.**
+
 - **#131 ✅ Blöcke wachsen durch ANWERBUNG, nicht durch Fusion** (AL-73, Prüfschritt `bloc`).
   Eine Verhandlung ist nur legal, wenn **mindestens eine Seite ungebunden** ist. Ein Pakt in der Frist
   bindet weiter (AL-23a), Kündigen macht den Platz also nicht früher frei.

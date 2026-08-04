@@ -29,7 +29,7 @@ func _init() -> void:
 	_check_victory_sees_the_bloc()
 	_check_shared_win_needs_the_bloc_to_have_STOOD()
 	_check_total_bloc_needs_a_confirmation_round()
-	_check_notice_vetoes_the_shared_win_in_a_TRIO()
+	_check_leaving_does_not_deny_the_others_their_win()
 	if _fails.is_empty():
 		print("[bloc] RESULT PASS — membership, shared win, revolts, stats, the cap and its dissolution")
 		quit(0)
@@ -239,26 +239,43 @@ func _check_total_bloc_needs_a_confirmation_round() -> void:
 	g.free()
 
 
-## ⚠ And `terminate` has to veto the win at EVERY bloc size, which needs its own board: in a pair the
-## notice also empties bloc_age, so a two-player fixture passes without the clique rule ever running —
-## a counter-check that removed the rule changed nothing, which is how the vacuity showed up.
-func _check_notice_vetoes_the_shared_win_in_a_TRIO() -> void:
-	var g = _dom_game([0, 0, 1, 2], [2.0, 2.0, 2.0, 2.0])
+## ToDo #132 — LEAVING IS PERSONAL. It removes you from the payout; it does not deny it to the others.
+##
+## ⚠ This replaces an assertion that had it backwards. I first told the story as "terminate vetoes the
+## shared win", then built a rule making that true at every bloc size — which is precisely wrong: the
+## decision each member faces is "do I stay in", not "do I dissolve this". Whoever walks out takes their
+## own share off the table and hands the rest a bigger one; they cannot hold the others hostage.
+##
+## The engine already worked this way — `_hotseat_alliance_terminate` puts EVERY pact of the leaver under
+## notice, so the leaver drops out of the active graph and the remaining members keep their clique. What
+## was wrong was my test, which hand-built a state the game cannot produce (one pact terminating while its
+## siblings stay active) and then a rule to handle it.
+func _check_leaving_does_not_deny_the_others_their_win() -> void:
+	# p0, p1, p2 in a clique; p0+p1 alone already hold 4 of 5 production, so the pair can win without p2.
+	var g = _dom_game([0, 0, 1, 1, 2], [2.0, 2.0, 2.0, 2.0, 2.0])
 	g.current_turn = 30
-	g._total_bloc_since = 10
 	g.alliances = [
 		{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2},
 		{"id": "al_1", "player_a": 1, "player_b": 2, "status": "active", "formed_turn": 2},
 		{"id": "al_2", "player_a": 0, "player_b": 2, "status": "active", "formed_turn": 2}]
-	# Control: intact and old, it wins — otherwise the veto below proves nothing.
-	if int(g._victory_result("dom60", true)["winner"]) < 0:
-		_fails.append("control failed — the intact trio does not win, so the veto check means nothing")
-	# One pact under notice. Membership is UNCHANGED (0 and 2 still meet through 1), so only the clique
-	# rule can stop this — and it must, or the pact pays out while two of its members may attack each other.
-	g.alliances[2]["status"] = "terminating"
-	if int(g._victory_result("dom60", true)["winner"]) >= 0:
-		_fails.append("a trio with one pact under notice still won — terminate is not a veto, and the "
-			+ "bloc is no longer a clique (0 and 2 could attack each other while sharing the win)")
+	# Control: intact, all three share it.
+	var r: Dictionary = g._victory_result("dom60", true)
+	if int(r["winner"]) < 0 or (r["allies"] as Array).size() != 2:
+		_fails.append("control failed — the intact trio does not win, so the walk-out proves nothing")
+	# p2 walks out. Bloc-wide, the way the engine does it: every pact of the leaver goes under notice.
+	for al in g.alliances:
+		if int(al["player_a"]) == 2 or int(al["player_b"]) == 2:
+			al["status"] = "terminating"
+			al["terminated_by"] = 2
+	var r2: Dictionary = g._victory_result("dom60", true)
+	if int(r2["winner"]) < 0:
+		_fails.append("p0 and p1 lost their win because p2 walked out — leaving must not be a veto over "
+			+ "the others, only over your own share")
+	var winners: Array = [int(r2["winner"])] + (r2["allies"] as Array)
+	if 2 in winners:
+		_fails.append("the player who walked out was still paid — got %s" % str(winners))
+	if winners.size() != 2:
+		_fails.append("the remaining pair did not win as a pair — got %s" % str(winners))
 	g.free()
 
 

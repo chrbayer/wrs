@@ -274,6 +274,12 @@ const DE: Dictionary = {
 
 	# Exit dialog (UI-39) — one dialog for every way out of a running game
 	"exit_title": "Spiel verlassen?",
+	# ToDo #134 — everyone left alive is in one bloc. The question is NOT whether to dissolve the pact
+	# (nobody may do that alone); it is whether YOU stay in it.
+	"bloc_total_title": "Nur noch das Bündnis ist übrig",
+	"bloc_total_body": "Alle verbliebenen Spieler sind in diesem Bündnis. Es gewinnt gemeinsam, sobald es %d Runden ununterbrochen gestanden hat — jeder Beteiligte bekommt %d Punkt.\n\nDu kannst für dich austreten. Das nimmt DICH aus dem gemeinsamen Sieg heraus; die anderen können ihn dann ohne dich holen. Ein Alleinsieg ist %d Punkte wert.\n\nWenn du nichts tust, bleibst du drin.",
+	"bloc_total_stay": "Drinbleiben",
+	"bloc_total_leave": "Austreten (Kündigungsfrist läuft)",
 	"exit_save_menu": "Speichern & Hauptmenü",
 	"exit_menu": "Hauptmenü (ohne Speichern)",
 	"exit_leave_menu": "Spiel verlassen",
@@ -969,6 +975,10 @@ const EN: Dictionary = {
 
 	# Exit dialog (UI-39) — one dialog for every way out of a running game
 	"exit_title": "Leave game?",
+	"bloc_total_title": "Only the alliance is left",
+	"bloc_total_body": "Every remaining player is in this alliance. It wins together once it has stood %d turns unbroken — each member scores %d point.\n\nYou may leave on your own account. That takes YOU out of the shared win; the others can still take it without you. Winning alone is worth %d points.\n\nDo nothing and you stay in.",
+	"bloc_total_stay": "Stay in",
+	"bloc_total_leave": "Leave (notice period applies)",
 	"exit_save_menu": "Save & main menu",
 	"exit_menu": "Main menu (no save)",
 	"exit_leave_menu": "Leave game",
