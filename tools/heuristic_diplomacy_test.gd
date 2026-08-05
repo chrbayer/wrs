@@ -22,6 +22,7 @@ func _init() -> void:
 	_check_the_hindrance_reasons_are_persona_gated()
 	_check_persona_shapes_wanting_and_choosing()
 	_check_every_cause_is_graded_not_just_the_fronts()
+	_check_entry_does_not_sign_what_exit_would_break()
 	_check_a_record_lowers_the_bar_but_does_not_trigger()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
@@ -356,3 +357,33 @@ func _check_every_cause_is_graded_not_just_the_fronts() -> void:
 	unknown["tactic"] = Player.AiTactic.BALANCED
 	if AiController._evaluate_alliance_want(unknown, Player.AiTactic.BALANCED):
 		_fails.append("an UNKNOWN dominance (-1) was read as falling behind")
+
+
+## ToDo #147 — do not sign what you would leave next turn.
+##
+## ⚠ Measured over 800 games: 56 % of pacts were terminated within ONE turn of signing, median time to
+## termination 1 turn, 76 % gone before they could ever pay a shared win. Not the #45 oscillation — 84 %
+## of pairs formed only once — but a diplomacy that undoes itself, because ENTRY never asked what EXIT
+## would say. Both sides consult _lead_bar now.
+func _check_entry_does_not_sign_what_exit_would_break() -> void:
+	# p1 already holds 4 systems to my 2 — 2.0x, past every persona`s leaving bar. p2 holds 2 and borders
+	# me just as widely, so it is the partner that survives contact with the exit rule.
+	var st := _state(2, [1, 1, 1, 1, 2, 2], [], 1.2)
+	st["tactic"] = Player.AiTactic.BALANCED
+	var pick: int = AiController._choose_alliance_partner(st, Player.AiTactic.BALANCED)
+	if pick == 1:
+		_fails.append("proposed to a partner already 2.0x my size — the leaving rule condemns it at once, "
+			+ "so the pact would be signed and broken the next turn")
+	if pick != 2:
+		_fails.append("did not fall back to the viable partner p2 — got p%d" % pick)
+	# ...and the same on the receiving side.
+	if AiController._evaluate_incoming_offer(st, Player.AiTactic.BALANCED, 1, {}):
+		_fails.append("accepted an offer from a partner 2.0x my size — same contradiction, other direction")
+	if not AiController._evaluate_incoming_offer(st, Player.AiTactic.BALANCED, 2, {}):
+		_fails.append("refused a viable partner — the guard is cutting more than the contradiction")
+	# ⚠ FORTRESS is loyal: no size ratio makes it leave, so nothing may be filtered away for it either.
+	# Without this the rule would quietly deny the fortress the strong ally that is its whole strategy.
+	st["tactic"] = Player.AiTactic.FORTRESS
+	if not AiController._evaluate_incoming_offer(st, Player.AiTactic.FORTRESS, 1, {}):
+		_fails.append("FORTRESS refused a strong partner — it never leaves over size, so it must not "
+			+ "screen for it either")

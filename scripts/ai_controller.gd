@@ -3142,6 +3142,12 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
 	if attackers.has(partner_id):
 		return false
+	# ToDo #147 — and do not accept what we would leave next turn either. Same rule, other direction.
+	var seen_o: Dictionary = _seen_systems(state)
+	var mine_o: int = state.get("owned_systems", []).size()
+	if mine_o > 0 and float(int(seen_o.get(partner_id, 0))) / float(mine_o) \
+			>= _lead_bar(state.get("tactic", tactic), false):
+		return false
 	# Reject if already allied (should not happen, but guard it)
 	if partner_id in _get_ally_ids(pid, state["alliances"]):
 		return false
@@ -3227,22 +3233,9 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	var t_h: int = state.get("tactic", Player.AiTactic.BALANCED)
 	if t_h == Player.AiTactic.FORTRESS:
 		return _terminate_grievance_reasons(state, partner_id)
-	var lead_bar: float = 1.6 if t_h == Player.AiTactic.ECONOMY else 1.25
-	# ⚠ ToDo #141 — a partner that has moved against us before needs LESS of a lead to be worth leaving.
-	#
-	# Deliberately a scale and not a trigger: AL-21 forbids allies from attacking each other, so
-	# `attacker_history` can only hold attacks from BEFORE the pact. Terminating on it outright would make
-	# every alliance with a former enemy pointless the moment it is signed — and a former enemy is exactly
-	# who a pact is most worth having with. The record is a reason for less patience, not for a walk-out.
-	#
-	# ⚠ Floored above parity. Without the floor the scale pushed BALANCED`s bar to exactly 1.0, so a
-	# partner merely the SAME size counted as "outgrowing me" — which is not what the phrase means and
-	# would end most pacts on their first turn. The test caught it.
-	# ToDo #142 — how much a record shortens the patience is itself a matter of character: BALANCED holds
-	# a grudge, ECONOMY is pragmatic about it and barely discounts.
-	if (state["new_ai_state"].get("attacker_history", {}) as Dictionary).has(partner_id):
-		var grudge: float = 0.92 if t_h == Player.AiTactic.ECONOMY else 0.8
-		lead_bar = maxf(1.1, lead_bar * grudge)
+	# ToDo #147 — one rule, asked by both sides. See _lead_bar.
+	var lead_bar: float = _lead_bar(t_h,
+		(state["new_ai_state"].get("attacker_history", {}) as Dictionary).has(partner_id))
 	# (1) the ally outgrew me: a partner that keeps pulling ahead is not a shield, it is the player I will
 	# have to beat, and every turn inside the pact is a turn I cannot.
 	if mine_t > 0 and theirs_t > 0 and float(theirs_t) / float(mine_t) >= lead_bar:
@@ -3365,6 +3358,35 @@ static func _evaluate_alliance_want(state: Dictionary, tactic: int) -> bool:
 			return fronts >= 2 or free_near == 0 or dom_below(dom, 1.0)
 
 
+## FUT-49 / ToDo #147 — from what size ratio does this persona consider a partner "outgrowing" it?
+##
+## ⚠ Extracted because ENTRY and EXIT disagreed, and the measurement showed what that costs: over 800
+## games with --heuristic-diplomacy, **56 % of pacts were terminated within one turn of signing** and 76 %
+## before they could ever pay a shared win (median time to termination: 1 turn). The AI was allying with
+## partners its own leaving rule already condemned — the conditions were true at signature and nobody
+## looked. Not the #45 oscillation (84 % of pairs formed only once) but worse in its way: a diplomacy that
+## undoes itself. Both sides ask this function now.
+static func _lead_bar(tactic: int, had_record: bool) -> float:
+	if tactic == Player.AiTactic.FORTRESS:
+		return 1e30                      # loyal: no size ratio makes it leave
+	var bar: float = 1.6 if tactic == Player.AiTactic.ECONOMY else 1.25
+	if had_record:
+		var grudge: float = 0.92 if tactic == Player.AiTactic.ECONOMY else 0.8
+		bar = maxf(1.1, bar * grudge)
+	return bar
+
+
+## How many systems each visible player holds, from what THIS player can see.
+static func _seen_systems(state: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var pid: int = state["player_id"]
+	for k in state.get("known_systems", []):
+		var o: int = int(k.get("owner_id", -1)) if k is Dictionary else int(k.owner_id)
+		if o >= 0 and o != pid:
+			out[o] = int(out.get(o, 0)) + 1
+	return out
+
+
 ## ToDo #141 — who wins a tie, by character. FORTRESS already scores on strength, so among equals it
 ## takes the wider border; the others prefer the weaker partner (cheaper, and less likely to outgrow them).
 static func _tie_better(tactic: int, cand: float, best: float) -> bool:
@@ -3401,6 +3423,8 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 	var border: Dictionary = sit["border"]
 	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
 	var t_p: int = state.get("tactic", tactic)
+	var seen: Dictionary = _seen_systems(state)
+	var mine_count: int = state.get("owned_systems", []).size()
 	for i in range(state["players_info"].size()):
 		var p = state["players_info"][i]
 		if p.is_eliminated or i == pid:
@@ -3417,6 +3441,12 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 			continue
 		if not AllianceRules.may_negotiate(pid, i, state["alliances"], active_ids, blocs_on,
 				bool(state.get("allied_victory", false))):
+			continue
+		# ⚠ ToDo #147 — do not sign what you would leave next turn. The exit rule condemns a partner
+		# already holding `_lead_bar` times my systems, and nothing here used to look, so the AI allied and
+		# terminated a turn later — 56 % of all pacts, measured.
+		if mine_count > 0 and float(int(seen.get(i, 0))) / float(mine_count) >= _lead_bar(t_p,
+				attackers.has(i)):
 			continue
 		# ToDo #137 — what the pact actually BUYS: how many of MY systems this player's border ties down.
 		# That is the freed-attention argument (#110), and it is what the LLM sees as `freesN`. The old

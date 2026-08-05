@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#147`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#149`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -346,6 +346,39 @@
   - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+
+- **#148** **Der Widerspruch zwischen Eintritt und Austritt gilt auch im LLM-Zweig — dort sogar in einer
+  anderen, stilleren Form.** Aufgeworfen vom Nutzer nach #147, am Code geprüft.
+
+  **Der Befund im Heuristik-Zweig (#147, gemessen):** die Partnerwahl fragte nie, ob der Kandidat mich
+  bereits so weit überragt, dass die Austrittsregel ihn verurteilt — und das war beim Abschluss oft schon
+  wahr. Ergebnis über 800 Spiele: **56 % der Pakte binnen einer Runde gekündigt**, Median 1 Runde, 76 %
+  bevor ein geteilter Sieg möglich gewesen wäre. Behoben durch eine gemeinsame Regel `_lead_bar()`, die
+  Partnerwahl, Annahme und Kündigung gleichermaßen fragen.
+
+  **Im LLM-Zweig fehlt dieselbe Verbindung — mit umgekehrtem Vorzeichen:**
+  1. ⚠ **Die Partner-Option nennt kein Größenverhältnis.** Sie zeigt `frees` / `keeps` / `seenNsys` und
+     das Urteil `VIABLE` bzw. `TRAP-no-room`. Ob der Kandidat **doppelt so groß** ist wie ich, steht
+     nirgends — obwohl genau das der erste Kündigungsgrund ist (`alliance_break_pressure` Teil 1).
+  2. ⚠ **Und der Kündigungsdruck kann es hinterher NICHT nachholen.** Seit #123 ist er ereignisbasiert:
+     er feuert beim **Übertritt** über 1,25× oder bei einem Zuwachs ≥ 0,25. Ein Partner, der beim
+     Abschluss **schon** 3× so groß war und es bleibt, erzeugt **nie** einen Übertritt und **nie** einen
+     Zuwachs — das Modell wird also **niemals** darauf hingewiesen.
+
+  Die Heuristik schließt und bricht sofort; das Modell schließt und **erfährt es nie**. Beides derselbe
+  Ursprung: **das Größenverhältnis ist nicht Teil der WAHL.**
+
+  **Zu tun:**
+  - Ein Urteil am Partner, im vorhandenen Format: `TRAP-outgrown` neben `TRAP-no-room`, sobald der
+    Kandidat die Schwelle schon überschreitet. Nach §7.13 ein **Urteil**, keine Rangzahl — es filtert,
+    die Wahl bleibt beim Modell.
+  - Oder das Verhältnis als Marke (`3.0x`) mitgeben und das Urteil weglassen. ⚠ #115 spricht dagegen:
+    Marken ohne Urteil wurden dort kaum gewogen, das Urteil trug.
+  - Und prüfen, ob der Kündigungsdruck einen **Zustands**anteil zurückbekommen muss für den Fall
+    „von Anfang an überlegen". Das widerspräche #120/#123 nur scheinbar: dort ging es um Sätze, die
+    JEDE Runde gleich dastehen, hier um einen, der **nie** dasteht.
+  - ⚠ **Danach messen**, nicht vorher behaupten: die Heuristik-Zahlen (#147) sind kein Beleg für den
+    LLM-Zweig, sie sind nur der Anlass hinzusehen.
 
 - **#146 ✅ GEMESSEN: Heuristik-Diplomatie, 1600 Spiele** (`docs/sim-runs/hdip-ab-143`, 25 min).
   Gepaartes A/B auf `--heuristic-diplomacy`, vier zyklische Rotationen, 800 Spiele je Arm. **Erste
