@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#146`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#147`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -346,6 +346,35 @@
   - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+
+- **#146 ✅ GEMESSEN: Heuristik-Diplomatie, 1600 Spiele** (`docs/sim-runs/hdip-ab-143`, 25 min).
+  Gepaartes A/B auf `--heuristic-diplomacy`, vier zyklische Rotationen, 800 Spiele je Arm. **Erste
+  Messung dieser Sitzung, bei der Siegraten überhaupt eine Größe sind.**
+
+  | Punkte nach 3/1/0 je Spiel | mit Diplo | ohne | |
+  |---|---|---|---|
+  | **FORTRESS** | **0,201** | **0,083** | **+144 %** |
+  | ECONOMY | 0,166 | 0,139 | +20 % |
+  | BALANCED | 0,326 | 0,330 | **−1 %** |
+  | RUSH *(Kontrolle)* | 0,086 | 0,113 | −23 % |
+
+  - ⚠ **Der erste Blick täuschte, und ich hätte ihn fast berichtet:** zählt man geteilte Siege für jeden
+    Beteiligten, gewinnen alle drei diplomatiefähigen Taktiken +6 bis +11 pp bei p<0,001. Das ist
+    großenteils ein **Zähleffekt** — geteilte Siege gibt es nur in einem Arm und sie erzeugen zwei bis drei
+    Gutschriften. Sauber getrennt **fallen** die Alleinsiege (BALANCED −3,4 pp, p=0,013).
+  - **Diplomatie schafft keine Siege, sie ändert ihre FORM** — aus Alleinsiegen werden geteilte.
+  - **Und die Wertung tut genau, wofür sie gebaut wurde:** die schwächste Taktik verdreifacht sich fast,
+    die stärkste steht **exakt neutral** (27 Alleinsiege à 3 gegen 78 Beteiligungen à 1 = 81 gegen 78).
+    Der Abstand stärkste/schwächste schrumpft von **4,0- auf 1,6-fach**. Das ist FUT-49 §2 gemessen:
+    dasselbe Ergebnis ist für verschiedene Spieler verschieden viel wert.
+  - **RUSH als interne Kontrolle verhält sich richtig:** eigene Siege unverändert (p=0,201), Punkte fallen
+    trotzdem — **weil die anderen eine Ökonomie betreten, an der es nicht teilnehmen kann.**
+  - Spiele enden häufiger und schneller (554 statt 623 Zeitabläufe, 70,7 statt 76,5 Runden), es wird
+    weniger vernichtet (719 statt 823 Eliminierungen).
+  - ⚠ **821 Kündigungen auf 942 Pakte** — hoher Umschlag. Ob lebendige Diplomatie oder eine Oszillation
+    wie in #45, entscheiden diese Zahlen nicht. **Nächster Blick.**
+  - ⚠ Misst die **Heuristik**, nicht Menschen und nicht die LLM-KI; und das Regelwerk als Ganzes, nicht
+    einzelne Regeln.
 
 - **#145 ✅ Der bezahlte geteilte Sieg ist GEMESSEN — Risiko aus, Entscheidung da**
   (`docs/sim-runs/hold132-priced-win`, 5 Seeds × 2 Arme, 11,8 h, **0 Fallbacks**).

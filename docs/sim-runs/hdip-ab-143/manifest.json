@@ -1,0 +1,106 @@
+[
+ {
+  "rot": 0,
+  "arm": "diplo",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-ab/rot0-diplo",
+  "games": 200,
+  "secs": 179.3
+ },
+ {
+  "rot": 0,
+  "arm": "none",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-ab/rot0-none",
+  "games": 200,
+  "secs": 193.9
+ },
+ {
+  "rot": 1,
+  "arm": "diplo",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-ab/rot1-diplo",
+  "games": 200,
+  "secs": 185.2
+ },
+ {
+  "rot": 1,
+  "arm": "none",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-ab/rot1-none",
+  "games": 200,
+  "secs": 204.0
+ },
+ {
+  "rot": 2,
+  "arm": "diplo",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-ab/rot2-diplo",
+  "games": 200,
+  "secs": 186.7
+ },
+ {
+  "rot": 2,
+  "arm": "none",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-ab/rot2-none",
+  "games": 200,
+  "secs": 194.2
+ },
+ {
+  "rot": 3,
+  "arm": "diplo",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-ab/rot3-diplo",
+  "games": 200,
+  "secs": 179.2
+ },
+ {
+  "rot": 3,
+  "arm": "none",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-ab/rot3-none",
+  "games": 200,
+  "secs": 194.0
+ }
+]
