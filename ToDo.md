@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#143`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#146`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -346,6 +346,25 @@
   - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+
+- **#145 ✅ Der bezahlte geteilte Sieg ist GEMESSEN — Risiko aus, Entscheidung da**
+  (`docs/sim-runs/hold132-priced-win`, 5 Seeds × 2 Arme, 11,8 h, **0 Fallbacks**).
+
+  | | vorher | jetzt |
+  |---|---|---|
+  | geteilte Siege (blocs) | 4/5 | **4/5** |
+  | Zeitabläufe (blocs) | 1 | **0** |
+  | Ø Runden (blocs) | 32,6 | **41,6** |
+  | **Kündigungen (blocs)** | 5 | **15** |
+
+  - **Das benannte Hauptrisiko blieb aus:** `SHARED_WIN_MIN_HOLD_TURNS = 5` verhindert geteilte Siege
+    nicht, es verteuert sie. Gleich viele Siege, ein Zeitablauf weniger, neun Runden länger.
+  - **Die Kündigungen haben sich verdreifacht** — das ist der Kern von #132: aus einem verbotenen Zug
+    wurde einer mit Preis, und er wird getroffen. Dazu erstmals ein **Solo-Sieg im blocs-Arm** (s45, T56).
+  - **79 von 699** Diplomatie-Begründungen (11 %) nennen die Frist, und zwar als Kostenposten:
+    *„No reason to break yet (breaking costs 5 turns notice…)"*.
+  - ⚠ **Vier Änderungen liefen zugleich** (#131/#132/#133/#135). Welche davon wirkt, sagt der Lauf nicht.
+  - ⚠ Fünf Spiele je Arm, Arme nicht gepaart. Richtung, nicht Größe.
 
 - **#142 ✅ JEDE Druckursache ist jetzt persona-individuell — und zwei Zählfehler kamen dabei ans Licht**
   (Prüfschritt `hdip`). Vorher waren nur Fronten und Größenverhältnis gestuft; „kein Wachstumsraum" wirkte

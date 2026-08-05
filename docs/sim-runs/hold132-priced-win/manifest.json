@@ -1,0 +1,202 @@
+[
+ {
+  "seed": 42,
+  "arm": "blocs",
+  "blocs": true,
+  "slot_persona": [
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 136,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s42-blocs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s42-blocs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 2736.7
+ },
+ {
+  "seed": 42,
+  "arm": "pairs",
+  "blocs": false,
+  "slot_persona": [
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 262,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s42-pairs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s42-pairs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 5571.0
+ },
+ {
+  "seed": 43,
+  "arm": "blocs",
+  "blocs": true,
+  "slot_persona": [
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord",
+   "warlord"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 197,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s43-blocs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s43-blocs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 4157.0
+ },
+ {
+  "seed": 43,
+  "arm": "pairs",
+  "blocs": false,
+  "slot_persona": [
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord",
+   "warlord"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 229,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s43-pairs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s43-pairs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 4993.0
+ },
+ {
+  "seed": 44,
+  "arm": "blocs",
+  "blocs": true,
+  "slot_persona": [
+   "warden",
+   "opportunist",
+   "warlord",
+   "warlord",
+   "merchant"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 206,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s44-blocs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s44-blocs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 4629.4
+ },
+ {
+  "seed": 44,
+  "arm": "pairs",
+  "blocs": false,
+  "slot_persona": [
+   "warden",
+   "opportunist",
+   "warlord",
+   "warlord",
+   "merchant"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 81,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s44-pairs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s44-pairs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 1576.6
+ },
+ {
+  "seed": 45,
+  "arm": "blocs",
+  "blocs": true,
+  "slot_persona": [
+   "opportunist",
+   "warlord",
+   "warlord",
+   "merchant",
+   "warden"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 220,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s45-blocs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s45-blocs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 4782.7
+ },
+ {
+  "seed": 45,
+  "arm": "pairs",
+  "blocs": false,
+  "slot_persona": [
+   "opportunist",
+   "warlord",
+   "warlord",
+   "merchant",
+   "warden"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 234,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s45-pairs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s45-pairs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 4944.8
+ },
+ {
+  "seed": 46,
+  "arm": "blocs",
+  "blocs": true,
+  "slot_persona": [
+   "warlord",
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 162,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s46-blocs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s46-blocs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 3390.4
+ },
+ {
+  "seed": 46,
+  "arm": "pairs",
+  "blocs": false,
+  "slot_persona": [
+   "warlord",
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist"
+  ],
+  "players": 5,
+  "fallbacks": 0,
+  "decisions": 263,
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/s46-pairs",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hold132/xdg/s46-pairs",
+  "max_turns": 60,
+  "map": "small",
+  "secs": 5522.7
+ }
+]

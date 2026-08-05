@@ -1,0 +1,22 @@
+Messlauf zu #132-#135 — der geteilte Sieg wird BEZAHLT statt verboten.
+Commit: a72d161   Binary: exports/wrs_sim_hold132
+5 Seeds x 2 Arme, 5 Spieler, gleiche Rotation, dom60, geteilter Sieg AN, small, max 60 Runden.
+Direkt vergleichbar mit docs/sim-runs/blocs5-al72 (gleicher Aufbau, ohne die neuen Regeln).
+
+WAS SICH GEGENUEBER blocs5 GEAENDERT HAT (alles zusammen, nicht einzeln isoliert):
+  #131 keine Blockverschmelzung   #132 Haltedauer 5 + Bestaetigungsrunde + Cliquenpflicht
+  #133 Prompt nennt beides        #135 ohne geteilten Sieg gesperrt (hier nicht aktiv, allied=1)
+
+DIE FRAGEN, in dieser Reihenfolge:
+ 1) ⚠ HAUPTRISIKO: verhindert die Haltedauer geteilte Siege, statt sie zu verteuern?
+    blocs5: blocs 4/5 geteilt, pairs 3/5. Bricht das ein, ist SHARED_WIN_MIN_HOLD_TURNS zu hoch.
+    Gegenprobe im Log: steht ein Block ueber der Schwelle und gewinnt NICHT?
+ 2) Wann fallen die Siege jetzt? blocs5: zweimal bei T14. Erwartet: spaeter, nicht seltener.
+ 3) Wird die Haltefrist im Endspiel zur ENTSCHEIDUNG? Kuendigungen waehrend der 5 Runden,
+    und tritt der Gesamtblock + Bestaetigungsrunde ueberhaupt je ein?
+ 4) Zitiert das Modell die Haltedauer? (#133 steht im Regelabsatz UND in der Druckzeile)
+ 5) Spiellaenge und Zeitablaeufe — blocs5: 32,6 / 47,2 Runden, 3 von 10 ohne Sieger.
+
+⚠ MASSREGEL AUS DIESER WOCHE: die Regel aendert die SPIELLAENGE. Jede Quote nur mit ihrem
+  Nenner danebenstellen; "je offener Runde" allein ist als Mass gescheitert (#136).
+⚠ 10 Spiele. Richtung, nicht Groesse.
