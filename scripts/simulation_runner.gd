@@ -32,6 +32,8 @@ extends Node
 ##   --marauders=0|1        Marauder attacks on/off (default: 1)
 ##   --contested=0|1      Contested Systems mechanic on/off (default: 0)
 ##   --allied-victory=0|1 Allied (shared) victory on/off (default: 0) — FUT-44
+##   --heuristic-diplomacy=0|1  Apply the heuristic AI's alliance actions (default: 0) — ToDo #143.
+##                        OFF by default so existing heuristic baselines stay comparable.
 ##   --blocs=0|1          Alliances may grow past two (default: 1). 0 = strictly pairwise — ToDo #126
 ##
 ## Output:
@@ -215,12 +217,21 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			var decisions: Dictionary = gathered[pid]
 			game.players[pid].ai_state = GameSession.apply_decisions(
 				game, pid, decisions, game.current_turn).get("new_ai_state", {})
-			if game.players[pid].ai_tactic == Player.AiTactic.LLM:
-				# FUT-37 Phase 1: apply the LLM's diplomacy actions (apply_decisions returns but does not
-				# apply them). LLM-branch only, so heuristic-only sim baselines stay diplomacy-free.
+			# ToDo #143 — heuristic diplomacy is applied only when asked for.
+			#
+			# ⚠ The default stays OFF, and deliberately: every heuristic balance baseline in this project
+			# was measured without it (the shield tests, the tactic win rates, FUT-46's 640 games). Turning
+			# it on by default would silently invalidate all of them. The flag makes the effect MEASURABLE
+			# without moving the ground under the existing numbers — and until #137/#141/#142 the branch
+			# had nothing worth measuring anyway: it decided from "do I know an enemy", which is always
+			# true, and every persona decided identically.
+			var _is_llm: bool = game.players[pid].ai_tactic == Player.AiTactic.LLM
+			if _is_llm or _cfg.get("heuristic_diplomacy", false):
+				# FUT-37 Phase 1: apply_decisions returns the diplomacy actions but does not apply them.
 				game._apply_diplomacy_actions(pid, decisions.get("diplomacy_actions", []))
-				# FUT-37 Phase 2: post the LLM's chat message (LLMs read each other's in-sim).
-				var _cm: Dictionary = decisions.get("chat_message", {})
+				# FUT-37 Phase 2: post the LLM's chat message (LLMs read each other's in-sim). Heuristic
+				# players have nothing to say, so this stays on the LLM branch.
+				var _cm: Dictionary = decisions.get("chat_message", {}) if _is_llm else {}
 				if not _cm.is_empty():
 					game._post_llm_chat(pid, str(_cm.get("text", "")), int(_cm.get("recipient_id", -1)))
 
@@ -416,6 +427,7 @@ func _write_summary(out_dir: String) -> void:
 			"contested": _cfg["contested"],
 			"allied_victory": _cfg["allied_victory"],
 			"blocs": _cfg["blocs"],
+			"heuristic_diplomacy": _cfg["heuristic_diplomacy"],
 		},
 		"total_games": total,
 		"games_timed_out": timed_out_count,
@@ -500,6 +512,7 @@ func _parse_args() -> bool:
 		"contested": args.get("contested", "0") != "0",
 		"allied_victory": args.get("allied-victory", "0") != "0",
 		"blocs": args.get("blocs", "1") != "0",
+		"heuristic_diplomacy": args.get("heuristic-diplomacy", "0") != "0",
 		"max_turns": int(args.get("max-turns", MAX_TURNS)),
 	}
 	# FUT-45 P2/P6: per-module ruleset overrides via flags named exactly like the Ruleset fields

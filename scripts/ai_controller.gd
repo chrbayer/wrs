@@ -3504,13 +3504,19 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			cooldowns[al_partner] = state["current_turn"] + ShipTypes.ALLIANCE_COOLDOWN_TURNS
 			state["new_ai_state"]["alliance_cooldowns"] = cooldowns
 
-	# Phase C: initiate new alliance if conditions are met (AL-59/AL-60)
-	# Only if no pending outgoing negotiation exists
+	# Phase C: initiate new alliance if conditions are met (AL-59/AL-60).
+	#
+	# ⚠ ToDo #143 — no proposal while ANY negotiation of ours is open, not just one WE last touched. The
+	# old guard only blocked re-proposing when `last_modified_by == pid`, so two AIs that both wanted each
+	# other ping-ponged for ever: A proposes, B proposes back (which counts as an UPDATE and clears
+	# `approved_by`), A proposes again, and the pact never completes. The first real run with
+	# --heuristic-diplomacy showed it plainly — 290 approvals, 247 updates, and ZERO alliances formed.
+	# Finish what you started before starting another.
 	var has_pending_outgoing: bool = false
 	for neg in state["negotiations"]:
 		var np_pa: int = neg.get("player_a", -1)
 		var np_pb: int = neg.get("player_b", -1)
-		if (np_pa == pid or np_pb == pid) and neg.get("last_modified_by", -1) == pid:
+		if np_pa == pid or np_pb == pid:
 			has_pending_outgoing = true
 			break
 	if not has_pending_outgoing and _evaluate_alliance_want(state, tactic):

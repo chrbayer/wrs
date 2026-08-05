@@ -190,6 +190,15 @@ static func negotiate_block_reason(a: int, b: int, alliances: Array, active_ids:
 			return "bloc_busy"
 	return ""
 
+## FUT-49 / ToDo #144 — are these two term sets the same offer? Compared field by field over the keys
+## that make up an offer, so an added key cannot silently make everything "changed".
+static func same_terms(a: Dictionary, b: Dictionary) -> bool:
+	for k in ["notice_rounds", "pay_a_fighters", "pay_a_bombers", "pay_b_fighters", "pay_b_bombers"]:
+		if int(a.get(k, 0)) != int(b.get(k, 0)):
+			return false
+	return true
+
+
 
 ## Boolean form of the rule. See negotiate_block_reason for the reasons.
 static func may_negotiate(a: int, b: int, alliances: Array, active_ids: Array,

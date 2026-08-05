@@ -780,12 +780,15 @@ func _open_negotiation_group(player_id: int, target_id: int, terms: Dictionary) 
 		var ex = _alliance_negotiations[nid]
 		if (ex["player_a"] == player_id and ex["player_b"] == target_id) \
 				or (ex["player_a"] == target_id and ex["player_b"] == player_id):
+			# ToDo #144 — see main.gd: only a CHANGED offer clears the approvals.
+			var prev_terms: Dictionary = (ex["terms"] as Dictionary).duplicate()
 			ex["terms"] = terms if ex["player_a"] == player_id else _flip_terms(terms)
-			ex["approved_by"] = []
 			ex["last_modified_by"] = player_id
-			_revalidate_neg_logistics(ex)
-			_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_updated",
-				player_id, target_id, nid)
+			if not AllianceRules.same_terms(prev_terms, ex["terms"]):
+				ex["approved_by"] = []
+				_revalidate_neg_logistics(ex)
+				_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_updated",
+					player_id, target_id, nid)
 			return []
 	# Stufe 3′b — one admission per bloc at a time (see AllianceRules.bloc_busy).
 	if AllianceRules.bloc_busy(player_id, target_id, _game.alliances, _alliance_negotiations.values()) \

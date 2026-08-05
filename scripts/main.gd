@@ -13413,16 +13413,30 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 		if (neg["player_a"] == pa and neg["player_b"] == partner_id) \
 				or (neg["player_a"] == partner_id and neg["player_b"] == pa):
 			# Terms are stated from the proposer's side; flip them if the record is the other way round.
+			var _prev_terms: Dictionary = (neg["terms"] as Dictionary).duplicate()
 			neg["terms"] = terms if neg["player_a"] == pa else {
 				"notice_rounds": terms["notice_rounds"],
 				"pay_a_fighters": terms["pay_b_fighters"], "pay_a_bombers": terms["pay_b_bombers"],
 				"pay_b_fighters": terms["pay_a_fighters"], "pay_b_bombers": terms["pay_a_bombers"],
 			}
+			# ⚠ ToDo #144 — only a CHANGED offer clears the approvals. Re-stating the same terms is not a
+			# renegotiation, and treating it as one had two consequences:
+			#
+			#   1. Under simultaneous resolution (FUT-46) every AI decides on the START-of-round state, so
+			#      several can propose the same pair in one turn. The first creates the negotiation, the
+			#      rest "update" it and wipe whatever was approved. Measured on the first real run with
+			#      --heuristic-diplomacy: 43 proposals, 290 approvals, 247 updates, and ZERO alliances.
+			#   2. It is the harassment vector recorded as ToDo #139 — proposing every turn keeps a partner
+			#      permanently in a negotiation that can never complete.
+			#
+			# Renegotiating still costs the approvals, which is right: different terms are a different offer.
+			var _changed: bool = not AllianceRules.same_terms(_prev_terms, neg["terms"])
 			neg["last_modified_by"] = pa
-			neg["approved_by"] = []
-			_hotseat_revalidate_neg_logistics(neg["negotiation_id"])
-			_game_logger.log_alliance_event(current_turn, "negotiation_updated", pa, partner_id,
-				neg["negotiation_id"])
+			if _changed:
+				neg["approved_by"] = []
+				_hotseat_revalidate_neg_logistics(neg["negotiation_id"])
+				_game_logger.log_alliance_event(current_turn, "negotiation_updated", pa, partner_id,
+					neg["negotiation_id"])
 			return
 
 	# Stufe 3′b — one admission per bloc at a time. Checked HERE and not in may_negotiate, because the
