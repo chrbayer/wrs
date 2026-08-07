@@ -3142,11 +3142,14 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
 	if attackers.has(partner_id):
 		return false
-	# ToDo #147 — and do not accept what we would leave next turn either. Same rule, other direction.
-	var seen_o: Dictionary = _seen_systems(state)
-	var mine_o: int = state.get("owned_systems", []).size()
-	if mine_o > 0 and float(int(seen_o.get(partner_id, 0))) / float(mine_o) \
-			>= _lead_bar(state.get("tactic", tactic), false):
+	# ToDo #147/#149 — and do not accept what we would leave next turn either. Same rule, other direction.
+	# ⚠ The PREFERENCE for a smaller partner is deliberately NOT applied here: refusing a good offer
+	# because a hypothetically better one might exist would leave the AI waiting for an offer nobody is
+	# obliged to make. Only the hard reasons bar an acceptance.
+	if not _would_leave_at_once(state, partner_id, state.get("tactic", tactic),
+			_seen_systems(state), state.get("owned_systems", []).size(),
+			AllianceRules.front_situation(state),
+			state["new_ai_state"].get("attacker_history", {})).is_empty():
 		return false
 	# Reject if already allied (should not happen, but guard it)
 	if partner_id in _get_ally_ids(pid, state["alliances"]):
@@ -3189,8 +3192,23 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	var pid: int = state["player_id"]
 	var own_str: float = _compute_known_strength(state, pid)
 	var partner_str: float = _compute_known_strength(state, partner_id)
-	if partner_str > own_str * 1.5 and own_str > 0.0:
-		return true
+	# ⚠ ToDo #150 — the FLEET-strength check that stood here is GONE.
+	#
+	# It read `partner_str > own_str * 1.5` and was the first thing this function asked. Instrumented over
+	# 60 games it fired 46 of 62 terminations — more than every other reason together — and it is what kept
+	# 56 % of all pacts alive for less than one turn, through both #147 and #149. Those two aligned entry
+	# and exit on SYSTEMS; the trigger was measured in FLEETS, so neither touched it.
+	#
+	# Removed rather than mirrored at the entry, for two reasons:
+	#   - `lead_bar` already asks "is this partner outgrowing me", in SYSTEMS — production, and therefore
+	#     the actual path to the victory threshold. A fleet is spent the turn it attacks; a system is not.
+	#   - fleets swing every turn, so the check fired on a partner who had merely just built ships. A
+	#     condition that volatile cannot carry a decision that costs a notice period to reverse.
+	#
+	# ⚠ It sat before the persona gate on purpose: AL-62 self-protection applies to every persona, FORTRESS
+	# included, and al69_test asserts exactly that. So the rule is NOT gone in substance — it moved into
+	# `_lead_bar`, where FORTRESS now carries a 1.5 threshold in SYSTEMS. One rule, one measure, and the
+	# entry mirrors it for free because both sides already ask that function.
 	# ToDo #137 — three reasons FUT-49 §7 adds, from the same figures alliance_break_pressure() states to
 	# the model, thresholded instead of narrated.
 	#
@@ -3231,8 +3249,6 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	#   ECONOMY:  pragmatic, only the clearest case (the ally has run well away, >= 1.6x).
 	#   FORTRESS: loyal, none of them; it leaves only for a grievance or the terminal deadlock above.
 	var t_h: int = state.get("tactic", Player.AiTactic.BALANCED)
-	if t_h == Player.AiTactic.FORTRESS:
-		return _terminate_grievance_reasons(state, partner_id)
 	# ToDo #147 — one rule, asked by both sides. See _lead_bar.
 	var lead_bar: float = _lead_bar(t_h,
 		(state["new_ai_state"].get("attacker_history", {}) as Dictionary).has(partner_id))
@@ -3240,6 +3256,11 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	# have to beat, and every turn inside the pact is a turn I cannot.
 	if mine_t > 0 and theirs_t > 0 and float(theirs_t) / float(mine_t) >= lead_bar:
 		return true
+	# ⚠ ToDo #150 — the FORTRESS branch moved BELOW the size check. It sat above while the fortress had no
+	# size threshold at all; now that AL-62 self-protection gives it 1.5, routing it away first meant the
+	# rule could never fire for the one persona whose test names it.
+	if t_h == Player.AiTactic.FORTRESS:
+		return _terminate_grievance_reasons(state, partner_id)
 	# (2) the pact fenced me in: no unclaimed system left within reach, and my remaining borders are all
 	# allies. Then the alliance IS the thing stopping me — literally "es hindert mich nur".
 	#
@@ -3253,8 +3274,14 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 		# move; it leaves over the ledger, not over an opening.
 		return _terminate_grievance_reasons(state, partner_id)
 	# (3) a weaker rival is free: siding with them instead puts the overmighty ally between two fronts.
+	#
+	# ⚠ ToDo #149 — "OVERMIGHTY", i.e. past `lead_bar`, not merely one system bigger. The old test was
+	# `theirs > mine`, which an ally clears by a single star — so this reason fired on almost every pact
+	# the turn after signing, and it, not the size ratio of #147, is what drove the churn: 55 % of pacts
+	# terminated within one turn even AFTER the entry filter went in. Entry and exit have to ask the same
+	# question, and the same threshold is what makes them the same question.
 	for o3 in others_t:
-		if int(others_t[o3]) < theirs_t and theirs_t > mine_t:
+		if float(others_t[o3]) < float(theirs_t) and float(theirs_t) >= float(mine_t) * lead_bar:
 			return true
 	return _terminate_grievance_reasons(state, partner_id)
 
@@ -3367,8 +3394,13 @@ static func _evaluate_alliance_want(state: Dictionary, tactic: int) -> bool:
 ## looked. Not the #45 oscillation (84 % of pairs formed only once) but worse in its way: a diplomacy that
 ## undoes itself. Both sides ask this function now.
 static func _lead_bar(tactic: int, had_record: bool) -> float:
+	# ⚠ ToDo #150 — FORTRESS is 1.5, not infinity. AL-62 self-protection is deliberate and applies to
+	# EVERY persona, al69_test asserts it by name ("a partner grown far stronger is dropped by anyone,
+	# including FORTRESS — this is defensive, not opportunistic"), and I nearly deleted it because the
+	# check that implemented it measured the wrong thing. Loyal is not blind: the fortress does not betray
+	# opportunistically, but it does not stay chained to someone who has outgrown it either.
 	if tactic == Player.AiTactic.FORTRESS:
-		return 1e30                      # loyal: no size ratio makes it leave
+		return 1.5
 	var bar: float = 1.6 if tactic == Player.AiTactic.ECONOMY else 1.25
 	if had_record:
 		var grudge: float = 0.92 if tactic == Player.AiTactic.ECONOMY else 0.8
@@ -3385,6 +3417,39 @@ static func _seen_systems(state: Dictionary) -> Dictionary:
 		if o >= 0 and o != pid:
 			out[o] = int(out.get(o, 0)) + 1
 	return out
+
+
+## FUT-49 / ToDo #149 — would signing with `cand` immediately satisfy one of my own leaving reasons?
+##
+## ⚠ #147 fixed ONE of them (the size ratio) and the entry stayed inconsistent with the other two. A
+## reason to LEAVE a pact is a reason not to SIGN it, and none of these conditions has to arise after the
+## signature — they can all be true at the moment it is made.
+##
+## Returns "" when the candidate is fine, else the reason it would be abandoned for.
+static func _would_leave_at_once(state: Dictionary, cand: int, tactic: int, seen: Dictionary,
+		mine_count: int, sit: Dictionary, attackers: Dictionary) -> String:
+	# (1) already outgrowing me past my own patience — #147.
+	if mine_count > 0 and float(int(seen.get(cand, 0))) / float(mine_count) >= _lead_bar(tactic,
+			attackers.has(cand)):
+		return "outgrows_me"
+	# (2) it would fence me in: no unclaimed star within reach, and this candidate is the LAST border that
+	# is not already an ally. Signing turns the map into a wall — the exit rule calls that "the alliance IS
+	# the thing stopping me", so it is no better as an entry.
+	if int(sit["free_near"]) == 0:
+		var others_left := false
+		var allies: Array = _get_ally_ids(state["player_id"], state["alliances"])
+		for o in (sit["border"] as Dictionary):
+			if int(o) != cand and not int(o) in allies:
+				others_left = true
+				break
+		if not others_left:
+			return "would_fence_me_in"
+	# (3) allied with someone who has actually attacked me. The exit rule leaves over exactly this
+	# ("partner is allied with an enemy of ours"); signing into it is the same mistake made earlier.
+	for a in _get_ally_ids(cand, state["alliances"]):
+		if attackers.has(int(a)):
+			return "allied_with_my_attacker"
+	return ""
 
 
 ## ToDo #141 — who wins a tie, by character. FORTRESS already scores on strength, so among equals it
@@ -3442,11 +3507,8 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 		if not AllianceRules.may_negotiate(pid, i, state["alliances"], active_ids, blocs_on,
 				bool(state.get("allied_victory", false))):
 			continue
-		# ⚠ ToDo #147 — do not sign what you would leave next turn. The exit rule condemns a partner
-		# already holding `_lead_bar` times my systems, and nothing here used to look, so the AI allied and
-		# terminated a turn later — 56 % of all pacts, measured.
-		if mine_count > 0 and float(int(seen.get(i, 0))) / float(mine_count) >= _lead_bar(t_p,
-				attackers.has(i)):
+		# ⚠ ToDo #147/#149 — do not sign what you would leave next turn, for ANY of the leaving reasons.
+		if not _would_leave_at_once(state, i, t_p, seen, mine_count, sit, attackers).is_empty():
 			continue
 		# ToDo #137 — what the pact actually BUYS: how many of MY systems this player's border ties down.
 		# That is the freed-attention argument (#110), and it is what the LLM sees as `freesN`. The old
@@ -3457,6 +3519,12 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 		for eid in known_enemies:
 			if eid != i:
 				score += 1
+		# ⚠ ToDo #149 — a "prefer the non-larger candidate" rule stood here and was REMOVED: the
+		# counter-check could not make it decide anything. The hard bar (_would_leave_at_once) already
+		# excludes a partner past the leaving threshold, and the tie-break below already prefers the weaker
+		# of two equals — between them there is no case left for it, short of a contrived one. Same reason
+		# the dead FORTRESS branches went in #142: a rule that never decides is not differentiation, it
+		# only reads like it.
 		var cand_str: float = _compute_known_strength(state, i)
 		# ToDo #141 — WHICH neighbour, by character. `tactic` was a parameter this function never read, so
 		# every persona picked the same partner.

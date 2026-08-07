@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#149`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#151`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -346,6 +346,41 @@
   - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
     Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
     `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+
+- **#149/#150 ✅ Die Fluktuationsursache ist gefunden — durch MESSEN, nicht durch Raten** (Prüfschritt
+  `hdip`). #147 und #149 richteten Eintritt und Austritt auf **Sterne** aus und bewegten die Fluktuation
+  **nicht** (56 % → 55 % → 56 % binnen einer Runde gekündigt). Eine Sonde über 60 Spiele zeigte warum:
+
+  | Kündigungsgrund | Auslösungen |
+  |---|---|
+  | `partner_str > own_str * 1.5` (**FLOTTE**) | **46** |
+  | Größenverhältnis (Sterne) | 16 |
+  | alle übrigen zusammen | **0** |
+
+  - **Der Auslöser wurde in FLOTTEN gemessen, meine Eingangsfilter in STERNEN.** Ein Partner mit gleich
+    vielen Sternen, aber größerer Flotte kam durch den Eingang und flog in der nächsten Runde raus.
+    Deshalb blieben zwei sachlich richtige Reparaturen ohne jede Wirkung.
+  - ⚠ **Meine Vermutung war falsch**: ich hatte auf „Partner ist mit einem gescouteten Spieler verbündet"
+    getippt — dieser Grund feuert **null Mal**. Gut, dass die Sonde vor der Reparatur kam.
+  - ⚠ **Und mein Vorschlag „ersatzlos streichen" war es auch.** `al69_test` verlangt namentlich, dass
+    FORTRESS einen viel stärker gewordenen Partner fallen lässt — **AL-62 Selbstschutz, ausdrücklich für
+    jede Persona, defensiv statt opportunistisch.** Der Testlauf hat mich davor bewahrt, eine gewollte
+    Regel zu löschen.
+  - ✅ **Umgesetzt ist deshalb ein MASSWECHSEL, keine Streichung:** der Selbstschutz lebt in `_lead_bar`
+    weiter, in **Sternen** statt Flotten, und FORTRESS bekommt dort **1,5** statt Unendlich. Damit
+    entsteht eine durchgehende Staffel — BALANCED 1,25, FORTRESS 1,5, ECONOMY 1,6 — und der **Eingang
+    spiegelt sie umsonst**, weil beide Seiten dieselbe Funktion fragen.
+  - **Warum Sterne:** sie sind Produktion und damit der Weg zur Siegschwelle. Eine Flotte ist in der Runde
+    verbraucht, in der sie angreift, und schwankt jede Runde — sie kann keine Entscheidung tragen, deren
+    Rücknahme eine Kündigungsfrist kostet.
+  - ⚠ **Zwei Zusicherungen mussten fallen**, beide aus meiner Fehllesart „loyal heißt: nie über Größe":
+    die Festung geht bei 1,5× sehr wohl. Der neue Trennfall steht im Test — bei **1,33×** geht BALANCED,
+    die Festung bleibt.
+  - ⚠ **Die FORTRESS-Weiche musste unter die Größenprüfung wandern.** Sie stand darüber, was richtig war,
+    solange die Festung keine Schwelle hatte — danach hätte die Regel für genau die Persona nie feuern
+    können, deren Test sie benennt.
+  - **Offen: die Verifikation über Spiele.** Ob der Massenwechsel die 56 % senkt, ist noch **nicht**
+    gemessen.
 
 - **#148** **JEDER Kündigungsgrund gilt schon am Eingang — und im LLM-Zweig macht die Ereignisform ihn
   danach dauerhaft unsichtbar.** Nutzerfrage nach #147, am Code nachgezählt. ⚠ Mein erster Eintrag nannte

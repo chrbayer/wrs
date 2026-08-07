@@ -25,20 +25,32 @@ var _fail := 0
 
 ## Build a minimal state: we are p0, allied with p1, with p2/p3 as the rest of the table.
 ## own_fighters sets our strength; partner_fighters sets p1's (via a known system it owns).
-func _state(tactic: int, alive: int, own_fighters: int, partner_fighters: int) -> Dictionary:
+## ⚠ ToDo #150 — `partner_systems` was added because "much stronger" is measured in SYSTEMS now, not in
+## fighters. The old fixture expressed it as a fleet ratio, which is what the removed check read; systems
+## are production and therefore the path to the victory threshold, and they do not swing every turn.
+func _own(fighters: int, count: int) -> Array:
+	var out: Array = []
+	for i in range(count):
+		out.append(Sys.new(fighters))
+	return out
+
+
+func _state(tactic: int, alive: int, own_fighters: int, partner_fighters: int,
+		partner_systems: int = 1, own_systems: int = 1) -> Dictionary:
 	var players_info: Array = []
 	for i in range(4):
 		players_info.append({"is_eliminated": i >= alive})   # p0..p(alive-1) alive, rest eliminated
 	# p1 (partner) and p2 (a rival) are visible; p1 owns `partner_fighters`, p2 is a small enemy so the
 	# enemy list is non-empty without creating a conflict of interest (p2 is not p1's ally).
-	var known := [
-		{"system_id": 10, "owner_id": 1, "fighter_count": partner_fighters, "bomber_count": 0},
-		{"system_id": 20, "owner_id": 2, "fighter_count": 5, "bomber_count": 0},
-	]
+	var known := []
+	for k in range(partner_systems):
+		known.append({"system_id": 10 + k, "owner_id": 1, "fighter_count": partner_fighters,
+			"bomber_count": 0})
+	known.append({"system_id": 20, "owner_id": 2, "fighter_count": 5, "bomber_count": 0})
 	return {
 		"player_id": 0,
 		"tactic": tactic,
-		"owned_systems": [Sys.new(own_fighters)],
+		"owned_systems": _own(own_fighters, own_systems),
 		"my_fleets": [],
 		"known_systems": known,
 		"players_info": players_info,
@@ -85,8 +97,13 @@ func _init() -> void:
 
 	# Self-protection (AL-62) is separate from betray-to-win: a partner grown far stronger is dropped by
 	# anyone, including FORTRESS — this is defensive, not opportunistic.
-	_check("FORTRESS drops a partner that became much stronger (>1.5x)",
-		AiController._evaluate_terminate_alliance(_state(F, 100, 100, 200), 1), true)
+	# ToDo #150: "much stronger" in SYSTEMS — three of theirs against two of mine is 1.5x, which is
+	# FORTRESS's self-protection threshold.
+	_check("FORTRESS drops a partner that became much stronger (>=1.5x SYSTEMS)",
+		AiController._evaluate_terminate_alliance(_state(F, 100, 100, 100, 3, 2), 1), true)
+	# ⚠ ...and a bigger FLEET alone is not enough any more: fleets swing every turn, systems do not.
+	_check("FORTRESS keeps a partner with equal systems but a much bigger fleet",
+		AiController._evaluate_terminate_alliance(_state(F, 100, 100, 600, 1, 1), 1), false)
 
 	print("[al69] RESULT %s — %s" % ["PASS" if _fail == 0 else "FAIL",
 		"all persona-gated cases hold" if _fail == 0 else ("%d case(s) failed" % _fail)])

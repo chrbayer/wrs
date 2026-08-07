@@ -23,6 +23,8 @@ func _init() -> void:
 	_check_persona_shapes_wanting_and_choosing()
 	_check_every_cause_is_graded_not_just_the_fronts()
 	_check_entry_does_not_sign_what_exit_would_break()
+	_check_entry_checks_EVERY_leaving_reason()
+	_check_a_big_FLEET_is_not_a_reason_to_leave()
 	_check_a_record_lowers_the_bar_but_does_not_trigger()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
@@ -122,7 +124,10 @@ func _check_partner_choice_obeys_the_engine_rule() -> void:
 ## Ally with the neighbour whose territory you do NOT want: the pact is worth the garrisons it frees.
 func _check_partner_choice_prefers_the_border_that_ties_me_down() -> void:
 	# p1 borders me along two of my systems, p2 along one. p1 is the better partner.
-	var st := _state(2, [1, 1, 2], [], 1.2, [2])
+	# ⚠ Two neutrals, or #149 refuses every candidate: with no unclaimed star in reach, allying with my
+	# only border would fence me in, and that is a leaving reason — so entry declines it. Correct, but it
+	# makes the fixture unable to say anything about border width.
+	var st := _state(2, [1, 1, 2, -1, -1], [], 1.2, [2])
 	var pick: int = AiController._choose_alliance_partner(st, Player.AiTactic.BALANCED)
 	if pick != 1:
 		_fails.append("picked p%d over the neighbour that ties down more of my systems (p1) — the old "
@@ -204,9 +209,23 @@ func _check_the_hindrance_reasons_are_persona_gated() -> void:
 				if leaves:
 					_fails.append("ECONOMY left on a 1.5x lead — its bar is 1.6x")
 			Player.AiTactic.FORTRESS:
-				if leaves:
-					_fails.append("FORTRESS left because the ally outgrew it — AL-69 says it is loyal and "
-						+ "leaves only for a grievance or the terminal deadlock")
+				# ⚠ ToDo #150 — at 1.5x the fortress DOES leave: AL-62 self-protection, asserted by name in
+				# al69_test. This assertion previously demanded the opposite, from my own misreading that
+				# "loyal" meant "never over size". Loyal means it does not betray OPPORTUNISTICALLY.
+				if not leaves:
+					_fails.append("FORTRESS kept an ally at 1.5x — that is its AL-62 self-protection "
+						+ "threshold and al69_test names it")
+	# ⚠ The case that SEPARATES them: 1.33x is past BALANCED (1.25) but under FORTRESS (1.5).
+	var mid := _state(3, [1, 1, 1, 1], al)
+	mid["allied_victory"] = false
+	mid["tactic"] = Player.AiTactic.BALANCED
+	if not AiController._evaluate_terminate_alliance(mid, 1):
+		_fails.append("BALANCED kept an ally at 1.33x — above its 1.25 bar")
+	mid["tactic"] = Player.AiTactic.FORTRESS
+	if AiController._evaluate_terminate_alliance(mid, 1):
+		_fails.append("FORTRESS left at 1.33x — below its 1.5 bar, so the two personas have the same "
+			+ "threshold after all")
+
 	# ...and ECONOMY does act once the lead is clear (1.6x+), or "never leaves" would satisfy the above.
 	var wide := _state(2, [1, 1, 1, 1], al)
 	wide["allied_victory"] = false
@@ -246,7 +265,7 @@ func _check_persona_shapes_wanting_and_choosing() -> void:
 			+ "one, not the anxious one")
 
 	# Partner choice: p1 borders two of my systems but is weak; p2 borders one and is strong.
-	var st := _state(3, [1, 1, 2], [], 1.2, [], [0, 500, 1000], [0, 500, 1000])
+	var st := _state(3, [1, 1, 2, -1], [], 1.2, [], [0, 500, 1000], [0, 500, 1000, 20])
 	for k in st["known_systems"]:
 		if int(k["owner_id"]) == 2:
 			k["fighter_count"] = 90     # p2 is the powerful neighbour
@@ -381,9 +400,100 @@ func _check_entry_does_not_sign_what_exit_would_break() -> void:
 		_fails.append("accepted an offer from a partner 2.0x my size — same contradiction, other direction")
 	if not AiController._evaluate_incoming_offer(st, Player.AiTactic.BALANCED, 2, {}):
 		_fails.append("refused a viable partner — the guard is cutting more than the contradiction")
-	# ⚠ FORTRESS is loyal: no size ratio makes it leave, so nothing may be filtered away for it either.
-	# Without this the rule would quietly deny the fortress the strong ally that is its whole strategy.
+	# ⚠ ToDo #150 — FORTRESS is loyal but not blind: AL-62 self-protection gives it a 1.5 threshold, so it
+	# screens at 1.5 like it leaves at 1.5. p1 at 2.0x is past that and must be refused; a partner between
+	# the personas` bars is the case that separates them.
 	st["tactic"] = Player.AiTactic.FORTRESS
-	if not AiController._evaluate_incoming_offer(st, Player.AiTactic.FORTRESS, 1, {}):
-		_fails.append("FORTRESS refused a strong partner — it never leaves over size, so it must not "
-			+ "screen for it either")
+	if AiController._evaluate_incoming_offer(st, Player.AiTactic.FORTRESS, 1, {}):
+		_fails.append("FORTRESS accepted a partner at 2.0x — past its own 1.5 self-protection threshold, "
+			+ "so it would leave the pact it just signed")
+	# ...but at 1.3x it stays where BALANCED (1.25) would already go.
+	var mid := _state(3, [1, 1, 1, 1, 2, -1], [], 1.2)
+	mid["tactic"] = Player.AiTactic.FORTRESS
+	if not AiController._evaluate_incoming_offer(mid, Player.AiTactic.FORTRESS, 1, {}):
+		_fails.append("FORTRESS refused a partner at 1.33x — below its 1.5 bar, and refusing there would "
+			+ "deny the fortress the strong ally that is its whole strategy")
+
+
+## ToDo #149 — entry must ask ALL the leaving reasons, not just the size ratio.
+##
+## ⚠ #147 fixed one of three and the measurement barely moved: 56 % -> 55 % of pacts terminated within a
+## turn. The size ratio was not what drove the churn. Reason (3) was — it asked only whether the ally was
+## BIGGER, which one system satisfies, so it fired the turn after almost every signature. Entry and exit
+## have to ask the same question, and the same THRESHOLD is what makes it the same question.
+func _check_entry_checks_EVERY_leaving_reason() -> void:
+	# ── would fence me in ──────────────────────────────────────────────────────────────────────
+	# p1 is my only border and there is no unclaimed star in reach: signing means I can never grow, which
+	# is exactly leaving reason (2).
+	var walled := _state(2, [1, 1], [], 1.2)
+	walled["tactic"] = Player.AiTactic.BALANCED
+	if AiController._choose_alliance_partner(walled, Player.AiTactic.BALANCED) == 1:
+		_fails.append("proposed to my only border with no room left — that pact fences me in, which is a "
+			+ "leaving reason, so it must not be an entry")
+	# ⚠ Control: with a free star in reach the same partner is fine, or the rule would refuse everything.
+	var room := _state(2, [1, 1, -1], [], 1.2)
+	room["tactic"] = Player.AiTactic.BALANCED
+	if AiController._choose_alliance_partner(room, Player.AiTactic.BALANCED) != 1:
+		_fails.append("control failed — with room to grow the same partner is refused too")
+
+	# ── allied with someone who attacked me ────────────────────────────────────────────────────
+	var withEnemy := _state(2, [1, 1, 2, -1], [], 1.2)
+	withEnemy["tactic"] = Player.AiTactic.BALANCED
+	withEnemy["alliances"] = [{"id": "x", "player_a": 1, "player_b": 2, "status": "active"}]
+	withEnemy["new_ai_state"]["attacker_history"] = {2: 3}
+	if AiController._choose_alliance_partner(withEnemy, Player.AiTactic.BALANCED) == 1:
+		_fails.append("proposed to a player allied with someone who has attacked me — the exit rule "
+			+ "leaves over exactly that")
+
+	# ⚠ A "prefer the non-larger candidate" assertion stood here and was removed with the rule it tested:
+	# the counter-check could not make it fail, because the hard bar excludes the too-large partner and the
+	# tie-break already prefers the weaker of two equals. Kept as a note so the gap is not read as an
+	# oversight — see _choose_alliance_partner.
+
+	# ── and leaving reason (3) uses the SAME threshold ─────────────────────────────────────────
+	# An ally 1.2x my size with a weaker rival free must NOT be dropped: 1.2 is under the bar, and the old
+	# test `theirs > mine` — satisfied by a single star — is what drove 55 % of pacts to end within a turn.
+	var al3: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	var mild := _state(5, [1, 1, 1, 1, 1, 1, 2], al3)
+	mild["allied_victory"] = false
+	mild["tactic"] = Player.AiTactic.BALANCED
+	if AiController._evaluate_terminate_alliance(mild, 1):
+		_fails.append("left an ally merely 1.2x my size because some rival is smaller — entry and exit "
+			+ "must use the same threshold, or every pact ends the turn after it starts")
+	# ⚠ Control: past the bar the reason must still fire, or the fix has simply switched it off.
+	var wide := _state(4, [1, 1, 1, 1, 1, 1, 2], al3)
+	wide["allied_victory"] = false
+	wide["tactic"] = Player.AiTactic.BALANCED
+	if not AiController._evaluate_terminate_alliance(wide, 1):
+		_fails.append("control failed — an ally at 1.5x with a weaker rival free is not left either, so "
+			+ "reason (3) has been disabled rather than aligned")
+
+
+## ToDo #150 — a partner's FLEET is no longer a reason to leave.
+##
+## ⚠ Instrumented over 60 games, `partner_str > own_str * 1.5` fired 46 of 62 terminations — more than
+## every other reason together — and it is what kept 56 % of pacts alive for under a turn through both
+## #147 and #149. Those aligned entry and exit on SYSTEMS while the trigger was measured in FLEETS.
+## Systems are production and therefore the path to the threshold; a fleet is spent the turn it attacks,
+## and it swings every turn, so it cannot carry a decision that costs a notice period to reverse.
+func _check_a_big_FLEET_is_not_a_reason_to_leave() -> void:
+	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	# Equal systems (3 each, so no size reason), but the partner's fleet is six times mine.
+	var st := _state(3, [1, 1, 1, -1], al)
+	st["allied_victory"] = false
+	for k in st["known_systems"]:
+		if int(k["owner_id"]) == 1:
+			k["fighter_count"] = 60
+	for t in [Player.AiTactic.BALANCED, Player.AiTactic.ECONOMY, Player.AiTactic.FORTRESS]:
+		st["tactic"] = t
+		if AiController._evaluate_terminate_alliance(st, 1):
+			_fails.append("persona %d left a partner with equal SYSTEMS but a bigger fleet — fleets swing "
+				% t + "every turn and the size rule already covers outgrowing me")
+	# ⚠ Control: the same board with the partner actually holding more SYSTEMS must still end it for
+	# BALANCED, or the removal has simply switched termination off.
+	var bigger := _state(2, [1, 1, 1, -1], al)
+	bigger["allied_victory"] = false
+	bigger["tactic"] = Player.AiTactic.BALANCED
+	if not AiController._evaluate_terminate_alliance(bigger, 1):
+		_fails.append("control failed — a partner at 1.5x my SYSTEMS is not left either, so termination "
+			+ "has been disabled rather than re-based")
