@@ -1,0 +1,125 @@
+extends SceneTree
+
+## FUT-49 / ToDo #151 — ENTRY and EXIT must not contradict each other, for ANY persona.
+##
+## ⚠ This is a PROPERTY test with a COVERAGE GUARD, and both halves exist because of specific failures.
+##
+## The property: if the entry signs with X, the exit must not want to leave X on the very same board. Three
+## spot-checked repairs (#147, #149, #150) each fixed a real inconsistency, and the first two moved the
+## measured churn by nothing, because the condition that actually fired was one nobody had enumerated.
+##
+## The coverage guard: the first version of this test passed immediately — and it passed because its boards
+## could not reach two of the exit rules at all. A green property test over a grid that never exercises the
+## rule proves nothing, which is the single most expensive mistake of this whole work. So the test now
+## asserts that every reason the exit can name is REACHED by the grid, and fails if one is not. A rule that
+## no board can trigger is either dead code or an untested rule; both are findings, not passes.
+##
+## Run: godot --headless --script res://tools/alliance_consistency_test.gd
+
+## ⚠ `weaker_rival_free` is deliberately absent: the coverage guard proved it unreachable (0 of 11664
+## boards, #149 having given it reason (1)'s own condition), and it was removed rather than kept green.
+const REASONS := ["outgrows_me", "fenced_me_in", "allied_with_my_attacker",
+	"endgame_deadlock", "endgame_betray"]
+
+var _fails: Array[String] = []
+var _seen_reason: Dictionary = {}
+var _checked := 0
+var _signed := 0
+
+
+func _init() -> void:
+	for tactic in [Player.AiTactic.BALANCED, Player.AiTactic.FORTRESS, Player.AiTactic.ECONOMY]:
+		for mine in [2, 3, 5]:
+			for theirs in [1, 2, 3, 4, 6, 8]:
+				for free in [0, 1, 3]:
+					for third in [0, 1, 3]:
+						for record in [false, true]:
+							for near in [true, false]:
+								for bloc in [false, true]:
+									for alive in [4, 3, 2]:
+										_check(tactic, mine, theirs, free, third, record, near,
+											bloc, alive)
+	print("[cons] %d Bretter, %d Unterschriften" % [_checked, _signed])
+	var missing: Array = []
+	for r in REASONS:
+		var n: int = int(_seen_reason.get(r, 0))
+		print("[cons] Grund %-24s von der Prüfung erreicht: %d" % [r, n])
+		if n == 0:
+			missing.append(r)
+	var ok := true
+	if not missing.is_empty():
+		ok = false
+		print("[cons] FAIL — unreachable exit reason(s): %s. A rule no board can trigger is dead code or"
+			% ", ".join(missing))
+		print("[cons]        an untested rule — either way the green above would have been meaningless.")
+	for f in _fails.slice(0, 10):
+		print("[cons] FAIL — %s" % f)
+	if _fails.size() > 10:
+		print("[cons] … and %d more of the same" % (_fails.size() - 10))
+	if not _fails.is_empty():
+		ok = false
+		print("[cons] FAIL — %d boards where the entry signs what the exit drops at once" % _fails.size())
+	if ok:
+		print("[cons] RESULT PASS — every reason reachable, no board contradicts itself")
+	else:
+		print("[cons] RESULT FAIL")
+	quit(0 if ok else 1)
+
+
+## One board. p1 is the candidate partner, p2 a third player, plus `free` unclaimed stars.
+## `near` puts everyone inside MAX_SYSTEM_DISTANCE; with `near == false` the free stars and the third
+## player sit out of reach, which is the only way `fenced_me_in` can arise at all.
+## `bloc` allies the partner with p2 — the shape that made the grievance rule a landmine (#151).
+func _state(tactic: int, mine: int, theirs: int, free: int, third: int, record: bool, near: bool,
+		bloc: bool, alive: int, allied: bool) -> Dictionary:
+	var far: float = UniverseGenerator.MAX_SYSTEM_DISTANCE * 4.0
+	var owned: Array = []
+	for i in range(mine):
+		owned.append({"position": Vector2(i * 5, 0), "owner_id": 0, "fighter_count": 10,
+			"bomber_count": 0, "system_id": 100 + i})
+	var known: Array = []
+	for k in range(theirs):
+		known.append({"position": Vector2(60 + k * 5, 0), "owner_id": 1, "fighter_count": 10,
+			"bomber_count": 0, "system_id": 200 + k})
+	for k in range(third):
+		known.append({"position": Vector2((120 + k * 5) if near else (far + k * 5), 0), "owner_id": 2,
+			"fighter_count": 10, "bomber_count": 0, "system_id": 300 + k})
+	for k in range(free):
+		known.append({"position": Vector2((180 + k * 5) if near else (far * 2 + k * 5), 0),
+			"owner_id": -1, "fighter_count": 0, "bomber_count": 0, "system_id": 400 + k})
+	var infos: Array = []
+	for i in range(4):
+		infos.append({"id": i, "is_eliminated": i >= alive})
+	var als: Array = []
+	if allied:
+		als.append({"id": "al_0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 29})
+	if bloc:
+		als.append({"id": "al_1", "player_a": 1, "player_b": 2, "status": "active", "formed_turn": 20})
+	return {
+		"player_id": 0, "tactic": tactic, "current_turn": 30,
+		"owned_systems": owned, "known_systems": known, "my_fleets": [],
+		"alliances": als, "negotiations": [], "players_info": infos,
+		"own_dominance": 1.0, "allied_victory": false, "ruleset": Ruleset.new(),
+		"new_ai_state": {"alliance_cooldowns": {}, "attacker_history": ({2: 3} if record else {})},
+	}
+
+
+func _check(tactic: int, mine: int, theirs: int, free: int, third: int, record: bool, near: bool,
+		bloc: bool, alive: int) -> void:
+	_checked += 1
+	var before := _state(tactic, mine, theirs, free, third, record, near, bloc, alive, false)
+	var accepts: bool = AiController._evaluate_incoming_offer(before, tactic, 1, {})
+	var proposes: bool = AiController._choose_alliance_partner(before, tactic) == 1
+	# Coverage is counted over ALL boards with the pact in place, signed or not: the question "can this
+	# rule fire at all" is about the rule, not about how the board was reached.
+	var after := _state(tactic, mine, theirs, free, third, record, near, bloc, alive, true)
+	var reason: String = AiController._terminate_reason(after, 1)
+	if reason != "":
+		_seen_reason[reason] = int(_seen_reason.get(reason, 0)) + 1
+	if not (accepts or proposes):
+		return
+	_signed += 1
+	if reason != "":
+		_fails.append(("persona %d, mine=%d theirs=%d free=%d third=%d rec=%s near=%s bloc=%s alive=%d — "
+			+ "%s, then leaves for `%s`") % [tactic, mine, theirs, free, third, str(record), str(near),
+			str(bloc), alive, ("accepts" if accepts else "proposes"), reason])

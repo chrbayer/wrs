@@ -196,7 +196,11 @@ func _check_the_hold_is_a_reason_to_STAY() -> void:
 func _check_the_hindrance_reasons_are_persona_gated() -> void:
 	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
 	# The ally holds 1.5x my systems — reason (1), which BALANCED acts on.
-	var st := _state(2, [1, 1, 1], al)
+	# ⚠ ToDo #151 — the two -1 stars keep reason (2) OUT of this board. It was dead code when this
+	# test was written (it asked `border.is_empty()`, which is false whenever you border your own
+	# ally), so every fixture here happened to be a fenced-in board and stopped testing its own
+	# subject the moment the rule came alive.
+	var st := _state(2, [1, 1, 1, -1, -1], al)
 	st["allied_victory"] = false   # keep the endgame branch out of it: 5 players are alive
 	for t in [Player.AiTactic.BALANCED, Player.AiTactic.ECONOMY, Player.AiTactic.FORTRESS]:
 		st["tactic"] = t
@@ -216,7 +220,7 @@ func _check_the_hindrance_reasons_are_persona_gated() -> void:
 					_fails.append("FORTRESS kept an ally at 1.5x — that is its AL-62 self-protection "
 						+ "threshold and al69_test names it")
 	# ⚠ The case that SEPARATES them: 1.33x is past BALANCED (1.25) but under FORTRESS (1.5).
-	var mid := _state(3, [1, 1, 1, 1], al)
+	var mid := _state(3, [1, 1, 1, 1, -1, -1], al)
 	mid["allied_victory"] = false
 	mid["tactic"] = Player.AiTactic.BALANCED
 	if not AiController._evaluate_terminate_alliance(mid, 1):
@@ -227,7 +231,7 @@ func _check_the_hindrance_reasons_are_persona_gated() -> void:
 			+ "threshold after all")
 
 	# ...and ECONOMY does act once the lead is clear (1.6x+), or "never leaves" would satisfy the above.
-	var wide := _state(2, [1, 1, 1, 1], al)
+	var wide := _state(2, [1, 1, 1, 1, -1, -1], al)
 	wide["allied_victory"] = false
 	wide["tactic"] = Player.AiTactic.ECONOMY
 	if not AiController._evaluate_terminate_alliance(wide, 1):
@@ -284,7 +288,7 @@ func _check_persona_shapes_wanting_and_choosing() -> void:
 func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
 	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
 	# Level partner, 3 against 3: below every bar, so a record ALONE must not end the pact.
-	var level := _state(3, [1, 1, 1], al)
+	var level := _state(3, [1, 1, 1, -1, -1], al)
 	level["allied_victory"] = false
 	level["tactic"] = Player.AiTactic.BALANCED
 	level["new_ai_state"]["attacker_history"] = {1: 4}
@@ -296,7 +300,7 @@ func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
 	# pragmatic about it (x0.92). Each persona gets a board that sits between its two bars, so the check
 	# fails if the factors are ever made equal again.
 	# BALANCED: bar 1.25, with a record 1.1. Seven systems against six is 1.17 — between the two.
-	var b := _state(6, [1, 1, 1, 1, 1, 1, 1], al)
+	var b := _state(6, [1, 1, 1, 1, 1, 1, 1, -1, -1], al)
 	b["allied_victory"] = false
 	b["tactic"] = Player.AiTactic.BALANCED
 	if AiController._evaluate_terminate_alliance(b, 1):
@@ -305,7 +309,7 @@ func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
 	if not AiController._evaluate_terminate_alliance(b, 1):
 		_fails.append("BALANCED`s bar did not drop with the record — 1.17x should clear the floored 1.1")
 	# ECONOMY: bar 1.6, with a record 1.47. Three against two is 1.5 — between the two.
-	var e := _state(2, [1, 1, 1], al)
+	var e := _state(2, [1, 1, 1, -1, -1], al)
 	e["allied_victory"] = false
 	e["tactic"] = Player.AiTactic.ECONOMY
 	if AiController._evaluate_terminate_alliance(e, 1):
@@ -317,7 +321,7 @@ func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
 	# or the assertion is vacuous: 1.6*0.92 = 1.47 against 1.6*0.8 = 1.28. Seven systems to my five is
 	# 1.40 — above the harsh discount, below the mild one. A first version used 1.17x, which is under BOTH,
 	# so making the two factors equal changed nothing and the counter-check came back empty.
-	var e2 := _state(5, [1, 1, 1, 1, 1, 1, 1], al)
+	var e2 := _state(5, [1, 1, 1, 1, 1, 1, 1, -1, -1], al)
 	e2["allied_victory"] = false
 	e2["tactic"] = Player.AiTactic.ECONOMY
 	e2["new_ai_state"]["attacker_history"] = {1: 2}
@@ -479,7 +483,9 @@ func _check_entry_checks_EVERY_leaving_reason() -> void:
 func _check_a_big_FLEET_is_not_a_reason_to_leave() -> void:
 	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
 	# Equal systems (3 each, so no size reason), but the partner's fleet is six times mine.
-	var st := _state(3, [1, 1, 1, -1], al)
+	# ⚠ ToDo #151 — TWO free stars, not one: ECONOMY's room threshold IS one (`_room_bar`), so a single
+	# free star left this board fenced-in for that persona alone and the fleet assertion tested the fence.
+	var st := _state(3, [1, 1, 1, -1, -1], al)
 	st["allied_victory"] = false
 	for k in st["known_systems"]:
 		if int(k["owner_id"]) == 1:

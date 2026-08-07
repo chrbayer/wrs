@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#151`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#153`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -399,6 +399,62 @@
     Maschine. Acht Arme sind unabhängig (eigener Seed, eigenes Verzeichnis), laufen jetzt gleichzeitig:
     **25 min → 3,6 min**, Ergebnis bitgleich. Die Spiele INNERHALB eines Arms bleiben bewusst seriell —
     das Aufteilen würde jedem Arbeiter einen anderen Seed-Bereich geben und die Paarung still entkoppeln.
+
+- **#151 ✅ Ein- und Ausgang vollständig abgeglichen — vier Defekte, die sich alle als NULLEN tarnten**
+  (Prüfschritt `cons`, `tools/alliance_consistency_test.gd`). Ausgangsfrage war: *sind die Drücke
+  Persona-abhängig und ist es über alle Personas stimmig?* Antwort war nein, an vier Stellen.
+
+  | Befund | wie er aussah | wie er gefunden wurde |
+  |---|---|---|
+  | Zaunregel (2) fragte `border.is_empty()` — „ich grenze an NIEMANDEN", **Verbündete mitgezählt**; man grenzt aber fast immer an den Verbündeten, den man gerade unterschrieben hat | 0 Auslösungen, sah aus wie „kommt halt nicht vor" | Abdeckungszähler |
+  | Regel (3) „schwächerer Rivale frei" bekam durch **#149** die Bedingung von Regel (1), die vorher zurückkehrt | 0 von 11664 Brettern | Abdeckungszähler |
+  | Beschwerderegel las `_get_known_enemies_filtered` = jeden **gescouteten** Spieler als „Feind" | 0 — weil Dreierblöcke nie entstanden; **#150 hätte die Mine scharf gemacht** | Codelesen |
+  | Eingang prüfte die beiden **Endspiel**-Gründe gar nicht | **1005 widersprüchliche Bretter** | Eigenschaftsprüfung |
+
+  - ✅ **Der Eingang fragt jetzt die ECHTE Ausgangsregel** (AL-76): er baut das Brett, das die Unterschrift
+    erzeugen würde, und ruft `_terminate_reason`. Vorher war es ein handgepflegter Spiegel — und ein
+    Spiegel driftet. Damit gibt es nichts mehr synchron zu halten; das ist, was #147 mit „eine Regel,
+    beide Seiten" gemeint hatte und nur für den ersten Grund einlöste.
+  - ⚠ **Eine Ausnahme, und sie steht ausdrücklich in der Req:** die Klausel „ein geteilter Sieg ist nah,
+    wirf ihn nicht weg" gilt am Eingang NICHT. Sie schützt eine bereits angelaufene Haltedauer; für einen
+    Pakt, den es nicht gibt, gibt es keine. Geerbt hat sie jeden Einwand überstimmt — Partner mit
+    doppelter Größe eingeschlossen.
+  - ✅ **FORTRESS trägt jetzt auch nach** (`ALLY_GRUDGE_FORTRESS 0.88`). `_lead_bar` gab für die Festung
+    `return 1.5` **oberhalb** des Groll-Zweigs zurück, ihre Geduld bewegte sich also als einzige nicht.
+    Loyal heißt „ich verrate nicht opportunistisch", nicht „ich ignoriere, was du mir getan hast".
+  - ✅ **Die Staffel liegt in `ship_types.gd`** (`ALLY_LEAD_BAR_*`, `ALLY_GRUDGE_*`, `ALLY_ROOM_BAR_*`),
+    nach Projektregel und weil verstreute Literale genau so auseinanderlaufen: die Raumschwelle war am
+    Ausgang persona-gestaffelt und am Eingang eine hartcodierte 0.
+  - ⚠ **DIE MESSUNG IST NEGATIV, und das gehört hierher:** `docs/sim-runs/hdip-cons151`, 1600 Spiele,
+    gepaart. Fluktuation binnen einer Runde **26,5 % → 27,3 %**, geteilte Siege 136 → 129, Zeitabläufe
+    528 → 540 — alles im Rauschen, **keine** Verbesserung. Das war absehbar: der #150-Bericht hatte selbst
+    notiert, dass der Rest aus Brettern kommt, die sich **ändern**. Ein Widerspruch lässt sich abstellen,
+    ein Zustandswechsel nicht. Der Wert dieser Arbeit liegt in den vier Defekten und der Prüfung, nicht
+    in der Kennzahl.
+  - ⚠ **Die Prüfung hat einen ABDECKUNGSZÄHLER**, und der ist der eigentliche Ertrag. Ihre erste Fassung
+    war nach zehn Minuten grün — über ein Raster, das zwei der Regeln gar nicht erreichen konnte. Sie
+    scheitert jetzt, wenn ein Ausgangsgrund von keinem Brett ausgelöst wird: **ein Grund, der nie feuert,
+    und ein Grund, den es nicht gibt, sehen von außen gleich aus.** Beide Gegenproben belegt (alte
+    Zaunbedingung → Abdeckung schlägt an; Endspielgründe am Eingang übersprungen → 1005 Widersprüche).
+  - ⚠ **Auch die hdip-Bretter waren betroffen:** sie hatten keinen freien Stern und nur den Verbündeten
+    als Nachbarn, also feuerte die neu lebendige Zaunregel in allen und überdeckte jede andere
+    Zusicherung — sieben Fixtures brauchten zwei neutrale Sterne, eines für ECONOMY sogar zwei statt
+    eines. Tests, die geschrieben wurden, während eine Regel tot war, prüfen sie nicht.
+  - ⚠ **Korrektur an `hdip-churn-150/ANALYSIS.md`:** dort standen 623 Zeitabläufe im Kontrollarm, die
+    archivierten Summaries sagen **626** — wie in allen drei Serien. Übertragungsfehler; hat mich in
+    diesem Lauf eine halbe Stunde Suche in einem Arm gekostet, der nie ein Problem hatte.
+  - **Offen daraus: Blöcke entstehen praktisch nicht** (1 Dreierblock in 800 Spielen, vorher 2). Die
+    Beschwerdemine hätte jeden gesprengt — sie war aber nicht der Grund, dass keine entstehen. Für
+    FUT-49, dessen Prämisse Blöcke sind, ist das der wichtigere Befund. → **#152**
+
+- **#152** **Warum entstehen in der Heuristik praktisch keine Blöcke?** 1 von 800 Spielen erreicht einen
+  Dreierblock, keines einen Viererblock (`docs/sim-runs/hdip-cons151`). Die bekannten Kandidaten sind der
+  Aufnahmeweg (eine bilaterale Verhandlung **je Mitglied**, atomare Aufnahme — bei vier Spielern muss ein
+  Neuling zwei Verhandlungen gleichzeitig durchbringen) und die Phase-C-Sperre aus #143 (kein Vorschlag,
+  solange **irgendeine** eigene Verhandlung offen ist), die genau das verhindern könnte.
+  ⚠ **Erst messen, welcher Schritt die Aufnahme abbricht** — `negotiation_blocked` mit Grund zählen, wie
+  bei #150 die Kündigungsgründe. Zwei Reparaturen ohne Wirkung waren dort der Preis fürs Raten.
+  **Warum es zählt:** FUT-49 misst Bündnisökonomie an Blöcken; ohne Blöcke misst der Diplo-Arm nur Paare.
 
 - **#148** **JEDER Kündigungsgrund gilt schon am Eingang — und im LLM-Zweig macht die Ereignisform ihn
   danach dauerhaft unsichtbar.** Nutzerfrage nach #147, am Code nachgezählt. ⚠ Mein erster Eintrag nannte

@@ -50,9 +50,14 @@ beide Seiten dieselbe Funktion fragen.
 
 ## 3. Die Kontrolle
 
-Der Arm **ohne** Diplomatie ist **bitgleich** zur ersten Serie: 76,5 Runden, 623 Zeitabläufe, Alleinsiege
+Der Arm **ohne** Diplomatie ist **bitgleich** zur ersten Serie: 76,5 Runden, 626 Zeitabläufe, Alleinsiege
 88 / 22 / 37 / 30. Das belegt zweierlei — die Änderungen berühren ausschließlich den Diplomatie-Pfad, und
 die Parallelisierung der acht Arme hat am Ergebnis nichts verändert.
+
+⚠ **Korrektur (2026-08-07):** hier stand **623**. Die archivierten `summary-rot*-none.json` dieses Laufs
+summieren sich auf **626**, ebenso die von `hdip-ab-143` und `hdip-cons151`. Die Aussage „bitgleich" war
+richtig, die Zahl abgeschrieben — und sie hat mich beim nächsten Lauf eine halbe Stunde Fehlersuche in
+einem Arm gekostet, der nie ein Problem hatte.
 
 ## 4. Punkte nach 3/1/0
 

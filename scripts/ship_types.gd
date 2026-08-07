@@ -285,6 +285,29 @@ const SHARED_WIN_MIN_HOLD_TURNS: int = 5
 # (#117), now under the pressure line that names the situation, and one `terminate` vetoes the win.
 const TOTAL_BLOC_CONFIRM_TURNS: int = 1
 
+# FUT-49 / ToDo #151 — THE PERSONA LADDER FOR ALLIANCE PATIENCE, in one place.
+#
+# Both sides of an alliance decision ask these: the entry (may I sign this?) and the exit (do I stay?)
+# run through the same functions, `AiController._lead_bar` / `_room_bar`. They lived as literals inside
+# those functions, and the literals drifted — the exit graded the room threshold per persona while the
+# entry hard-coded 0, and the fleet/systems split of #150 came about the same way. Named together, a
+# change to one persona's appetite cannot silently leave the others behind.
+#
+# LEAD_BAR: how far an ally may outgrow me, in SYSTEMS (production, hence the path to the threshold —
+# a fleet is spent the turn it attacks and swings every round; see ToDo #150).
+const ALLY_LEAD_BAR_BALANCED: float = 1.25   # most willing to act
+const ALLY_LEAD_BAR_FORTRESS: float = 1.5    # AL-62 self-protection: loyal, but not blind
+const ALLY_LEAD_BAR_ECONOMY: float = 1.6     # pragmatic — only the clearest case
+# GRUDGE: the factor applied when this partner has attacked me BEFORE the pact (AL-21 means it can only
+# be pre-alliance history). It lowers patience; it never triggers a walk-out on its own.
+const ALLY_GRUDGE_BALANCED: float = 0.8      # holds a grudge
+const ALLY_GRUDGE_FORTRESS: float = 0.88     # slower to act, but it does not forget
+const ALLY_GRUDGE_ECONOMY: float = 0.92      # counts ledgers, not slights
+const ALLY_LEAD_BAR_FLOOR: float = 1.1       # a discount may not turn "bigger at all" into a reason
+# ROOM_BAR: how many free stars within reach a persona insists on before the pact counts as a wall.
+const ALLY_ROOM_BAR_ECONOMY: int = 1         # growth is its purpose; one star left is already too few
+const ALLY_ROOM_BAR_DEFAULT: int = 0
+
 const CHAT_RECIPIENT_BLOC: int = -3
 
 const PROTOCOL_VERSION: int = 11  # v11: only UNALLIED players may be admitted (ToDo #131) — the

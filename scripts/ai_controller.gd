@@ -3146,10 +3146,7 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 	# ⚠ The PREFERENCE for a smaller partner is deliberately NOT applied here: refusing a good offer
 	# because a hypothetically better one might exist would leave the AI waiting for an offer nobody is
 	# obliged to make. Only the hard reasons bar an acceptance.
-	if not _would_leave_at_once(state, partner_id, state.get("tactic", tactic),
-			_seen_systems(state), state.get("owned_systems", []).size(),
-			AllianceRules.front_situation(state),
-			state["new_ai_state"].get("attacker_history", {})).is_empty():
+	if not _would_leave_at_once(state, partner_id, state.get("tactic", tactic)).is_empty():
 		return false
 	# Reject if already allied (should not happen, but guard it)
 	if partner_id in _get_ally_ids(pid, state["alliances"]):
@@ -3188,7 +3185,17 @@ static func _compute_known_strength(state: Dictionary, player_id: int) -> float:
 ## stalemate (nobody can win). So break the alliance to go for the solo win when either (a) only you
 ## and this ally remain uneliminated, or (b) you are the clear stronger party (own >= partner * 1.5)
 ## and few rivals remain — you no longer need the pact and must beat them to win.
+## ToDo #151 — the boolean wrapper. Everything below reports WHICH rule fired, because the entry side has
+## returned reasons since #147 and a bool cannot be checked against a token. It also ends the ad-hoc
+## instrumentation: the probe that finally found the churn cause was a temporary patch, and the two repairs
+## before it aimed at rules that turned out to fire zero times.
 static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> bool:
+	return _terminate_reason(state, partner_id) != ""
+
+
+## "" = stay. Otherwise the token of the reason to leave; the same vocabulary `_would_leave_at_once` uses
+## for the entry, so the two can be compared name by name (tools/alliance_consistency_test.gd).
+static func _terminate_reason(state: Dictionary, partner_id: int, hypothetical: bool = false) -> String:
 	var pid: int = state["player_id"]
 	var own_str: float = _compute_known_strength(state, pid)
 	var partner_str: float = _compute_known_strength(state, partner_id)
@@ -3219,17 +3226,22 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	var sit_t: Dictionary = AllianceRules.front_situation(state)
 	var mine_t: int = state.get("owned_systems", []).size()
 	var theirs_t: int = 0
-	var others_t: Dictionary = {}
 	for k in state.get("known_systems", []):
 		var o: int = int(k.get("owner_id", -1)) if k is Dictionary else int(k.owner_id)
 		if o == partner_id:
 			theirs_t += 1
-		elif o >= 0 and o != state["player_id"]:
-			others_t[o] = int(others_t.get(o, 0)) + 1
 	# ⚠ ...but FIRST the reason to STAY. Since #132 a shared win needs the bloc to have stood
 	# SHARED_WIN_MIN_HOLD_TURNS, so a pact two turns from paying out is worth more than anything below.
 	# Without this the heuristic would break its own victory — it has no other way to know one is coming.
-	if bool(state.get("allied_victory", false)):
+	# ⚠ ToDo #151 — `not hypothetical`. This clause is the one thing the entry must NOT inherit from the
+	# exit, and the delegation made it inherit it: asked about a pact that does not exist yet, the bloc it
+	# would create is younger than the hold time and often already past 60 % of the visible map, so the
+	# clause answered "a win is close, do not throw it away" and waved through every objection below —
+	# a partner at twice my size included.
+	#
+	# It is a reason to KEEP something, not a reason to acquire it. The payout it protects only exists
+	# because the pact has already been standing; a pact I have not signed has no hold time to lose.
+	if bool(state.get("allied_victory", false)) and not hypothetical:
 		var age_t: int = AllianceRules.bloc_age(state["player_id"], state["alliances"],
 			int(state.get("current_turn", 0)))
 		if age_t >= 0 and age_t < ShipTypes.SHARED_WIN_MIN_HOLD_TURNS:
@@ -3241,7 +3253,7 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 				if o2 >= 0:
 					seen_t += 1
 			if members_t.size() >= 2 and seen_t > 0 and float(share_t) / float(seen_t) >= 0.6:
-				return false   # a win is close and the clock is still running — do not throw it away
+				return ""   # a win is close and the clock is still running — do not throw it away
 	# ⚠ PERSONA-GATED, and it was not in the first version — the MP scenario caught it where the unit test
 	# did not: FORTRESS is loyal (AL-69) and started breaking pacts the turn after signing them, because
 	# these reasons fired for everyone. A reason to leave is not a reason for EVERY character to leave.
@@ -3255,7 +3267,7 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	# (1) the ally outgrew me: a partner that keeps pulling ahead is not a shield, it is the player I will
 	# have to beat, and every turn inside the pact is a turn I cannot.
 	if mine_t > 0 and theirs_t > 0 and float(theirs_t) / float(mine_t) >= lead_bar:
-		return true
+		return "outgrows_me"
 	# ⚠ ToDo #150 — the FORTRESS branch moved BELOW the size check. It sat above while the fortress had no
 	# size threshold at all; now that AL-62 self-protection gives it 1.5, routing it away first meant the
 	# rule could never fire for the one persona whose test names it.
@@ -3266,36 +3278,68 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 	#
 	# ⚠ ToDo #142 — ECONOMY used to return to the grievances just above this, so the one reason that is
 	# entirely about GROWTH never reached the persona whose purpose is growth. It reads it soonest now.
-	var room_bar: int = 1 if t_h == Player.AiTactic.ECONOMY else 0
-	if int(sit_t["free_near"]) <= room_bar and (sit_t["border"] as Dictionary).is_empty():
-		return true
+	# ⚠ ToDo #151 — this asked `border.is_empty()`, i.e. "I border NOBODY", allies included. But you almost
+	# always border the ally you just signed with — that is usually WHY you signed — so the condition was
+	# unreachable and the rule was dead code. It fired 0 times in the 60-game probe, and I read that as "the
+	# reason does not come up" when it actually meant "the reason cannot come up". What the comment above
+	# always claimed, and what the entry side has checked correctly since #147, is: every border that is
+	# left is an ALLY.
+	if int(sit_t["free_near"]) <= _room_bar(t_h) and _only_allied_borders(state, sit_t):
+		return "fenced_me_in"
 	if t_h == Player.AiTactic.ECONOMY:
 		# (3) is opportunism — siding with a weaker rival against an overmighty ally. Not this persona`s
 		# move; it leaves over the ledger, not over an opening.
 		return _terminate_grievance_reasons(state, partner_id)
-	# (3) a weaker rival is free: siding with them instead puts the overmighty ally between two fronts.
+	# ⚠ ToDo #151 — reason (3), "a weaker rival is free, side with them instead", is GONE because it had
+	# become unreachable. #149 raised its threshold to `lead_bar` to stop it firing on every pact — but
+	# that is character for character the condition of reason (1) above, which returns first. The coverage
+	# guard in tools/alliance_consistency_test.gd found it: 0 of 11664 boards, while every other reason
+	# fired thousands of times. It had been dead since #149 and no measurement could have shown it, since a
+	# rule that never fires and a rule that was removed look identical from the outside.
 	#
-	# ⚠ ToDo #149 — "OVERMIGHTY", i.e. past `lead_bar`, not merely one system bigger. The old test was
-	# `theirs > mine`, which an ally clears by a single star — so this reason fired on almost every pact
-	# the turn after signing, and it, not the size ratio of #147, is what drove the churn: 55 % of pacts
-	# terminated within one turn even AFTER the entry filter went in. Entry and exit have to ask the same
-	# question, and the same threshold is what makes them the same question.
-	for o3 in others_t:
-		if float(others_t[o3]) < float(theirs_t) and float(theirs_t) >= float(mine_t) * lead_bar:
-			return true
+	# Its intent survives where it belongs: preferring the weaker of two candidates is a question for
+	# partner CHOICE, and `_tie_better` has done exactly that per persona since #141. Termination is about
+	# whether this pact still serves me, not about whether a nicer one might exist.
 	return _terminate_grievance_reasons(state, partner_id)
+
+
+## ToDo #151 — the room a persona insists on having. Asked by BOTH sides; the exit used to grade it
+## (ECONOMY tolerates one star less) while the entry hard-coded `== 0`, so an ECONOMY could sign at one
+## free star and drop the pact on the same board next turn. Same shape as the #150 fleet/systems split.
+static func _room_bar(tactic: int) -> int:
+	return (ShipTypes.ALLY_ROOM_BAR_ECONOMY if tactic == Player.AiTactic.ECONOMY
+		else ShipTypes.ALLY_ROOM_BAR_DEFAULT)
+
+
+## True when every neighbour still within reach is an ally — the map is a wall and the pact is the wall.
+static func _only_allied_borders(state: Dictionary, sit: Dictionary) -> bool:
+	var allies: Array = _get_ally_ids(state["player_id"], state["alliances"])
+	for o in (sit["border"] as Dictionary):
+		if not int(o) in allies:
+			return false
+	return true
 
 
 ## The GRIEVANCE half of AL-62, split out by ToDo #137 so every persona can reach it while the
 ## "this pact hinders me" reasons stay gated. FORTRESS leaves only for these.
-static func _terminate_grievance_reasons(state: Dictionary, partner_id: int) -> bool:
+static func _terminate_grievance_reasons(state: Dictionary, partner_id: int) -> String:
 	var own_str: float = _compute_known_strength(state, state["player_id"])
 	var partner_str: float = _compute_known_strength(state, partner_id)
-	# Conflict of interest: partner also allied with an enemy of ours
+	# Conflict of interest: the partner is also allied with someone who has ATTACKED me.
+	#
+	# ⚠ ToDo #151 — this read `_get_known_enemies_filtered`, whose name promises enemies and whose body
+	# returns every player whose system I have ever scouted. In a bloc of three that is always true of my
+	# own co-member, so every bloc above a pair would have dissolved itself the turn it formed. It never
+	# showed up in measurement because #150 was what first let pacts live long enough to build one — the
+	# rule was a landmine armed by the previous fix, not a dormant bug.
+	#
+	# `attacker_history` is the same signal the entry uses for `allied_with_my_attacker`, so the two now
+	# refuse and abandon the same partners.
+	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
 	var partner_allies: Array = _get_ally_ids(partner_id, state["alliances"])
-	for eid in _get_known_enemies_filtered(state):
-		if eid in partner_allies:
-			return true
+	for a_id in partner_allies:
+		if int(a_id) != state["player_id"] and attackers.has(int(a_id)):
+			return "allied_with_my_attacker"
 	# TODO-92: betray to win — PERSONA-dependent, not blanket behaviour (only when a shared/allied victory
 	# is NOT on; otherwise keep the pact and win together). Each diplomatic tactic has its own loyalty:
 	# FORTRESS is loyal (breaks only the terminal 1v1 deadlock — win-or-never, never opportunistic),
@@ -3310,17 +3354,17 @@ static func _terminate_grievance_reasons(state: Dictionary, partner_id: int) -> 
 		# (a) terminal deadlock: only you and this ally remain — you can NEVER win while allied. Every
 		# diplomatic persona breaks it (a permanent draw is no persona's goal), so a game always resolves.
 		if alive <= 2:
-			return true
+			return "endgame_deadlock"
 		# (b) opportunistic betrayal while others still stand — gated by persona:
 		#   BALANCED: readily, once moderately ahead (>=1.3x) with <=3 left.
 		#   ECONOMY:  pragmatic, only when clearly dominant (>=1.6x) with <=3 left.
 		#   FORTRESS: loyal — never betrays opportunistically (only case (a) above).
 		if alive <= 3 and partner_str > 0.0:
 			if tactic == Player.AiTactic.BALANCED and own_str >= partner_str * 1.3:
-				return true
+				return "endgame_betray"
 			if tactic == Player.AiTactic.ECONOMY and own_str >= partner_str * 1.6:
-				return true
-	return false
+				return "endgame_betray"
+	return ""
 
 
 ## AL-59: Should the AI seek a new alliance this turn?
@@ -3379,10 +3423,14 @@ static func _evaluate_alliance_want(state: Dictionary, tactic: int) -> bool:
 		Player.AiTactic.ECONOMY:
 			# Growth IS its purpose, so it reads the room ANTICIPATING: one star left is already the
 			# writing on the wall. Fronts alone never move it; it is pragmatic, not anxious.
-			return free_near <= 1 or dom_below(dom, 1.0)
+			return free_near <= _room_bar(t_w) or dom_below(dom, 1.0)
 		_:
 			# BALANCED: the two-front problem, the moment growth actually stops, or falling behind.
-			return fronts >= 2 or free_near == 0 or dom_below(dom, 1.0)
+			# ToDo #151 — `_room_bar`, the same "how much room this persona insists on" the exit rule and
+			# the entry filter ask. The two literals here were 1 and 0, i.e. already exactly that value;
+			# naming it means a future change to a persona's appetite cannot move one of the three and
+			# leave the others behind, which is how the fleet/systems split of #150 came about.
+			return fronts >= 2 or free_near <= _room_bar(t_w) or dom_below(dom, 1.0)
 
 
 ## FUT-49 / ToDo #147 — from what size ratio does this persona consider a partner "outgrowing" it?
@@ -3399,12 +3447,24 @@ static func _lead_bar(tactic: int, had_record: bool) -> float:
 	# including FORTRESS — this is defensive, not opportunistic"), and I nearly deleted it because the
 	# check that implemented it measured the wrong thing. Loyal is not blind: the fortress does not betray
 	# opportunistically, but it does not stay chained to someone who has outgrown it either.
-	if tactic == Player.AiTactic.FORTRESS:
-		return 1.5
-	var bar: float = 1.6 if tactic == Player.AiTactic.ECONOMY else 1.25
+	# ⚠ ToDo #151 — FORTRESS used to `return 1.5` right here, ABOVE the grudge, so a partner with a record
+	# of attacking it moved its patience by nothing while the other two dropped theirs. That is not what
+	# loyalty means: loyal is "I do not betray opportunistically", not "I ignore what you did to me". A
+	# defensive persona has the MOST reason to watch a proven aggressor grow.
+	var bar: float = ShipTypes.ALLY_LEAD_BAR_BALANCED
+	if tactic == Player.AiTactic.ECONOMY:
+		bar = ShipTypes.ALLY_LEAD_BAR_ECONOMY
+	elif tactic == Player.AiTactic.FORTRESS:
+		bar = ShipTypes.ALLY_LEAD_BAR_FORTRESS
 	if had_record:
-		var grudge: float = 0.92 if tactic == Player.AiTactic.ECONOMY else 0.8
-		bar = maxf(1.1, bar * grudge)
+		# ECONOMY barely flinches (it counts ledgers, not slights), FORTRESS a little less than BALANCED —
+		# it is slower to act on anything, but it does not forget.
+		var grudge: float = ShipTypes.ALLY_GRUDGE_BALANCED
+		if tactic == Player.AiTactic.ECONOMY:
+			grudge = ShipTypes.ALLY_GRUDGE_ECONOMY
+		elif tactic == Player.AiTactic.FORTRESS:
+			grudge = ShipTypes.ALLY_GRUDGE_FORTRESS
+		bar = maxf(ShipTypes.ALLY_LEAD_BAR_FLOOR, bar * grudge)
 	return bar
 
 
@@ -3426,30 +3486,24 @@ static func _seen_systems(state: Dictionary) -> Dictionary:
 ## signature — they can all be true at the moment it is made.
 ##
 ## Returns "" when the candidate is fine, else the reason it would be abandoned for.
-static func _would_leave_at_once(state: Dictionary, cand: int, tactic: int, seen: Dictionary,
-		mine_count: int, sit: Dictionary, attackers: Dictionary) -> String:
-	# (1) already outgrowing me past my own patience — #147.
-	if mine_count > 0 and float(int(seen.get(cand, 0))) / float(mine_count) >= _lead_bar(tactic,
-			attackers.has(cand)):
-		return "outgrows_me"
-	# (2) it would fence me in: no unclaimed star within reach, and this candidate is the LAST border that
-	# is not already an ally. Signing turns the map into a wall — the exit rule calls that "the alliance IS
-	# the thing stopping me", so it is no better as an entry.
-	if int(sit["free_near"]) == 0:
-		var others_left := false
-		var allies: Array = _get_ally_ids(state["player_id"], state["alliances"])
-		for o in (sit["border"] as Dictionary):
-			if int(o) != cand and not int(o) in allies:
-				others_left = true
-				break
-		if not others_left:
-			return "would_fence_me_in"
-	# (3) allied with someone who has actually attacked me. The exit rule leaves over exactly this
-	# ("partner is allied with an enemy of ours"); signing into it is the same mistake made earlier.
-	for a in _get_ally_ids(cand, state["alliances"]):
-		if attackers.has(int(a)):
-			return "allied_with_my_attacker"
-	return ""
+## ToDo #151 — the entry asks the EXIT RULE ITSELF, on the board it would create by signing. It used to be
+## a hand-maintained mirror of it, and a mirror drifts: the exit grew a persona-graded room threshold
+## (#142) the entry hard-coded as 0, and it had two endgame reasons the entry never checked at all — over
+## 1000 boards where the AI signed a pact its own rules told it to drop the very next turn.
+##
+## Building the hypothetical alliance and asking `_terminate_reason` cannot drift, because there is nothing
+## left to keep in sync. This is what #147 meant by "one rule, asked by both sides"; it only mirrored the
+## first of them.
+##
+## Returns "" to sign, otherwise the reason not to.
+static func _would_leave_at_once(state: Dictionary, cand: int, tactic: int) -> String:
+	var hypothetical: Dictionary = state.duplicate()
+	hypothetical["tactic"] = tactic
+	var als: Array = (state.get("alliances", []) as Array).duplicate()
+	als.append({"id": "hypothetical", "player_a": state["player_id"], "player_b": cand,
+		"status": "active", "formed_turn": int(state.get("current_turn", 0))})
+	hypothetical["alliances"] = als
+	return _terminate_reason(hypothetical, cand, true)
 
 
 ## ToDo #141 — who wins a tie, by character. FORTRESS already scores on strength, so among equals it
@@ -3508,7 +3562,7 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 				bool(state.get("allied_victory", false))):
 			continue
 		# ⚠ ToDo #147/#149 — do not sign what you would leave next turn, for ANY of the leaving reasons.
-		if not _would_leave_at_once(state, i, t_p, seen, mine_count, sit, attackers).is_empty():
+		if not _would_leave_at_once(state, i, t_p).is_empty():
 			continue
 		# ToDo #137 — what the pact actually BUYS: how many of MY systems this player's border ties down.
 		# That is the freed-attention argument (#110), and it is what the LLM sees as `freesN`. The old
