@@ -379,8 +379,26 @@
   - ⚠ **Die FORTRESS-Weiche musste unter die Größenprüfung wandern.** Sie stand darüber, was richtig war,
     solange die Festung keine Schwelle hatte — danach hätte die Regel für genau die Persona nie feuern
     können, deren Test sie benennt.
-  - **Offen: die Verifikation über Spiele.** Ob der Massenwechsel die 56 % senkt, ist noch **nicht**
-    gemessen.
+  - ✅ **VERIFIZIERT** (`docs/sim-runs/hdip-churn-150`, 1600 Spiele, 3,6 min parallel):
+
+    | (Diplo-Arm) | Ausgang | #147 | #149 | **#150** |
+    |---|---|---|---|---|
+    | Median Runden bis Kündigung | 1 | 1 | 1 | **5** |
+    | binnen 1 Runde gekündigt | 56 % | 55 % | 56 % | **26 %** |
+    | vor der 5-Runden-Schwelle | 76 % | 76 % | 76 % | **40 %** |
+    | geteilte Siege | 114 | 111 | 114 | **136** |
+
+    Die Pakte überleben jetzt im Median **genau die Haltedauer**, die ein geteilter Sieg verlangt.
+  - ✅ **Kontrolle bitgleich:** der Arm OHNE Diplomatie liefert exakt die Zahlen der ersten Serie
+    (76,5 Runden, 623 Zeitabläufe, Alleinsiege 88/22/37/30). Die Änderungen berühren nur den
+    Diplomatie-Pfad — und die Parallelisierung der acht Arme hat am Ergebnis nichts verändert.
+  - ⚠ **26 % binnen einer Runde bleiben.** Der Rest kommt aus dem Größenverhältnis, das am Eingang gegen
+    den Zustand **beim Abschluss** geprüft wird; wer in der Runde danach erobert, überschreitet die
+    Schwelle sofort. Nächster Blick, falls es sich lohnt.
+  - **Nebenbei behoben:** der Serientreiber lief **sequenziell** — ein Prozess, 1 von 32 Kernen, ~3 % der
+    Maschine. Acht Arme sind unabhängig (eigener Seed, eigenes Verzeichnis), laufen jetzt gleichzeitig:
+    **25 min → 3,6 min**, Ergebnis bitgleich. Die Spiele INNERHALB eines Arms bleiben bewusst seriell —
+    das Aufteilen würde jedem Arbeiter einen anderen Seed-Bereich geben und die Paarung still entkoppeln.
 
 - **#148** **JEDER Kündigungsgrund gilt schon am Eingang — und im LLM-Zweig macht die Ereignisform ihn
   danach dauerhaft unsichtbar.** Nutzerfrage nach #147, am Code nachgezählt. ⚠ Mein erster Eintrag nannte

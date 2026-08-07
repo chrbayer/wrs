@@ -27,6 +27,15 @@ manifest_path = BASE + "/manifest.json"
 manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else []
 done = {(m["rot"], m["arm"]) for m in manifest}
 
+# ⚠ The eight arms run CONCURRENTLY. The simulator is single-threaded per process, so the sequential
+# version used one core of 32 — about 3 % of the machine — and a 1600-game series took 25 minutes instead
+# of three. The arms are fully independent (own seed, own output directory), so running them side by side
+# changes nothing about WHAT is computed: each still gets its exact seed and game count, and the results
+# are identical to the sequential run, bit for bit. Only the wall clock moves.
+#
+# Deliberately not splitting the games WITHIN an arm across workers: that would hand each worker a
+# different seed range, and the paired comparison depends on both arms seeing exactly the same seeds.
+jobs = []
 for rot in range(4):
     order = TACTICS[rot:] + TACTICS[:rot]
     for arm, flag in [("diplo", "1"), ("none", "0")]:
@@ -36,18 +45,21 @@ for rot in range(4):
         tag = "rot%d-%s" % (rot, arm)
         out = "%s/%s" % (BASE, tag)
         os.makedirs(out, exist_ok=True)
-        t0 = time.time()
-        print("=== %s  slots=%s ===" % (tag, order), flush=True)
-        r = subprocess.run([BIN, "--headless", "--", "--sim", "--players=4",
-                            "--tactics=" + ",".join(order), "--games=%d" % GAMES,
-                            "--map=" + MAP, "--seed=%d" % (1000 + rot * 100),
-                            "--max-turns=%d" % MAXT, "--victory=dom60", "--allied-victory=1",
-                            "--heuristic-diplomacy=" + flag, "--out=" + out],
-                           capture_output=True, text=True)
-        if not os.path.exists(out + "/summary.json"):
-            sys.exit("ABORT: %s produced no summary\n%s" % (tag, r.stdout[-2000:]))
-        manifest.append({"rot": rot, "arm": arm, "slots": order, "out": out, "games": GAMES,
-                         "secs": round(time.time() - t0, 1)})
-        json.dump(manifest, open(manifest_path, "w"), indent=1)
-        print("--- %s done in %.1f min ---" % (tag, (time.time() - t0) / 60.0), flush=True)
+        print("=== %s  slots=%s (started) ===" % (tag, order), flush=True)
+        proc = subprocess.Popen([BIN, "--headless", "--", "--sim", "--players=4",
+                                 "--tactics=" + ",".join(order), "--games=%d" % GAMES,
+                                 "--map=" + MAP, "--seed=%d" % (1000 + rot * 100),
+                                 "--max-turns=%d" % MAXT, "--victory=dom60", "--allied-victory=1",
+                                 "--heuristic-diplomacy=" + flag, "--out=" + out],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        jobs.append((tag, rot, arm, order, out, proc, time.time()))
+
+for tag, rot, arm, order, out, proc, t0 in jobs:
+    proc.wait()
+    if not os.path.exists(out + "/summary.json"):
+        sys.exit("ABORT: %s produced no summary" % tag)
+    manifest.append({"rot": rot, "arm": arm, "slots": order, "out": out, "games": GAMES,
+                     "secs": round(time.time() - t0, 1)})
+    json.dump(manifest, open(manifest_path, "w"), indent=1)
+    print("--- %s done in %.1f min ---" % (tag, (time.time() - t0) / 60.0), flush=True)
 print("HDIP_AB_ALL_DONE", flush=True)
