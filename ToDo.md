@@ -486,16 +486,44 @@
     eine Verhandlung **je Mitglied**, und ob die Heuristik die gemeinsam oder nacheinander eröffnet
     (womit die erste die zweite als „busy" abweist), ist **noch nicht gemessen**. → **#153**
 
-- **#153** **Bricht die Blockaufnahme an der eigenen Sperre `bloc_busy`?** Eine Aufnahme in einen Block
-  von *k* braucht *k* bilaterale Verhandlungen, die zusammen abschließen; Stufe 3′b lässt gleichzeitig nur
-  **eine Aufnahme je Block** zu. Wenn die Heuristik die *k* Verhandlungen nacheinander eröffnet, weist die
-  erste die zweite ab — die Regel würde sich selbst blockieren.
-  ⚠ **Erst die Sonde, dann der Eingriff:** zählen, ob die abgewiesenen `bloc_busy`-Fälle zur EIGENEN
-  offenen Aufnahme gehören oder zu einer fremden. Bei #150 und #152 hat genau diese Reihenfolge je zwei
-  wirkungslose Reparaturen erspart; die Vermutung war beide Male falsch.
-  **Warum es zählt:** FUT-49 misst Bündnisökonomie an Blöcken, und der Diplo-Arm misst bisher nur Paare.
+- **#153 ✅ gemessen — die Regel ist NICHT schuld; meine Vermutung war wieder falsch**
+  (Sonde über 791 Spiele, vier Rotationen). Vermutet war eine **Selbstblockade**: eine Aufnahme braucht
+  eine Verhandlung je Mitglied, Stufe 3′b lässt nur eine Aufnahme je Block zu — also weist die erste die
+  zweite ab. **Das ist schon am Code widerlegt**, bevor die Sonde lief: `bloc_busy` überspringt
+  ausdrücklich alle Verhandlungen zwischen genau diesen beiden Blöcken (`if (na in mine and nb in theirs)
+  … continue`). Eine Aufnahme kann sich nicht selbst blockieren.
 
-- **#154** **87 % aller Verhandlungen verschwinden ohne jedes Ereignis** — 8589 von 9890 im letzten Lauf.
+  Wer blockiert dann? 69 blockierende Verhandlungen zu 52 `bloc_busy`-Abweisungen:
+
+  | Art der blockierenden Verhandlung | Fälle |
+  |---|---|
+  | Mitglied verhandelt mit einem **anderen freien Spieler** (= eine ANDERE Aufnahme) | **61** |
+  | betrifft den Bewerber selbst | 8 |
+  | anderer **Block** (Zusammenschluss) | **0** |
+
+  - **Stufe 3′b tut also genau, was sie soll.** Eine Verhandlung zwischen einem Blockmitglied und einem
+    freien Spieler IST eine Aufnahme — die 61 Fälle sind konkurrierende Bewerber, nicht Fremdverkehr.
+  - ⚠ **Tödlich wird sie erst durch die Lebensdauer:** das Alter der blockierenden Verhandlung ist im
+    Median **4 Runden**, Maximum 9 — sauber unter `ALLIANCE_NEGOTIATION_TURNS = 10`. Es sind also keine
+    Leichen, sondern laufende Versuche. Nur schließt fast keiner ab (#154: 87 % enden ohne jedes
+    Ereignis), und **jeder Fehlversuch sperrt den Block bis zu 10 Runden** für alle anderen. Bei
+    Paktlebensdauern um 5–10 Runden löst sich der Block oft auf, bevor sein Platz wieder frei wird.
+  - **Damit ist der Hebel nicht die Sperre, sondern der Abschluss.** #154 (Beobachtbarkeit) und #139
+    (was nach einer Ablehnung passiert) sind die Vorbedingungen; eine Lockerung von 3′b würde nur mehr
+    gleichzeitig steckende Aufnahmen erzeugen.
+
+  ⚠ **Drei eigene Messfehler in diesem Durchgang**, alle festgehalten, weil jeder das Ergebnis verfälscht
+  hätte:
+  - **`grep` puffert blockweise**, wenn die Ausgabe kein Terminal ist. Beim Lesen der Sondendatei
+    *während* der Lauf lief standen 2 Treffer gegen 52 Ereignisse — reine Pufferung, kein Codegeheimnis.
+    Immer erst das Ende der Pipeline abwarten oder `--line-buffered`.
+  - **`build_sim.sh` meldet „Done" auch für einen Build mit kaputtem Skript.** Eine Sonde war mitten in
+    einen mehrzeiligen Aufruf geraten; das Binary lief weiter mit gemischten Ständen. **Nach jedem Patch
+    an Skripten `./run_checks.sh parse`, bevor gebaut und gemessen wird.**
+  - **`pkill -f` hat wieder die eigene Shell getroffen** (Exit 144) — diesmal sogar mit Bracket-Trick, weil
+    das Muster den ganzen Rest der Invocation mitriss. **`pkill` nur noch als alleiniges Kommando.**
+
+- **#154 ⬆ HEBEL für Blöcke (aus #153)** **87 % aller Verhandlungen verschwinden ohne jedes Ereignis** — 8589 von 9890 im letzten Lauf.
   Es gibt keinen Log-Eintrag für Ablehnung, Ablauf oder Rücknahme, also ist der größte Teil des Trichters
   schlicht unbeobachtbar. Überschneidet sich mit **#139** (was passiert nach einer Ablehnung), sollte aber
   zuerst als reine **Beobachtbarkeit** gelöst werden: ohne Ereignis kann keine Messung sagen, ob eine

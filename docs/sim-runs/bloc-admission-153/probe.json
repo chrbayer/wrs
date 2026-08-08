@@ -1,0 +1,15 @@
+{
+  "games": 791,
+  "bloc_busy_events": 52,
+  "blocker_kinds": {
+    "[site] blocker outsider_bound=no is_applicant=no": 61,
+    "[site] blocker outsider_bound=no is_applicant=yes": 8
+  },
+  "blocking_negotiation_age": {
+    "median": 4,
+    "min": 0,
+    "max": 9,
+    "n": 52
+  },
+  "ALLIANCE_NEGOTIATION_TURNS": 10
+}
