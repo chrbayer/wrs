@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#153`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#155`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -455,6 +455,51 @@
   ⚠ **Erst messen, welcher Schritt die Aufnahme abbricht** — `negotiation_blocked` mit Grund zählen, wie
   bei #150 die Kündigungsgründe. Zwei Reparaturen ohne Wirkung waren dort der Preis fürs Raten.
   **Warum es zählt:** FUT-49 misst Bündnisökonomie an Blöcken; ohne Blöcke misst der Diplo-Arm nur Paare.
+
+- **#152 ✅ zur Hälfte — der Kandidatenpool war zugewachsen; die Blockfrage bleibt offen**
+  (`docs/sim-runs/hdip-forgive152`). Gefragt war, warum keine Blöcke entstehen. **Erst gemessen**, jede
+  Kandidatenprüfung protokolliert — und die Ursache lag woanders als vermutet:
+
+  | Runden | Kandidatenprüfungen | wegen Angriffsvorgeschichte gesperrt |
+  |---|---|---|
+  | 1–10 | 1 041 | 5,6 % |
+  | 41–50 | 5 043 | 79,4 % |
+  | 71–80 | 3 167 | **95,2 %** |
+
+  - **`attacker_history` zählt nur hoch und wird nie vergeben.** Ein Angriff in Runde 3 sperrte das
+    Bündnis mit diesem Spieler für die restlichen 77 Runden. Ein Block braucht einen bestehenden Pakt
+    **plus** einen dritten Bewerber, entsteht also spät — wenn die Tür längst zu ist.
+  - ⚠ **Derselbe Widerspruchstyp wie #151, in der Richtung, die dessen Prüfung nicht sieht:** der Eingang
+    las die Vorgeschichte als **absolutes Veto**, der Ausgang dieselbe als **Rabatt**. Ein zu strenger
+    Eingang verletzt die Eigenschaft „unterschreibe nichts, was du sofort fallen lässt" nicht — er kostet
+    nur Pakte. Die `cons`-Prüfung ist einseitig, und das steht jetzt in ihrem Kopf.
+  - ✅ **Umgesetzt (AL-77): Aktualität sperrt, Erinnerung rabattiert.** `recent_attackers` als TTL über
+    `ALLY_ATTACK_VETO_TURNS = 10`, altert wie `damaged_systems`; `attacker_history` behält den
+    Geduldsrabatt. Genau die Trennung, die der hdip-Test seit #142 in Worten hinschrieb.
+  - **Gemessen, 1600 gepaarte Spiele:** Pakte 753 → **1032** (+37 %), geteilte Siege 129 → **197**
+    (+53 %), Zeitabläufe 540 → **484**. FORTRESS gewinnt am meisten (+51 % relativ) — der loyale
+    Verteidiger ist der, den das Veto am härtesten traf. **RUSH steht still** (0,033 → 0,030), es hat
+    keine Diplomatie; Kontrollarm bitgleich bei 626.
+  - ⚠ **Die Blockfrage ist damit NICHT beantwortet:** weiterhin **1 Dreierblock in 800 Spielen**, trotz
+    37 % mehr Pakten. **63 % der Beitrittsversuche** scheitern an `bloc_busy` (67) und
+    `bloc_under_notice` (34). Beides sind gewollte Regeln (Stufe 3′b/3′c) — aber eine Aufnahme braucht
+    eine Verhandlung **je Mitglied**, und ob die Heuristik die gemeinsam oder nacheinander eröffnet
+    (womit die erste die zweite als „busy" abweist), ist **noch nicht gemessen**. → **#153**
+
+- **#153** **Bricht die Blockaufnahme an der eigenen Sperre `bloc_busy`?** Eine Aufnahme in einen Block
+  von *k* braucht *k* bilaterale Verhandlungen, die zusammen abschließen; Stufe 3′b lässt gleichzeitig nur
+  **eine Aufnahme je Block** zu. Wenn die Heuristik die *k* Verhandlungen nacheinander eröffnet, weist die
+  erste die zweite ab — die Regel würde sich selbst blockieren.
+  ⚠ **Erst die Sonde, dann der Eingriff:** zählen, ob die abgewiesenen `bloc_busy`-Fälle zur EIGENEN
+  offenen Aufnahme gehören oder zu einer fremden. Bei #150 und #152 hat genau diese Reihenfolge je zwei
+  wirkungslose Reparaturen erspart; die Vermutung war beide Male falsch.
+  **Warum es zählt:** FUT-49 misst Bündnisökonomie an Blöcken, und der Diplo-Arm misst bisher nur Paare.
+
+- **#154** **87 % aller Verhandlungen verschwinden ohne jedes Ereignis** — 8589 von 9890 im letzten Lauf.
+  Es gibt keinen Log-Eintrag für Ablehnung, Ablauf oder Rücknahme, also ist der größte Teil des Trichters
+  schlicht unbeobachtbar. Überschneidet sich mit **#139** (was passiert nach einer Ablehnung), sollte aber
+  zuerst als reine **Beobachtbarkeit** gelöst werden: ohne Ereignis kann keine Messung sagen, ob eine
+  Änderung an dieser Stelle etwas bewirkt hat.
 
 - **#148** **JEDER Kündigungsgrund gilt schon am Eingang — und im LLM-Zweig macht die Ereignisform ihn
   danach dauerhaft unsichtbar.** Nutzerfrage nach #147, am Code nachgezählt. ⚠ Mein erster Eintrag nannte

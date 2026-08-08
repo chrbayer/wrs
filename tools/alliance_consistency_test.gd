@@ -14,6 +14,14 @@ extends SceneTree
 ## asserts that every reason the exit can name is REACHED by the grid, and fails if one is not. A rule that
 ## no board can trigger is either dead code or an untested rule; both are findings, not passes.
 ##
+## ⚠ WHAT THIS TEST CANNOT SEE, stated so the next reader does not trust it further than it goes: the
+## property is ONE-SIDED. It catches an entry that signs what the exit would drop; it says nothing about
+## an entry STRICTER than its exit, because refusing a pact never contradicts anything. That direction is
+## not free, though — it costs alliances, and ToDo #152 found exactly such a case hiding behind a green
+## run here: the entry treated any past attack as an absolute veto where the exit treats the same record
+## as a discount, which by turn 71-80 barred 95 % of all candidates. If pacts are too RARE, this test is
+## the wrong instrument; measure the funnel (`tools/analyze_alliance_funnel.py`) instead.
+##
 ## Run: godot --headless --script res://tools/alliance_consistency_test.gd
 
 ## ⚠ `weaker_rival_free` is deliberately absent: the coverage guard proved it unreachable (0 of 11664
@@ -33,7 +41,12 @@ func _init() -> void:
 			for theirs in [1, 2, 3, 4, 6, 8]:
 				for free in [0, 1, 3]:
 					for third in [0, 1, 3]:
-						for record in [false, true]:
+						# ToDo #152 — THREE values, not two: no attack, an OLD one (memory only, which
+						# discounts patience) and a CURRENT one (which vetoes a pact). Two values could not
+						# tell those apart, and when the veto moved from `attacker_history` to
+						# `recent_attackers` the coverage guard reported `allied_with_my_attacker`
+						# unreachable within the minute — the grid had gone stale, not the rule.
+						for record in [0, 1, 2]:
 							for near in [true, false]:
 								for bloc in [false, true]:
 									for alive in [4, 3, 2]:
@@ -70,8 +83,9 @@ func _init() -> void:
 ## `near` puts everyone inside MAX_SYSTEM_DISTANCE; with `near == false` the free stars and the third
 ## player sit out of reach, which is the only way `fenced_me_in` can arise at all.
 ## `bloc` allies the partner with p2 — the shape that made the grievance rule a landmine (#151).
-func _state(tactic: int, mine: int, theirs: int, free: int, third: int, record: bool, near: bool,
+func _state(tactic: int, mine: int, theirs: int, free: int, third: int, record: int, near: bool,
 		bloc: bool, alive: int, allied: bool) -> Dictionary:
+	# record: 0 = clean, 1 = p2 attacked me long ago, 2 = p2 is attacking me now.
 	var far: float = UniverseGenerator.MAX_SYSTEM_DISTANCE * 4.0
 	var owned: Array = []
 	for i in range(mine):
@@ -100,11 +114,15 @@ func _state(tactic: int, mine: int, theirs: int, free: int, third: int, record: 
 		"owned_systems": owned, "known_systems": known, "my_fleets": [],
 		"alliances": als, "negotiations": [], "players_info": infos,
 		"own_dominance": 1.0, "allied_victory": false, "ruleset": Ruleset.new(),
-		"new_ai_state": {"alliance_cooldowns": {}, "attacker_history": ({2: 3} if record else {})},
+		"new_ai_state": {
+			"alliance_cooldowns": {},
+			"attacker_history": ({2: 3} if record > 0 else {}),
+			"recent_attackers": ({2: ShipTypes.ALLY_ATTACK_VETO_TURNS} if record == 2 else {}),
+		},
 	}
 
 
-func _check(tactic: int, mine: int, theirs: int, free: int, third: int, record: bool, near: bool,
+func _check(tactic: int, mine: int, theirs: int, free: int, third: int, record: int, near: bool,
 		bloc: bool, alive: int) -> void:
 	_checked += 1
 	var before := _state(tactic, mine, theirs, free, third, record, near, bloc, alive, false)
@@ -120,6 +138,6 @@ func _check(tactic: int, mine: int, theirs: int, free: int, third: int, record: 
 		return
 	_signed += 1
 	if reason != "":
-		_fails.append(("persona %d, mine=%d theirs=%d free=%d third=%d rec=%s near=%s bloc=%s alive=%d — "
-			+ "%s, then leaves for `%s`") % [tactic, mine, theirs, free, third, str(record), str(near),
+		_fails.append(("persona %d, mine=%d theirs=%d free=%d third=%d rec=%d near=%s bloc=%s alive=%d — "
+			+ "%s, then leaves for `%s`") % [tactic, mine, theirs, free, third, record, str(near),
 			str(bloc), alive, ("accepts" if accepts else "proposes"), reason])

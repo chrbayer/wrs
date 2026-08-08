@@ -375,6 +375,7 @@ static func _build_state(player_id: int, tactic: int,
 		"force_ratio_history": cds["force_ratio_history"],
 		"force_ratio_modifier": cds["force_ratio_modifier"],
 		"attacker_history": cds["attacker_history"],
+		"recent_attackers": cds["recent_attackers"],
 		"damaged_systems": cds["damaged_systems"],
 		"failed_attacks": cds["failed_attacks"],
 		"recently_attacked": cds["recently_attacked"],
@@ -488,6 +489,15 @@ static func _compute_combat_derived_state(player_id: int,
 	var history: Array = p_ai_state.get("force_ratio_history", []).duplicate()
 	var attacker_history: Dictionary = p_ai_state.get("attacker_history", {}).duplicate()
 	var active_aggressors: Array = []
+	# ToDo #152 — who is attacking me NOW, as a TTL that ages out. `attacker_history` beside it keeps the
+	# lifetime count, because the two answer different questions: this one vetoes a pact, that one lowers
+	# the patience inside it. ⚠ `int(str(k))` for the same reason the dicts below use it — after a JSON
+	# round-trip the keys come back as floats and 1 is not 1.0 to a Dictionary.
+	var recent_attackers: Dictionary = {}
+	for aid_var in p_ai_state.get("recent_attackers", {}):
+		var attl: int = int(p_ai_state["recent_attackers"][aid_var]) - 1
+		if attl > 0:
+			recent_attackers[int(str(aid_var))] = attl
 
 	# Decay TTL-based memory dicts (carry over entries with remaining lifetime)
 	var damaged_systems: Dictionary = {}
@@ -540,6 +550,7 @@ static func _compute_combat_derived_state(player_id: int,
 		# Nemesis tracking: record who attacked us
 		if def_id == player_id and att_id >= 0:
 			attacker_history[att_id] = attacker_history.get(att_id, 0) + 1
+			recent_attackers[att_id] = ShipTypes.ALLY_ATTACK_VETO_TURNS
 			if att_id not in active_aggressors:
 				active_aggressors.append(att_id)
 
@@ -609,6 +620,7 @@ static func _compute_combat_derived_state(player_id: int,
 		"force_ratio_history": history,
 		"force_ratio_modifier": stored_modifier,
 		"attacker_history": attacker_history,
+		"recent_attackers": recent_attackers,
 		"nemesis_id": nemesis_id,
 		"defensive_mode": defensive_mode,
 		"damaged_systems": damaged_systems,
@@ -3139,8 +3151,12 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 	# SCOUTED player, so this used to refuse any offer from a neighbour — the only kind of partner a pact
 	# is worth having. It was parked while the MP scenario failed; #140 found the real cause (the server
 	# dropped every human offer to an AI) and the block is gone.
-	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
-	if attackers.has(partner_id):
+	# ⚠ ToDo #152 — RECENT, not ever. This read `attacker_history`, which is never forgiven, so one attack
+	# in turn 3 refused every offer from that player for the rest of the game. Measured: 5.6 % of candidate
+	# checks barred in turns 1-10, 95.2 % in turns 71-80. It also contradicted the exit, which treats the
+	# same record as a discount — an entry may be stricter than an exit without breaking the #151 property,
+	# but it costs pacts, and this one cost nearly all of them.
+	if _is_current_aggressor(state, partner_id):
 		return false
 	# ToDo #147/#149 — and do not accept what we would leave next turn either. Same rule, other direction.
 	# ⚠ The PREFERENCE for a smaller partner is deliberately NOT applied here: refusing a good offer
@@ -3306,6 +3322,14 @@ static func _terminate_reason(state: Dictionary, partner_id: int, hypothetical: 
 ## ToDo #151 — the room a persona insists on having. Asked by BOTH sides; the exit used to grade it
 ## (ECONOMY tolerates one star less) while the entry hard-coded `== 0`, so an ECONOMY could sign at one
 ## free star and drop the pact on the same board next turn. Same shape as the #150 fleet/systems split.
+## ToDo #152 — "is this player attacking me AT THE MOMENT". The three places that used to ask
+## `attacker_history.has(id)` ask this instead; `attacker_history` keeps its one remaining job, the
+## `ALLY_GRUDGE_*` discount on patience inside a pact.
+static func _is_current_aggressor(state: Dictionary, other_id: int) -> bool:
+	var recent: Dictionary = state["new_ai_state"].get("recent_attackers", {})
+	return recent.has(other_id) and int(recent[other_id]) > 0
+
+
 static func _room_bar(tactic: int) -> int:
 	return (ShipTypes.ALLY_ROOM_BAR_ECONOMY if tactic == Player.AiTactic.ECONOMY
 		else ShipTypes.ALLY_ROOM_BAR_DEFAULT)
@@ -3335,10 +3359,12 @@ static func _terminate_grievance_reasons(state: Dictionary, partner_id: int) -> 
 	#
 	# `attacker_history` is the same signal the entry uses for `allied_with_my_attacker`, so the two now
 	# refuse and abandon the same partners.
-	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
 	var partner_allies: Array = _get_ally_ids(partner_id, state["alliances"])
 	for a_id in partner_allies:
-		if int(a_id) != state["player_id"] and attackers.has(int(a_id)):
+		# ToDo #152 — the same recency the entry uses, so the two still refuse and abandon the same
+		# partners (#151). A conflict of interest is with someone attacking me now, not with someone who
+		# did once and has since been quiet for twenty turns.
+		if int(a_id) != state["player_id"] and _is_current_aggressor(state, int(a_id)):
 			return "allied_with_my_attacker"
 	# TODO-92: betray to win — PERSONA-dependent, not blanket behaviour (only when a shared/allied victory
 	# is NOT on; otherwise keep the pact and win together). Each diplomatic tactic has its own loyalty:
@@ -3540,10 +3566,9 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 	var blocs_on: bool = true if rs == null else bool(rs.blocs)
 	var sit: Dictionary = AllianceRules.front_situation(state)
 	var border: Dictionary = sit["border"]
-	var attackers: Dictionary = state["new_ai_state"].get("attacker_history", {})
+	# ToDo #151/#152 — `attackers`, `seen` and `mine_count` used to be gathered here for the hand-written
+	# entry mirror. It delegates to the termination rule now, which reads them from `state` itself.
 	var t_p: int = state.get("tactic", tactic)
-	var seen: Dictionary = _seen_systems(state)
-	var mine_count: int = state.get("owned_systems", []).size()
 	for i in range(state["players_info"].size()):
 		var p = state["players_info"][i]
 		if p.is_eliminated or i == pid:
@@ -3556,7 +3581,7 @@ static func _choose_alliance_partner(state: Dictionary, tactic: int) -> int:
 		# opposite of the rule the LLM side follows, where a pact requires a scouted rival precisely so it
 		# rests on information. The intent behind the line was "do not ally with someone hostile", and the
 		# honest signal for that is who actually ATTACKED us — attacker_history, fed by the combat reports.
-		if attackers.has(i):
+		if _is_current_aggressor(state, i):
 			continue
 		if not AllianceRules.may_negotiate(pid, i, state["alliances"], active_ids, blocs_on,
 				bool(state.get("allied_victory", false))):

@@ -25,6 +25,7 @@ func _init() -> void:
 	_check_entry_does_not_sign_what_exit_would_break()
 	_check_entry_checks_EVERY_leaving_reason()
 	_check_a_big_FLEET_is_not_a_reason_to_leave()
+	_check_recency_vetoes_and_memory_only_discounts()
 	_check_a_record_lowers_the_bar_but_does_not_trigger()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
@@ -445,6 +446,7 @@ func _check_entry_checks_EVERY_leaving_reason() -> void:
 	withEnemy["tactic"] = Player.AiTactic.BALANCED
 	withEnemy["alliances"] = [{"id": "x", "player_a": 1, "player_b": 2, "status": "active"}]
 	withEnemy["new_ai_state"]["attacker_history"] = {2: 3}
+	withEnemy["new_ai_state"]["recent_attackers"] = {2: ShipTypes.ALLY_ATTACK_VETO_TURNS}
 	if AiController._choose_alliance_partner(withEnemy, Player.AiTactic.BALANCED) == 1:
 		_fails.append("proposed to a player allied with someone who has attacked me — the exit rule "
 			+ "leaves over exactly that")
@@ -480,6 +482,47 @@ func _check_entry_checks_EVERY_leaving_reason() -> void:
 ## #147 and #149. Those aligned entry and exit on SYSTEMS while the trigger was measured in FLEETS.
 ## Systems are production and therefore the path to the threshold; a fleet is spent the turn it attacks,
 ## and it swings every turn, so it cannot carry a decision that costs a notice period to reverse.
+## ToDo #152 — AN OLD ENEMY MAY BECOME AN ALLY; A CURRENT ONE MAY NOT.
+##
+## ⚠ The entry read `attacker_history`, which only ever counts up and is never forgiven, as an absolute
+## veto — while the exit reads the very same record as a DISCOUNT on patience. Measured over 120 games,
+## the share of candidate checks refused for "this player attacked me once" runs 5.6 % in turns 1-10 and
+## 95.2 % in turns 71-80. The door closed monotonically, and since a bloc needs an existing pact plus a
+## third applicant, blocs could only ever arise after it had shut (1 of 800 games, ToDo #152).
+##
+## The split asserted here is the one this file already spelled out in words two functions above: a
+## partner who attacked BEFORE the pact lowers the bar, "and a former enemy is exactly who a pact is most
+## worth having with".
+func _check_recency_vetoes_and_memory_only_discounts() -> void:
+	var current := _state(3, [1, -1, -1], [], 1.2)
+	current["tactic"] = Player.AiTactic.BALANCED
+	current["new_ai_state"]["attacker_history"] = {1: 2}
+	current["new_ai_state"]["recent_attackers"] = {1: ShipTypes.ALLY_ATTACK_VETO_TURNS}
+	if AiController._evaluate_incoming_offer(current, Player.AiTactic.BALANCED, 1, {}):
+		_fails.append("accepted an offer from a player that is attacking me right now")
+	if AiController._choose_alliance_partner(current, Player.AiTactic.BALANCED) == 1:
+		_fails.append("proposed to a player that is attacking me right now")
+
+	# ⚠ The SAME board with the TTL run out. Only `recent_attackers` differs, so if the two ever collapse
+	# back into one signal this assertion fails rather than quietly passing.
+	var former := _state(3, [1, -1, -1], [], 1.2)
+	former["tactic"] = Player.AiTactic.BALANCED
+	former["new_ai_state"]["attacker_history"] = {1: 2}
+	former["new_ai_state"]["recent_attackers"] = {}
+	if not AiController._evaluate_incoming_offer(former, Player.AiTactic.BALANCED, 1, {}):
+		_fails.append("refused an offer from a FORMER enemy whose attack has aged out — the record is a "
+			+ "discount on patience, not a life sentence, and a former enemy is who a pact is most worth "
+			+ "having with")
+	if AiController._choose_alliance_partner(former, Player.AiTactic.BALANCED) != 1:
+		_fails.append("would not propose to a former enemy whose attack has aged out")
+
+	# ...and the memory still does its own job: the bar inside the pact is lower for that partner.
+	if not is_equal_approx(AiController._lead_bar(Player.AiTactic.BALANCED, true),
+			maxf(ShipTypes.ALLY_LEAD_BAR_FLOOR,
+				ShipTypes.ALLY_LEAD_BAR_BALANCED * ShipTypes.ALLY_GRUDGE_BALANCED)):
+		_fails.append("the attack record no longer discounts patience — recency took over BOTH jobs")
+
+
 func _check_a_big_FLEET_is_not_a_reason_to_leave() -> void:
 	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
 	# Equal systems (3 each, so no size reason), but the partner's fleet is six times mine.

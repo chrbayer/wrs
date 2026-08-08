@@ -308,6 +308,20 @@ const ALLY_LEAD_BAR_FLOOR: float = 1.1       # a discount may not turn "bigger a
 const ALLY_ROOM_BAR_ECONOMY: int = 1         # growth is its purpose; one star left is already too few
 const ALLY_ROOM_BAR_DEFAULT: int = 0
 
+# FUT-49 / ToDo #152 — how long an attack bars an alliance with its author.
+#
+# `attacker_history` only ever counted up and was never forgiven, and the ENTRY read it as an absolute
+# veto while the EXIT read it as a discount (`ALLY_GRUDGE_*`). Measured over 120 games, the share of
+# candidate checks refused for "this player attacked me once" runs 5.6 % in turns 1-10 and 95.2 % in turns
+# 71-80: the door closes monotonically and never reopens. A bloc needs an existing pact PLUS a third
+# applicant, so it can only arise late — exactly when nobody is eligible any more (ToDo #152).
+#
+# The split this restores is the one the heuristic's own test already spells out: a partner who attacked
+# before the pact LOWERS THE BAR, it does not bar the pact, "and a former enemy is exactly who a pact is
+# most worth having with". So RECENCY vetoes and MEMORY discounts. Counted down as a TTL like
+# `damaged_systems`, which is why no turn number is needed.
+const ALLY_ATTACK_VETO_TURNS: int = 10
+
 const CHAT_RECIPIENT_BLOC: int = -3
 
 const PROTOCOL_VERSION: int = 11  # v11: only UNALLIED players may be admitted (ToDo #131) — the
