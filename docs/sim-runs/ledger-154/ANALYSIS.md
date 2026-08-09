@@ -23,6 +23,14 @@ Jetzt hat jede Verhandlung genau einen Ausgang (`run_checks.sh nledger` erzwingt
 | `negotiation_obsolete` | 96 |
 | `negotiation_blocked` | 405 |
 
+> ⚠ **KORREKTUR (2026-08-09, ein Tag später):** Abschnitt 2 unten deutet den Befund FALSCH. Die Ablehnung
+> existierte sehr wohl als Handlung — `_compute_diplomacy_actions` liefert seit jeher ein `cancel`. Der
+> Simulator übergab der Heuristik nur nie die offene Verhandlungsliste (`compute_ai_decisions`,
+> `p_negotiations` mit Vorgabewert `[]`), sodass sie im Sim **kein einziges eingehendes Angebot sah**.
+> Mit demselben Code wurden aus 0 Abbrüchen **5624** und aus 8507 Abläufen 3638; Dreierblöcke stiegen von
+> 1 auf 102 Spiele. Siehe `docs/sim-runs/sighted-155`. Die Zahlen unten bleiben als Messung korrekt, ihre
+> Deutung nicht.
+
 ## 2. Der Befund: es wird nicht abgelehnt, es wird ausgesessen
 
 **83 % aller Verhandlungen laufen schlicht ab.** Nicht abgelehnt — **abgelaufen**. Ein „Nein" ist im Spiel

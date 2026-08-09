@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#155`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#156`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -555,6 +555,36 @@
     bevor sein Platz frei wird. **Null von 117 Aufnahmen** kommen zustande.
   - → Der Hebel ist **#139**: das Nein zu einer Handlung machen. Aus einer Regelfrage ist eine gemessene
     Ursache geworden.
+
+- **#155 ✅ DIE URSACHE: die Heuristik sah im Simulator keine eingehenden Angebote**
+  (`docs/sim-runs/sighted-155`). `GameSession.compute_ai_decisions()` nimmt `p_negotiations` — **vier**
+  Aufrufstellen übergeben die Liste, die fünfte (`simulation_runner.gd:209`, also genau der Messpfad)
+  nicht. Der Parameter hatte den Vorgabewert `[]`.
+
+  - **Damit lief Phase B der Heuristik im Sim nie.** Sie hat weder zugestimmt noch abgelehnt, weil sie
+    kein Angebot sah. Pakte entstanden nur, wenn beide Seiten einander **unabhängig** ein Angebot machten.
+  - ✅ **Der Vorgabewert ist entfernt** — ohne ihn benennt der Compiler den Aufrufer, der ihn vergisst.
+    Das ist die eigentliche Reparatur; das fehlende Argument war nur ihr Symptom. Gleiche Form wie #45
+    (stummer Guard), FUT-47 A (vier Aufrufstellen), #140 (Server verwarf jedes Angebot).
+
+  | (Diplo-Arm, 800 Spiele) | #152 | **#155** |
+  |---|---|---|
+  | Pakte | 1032 | **1709** |
+  | geteilte Siege | 197 | **266** |
+  | Zeitabläufe | 484 | **425** |
+  | **Spiele mit Dreierblock** | **1** | **102** |
+  | Blockbeitritte begonnen → geschlossen | 117 → **0** | 558 → **166 (29,7 %)** |
+  | Ablehnungen / Abläufe | 0 / 8507 | **5624** / 3638 |
+
+  - **Damit ist #152/#153/#154s offene Frage beantwortet** — „warum entstehen keine Blöcke" hatte nie mit
+    den Blockregeln zu tun. Stufe 3′b arbeitet korrekt (#153), die Buchführung war nur der Weg dorthin.
+  - ⚠ **KORREKTUR an meiner #154-Deutung:** ich schrieb „ein Nein ist keine Handlung". Falsch — die
+    Ablehnung existierte immer (`_compute_diplomacy_actions` liefert `cancel`). Sie kam nur nie zum
+    Zuge. Der #154-Trichter war trotzdem die Voraussetzung: erst als jede Verhandlung einen benannten
+    Ausgang hatte, fiel auf, dass `cancelled` **exakt null Mal** vorkam.
+  - ⚠ **Alle Diplomatie-Läufe dieser Sitzung** (`hdip-churn-150`, `hdip-cons151`, `hdip-forgive152`,
+    `ledger-154`) wurden mit der blinden Heuristik gemessen. Ihre **Vergleiche** bleiben gültig (beide
+    Arme waren gleich blind), ihre Aussagen über Blöcke nicht.
 
 - **#148** **JEDER Kündigungsgrund gilt schon am Eingang — und im LLM-Zweig macht die Ereignisform ihn
   danach dauerhaft unsichtbar.** Nutzerfrage nach #147, am Code nachgezählt. ⚠ Mein erster Eintrag nannte

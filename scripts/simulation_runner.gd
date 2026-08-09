@@ -206,9 +206,16 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 					game._contested_system_ids, game._next_contested_rotation_turn, game._chat_messages,
 					game._relations_to_array())  # FUT-47
 			else:
+				# ⚠ ToDo #155 — `game.alliance_negotiations` was MISSING here, and the parameter had a
+				# default of []. So in the simulation — and only there — the heuristic saw no open
+				# negotiations at all: Phase B never ran, it never approved and never rejected an
+				# incoming offer. That is why 83 % of negotiations expired unanswered and why bloc
+				# admissions completed 0 of 117 times. Pacts formed only when both sides happened to
+				# propose to each other independently.
 				gathered[pid] = GameSession.compute_ai_decisions(
 					game, pid, tactic_int, game.players[pid].ai_state,
-					game.pending_combat_reports.get(pid, []), game.current_turn)
+					game.pending_combat_reports.get(pid, []), game.current_turn,
+					game.alliance_negotiations)
 		# PHASE 2 — apply every gathered decision (order is mechanically neutral: fleets launch this turn
 		# regardless, combat/movement happen in _process_turn_end).
 		for pid in range(n):

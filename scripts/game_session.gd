@@ -2270,7 +2270,9 @@ func _post_ai_chat(player_id: int, text: String, recipient_id: int) -> void:
 ## Diplomacy actions require instance methods — callers must apply them separately.
 static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 		ai_state: Dictionary, reports: Array, current_turn: int,
-		p_negotiations: Array = []) -> Dictionary:
+		p_negotiations: Array) -> Dictionary:   # ⚠ #155: no default here either — this wrapper currently
+		                                        # has no callers, and a trap that costs nothing to remove
+		                                        # should not wait for the next one to arrive.
 	# = GATHER + APPLY back-to-back (the sequential, reactive path). Kept as one call for callers that
 	# don't need the simultaneous split.
 	var decisions: Dictionary = compute_ai_decisions(game, player_id, tactic, ai_state, reports,
@@ -2283,9 +2285,14 @@ static func apply_ai_orders(game: Node, player_id: int, tactic: int,
 ## lets a SIMULTANEOUS round gather every player's decisions on the start-of-round state before any are
 ## applied (FUT-46), instead of the reactive "compute+apply per player" loop. Behaviour-identical when
 ## called immediately before apply_decisions on an unchanged state.
+## ⚠ ToDo #155 — `p_negotiations` has NO DEFAULT any more, on purpose. It had `= []`, and one of the five
+## call sites (the simulator) omitted it; the AI then ran blind to every incoming offer, in the one path
+## whose whole purpose is measurement. A default turned a missing argument into plausible behaviour, which
+## is the same shape as #45's silent guard and FUT-47's four call sites. Without it the compiler names the
+## caller that forgot.
 static func compute_ai_decisions(game: Node, player_id: int, tactic: int,
 		ai_state: Dictionary, reports: Array, current_turn: int,
-		p_negotiations: Array = []) -> Dictionary:
+		p_negotiations: Array) -> Dictionary:
 	game.update_system_memory_for_player(player_id)
 	return AiController.execute_turn(
 		player_id, tactic,
