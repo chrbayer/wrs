@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#156`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#157`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -585,6 +585,35 @@
   - ⚠ **Alle Diplomatie-Läufe dieser Sitzung** (`hdip-churn-150`, `hdip-cons151`, `hdip-forgive152`,
     `ledger-154`) wurden mit der blinden Heuristik gemessen. Ihre **Vergleiche** bleiben gültig (beide
     Arme waren gleich blind), ihre Aussagen über Blöcke nicht.
+
+- **#156 ✅ Das Eingangsgate aus #151 wirkt — nachgemessen mit sehender KI**
+  (`docs/sim-runs/entry-gate-ablation-156`). Neuer Ablationsschalter `WRS_ABLATE=entry_coherence`
+  (gleiche Redeweise wie #124/#130 im Prompt-Builder): das Gate rechnet den Grund weiter aus und
+  **verwirft** ihn. Gegenprobe: mit gesetztem Schalter meldet `run_checks.sh cons` **14 291**
+  widersprüchliche Bretter statt PASS.
+
+  | (Diplo-Arm, 800 Spiele, gleiche Seeds) | Gate **an** | Gate **aus** |
+  |---|---|---|
+  | binnen 1 Runde gekündigt | **22 %** | 34 % |
+  | Median Runden bis Kündigung | **5** | 3 |
+  | Pakte geschlossen | 1709 | 2296 |
+  | geteilte Siege | 266 | 286 |
+  | Zeitabläufe | 425 | 419 |
+  | Dreierblöcke | 102 | 131 |
+
+  - **Die Sofortfluktuation sinkt um ein Drittel**, die mittlere Paktdauer steigt von 3 auf 5 Runden —
+    genau `SHARED_WIN_MIN_HOLD_TURNS`, ab der ein Pakt überhaupt etwas einbringt.
+  - **Auf den Ausgang wirkt es nicht** (geteilte Siege 266 gegen 286, Zeitabläufe 425 gegen 419 — beides
+    Rauschen). Das Gate kauft **Haltbarkeit, keine Siege**, und genau das hatte #151 behauptet.
+  - ⚠ **Damit ist `hdip-cons151`s „keine Wirkung" erklärt und überholt:** das Gate für EINGEHENDE
+    Angebote sitzt in `_evaluate_incoming_offer`, und bis #155 sah die Heuristik im Sim nie ein
+    eingehendes Angebot. Gemessen wurde die halbe Änderung gegen einen blinden Gegner.
+  - ⚠ **Offene Entwurfsfrage, nicht Korrektheitsfrage:** ohne Gate gibt es 34 % mehr Pakte und 28 % mehr
+    Dreierblöcke bei gleichem Ausgang. Wer viele kurze Bündnisse für das lebendigere Spiel hält, hat
+    dafür jetzt Zahlen. Das sollte entschieden werden, nicht nebenbei passieren.
+  - ⚠ **Messfalle festgehalten:** ein erster Handlauf setzte `--dominance=60` statt
+    `--victory=dom60 --allied-victory=1` und denselben Seed für alle Rotationen — 0 geteilte Siege, 607
+    Zeitabläufe, ein anderes Spiel. **Vergleichsläufe nur über `run_heuristic_diplomacy_ab.py`.**
 
 - **#148** **JEDER Kündigungsgrund gilt schon am Eingang — und im LLM-Zweig macht die Ereignisform ihn
   danach dauerhaft unsichtbar.** Nutzerfrage nach #147, am Code nachgezählt. ⚠ Mein erster Eintrag nannte

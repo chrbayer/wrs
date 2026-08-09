@@ -3522,6 +3522,14 @@ static func _seen_systems(state: Dictionary) -> Dictionary:
 ## first of them.
 ##
 ## Returns "" to sign, otherwise the reason not to.
+##
+## ⚠ ToDo #156 — ABLATION HOOK, measurement only, same vocabulary as the prompt builder's `_ablated()`:
+## `WRS_ABLATE=entry_coherence` computes the reason and throws it away, so the AI signs pacts its own exit
+## rule condemns. It exists because #151's effect could never be measured: the entry gate for INCOMING
+## offers runs in `_evaluate_incoming_offer`, and until #155 the simulator never showed the heuristic an
+## incoming offer at all. The run that concluded "coherence buys nothing" was therefore testing half a
+## change against a blind opponent. An arm that sees the same boards WITHOUT the gate is the only way to
+## separate the rule from the situation.
 static func _would_leave_at_once(state: Dictionary, cand: int, tactic: int) -> String:
 	var hypothetical: Dictionary = state.duplicate()
 	hypothetical["tactic"] = tactic
@@ -3529,7 +3537,16 @@ static func _would_leave_at_once(state: Dictionary, cand: int, tactic: int) -> S
 	als.append({"id": "hypothetical", "player_a": state["player_id"], "player_b": cand,
 		"status": "active", "formed_turn": int(state.get("current_turn", 0))})
 	hypothetical["alliances"] = als
-	return _terminate_reason(hypothetical, cand, true)
+	var reason: String = _terminate_reason(hypothetical, cand, true)
+	if reason != "" and _ablated("entry_coherence"):
+		return ""      # computed, then deliberately discarded — see the note above
+	return reason
+
+
+## Mirrors LlmPromptBuilder._ablated(); one env var, comma-separated, so a run's manifest records exactly
+## what was switched off.
+static func _ablated(what: String) -> bool:
+	return what in OS.get_environment("WRS_ABLATE").split(",", false)
 
 
 ## ToDo #141 — who wins a tie, by character. FORTRESS already scores on strength, so among equals it
