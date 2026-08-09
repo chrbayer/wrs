@@ -928,6 +928,10 @@ func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
 	if c_involved.is_empty():
 		c_involved = [neg["player_a"], neg["player_b"]]
 	for gid in c_group:
+		if gid != neg_id and _alliance_negotiations.has(gid):
+			var _ng = _alliance_negotiations[gid]
+			_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_dropped",
+				int(_ng["player_a"]), int(_ng["player_b"]), str(gid), "", "sibling_cancelled")
 		_alliance_negotiations.erase(gid)
 	_alliance_negotiations.erase(neg_id)
 	_send_alliance_event(c_involved.filter(func(m): return m != player_id), {
@@ -1108,6 +1112,12 @@ func _try_form_group(group_id: String) -> void:
 			_game._game_logger.log_alliance_event(_game.current_turn, "formation_failed",
 				n["player_a"], n["player_b"], nid)
 			for drop in ids:
+				# ToDo #154 — one `formation_failed` was logged for the group; every OTHER pair of it
+				# vanished unreported, so the ledger could not close on a failed admission either.
+				if drop != nid and _alliance_negotiations.has(drop):
+					var _nd = _alliance_negotiations[drop]
+					_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_dropped",
+						int(_nd["player_a"]), int(_nd["player_b"]), str(drop), "", "sibling_failed")
 				_alliance_negotiations.erase(drop)
 			_send_alliance_event(involved, {
 				"type": "alliance_event", "event": "negotiation_failed", "negotiation_id": nid,
@@ -1161,6 +1171,10 @@ func _try_form_group(group_id: String) -> void:
 		elif n2["player_a"] in new_bloc or n2["player_b"] in new_bloc:
 			n2["approved_by"] = []
 	for nid3 in to_cancel:
+		# ToDo #154 — the SP branch has logged this since Stufe 3′a; the MP branch dropped it in silence.
+		var _n3 = _alliance_negotiations[nid3]
+		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_obsolete",
+			int(_n3["player_a"]), int(_n3["player_b"]), str(nid3))
 		_alliance_negotiations.erase(nid3)
 
 	_send_alliance_event(new_bloc, {
@@ -1245,6 +1259,10 @@ func _process_alliance_expirations() -> void:
 			expired.append(neg_id)
 	for neg_id in expired:
 		var neg = _alliance_negotiations[neg_id]
+		# ⚠ ToDo #154 — the clients heard about this, the LOG never did. The record and the wire have to
+		# agree, or a measurement over games.jsonl silently misses the most common outcome there is.
+		_game._game_logger.log_alliance_event(_game.current_turn, "negotiation_expired",
+			int(neg["player_a"]), int(neg["player_b"]), str(neg_id), "", "unanswered")
 		_send_alliance_event([neg["player_a"], neg["player_b"]], {
 			"type": "alliance_event", "event": "negotiation_expired", "negotiation_id": neg_id,
 		})

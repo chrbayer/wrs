@@ -13573,7 +13573,8 @@ func _hotseat_alliance_cancel(neg_id: String) -> void:
 			return
 		var _cp: int = _cn["player_b"] if _cn["player_a"] == current_player else _cn["player_a"]
 		_game_logger.log_alliance_event(current_turn, "cancelled", current_player, _cp, neg_id)
-		_hotseat_drop_group(str(_cn.get("group_id", "")))
+		# The clicked pair is logged above; its siblings die with it and say so (#154).
+		_hotseat_drop_group(str(_cn.get("group_id", "")), "sibling_cancelled", neg_id)
 		return
 	alliance_negotiations = alliance_negotiations.filter(
 		func(n): return n["negotiation_id"] != neg_id)
@@ -13908,7 +13909,7 @@ func _hotseat_try_form_group(group_id: String) -> void:
 				or not _hotseat_can_pay(neg["player_b"], neg["pay_b_sources"], neg["pay_a_target"]):
 			_game_logger.log_alliance_event(current_turn, "formation_failed",
 				neg["player_a"], neg["player_b"], neg["negotiation_id"])
-			_hotseat_drop_group(group_id)
+			_hotseat_drop_group(group_id, "sibling_failed", str(neg["negotiation_id"]))
 			return
 
 	for neg in group:
@@ -13956,9 +13957,23 @@ func _hotseat_try_form_group(group_id: String) -> void:
 	alliance_negotiations = still_open
 
 
-func _hotseat_drop_group(group_id: String) -> void:
-	alliance_negotiations = alliance_negotiations.filter(
-		func(n): return str(n.get("group_id", "")) != group_id)
+## ToDo #154 — `reason` decides whether the siblings are REPORTED as dropped. A group that just became an
+## alliance is consumed, not abandoned, and logging that as a drop would double-count against `formed`;
+## every other caller ends talks that were still live, and those pairs each need their own terminal event
+## or the ledger does not close. The pair the player actually clicked is logged by the caller.
+func _hotseat_drop_group(group_id: String, reason: String = "", except_id: String = "") -> void:
+	var _kept: Array = []
+	for n in alliance_negotiations:
+		if str(n.get("group_id", "")) != group_id:
+			_kept.append(n)
+			continue
+		# ⚠ `except_id` is the pair the caller has ALREADY reported (as `cancelled` or `formation_failed`).
+		# Without it that pair would carry two terminal events and the ledger would over-close — the
+		# mirror image of the hole this whole change exists to fix.
+		if reason != "" and str(n.get("negotiation_id", "")) != except_id:
+			_game_logger.log_alliance_event(current_turn, "negotiation_dropped",
+				int(n["player_a"]), int(n["player_b"]), str(n.get("negotiation_id", "")), "", reason)
+	alliance_negotiations = _kept
 
 
 ## Validation half of _hotseat_deduct_and_send, split out so a group can be checked before ANY ship moves.
@@ -14007,9 +14022,17 @@ func _hotseat_deduct_and_send(payer_id: int, recipient_id: int, sources: Array,
 
 
 func _hotseat_process_alliance_expirations() -> void:
-	alliance_negotiations = alliance_negotiations.filter(func(neg):
-		return current_turn < neg.get("expires_turn", 0)
-	)
+	# ⚠ ToDo #154 — this filtered silently, and it is the single biggest hole in the diplomacy record:
+	# a negotiation nobody answers is the NORMAL outcome (87 % of them), and it left no trace at all.
+	var _kept: Array = []
+	for neg in alliance_negotiations:
+		if current_turn < int(neg.get("expires_turn", 0)):
+			_kept.append(neg)
+			continue
+		_game_logger.log_alliance_event(current_turn, "negotiation_expired",
+			int(neg["player_a"]), int(neg["player_b"]), str(neg.get("negotiation_id", "")), "",
+			"unanswered")
+	alliance_negotiations = _kept
 	# Stufe 3′f/3′g: motions expire the same way, and one whose bloc has changed under it is dropped —
 	# the approvals it holds were given by a different set of members than the one that would now be
 	# bound by it.

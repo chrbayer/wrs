@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""#152 — wo bricht die Aufnahme ab? Trichter je Verhandlung, getrennt nach frischem Paar und Blockbeitritt."""
+"""#152/#154 — wo bricht die Aufnahme ab? Trichter je Verhandlung, getrennt nach frischem Paar und
+Blockbeitritt, und seit #154 mit dem AUSGANG jeder Verhandlung statt eines Sammelpostens
+"spurlos verschwunden" (der 87 % der Faelle verschluckte)."""
 import json, glob, collections, sys
 
 base = sys.argv[1]
@@ -8,7 +10,11 @@ fresh = collections.Counter()
 join = collections.Counter()
 lifetimes = collections.defaultdict(list)
 
-for f in sorted(glob.glob(base + "/rot*-diplo/games.jsonl")):
+# Beide Layouts: der A/B-Treiber legt rot{N}-diplo/ an, ein direkter Sondenlauf r{N}/.
+files = sorted(glob.glob(base + "/rot*-diplo/games.jsonl")) or sorted(glob.glob(base + "/*/games.jsonl"))
+if not files:
+    sys.exit("keine games.jsonl unter " + base)
+for f in files:
     for line in open(f):
         g = json.loads(line)
         active = set()                       # aktive Pakte als frozenset({a,b})
@@ -20,6 +26,13 @@ for f in sorted(glob.glob(base + "/rot*-diplo/games.jsonl")):
             a, b = int(ev.get("player_a", -1)), int(ev.get("player_b", -1))
             pair = frozenset((a, b))
             turn = int(ev.get("turn", 0))
+            if e in ("negotiation_expired", "negotiation_obsolete", "negotiation_dropped",
+                     "cancelled", "formation_failed"):
+                pair = frozenset((a, b))
+                if pair in pending:
+                    _t0, kind = pending.pop(pair)
+                    (join if kind == "join" else fresh)["out:" + e] += 1
+                continue
             if e == "negotiation_started":
                 bound = set()
                 for p in active:
@@ -51,10 +64,13 @@ for name, c in (("FRISCHES PAAR", fresh), ("BLOCKBEITRITT", join)):
     print("== %s ==" % name)
     print("  Verhandlungen begonnen : %6d" % st)
     print("  davon zum Pakt geführt : %6d  (%.1f %%)" % (fo, 100.0 * fo / st if st else 0))
-    print("  spurlos verschwunden   : %6d" % (st - fo - sum(v for k, v in c.items() if k.startswith("blocked"))))
+    # ⚠ Seit #154 gibt es keinen Sammelposten mehr: jede Verhandlung endet mit einem Ereignis. Was hier
+    # bleibt, sind die beim Spielende noch OFFENEN — alles andere ist unten benannt.
+    accounted = fo + sum(v for k, v in c.items() if k.startswith("out:"))
+    print("  beim Spielende offen   : %6d" % max(0, st - accounted))
     for k, v in sorted(c.items()):
-        if k.startswith("blocked"):
-            print("  %-22s %6d" % (k, v))
+        if k.startswith("blocked") or k.startswith("out:"):
+            print("  %-26s %6d" % (k, v))
     if lifetimes.get("join" if name.startswith("BLOCK") else "fresh"):
         L = lifetimes["join" if name.startswith("BLOCK") else "fresh"]
         print("  Runden Verhandlung→Pakt: median %.0f" % sorted(L)[len(L) // 2])

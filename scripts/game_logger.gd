@@ -381,7 +381,16 @@ func log_eliminated(turn: int, player_id: int, by_player: int) -> void:
 
 ## Log an alliance lifecycle event.
 ## event: "negotiation_started" | "negotiation_updated" | "approved" | "cancelled" |
+##        "negotiation_expired" | "negotiation_obsolete" | "negotiation_dropped" |
 ##        "formed" | "formation_failed" | "terminate_initiated" | "dissolved"
+##
+## ⚠ ToDo #154 — every `negotiation_started` must be followed by exactly ONE terminal event:
+## formed | cancelled | negotiation_expired | negotiation_obsolete | negotiation_dropped |
+## formation_failed. Until this was true, 87 % of all negotiations simply stopped appearing (8589 of
+## 9890 in one run) — expiry filtered the list without a word, and cancelling a group logged the one
+## pair the player clicked while its siblings vanished. The consequence was not cosmetic: #153 could
+## only measure who BLOCKS an admission, never whether admissions conclude, which is the actual
+## question. Asserted by `run_checks.sh nledger`.
 ## negotiation_id / alliance_id: include only if relevant (pass "" otherwise).
 func log_alliance_event(turn: int, event: String,
 		player_a: int, player_b: int,

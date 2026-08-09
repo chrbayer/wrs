@@ -28,7 +28,7 @@
 #  20. hotseat two humans + an AI play three rounds; the handover screen stays leavable (UI-43)
 #  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (all twenty-two: parse sim save al69 alhaz blip raid notice stats
+# Usage: ./run_checks.sh [step ...]  (all twenty-three: parse sim save al69 alhaz blip raid notice stats
 # defer overlay fow draw situ score bloc tbloc hdip join bchat motion cool alli llmc exit hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
@@ -41,7 +41,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc tbloc hdip cons join bchat motion cool alli llmc exit hotseat mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -203,6 +203,15 @@ run_tbloc() {
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
     verdict "$rc" "tbloc" "the total-bloc notice appears once, is gated, and leaving is bloc-wide (#134)"
+}
+
+run_nledger() {
+    step_header "nledger"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/negotiation_ledger_test.gd 2>&1 | grep -E "^\[nledger\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "nledger" "every negotiation ends with exactly one recorded outcome (#154)"
 }
 
 run_cons() {
@@ -369,6 +378,7 @@ for step in "${STEPS[@]}"; do
         bloc)  run_bloc ;;
         hdip)  run_hdip ;;
         cons)  run_cons ;;
+        nledger) run_nledger ;;
         tbloc) run_tbloc ;;
         alli)  run_alli ;;
         join)  run_join ;;
@@ -379,7 +389,7 @@ for step in "${STEPS[@]}"; do
         exit)  run_exit ;;
         hotseat) run_hotseat ;;
         mp)    run_mp ;;
-        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|hdip|cons|join|bchat|motion|cool|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
+        *)     echo "unknown step: $step (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|situ|score|bloc|hdip|cons|nledger|join|bchat|motion|cool|alli|llmc|exit|hotseat|mp)" >&2; FAILED=1 ;;
     esac
 done
 

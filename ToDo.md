@@ -523,11 +523,38 @@
   - **`pkill -f` hat wieder die eigene Shell getroffen** (Exit 144) — diesmal sogar mit Bracket-Trick, weil
     das Muster den ganzen Rest der Invocation mitriss. **`pkill` nur noch als alleiniges Kommando.**
 
-- **#154 ⬆ HEBEL für Blöcke (aus #153)** **87 % aller Verhandlungen verschwinden ohne jedes Ereignis** — 8589 von 9890 im letzten Lauf.
-  Es gibt keinen Log-Eintrag für Ablehnung, Ablauf oder Rücknahme, also ist der größte Teil des Trichters
-  schlicht unbeobachtbar. Überschneidet sich mit **#139** (was passiert nach einer Ablehnung), sollte aber
-  zuerst als reine **Beobachtbarkeit** gelöst werden: ohne Ereignis kann keine Messung sagen, ob eine
-  Änderung an dieser Stelle etwas bewirkt hat.
+- **#154 ✅ Die Verhandlungsbuchführung schließt — und nennt sofort die Ursache** (Prüfschritt
+  `nledger`, AL-78). Vorher endeten **87 %** aller Verhandlungen ohne jedes Ereignis. Vier stille Stellen:
+
+  | Stelle | war | ist |
+  |---|---|---|
+  | SP-Ablauf (`_hotseat_process_alliance_expirations`) | filterte die Liste wortlos | `negotiation_expired` |
+  | SP-Gruppenabbruch (`_hotseat_drop_group`) | nur das angeklickte Paar protokolliert | Geschwister als `negotiation_dropped` |
+  | MP-Ablauf | ging an die Clients, **nie ins Log** | beides |
+  | MP-Obsoleszenz nach einer Aufnahme | protokollierte gar nichts | `negotiation_obsolete` wie im SP |
+
+  - ⚠ **Die Buchführung darf auch nicht ÜBERschließen.** Das angeklickte Paar ist schon als `cancelled`
+    (bzw. `formation_failed`) gemeldet und wird beim Abräumen der Gruppe per `except_id` ausgenommen —
+    sonst trüge es zwei Abschlussereignisse. Genau das produziert die naheliegende Reparatur „protokolliere
+    jede Entfernung", und der Test prüft beide Richtungen.
+  - ✅ **Gegenprobe belegt:** gegen den Stand vor #154 meldet der Test alle drei Löcher namentlich.
+
+  **Und jetzt ist sichtbar, woran es liegt** (`docs/sim-runs/ledger-154`, 800 Spiele):
+
+  | | |
+  |---|---|
+  | Verhandlungen begonnen | 10 363 |
+  | zum Pakt geführt | 1 085 (10,6 %) |
+  | **abgelaufen** | **8 653 (83 %)** |
+  | Blockbeitritte begonnen → geschlossen | **117 → 0** |
+
+  - **Es wird nicht abgelehnt, es wird ausgesessen.** Ein „Nein" ist keine Handlung: wer nicht will, tut
+    nichts, und das Angebot steht die vollen `ALLIANCE_NEGOTIATION_TURNS = 10` Runden.
+  - **Damit schließt sich die Kette aus #153:** ein Block lässt eine Aufnahme gleichzeitig zu (korrekt),
+    eine unbeantwortete belegt den Platz zehn Runden, und Pakte leben 5–10 Runden — der Block vergeht,
+    bevor sein Platz frei wird. **Null von 117 Aufnahmen** kommen zustande.
+  - → Der Hebel ist **#139**: das Nein zu einer Handlung machen. Aus einer Regelfrage ist eine gemessene
+    Ursache geworden.
 
 - **#148** **JEDER Kündigungsgrund gilt schon am Eingang — und im LLM-Zweig macht die Ereignisform ihn
   danach dauerhaft unsichtbar.** Nutzerfrage nach #147, am Code nachgezählt. ⚠ Mein erster Eintrag nannte
@@ -693,7 +720,8 @@
     Dieser hier hätte scheitern müssen, sobald der Mensch nicht mehr der Vorschlagende ist — er tat es nie,
     weil er nur auf „Bündnis aktiv" schaute.
 
-- **#139** **Was geschieht mit einem ABGELEHNTEN Angebot? — vier Fragen, ein Kern.** Der Nutzer hat sie
+- **#139 ⬆ GEMESSENER HEBEL (aus #154)** **Was geschieht mit einem ABGELEHNTEN Angebot? — vier Fragen, ein Kern.** Der Nutzer hat sie
+  ⚠ **Gemessen (2026-08-09, `docs/sim-runs/ledger-154`, 800 Spiele):** 8 653 von 10 363 Verhandlungen (**83 %**) enden durch **Ablauf**, nicht durch Ablehnung — ein „Nein" ist keine Handlung. Jede unbeantwortete Aufnahme belegt den einen Aufnahmeplatz des Blocks (Stufe 3′b) zehn Runden lang, und **0 von 117** Blockbeitritten kommen zustande. Damit ist dieser Eintrag kein Regeldetail mehr, sondern die Ursache dafür, dass FUT-49s Blöcke nicht existieren.
   als eine gestellt, und das ist richtig: Ablehnen, Festsetzen durch Dauerangebote, Gruppeneintritt mit
   einem Neinsager, Verfall — es ist überall die Frage, **wann ein Angebot vom Tisch kommt**. Bestand
   aufgenommen 2026-08-04, bevor entschieden wird:

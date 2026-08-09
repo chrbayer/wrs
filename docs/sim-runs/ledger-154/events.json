@@ -1,0 +1,12 @@
+{
+  "negotiation_started": 10363,
+  "approved": 57537,
+  "negotiation_expired": 8653,
+  "formed": 1085,
+  "negotiation_obsolete": 96,
+  "terminate_initiated": 1062,
+  "dissolved": 1038,
+  "negotiation_blocked": 405,
+  "dissolved_total_bloc": 4,
+  "total_bloc": 1
+}

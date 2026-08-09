@@ -1,0 +1,18 @@
+== FRISCHES PAAR ==
+  Verhandlungen begonnen :  10246
+  davon zum Pakt geführt :   1085  (10.6 %)
+  beim Spielende offen   :    558
+  blocked:same_bloc             286
+  out:negotiation_expired      8507
+  out:negotiation_obsolete       96
+  Runden Verhandlung→Pakt: median 3
+
+== BLOCKBEITRITT ==
+  Verhandlungen begonnen :    117
+  davon zum Pakt geführt :      0  (0.0 %)
+  beim Spielende offen   :      1
+  blocked:bloc_busy              52
+  blocked:bloc_under_notice      59
+  blocked:total_bloc_without_shared_win      8
+  out:negotiation_expired       116
+
