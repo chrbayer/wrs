@@ -144,6 +144,9 @@ func _handle(msg: Dictionary, idx: int) -> void:
 			_log.append("%s got '%s'" % [NAMES[idx], msg.get("event", "?")])
 
 
+var _cand_bloc_for_b: int = -1   # ToDo #164
+
+
 func _scan(state: Dictionary, idx: int) -> void:
 	var actives: Array = state.get("alliances", []).filter(
 		func(a): return str(a.get("status", "")) == "active")
@@ -153,6 +156,16 @@ func _scan(state: Dictionary, idx: int) -> void:
 	if _phase in ["join", "barrier"] and idx == 2 and not _member_approved and actives.size() > 0:
 		_violation = true
 		_log.append("⚠ C already holds a pact although A has not consented — the member is not being asked")
+
+	# ⚠ ToDo #164 (protocol v12) — C is about to approach B, which is JOINING A's bloc. The offer form has
+	# to be able to say so BEFORE the negotiation exists, and only the server can know it: the personalised
+	# alliance shape drops player_a/player_b (AL-30/#56), so C cannot see the A↔B pact at all. The LLM has
+	# been told this at its own option since #128; the human had a bare name list.
+	if idx == 2 and _cand_bloc_for_b < 0 and _alliances_seen[0] >= 1:
+		var cb: Dictionary = state.get("alliance_candidate_blocs", {})
+		if cb.has(str(_ids[1])):
+			_cand_bloc_for_b = int(cb[str(_ids[1])])
+			_log.append("C sees that approaching B would bind %d players" % _cand_bloc_for_b)
 
 	for neg in state.get("negotiations", []):
 		var nid := str(neg.get("negotiation_id", ""))
@@ -237,8 +250,15 @@ func _approve_once(idx: int, nid: String) -> void:
 func _finish() -> void:
 	var ok: bool = _member_saw_offer and _member_flagged_consent and not _violation \
 		and _alliances_seen[2] >= 1
-	_report(ok, "member got its own negotiation: %s (group counter > 1: %s), newcomer stayed OUT until it answered: %s, in afterwards: %s" % [
-		_member_saw_offer, _member_flagged_consent, not _violation, _alliances_seen[2] >= 1])
+	# ToDo #164 — A, B and C: approaching B must be reported as binding three.
+	if _cand_bloc_for_b != 3:
+		ok = false
+		_log.append("⚠ the offer form was told the pact would bind %d players, expected 3 (A, B, C) — "
+			% _cand_bloc_for_b + "a human would commit to a three-way pact without being told there is "
+			+ "a third party")
+	_report(ok, "member got its own negotiation: %s (group counter > 1: %s), newcomer stayed OUT until it answered: %s, in afterwards: %s, candidate bloc reported: %d" % [
+		_member_saw_offer, _member_flagged_consent, not _violation, _alliances_seen[2] >= 1,
+		_cand_bloc_for_b])
 
 
 func _report(ok: bool, detail: String) -> void:

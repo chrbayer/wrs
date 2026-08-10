@@ -356,7 +356,12 @@ const ALLY_PACT_AGE_MENTION_TURNS: int = 8     # below this the pact's age sets 
 
 const CHAT_RECIPIENT_BLOC: int = -3
 
-const PROTOCOL_VERSION: int = 11  # v11: only UNALLIED players may be admitted (ToDo #131) — the
+const PROTOCOL_VERSION: int = 12  # v12: `alliance_candidate_blocs` (ToDo #164) — the offer form now
+                                 #      states how many players a candidate would bind, which only the
+                                 #      server can know (the personalised alliance shape drops
+                                 #      player_a/player_b, AL-30/#56). An old client would show a bare
+                                 #      name list and commit to a three-way pact unwarned.
+                                 # v11: only UNALLIED players may be admitted (ToDo #131) — the
                                  #      wire shape is unchanged, but an old client would offer a
                                  #      bloc-to-bloc merge the server now refuses
                                  # v10: ruleset key `blocs` (ToDo #126) — the serialised ruleset

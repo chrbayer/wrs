@@ -165,7 +165,23 @@
   Form wie `prev_fronts`/`prev_free_near` aus #120), damit sie das **Zusammenschrumpfen des Feldes**
   meldet statt eines Dauerzustands. Deshalb bewusst NICHT im selben Zug gebaut.
 
-- **#164** **⚠ Beide KI-Zweige lesen die Bündnisse Dritter — der Mensch darf sie laut AL-71 nicht sehen.**
+- **#164 ⚠ MEINE DIAGNOSE WAR ZU WEIT GEGRIFFEN — nachgeprüft und korrigiert (2026-08-10).**
+  Behauptet hatte ich: „beide KI-Zweige lesen die Bündnisse Dritter". Nachgeprüft:
+  - **`allied_with_my_attacker` ist sauber.** Es liest die Verbündeten meines *Partners* — und die sind
+    per Definition der Zusammenhangskomponente **in meinem eigenen Block**. Kein Nebelbruch. Die
+    Behauptung war schlicht falsch.
+  - **Übrig bleibt eine enge, aber echte Ungleichheit:** `bloc_join_tag` sagt dem LLM an der Option
+    „would bind 3 players (p2, p3)". Der Mensch bekam im Kandidatenwähler eine reine **Namensliste**
+    (`main.gd:13292`) und erfuhr die Größe erst mit offener Verhandlung (`group_total`, Zeile 13118).
+  - ✅ **Geschlossen als AL-87 (Protokoll v12):** der Kandidat wird annotiert, wenn ein Pakt mit ihm mehr
+    als zwei Spieler bindet. In MP liefert der Server `alliance_candidate_blocs` — der Client kann es
+    nicht rechnen, weil die personalisierte Bündnisform `player_a/player_b` verliert (AL-30/#56).
+    Gleichstand, **kein** neuer Informationskanal: dieselbe Zahl nennt die Maschinerie ohnehin, sobald die
+    Verhandlung offen ist, und AL-71 bleibt unangetastet.
+  - ⚠ **„Weg 3" (verhandelbare Sichtbarkeit) wurde bewusst NICHT gebaut**, und der Grund ist nicht
+    Aufwand: die Prämisse trug nicht. Verhandelbar machen kann man nur, was nicht ohnehin jeder hat — und
+    §7.11/§7.6 meint mit verhandelbarer Sichtbarkeit die **Telemetrie-Stufen 0–4 über Systeme**, nicht den
+    Bündnisgraphen. Das ist **#102** und bleibt dort. Ursprünglich: **⚠ Beide KI-Zweige lesen die Bündnisse Dritter — der Mensch darf sie laut AL-71 nicht sehen.**
   Gefunden beim Abgleich zu #162, und die Richtung ist die umgekehrte von der, die ich erwartet hatte:
   nicht dem LLM fehlt etwas, sondern **beide KIs wissen mehr als der Mensch**.
   - AL-71: die Diplomatie-Anzeige zeigt dem Betrachter **nur eigene** Bündnisse; `_personalized_alliances()`

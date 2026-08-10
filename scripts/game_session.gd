@@ -2620,6 +2620,15 @@ func _state_for(pid: int) -> Dictionary:
 				and not AllianceRules.bloc_busy(other, pid, _game.alliances, _alliance_negotiations.values()):
 			eligible.append(other)
 	state["alliance_candidates"] = eligible
+	# ⚠ ToDo #164 (protocol v12) — how many players each candidate would bind. The client cannot work this
+	# out: the personalised alliance shape drops player_a/player_b (AL-30, #56), so a foreign bloc is
+	# invisible to it. The LLM has been told this at its own option since AL-73/#128 ("would bind 3
+	# players"); the human saw a bare name list and only learned the size once the negotiation was open
+	# (`group_total`). Same information, both kinds of player.
+	var cand_blocs: Dictionary = {}
+	for c in eligible:
+		cand_blocs[str(c)] = AllianceRules.required_approvers(pid, int(c), _game.alliances).size()
+	state["alliance_candidate_blocs"] = cand_blocs
 	# Stufe 3′f/3′g — motions this player is entitled to vote on. Filtered server-side for the same
 	# reason as the negotiations: the personalised alliance shape drops player_a/player_b (#56), so a
 	# client cannot work out who the voters are.

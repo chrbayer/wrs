@@ -387,6 +387,7 @@ var _next_motion_seq: int = 0
 # server-side because the personalised alliance shape has no player_a/player_b (#56), so a client cannot
 # compute a bloc — see _state_for() in game_session.gd.
 var _mp_alliance_candidates: Array = []
+var _mp_candidate_blocs: Dictionary = {}   # ToDo #164: candidate id -> how many players a pact would bind
 ## MP only (protocol v9): the bloc motions this player may vote on, already filtered by the server —
 ## the client cannot derive the voters, since the personalised alliance shape has no player_a/player_b.
 var _mp_bloc_motions: Array = []
@@ -12404,6 +12405,11 @@ func _apply_network_state(state: Dictionary) -> void:
 	_mp_alliance_candidates = []
 	for c in state.get("alliance_candidates", []):
 		_mp_alliance_candidates.append(int(c))   # same JSON float→int hazard as the two normalisers above
+	# ToDo #164 (protocol v12) — keys arrive as strings over JSON, and the values as floats; both are
+	# normalised here for the same reason as everything else on this path.
+	_mp_candidate_blocs = {}
+	for k in (state.get("alliance_candidate_blocs", {}) as Dictionary):
+		_mp_candidate_blocs[int(str(k))] = int(state["alliance_candidate_blocs"][k])
 	# Stufe 3′f/3′g — motions arrive already filtered to the ones this player votes on (protocol v9).
 	_mp_bloc_motions = []
 	for m in state.get("bloc_motions", []):
@@ -13290,7 +13296,15 @@ func _rebuild_new_offer_section() -> void:
 	# Partner selector — label + option on same line
 	var partner_opt := OptionButton.new()
 	for pid in eligible:
-		partner_opt.add_item(_get_player_name(pid))
+		# ToDo #164 — say what the pact would BIND, at the option rather than after opening it. The LLM
+		# has had this since #128 (`bloc_join_tag`) and the human had a bare name, so a human could
+		# commit to a three-way pact without being told there was a third party at all.
+		var bnd: int = int(_mp_candidate_blocs.get(pid, 0)) if _network_backend != null \
+			else AllianceRules.required_approvers(current_player, pid, alliances).size()
+		if bnd > 2:
+			partner_opt.add_item(_t("diplomacy_partner_bloc") % [_get_player_name(pid), bnd])
+		else:
+			partner_opt.add_item(_get_player_name(pid))
 		partner_opt.set_item_metadata(partner_opt.item_count - 1, pid)
 	_diplo_row(diplomacy_content, _t("diplomacy_partner"), partner_opt)
 
