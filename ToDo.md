@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#157`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#158`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -614,6 +614,41 @@
   - ⚠ **Messfalle festgehalten:** ein erster Handlauf setzte `--dominance=60` statt
     `--victory=dom60 --allied-victory=1` und denselben Seed für alle Rotationen — 0 geteilte Siege, 607
     Zeitabläufe, ein anderes Spiel. **Vergleichsläufe nur über `run_heuristic_diplomacy_ab.py`.**
+
+- **#157 ✅ Der Ertrag des Haltens steht jetzt auf beiden Seiten** (AL-81, Prüfschritt `alli`).
+  Nutzerfrage nach #148: sind Eingang und **Halten** auch abgeglichen? Waren sie nicht — #148 hatte die
+  Kündigungsgründe abgeglichen, die Haltegründe nicht. Zwei Lücken in entgegengesetzte Richtungen:
+
+  - **Die Heuristik hatte einen Haltegrund, den der LLM nicht kannte:** `_terminate_reason` kehrt seit
+    #132 mit „bleiben" zurück, solange die Blockuhr läuft und der Anteil trägt. Im Prompt gab es dazu
+    nichts — nur die Endspielzeile aus #133, und die feuert erst, wenn **alle Lebenden** im Block sind.
+  - **Am Eingang war die Rahmung einseitig andersherum:** an der Option stand der Preis des Teilens, der
+    Ertrag nur im allgemeinen Regelblock (also Tapete nach #120s eigenem Maßstab). #128 hatte das für den
+    **Blockbeitritt** geschlossen; ein einfaches Paar bekam `""` mit dem Kommentar „nothing extra to
+    weigh" — dabei ist es der häufigste Zug im Spiel.
+
+  ✅ Gebaut: (a) die Halte-Zeile im **Einsatz**-Anhang (nicht im Block `PRESSURE TO BREAK` — ein
+  Haltegrund unter „Druck zu brechen" wäre sinnwidrig), **begrenzt auf die laufende Uhr**; (b) dieselbe
+  Rechnung als `PAIRING`-Marke am einfachen Paar.
+
+  | Häufigkeit (800 Spiele) | |
+  |---|---|
+  | Paktrunden mit **laufender Uhr** | **55,6 %** (7 460 von 13 424) |
+  | Paare, die beim Abschluss schon **≥ 60 %** halten | **31,9 %** |
+  | Paare bei 45–60 % (in Reichweite) | 44,1 % |
+
+  - ⚠ **Die Begrenzung ist das, was es von Tapete unterscheidet.** Gegenprobe ohne sie: „this pact has
+    stood **8 of the 5** turns it must". Drei Gegenproben belegt (jede Hälfte stumm, Grenze entfernt).
+  - ⚠ **Nebenbefund:** `bloc_join_tag` zählte eigene Systeme über `owner_id`, das `owned_systems` nicht
+    führen muss — wo es fehlte, fiel das eigene Reich aus der Rechnung und der genannte Anteil war zu
+    klein. Beide Marken rechnen jetzt über **einen** Helfer, sonst nennt dasselbe Brett am Eingang eine
+    andere Zahl als beim Halten.
+  - ⚠ **Meine erste Fassung der Fixtures war falsch, nicht der Code:** ohne `victory_condition` ist
+    `_victory_share()` 0 und beide Zeilen schweigen zu Recht. Daraus ist eine zusätzliche Kontrolle
+    geworden (Eroberungsspiel → beide still).
+  - ⚠ **Zahlen aus Heuristik-Spielen und mit ECHTEN Systemzahlen** gerechnet, der Prompt dagegen
+    nebelehrlich. Belegt ist die Größe des Anlasses, nicht die Wirkung; der Verhaltens-A/B am LLM bleibt
+    offen wie bei #148.
 
 - **#148 ✅ LLM-Zweig abgeglichen — und der Anlass ist gemessen** (AL-80, Prüfschritte `situ` + `alli`).
   Der Heuristik-Teil war mit #151 schon erledigt (der Eingang fragt dort die echte Kündigungsregel).

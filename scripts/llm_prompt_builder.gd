@@ -1238,6 +1238,36 @@ static func _opt_dir_tag(pos: Vector2, state: Dictionary) -> String:
 ##
 ## All four values are already known to the viewer: the pact's own terms, its age, the ally's systems it
 ## can see, and the scoring from the OBJECTIVE line.
+## ToDo #157 — der Anteil, den eine Gruppe von den SICHTBAREN Spielersystemen hält, und was ein geteilter
+## Sieg verlangt. Eine Zahl, ein Rechenweg: #128 nannte sie am Blockbeitritt, #157 nennt sie auch am
+## bestehenden Pakt und am einfachen Paar. Zwei Kopien derselben Rechnung wären zwei Zahlen, die
+## auseinanderlaufen können — und der Spieler bekäme am Eingang eine andere als beim Halten.
+##
+## Nebelehrlich: `known_systems` enthält nur, was dieser Spieler tatsächlich gesehen hat.
+static func _group_share(state: Dictionary, group: Array) -> Dictionary:
+	var seen := 0
+	var total := 0
+	var i_am_in: bool = int(state.get("player_id", -1)) in group
+	for _sys in state.get("owned_systems", []):
+		total += 1
+		if i_am_in:
+			seen += 1
+	for k in state.get("known_systems", []):
+		var o: int = int(k.get("owner_id", -1))
+		if o < 0:
+			continue
+		total += 1
+		if o in group:
+			seen += 1
+	if total <= 0:
+		return {}
+	return {
+		"pct": int(round(100.0 * float(seen) / float(total))),
+		"need": int(round(100.0 * _victory_share(state))),
+		"seen": seen,
+	}
+
+
 static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> String:
 	var turn: int = int(state.get("current_turn", 0))
 	var parts: Array[String] = []
@@ -1261,6 +1291,26 @@ static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> 
 	if bool(state.get("allied_victory", false)):
 		var gap: int = ShipTypes.SCORE_SOLO_WIN - ShipTypes.SCORE_SHARED_WIN
 		parts.append("a solo win scores %d more than sharing" % gap)
+		# ⚠ ToDo #157 — ...and what HOLDING is worth, which nothing in the prompt said. The heuristic has
+		# had an explicit reason to STAY since #132 (`_terminate_reason` returns "" while a shared win is
+		# close and the clock still runs); the LLM saw only the cost of sharing here and a block headed
+		# PRESSURE TO BREAK beside it. Every argument pointed one way.
+		#
+		# ⚠ It belongs in the STAKES, not in that block: a reason to keep a pact inside "pressure to
+		# break" would be incoherent, and the one hold sentence that does live there (#133) is a decision
+		# forced by the endgame, not a standing argument.
+		#
+		# ⚠ Bounded on purpose — only while the clock RUNS. That is at most SHARED_WIN_MIN_HOLD_TURNS
+		# turns per pact and the figure moves every one of them, so it is a countdown, not the wallpaper
+		# #120 removed: it stops on its own instead of standing there for the rest of the game.
+		var pid_s: int = int(state.get("player_id", -1))
+		var age: int = AllianceRules.bloc_age(pid_s, state.get("alliances", []), turn)
+		if age >= 0 and age < ShipTypes.SHARED_WIN_MIN_HOLD_TURNS:
+			var sh: Dictionary = _group_share(state,
+				AllianceRules.bloc_members(pid_s, state.get("alliances", [])))
+			if not sh.is_empty() and int(sh["need"]) > 0:
+				parts.append("your bloc holds %d%% of the empire systems you can see, a shared win needs %d%% and this pact has stood %d of the %d turns it must" % [
+					int(sh["pct"]), int(sh["need"]), age, ShipTypes.SHARED_WIN_MIN_HOLD_TURNS])
 	if parts.is_empty():
 		return ""
 	return " [%s]" % "; ".join(parts)
@@ -1286,15 +1336,26 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 	var theirs: Array = AllianceRules.bloc_members(other, alliances)
 	var mine: Array = AllianceRules.bloc_members(pid, alliances)
 	if theirs.size() < 2 and mine.size() < 2:
-		return ""   # a plain two-player pact — nothing extra to weigh
+		# ⚠ ToDo #157 — "nothing extra to weigh" was wrong, and it was the entry half of the same
+		# asymmetry #128 found: the option named what a pact COSTS (a solo win scores more than sharing,
+		# on the pact you already hold) and never what it would BUY. #128 closed that for an admission
+		# into a bloc; a plain pair got nothing at all, although the arithmetic is identical and it is by
+		# far the commoner move. Per §7.13 a magnitude, not a verdict — the verdict is TRAP/VIABLE.
+		if not bool(state.get("allied_victory", false)):
+			return ""
+		var pair_sh: Dictionary = _group_share(state, [pid, other])
+		if pair_sh.is_empty() or int(pair_sh["need"]) <= 0:
+			return ""
+		return " [PAIRING: together you would hold %d%% of the empire systems you can see, and a shared win needs %d%% — held for %d turns unbroken, it pays you both]" % [
+			int(pair_sh["pct"]), int(pair_sh["need"]), ShipTypes.SHARED_WIN_MIN_HOLD_TURNS]
 	var merged: Array = AllianceRules.required_approvers(pid, other, alliances)
-	var seen := 0
-	for k in state.get("known_systems", []):
-		if int(k.get("owner_id", -1)) in merged:
-			seen += 1
-	for s in state.get("owned_systems", []):
-		if int(s.get("owner_id", -1)) in merged:
-			seen += 1
+	# ⚠ ToDo #157 — through the SHARED helper. This counted own systems by their `owner_id`, which the
+	# entries in `owned_systems` need not carry: where it is missing the count silently dropped the
+	# player's own empire and quoted a share that was too low. It also meant the new pairing tag and this
+	# one could print different percentages for the same board — two numbers where the player is entitled
+	# to one.
+	var share_d: Dictionary = _group_share(state, merged)
+	var seen: int = int(share_d.get("seen", 0))
 	var who: Array[String] = []
 	for m in merged:
 		if m != pid:
@@ -1314,18 +1375,12 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 	#
 	# Per §7.13 both are magnitudes, not a verdict: they say what the move is worth, never whether to make
 	# it. Fog-honest — `known_systems` holds only what this player has actually seen.
-	var total_seen: int = state.get("owned_systems", []).size()
-	for k in state.get("known_systems", []):
-		if int(k.get("owner_id", -1)) >= 0:
-			total_seen += 1
 	var gain: Array[String] = []
-	if total_seen > 0:
-		var share: float = 100.0 * float(seen) / float(total_seen)
-		var need: int = int(round(100.0 * _victory_share(state)))
-		if need > 0:
-			gain.append("together you would hold %d%% of the empire systems you can see and a shared win needs %d%%" % [int(round(share)), need])
+	if not share_d.is_empty():
+		if int(share_d["need"]) > 0:
+			gain.append("together you would hold %d%% of the empire systems you can see and a shared win needs %d%%" % [int(share_d["pct"]), int(share_d["need"])])
 		else:
-			gain.append("together you would hold %d%% of the empire systems you can see" % int(round(share)))
+			gain.append("together you would hold %d%% of the empire systems you can see" % int(share_d["pct"]))
 	var outside: Array[String] = []
 	for a in _active_ids(state):
 		if not int(a) in merged:

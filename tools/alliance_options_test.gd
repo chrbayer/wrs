@@ -34,6 +34,7 @@ func _init() -> void:
 	_check_affirm_is_offered_beside_terminate()
 	_check_the_pact_is_always_on_the_table()
 	_check_break_pressure_reports_a_change_not_a_state()
+	_check_holding_states_its_return_on_both_sides()
 	_check_real_events_still_show_as_pressure()
 	_check_entry_pressure_reports_a_change_not_a_state()
 	_check_entry_pressure_is_silent_when_it_points_nowhere()
@@ -92,6 +93,99 @@ func _check_the_pact_is_always_on_the_table() -> void:
 ## termination rate was 4 % either way (p = 0.746), the same inertness the entry side had at 6 % vs 5 %.
 ## A moving number is not a moment. So the assertions below are the PAIR shape #120 uses — same board,
 ## once changed and once merely persisting — which is the check the old version could not have passed.
+## ToDo #157 — WHAT HOLDING IS WORTH, on both sides of the decision.
+##
+## ⚠ The prompt argued one way. On a pact you hold, the stakes named the COST of sharing ("a solo win
+## scores 2 more") next to a block headed PRESSURE TO BREAK; on a candidate, a plain pair got no return
+## statement at all, because bloc_join_tag returned "" for it as "nothing extra to weigh". Meanwhile the
+## heuristic has had an explicit reason to STAY since #132 — `_terminate_reason` returns "" while a shared
+## win is close and the clock still runs. The LLM had no counterpart to it anywhere.
+func _check_holding_states_its_return_on_both_sides() -> void:
+	var board := func(formed: int) -> Dictionary:
+		var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+			"formed_turn": formed, "notice_rounds": 3}])
+		st["current_turn"] = 10
+		st["allied_victory"] = true
+		# ⚠ Without a share-based victory condition `_victory_share()` is 0 and BOTH new lines are
+		# correctly silent — a conquest game has no percentage to work towards. The first version of this
+		# fixture omitted it and the assertions failed against working code.
+		st["victory_condition"] = "dom60"
+		st["owned_systems"] = [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}]
+		st["known_systems"] = [
+			{"owner_id": 1, "position": Vector2(60, 0)},
+			{"owner_id": 1, "position": Vector2(70, 0)},
+			{"owner_id": 2, "position": Vector2(300, 0)},
+		]
+		return st
+
+	# a) the clock is RUNNING (formed 2 turns ago): the stakes must say what the pact is worth and how far
+	# it has come, or every argument on the option still points at leaving.
+	var running: Dictionary = board.call(8)
+	var st_run: String = LlmPromptBuilder.alliance_stakes(running, running["alliances"][0], 1)
+	if not "shared win needs" in st_run:
+		_fails.append("the pact you hold does not say what a shared win requires — got '%s'" % st_run)
+	if not "of the %d turns it must" % ShipTypes.SHARED_WIN_MIN_HOLD_TURNS in st_run:
+		_fails.append("the hold clock is not stated while it runs — got '%s'" % st_run)
+	# ...and the cost half must survive, or the change merely swapped one one-sided framing for another.
+	if not "scores" in st_run:
+		_fails.append("the cost of sharing disappeared with the return — got '%s'" % st_run)
+
+	# b) ⚠ CONTROL: once the clock has RUN OUT the line must go. It is a countdown, not wallpaper — the
+	# distinction #120 was built on, and without this half the assertion above would be satisfied by a
+	# sentence that stands there for the rest of the game.
+	var expired: Dictionary = board.call(10 - ShipTypes.SHARED_WIN_MIN_HOLD_TURNS - 3)
+	var st_old: String = LlmPromptBuilder.alliance_stakes(expired, expired["alliances"][0], 1)
+	if "of the %d turns it must" % ShipTypes.SHARED_WIN_MIN_HOLD_TURNS in st_old:
+		_fails.append("the hold clock is still quoted after it has run out — got '%s'" % st_old)
+
+	# c) ⚠ CONTROL: with shared victory OFF there is no shared win to earn and the line must not appear.
+	var no_share: Dictionary = board.call(8)
+	no_share["allied_victory"] = false
+	if "shared win needs" in LlmPromptBuilder.alliance_stakes(no_share, no_share["alliances"][0], 1):
+		_fails.append("a shared win is quoted although the mode does not allow one")
+
+	# d) the ENTRY half: a plain pair states what it would buy, as an admission into a bloc has since #128.
+	var fresh := {"player_id": 0, "current_turn": 10, "allied_victory": true, "alliances": [],
+		"victory_condition": "dom60",
+		"players_info": [{"id": 0, "is_eliminated": false}, {"id": 1, "is_eliminated": false},
+			{"id": 2, "is_eliminated": false}],
+		"owned_systems": [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}],
+		"known_systems": [
+			{"owner_id": 1, "position": Vector2(60, 0)},
+			{"owner_id": 1, "position": Vector2(70, 0)},
+			{"owner_id": 2, "position": Vector2(300, 0)},
+		]}
+	var pair_tag: String = LlmPromptBuilder.bloc_join_tag(fresh, 0, 1)
+	if not "PAIRING" in pair_tag:
+		_fails.append("a plain pair still says nothing about what the pact would buy — got '%s'; that "
+			% pair_tag + "was `nothing extra to weigh`, and it is the commonest move in the game")
+	if not "shared win needs" in pair_tag:
+		_fails.append("the pairing tag does not state the threshold it works towards — got '%s'" % pair_tag)
+	# ⚠ ONE arithmetic: the pair holds 4 of 5 seen empire systems either way, so the two tags must not
+	# print different percentages for the same board. The bloc branch counted own systems by an
+	# `owner_id` that `owned_systems` need not carry, and quoted a lower share than this one.
+	if not "80%" in pair_tag:
+		_fails.append("the pairing share is not 4 of 5 = 80%% — got '%s'; own systems are probably being "
+			% pair_tag + "dropped from the count")
+
+	# e2) ⚠ CONTROL: a CONQUEST game has no percentage to work towards, so both lines must stay silent
+	# even with shared victory on. This is not hypothetical — it is how the fixtures above first failed.
+	var conq := fresh.duplicate(true)
+	conq["victory_condition"] = "conquest"
+	if not LlmPromptBuilder.bloc_join_tag(conq, 0, 1).is_empty():
+		_fails.append("a share threshold is quoted in a conquest game — there is none")
+	var conq_al: Dictionary = board.call(8)
+	conq_al["victory_condition"] = "conquest"
+	if "shared win needs" in LlmPromptBuilder.alliance_stakes(conq_al, conq_al["alliances"][0], 1):
+		_fails.append("the held pact quotes a share threshold in a conquest game")
+
+	# e) ⚠ CONTROL: with shared victory off, the pairing tag stays silent too.
+	var fresh_off := fresh.duplicate(true)
+	fresh_off["allied_victory"] = false
+	if not LlmPromptBuilder.bloc_join_tag(fresh_off, 0, 1).is_empty():
+		_fails.append("the pairing tag speaks of a shared win in a mode that has none")
+
+
 func _check_break_pressure_reports_a_change_not_a_state() -> void:
 	var board := func(prev: Dictionary) -> Dictionary:
 		var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
