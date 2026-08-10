@@ -149,7 +149,16 @@
     nicht waren. Ohne geteilten Sieg wird jetzt die Patt-Lage benannt (`endgame_deadlock`).
   - Beide Gegenproben gefahren: ohne die Änderungen scheitert jede Zusicherung am gemeldeten Symptom.
 
-- **#163** **`endgame_betray` hat am LLM keine Entsprechung — und ein einfacher Satz wäre der falsche.**
+- **#163 ✅ gebaut** (AL-86, Prüfschritt `alli`) — das Gegenstück zu `endgame_betray`, ereignisförmig.
+  `llm_prev_alive` wird wie `prev_fronts`/`prev_free_near` an drei Stellen mitgeführt (Seed in
+  `AiController.new_ai_state`, Lesen und Schreiben im `LlmAiController`). Die Zeile meldet die Runde, in
+  der jemand ausgeschieden ist — nicht den Dauerzustand „nur noch drei". Drei Kontrollen: dieselben drei
+  Überlebenden eine Runde später müssen schweigen, ein Regelwerk mit geteiltem Sieg bekommt kein
+  Alleinsieg-Argument, und eine fehlende Vorgeschichte (`-1`) liest sich als *unbekannt*, nie als *gerade
+  passiert*. Gegenprobe in beide Richtungen: ohne Wächter scheitern die Tapeten-Kontrollen, ohne Zeile die
+  Anwesenheitszusicherung. Bewusst **keine** Schwelle darauf, wer vorn liegt — die Heuristik braucht eine,
+  weil sie entscheiden muss; der Prompt nennt die Größe und die Persona entscheidet (§7.13).
+  Ursprünglich: **`endgame_betray` hat am LLM keine Entsprechung — und ein einfacher Satz wäre der falsche.**
   Die Heuristik verrät bei ≤3 Lebenden ohne geteilten Sieg, wenn sie klar vorn liegt (AL-62). Der LLM
   erfährt davon nichts. ⚠ Eine Zeile „nur noch drei übrig" **steht dann bis zum Spielende** und ist damit
   die Tapete, die #120/#123 gemessen entfernt haben. Sie braucht ein mitgeführtes `prev_alive` (gleiche

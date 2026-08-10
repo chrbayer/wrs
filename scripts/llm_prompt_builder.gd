@@ -455,6 +455,24 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 			+ "you out of the shared win and leaves the others to take it without you, so walk out only "
 			+ "if you believe you can win ALONE (worth %d against the %d a shared win pays)"
 			% [ShipTypes.SCORE_SOLO_WIN, ShipTypes.SCORE_SHARED_WIN])
+	elif alive <= 3 and not bool(state.get("allied_victory", false)) \
+			and int(state.get("prev_alive", -1)) > alive:
+		# ToDo #163 — the counterpart to the heuristic's `endgame_betray` (AL-62): with a solo win the only
+		# win available and the table down to three, the pact is no longer a shield but the thing standing
+		# between the player and the only outcome that scores.
+		#
+		# ⚠ THE GUARD `prev_alive > alive` IS THE WHOLE POINT, and it is why this was not built alongside
+		# the rest of #162. "Three of you left" is TRUE for the rest of the game once it happens, and a
+		# sentence that stands there every turn is the wallpaper #120/#123 measured as inert. What is an
+		# event is the field NARROWING — somebody was eliminated this turn — so that is what is reported,
+		# once, and it is silent from the next turn on.
+		#
+		# ⚠ No threshold on who is ahead, deliberately. The heuristic needs one because it must decide
+		# (BALANCED at 1.3x, ECONOMY at 1.6x, FORTRESS never); the prompt states the magnitude and the
+		# persona decides (§7.13). Both figures are already in this block from reason 1.
+		parts.append("a player was eliminated this turn and only %d are left, with NO shared win in this "
+			% alive + "ruleset — exactly one of you can win, and while this pact holds you may not "
+			+ "attack the one player inside it (a solo win is worth %d)" % ShipTypes.SCORE_SOLO_WIN)
 
 	# The pact's AGE is no longer a reason of its own — it fired every turn from turn 8 on and was the
 	# clearest piece of wallpaper in the block. It is worth saying only ALONGSIDE something that happened,

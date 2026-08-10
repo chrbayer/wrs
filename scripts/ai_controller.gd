@@ -365,6 +365,10 @@ static func _build_state(player_id: int, tactic: int,
 		"llm_prev_fronts": int(p_ai_state.get("llm_prev_fronts", -1)),
 		"llm_prev_free_near": int(p_ai_state.get("llm_prev_free_near", -1)),
 		"llm_prev_ally": p_ai_state.get("llm_prev_ally", {}),  # ToDo #123 — per-partner, same carry
+		# ToDo #163 — how many players were alive last turn. The field NARROWING is an event; "three left"
+		# is a state that then stands for the rest of the game, and a standing line is measured inert
+		# (#120/#123). -1 means no history and reports nothing.
+		"llm_prev_alive": int(p_ai_state.get("llm_prev_alive", -1)),
 		"attack_target_id": attack_target_id,
 		"attack_target_age": attack_target_age,
 		"expansion_stall_turns": expansion_stall_turns,

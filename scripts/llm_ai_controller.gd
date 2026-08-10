@@ -129,6 +129,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	# trap: written here, it must also be SEEDED in AiController.new_ai_state or it is always -1.
 	state["prev_fronts"] = int(p_ai_state.get("llm_prev_fronts", -1))
 	state["prev_free_near"] = int(p_ai_state.get("llm_prev_free_near", -1))
+	state["prev_alive"] = int(p_ai_state.get("llm_prev_alive", -1))  # ToDo #163
 	state["prev_ally"] = p_ai_state.get("llm_prev_ally", {})  # ToDo #123, per partner
 	state["prev_notes"] = p_ai_state.get("llm_notes", {})  # FUT-47 B: own subjective reads of others
 	state["chat"] = p_chat  # FUT-47 B: needed to decide who we have real social history with
@@ -335,6 +336,12 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var sit_now: Dictionary = LlmPromptBuilder.ally_situation(state)  # ToDo #120: for the trend next turn
 	orders["ai_state"]["llm_prev_fronts"] = int(sit_now["fronts"])
 	orders["ai_state"]["llm_prev_free_near"] = int(sit_now["free_near"])
+	var alive_now := 0
+	for _pi in state.get("players_info", []):
+		var _el: bool = bool(_pi.is_eliminated) if (typeof(_pi) == TYPE_OBJECT) else bool(_pi.get("is_eliminated", false))
+		if not _el:
+			alive_now += 1
+	orders["ai_state"]["llm_prev_alive"] = alive_now  # ToDo #163
 	orders["ai_state"]["llm_prev_ally"] = LlmPromptBuilder.ally_pact_situation(state)  # ToDo #123
 	# FUT-47 B: the notes were already merged before the chat stage (see _merge_notes) — carry them on.
 	if not state["prev_notes"].is_empty():

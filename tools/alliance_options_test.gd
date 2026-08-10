@@ -37,6 +37,7 @@ func _init() -> void:
 	_check_holding_states_its_return_on_both_sides()
 	_check_being_fenced_in_is_pressure_too()
 	_check_the_endgame_line_matches_the_ruleset()
+	_check_the_field_narrowing_is_an_event()
 	_check_real_events_still_show_as_pressure()
 	_check_entry_pressure_reports_a_change_not_a_state()
 	_check_entry_pressure_is_silent_when_it_points_nowhere()
@@ -932,6 +933,48 @@ func _check_the_endgame_line_matches_the_ruleset() -> void:
 	if not _has(without, "the game cannot end at all"):
 		_fails.append("with no shared win the deadlock is not named, so the model is told nothing about "
 			+ "the one situation that cannot resolve itself: %s" % str(without))
+
+
+## ⚠ ToDo #163 — the counterpart to `endgame_betray`, and the reason it needed a carried `prev_alive`.
+##
+## "Only three of you are left" is true for the rest of the game once it happens. #120/#123 measured what
+## a sentence like that is worth: nothing. The event is the field NARROWING, so the line reports the turn
+## somebody was eliminated and is silent afterwards — which is exactly what the controls below assert, and
+## without them this would pass for a line that simply always fires.
+func _check_the_field_narrowing_is_an_event() -> void:
+	var board := func(alive: int, prev_alive: int, shared: bool) -> Dictionary:
+		var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+			"formed_turn": 4}])
+		st["current_turn"] = 10
+		st["allied_victory"] = shared
+		st["prev_alive"] = prev_alive
+		var infos: Array = []
+		for i in range(4):
+			infos.append({"id": i, "is_eliminated": i >= alive})
+		st["players_info"] = infos
+		st["owned_systems"] = [{"position": Vector2(0, 0)}]
+		st["known_systems"] = [{"owner_id": 1, "position": Vector2(60, 0)},
+			{"owner_id": -1, "position": Vector2(100, 0), "system_id": 5}]
+		st["prev_ally"] = {"1": {"ratio": 1.0, "alt": -1}}
+		return st
+
+	const NEEDLE := "a player was eliminated this turn"
+	# a) the table dropped from four to three, no shared win: exactly one of them can win.
+	if not _has(LlmPromptBuilder.alliance_break_pressure_parts(board.call(3, 4, false), 1), NEEDLE):
+		_fails.append("the field narrowed to three with no shared win and the pact says nothing — the "
+			+ "heuristic has betrayed on this board since AL-62")
+	# b) ⚠ CONTROL: the same three survivors one turn later are NOT news.
+	if _has(LlmPromptBuilder.alliance_break_pressure_parts(board.call(3, 3, false), 1), NEEDLE):
+		_fails.append("the line stands although nobody was eliminated this turn — that is precisely the "
+			+ "wallpaper #120/#123 removed, and it would stand until the game ends")
+	# c) ⚠ CONTROL: with a shared win available the situation is a different one and has its own line.
+	if _has(LlmPromptBuilder.alliance_break_pressure_parts(board.call(3, 4, true), 1), NEEDLE):
+		_fails.append("a solo-win-only argument was made in a ruleset that pays for sharing")
+	# d) ⚠ CONTROL: no history (a save from before this change) must report nothing, not everything.
+	var no_hist: Dictionary = board.call(3, -1, false)
+	if _has(LlmPromptBuilder.alliance_break_pressure_parts(no_hist, 1), NEEDLE):
+		_fails.append("with no carried history the line fired anyway — -1 must read as `unknown`, never "
+			+ "as `it just happened`")
 
 
 func _has(parts: Array, needle: String) -> bool:
