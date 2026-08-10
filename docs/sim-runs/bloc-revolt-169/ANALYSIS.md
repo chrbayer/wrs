@@ -100,6 +100,53 @@ wird gefährdet, genau wenn er gewinnen könnte — und weil ein geteilter Sieg 
 Runden gehalten werden muss, ist der Aufstand damit das Gegenspiel **im Haltefenster**. Das ist plausibel
 die Mechanik hinter den −18 % geteilten Siegen, aber es ist eine Herleitung, keine Messung.
 
+## 4b. Der Nutzerentwurf: der Block als EIN Spieler — gemessen, und unspielbar
+
+**Regel** (`WRS_ABLATE=bloc_revolt_allowance`): kombinierte Blockmacht gegen den gewöhnlichen
+Durchschnitt, **nicht** durch die Blockgröße geteilt, minus 5 % je Mitglied (Paar −10 %, Trio −15 %).
+Ein Wert für den ganzen Block, jedes Mitglied trägt ihn gleich. Einzelspieler unberührt.
+
+Aufstand beginnt damit, wenn ein Block **zusammen** hält (von 100 Gesamtproduktion, vier Spieler):
+Einzelner 32,5 · Paar **36,1** · Trio **38,3** — gegen Paritäten von 25 / 50 / 75.
+
+| (Diplo-Arm, 800 Spiele) | V-08 | Deckel 60 % | **ein Spieler** |
+|---|---|---|---|
+| Aufstände | 6564 | 7745 | **11 645** |
+| davon bei Verbündeten | 1468 (22 %) | 2328 (30 %) | **5717 (49 %)** |
+| **geteilte Siege** | 330 | 269 | **22** |
+| **Zeitabläufe** | 387 | 451 | **713** |
+| nie gekündigt | 34 % | 24 % | 14 % |
+| Pakte geschlossen | 1526 | 1575 | 1766 |
+| Dreierblöcke | 130 | 128 | 121 |
+
+| Siegrate | V-08 | Deckel | ein Spieler |
+|---|---|---|---|
+| BALANCED | 0,201 | 0,171 | **0,040** |
+| FORTRESS | 0,169 | 0,141 | **0,020** |
+| ECONOMY | 0,124 | 0,106 | **0,016** |
+| RUSH *(ohne Diplomatie)* | 0,025 | 0,021 | **0,037** |
+
+**Die Absicht wird maximal erfüllt** — die Hälfte aller Aufstände trifft Verbündete. Aber:
+
+- **89 % aller Spiele enden im Zeitablauf** (713 von 800). Der Kontrollarm ohne Diplomatie liegt bei
+  78 % — Diplomatie ist damit **schädlicher als gar keine**.
+- **RUSH, die einzige Persona ohne Diplomatie, wird die stärkste** (0,037 gegen 0,020–0,040). Die KI
+  schließt weiter 1766 Pakte und zerlegt sich damit selbst.
+- Geteilte Siege fallen von 41 % der Spiele auf **2,75 %**.
+
+### ⚠ Warum das kein Abstimmungsproblem ist
+
+Ein Block aus *n* **durchschnittlichen** Spielern hat als „ein Spieler" gerechnet die Dominanz **n**.
+Zwei durchschnittliche Spieler, die sich verbünden, stehen damit sofort bei 2,0 — weit über der Linie
+1,3 —, **bevor irgendjemand irgendetwas getan hat**. Das ist keine Kalibrierung, das ist der Faktor *n*
+selbst; 5 % je Mitglied können ihn nicht auffangen, und 15 % auch nicht.
+
+Der Kern der Asymmetrie liegt woanders: ein **Alleinsieger** muss die Siegschwelle allein überschreiten
+und zahlt dafür Dominanz 2,4; ein **Trio** gewinnt mit denselben 60 %, während jedes Mitglied bei 20 %
+und damit Dominanz 0,8 steht. *Dort* wird das Bündnis zum Aufstandsvermeidungsmittel — nicht bei jedem
+Block überhaupt. Genau diesen Punkt trifft der Deckel aus Abschnitt 3/4: er macht den Block gefährdet,
+sobald er gewinnen **könnte**, und lässt ihn davor in Ruhe.
+
 ## 5. ⚠ Nicht ausgeliefert, und ein Stellknopf ist unberührt
 
 Die Vorgabe bleibt V-08; `WRS_ABLATE=bloc_revolt_capped` schaltet die Regel ein. Grund: eine Verschiebung

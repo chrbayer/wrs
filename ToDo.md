@@ -1670,6 +1670,20 @@
     **Antwort:** beim **Sieg** ja (V-07, dieselbe Schwelle, kombiniert), beim **Aufstand** nein — der
     Block behält 60 % gegen 32,5 % Schonzone. Für den Block fallen Aufstandslinie und Siegschwelle
     allerdings zusammen, der Aufstand wird damit zum Gegenspiel **im Haltefenster**.
+  - ⚠ **Nutzerentwurf gemessen und NEGATIV** (`bloc_revolt_allowance`): Block als EIN Spieler gewertet,
+    kombinierte Macht gegen den Durchschnitt, minus 5 % je Mitglied. Aufstände bei Verbündeten
+    1468 → **5717 (49 % aller)** — die Absicht wird maximal erfüllt. Aber **713 von 800 Spielen enden im
+    Zeitablauf (89 %)**, der Kontrollarm ohne Diplomatie liegt bei 78 % — Diplomatie wird damit
+    **schädlicher als gar keine**. Geteilte Siege 330 → **22**. Und **RUSH, die einzige Persona ohne
+    Diplomatie, wird die stärkste** (0,037 gegen 0,016–0,040); die KI schließt weiter 1766 Pakte und
+    zerlegt sich selbst.
+    ⚠ **Kein Abstimmungsproblem:** ein Block aus *n* durchschnittlichen Spielern hat als „ein Spieler"
+    gerechnet die Dominanz *n* — zwei Durchschnittliche stehen sofort bei 2,0, bevor irgendetwas
+    geschehen ist. Der Faktor *n* lässt sich mit 5 oder 15 % nicht auffangen.
+    **Der eigentliche Punkt liegt woanders:** ein Alleinsieger überschreitet die Siegschwelle allein und
+    zahlt Dominanz 2,4; ein Trio gewinnt mit denselben 60 %, während jedes Mitglied bei 0,8 steht. *Dort*
+    ist das Bündnis ein Aufstandsvermeidungsmittel — nicht bei jedem Block überhaupt. Genau das trifft
+    der Deckel.
   - **Offener Stellknopf:** der Deckel sitzt ungetunt auf der Siegschwelle (60 %). Ein weicherer,
     `Siegschwelle × 1,15` ≈ 69 %, träfe denselben Fall (Trio 97,5 → 69) und ließe das Paar unberührt.
 

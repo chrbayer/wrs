@@ -560,6 +560,32 @@ func _check_a_bloc_can_reach_the_revolt_line() -> void:
 			% duo_r + "bloc cap leaked into the individual rule, whose line is 65 %% there")
 	duo.free()
 
+	# ── ToDo #169, the user's shape: the bloc scored as ONE player ──────────────────────────────────
+	# Combined power against the ordinary average, NOT divided by the bloc size, minus 5 % per member.
+	# One value for the whole bloc, so every member carries it equally.
+	OS.set_environment("WRS_ABLATE", "bloc_revolt_allowance")
+	# Trio at its own parity: 75 % of a four-player map -> 3.0 x 0.85 = 2.55, far over the line.
+	var par := {0: 25.0, 1: 25.0, 2: 25.0, 3: 25.0}
+	var one_body: float = _ratio(g, 0, par, 25.0)
+	if absf(one_body - 2.55) > 0.01:
+		_fails.append("a trio at its own parity scores %.2f, expected 2.55 (3.0 x 0.85) — the bloc is "
+			% one_body + "not being measured as ONE player")
+	# ⚠ CONTROL: every member carries the SAME value, however small its own share. Riding along in an
+	# over-mighty bloc is as dangerous as leading it.
+	var lopsided := {0: 5.0, 1: 35.0, 2: 35.0, 3: 25.0}
+	if absf(_ratio(g, 0, lopsided, 25.0) - _ratio(g, 1, lopsided, 25.0)) > 0.001:
+		_fails.append("the tiny member and the big one carry different bloc pressure — the rule computes "
+			+ "ONE value for the whole bloc")
+	# ⚠ CONTROL: the maxf survives — allying may never RELIEVE a player's own pressure. A giant allied to
+	# two minnows must keep at least its own dominance.
+	var giant := {0: 70.0, 1: 5.0, 2: 5.0, 3: 20.0}
+	if _ratio(g, 0, giant, 25.0) < 70.0 / 25.0:
+		_fails.append("allying LOWERED the giant's pressure below its own dominance — the discount is "
+			+ "being applied to the individual term as well")
+	# ⚠ CONTROL: an unallied player is untouched by the discount.
+	if absf(_ratio(k, 0, {0: 40.0, 1: 20.0, 2: 20.0, 3: 20.0}, 25.0) - 1.6) > 0.001:
+		_fails.append("the per-member discount leaked into the solo case")
+
 	OS.set_environment("WRS_ABLATE", "")
 	# ⚠ CONTROL on what actually SHIPS: without the switch the trio is back under the line, i.e. V-08 is
 	# unchanged. Without this the file would silently start guarding a rule the game does not play.

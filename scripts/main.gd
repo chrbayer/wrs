@@ -5974,6 +5974,21 @@ func _revolt_pressure(player_id: int, power_scores: Dictionary, avg_power: float
 	# the cap cannot bite on a single player at all; the case only exists at exactly two.
 	if win_share > 0.0 and bloc.size() > 1 and AiController._ablated("bloc_revolt_capped"):
 		danger_share = minf(danger_share, win_share)
+	# ToDo #169 — THE USER'S SHAPE, and a different statement from either of the two above. The bloc is
+	# scored exactly like a single player would be: its COMBINED power against the ordinary average, NOT
+	# divided by its size — minus a small discount of `REBELLION_BLOC_DISCOUNT_PER_MEMBER` per member,
+	# which is the only shielding a bloc keeps. One value for the WHOLE bloc, so every member carries it
+	# equally: riding along in an over-mighty alliance is as dangerous as leading it, which is how a
+	# rebellion sees it. Symmetric with V-07, which already scores a bloc as one player for the WIN.
+	#
+	# ⚠ It is deliberately much harsher than both alternatives, and the user named that as the point: a
+	# trio at its own parity (75 % of a four-player map) lands at 3.0 x 0.85 = 2.55, far over the 1.3
+	# line. "Der Preis, ein so großes Reich zu haben, das einfacher gewinnen kann."
+	if bloc.size() > 1 and AiController._ablated("bloc_revolt_allowance"):
+		var one_body: float = (bloc_power / avg_power) \
+			* (1.0 - ShipTypes.REBELLION_BLOC_DISCOUNT_PER_MEMBER * float(bloc.size()))
+		# The `maxf` of V-08 stays: allying may never RELIEVE a player's own pressure.
+		return maxf(power / avg_power, one_body)
 	# Turned back into the denominator the ratio below divides by: the bloc crosses
 	# REBELLION_DOMINANCE_FACTOR exactly when it holds `danger_share` of all power.
 	var bloc_avg: float = danger_share * avg_power * float(maxi(player_count, 1)) \

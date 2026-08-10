@@ -338,6 +338,16 @@ const ALLIANCE_REJECT_COOLDOWN_TURNS: int = 5
 # termination rate by nothing). Ten turns of visibility after the door reopens.
 const ALLY_REFUSAL_MEMORY_TURNS: int = 15
 
+# ToDo #169, Nutzerentwurf — der Aufstandsdruck eines Blocks wird berechnet, als WÄRE der Block ein
+# einzelner Spieler: kombinierte Macht gegen den gewöhnlichen Durchschnitt, NICHT durch die Blockgröße
+# geteilt. Davon werden 5 % je Mitglied abgezogen; das ist der einzige Deckungseffekt, der bleibt. Der
+# Wert gilt für den GANZEN Block, jedes Mitglied trägt ihn gleich.
+#
+# ⚠ Der Wert liegt damit naturgemäß weit über den Einzelwerten — das ist die Absicht, nicht ein
+# Nebeneffekt: ein Trio bei eigener Parität (75 % einer Viererkarte) landet bei 3,0 × 0,85 = 2,55 gegen
+# die Linie 1,3. Symmetrisch zu V-07, das den Block beim SIEG schon als einen Spieler wertet.
+const REBELLION_BLOC_DISCOUNT_PER_MEMBER: float = 0.05
+
 # FUT-49 §7.8 / ToDo #169 — a bloc is over-mighty at 1.3x ITS OWN parity **or** at the winning share,
 # whichever comes first.
 #
