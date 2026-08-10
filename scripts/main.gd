@@ -6077,7 +6077,9 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 			# form/terminate/dissolve SIX times. Same shape as #45 — a rule living in one path only.
 			var _t_partner: int = _alliance_partner_of(
 				str(_dip_action.get("alliance_id", "")), player_id)
-			_hotseat_alliance_terminate(str(_dip_action.get("alliance_id", "")))
+			# "" for the LLM branch: its prose reason is in the decision log, not a token from this rule set.
+			_hotseat_alliance_terminate(str(_dip_action.get("alliance_id", "")),
+				str(_dip_action.get("reason", "")))
 			if _t_partner >= 0 and player_id >= 0 and player_id < players.size():
 				var _cd: Dictionary = players[player_id].ai_state.get("alliance_cooldowns", {})
 				_cd[_t_partner] = current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
@@ -13373,7 +13375,7 @@ func _do_alliance_terminate(alliance_id: String) -> void:
 	if _network_backend != null:
 		_network_backend.alliance_terminate(alliance_id)
 	else:
-		_hotseat_alliance_terminate(alliance_id)
+		_hotseat_alliance_terminate(alliance_id, "human")
 	if _diplomacy_panel_open:
 		_refresh_diplomacy_panel()
 
@@ -13856,7 +13858,11 @@ func _hotseat_apply_motion(motion: Dictionary) -> void:
 	bloc_motions = bloc_motions.filter(func(x): return x["motion_id"] != motion["motion_id"])
 
 
-func _hotseat_alliance_terminate(alliance_id: String) -> void:
+## ToDo #159 — `reason` carries WHY, into `games.jsonl`. Deliberately WITHOUT a default value: this
+## function has five call sites and a default would have let the one that matters (the heuristic's, the
+## only one that knows a token) keep passing nothing while everything still compiled. That is exactly how
+## AL-79 happened. The human paths say "human", which is itself worth telling apart in the log.
+func _hotseat_alliance_terminate(alliance_id: String, reason: String) -> void:
 	var leaving := -1
 	for al in alliances:
 		if al["id"] == alliance_id:
@@ -13875,7 +13881,7 @@ func _hotseat_alliance_terminate(alliance_id: String) -> void:
 		al["termination_turn"] = current_turn
 		var _tp: int = al["player_b"] if al["player_a"] == leaving else al["player_a"]
 		_game_logger.log_alliance_event(current_turn, "terminate_initiated",
-			leaving, _tp, "", al["id"])
+			leaving, _tp, "", al["id"], reason)
 		_record_relation(leaving, _tp, "betray")  # FUT-47: the leaver betrayed each partner it had
 
 
@@ -14724,7 +14730,7 @@ func _on_bloc_total_leave_pressed() -> void:
 		if str(al.get("status", "")) != "active":
 			continue
 		if int(al.get("player_a", -1)) == current_player or int(al.get("player_b", -1)) == current_player:
-			_hotseat_alliance_terminate(str(al["id"]))
+			_hotseat_alliance_terminate(str(al["id"]), "human_total_bloc")
 			return
 
 

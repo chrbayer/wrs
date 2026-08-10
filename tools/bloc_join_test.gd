@@ -297,7 +297,7 @@ func _check_leaving_ends_every_own_pact() -> void:
 	var m = _game()
 	m.alliances = [_pact("al_0", 0, 1), _pact("al_1", 0, 2), _pact("al_2", 1, 2)]
 	m.current_player = 0
-	m._hotseat_alliance_terminate("al_0")   # p0 clicks the pact with p1
+	m._hotseat_alliance_terminate("al_0", "human")   # p0 clicks the pact with p1
 	for al in m.alliances:
 		var involves_0: bool = al["player_a"] == 0 or al["player_b"] == 0
 		var want := "terminating" if involves_0 else "active"
@@ -310,7 +310,7 @@ func _check_leaving_ends_every_own_pact() -> void:
 	var h = _game()
 	h.alliances = [_pact("al_0", 0, 1)]
 	h.current_player = 2
-	h._hotseat_alliance_terminate("al_0")
+	h._hotseat_alliance_terminate("al_0", "human")
 	if str(h.alliances[0]["status"]) != "active":
 		_fail("an outsider terminated a pact it is not part of")
 	m.free()

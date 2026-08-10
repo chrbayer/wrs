@@ -3692,8 +3692,12 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 		if al_pa != pid and al_pb != pid:
 			continue
 		var al_partner: int = al_pb if al_pa == pid else al_pa
-		if _evaluate_terminate_alliance(state, al_partner):
-			actions.append({"type": "terminate", "alliance_id": al.get("id", "")})
+		# ToDo #159 — the REASON travels with the action. It was computed here and thrown away: the log
+		# recorded that a pact ended and never why, so "43 % die within one turn" could be measured but not
+		# explained. Same shape as the ledger #154 closed, one field further in.
+		var t_reason: String = _terminate_reason(state, al_partner)
+		if t_reason != "":
+			actions.append({"type": "terminate", "alliance_id": al.get("id", ""), "reason": t_reason})
 			# AL-63: record cooldown immediately so it persists in ai_state.
 			# ⚠ This write must STAY even though main._apply_diplomacy_actions writes the same thing:
 			# simulation_runner calls that function for LLM players ONLY, so the heuristic never reaches

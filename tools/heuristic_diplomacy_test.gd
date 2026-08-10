@@ -28,6 +28,7 @@ func _init() -> void:
 	_check_recency_vetoes_and_memory_only_discounts()
 	_check_a_record_lowers_the_bar_but_does_not_trigger()
 	_check_the_share_reads_a_REAL_system_object()
+	_check_the_terminate_action_carries_its_reason()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
 		quit(0)
@@ -628,3 +629,29 @@ func _check_the_share_reads_a_REAL_system_object() -> void:
 		_fails.append("dom60 did not come back as 60%% — got %s" % str(sh.get("need", -1)))
 	s0.free()
 	s1.free()
+
+
+## ⚠ ToDo #159 / AL-83 — the reason must TRAVEL, not just be computed.
+##
+## `_compute_diplomacy_actions` knew the token and emitted `{"type": "terminate", "alliance_id": …}`, so
+## `games.jsonl` recorded that a pact ended and never a word about why. When #158 exposed that 43 % of
+## pacts die within one turn, the log could show the number and nothing about its cause — the same shape
+## as the ledger hole AL-78 closed, one field further in.
+func _check_the_terminate_action_carries_its_reason() -> void:
+	# p1 holds 3 systems to my 2 = 1.5x: reason (1) fires for BALANCED. Long past the hold window, and
+	# with no share threshold, so nothing can hold it back.
+	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	var st := _state(2, [1, 1, 1, 2], al)
+	st["victory_condition"] = "conquest"
+	var acts: Array = AiController._compute_diplomacy_actions(st, Player.AiTactic.BALANCED)
+	var found := false
+	for a in acts:
+		if str(a.get("type", "")) != "terminate":
+			continue
+		found = true
+		if str(a.get("reason", "")) != "outgrows_me":
+			_fails.append("the terminate action carries reason '%s', expected the token 'outgrows_me' — "
+				% str(a.get("reason", "")) + "without it the log records that a pact ended and not why")
+	if not found:
+		_fails.append("no terminate action on a board where the ally holds 1.5x my systems — the fixture "
+			+ "proves nothing about the reason")

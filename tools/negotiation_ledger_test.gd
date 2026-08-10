@@ -35,6 +35,7 @@ func _init() -> void:
 	game._game_logger.log_level = game._game_logger.LOG_FULL
 	await _scenario_expiry(game)
 	await _scenario_group_cancel(game)
+	await _scenario_termination_says_why(game)
 
 	if _fails.is_empty():
 		print("[nledger] RESULT PASS — every negotiation ends with exactly one recorded outcome")
@@ -84,6 +85,49 @@ func _scenario_group_cancel(game) -> void:
 	game._hotseat_alliance_cancel(first)
 	await process_frame
 	_check_ledger(game, log_before, "group cancel")
+
+
+## ⚠ ToDo #159 / AL-83 — a DISSOLUTION must record why, the same way a negotiation records how it ended.
+##
+## The heuristic knows a token (`outgrows_me`, `fenced_me_in`, …) and used to drop it on the floor. Both
+## handlers now take `reason` as a MANDATORY parameter across seven call sites: with a default, the one
+## site that owns a token could have gone on passing nothing while everything still compiled — AL-79
+## exactly. The human paths are asserted too, because "human" against a rule token is the distinction that
+## makes the log readable at all.
+func _scenario_termination_says_why(game) -> void:
+	var log_before: int = _events(game).size()
+	game.alliances = [{"id": "t0", "player_a": 0, "player_b": 1, "status": "active",
+		"formed_turn": 1, "notice_rounds": 3, "terminated_by": -1, "termination_turn": -1}]
+	game.current_player = 0
+	game._hotseat_alliance_terminate("t0", "outgrows_me")
+	await process_frame
+	var seen := ""
+	var count := 0
+	for ev in _events(game).slice(log_before):
+		if str(ev.get("event", "")) == "terminate_initiated":
+			count += 1
+			seen = str(ev.get("reason", ""))
+	if count == 0:
+		_fails.append("no terminate_initiated was logged at all — the fixture proves nothing")
+		return
+	if seen != "outgrows_me":
+		_fails.append("the dissolution recorded reason '%s', not the token the rule produced — the log "
+			% seen + "says that a pact ended and never why (AL-83)")
+
+	# ...and a human termination is distinguishable from a rule firing.
+	var log_h: int = _events(game).size()
+	game.alliances = [{"id": "t1", "player_a": 0, "player_b": 1, "status": "active",
+		"formed_turn": 1, "notice_rounds": 3, "terminated_by": -1, "termination_turn": -1}]
+	game.current_player = 0
+	game._do_alliance_terminate("t1")
+	await process_frame
+	var h_seen := ""
+	for ev2 in _events(game).slice(log_h):
+		if str(ev2.get("event", "")) == "terminate_initiated":
+			h_seen = str(ev2.get("reason", ""))
+	if h_seen != "human":
+		_fails.append("a human termination recorded '%s' instead of 'human' — rule tokens and player "
+			% h_seen + "decisions are indistinguishable in the log")
 
 
 ## The assertion itself: starts == terminal events, one each, none twice.

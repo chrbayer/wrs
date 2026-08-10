@@ -596,7 +596,7 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 		"alliance_cancel_negotiation":
 			_handle_alliance_cancel(player_id, data)
 		"alliance_terminate":
-			_handle_alliance_terminate(player_id, data)
+			_handle_alliance_terminate(player_id, data, "human")
 		"bloc_motion":
 			_handle_bloc_motion(player_id, data)
 		"bloc_motion_vote":
@@ -967,7 +967,10 @@ func _handle_bloc_motion_vote(player_id: int, data: Dictionary) -> void:
 	_push_state_to(_game._bloc_members(player_id))
 
 
-func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
+## ToDo #159 — `reason` without a default, for the same reason as main._hotseat_alliance_terminate: the
+## two call sites are a human over the wire and the heuristic's own token, and only a mandatory parameter
+## makes the compiler name the one that forgets.
+func _handle_alliance_terminate(player_id: int, data: Dictionary, reason: String) -> void:
 	var alliance_id: String = str(data.get("alliance_id", ""))
 	# FUT-49 §7.10 / Stufe 3′d — leaving concerns the WHOLE BLOC (AL-22a); mirrors
 	# main._hotseat_alliance_terminate, see there for why the clique depends on it.
@@ -993,7 +996,7 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary) -> void:
 		if not other in touched:
 			touched.append(other)
 		_game._game_logger.log_alliance_event(_game.current_turn, "terminate_initiated",
-			player_id, other, "", str(al["id"]))
+			player_id, other, "", str(al["id"]), reason)
 		_game._record_relation(player_id, other, "betray")  # FUT-47: MP betray path (human + AI)
 		_send_alliance_event([other], {
 			"type": "alliance_event", "event": "termination_notice", "alliance_id": str(al["id"]),
@@ -2220,7 +2223,9 @@ func _apply_mp_diplomacy(player_id: int, actions: Array) -> void:
 		elif _dip_type == "cancel":
 			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
 		elif _dip_type == "terminate":
-			_handle_alliance_terminate(player_id, {"alliance_id": str(_dip_action.get("alliance_id", ""))})
+			_handle_alliance_terminate(player_id,
+				{"alliance_id": str(_dip_action.get("alliance_id", ""))},
+				str(_dip_action.get("reason", "")))
 		elif _dip_type == "affirm":
 			# #95: standing by the pact — no state change by design (see LlmPromptBuilder._diplo_rules).
 			# Handled explicitly rather than falling through, so MP and SP agree on the action catalogue.

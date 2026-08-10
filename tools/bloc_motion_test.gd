@@ -147,7 +147,7 @@ func _clique3():
 func _check_notice_actually_dissolves() -> void:
 	var g = _clique3()
 	g.current_player = 0
-	g._hotseat_alliance_terminate("al_01")          # p0 leaves; its pacts get notice 3
+	g._hotseat_alliance_terminate("al_01", "human")          # p0 leaves; its pacts get notice 3
 	g.current_turn += 2
 	g._hotseat_process_alliance_terminations()
 	for al in g.alliances:

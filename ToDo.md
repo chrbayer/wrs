@@ -64,6 +64,46 @@
   Systemen bei kleinen Reichen, (c) es fehlt schlicht ein Ertrag des Haltens, den die Heuristik sehen
   kann — der geteilte Sieg ist zu weit weg, um zu tragen.
 
+- **#159 ✅ GEMESSEN — der Pakt erzeugt selbst den Grund, ihn zu verlassen** (AL-83,
+  `docs/sim-runs/churn-reasons-159`). (a) und (b) treffen beide zu, (c) nicht. Reparatur bewusst noch
+  offen, siehe unten.
+  - Erst die Telemetrie: der Grund-Token wurde in `ai_controller` berechnet und **weggeworfen**. Er reist
+    jetzt mit der Aktion und steht in `terminate_initiated`. `reason` ist an beiden Handlern ein
+    **Pflichtparameter** über sieben Aufrufstellen — mit Vorgabewert hätte ausgerechnet die Stelle, die
+    einen Token besitzt, weiter nichts übergeben können (die Lehre aus #155).
+  - **97 % aller Kündigungen sind `outgrows_me`**, 99 % der sofortigen — und **751 davon bei Paktalter
+    genau 1**. Ein Gipfel bei exakt einer Runde ist kein Verschleiß, sondern ein Sprung.
+  - **Der Sprung ist geteilte Sicht.** AL-48/AL-49 machen sie zum Hauptvorteil des Bündnisses;
+    `outgrows_me` zählt die **gesehenen** Systeme des Partners. Sonde an beiden Enden derselben Regel:
+
+    | | |
+    |---|---|
+    | Eingang: Partner nur teilweise gesehen | 59 % (Median 2 gesehen gegen 3 wahre) |
+    | Eingang: wahre Größe schon über 1,25×, Gate sagt trotzdem ja | **21 %** |
+    | Ausgang: `known == true`, Verbündeter voll sichtbar | **99 %** |
+    | Ausgang: Median eigene / gesehene Systeme | 2 / 5 |
+
+    Ich sehe zwei deiner Systeme und unterschreibe; der Pakt öffnet mir deine Karte; eine Runde später
+    sehe ich fünf und kündige. **Der Partner ist nicht gewachsen — ich habe ihn vorher nicht gesehen.**
+    Das ist keine Lücke im Eingangsgate: es müsste eine Information verwenden, die es erst nach der
+    Unterschrift gibt.
+  - **Zweiter, unabhängiger Beitrag:** 83 % dieser Bretter haben ≤ 3 eigene Systeme, und bei **56 %**
+    hätte ein System weniger beim Verbündeten nicht ausgelöst. Ein Verhältnis ist bei Nenner 2 eine
+    Sprungfunktion.
+  - ℹ `endgame_*` feuern 0× — korrekt, sie sitzen hinter `if not allied_victory`, und dieser Arm spielt
+    mit geteiltem Sieg. `run_checks.sh cons` erreicht sie mit 1810 bzw. 415 Brettern.
+  - **Offen: die Reparatur.** Drei Entwürfe, jeder mit eigenem gepaartem A/B:
+    1. **Wachstum gegen eine bei Vertragsschluss festgehaltene Grundlinie** statt gegen den Absolutwert.
+       Deckt sich mit dem, was der Regelkommentar immer behauptet („keeps pulling ahead"), und bringt die
+       Heuristik auf dieselbe Ereignisform, die der LLM-Zweig seit #123/#148 hat. ⚠ Preis: die
+       AL-62-Selbstschutzlage („der Partner IST viel größer") feuert dann nie mehr.
+    2. **Absoluter Sockel neben dem Verhältnis.** Behebt den Nenner, nicht die Sicht.
+    3. Schonfrist. Billig, wirksam — und ein Pflaster über der Ursache, also die Art Reparatur, die #158
+       gerade entfernt hat.
+
+    Empfehlung: **1 + 2**, mit 1 zuerst. ⚠ Das ist eine **Entwurfsentscheidung**, keine Korrektheitsfrage
+    — wie bei #156 gehört sie ausdrücklich entschieden, nicht stillschweigend eingebaut.
+
 - **#99** **FUT-49 Umsetzung läuft** — Plan in `FUT-49-BUENDNISOEKONOMIE-PLANUNG.md` §8, fünf Stufen, jede
   für sich lauffähig und mit einem Test, der ohne die Änderung fehlschlägt.
   - **Stufe 1a ✅ erledigt** (LM-90, Prüfschritt `run_checks.sh situ`): die KI erfährt, wo sie im Universum

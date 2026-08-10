@@ -40,6 +40,8 @@ tools/mp_integration_test.gd — skriptgesteuerter WebSocket-Client dafür (Szen
 tools/save_load_test.gd    — Save/Load-Regression: Modul-Toggles überleben den Round-Trip (RS-18)
 tools/deferred_gather_test.gd — beim Serverstart wiederhergestellte Partie sammelt KI-Züge erst beim Reconnect (MP-77a)
 tools/analyze_notes.py     — FUT-47-B-Notizqualität über mehrere Seeds (Konduktanteil, Trust-Verteilung)
+tools/analyze_terminate_reasons.py — welcher Kündigungsgrund trägt die Fluktuation, aufgeschlüsselt nach
+                             Paktalter (#159; braucht den Grund-Token im `terminate_initiated`-Ereignis)
 tools/run_objective_ab.py  — gepaarter LLM-Lauf: gleicher Seed + gleiche Persona→Slot-Belegung je Paar,
                              nur --victory unterscheidet sich; 4 zyklische Rotationen (ToDo #15)
 tools/analyze_objective_ab.py — dessen Auswertung, alles PRO ENTSCHEIDUNG statt Siegrate; Abschnitt 6 ist

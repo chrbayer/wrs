@@ -95,7 +95,7 @@ func alliance_cancel(neg_id: String) -> void:
 func alliance_terminate(alliance_id: String) -> void:
 	if _game == null:
 		return
-	_game._hotseat_alliance_terminate(alliance_id)
+	_game._hotseat_alliance_terminate(alliance_id, "human")
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
