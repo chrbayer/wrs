@@ -5968,7 +5968,11 @@ func _revolt_pressure(player_id: int, power_scores: Dictionary, avg_power: float
 	var danger_share: float = ShipTypes.REBELLION_DOMINANCE_FACTOR \
 		* float(bloc.size()) / float(maxi(player_count, 1))
 	var win_share: float = AllianceRules.victory_share(game_victory_condition)
-	if win_share > 0.0 and AiController._ablated("bloc_revolt_capped"):
+	# ⚠ `bloc.size() > 1` — the cap is about BLOCS and must not touch the individual rule. Without it a
+	# TWO-player game would move the lone player's line from 65 % to 60 %, because 1.3 x 1/2 already
+	# exceeds the winning share. The control that was supposed to catch this ran with four players, where
+	# the cap cannot bite on a single player at all; the case only exists at exactly two.
+	if win_share > 0.0 and bloc.size() > 1 and AiController._ablated("bloc_revolt_capped"):
 		danger_share = minf(danger_share, win_share)
 	# Turned back into the denominator the ratio below divides by: the bloc crosses
 	# REBELLION_DOMINANCE_FACTOR exactly when it holds `danger_share` of all power.

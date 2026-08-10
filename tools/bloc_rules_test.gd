@@ -545,6 +545,21 @@ func _check_a_bloc_can_reach_the_revolt_line() -> void:
 	c.alliances = g.alliances.duplicate(true)
 	if _ratio(c, 0, powers, avg) >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
 		_fails.append("the winning share was used as a cap in a conquest game, where there is none")
+	# ⚠ CONTROL: TWO players, one of them alone. `1.3 x 1/2 = 65 %` already exceeds the winning share, so
+	# an unguarded cap would move the INDIVIDUAL line from 65 % to 60 % — the rule is about blocs and must
+	# not touch the solo case. The four-player control above cannot see this: there the cap never bites on
+	# a single player. Found by asking whether a bloc is scored exactly like a lone player.
+	var duo = MainScript.new()
+	duo.player_count = 2
+	duo.game_victory_condition = "dom60"
+	duo.alliances = []
+	# 62 % of all power: past the capped line (60 %), still under the real one (65 %).
+	var duo_r: float = _ratio(duo, 0, {0: 62.0, 1: 38.0}, 50.0)
+	if duo_r >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
+		_fails.append("a LONE player at 62 %% in a two-player game is over the revolt line (%.2f) — the "
+			% duo_r + "bloc cap leaked into the individual rule, whose line is 65 %% there")
+	duo.free()
+
 	OS.set_environment("WRS_ABLATE", "")
 	# ⚠ CONTROL on what actually SHIPS: without the switch the trio is back under the line, i.e. V-08 is
 	# unchanged. Without this the file would silently start guarding a rule the game does not play.

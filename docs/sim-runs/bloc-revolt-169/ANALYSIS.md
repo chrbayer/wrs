@@ -74,6 +74,32 @@ Kontrollarm ohne Diplomatie: **626 in beiden**, bitgleich.
 18 %, und **alle** Siegraten sinken — auch RUSH, das gar keine Diplomatie hat, weil schlicht mehr Spiele
 ohne Sieger enden. Blöcke entstehen weiter (128 gegen 130), sie zahlen sich nur seltener aus.
 
+## 4a. Nachtrag: der Deckel darf den EINZELSPIELER nicht anfassen
+
+Auf die Frage „wird ein Block damit exakt wie ein Einzelspieler gewertet?" nachgerechnet — und dabei einen
+Fehler in der ersten Fassung gefunden. Der Deckel greift, sobald `1,3 × Größe/Spielerzahl > Siegschwelle`.
+Für **Größe 1** ist das bei **zwei Spielern** der Fall (1,3 × ½ = 65 % > 60 %): dort verschob der Deckel
+die Linie des **Alleinspielers** von 65 % auf 60 %.
+
+Die Kontrolle, die das hätte fangen sollen, lief mit vier Spielern — dort kann der Deckel bei Größe 1
+gar nicht greifen (32,5 %). Der Fall existiert bei genau zwei Spielern. Jetzt auf `bloc.size() > 1`
+begrenzt und mit einem Zweispieler-Brett zugesichert.
+
+**Und die Antwort auf die Frage selbst:**
+
+| | Einzelspieler | Block (gedeckelt) |
+|---|---|---|
+| **Sieg** (V-07) | Anteil ≥ Siegschwelle | **dieselbe** Schwelle, kombiniert |
+| **Aufstand** | ab 32,5 % der Gesamtmacht | ab 60 % |
+
+Beim **Sieg** ja — exakt gleich, ohne Skalierung und ohne Mindestbeitrag. Beim **Aufstand** nein: der
+Block behält eine deutlich größere Schonzone (60 % statt 32,5 %).
+
+⚠ Eine Folge, die dabei auffällt: für den Block fallen Aufstandslinie und Siegschwelle **zusammen**. Er
+wird gefährdet, genau wenn er gewinnen könnte — und weil ein geteilter Sieg `SHARED_WIN_MIN_HOLD_TURNS`
+Runden gehalten werden muss, ist der Aufstand damit das Gegenspiel **im Haltefenster**. Das ist plausibel
+die Mechanik hinter den −18 % geteilten Siegen, aber es ist eine Herleitung, keine Messung.
+
 ## 5. ⚠ Nicht ausgeliefert, und ein Stellknopf ist unberührt
 
 Die Vorgabe bleibt V-08; `WRS_ABLATE=bloc_revolt_capped` schaltet die Regel ein. Grund: eine Verschiebung

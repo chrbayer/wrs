@@ -1662,6 +1662,14 @@
     alle Siegraten sinken. Blöcke entstehen weiter (128 gegen 130), zahlen sich nur seltener aus.
   - **Vorgabe bleibt V-08**, `WRS_ABLATE=bloc_revolt_capped` schaltet um. Acht Prozentpunkte mehr
     Zeitabläufe sind eine Balance-Entscheidung, keine Fehlerbehebung.
+  - ⚠ **Nachtrag auf Nutzerfrage („wird ein Block damit exakt wie ein Einzelspieler gewertet?"):** der
+    Deckel griff in der ersten Fassung auch bei **Größe 1**, wenn `1,3 × 1/Spielerzahl > Siegschwelle` —
+    also bei **zwei** Spielern, wo er die Linie des Alleinspielers von 65 % auf 60 % zog. Die Kontrolle
+    lief mit vier Spielern, wo der Fall gar nicht existiert. Auf `bloc.size() > 1` begrenzt, mit
+    Zweispieler-Brett zugesichert und gegengeprüft.
+    **Antwort:** beim **Sieg** ja (V-07, dieselbe Schwelle, kombiniert), beim **Aufstand** nein — der
+    Block behält 60 % gegen 32,5 % Schonzone. Für den Block fallen Aufstandslinie und Siegschwelle
+    allerdings zusammen, der Aufstand wird damit zum Gegenspiel **im Haltefenster**.
   - **Offener Stellknopf:** der Deckel sitzt ungetunt auf der Siegschwelle (60 %). Ein weicherer,
     `Siegschwelle × 1,15` ≈ 69 %, träfe denselben Fall (Trio 97,5 → 69) und ließe das Paar unberührt.
 
