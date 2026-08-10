@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#169`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#170`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -1642,6 +1642,29 @@
     **Vor** der Stufe-3-Messung, weil sie die größere Frage beantwortet: steigt die Zahl der Bündnisse
     je Spiel deutlich über zwei, war die Prämisse ein Artefakt.
 
+- **#169 ⚙ Rebellion gegen einen Block: gemessen, Schalter gebaut, Vorgabe unverändert**
+  (`docs/sim-runs/bloc-revolt-169`). Nutzereinwand: „gerade Rebellion kann ein Mittel gegen einen starken
+  Block sein."
+  - ⚠ **Erste Richtigstellung:** der Aufstands-Check **kennt** Blöcke seit V-08. Meine Darstellung in
+    #96 („`alliances` kommt darin gar nicht vor") war falsch und stammte aus dem veralteten Eintrag.
+  - ⚠ **Zweite, wichtigere:** „kennt" und „wirkt" fallen auseinander. Der Blockterm misst gegen
+    `1,3 × Parität`, und Parität ist `Blockgröße / Spielerzahl` — die Aufstandslinie liegt damit bei
+    32,5 % / 65 % / **97,5 %** der Gesamtmacht für 1/2/3 Mitglieder. Ein Trio kann sie nicht erreichen,
+    solange der Vierte lebt. Sonde: Blockterm bindend in 50,2 % der Prüfungen, aber allein über der
+    Linie in 2,5 % — bei Blockgröße 3 in **1 von 444**.
+  - Die naive Reparatur (Parität unterlinear) ist schlechter: ein **Paar** stünde ab 48,75 % unter Druck,
+    bei fairem Anteil 50 %. Als Gegenprobe im Test festgehalten.
+  - Gebaut: **1,3 × Parität ODER die Siegschwelle, was zuerst kommt** — die Kopplung, die FUT-49 §7.1
+    selbst verlangt. Linien mit dom60: 32,5 % / 60 % / **60 %**.
+  - **Gemessen** (Arm „v08" reproduziert `hdip-139` exakt): Aufstände 6564 → **7745**, davon bei
+    Verbündeten 1468 → **2328 (+59 %)**, Anteil 22 → 30 %. **Die Absicht ist erfüllt.**
+    ⚠ **Preis:** Zeitabläufe 387 → **451** (48 % → 56 % der Spiele), geteilte Siege 330 → **269**,
+    alle Siegraten sinken. Blöcke entstehen weiter (128 gegen 130), zahlen sich nur seltener aus.
+  - **Vorgabe bleibt V-08**, `WRS_ABLATE=bloc_revolt_capped` schaltet um. Acht Prozentpunkte mehr
+    Zeitabläufe sind eine Balance-Entscheidung, keine Fehlerbehebung.
+  - **Offener Stellknopf:** der Deckel sitzt ungetunt auf der Siegschwelle (60 %). Ein weicherer,
+    `Siegschwelle × 1,15` ≈ 69 %, träfe denselben Fall (Trio 97,5 → 69) und ließe das Paar unberührt.
+
 - **#168** **Der LLM-Verhaltens-A/B steht seit fünf Prompt-Änderungen aus** — #148 (Einmalzeile bei
   Vertragsschluss + `TRAP-outgrown`), #157 (Ertrag des Haltens), #162 (`fenced_me_in`, Endspiel-Regelwerk),
   #163 (Feld schrumpft), #165 (Angreifer an der Option). Für jede ist die **Häufigkeit des Anlasses**
@@ -1697,7 +1720,14 @@
   dieselbe Skalarzahl „wie viel Preisgabe" zusammen, während Laufzeit × Preisgabe wirklich orthogonal ist.
   Empfangenes Wissen bleibt nach dem Pakt stehen (das gibt der Währung Zähne). **Das Basis-Bündnis verliert
   AL-53 (geteilte Sicht)** — bewusst, damit die Währung überhaupt existiert.
-  ⚠ **Damit sind alle Entscheidungen gefallen, aber drei Dinge offen:** die Schwellenskalierung nach
+  > ⚠ **KORREKTUR (2026-08-10): von den „drei offenen Dingen" waren zwei längst erledigt.** §7.1
+  > (Schwellenskalierung) wurde am 31.07. entschieden — keine Skalierung, kein Mindestbeitrag — und ist
+  > als **V-07** umgesetzt. §7.8 (Rebellion) ist als **V-08** umgesetzt; offen war dort nicht die
+  > Existenz, sondern die **Wirksamkeit** → **#169**. Es bleibt §7.7, und auch das nur als Vorbedingung
+  > von Stufe 5 (#102); der Plan hat sich in §8 selbst auf Weg 1 festgelegt. **Faktisch besteht #96 aus
+  > Stufe 4 (Laufzeit, ungebaut) und Stufe 5 (#102).**
+
+  Ursprünglich: ⚠ **Damit sind alle Entscheidungen gefallen, aber drei Dinge offen:** die Schwellenskalierung nach
   Blockgröße (§7.1), die **Heuristik-KI** — sie lehnt nach AI-70 jeden bezahlten Term ab, verliert also die
   Sicht und kann sie nicht zurückkaufen (§7.7, drei Wege, keiner entschieden) — und die **Rebellion**
   (§7.8): der Aufstands-Check rechnet rein individuell, `alliances` kommt darin **gar nicht** vor. Damit ist

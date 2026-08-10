@@ -5959,7 +5959,21 @@ func _revolt_pressure(player_id: int, power_scores: Dictionary, avg_power: float
 	var bloc_power: float = 0.0
 	for m in bloc:
 		bloc_power += float(power_scores.get(m, 0.0))
-	var bloc_avg: float = avg_power * float(bloc.size())   # what a bloc of this size holds at parity
+	# ToDo #169 — the share of ALL power at which this bloc counts as over-mighty. V-08 is 1.3x the bloc's
+	# own parity, which puts a trio's line at 97.5 % of all power in a four-player game — out of reach.
+	# `WRS_ABLATE=bloc_revolt_capped` caps it at the winning share instead, which is the rule FUT-49 §7.1
+	# asks for ("Sieg und Rebellion müssen dieselbe Antwort geben"). ⚠ NOT the default: measured, it makes
+	# rebellion a real counter to a bloc (+59 % revolts among allied players) at a steep price —
+	# shared wins 330 -> 269, timeouts 387 -> 451. See docs/sim-runs/bloc-revolt-169.
+	var danger_share: float = ShipTypes.REBELLION_DOMINANCE_FACTOR \
+		* float(bloc.size()) / float(maxi(player_count, 1))
+	var win_share: float = AllianceRules.victory_share(game_victory_condition)
+	if win_share > 0.0 and AiController._ablated("bloc_revolt_capped"):
+		danger_share = minf(danger_share, win_share)
+	# Turned back into the denominator the ratio below divides by: the bloc crosses
+	# REBELLION_DOMINANCE_FACTOR exactly when it holds `danger_share` of all power.
+	var bloc_avg: float = danger_share * avg_power * float(maxi(player_count, 1)) \
+		/ ShipTypes.REBELLION_DOMINANCE_FACTOR
 	var bloc_ratio: float = ShipTypes.REBELLION_DOMINANCE_FACTOR
 	if bloc_avg > 0.0 and bloc_power > 0.0:
 		bloc_ratio = ((bloc_power / bloc_avg) - ShipTypes.REBELLION_DOMINANCE_FACTOR) \

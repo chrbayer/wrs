@@ -338,6 +338,25 @@ const ALLIANCE_REJECT_COOLDOWN_TURNS: int = 5
 # termination rate by nothing). Ten turns of visibility after the door reopens.
 const ALLY_REFUSAL_MEMORY_TURNS: int = 15
 
+# FUT-49 §7.8 / ToDo #169 — a bloc is over-mighty at 1.3x ITS OWN parity **or** at the winning share,
+# whichever comes first.
+#
+# ⚠ V-08 had only the first half, and with few players the second was missing where it matters most.
+# "1.3x parity" is a share of `size / player_count`, so the line sits at 32.5 % of all power for a lone
+# player, 65 % for a pair and **97.5 % for a trio in a four-player game** — above which no trio can
+# reach. Measured over 100 games: the bloc term binds in 50.2 % of checks but crosses the revolt line by
+# itself in 2.5 %, and at bloc size 3 in **1 of 444**. So allying could no longer RELIEVE pressure (the
+# `maxf`), but a large bloc was never what a galaxy revolts against.
+#
+# ⚠ The naive repair — lowering parity below `size / player_count` — is worse: at half-linear scaling a
+# PAIR would cross at 48.75 % of the map while its fair share is 50 %, so every alliance would stand
+# under revolt pressure from the day it is signed.
+#
+# The cap ties the two rules that FUT-49 §7.1 says must agree: if a bloc's combined production above the
+# victory share WINS the game, a bloc at that share is exactly the one the rest of the table should be
+# able to push back against. Without a share-based victory condition (conquest) there is no such number
+# and the rule falls back to 1.3x parity alone.
+
 # FUT-49 / ToDo #158 — THE WINNING SHARE, as a number instead of a conditional expression repeated in
 # five places. `AllianceRules.victory_share()` is the only thing that should read these.
 #
