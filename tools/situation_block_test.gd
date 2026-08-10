@@ -272,6 +272,38 @@ func _check_option_marks(b: Rect2) -> void:
 		],
 		"relations": [{"a": 1, "t": 0, "attacks": 2, "systems_taken": 1, "betrayals": [],
 			"gifts": 0, "last_turn": 26}]}
+	# ⚠ ToDo #139 — and that they already said no. AL-91's cooldown hides the option for a few turns;
+	# afterwards it simply reappeared with nothing to say it had been declined before. That was the
+	# original complaint: the model learns the option stands again, never that it was refused.
+	var told_no := hostile.duplicate(true)
+	told_no["relations"] = []
+	told_no["new_ai_state"] = {"refused_by": {1: 14}}
+	told_no["current_turn"] = 20        # 6 Runden her: nach der Sperrfrist (5), im Gedaechtnisfenster (15)
+	var no_s: String = LlmPromptBuilder.partner_situation(told_no, 1)
+	if not "said-no-t14" in no_s:
+		_fail("1g/diplo: a partner that already refused carries no mark — the option reappears as if "
+			+ "nothing had happened: '%s'" % no_s)
+	# ⚠ CONTROL: someone who never refused must not carry it, or the mark says nothing.
+	var never := hostile.duplicate(true)
+	never["relations"] = []
+	never["new_ai_state"] = {"refused_by": {2: 14}}
+	if "said-no" in LlmPromptBuilder.partner_situation(never, 1):
+		_fail("1g/diplo: p1 was marked as having refused although only p2 did — the record is per player")
+	# ⚠ CONTROL: the mark must LAPSE. `refused_by` never forgets, so without a window it would sit on
+	# every candidate by the late game — the wallpaper #120/#123 measured as inert. And the window has to
+	# be LONGER than AL-91's cooldown, or the mark would never be visible at all: the option is hidden
+	# while the cooldown runs.
+	var stale_no := hostile.duplicate(true)
+	stale_no["relations"] = []
+	stale_no["new_ai_state"] = {"refused_by": {1: 14}}
+	stale_no["current_turn"] = 14 + ShipTypes.ALLY_REFUSAL_MEMORY_TURNS + 1
+	if "said-no" in LlmPromptBuilder.partner_situation(stale_no, 1):
+		_fail("1g/diplo: a refusal from long ago still stands at the option — it accumulates and never "
+			+ "forgets, so this ends as a mark on every candidate")
+	if ShipTypes.ALLY_REFUSAL_MEMORY_TURNS <= ShipTypes.ALLIANCE_REJECT_COOLDOWN_TURNS:
+		_fail("1g/diplo: the refusal memory is not longer than the cooldown, so the mark can never be "
+			+ "seen — the option is hidden for exactly those turns")
+
 	var host_s: String = LlmPromptBuilder.partner_situation(hostile, 1)
 	if not "hit-me3x-t26" in host_s:
 		_fail("1g/diplo: a candidate that attacked me four turns ago carries no mark — the heuristic "

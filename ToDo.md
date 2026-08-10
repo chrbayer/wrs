@@ -1087,7 +1087,21 @@
     Dieser hier hätte scheitern müssen, sobald der Mensch nicht mehr der Vorschlagende ist — er tat es nie,
     weil er nur auf „Bündnis aktiv" schaute.
 
-- **#139 — Was geschieht mit einem ABGELEHNTEN Angebot? Von vier Fragen sind drei erledigt.**
+- **#139 ✅ GESCHLOSSEN** (AL-91, `docs/sim-runs/refusal-cost-139`, Prüfschritte `cool` + `situ`). Die
+  beiden Reste sind gebaut:
+  - **(a) Ein Nein kostet den Fragenden etwas.** `ALLIANCE_REJECT_COOLDOWN_TURNS = 5`, einseitig gegen den
+    Fragenden, und nur wenn der Abbrechende nicht selbst der Anbietende war — die eigene Offerte
+    zurückzuziehen lehnt niemanden ab. **Gemessen:** Verhandlungen 9022 → **8216 (−9 %)**, Abbrüche
+    4276 → **3327 (−22 %)**, Erfolgsquote je Versuch 14,7 % → **15,8 %**; Pakte, geteilte Siege,
+    Zeitabläufe, Blöcke und Kontrollarm stehen still. Rund 800 vergebliche Verhandlungen weniger, ohne
+    dass weniger erreicht wird.
+  - **(b) Die Ablehnung ist am Kandidaten sichtbar** (`said-no-t14`), aus `ai_state.refused_by` — bewusst
+    dort und nicht im Beziehungs-Ledger, das in Spielstand und MP-Schnappschuss wandert.
+    ⚠ **Befristet, und das ist keine Kosmetik:** `refused_by` vergisst nie, ohne Fenster stünde die Marke
+    im Spätspiel an *jedem* Kandidaten — die Tapete aus #120/#123. `ALLY_REFUSAL_MEMORY_TURNS = 15` ist
+    länger als die Sperrfrist (sonst wäre sie nie sichtbar) und läuft ab; beide Grenzen sind zugesichert.
+  - Die anderen beiden Punkte waren schon vorher erledigt (#144 und #154, siehe unten).
+  Ursprünglich: **Was geschieht mit einem ABGELEHNTEN Angebot? — vier Fragen, ein Kern.**
   Der Nutzer hat sie als eine gestellt, und das ist richtig: Ablehnen, Festsetzen durch Dauerangebote,
   Gruppeneintritt mit einem Neinsager, Verfall — es ist überall die Frage, **wann ein Angebot vom Tisch
   kommt**. Bestand aufgenommen 2026-08-04, bevor entschieden wird:

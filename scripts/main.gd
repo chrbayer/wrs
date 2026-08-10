@@ -13581,6 +13581,31 @@ func _hotseat_alliance_approve(neg_id: String) -> void:
 ## not want the newcomer says no in its own bilateral negotiation, and that ends the admission — the
 ## alternative (only its own pair dies) would leave a half-admission that can never complete but sits
 ## there until it expires.
+## ToDo #139 / AL-91 — a NO costs the asker something. AL-63 covered only the walk-out from a standing
+## pact; a refusal cost nothing at all, so the refused party could ask again next turn, and every turn
+## after that. The only brake was `bloc_busy`. That was a corner case while offers merely expired — since
+## #155 showed the heuristic incoming offers at all, refusal is the COMMONEST outcome in the whole
+## diplomacy path (4276 cancellations against 3093 expiries).
+##
+## ⚠ Only the ASKER is cooled down, and only when the canceller is not the one who made the offer:
+## withdrawing your own proposal is not a rejection of anybody, and penalising the other side for it
+## would bar an offer they never made.
+func _record_refusal_cooldown(neg: Dictionary, canceller: int, other: int) -> void:
+	if int(neg.get("last_modified_by", -1)) != other:
+		return
+	if other < 0 or other >= players.size():
+		return
+	var cd: Dictionary = players[other].ai_state.get("alliance_cooldowns", {})
+	cd[canceller] = current_turn + ShipTypes.ALLIANCE_REJECT_COOLDOWN_TURNS
+	players[other].ai_state["alliance_cooldowns"] = cd
+	# ToDo #139, zweite Hälfte — the cooldown hides the option for a few turns; this REMEMBERS why. Kept in
+	# ai_state rather than in the relations ledger on purpose: the ledger is serialised into the save and
+	# the MP snapshot, and "who said no to me" needs neither. Fog-honest — it is my own refusal to recall.
+	var rf: Dictionary = players[other].ai_state.get("refused_by", {})
+	rf[canceller] = current_turn
+	players[other].ai_state["refused_by"] = rf
+
+
 func _hotseat_alliance_cancel(neg_id: String) -> void:
 	for _cn in alliance_negotiations:
 		if _cn["negotiation_id"] != neg_id:
@@ -13589,6 +13614,7 @@ func _hotseat_alliance_cancel(neg_id: String) -> void:
 			return
 		var _cp: int = _cn["player_b"] if _cn["player_a"] == current_player else _cn["player_a"]
 		_game_logger.log_alliance_event(current_turn, "cancelled", current_player, _cp, neg_id)
+		_record_refusal_cooldown(_cn, current_player, _cp)
 		# The clicked pair is logged above; its siblings die with it and say so (#154).
 		_hotseat_drop_group(str(_cn.get("group_id", "")), "sibling_cancelled", neg_id)
 		return

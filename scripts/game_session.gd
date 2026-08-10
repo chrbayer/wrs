@@ -919,6 +919,15 @@ func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
 	var other: int = neg["player_b"] if neg["player_a"] == player_id else neg["player_a"]
 	_game._game_logger.log_alliance_event(_game.current_turn, "cancelled",
 		player_id, other, neg_id)
+	# ToDo #139 / AL-91 — mirrored from main._record_refusal_cooldown; see there for why only the asker
+	# is cooled down and only when the canceller is not the one who made the offer.
+	if int(neg.get("last_modified_by", -1)) == other and other >= 0 and other < _game.players.size():
+		var _rcd: Dictionary = _game.players[other].ai_state.get("alliance_cooldowns", {})
+		_rcd[player_id] = _game.current_turn + ShipTypes.ALLIANCE_REJECT_COOLDOWN_TURNS
+		_game.players[other].ai_state["alliance_cooldowns"] = _rcd
+		var _rrf: Dictionary = _game.players[other].ai_state.get("refused_by", {})
+		_rrf[player_id] = _game.current_turn
+		_game.players[other].ai_state["refused_by"] = _rrf
 	var c_group: Array = _neg_group_ids(str(neg.get("group_id", "")))
 	var c_involved: Array = []
 	for gid in c_group:

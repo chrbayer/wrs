@@ -322,6 +322,22 @@ const ALLY_ROOM_BAR_DEFAULT: int = 0
 # `damaged_systems`, which is why no turn number is needed.
 const ALLY_ATTACK_VETO_TURNS: int = 10
 
+# FUT-49 / ToDo #139 — how long a REFUSAL bars the refused party from asking again (AL-91).
+#
+# ⚠ Deliberately shorter than `ALLIANCE_COOLDOWN_TURNS`: walking out of a standing pact is a breach of
+# something that existed, declining an offer is not. It only has to be long enough that "ask again next
+# turn, and every turn after that" stops being free — measured, a rejection is the COMMONEST outcome in
+# the diplomacy path (4276 cancellations against 3093 expiries), so this is not a corner case.
+const ALLIANCE_REJECT_COOLDOWN_TURNS: int = 5
+# ...and how long the refusal stays SAYABLE at the option afterwards (ToDo #139, AL-91).
+#
+# ⚠ Two bounds, and both matter. It must be LONGER than the cooldown above, or the mark would never be
+# seen at all — the option is hidden for those turns. And it must LAPSE: `refused_by` accumulates and
+# never forgets, so an unbounded mark would sit on every candidate by the late game, which is precisely
+# the wallpaper #120/#123 measured as inert (pressure standing on 80 % of pact-turns moved the
+# termination rate by nothing). Ten turns of visibility after the door reopens.
+const ALLY_REFUSAL_MEMORY_TURNS: int = 15
+
 # FUT-49 / ToDo #158 — THE WINNING SHARE, as a number instead of a conditional expression repeated in
 # five places. `AllianceRules.victory_share()` is the only thing that should read these.
 #

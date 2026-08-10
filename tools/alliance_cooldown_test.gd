@@ -24,6 +24,7 @@ func _init() -> void:
 	_check_it_survives_the_turn()
 	_check_the_options_respect_it()
 	_check_leaving_a_BLOC_cools_down_every_partner()
+	_check_a_refusal_costs_the_asker()
 	var ok := _fails.is_empty()
 	# ⚠ The messages were COLLECTED and never printed — this file was the only test in the repo that
 	# reported a bare count. Diagnosing a red run meant re-deriving what it had asserted.
@@ -171,3 +172,61 @@ func _check_leaving_a_BLOC_cools_down_every_partner() -> void:
 		_fails.append("p1 was cooled down against p2 although their pact is not the one that ended — "
 			+ "the cascade is reaching pacts the leaver is not a party to: %s" % str(cd1))
 	g.free()
+
+
+## ⚠ ToDo #139 / AL-91 — a NO has to cost the asker something.
+##
+## AL-63 covered only the walk-out from a standing pact. A refusal cost nothing, so the refused party
+## could ask again next turn and every turn after — the only brake was `bloc_busy`. That was a corner
+## case while offers merely expired; since #155 let the heuristic see incoming offers at all, refusal is
+## the commonest outcome in the whole diplomacy path (4276 cancellations against 3093 expiries).
+func _check_a_refusal_costs_the_asker() -> void:
+	var g = MainScript.new()
+	g.player_count = 4
+	g.current_turn = 20
+	g._game_logger = load("res://scripts/game_logger.gd").new()
+	var pl = load("res://scripts/player.gd")
+	for i in range(4):
+		var p = pl.new(i, "P%d" % i, true)
+		p.ai_state = {}
+		g.players.append(p)
+	g.game_ruleset = Ruleset.new()
+	# p1 asked, p0 says no.
+	g.alliance_negotiations = [{"negotiation_id": "n0", "player_a": 1, "player_b": 0,
+		"group_id": "", "approved_by": [1], "last_modified_by": 1, "terms": {"notice_rounds": 3},
+		"expires_turn": 30}]
+	g.current_player = 0
+	g._hotseat_alliance_cancel("n0")
+	var asker: Dictionary = g.players[1].ai_state.get("alliance_cooldowns", {})
+	if not 0 in asker:
+		_fails.append("a refused proposer may ask again next turn — nothing was recorded against the "
+			+ "player that said no (got %s)" % str(asker))
+	elif int(asker[0]) != 20 + ShipTypes.ALLIANCE_REJECT_COOLDOWN_TURNS:
+		_fails.append("the refusal cooldown runs to %d, expected %d" % [
+			int(asker[0]), 20 + ShipTypes.ALLIANCE_REJECT_COOLDOWN_TURNS])
+	# ⚠ CONTROL: the one who SAID no is not barred — declining is not a promise to stay away.
+	if 1 in g.players[0].ai_state.get("alliance_cooldowns", {}):
+		_fails.append("the refuser was cooled down as well — saying no must not cost the same as being "
+			+ "told no, or refusing would be a self-punishment")
+
+	# ⚠ CONTROL: WITHDRAWING YOUR OWN OFFER is not a rejection of anybody. Without this the check above
+	# would be satisfied by a rule that fires on every cancel and would bar an offer nobody ever made.
+	var h = MainScript.new()
+	h.player_count = 4
+	h.current_turn = 20
+	h._game_logger = load("res://scripts/game_logger.gd").new()
+	for i in range(4):
+		var q = pl.new(i, "P%d" % i, true)
+		q.ai_state = {}
+		h.players.append(q)
+	h.game_ruleset = Ruleset.new()
+	h.alliance_negotiations = [{"negotiation_id": "n1", "player_a": 1, "player_b": 0,
+		"group_id": "", "approved_by": [1], "last_modified_by": 1, "terms": {"notice_rounds": 3},
+		"expires_turn": 30}]
+	h.current_player = 1                      # the PROPOSER withdraws
+	h._hotseat_alliance_cancel("n1")
+	if not h.players[0].ai_state.get("alliance_cooldowns", {}).is_empty() \
+			or not h.players[1].ai_state.get("alliance_cooldowns", {}).is_empty():
+		_fails.append("withdrawing one's own offer produced a cooldown — nobody was refused")
+	g.free()
+	h.free()

@@ -1680,6 +1680,17 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 		# Quantified, per #115: `opens-dark` as a bare label scored 0 citations, `revealsN-unseen` 5.1 %.
 		tok.append("hit-me%dx-t%d" % [hit_n, hit_turn])
 
+	# ⚠ ToDo #139 — AND THAT THEY ALREADY SAID NO. The cooldown from AL-91 takes the option away for a few
+	# turns; once it lapses the option simply reappeared, with nothing to say it had been refused before.
+	# That was the original complaint in #139: the model learns that the option stands again, never that
+	# it has already been declined. Same shape as AL-88 — a fact that decides the move, kept off the move.
+	# ⚠ The turn, not a bare flag (#115): a refusal six turns ago and one from thirty turns ago are
+	# different situations, and a label without a number is not weighed.
+	var refused: Dictionary = state.get("new_ai_state", {}).get("refused_by", {})
+	if refused.has(other) \
+			and int(state.get("current_turn", 0)) - int(refused[other]) <= ShipTypes.ALLY_REFUSAL_MEMORY_TURNS:
+		tok.append("said-no-t%d" % int(refused[other]))
+
 	# ⚠ ToDo #162 — and the ABSOLUTE floor from AL-84, which the heuristic's entry has applied since #160.
 	# A ratio is a step function at a small denominator: two of my systems against three is 1.5x and one
 	# single star. Without this the verdict would condemn at the entry what the exit no longer treats as a

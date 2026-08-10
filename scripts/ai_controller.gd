@@ -354,9 +354,15 @@ static func _build_state(player_id: int, tactic: int,
 	var carried_cooldowns: Dictionary = {}
 	for k in p_ai_state.get("alliance_cooldowns", {}):
 		carried_cooldowns[int(k)] = int(p_ai_state["alliance_cooldowns"][k])
+	var carried_refusals: Dictionary = {}
+	for k in p_ai_state.get("refused_by", {}):
+		carried_refusals[int(str(k))] = int(p_ai_state["refused_by"][k])
 
 	var new_ai_state: Dictionary = {
 		"alliance_cooldowns": carried_cooldowns,
+		# ToDo #139 — carried for the same reason and with the same float-key normalisation: a fresh literal
+		# every turn is how AL-63 was a no-op for its whole life (#105, hole 2).
+		"refused_by": carried_refusals,
 		# ToDo #106 — carried so the gate can ask whether dominance ROSE, not merely whether it is high.
 		# Same omission shape as the cooldown: written by the LLM path into ai_state, never seeded back.
 		"llm_prev_dominance": float(p_ai_state.get("llm_prev_dominance", -1.0)),
