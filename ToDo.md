@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#167`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#168`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -164,6 +164,31 @@
   die Tapete, die #120/#123 gemessen entfernt haben. Sie braucht ein mitgeführtes `prev_alive` (gleiche
   Form wie `prev_fronts`/`prev_free_near` aus #120), damit sie das **Zusammenschrumpfen des Feldes**
   meldet statt eines Dauerzustands. Deshalb bewusst NICHT im selben Zug gebaut.
+
+- **#166 ✅ Ausgang und Wiedereintritt geprüft — strukturell in Ordnung, drei Löcher in der Sperrfrist**
+  (AL-89, `docs/sim-runs/pact-cycles-166`, Prüfschritt `cool`). Nutzerfrage: kommt ein verlassener Pakt
+  ohne Änderung der Umstände sofort wieder zustande?
+  - **Strukturell hält es**, und zwar wegen #151: der Eingang fragt die echte Kündigungsregel, also
+    verweigert ein fortbestehender Grund den Wiedereintritt von selbst — für alle fünf Gründe. Sichtbar:
+    Wiederabschlüsse desselben Paares **14,2 % → 7,8 %** allein durch #160, ohne Zutun der Sperrfrist.
+  - **Loch A** (behoben): der Austritt ist blockweit (AL-22a), die Sperrfrist war es nicht — beide
+    Schreiber vermerkten nur den *einen* Partner aus der Aktion. Signatur in den Daten: von den
+    Wiederabschlüssen **binnen einer Runde 8 von 8** mit einem Kündigenden im Block. Nach der Reparatur
+    ist dieser Eimer **leer**.
+  - **Loch B** (behoben): im MP wurde **gar keine** Sperrfrist geschrieben. #105 hatte den SP-Pfad
+    geschlossen und diesen nie angefasst — #45/#114 zum wiederholten Mal.
+  - Gemessen: Ausgänge unverändert (geteilte Siege 341→340, Zeitabläufe 380→378, Blöcke 128→128,
+    Kontrollarm 626 bitgleich). Die Reparatur trifft genau ihr Ziel und sonst nichts.
+  - ⚠ **Loch C offen, weil Entwurfsfrage** → **#167**.
+
+- **#167** **Die Sperrfrist läuft ab der KÜNDIGUNG, nicht ab der Auflösung.**
+  `ALLIANCE_COOLDOWN_TURNS = 10` wird bei der Kündigung gesetzt; die Frist (`notice_rounds`, Vorgabe 5)
+  läuft darin mit, es bleiben also 5 Runden. **Signatur: 19 Wiederabschlüsse bei Lücke genau 5, davon 16
+  einfache Paare.** Bei einer verhandelten Frist ≥ 10 ist die Abkühlzeit beim Auflösen bereits abgelaufen
+  und wirkt gar nicht. Nach dem Maßstab „ohne Änderung der Umstände nicht sofort wieder" ist das ein
+  Defekt; verteidigbar ist es auch (wer lange Frist aushandelt, hat schon gewartet). ⚠ Die Reparatur ist
+  klein — Sperrfrist beim **Auflösen** setzen — aber sie **verschiebt die Balance**: Frist und Abkühlzeit
+  addieren sich dann. Deshalb nicht stillschweigend mitgebaut.
 
 - **#165 ✅ Der Angreifer steht jetzt an der Option** (AL-88, Prüfschritt `situ`). Beim Vollabgleich
   gefunden: die Heuristik **lehnt** ein Angebot eines Spielers ab, der innerhalb von

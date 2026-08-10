@@ -997,6 +997,14 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary, reason: String
 			touched.append(other)
 		_game._game_logger.log_alliance_event(_game.current_turn, "terminate_initiated",
 			player_id, other, "", str(al["id"]), reason)
+		# ⚠ ToDo #166 — and on this path there was NO cooldown at all. #105 closed the hole in the SP
+		# apply path and this branch was never touched, so an LLM player in a multiplayer game could
+		# leave a pact and re-sign it the moment it dissolved — the very cycle #105 was about, still open
+		# in the other half of the codebase. Same shape as #45/#114: a rule living in one path only.
+		if player_id >= 0 and player_id < _game.players.size():
+			var _cdm: Dictionary = _game.players[player_id].ai_state.get("alliance_cooldowns", {})
+			_cdm[other] = _game.current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
+			_game.players[player_id].ai_state["alliance_cooldowns"] = _cdm
 		_game._record_relation(player_id, other, "betray")  # FUT-47: MP betray path (human + AI)
 		_send_alliance_event([other], {
 			"type": "alliance_event", "event": "termination_notice", "alliance_id": str(al["id"]),

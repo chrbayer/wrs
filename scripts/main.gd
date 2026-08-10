@@ -13896,6 +13896,16 @@ func _hotseat_alliance_terminate(alliance_id: String, reason: String) -> void:
 		var _tp: int = al["player_b"] if al["player_a"] == leaving else al["player_a"]
 		_game_logger.log_alliance_event(current_turn, "terminate_initiated",
 			leaving, _tp, "", al["id"], reason)
+		# ⚠ ToDo #166 — the cooldown belongs HERE, in the cascade, not at the call site. Leaving is
+		# bloc-wide (AL-22a/Stufe 3'd): this loop puts EVERY pact of the leaver under notice, while both
+		# writers of AL-63 recorded a cooldown for the single partner whose alliance_id was in the action.
+		# In a bloc of three the second ex-partner therefore came back on offer at once. Measured over 800
+		# games: of the 8 pacts re-formed within one turn of dissolving, **8 of 8** had a terminator that
+		# held more than one pact. Writing it where the pact actually dies cannot miss one.
+		if leaving >= 0 and leaving < players.size():
+			var _cdm: Dictionary = players[leaving].ai_state.get("alliance_cooldowns", {})
+			_cdm[_tp] = current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
+			players[leaving].ai_state["alliance_cooldowns"] = _cdm
 		_record_relation(leaving, _tp, "betray")  # FUT-47: the leaver betrayed each partner it had
 
 

@@ -23,6 +23,7 @@ func _init() -> void:
 	_check_llm_terminate_records_it()
 	_check_it_survives_the_turn()
 	_check_the_options_respect_it()
+	_check_leaving_a_BLOC_cools_down_every_partner()
 	var ok := _fails.is_empty()
 	print("[cool] RESULT %s — a cooldown is written, survives the turn, and shuts the option%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
@@ -108,3 +109,48 @@ func _check_the_options_respect_it() -> void:
 	st["current_turn"] = 31
 	if not 1 in LlmPromptBuilder.diplomacy_id_sets(st)["partner_ids"]:
 		_fails.append("p1 is still barred after the cooldown expired — that is a ban, not a cooldown")
+
+
+## ⚠ ToDo #166, hole 3 — LEAVING IS BLOC-WIDE, and the cooldown was not.
+##
+## AL-22a / Stufe 3'd: terminating puts EVERY pact of the leaver under notice, not just the one whose id
+## was clicked. Both writers of AL-63 recorded a cooldown for that one partner, so in a bloc of three the
+## second ex-partner was immediately back on offer — the exit and the re-entry condition contradicting
+## each other, which is the whole point of the cooldown.
+##
+## Measured over 800 games before the fix: of the 8 pacts re-formed within a single turn of dissolving,
+## 8 of 8 had a terminator that held more than one pact (docs/sim-runs/pact-cycles-166).
+func _check_leaving_a_BLOC_cools_down_every_partner() -> void:
+	var g = MainScript.new()
+	g.player_count = 4
+	g.current_turn = 20
+	# p0 sits in a clique with p1 and p2. It terminates the pact with p1; the engine drops p0-p2 too.
+	g.alliances = [
+		{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active",
+			"formed_turn": 5, "notice_rounds": 3, "terminated_by": -1, "termination_turn": -1},
+		{"id": "al_1", "player_a": 0, "player_b": 2, "status": "active",
+			"formed_turn": 5, "notice_rounds": 3, "terminated_by": -1, "termination_turn": -1},
+		{"id": "al_2", "player_a": 1, "player_b": 2, "status": "active",
+			"formed_turn": 5, "notice_rounds": 3, "terminated_by": -1, "termination_turn": -1}]
+	g._game_logger = load("res://scripts/game_logger.gd").new()
+	var pl = load("res://scripts/player.gd")
+	for i in range(4):
+		var p = pl.new(i, "P%d" % i, true)
+		p.ai_state = {}
+		g.players.append(p)
+	g.game_ruleset = Ruleset.new()
+	g._apply_diplomacy_actions(0, [{"type": "terminate", "alliance_id": "al_0", "reason": "outgrows_me"}])
+
+	var cd: Dictionary = g.players[0].ai_state.get("alliance_cooldowns", {})
+	if not 1 in cd:
+		_fails.append("no cooldown against the partner named in the action — got %s" % str(cd))
+	if not 2 in cd:
+		_fails.append("leaving is BLOC-WIDE and dropped the pact with p2 as well, but no cooldown was "
+			+ "recorded against it — p2 is back on offer at once, which is the cycle AL-63 exists to "
+			+ "prevent. Got %s" % str(cd))
+	# ⚠ Control: the pact between the two OTHERS is untouched, so neither of them may be cooled down for it.
+	var cd1: Dictionary = g.players[1].ai_state.get("alliance_cooldowns", {})
+	if 2 in cd1:
+		_fails.append("p1 was cooled down against p2 although their pact is not the one that ended — "
+			+ "the cascade is reaching pacts the leaver is not a party to: %s" % str(cd1))
+	g.free()
