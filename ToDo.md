@@ -615,46 +615,41 @@
     `--victory=dom60 --allied-victory=1` und denselben Seed für alle Rotationen — 0 geteilte Siege, 607
     Zeitabläufe, ein anderes Spiel. **Vergleichsläufe nur über `run_heuristic_diplomacy_ab.py`.**
 
-- **#148** **JEDER Kündigungsgrund gilt schon am Eingang — und im LLM-Zweig macht die Ereignisform ihn
-  danach dauerhaft unsichtbar.** Nutzerfrage nach #147, am Code nachgezählt. ⚠ Mein erster Eintrag nannte
-  nur das Größenverhältnis; das war zu eng.
+- **#148 ✅ LLM-Zweig abgeglichen — und der Anlass ist gemessen** (AL-80, Prüfschritte `situ` + `alli`).
+  Der Heuristik-Teil war mit #151 schon erledigt (der Eingang fragt dort die echte Kündigungsregel).
+  Offen war der LLM-Zweig, in zwei Hälften:
 
-  **Das Prinzip:** ein Grund, ein Bündnis zu VERLASSEN, ist ein Grund, es nicht zu SCHLIESSEN. Keine der
-  vier Bedingungen entsteht zwingend erst nach dem Abschluss — alle können beim Unterschreiben schon
-  wahr sein.
+  - ✅ **Eingang:** die Partner-Option trägt jetzt `TRAP-outgrown` neben `TRAP-no-room`. Schwelle ist
+    `ALLY_LEAD_BAR_ECONOMY` (1,6) — die **toleranteste** der drei Personas, weil ein Urteil filtert
+    (§7.13) und nur verwerfen darf, was jeder Charakter verwerfen würde. Die Wahl unter dem Rest bleibt
+    beim Modell.
+  - ✅ **Ausgang:** was beim Abschluss schon galt, wird **einmal** gesagt („you signed with a partner
+    already larger than you", „p2 was already weaker … when you signed") und ab der nächsten Runde nicht
+    mehr.
+  - ⚠ **Das ist kein Rückfall hinter #123.** Dessen Ereignisform war richtig gegen Tapete — hatte aber
+    als Kehrseite Sätze, die **nie** dastehen: Grund 1 verlangt einen Übertritt über 1,25×, Grund 2 ein
+    Auftauchen der Alternative. Ein Partner, der beim Unterschreiben schon 3× so groß war, erzeugt
+    weder das eine noch das andere. **Der Pakt selbst ist das Ereignis.**
+  - ⚠ **Ein bestehender Test verlangte genau das falsche Verhalten** („keine Vorgeschichte → schweigen").
+    Er ist umgeschrieben, nicht gelöscht: er prüft jetzt beides — einmal sagen UND ab der Folgerunde
+    schweigen. Beide Gegenproben belegt (Urteil entfernt → `situ` scheitert; Signatur-Zeilen stummgelegt
+    → `alli` scheitert).
 
-  | Kündigungsgrund (LLM) | beim Abschluss schon möglich? | am Eingang geprüft? |
-  |---|---|---|
-  | 1. Verbündeter überragt mich | ja | **nein** |
-  | 2. schwächerer Rivale ist frei | ja | **nein** |
-  | 3. hat mich angegriffen / Pakt gebrochen | ja (steht im Ledger) | teilweise (`[your read: …]`) |
-  | 4. Endspiel, nur noch zwei | ja | **nein** |
+  **Wie oft der Fall überhaupt eintritt** (`docs/sim-runs/entry-gate-ablation-156/LLM-148.md`, 3412
+  Paktseiten aus 800 Spielen):
 
-  - ⚠ **Und bei 1 und 2 kommt es nie nach.** Seit #123 sind beide **ereignisbasiert**: Grund 1 verlangt
-    einen Übertritt über 1,25× oder einen Zuwachs ≥ 0,25, Grund 2 verlangt, dass die Alternative neu
-    **auftaucht** (`prev.alt < 0`). Ein Partner, der beim Abschluss schon 3× so groß war, und ein Rivale,
-    der die ganze Zeit schwächer und frei war, erzeugen **weder Übertritt noch Auftauchen** — das Modell
-    erfährt es **nie**.
-  - Das ist kein Widerspruch zu #120/#123, sondern deren Kehrseite: dort ging es um Sätze, die JEDE Runde
-    gleich dastehen; hier um welche, die **nie** dastehen, weil ihr Ereignis vor dem Pakt lag.
+  | Lage beim Abschluss | Anteil |
+  |---|---|
+  | Partner ≥ 1,25× → neue Zeile | **38,5 %** |
+  | davon ≥ 1,6× → `TRAP-outgrown` | 21,9 % |
+  | schwächerer freier Dritter → zweite Zeile | 35,1 % |
 
-  **Und der Heuristik-Fix aus #147 deckt nur EINEN der drei ab:** `_lead_bar` am Eingang entspricht
-  Grund 1. Nicht geprüft werden dort „ich wäre danach eingemauert" (Grund 2 im Heuristik-Zählschema) und
-  „ein schwächerer Rivale ist frei" (Grund 3) — ebensowenig die Beschwerde „Partner ist mit meinem Feind
-  verbündet". **Beide Zweige sind also nur halb repariert.**
-
-  **Zu tun:**
-  - **LLM:** die Urteile an der Partner-Option ergänzen — `TRAP-outgrown` neben `TRAP-no-room`, und die
-    Beschwerdelage des Kandidaten sichtbar machen. Nach §7.13 **Urteile**, keine Rangzahlen: sie filtern,
-    die Wahl bleibt beim Modell. ⚠ #115: Marken ohne Urteil wurden kaum gewogen.
-  - **LLM:** prüfen, ob Grund 1 und 2 einen **Zustands**anteil für den Fall „galt schon beim Abschluss"
-    zurückbrauchen. Am saubersten wäre, die Vorrundenwerte beim Vertragsschluss zu **initialisieren**,
-    statt sie leer zu lassen — dann ist „schon beim Abschluss 3×" ein Übertritt gegenüber „vorher kein
-    Pakt" und feuert einmal.
-  - **Heuristik:** dieselbe Vollständigkeit — alle drei Austrittsgründe am Eingang fragen, nicht nur den
-    ersten.
-  - ⚠ **Danach messen.** Die #147-Zahlen (56 % binnen einer Runde gekündigt) belegen nur den Heuristik-
-    Zweig und nur den einen Grund.
+  - **Mehr als ein Drittel aller Pakte** betrifft es; dort sagte der Prompt bisher **nie** etwas.
+  - ⚠ **Nicht am LLM gemessen, und das steht so da:** ein Kurzlauf brachte in vier Minuten 8
+    Partner-Optionen und keinen Pakt — zu wenig für irgendeine Aussage. Die Zahlen oben stammen aus
+    Heuristik-Spielen und belegen die **Größe des Anlasses**, nicht die Wirkung. Der Verhaltens-A/B
+    kostet Stunden Single-Slot-GPU und bleibt offen — ebenso, ob 1,6 oder 1,25 die bessere Filterlinie
+    ist (mit 1,25 stünde das Urteil an 38,5 % statt 21,9 % der Optionen).
 
 - **#146 ✅ GEMESSEN: Heuristik-Diplomatie, 1600 Spiele** (`docs/sim-runs/hdip-ab-143`, 25 min).
   Gepaartes A/B auf `--heuristic-diplomacy`, vier zyklische Rotationen, 800 Spiele je Arm. **Erste

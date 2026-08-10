@@ -226,6 +226,38 @@ func _check_option_marks(b: Rect2) -> void:
 		_fail("1g/diplo: room remains, so the verdict must be VIABLE — got '%s'" % rs)
 	if not "seen1sys" in ps:
 		_fail("1g/diplo: how much of them you can see is not stated — got '%s'" % ps)
+	# ⚠ ToDo #148 — TRAP-outgrown: a reason to LEAVE a pact is a reason not to SIGN it, and "the ally
+	# outgrew me" is the first reason the heuristic asks on both sides since #151. The entry had no
+	# counterpart at all, so the model could sign with a partner three times its size and learn what that
+	# meant from a break-pressure line that never came (the other half of #148).
+	var giant := {"player_id": 0, "current_turn": 10,
+		"owned_systems": [{"position": mine}, {"position": mine + Vector2(10, 0)}],
+		"known_systems": [
+			{"owner_id": 1, "position": mine + Vector2(60, 0), "seen_turn": 10},
+			{"owner_id": 1, "position": mine + Vector2(70, 0), "seen_turn": 10},
+			{"owner_id": 1, "position": mine + Vector2(80, 0), "seen_turn": 10},
+			{"owner_id": 1, "position": mine + Vector2(90, 0), "seen_turn": 10},
+			# ⚠ free room deliberately LEFT, so this fixture cannot pass as TRAP-no-room by accident —
+			# it must be the size that condemns the pact, not the geometry.
+			{"owner_id": -1, "position": mine + Vector2(-40, 0), "seen_turn": 10, "system_id": 9,
+				"production_rate": 5},
+		]}
+	var big: String = LlmPromptBuilder.partner_situation(giant, 1)
+	if not "TRAP-outgrown" in big:
+		_fail("1g/diplo: a partner at 2.0x my systems carries no size verdict — got '%s'" % big)
+	if "TRAP-no-room" in big:
+		_fail("1g/diplo: the fixture leaves a free star, so TRAP-no-room means it is testing the wrong "
+			+ "thing — got '%s'" % big)
+	# ⚠ The bar is ECONOMY's 1.6, the MOST TOLERANT persona: a verdict FILTERS, so it must only condemn
+	# what every character would. Just under it must still be VIABLE, or the verdict is a blanket refusal.
+	var mild := giant.duplicate(true)
+	mild["known_systems"] = (giant["known_systems"] as Array).slice(0, 3) + [
+		{"owner_id": -1, "position": mine + Vector2(-40, 0), "seen_turn": 10, "system_id": 9,
+			"production_rate": 5}]
+	var mildly: String = LlmPromptBuilder.partner_situation(mild, 1)
+	if "TRAP-outgrown" in mildly:
+		_fail("1g/diplo: 1.5x is under ECONOMY's 1.6 bar and must not be condemned — got '%s'" % mildly)
+
 	# ⚠ Never scouted: a token saying so, but NO verdict — judging an unknown player VIABLE would be a
 	# verdict without grounds, and that is worse than saying nothing.
 	var uns: String = LlmPromptBuilder.partner_situation(dst, 3)

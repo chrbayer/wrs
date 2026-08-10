@@ -357,6 +357,13 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 			parts.append("your ally pulled ahead of you this turn (%.1fx your systems, %d against %d) — an ally that outgrows you is the player you will have to beat" % [ratio, theirs, mine])
 		elif ratio - prev_ratio >= 0.25:
 			parts.append("your ally widened the gap this turn (%.1fx your systems, was %.1fx) — an ally that outgrows you is the player you will have to beat" % [ratio, prev_ratio])
+	elif theirs > 0 and mine > 0 and ratio >= 1.25 and not had_hist:
+		# ⚠ ToDo #148 — THE FLIP SIDE OF #120/#123. Those made the pressure event-shaped, because a
+		# sentence that stands there every turn is wallpaper. The cost was a sentence that stands there
+		# NEVER: a partner already 3x your size at signature crosses no threshold afterwards and widens no
+		# gap, so the model was never told at all. The pact itself is the event, and this is the turn it
+		# happened — said once, then it becomes history like everything else.
+		parts.append("you signed with a partner already larger than you (%.1fx your systems, %d against %d) — an ally that outgrows you is the player you will have to beat" % [ratio, theirs, mine])
 
 	# 2 — the alternative APPEARED: a weaker rival, still free, whom you could side with to put the
 	# overmighty ally between two fronts. The move the old gate could never suggest — but only worth saying
@@ -370,6 +377,9 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 			best_alt = int(o2)
 	if best_alt >= 0 and theirs > mine and had_hist and int(prev.get("alt", -1)) < 0:
 		parts.append("p%d is weaker (%d systems) and still free — siding with them would put your ally between two fronts" % [best_alt, best_sz])
+	elif best_alt >= 0 and theirs > mine and not had_hist:
+		# ToDo #148 — same reason: an alternative that was there all along never APPEARS.
+		parts.append("p%d was already weaker (%d systems) and free when you signed — siding with them would put your ally between two fronts" % [best_alt, best_sz])
 
 	# 3 — what they did to you. Genuine events all along; unchanged, and the betrayal record is deliberately
 	# NOT time-limited (a broken pact is a fact about the partner, not a passing condition).
@@ -1536,7 +1546,23 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 
 	# ⚠ THE VERDICT, in the position CAN-TAKE occupies. A pact that leaves no growth room is a trap
 	# whatever else it offers: it buys security at the price of every remaining option.
-	tok.append("TRAP-no-room" if mine_after == 0 else "VIABLE")
+	#
+	# ⚠ ToDo #148 — `TRAP-outgrown` sits beside it, because a reason to LEAVE a pact is a reason not to
+	# SIGN it, and "the ally outgrew me" is the first reason the heuristic asks on both sides since #151.
+	# The entry had no counterpart at all: the model could sign with a partner three times its size and
+	# only learn what that means from a break-pressure line that (before the fix above) never came.
+	#
+	# ⚠ The bar is ECONOMY's — the MOST TOLERANT of the three personas (`ALLY_LEAD_BAR_ECONOMY`). A
+	# verdict FILTERS (§7.13), so it must only condemn what every character would condemn; using
+	# BALANCED's 1.25 here would strike out pacts a fortress or a merchant would rightly take. The
+	# persona keeps the choice among what is left, which is the whole point of a verdict over a score.
+	var out_ratio: float = (float(theirs.size()) / float(owned.size())) if not owned.is_empty() else 0.0
+	if out_ratio >= ShipTypes.ALLY_LEAD_BAR_ECONOMY:
+		tok.append("TRAP-outgrown")
+	elif mine_after == 0:
+		tok.append("TRAP-no-room")
+	else:
+		tok.append("VIABLE")
 
 	return "[%s]" % " ".join(tok)
 

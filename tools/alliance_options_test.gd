@@ -132,9 +132,23 @@ func _check_break_pressure_reports_a_change_not_a_state() -> void:
 	if "held" in still:
 		_fails.append("the pact's age appeared as a reason by itself — got '%s'" % still)
 
-	# c) no history at all (the turn the pact is signed) reports nothing.
-	if not LlmPromptBuilder.alliance_break_pressure(board.call({}), 1).is_empty():
-		_fails.append("pressure was reported without a previous turn to compare against")
+	# c) ⚠ ToDo #148 — no history at all IS the turn the pact is signed, and this assertion used to demand
+	# SILENCE there. That was the flip side of #120/#123: making the pressure event-shaped killed the
+	# wallpaper, and with it every condition that was already true when the pact was signed. A partner
+	# 3.0x your size at signature crosses no threshold later and widens no gap, so the model was never
+	# told — the reason existed in the rules and never once reached the prompt.
+	#
+	# The pact itself is the event. Said ONCE, on the turn it is signed.
+	var at_signing := LlmPromptBuilder.alliance_break_pressure(board.call({}), 1)
+	if not "already larger than you" in at_signing:
+		_fails.append("a partner that was ALREADY 3.0x at signature says nothing — got '%s'; that "
+			% at_signing + "condition can never become news later, so it is now or never")
+	if not "3.0x your systems" in at_signing:
+		_fails.append("the size gap is not quantified at signature — got '%s'" % at_signing)
+	if not "was already weaker" in at_signing:
+		_fails.append("the standing alternative is not named at signature — got '%s'" % at_signing)
+	# ⚠ ...and it must NOT repeat: case (b) above is the SAME board with history and stays silent. The two
+	# together say "once, then never", which is what separates this from the wallpaper #123 removed.
 
 	# ⚠ Control: an ally NO bigger than you, with history, no rival — nothing to argue either way.
 	var calm := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
