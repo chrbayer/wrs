@@ -13902,7 +13902,11 @@ func _hotseat_alliance_terminate(alliance_id: String, reason: String) -> void:
 		# In a bloc of three the second ex-partner therefore came back on offer at once. Measured over 800
 		# games: of the 8 pacts re-formed within one turn of dissolving, **8 of 8** had a terminator that
 		# held more than one pact. Writing it where the pact actually dies cannot miss one.
-		if leaving >= 0 and leaving < players.size():
+		# ToDo #167 — `cooldown_from_dissolution` moves this write to the moment the pact actually dies
+		# (see _hotseat_process_alliance_terminations). Shipped behaviour is unchanged; the switch exists
+		# so both arms come out of one binary, like WRS_ABLATE=lead_floor/lead_baseline in #160.
+		if leaving >= 0 and leaving < players.size() \
+				and not AiController._ablated("cooldown_from_dissolution"):
 			var _cdm: Dictionary = players[leaving].ai_state.get("alliance_cooldowns", {})
 			_cdm[_tp] = current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
 			players[leaving].ai_state["alliance_cooldowns"] = _cdm
@@ -14087,6 +14091,17 @@ func _hotseat_process_alliance_terminations() -> void:
 			al["status"] = "dissolved"
 			_game_logger.log_alliance_event(current_turn, "dissolved",
 				al["player_a"], al["player_b"], "", al["id"])
+			# ⚠ ToDo #167 — the cooldown counted from the NOTICE, so the notice ran inside it: with the
+			# default 5 and a cooldown of 10, only 5 turns were left once the pact actually ended, and a
+			# negotiated notice >= 10 removed it altogether. 19 of 121 re-formations sat at a gap of
+			# exactly 5 (docs/sim-runs/pact-cycles-166). Under the switch the two ADD UP instead.
+			if AiController._ablated("cooldown_from_dissolution"):
+				var _by: int = int(al.get("terminated_by", -1))
+				var _other: int = int(al["player_b"]) if _by == int(al["player_a"]) else int(al["player_a"])
+				if _by >= 0 and _by < players.size():
+					var _cd2: Dictionary = players[_by].ai_state.get("alliance_cooldowns", {})
+					_cd2[_other] = current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
+					players[_by].ai_state["alliance_cooldowns"] = _cd2
 
 
 ## Returns the player name from the players array.

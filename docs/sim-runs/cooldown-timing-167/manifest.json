@@ -1,0 +1,106 @@
+[
+ {
+  "rot": 0,
+  "arm": "diplo",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice/rot0-diplo",
+  "games": 200,
+  "secs": 167.6
+ },
+ {
+  "rot": 0,
+  "arm": "none",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice/rot0-none",
+  "games": 200,
+  "secs": 210.2
+ },
+ {
+  "rot": 1,
+  "arm": "diplo",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice/rot1-diplo",
+  "games": 200,
+  "secs": 210.2
+ },
+ {
+  "rot": 1,
+  "arm": "none",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice/rot1-none",
+  "games": 200,
+  "secs": 216.8
+ },
+ {
+  "rot": 2,
+  "arm": "diplo",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice/rot2-diplo",
+  "games": 200,
+  "secs": 216.8
+ },
+ {
+  "rot": 2,
+  "arm": "none",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice/rot2-none",
+  "games": 200,
+  "secs": 216.8
+ },
+ {
+  "rot": 3,
+  "arm": "diplo",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice/rot3-diplo",
+  "games": 200,
+  "secs": 216.8
+ },
+ {
+  "rot": 3,
+  "arm": "none",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice/rot3-none",
+  "games": 200,
+  "secs": 216.8
+ }
+]

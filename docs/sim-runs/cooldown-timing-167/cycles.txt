@@ -1,0 +1,102 @@
+=== /tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-notice ===
+Pakte geschlossen              1553
+davon WIEDER mit demselben Paar 114 (7.3 %)
+
+Runden zwischen Auflösung und Neuabschluss (Sperrfrist = 10):
+    5    19 ###################
+    6     4 ####
+    7     4 ####
+    8     1 #
+    9     1 #
+   10     2 ##
+   11     5 #####
+   12     1 #
+   13     5 #####
+   14     3 ###
+   15     4 ####
+   16     2 ##
+   17     2 ##
+   18     5 #####
+   19     4 ####
+   20     4 ####
+   21     5 #####
+   22     2 ##
+   24     1 #
+   25     3 ###
+   26     4 ####
+   27     2 ##
+   28     3 ###
+   29     2 ##
+   30     1 #
+   31     1 #
+   32     1 #
+   34     3 ###
+   35     2 ##
+   38     1 #
+   39     3 ###
+   40     3 ###
+   41     1 #
+   42     1 #
+   44     3 ###
+   47     1 #
+   50     1 #
+   51     1 #
+   52     1 #
+   59     1 #
+   62     1 #
+
+innerhalb einer Runde nach der Auflösung neu geschlossen: 0 von 114 (0 %)
+
+Grund der vorangegangenen Kündigung:
+  outgrows_me                  99
+  fenced_me_in                 10
+  allied_with_my_attacker       5
+
+=== /tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-167-dissolution ===
+Pakte geschlossen              1540
+davon WIEDER mit demselben Paar 96 (6.2 %)
+
+Runden zwischen Auflösung und Neuabschluss (Sperrfrist = 10):
+   10     4 ####
+   11     8 ########
+   12     3 ###
+   13     5 #####
+   14     2 ##
+   15     4 ####
+   17     5 #####
+   18     6 ######
+   19     5 #####
+   20     4 ####
+   21     5 #####
+   22     3 ###
+   24     1 #
+   25     3 ###
+   26     4 ####
+   27     2 ##
+   28     3 ###
+   29     2 ##
+   30     1 #
+   31     1 #
+   32     2 ##
+   34     3 ###
+   35     2 ##
+   38     1 #
+   39     3 ###
+   40     3 ###
+   41     1 #
+   42     1 #
+   44     3 ###
+   47     1 #
+   50     1 #
+   51     1 #
+   52     1 #
+   59     1 #
+   62     1 #
+
+innerhalb einer Runde nach der Auflösung neu geschlossen: 0 von 96 (0 %)
+
+Grund der vorangegangenen Kündigung:
+  outgrows_me                  82
+  fenced_me_in                 10
+  allied_with_my_attacker       4
+

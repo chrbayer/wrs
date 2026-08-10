@@ -181,7 +181,30 @@
     Kontrollarm 626 bitgleich). Die Reparatur trifft genau ihr Ziel und sonst nichts.
   - ⚠ **Loch C offen, weil Entwurfsfrage** → **#167**.
 
-- **#167** **Die Sperrfrist läuft ab der KÜNDIGUNG, nicht ab der Auflösung.**
+- **#167 ⚙ GEMESSEN, Schalter gebaut, Vorgabe noch unverändert** (`docs/sim-runs/cooldown-timing-167`).
+  Beide Arme aus einer Binary über `WRS_ABLATE=cooldown_from_dissolution`; der Arm „ab Kündigung"
+  reproduziert `hdip-166` auf jeder Kennzahl exakt.
+
+  | Runden Auflösung→Neuabschluss | ab Kündigung | ab Auflösung |
+  |---|---|---|
+  | **vor Runde 10** | **19** (alle bei genau 5) | **0** |
+  | Wiederabschlüsse gesamt | 114 (7,3 %) | **96 (6,2 %)** |
+  | Pakte | 1553 | 1540 |
+  | geteilte Siege | 340 | 335 |
+  | Zeitabläufe | 378 | 380 |
+
+  - **Der Spielverlauf ändert sich kaum**: −0,8 % Pakte, alle Ausgänge im Rauschen, keine Persona bewegt
+    sich um mehr als 0,003, Kontrollarm 626 bitgleich.
+  - **Was sich ändert, ist genau die Eigenschaft, um die es ging:** der Gipfel bei Lücke 5 verschwindet
+    vollständig, vor Ablauf der vollen Sperrfrist gibt es keinen einzigen Wiederabschluss mehr.
+  - ⚠ Die Befürchtung aus #166 („Frist und Abkühlzeit addieren sich dann") trifft rechnerisch zu, ist am
+    Ergebnis aber **nicht messbar**. Damit ist das ein ungewöhnlich billiger Kandidat: er kostet nichts
+    und macht eine Regel ehrlich, die heute etwas anderes tut als sie sagt.
+  - ⚠ Gemessen an der **Heuristik**. Ein LLM-Spieler verhandelt Fristen (die Heuristik sendet nach AI-70
+    keine eigenen Terme), und bei langen Fristen ist der Effekt naturgemäß größer — der Befund ist eine
+    Untergrenze.
+  - **Offen: die Vorgabe umstellen?** Der Schalter liegt in beiden Maschinen (`main.gd`,
+    `game_session.gd`), die Auslieferung ist unverändert. Ursprünglich: **Die Sperrfrist läuft ab der KÜNDIGUNG, nicht ab der Auflösung.**
   `ALLIANCE_COOLDOWN_TURNS = 10` wird bei der Kündigung gesetzt; die Frist (`notice_rounds`, Vorgabe 5)
   läuft darin mit, es bleiben also 5 Runden. **Signatur: 19 Wiederabschlüsse bei Lücke genau 5, davon 16
   einfache Paare.** Bei einer verhandelten Frist ≥ 10 ist die Abkühlzeit beim Auflösen bereits abgelaufen

@@ -1001,7 +1001,8 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary, reason: String
 		# apply path and this branch was never touched, so an LLM player in a multiplayer game could
 		# leave a pact and re-sign it the moment it dissolved — the very cycle #105 was about, still open
 		# in the other half of the codebase. Same shape as #45/#114: a rule living in one path only.
-		if player_id >= 0 and player_id < _game.players.size():
+		if player_id >= 0 and player_id < _game.players.size() \
+				and not AiController._ablated("cooldown_from_dissolution"):   # ToDo #167, see main.gd
 			var _cdm: Dictionary = _game.players[player_id].ai_state.get("alliance_cooldowns", {})
 			_cdm[other] = _game.current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
 			_game.players[player_id].ai_state["alliance_cooldowns"] = _cdm
@@ -1289,6 +1290,16 @@ func _process_alliance_terminations() -> void:
 			al["status"] = "dissolved"
 			_game._game_logger.log_alliance_event(_game.current_turn, "dissolved",
 				al["player_a"], al["player_b"], "", al["id"])
+			# ToDo #167 — mirrored from main.gd deliberately. The measurement runs through the simulator
+			# and would never touch this branch, and a rule that exists in one path only is the defect
+			# this session has now found three times (#45/#105/#114 — and AL-89's own hole B).
+			if AiController._ablated("cooldown_from_dissolution"):
+				var _by: int = int(al.get("terminated_by", -1))
+				var _oth: int = int(al["player_b"]) if _by == int(al["player_a"]) else int(al["player_a"])
+				if _by >= 0 and _by < _game.players.size():
+					var _cd2: Dictionary = _game.players[_by].ai_state.get("alliance_cooldowns", {})
+					_cd2[_oth] = _game.current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
+					_game.players[_by].ai_state["alliance_cooldowns"] = _cd2
 			_send_alliance_event([al["player_a"], al["player_b"]], {
 				"type": "alliance_event", "event": "dissolved", "alliance_id": al["id"],
 			})
