@@ -50,19 +50,9 @@
     scheitert am **gemeldeten** Symptom (88 %/80 %, dom75 ignoriert, Conquest nicht still); Objektzweig
     kaputtgemacht → 33 % statt 60 %, wie vorhergesagt.
 
-- **#159** **43 % der Pakte sterben binnen einer Runde — und das war schon immer so, nur verdeckt.**
-  Aufgedeckt von #158: die Haltbarkeit, die #151/#156 gemessen haben, kam zum großen Teil aus einer
-  Halteklausel, die auf falscher Basis rechnete. Richtig gerechnet hat die Heuristik keinen Grund, einen
-  frischen Pakt zu behalten — der geteilte Sieg ist bei Vertragsschluss im Median 25 Punkte entfernt.
-  Das widerspricht der Prämisse von FUT-49 („Bündnisse als Entscheidung") unmittelbar.
-  ⚠ **Erst messen, welcher Grund die Sofortkündigungen trägt.** Die Gründe sind seit #151 als Token
-  benannt (`outgrows_me`, `fenced_me_in`, `allied_with_my_attacker`, `endgame_*`) und damit zählbar —
-  genau der Weg, der bei #150 funktionierte. #149/#150 waren zwei wirkungslose Reparaturen, die aus dem
-  Raten entstanden sind; das ist hier der teuerste Fehler, den man wiederholen kann.
-  **Offene Kandidaten, ausdrücklich als Vermutungen:** (a) das Eingangsgate lässt Pakte zu, deren
-  Kündigungsgrund eine Runde später entsteht, (b) `outgrows_me` feuert auf Schwankungen von ein, zwei
-  Systemen bei kleinen Reichen, (c) es fehlt schlicht ein Ertrag des Haltens, den die Heuristik sehen
-  kann — der geteilte Sieg ist zu weit weg, um zu tragen.
+> ℹ Die ursprüngliche Fassung von #159 („erst messen, welcher Grund trägt") stand hier als offener Punkt
+> und ist von den beiden Einträgen darunter vollständig beantwortet. Von den drei dort notierten
+> Vermutungen trafen (a) und (b) zu, (c) nicht. Entfernt am 2026-08-10, damit kein doppelter Stand steht.
 
 - **#159 ✅ GEMESSEN — der Pakt erzeugt selbst den Grund, ihn zu verlassen** (AL-83,
   `docs/sim-runs/churn-reasons-159`). (a) und (b) treffen beide zu, (c) nicht. Reparatur bewusst noch
@@ -587,16 +577,23 @@
     Beschwerdemine hätte jeden gesprengt — sie war aber nicht der Grund, dass keine entstehen. Für
     FUT-49, dessen Prämisse Blöcke sind, ist das der wichtigere Befund. → **#152**
 
-- **#152** **Warum entstehen in der Heuristik praktisch keine Blöcke?** 1 von 800 Spielen erreicht einen
-  Dreierblock, keines einen Viererblock (`docs/sim-runs/hdip-cons151`). Die bekannten Kandidaten sind der
-  Aufnahmeweg (eine bilaterale Verhandlung **je Mitglied**, atomare Aufnahme — bei vier Spielern muss ein
-  Neuling zwei Verhandlungen gleichzeitig durchbringen) und die Phase-C-Sperre aus #143 (kein Vorschlag,
-  solange **irgendeine** eigene Verhandlung offen ist), die genau das verhindern könnte.
-  ⚠ **Erst messen, welcher Schritt die Aufnahme abbricht** — `negotiation_blocked` mit Grund zählen, wie
-  bei #150 die Kündigungsgründe. Zwei Reparaturen ohne Wirkung waren dort der Preis fürs Raten.
-  **Warum es zählt:** FUT-49 misst Bündnisökonomie an Blöcken; ohne Blöcke misst der Diplo-Arm nur Paare.
+- **#152 ✅ GESCHLOSSEN (2026-08-10) — die Blöcke entstehen, die Frage war von einem Messfehler erzeugt.**
+  Ursprünglich: „1 von 800 Spielen erreicht einen Dreierblock, keines einen Viererblock". Beide Hälften
+  sind erledigt, keine davon durch eine Änderung an der Aufnahmeregel:
+  - Die **erste** Hälfte war der zugewachsene Kandidatenpool (unten, `attacker_history` wurde nie
+    vergeben) — behoben.
+  - Die **zweite** war überhaupt kein Blockproblem, sondern **#155**: der Simulator übergab der Heuristik
+    nie die offene Verhandlungsliste, sie sah also kein einziges eingehendes Angebot. Stand heute
+    (`docs/sim-runs/lead-basis-160`, Arm „beides"): **230 von 974 Aufnahmen kommen zustande (23,6 %)**,
+    **128 von 800 Spielen** erreichen einen Dreierblock.
+  - „Nie ein Viererblock" ist **kein Defekt, sondern AL-01b**: bei vier Spielern wäre ein Viererblock der
+    Gesamtblock, und der ist verboten. Die Frage war falsch gestellt.
+  - #153 hat davon unabhängig belegt, dass Stufe 3′b tut, was sie soll. Die Aufnahmeregel wurde nie
+    angefasst — und das war richtig.
+  ⚠ **Die Lehre:** die Frage „warum entsteht X nicht" stand vier Einträge lang, und die Antwort war
+  jedes Mal ein nicht verdrahteter Messpfad, keine Regel. Siehe #155.
 
-- **#152 ✅ zur Hälfte — der Kandidatenpool war zugewachsen; die Blockfrage bleibt offen**
+- **#152 ✅ zur Hälfte — der Kandidatenpool war zugewachsen** (die Blockfrage schloss danach **#155**, siehe oben)
   (`docs/sim-runs/hdip-forgive152`). Gefragt war, warum keine Blöcke entstehen. **Erst gemessen**, jede
   Kandidatenprüfung protokolliert — und die Ursache lag woanders als vermutet:
 
@@ -949,37 +946,49 @@
     Dieser hier hätte scheitern müssen, sobald der Mensch nicht mehr der Vorschlagende ist — er tat es nie,
     weil er nur auf „Bündnis aktiv" schaute.
 
-- **#139 ⬆ GEMESSENER HEBEL (aus #154)** **Was geschieht mit einem ABGELEHNTEN Angebot? — vier Fragen, ein Kern.** Der Nutzer hat sie
-  ⚠ **Gemessen (2026-08-09, `docs/sim-runs/ledger-154`, 800 Spiele):** 8 653 von 10 363 Verhandlungen (**83 %**) enden durch **Ablauf**, nicht durch Ablehnung — ein „Nein" ist keine Handlung. Jede unbeantwortete Aufnahme belegt den einen Aufnahmeplatz des Blocks (Stufe 3′b) zehn Runden lang, und **0 von 117** Blockbeitritten kommen zustande. Damit ist dieser Eintrag kein Regeldetail mehr, sondern die Ursache dafür, dass FUT-49s Blöcke nicht existieren.
-  als eine gestellt, und das ist richtig: Ablehnen, Festsetzen durch Dauerangebote, Gruppeneintritt mit
-  einem Neinsager, Verfall — es ist überall die Frage, **wann ein Angebot vom Tisch kommt**. Bestand
-  aufgenommen 2026-08-04, bevor entschieden wird:
+- **#139 — Was geschieht mit einem ABGELEHNTEN Angebot? Von vier Fragen sind drei erledigt.**
+  Der Nutzer hat sie als eine gestellt, und das ist richtig: Ablehnen, Festsetzen durch Dauerangebote,
+  Gruppeneintritt mit einem Neinsager, Verfall — es ist überall die Frage, **wann ein Angebot vom Tisch
+  kommt**. Bestand aufgenommen 2026-08-04, bevor entschieden wird:
+
+  > ⚠ **KORREKTUR (2026-08-10): die Überschrift „GEMESSENER HEBEL" und die Zahlen darunter waren falsch
+  > gedeutet.** Es hieß hier, 83 % der Verhandlungen liefen ab statt abgelehnt zu werden, ein „Nein" sei
+  > keine Handlung. Der `cancel` existierte immer; der Simulator zeigte der Heuristik nur nie ein
+  > eingehendes Angebot (**#155**). Stand heute (`docs/sim-runs/lead-basis-160`, Arm „beides"): frische
+  > Paare **4276 Abbrüche gegen 3093 Abläufe**, Blockbeitritte **362 Abbrüche gegen 4 Abläufe** — die
+  > Ablehnung ist der Regelfall. Und Blockbeitritte kommen zu 23,6 % zustande statt zu 0 %.
+  > Damit ist dieser Eintrag wieder das Regeldetail, als das er begonnen hat.
 
   1. ✅ **Ablehnen wirkt sofort und ganzheitlich.** `cancel` ruft `_hotseat_drop_group()` — die gesamte
      Aufnahmegruppe fällt, nicht nur das eine Paar. Für den Gruppeneintritt ist die Frage damit
      beantwortet: **ein Nein beendet den Vorgang für alle**, sofort.
-  2. ⚠ **Ein WIEDERHOLTER Vorschlag setzt `approved_by` zurück** (`_open_negotiation_group`: ein
+  2. ✅ **Erledigt (#144).** Ein wiederholter Vorschlag setzt `approved_by` nur noch zurück, wenn sich die
+     Konditionen wirklich geändert haben (`AllianceRules.same_terms`); der Code nennt #139 als den
+     Belästigungsweg, den er schließt. Ursprünglicher Befund: ⚠ **Ein WIEDERHOLTER Vorschlag setzt `approved_by` zurück** (`_open_negotiation_group`: ein
      bestehendes Paar wird als UPDATE behandelt, `ex["approved_by"] = []`). Damit kann ein Spieler durch
      Vorschlagen in jeder Runde die Zustimmung des Partners **immer wieder löschen** — das Angebot lässt
      sich nie abschließen. Das ist genau das „beliebig festsetzen", und es ist heute möglich.
   3. ⚠ **Es gibt KEINE Sperrfrist nach einer Ablehnung.** `alliance_cooldowns` wird nur nach einer
      KÜNDIGUNG gesetzt (AL-63, und nur im Heuristik-Pfad). Wer abgelehnt wird, darf in der nächsten Runde
      erneut fragen — beliebig oft. Die einzige Bremse ist `bloc_busy` (eine Aufnahme je Block).
-  4. ⚠ **Der Verfall existiert nur im MEHRSPIELER.** `ALLIANCE_NEGOTIATION_TURNS = 10` wird in
+  4. ✅ **Erledigt (#154).** `main._hotseat_process_alliance_expirations()` läuft im Rundenwechsel
+     (`main.gd:5529`) und im Simulator (`simulation_runner.gd:274`), protokolliert `negotiation_expired`
+     und ist über `run_checks.sh nledger` bewacht. Ursprünglicher Befund: ⚠ **Der Verfall existiert nur im MEHRSPIELER.** `ALLIANCE_NEGOTIATION_TURNS = 10` wird in
      `game_session._process_alliance_expirations()` ausgewertet; in `main.gd` gibt es **keine**
      Verfallsprüfung für Verhandlungen (die dortige `expires_turn`-Prüfung bei 14003 gilt den ANTRÄGEN).
      In Einzelspieler und Hotseat liegt ein Angebot also **für immer** auf dem Tisch.
      ⚠ Dieselbe Form wie #45/#105/#114: eine Regel, die in einem Pfad existiert und im anderen fehlt.
 
-  **Zu entscheiden:**
+  **Was davon noch zu entscheiden ist (Stand 2026-08-10, nur noch zwei Punkte):**
   - Soll eine Ablehnung eine **Sperrfrist** gegen denselben Antragsteller setzen (analog
-    `ALLIANCE_COOLDOWN_TURNS`), oder genügt der Verfall?
-  - Darf ein Vorschlag eine bereits erteilte **Zustimmung löschen**? Naheliegende Alternative: geänderte
-    Konditionen erzeugen ein NEUES Angebot, statt das alte zurückzusetzen — dann kostet Nachverhandeln
-    Zeit, statt den Partner festzuhalten.
-  - Soll der Verfall auch im Einzelspieler laufen? (Vermutlich schlicht ein Versäumnis, kein Entwurf.)
-  - Und für die KI: ein abgelehntes Angebot sollte im Prompt **als abgelehnt sichtbar** sein — heute
-    erfährt das Modell nur, dass die Option wieder dasteht, nicht dass sie schon einmal verneint wurde.
+    `ALLIANCE_COOLDOWN_TURNS`)? `alliance_cooldowns` wird bis heute nur nach einer **Kündigung** gesetzt,
+    nicht nach einem `cancel` — wer abgelehnt wird, darf in der nächsten Runde erneut fragen, beliebig
+    oft. Einzige Bremse ist `bloc_busy`. ⚠ Jetzt, wo die Ablehnung der Regelfall ist (4276 gegen 3093),
+    ist das kein Randfall mehr, sondern der häufigste Vorgang im Diplomatiepfad.
+  - Ein abgelehntes Angebot sollte im Prompt **als abgelehnt sichtbar** sein — heute erfährt das Modell
+    nur, dass die Option wieder dasteht, nicht dass sie schon einmal verneint wurde. Gehört zur selben
+    Familie wie die zwei offenen Kohärenzlücken (`fenced_me_in` und `allied_with_my_attacker` haben am
+    LLM-Ausgang kein Gegenstück).
 
 - **#138 ✅ Eine abgelehnte Verhandlung sagt jetzt, WORAN sie scheitert** (Prüfschritt `bloc`).
   `negotiate_block_reason()` liefert ein Token statt eines stummen `false`: `same_bloc`, `merger_barred`,
@@ -1448,7 +1457,9 @@
   - Begründung der Sperre, statt einer Zahl aus der Luft: ein Bündnis gewährt geteilte Sicht, das erste
     ist also ein **Informationskauf**. Ein sofort erneuerter Pakt kauft dieselbe Information zweimal.
 
-- **#104** **⚠ Messfehler in ALLEN Simulationsläufen bis 2026-08-01: Kündigungsfristen liefen nie ab.**
+- **#104 ✅ behoben und dokumentiert** (`8a9224c`, bewacht in `tools/bloc_motion_test.gd`) — steht hier
+  weiter, weil es ein **Vorbehalt zu sieben archivierten Läufen** ist, nicht eine offene Aufgabe.
+  ⚠ **Messfehler in ALLEN Simulationsläufen bis 2026-08-01: Kündigungsfristen liefen nie ab.**
   `simulation_runner.gd` rief die Fristverarbeitung nie auf (MP und Hotseat schon) — seit der Simulator
   im März entstand, also kein Regress. Ein gekündigter Pakt blieb für immer `terminating`, und AL-23a
   lässt ihn dabei **weiter binden**: zwei Ex-Partner konnten einander nie wieder bekämpfen.
