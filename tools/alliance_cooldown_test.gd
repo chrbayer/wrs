@@ -25,6 +25,10 @@ func _init() -> void:
 	_check_the_options_respect_it()
 	_check_leaving_a_BLOC_cools_down_every_partner()
 	var ok := _fails.is_empty()
+	# ⚠ The messages were COLLECTED and never printed — this file was the only test in the repo that
+	# reported a bare count. Diagnosing a red run meant re-deriving what it had asserted.
+	for f in _fails:
+		print("[cool] FAIL — %s" % f)
 	print("[cool] RESULT %s — a cooldown is written, survives the turn, and shuts the option%s" % [
 		"PASS" if ok else "FAIL", "" if ok else " (%d check(s) failed)" % _fails.size()])
 	quit(0 if ok else 1)
@@ -50,12 +54,23 @@ func _check_llm_terminate_records_it() -> void:
 		_fails.append("setup failed: %d players, so this check would prove nothing" % g.players.size())
 		g.free()
 		return
+	# ⚠ ToDo #167 — NOTHING yet. The cooldown used to start at the notice, so the notice ran inside it:
+	# with the default 5 and a cooldown of 10 only five turns were left once the pact actually ended, and
+	# a negotiated notice >= 10 removed it entirely. Measured: 19 of 114 re-formations sat at a gap of
+	# exactly 5, and moving the start to the dissolution took that bucket to 0 at no cost anywhere else
+	# (docs/sim-runs/cooldown-timing-167).
+	if 1 in g.players[0].ai_state.get("alliance_cooldowns", {}):
+		_fails.append("the cooldown started at the NOTICE — the notice then runs inside it, and a long "
+			+ "one swallows it whole")
+	# The pact was signed with notice_rounds 3 at turn 20, so it dies at 23.
+	g.current_turn = 23
+	g._hotseat_process_alliance_terminations()
 	var cd: Dictionary = g.players[0].ai_state.get("alliance_cooldowns", {})
 	if not 1 in cd:
 		_fails.append("the LLM path recorded no cooldown against the partner — got %s" % str(cd))
-	elif int(cd[1]) != 20 + ShipTypes.ALLIANCE_COOLDOWN_TURNS:
-		_fails.append("cooldown runs to %d, expected %d" % [
-			int(cd[1]), 20 + ShipTypes.ALLIANCE_COOLDOWN_TURNS])
+	elif int(cd[1]) != 23 + ShipTypes.ALLIANCE_COOLDOWN_TURNS:
+		_fails.append("cooldown runs to %d, expected %d — it must be counted from the DISSOLUTION" % [
+			int(cd[1]), 23 + ShipTypes.ALLIANCE_COOLDOWN_TURNS])
 	g.free()
 
 
@@ -140,6 +155,8 @@ func _check_leaving_a_BLOC_cools_down_every_partner() -> void:
 		g.players.append(p)
 	g.game_ruleset = Ruleset.new()
 	g._apply_diplomacy_actions(0, [{"type": "terminate", "alliance_id": "al_0", "reason": "outgrows_me"}])
+	g.current_turn = 23        # ToDo #167 — AL-63 starts at the dissolution, not at the notice
+	g._hotseat_process_alliance_terminations()
 
 	var cd: Dictionary = g.players[0].ai_state.get("alliance_cooldowns", {})
 	if not 1 in cd:

@@ -3771,12 +3771,14 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 		var t_reason: String = _terminate_reason(state, al_partner)
 		if t_reason != "":
 			actions.append({"type": "terminate", "alliance_id": al.get("id", ""), "reason": t_reason})
-			# AL-63: record cooldown immediately so it persists in ai_state.
-			# ⚠ This write must STAY even though main._apply_diplomacy_actions writes the same thing:
-			# simulation_runner calls that function for LLM players ONLY, so the heuristic never reaches
-			# it there. Two writers of one rule, with a reason — see ToDo #105.
-			cooldowns[al_partner] = state["current_turn"] + ShipTypes.ALLIANCE_COOLDOWN_TURNS
-			state["new_ai_state"]["alliance_cooldowns"] = cooldowns
+			# ⚠ ToDo #167 — AL-63 is recorded when the pact DIES, in the engine's cascade, not here at
+			# the decision. The note that used to stand here ("simulation_runner calls
+			# _apply_diplomacy_actions for LLM players ONLY") has been out of date since #143 gave the
+			# simulator `--heuristic-diplomacy`, which routes this branch through the same function.
+			# `WRS_ABLATE=cooldown_from_notice` restores the old timing for the measurement.
+			if _ablated("cooldown_from_notice"):
+				cooldowns[al_partner] = state["current_turn"] + ShipTypes.ALLIANCE_COOLDOWN_TURNS
+				state["new_ai_state"]["alliance_cooldowns"] = cooldowns
 
 	# Phase C: initiate new alliance if conditions are met (AL-59/AL-60).
 	#

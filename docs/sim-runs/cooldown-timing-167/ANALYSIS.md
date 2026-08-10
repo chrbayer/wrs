@@ -70,10 +70,26 @@ Abkühlzeit addieren sich dann") trifft rechnerisch zu, ist aber am Ergebnis nic
 Heuristik sendet nach AI-70 keine eigenen Terme), und gerade bei langen Fristen ist der Effekt
 naturgemäß größer. Der Befund ist eine Untergrenze, keine Obergrenze.
 
+## 4. Nachtrag (Vorgabe umgestellt, Nutzerentscheidung)
+
+Beim Umstellen kam heraus, dass die Sperrfrist an **drei** Stellen geschrieben wurde, nicht an einer:
+`AiController._compute_diplomacy_actions` (Entscheidungszeit), `main._apply_diplomacy_actions` (der
+#105-Fix) und die Kaskade aus AL-89. Der Schalter griff zunächst nicht, weil die ersten beiden weiter zur
+Kündigungszeit schrieben.
+
+⚠ **Die Messung oben bleibt trotzdem gültig:** der spätere Schreibvorgang überschrieb den früheren mit dem
+größeren Wert, der Arm hatte also die gemeinte Semantik. Nachgeprüft statt behauptet — die ausgelieferte,
+auf einen Schreiber aufgeräumte Fassung reproduziert `hdip-167-dissolution` **bitgenau**
+(`shipped-reproduces-arm.txt`: 1540 Pakte, 1006 Kündigungen, 335 geteilte Siege, 380 Zeitabläufe,
+129 Dreierblöcke, 96 Wiederabschlüsse, Kontrollarm 626).
+
 ## Reproduzieren
 
 ```
-for arm in "notice:" "dissolution:cooldown_from_dissolution"; do
+# ⚠ Der Schalter ist seit der Umstellung INVERTIERT: die Auflösungs-Zählung ist die Vorgabe,
+# `cooldown_from_notice` stellt die alte wieder her. Die Läufe oben entstanden mit der
+# umgekehrten Bezeichnung; die Arme selbst sind dieselben.
+for arm in "notice:cooldown_from_notice" "dissolution:"; do
   GAMES=200 MAXT=80 RUN_TAG=hdip-167-${arm%%:*} WRS_SIM_BIN=exports/wrs_sim \
     WRS_ABLATE="${arm#*:}" python3 tools/run_heuristic_diplomacy_ab.py
 done

@@ -1,0 +1,17 @@
+Kennzahl (Diplo-Arm)          hdip-167-dissolution  hdip-167-final
+----------------------------  --------------------  --------------
+Spiele                        800                   800           
+Pakte geschlossen             1540                  1540          
+Kuendigungen                  1006                  1006          
+Median Runden bis Kuendigung  6                     6             
+binnen 1 Runde gekuendigt     1 %                   1 %           
+vor der 5-Runden-Schwelle     20 %                  20 %          
+nie gekuendigt                35 %                  35 %          
+geteilte Siege                335                   335           
+Zeitablaeufe                  380                   380           
+Spiele mit einem Dreierblock  129                   129           
+Spiele mit einem Viererblock  0                     0             
+
+Kontrollarm OHNE Diplomatie (muss zwischen den Laeufen unveraendert sein):
+  hdip-167-dissolution     Zeitablaeufe  626, Pakte 0
+  hdip-167-final           Zeitablaeufe  626, Pakte 0

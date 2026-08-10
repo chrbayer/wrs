@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#168`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#169`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -181,7 +181,18 @@
     Kontrollarm 626 bitgleich). Die Reparatur trifft genau ihr Ziel und sonst nichts.
   - ⚠ **Loch C offen, weil Entwurfsfrage** → **#167**.
 
-- **#167 ⚙ GEMESSEN, Schalter gebaut, Vorgabe noch unverändert** (`docs/sim-runs/cooldown-timing-167`).
+- **#167 ✅ Vorgabe umgestellt** (AL-90, Nutzerentscheidung 2026-08-10) — die Sperrfrist beginnt jetzt bei
+  der **Auflösung**. `WRS_ABLATE=cooldown_from_notice` stellt die alte Zählweise wieder her.
+  ⚠ **Beim Umstellen kam heraus, dass es DREI Schreiber gab, nicht einen.** Der Schalter wirkte zunächst
+  nicht, weil `AiController._compute_diplomacy_actions` und `main._apply_diplomacy_actions` weiter zur
+  Kündigungszeit schrieben. Beide sind entfernt; es gibt jetzt genau **einen** Schreiber. Der Kommentar am
+  ersten („simulation_runner ruft `_apply_diplomacy_actions` nur für LLM-Spieler") war seit #143 falsch.
+  Drei Schreiber einer Regel sind der Grund, warum AL-63 zwei Löcher hatte.
+  ⚠ Die Messung blieb dennoch gültig: der spätere Schreibvorgang überschrieb den früheren mit dem größeren
+  Wert. **Nachgeprüft** — die ausgelieferte Fassung reproduziert `hdip-167-dissolution` bitgenau
+  (1540 Pakte, 96 Wiederabschlüsse, 335 geteilte Siege, Verteilung ab Runde 10).
+  ℹ Nebenbei repariert: `alliance_cooldown_test.gd` sammelte seine Fehlermeldungen und **druckte sie nie**
+  — als einziger Test im Repo. Ursprünglich gemessen (`docs/sim-runs/cooldown-timing-167`):
   Beide Arme aus einer Binary über `WRS_ABLATE=cooldown_from_dissolution`; der Arm „ab Kündigung"
   reproduziert `hdip-166` auf jeder Kennzahl exakt.
 
@@ -1311,7 +1322,11 @@
     AL-01b-Kappe, die Gelegenheit ist also nicht mehr der Engpass, und der Ertragssatz kann zeigen, ob er
     den Zugriff ändert.
 
-- **#127 ⚠ Blöcke entstehen bei vier Spielern kaum — ZWEI Ursachen, und meine erste Diagnose war halb falsch.**
+- **#127 ✅ beide Folgerungen abgearbeitet** (nachgeprüft 2026-08-10). Schritt 2 („sagen, was eine
+  ERWEITERUNG bringt") ist **#128**; Schritt 1 („bei 5–6 Spielern messen") ist **#129**
+  (`docs/sim-runs/blocs5-al72`, 5 Seeds × 2 Arme) — und der hat die Vermutung dieses Eintrags widerlegt:
+  die Gelegenheit war nie der Engpass (24 % gegen 27 % legale Runden), der Zugriff war es. Blöcke in
+  5 von 5 Spielen. Ursprünglich: **⚠ Blöcke entstehen bei vier Spielern kaum — ZWEI Ursachen, und meine erste Diagnose war halb falsch.**
   Gepaarter Lauf `docs/sim-runs/blocs-ab-al72` (4 Seeds × 2 Arme, slot-rotiert, 7,4 h): im Blocks-Arm
   entstand in **drei von vier** Spielen nie ein Block, sondern zwei getrennte Zweierbündnisse.
   - **Erste, zu starke Lesart (Nutzer-Einwand, zu Recht):** ich hatte geschlossen, ab dem zweiten
@@ -1388,7 +1403,9 @@
       einmal bloß andauernd —, denn die alte Ein-Brett-Prüfung hätte die wirkungslose Fassung durchgelassen.
       **Sie hat sie durchgelassen, vier Läufe lang.**
 
-- **#121 Frist-Zeile umformuliert** (Teil von #120, LM-96): aus *„breaking still binds you both 5t"* wird
+- **#121 ✅ erledigt** (nachgeprüft 2026-08-10: `llm_prompt_builder.gd` führt den geforderten Wortlaut
+  wörtlich, und der `situ`-Test prüft Länge und Verbot statt der Phrase). Der Eintrag stand ohne Haken
+  im offenen Teil. Ursprünglich: **Frist-Zeile umformuliert** (Teil von #120, LM-96): aus *„breaking still binds you both 5t"* wird
   *„breaking takes 5t to take effect, and until it does NEITHER of you may attack the other"*.
   T58 in `arms2-pressure-reasons` kündigte, um *„the 5t notice period"* für einen Angriff zu **nutzen** —
   `_alliance_binds()` (AL-23a) verbietet genau das. Die alte Zeile las sich als Countdown, nicht als
@@ -1610,6 +1627,14 @@
     auf Tag `fut49-stage2` (Kontrolle: `_bloc_members`/`AllianceRules` 0×, nur der Zweizeiler ist neu).
     **Vor** der Stufe-3-Messung, weil sie die größere Frage beantwortet: steigt die Zahl der Bündnisse
     je Spiel deutlich über zwei, war die Prämisse ein Artefakt.
+
+- **#168** **Der LLM-Verhaltens-A/B steht seit fünf Prompt-Änderungen aus** — #148 (Einmalzeile bei
+  Vertragsschluss + `TRAP-outgrown`), #157 (Ertrag des Haltens), #162 (`fenced_me_in`, Endspiel-Regelwerk),
+  #163 (Feld schrumpft), #165 (Angreifer an der Option). Für jede ist die **Häufigkeit des Anlasses**
+  gemessen, für keine die **Wirkung am Modell**. Das ist zulässig — die Frage „kommt der Fall vor" ist eine
+  Spielmechanikfrage — aber es sammelt sich. ⚠ Der Lauf ist single-slot und kostet Stunden; das
+  Ablationsmuster (`WRS_ABLATE`) liegt für jede Zeile bereit. Zusammen mit #111 zu planen, das denselben
+  Aufbau braucht.
 
 - **#102** **Gegenseitige Sichtbarkeit verhandelbar machen** (FUT-49 §7.11). Heute ist geteilte Sicht
   automatisch (AL-48/AL-49) und nicht Teil der Bedingungen. Als zweiseitige Bedingung wäre sie ein echter

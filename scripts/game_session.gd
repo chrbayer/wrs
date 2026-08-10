@@ -1002,7 +1002,7 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary, reason: String
 		# leave a pact and re-sign it the moment it dissolved — the very cycle #105 was about, still open
 		# in the other half of the codebase. Same shape as #45/#114: a rule living in one path only.
 		if player_id >= 0 and player_id < _game.players.size() \
-				and not AiController._ablated("cooldown_from_dissolution"):   # ToDo #167, see main.gd
+				and AiController._ablated("cooldown_from_notice"):   # ToDo #167, see main.gd
 			var _cdm: Dictionary = _game.players[player_id].ai_state.get("alliance_cooldowns", {})
 			_cdm[other] = _game.current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
 			_game.players[player_id].ai_state["alliance_cooldowns"] = _cdm
@@ -1293,7 +1293,7 @@ func _process_alliance_terminations() -> void:
 			# ToDo #167 — mirrored from main.gd deliberately. The measurement runs through the simulator
 			# and would never touch this branch, and a rule that exists in one path only is the defect
 			# this session has now found three times (#45/#105/#114 — and AL-89's own hole B).
-			if AiController._ablated("cooldown_from_dissolution"):
+			if not AiController._ablated("cooldown_from_notice"):
 				var _by: int = int(al.get("terminated_by", -1))
 				var _oth: int = int(al["player_b"]) if _by == int(al["player_a"]) else int(al["player_a"])
 				if _by >= 0 and _by < _game.players.size():

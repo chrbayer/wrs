@@ -6072,19 +6072,15 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 		elif _dip_type == "cancel":
 			_hotseat_alliance_cancel(str(_dip_action.get("negotiation_id", "")))
 		elif _dip_type == "terminate":
-			# ToDo #105 — AL-63's cooldown was written ONLY in ai_controller, i.e. the heuristic branch.
-			# The LLM terminates through here and recorded nothing, so its partner was back on offer the
-			# moment the pact dissolved: in one measured game the same two players cycled through
-			# form/terminate/dissolve SIX times. Same shape as #45 — a rule living in one path only.
-			var _t_partner: int = _alliance_partner_of(
-				str(_dip_action.get("alliance_id", "")), player_id)
+			# ⚠ ToDo #167 — AL-63's cooldown is NOT written here any more, and its removal is deliberate.
+			# #105 put it here because ai_controller's copy never ran for the LLM; AL-89 then found that
+			# both copies recorded only the ONE partner named in the action while leaving is bloc-wide,
+			# and moved the write into the cascade; #167 moved that to the moment the pact actually dies.
+			# Three writers of one rule is how AL-63 came to have two holes — there is one now, in
+			# `_hotseat_process_alliance_terminations`.
 			# "" for the LLM branch: its prose reason is in the decision log, not a token from this rule set.
 			_hotseat_alliance_terminate(str(_dip_action.get("alliance_id", "")),
 				str(_dip_action.get("reason", "")))
-			if _t_partner >= 0 and player_id >= 0 and player_id < players.size():
-				var _cd: Dictionary = players[player_id].ai_state.get("alliance_cooldowns", {})
-				_cd[_t_partner] = current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
-				players[player_id].ai_state["alliance_cooldowns"] = _cd
 		elif _dip_type == "affirm":
 			# #95: no state change by design — logged so that "stood by the pact" is visible in
 			# games.jsonl next to `terminate`, which is what makes the choice measurable at all.
@@ -13902,11 +13898,13 @@ func _hotseat_alliance_terminate(alliance_id: String, reason: String) -> void:
 		# In a bloc of three the second ex-partner therefore came back on offer at once. Measured over 800
 		# games: of the 8 pacts re-formed within one turn of dissolving, **8 of 8** had a terminator that
 		# held more than one pact. Writing it where the pact actually dies cannot miss one.
-		# ToDo #167 — `cooldown_from_dissolution` moves this write to the moment the pact actually dies
-		# (see _hotseat_process_alliance_terminations). Shipped behaviour is unchanged; the switch exists
-		# so both arms come out of one binary, like WRS_ABLATE=lead_floor/lead_baseline in #160.
+		# ⚠ ToDo #167 — the cooldown is NO LONGER written here. It starts when the pact actually dies
+		# (see _hotseat_process_alliance_terminations): counted from the notice, the notice ran INSIDE it,
+		# so with the default 5 and a cooldown of 10 only five turns were left once the pact ended, and a
+		# negotiated notice >= 10 removed it altogether. `WRS_ABLATE=cooldown_from_notice` restores the
+		# old timing so the measurement stays reproducible.
 		if leaving >= 0 and leaving < players.size() \
-				and not AiController._ablated("cooldown_from_dissolution"):
+				and AiController._ablated("cooldown_from_notice"):
 			var _cdm: Dictionary = players[leaving].ai_state.get("alliance_cooldowns", {})
 			_cdm[_tp] = current_turn + ShipTypes.ALLIANCE_COOLDOWN_TURNS
 			players[leaving].ai_state["alliance_cooldowns"] = _cdm
@@ -14091,11 +14089,12 @@ func _hotseat_process_alliance_terminations() -> void:
 			al["status"] = "dissolved"
 			_game_logger.log_alliance_event(current_turn, "dissolved",
 				al["player_a"], al["player_b"], "", al["id"])
-			# ⚠ ToDo #167 — the cooldown counted from the NOTICE, so the notice ran inside it: with the
-			# default 5 and a cooldown of 10, only 5 turns were left once the pact actually ended, and a
-			# negotiated notice >= 10 removed it altogether. 19 of 121 re-formations sat at a gap of
-			# exactly 5 (docs/sim-runs/pact-cycles-166). Under the switch the two ADD UP instead.
-			if AiController._ablated("cooldown_from_dissolution"):
+			# ⚠ ToDo #167 — AL-63 starts HERE, at the dissolution. Measured over 1600 games
+			# (docs/sim-runs/cooldown-timing-167): every re-formation before the full cooldown vanishes
+			# (19 -> 0, all of them at a gap of exactly 5 = 10 minus the default notice) while the game
+			# barely moves — pacts 1553 -> 1540, shared wins 340 -> 335, timeouts 378 -> 380, control 626
+			# in both arms, no persona shifting by more than 0.003.
+			if not AiController._ablated("cooldown_from_notice"):
 				var _by: int = int(al.get("terminated_by", -1))
 				var _other: int = int(al["player_b"]) if _by == int(al["player_a"]) else int(al["player_a"])
 				if _by >= 0 and _by < players.size():
