@@ -1,0 +1,28 @@
+=== /tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-160-neither ===
+Spiele 1600, Kuendigungen 1433
+
+Grund                       gesamt  0 (dieselbe Runde)          1        2-4        5-9        10+
+--------------------------------------------------------------------------------------------------
+outgrows_me                  1392 97%          5        751        228        283        125
+fenced_me_in                   27  2%          .          6          3         11          7
+allied_with_my_attacker        14  1%          .          1          2         11          .
+
+Innerhalb einer Runde gekuendigt: 763 von 1433 (53 %)
+  davon outgrows_me                756 (99 % aller Sofortkuendigungen)
+  davon fenced_me_in                 6 (1 % aller Sofortkuendigungen)
+  davon allied_with_my_attacker      1 (0 % aller Sofortkuendigungen)
+
+=== /tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/hdip-160-both ===
+Spiele 1600, Kuendigungen 1021
+
+Grund                       gesamt  0 (dieselbe Runde)          1        2-4        5-9        10+
+--------------------------------------------------------------------------------------------------
+outgrows_me                   903 88%          3          3        283        289        325
+fenced_me_in                  101 10%          .          8         12         38         43
+allied_with_my_attacker        17  2%          .          3          2         12          .
+
+Innerhalb einer Runde gekuendigt: 17 von 1021 (2 %)
+  davon outgrows_me                  6 (35 % aller Sofortkuendigungen)
+  davon fenced_me_in                 8 (47 % aller Sofortkuendigungen)
+  davon allied_with_my_attacker      3 (18 % aller Sofortkuendigungen)
+

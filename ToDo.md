@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#160`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#162`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -103,6 +103,47 @@
 
     Empfehlung: **1 + 2**, mit 1 zuerst. ⚠ Das ist eine **Entwurfsentscheidung**, keine Korrektheitsfrage
     — wie bei #156 gehört sie ausdrücklich entschieden, nicht stillschweigend eingebaut.
+
+- **#160 ✅ Beide Entwürfe gebaut und in vier Armen einzeln gemessen** (AL-84,
+  `docs/sim-runs/lead-basis-160`). Eine Binary, vier Arme über `WRS_ABLATE`, je 1600 Spiele.
+  ⚠ Der Arm **„keins"** reproduziert `churn-reasons-159` auf **jeder** Kennzahl exakt — damit sind beide
+  Schalter und der Aufbau geprüft, bevor irgendeine Zahl gedeutet wird.
+
+  | (Diplo-Arm, 800 Spiele) | keins | Grundlinie | Sockel | beides |
+  |---|---|---|---|---|
+  | binnen 1 Runde gekündigt | 43 % | **1 %** | 34 % | **1 %** |
+  | Median Runden bis Kündigung | 1 | 6 | 2 | **6** |
+  | nie gekündigt | 19 % | 32 % | 22 % | **35 %** |
+  | geteilte Siege | 262 | 335 | 269 | **341** |
+  | Zeitabläufe | 429 | 388 | 414 | **380** |
+  | Dreierblöcke | 78 | 121 | 96 | **128** |
+
+  Kontrollarm ohne Diplomatie: 626 in allen vieren, bitgleich.
+  - **Entwurf 1 (Grundlinie) leistet praktisch alles**, Entwurf 2 (Sockel) allein ist die vorhergesagte
+    Nebenkorrektur (43 → 34 %). Zusammen trimmt der Sockel weiter — vor der Schwelle 24 → 20 %, nie
+    gekündigt 32 → 35 %, Blöcke 121 → 128 — klein, aber in jeder Kennzahl gleichgerichtet, und er wirkt
+    zusätzlich am **Eingang**.
+  - **Unabhängige Bestätigung:** `fenced_me_in` vervierfacht sich (27 → 101). Die Regel wurde nicht öfter
+    erfüllt, sie kam nur nie zum Zug, weil die Rauschregel zuerst feuerte. Der Gipfel bei Alter 1 fällt
+    von 751 auf 3.
+  - ⚠ **Der Ausgang bewegt sich — zum ersten Mal in dieser Serie.** Geteilte Siege 33 % → 43 % aller
+    Spiele. Keine Persona bricht weg (BALANCED 0,169→0,203, FORTRESS 0,156→0,166, ECONOMY 0,113→0,128,
+    RUSH als Kontrolle 0,033→0,031). **Das ist eine Balance-Verschiebung, keine reine Fehlerbehebung.**
+  - ⚠ **Zwei bewusst gezahlte Preise:** AL-62-Selbstschutz feuert am Ausgang nicht mehr für einen
+    Verbündeten, der immer schon groß war (nur der Eingang kann ihn ablehnen, und der sieht ihn in 21 %
+    der Fälle zu klein); und der Sockel macht das BALANCED-Nachtragen auf `small` unerreichbar (Band
+    1,1–1,25 öffnet erst ab neun eigenen Systemen), auf `medium`/`large` bleibt es lebendig.
+  - Fixtures: sieben Bretter mussten wachsen, weil sie Verhältnisse über eine Lücke von **einem** System
+    ausdrückten (3:2 → 6:4 usw.) — im Test vermerkt statt stillschweigend skaliert. `al69` traf es auch.
+  - ℹ Nebenbefund, **vorbestehend und nicht von #160**: `al69_test`s Fixture-Klasse `Sys` hat kein
+    `position`, also wirft `AllianceRules.front_situation()` dort 11× einen Skriptfehler und liefert für
+    diese Bretter Unsinn. Die Zusicherungen von `al69` hängen nicht daran (sie prüfen Verrat und
+    Selbstschutz, nicht die Zaunregel), aber die Datei sollte ein `position` bekommen. → **#161**
+
+- **#161** **`al69_test`s Fixture-Klasse `Sys` hat kein `position`** — `front_situation()` wirft dort 11
+  Skriptfehler pro Lauf und rechnet mit Müll. Betrifft heute keine Zusicherung, ist aber eine Mine für die
+  nächste Regel, die `free_near` oder `border` liest. Ein Feld hinzufügen, dann prüfen, ob eine Zusicherung
+  ihre Bedeutung ändert.
 
 - **#99** **FUT-49 Umsetzung läuft** — Plan in `FUT-49-BUENDNISOEKONOMIE-PLANUNG.md` §8, fünf Stufen, jede
   für sich lauffähig und mit einem Test, der ohne die Änderung fehlschlägt.

@@ -29,6 +29,8 @@ func _init() -> void:
 	_check_a_record_lowers_the_bar_but_does_not_trigger()
 	_check_the_share_reads_a_REAL_system_object()
 	_check_the_terminate_action_carries_its_reason()
+	_check_a_lead_must_be_real_and_new()
+	_check_the_builder_writes_the_baseline()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
 		quit(0)
@@ -154,13 +156,16 @@ func _check_a_scouted_player_is_not_an_enemy() -> void:
 
 func _check_terminate_when_the_pact_only_hinders() -> void:
 	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
-	# (1) the ally outgrew me in SYSTEMS: 3 of theirs against 2 of mine is 1.5x.
-	var ahead := _state(2, [1, 1, 1], al)
+	# (1) the ally outgrew me in SYSTEMS: 6 of theirs against 4 of mine is 1.5x.
+	# ⚠ ToDo #159 — the board is DOUBLE what it was (was 3:2). Same ratio, but `ALLY_LEAD_MIN_GAP` now
+	# also demands an absolute lead, and 3:2 is one system. Every fixture below that states a ratio had
+	# to grow for the same reason; where a board was left small, that is the assertion.
+	var ahead := _state(4, [1, 1, 1, 1, 1, 1], al)
 	if not AiController._evaluate_terminate_alliance(ahead, 1):
 		_fails.append("the ally holds 1.5x my systems and the pact is kept — it is not a shield any "
 			+ "more, it is the player I have to beat")
 	# (3) a weaker rival is free while the ally runs away with it.
-	var alt := _state(2, [1, 1, 1, 2], al)
+	var alt := _state(4, [1, 1, 1, 1, 1, 1, 2], al)
 	if not AiController._evaluate_terminate_alliance(alt, 1):
 		_fails.append("a weaker free rival exists beside an overmighty ally and the pact is kept")
 	# ⚠ Control: an ally NO bigger than me, room left, no alternative — nothing to argue.
@@ -178,13 +183,15 @@ func _check_the_hold_is_a_reason_to_STAY() -> void:
 	# compare them against a hard-coded `0.6` — two errors that both made a shared win look nearer than it
 	# was, in the one clause that overrides every reason to leave.
 	#
-	# p1 holds 3 systems to my 2 = 1.5x, so reason (1) always WANTS to fire; the only question on every
+	# p1 holds 6 systems to my 4 = 1.5x, so reason (1) always WANTS to fire; the only question on every
 	# board below is whether the hold clause holds it back. All neutrals sit out of reach, so the front
 	# situation is identical everywhere and the denominator is the single variable.
+	# ⚠ ToDo #159 — 6:4 rather than the old 3:2: `ALLY_LEAD_MIN_GAP` now also wants an absolute lead of
+	# two systems, and at 3:2 nothing would fire at all, which would make every assertion here vacuous.
 	var board := func(neutrals: int, mode: String, formed: int = 28) -> Dictionary:
 		var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active",
 			"formed_turn": formed}]
-		var st := _state(2, [1, 1, 1, 2], al)
+		var st := _state(4, [1, 1, 1, 1, 1, 1, 2], al)
 		st["victory_condition"] = mode
 		for sys in st["owned_systems"]:
 			sys["production_rate"] = 3
@@ -195,24 +202,24 @@ func _check_the_hold_is_a_reason_to_STAY() -> void:
 				"fighter_count": 0, "bomber_count": 0, "system_id": 400 + i, "production_rate": 3})
 		return st
 
-	# a) 15 of 18 production = 83 %, past dom60, pact two turns old: the win is real, do not throw it away.
+	# a) 30 of 33 production = 91 %, past dom60, pact two turns old: the win is real, do not throw it away.
 	if AiController._terminate_reason(board.call(0, "dom60"), 1) != "":
 		_fails.append("broke a pact that is inside the hold window with the bloc already over the "
 			+ "threshold — it was two turns from a shared win")
 
-	# b) ⚠ THE THRESHOLD MUST FOLLOW THE MODE. One neutral takes the bloc to 15 of 21 = 71 %: still past
+	# b) ⚠ THE THRESHOLD MUST FOLLOW THE MODE. Three neutrals take the bloc to 30 of 42 = 71 %: still past
 	# dom60, but short of dom75. The old hard-coded 0.6 answered "stay" to both, so under a dom75 ruleset
 	# the heuristic protected a win that was fifteen points away.
-	if AiController._terminate_reason(board.call(1, "dom60"), 1) != "":
+	if AiController._terminate_reason(board.call(3, "dom60"), 1) != "":
 		_fails.append("71 %% is past the dom60 line and the pact was dropped anyway")
-	if AiController._terminate_reason(board.call(1, "dom75"), 1) == "":
+	if AiController._terminate_reason(board.call(3, "dom75"), 1) == "":
 		_fails.append("held a pact at 71 %% under dom75, where the bar is 75 %% — the hold clause is not "
 			+ "reading the victory condition, it is using a fixed 0.6")
 
-	# c) ⚠ THE NEUTRALS MUST COUNT. Eight unclaimed stars put the same bloc at 15 of 42 = 36 %, nowhere
-	# near any threshold. Counting only empire systems this board still reads 83 %, and the clause would
+	# c) ⚠ THE NEUTRALS MUST COUNT. Seventeen unclaimed stars put the same bloc at 30 of 84 = 36 %, nowhere
+	# near any threshold. Counting only empire systems this board still reads 91 %, and the clause would
 	# suppress every reason to leave for the first five turns of every early-game pact.
-	var far_off: String = AiController._terminate_reason(board.call(8, "dom60"), 1)
+	var far_off: String = AiController._terminate_reason(board.call(17, "dom60"), 1)
 	if far_off != "outgrows_me":
 		_fails.append("at 36 %% of visible production the hold clause still fired (got '%s') — unclaimed "
 			% far_off + "systems are being dropped from the denominator")
@@ -241,7 +248,7 @@ func _check_the_hindrance_reasons_are_persona_gated() -> void:
 	# test was written (it asked `border.is_empty()`, which is false whenever you border your own
 	# ally), so every fixture here happened to be a fenced-in board and stopped testing its own
 	# subject the moment the rule came alive.
-	var st := _state(2, [1, 1, 1, -1, -1], al)
+	var st := _state(4, [1, 1, 1, 1, 1, 1, -1, -1], al)
 	st["allied_victory"] = false   # keep the endgame branch out of it: 5 players are alive
 	for t in [Player.AiTactic.BALANCED, Player.AiTactic.ECONOMY, Player.AiTactic.FORTRESS]:
 		st["tactic"] = t
@@ -261,7 +268,7 @@ func _check_the_hindrance_reasons_are_persona_gated() -> void:
 					_fails.append("FORTRESS kept an ally at 1.5x — that is its AL-62 self-protection "
 						+ "threshold and al69_test names it")
 	# ⚠ The case that SEPARATES them: 1.33x is past BALANCED (1.25) but under FORTRESS (1.5).
-	var mid := _state(3, [1, 1, 1, 1, -1, -1], al)
+	var mid := _state(6, [1, 1, 1, 1, 1, 1, 1, 1, -1, -1], al)
 	mid["allied_victory"] = false
 	mid["tactic"] = Player.AiTactic.BALANCED
 	if not AiController._evaluate_terminate_alliance(mid, 1):
@@ -340,8 +347,13 @@ func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
 	# ⚠ ToDo #142 — the DISCOUNT is graded too. BALANCED holds a grudge (x0.8, floored at 1.1), ECONOMY is
 	# pragmatic about it (x0.92). Each persona gets a board that sits between its two bars, so the check
 	# fails if the factors are ever made equal again.
-	# BALANCED: bar 1.25, with a record 1.1. Seven systems against six is 1.17 — between the two.
-	var b := _state(6, [1, 1, 1, 1, 1, 1, 1, -1, -1], al)
+	# BALANCED: bar 1.25, with a record 1.1. Fourteen systems against twelve is 1.17 — between the two.
+	# ⚠ ToDo #159 — this board was 7:6 and had to DOUBLE, and that is worth stating rather than hiding:
+	# with `ALLY_LEAD_MIN_GAP = 2` the discounted band 1.1-1.25 only opens from nine own systems upward.
+	# On the `small` map the sim measures, a player that large is already dominant, so the BALANCED grudge
+	# is effectively unreachable there. It stays live on medium and large. Measured consequence: see
+	# docs/sim-runs/lead-basis-160.
+	var b := _state(12, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1], al)
 	b["allied_victory"] = false
 	b["tactic"] = Player.AiTactic.BALANCED
 	if AiController._evaluate_terminate_alliance(b, 1):
@@ -349,8 +361,8 @@ func _check_a_record_lowers_the_bar_but_does_not_trigger() -> void:
 	b["new_ai_state"]["attacker_history"] = {1: 2}
 	if not AiController._evaluate_terminate_alliance(b, 1):
 		_fails.append("BALANCED`s bar did not drop with the record — 1.17x should clear the floored 1.1")
-	# ECONOMY: bar 1.6, with a record 1.47. Three against two is 1.5 — between the two.
-	var e := _state(2, [1, 1, 1, -1, -1], al)
+	# ECONOMY: bar 1.6, with a record 1.47. Six against four is 1.5 — between the two.
+	var e := _state(4, [1, 1, 1, 1, 1, 1, -1, -1], al)
 	e["allied_victory"] = false
 	e["tactic"] = Player.AiTactic.ECONOMY
 	if AiController._evaluate_terminate_alliance(e, 1):
@@ -580,7 +592,7 @@ func _check_a_big_FLEET_is_not_a_reason_to_leave() -> void:
 				% t + "every turn and the size rule already covers outgrowing me")
 	# ⚠ Control: the same board with the partner actually holding more SYSTEMS must still end it for
 	# BALANCED, or the removal has simply switched termination off.
-	var bigger := _state(2, [1, 1, 1, -1], al)
+	var bigger := _state(4, [1, 1, 1, 1, 1, 1, -1], al)
 	bigger["allied_victory"] = false
 	bigger["tactic"] = Player.AiTactic.BALANCED
 	if not AiController._evaluate_terminate_alliance(bigger, 1):
@@ -641,7 +653,7 @@ func _check_the_terminate_action_carries_its_reason() -> void:
 	# p1 holds 3 systems to my 2 = 1.5x: reason (1) fires for BALANCED. Long past the hold window, and
 	# with no share threshold, so nothing can hold it back.
 	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
-	var st := _state(2, [1, 1, 1, 2], al)
+	var st := _state(4, [1, 1, 1, 1, 1, 1, 2], al)
 	st["victory_condition"] = "conquest"
 	var acts: Array = AiController._compute_diplomacy_actions(st, Player.AiTactic.BALANCED)
 	var found := false
@@ -655,3 +667,114 @@ func _check_the_terminate_action_carries_its_reason() -> void:
 	if not found:
 		_fails.append("no terminate action on a board where the ally holds 1.5x my systems — the fixture "
 			+ "proves nothing about the reason")
+
+
+## ⚠ ToDo #159 / AL-84 — "bigger than me" is not "OUTGROWING me". Two guards, measured separately.
+##
+## Shared vision is the alliance's main benefit (AL-48/AL-49) and `outgrows_me` counts the partner's SEEN
+## systems, so the pact itself changes the quantity the rule reads: over 1600 games, 97 % of terminations
+## were `outgrows_me` and 751 of them landed at a pact age of exactly 1, with the ally fully visible in
+## 99 % of those turns and only partly visible when the offer was judged. The ally did not grow — the pact
+## revealed it.
+func _check_a_lead_must_be_real_and_new() -> void:
+	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 2}]
+	var board := func(mine: int, theirs: int, base) -> Dictionary:
+		var owners: Array = []
+		for i in range(theirs):
+			owners.append(1)
+		owners.append(-1)
+		owners.append(-1)
+		var st := _state(mine, owners, al)
+		st["allied_victory"] = false
+		st["tactic"] = Player.AiTactic.BALANCED
+		if base != null:
+			st["new_ai_state"]["ally_baseline"] = {1: float(base)}
+		return st
+
+	# ── (2) the absolute floor ──────────────────────────────────────────────────────────────────────
+	# 3:2 is 1.5x and one single system. Half of all firings measured hung on exactly one system.
+	if AiController._terminate_reason(board.call(2, 3, null), 1) != "":
+		_fails.append("left an ally holding ONE system more (3:2) — a ratio at denominator 2 is a step "
+			+ "function, not a statement about power")
+	# ...but a real lead still ends it, or the floor has simply switched the rule off.
+	if AiController._terminate_reason(board.call(2, 4, null), 1) != "outgrows_me":
+		_fails.append("control failed — 4:2 is two systems clear and 2.0x and was NOT left, so the floor "
+			+ "disabled the rule instead of narrowing it")
+
+	# ── (1) growth against the baseline ─────────────────────────────────────────────────────────────
+	# Already 1.5x when the pact was signed, still 1.5x: nothing has happened. This is the case the
+	# measurement found — the ally became visible, not bigger.
+	if AiController._terminate_reason(board.call(4, 6, 1.5), 1) != "":
+		_fails.append("left an ally that is exactly as far ahead as it was at signature — that is what "
+			+ "the pact REVEALED, not what the ally did")
+	# Widened from 1.5x to 1.75x: that IS the thing the rule claims to measure.
+	if AiController._terminate_reason(board.call(4, 7, 1.5), 1) != "outgrows_me":
+		_fails.append("an ally that widened its lead by a full ALLY_LEAD_GROWTH_STEP was kept — the rule "
+			+ "now measures nothing at all")
+	# ⚠ Control: a LOW baseline must not suppress. Same board as the first case, other history.
+	if AiController._terminate_reason(board.call(4, 6, 1.0), 1) != "outgrows_me":
+		_fails.append("control failed — an ally that grew from 1.0x to 1.5x was kept, so the baseline "
+			+ "suppresses everything rather than only what did not change")
+	# ⚠ The ENTRY keeps judging in absolute terms: it has no baseline and must not invent one, or AL-62
+	# self-protection would have nowhere left to act (that is the stated price of this change).
+	var cand: Dictionary = board.call(4, 6, 1.5)
+	if AiController._would_leave_at_once(cand, 1, Player.AiTactic.BALANCED) != "outgrows_me":
+		_fails.append("the ENTRY waved through a partner at 1.5x because a baseline existed — a pact not "
+			+ "yet signed has no history, and the entry is the only place self-protection can still act")
+
+	# ── both switches, so the three measured arms are real and not one arm three times ──────────────
+	for sw in ["lead_floor", "lead_baseline"]:
+		OS.set_environment("WRS_ABLATE", sw)
+		var off: String = AiController._terminate_reason(
+			board.call(2, 3, null) if sw == "lead_floor" else board.call(4, 6, 1.5), 1)
+		OS.set_environment("WRS_ABLATE", "")
+		if off != "outgrows_me":
+			_fails.append("WRS_ABLATE=%s did not restore the pre-#159 behaviour (got '%s') — the arm that "
+				% [sw, off] + "is supposed to isolate this guard would measure the same thing twice")
+
+
+## ⚠ ToDo #159 — and the baseline must be WRITTEN by the real state builder, not only read.
+##
+## `_lead_is_real` falls back to the absolute comparison when no baseline is recorded, which is right for
+## a save from before this change and wrong as a permanent state: if the builder ever stopped writing it,
+## the whole guard would vanish and every board in the test above would still pass, because those set the
+## baseline by hand. So this one drives `AiController._build_state`.
+func _check_the_builder_writes_the_baseline() -> void:
+	var sys: Array = []
+	for i in range(2):
+		var s0 := StarSystem.new()
+		s0.system_id = i
+		s0.owner_id = 0
+		s0.position = Vector2(i * 10, 0)
+		s0.production_rate = 3
+		sys.append(s0)
+	for i in range(3):
+		var s1 := StarSystem.new()
+		s1.system_id = 10 + i
+		s1.owner_id = 1
+		s1.position = Vector2(60 + i * 10, 0)
+		s1.production_rate = 3
+		sys.append(s1)
+	var memory := {0: {}}
+	for i in range(3):
+		memory[0][10 + i] = {"owner_id": 1, "fighter_count": 5, "bomber_count": 0, "seen_turn": 4}
+	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 4}]
+	var st: Dictionary = AiController._build_state(0, Player.AiTactic.BALANCED, sys, [], memory,
+		[], [], [], {}, [], 5, al, [], [])
+	var base: Dictionary = st["new_ai_state"].get("ally_baseline", {})
+	if not base.has(1):
+		_fails.append("the state builder recorded NO baseline for an active pact — _lead_is_real then "
+			+ "falls back to the absolute comparison and the whole guard is silently gone")
+	elif absf(float(base[1]) - 1.5) > 0.001:
+		_fails.append("the baseline for a partner holding 3 systems against my 2 is %s, expected 1.5"
+			% str(base.get(1)))
+	# ⚠ ...and it must NOT survive the pact. A dissolved pact whose baseline lingers would let a re-formed
+	# one inherit a stale figure and never fire again.
+	var gone: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "dissolved", "formed_turn": 4}]
+	var st2: Dictionary = AiController._build_state(0, Player.AiTactic.BALANCED, sys, [], memory,
+		[], [], [], {"ally_baseline": {1: 1.5}}, [], 6, gone, [], [])
+	if (st2["new_ai_state"].get("ally_baseline", {}) as Dictionary).has(1):
+		_fails.append("the baseline outlived the pact — a re-formed alliance would inherit it and the "
+			+ "rule could never fire again")
+	for s in sys:
+		s.free()

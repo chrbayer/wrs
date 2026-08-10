@@ -391,6 +391,43 @@ static func _build_state(player_id: int, tactic: int,
 		"scheduled_attacks": [],  # Populated in execute_turn (staggered coordinated attack)
 	}
 
+	# ToDo #159 — THE ALLY BASELINE: how far ahead this partner ALREADY WAS on the first turn the pact
+	# existed. `outgrows_me` compares against it instead of against nothing, so the rule finally measures
+	# what its own comment always claimed — "an ally that KEEPS PULLING AHEAD".
+	#
+	# ⚠ Why it has to exist at all. Shared vision is the alliance's main benefit (AL-48/AL-49), and the
+	# rule counts the partner's SEEN systems. Measured over 1600 games: 97 % of terminations are
+	# `outgrows_me`, 751 of them at a pact age of exactly 1, and at that moment the ally is fully visible
+	# in 99 % of cases while it was only partly visible when the offer was judged (median 2 seen of 3).
+	# The ally did not grow — it became visible, and the pact is what revealed it. No entry gate can catch
+	# that: it would need information that exists only after signing.
+	#
+	# Recomputed from the CURRENT alliance list every turn, so a dissolved pact drops its baseline and a
+	# re-formed one starts a new — no stale entry can survive a break.
+	# ⚠ `int(str(k))` — a save round-trip turns integer keys into floats, and 1 and 1.0 are different
+	# dictionary keys while `==` still says they are equal (the hazard that hit resume_from_save()).
+	var ally_baseline: Dictionary = {}
+	var prev_baseline: Dictionary = {}
+	for bk in p_ai_state.get("ally_baseline", {}):
+		prev_baseline[int(str(bk))] = float(p_ai_state["ally_baseline"][bk])
+	for al_b in p_alliances:
+		if str(al_b.get("status", "")) == "dissolved":
+			continue
+		var b_a: int = int(al_b.get("player_a", -1))
+		var b_b: int = int(al_b.get("player_b", -1))
+		if b_a != player_id and b_b != player_id:
+			continue
+		var b_other: int = b_b if b_a == player_id else b_a
+		if prev_baseline.has(b_other):
+			ally_baseline[b_other] = prev_baseline[b_other]
+			continue
+		var b_theirs: int = 0
+		for b_k in known:
+			if int(b_k.get("owner_id", -1)) == b_other:
+				b_theirs += 1
+		ally_baseline[b_other] = (float(b_theirs) / float(owned.size())) if owned.size() > 0 else 0.0
+	new_ai_state["ally_baseline"] = ally_baseline
+
 	# H1/H2: compute approximate dominance and identify dominant enemy
 	var dom_info: Dictionary = _compute_dominance_info(player_id, owned, known)
 	var own_dominance: float = dom_info["own"]
@@ -3285,7 +3322,8 @@ static func _terminate_reason(state: Dictionary, partner_id: int, hypothetical: 
 		(state["new_ai_state"].get("attacker_history", {}) as Dictionary).has(partner_id))
 	# (1) the ally outgrew me: a partner that keeps pulling ahead is not a shield, it is the player I will
 	# have to beat, and every turn inside the pact is a turn I cannot.
-	if mine_t > 0 and theirs_t > 0 and float(theirs_t) / float(mine_t) >= lead_bar:
+	if mine_t > 0 and theirs_t > 0 and float(theirs_t) / float(mine_t) >= lead_bar \
+			and _lead_is_real(state, partner_id, mine_t, theirs_t, hypothetical):
 		return "outgrows_me"
 	# ⚠ ToDo #150 — the FORTRESS branch moved BELOW the size check. It sat above while the fortress had no
 	# size threshold at all; now that AL-62 self-protection gives it 1.5, routing it away first meant the
@@ -3331,6 +3369,37 @@ static func _terminate_reason(state: Dictionary, partner_id: int, hypothetical: 
 static func _is_current_aggressor(state: Dictionary, other_id: int) -> bool:
 	var recent: Dictionary = state["new_ai_state"].get("recent_attackers", {})
 	return recent.has(other_id) and int(recent[other_id]) > 0
+
+
+## ToDo #159 — the two guards that turn "bigger than me" into "outgrowing me". Both measured in
+## `docs/sim-runs/churn-reasons-159`; each has its own ablation switch so the three arms can be separated
+## (`WRS_ABLATE=lead_floor`, `lead_baseline`, or both — both = the behaviour before #159).
+##
+## (2) THE ABSOLUTE FLOOR. `lead_bar` is a RATIO, and a ratio is a step function at a small denominator:
+## with two systems of my own, 3:2 is already 1.5x — the same figure that describes a real lead at 30:20.
+## Measured: 83 % of the boards where the rule fires have <= 3 own systems, and in 56 % one system fewer
+## on the ally's side would not have triggered it. A floor of 1 would suppress nothing (integers over
+## 1.25x already imply a gap of 1); 3 would wave through 4:2, an ally of double size, which is the case
+## AL-62 exists for. So 2.
+##
+## (1) GROWTH AGAINST THE BASELINE, and only for a pact that EXISTS. For a HYPOTHETICAL one there is no
+## baseline and none should be invented: the entry then keeps judging the partner's size in absolute
+## terms, which is where AL-62 self-protection belongs and the only place it can still act. That is the
+## deliberate price of this change — an ally that was always three times my size is tolerated once signed,
+## and the entry is what has to refuse it.
+static func _lead_is_real(state: Dictionary, partner_id: int, mine_t: int, theirs_t: int,
+		hypothetical: bool) -> bool:
+	if not _ablated("lead_floor") and theirs_t - mine_t < ShipTypes.ALLY_LEAD_MIN_GAP:
+		return false
+	if hypothetical or _ablated("lead_baseline"):
+		return true
+	var base: Dictionary = state["new_ai_state"].get("ally_baseline", {})
+	# ⚠ No baseline for an ACTIVE pact means the state builder did not run — falling back to the absolute
+	# comparison keeps the old behaviour rather than silently never firing, and hdip asserts that the
+	# baseline IS there, because a fallback nobody checks is how a rule quietly stops existing.
+	if not base.has(partner_id):
+		return true
+	return float(theirs_t) / float(mine_t) - float(base[partner_id]) >= ShipTypes.ALLY_LEAD_GROWTH_STEP
 
 
 static func _room_bar(tactic: int) -> int:

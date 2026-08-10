@@ -97,10 +97,13 @@ func _init() -> void:
 
 	# Self-protection (AL-62) is separate from betray-to-win: a partner grown far stronger is dropped by
 	# anyone, including FORTRESS — this is defensive, not opportunistic.
-	# ToDo #150: "much stronger" in SYSTEMS — three of theirs against two of mine is 1.5x, which is
+	# ToDo #150: "much stronger" in SYSTEMS — six of theirs against four of mine is 1.5x, which is
 	# FORTRESS's self-protection threshold.
+	# ⚠ ToDo #159 — was 3:2, and had to double. `ALLY_LEAD_MIN_GAP` now wants the lead to be real in
+	# systems as well as in ratio, and at 3:2 it is one single star. The persona threshold this case is
+	# named for is unchanged; only the board had to stop being a rounding artefact.
 	_check("FORTRESS drops a partner that became much stronger (>=1.5x SYSTEMS)",
-		AiController._evaluate_terminate_alliance(_state(F, 100, 100, 100, 3, 2), 1), true)
+		AiController._evaluate_terminate_alliance(_state(F, 100, 100, 100, 6, 4), 1), true)
 	# ⚠ ...and a bigger FLEET alone is not enough any more: fleets swing every turn, systems do not.
 	_check("FORTRESS keeps a partner with equal systems but a much bigger fleet",
 		AiController._evaluate_terminate_alliance(_state(F, 100, 100, 600, 1, 1), 1), false)

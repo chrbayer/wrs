@@ -344,6 +344,14 @@ const ALLY_BETRAY_LEAD_ECONOMY: float = 1.6    # pragmatic — only when clearly
 # next to a persona ladder that #151 had already named, which is precisely how the 1.25 in the prompt and
 # `ALLY_LEAD_BAR_BALANCED` became two numbers that merely happened to agree.
 const ALLY_LEAD_GAP_STEP: float = 0.25         # a widening of the gap this large is news on its own
+
+# FUT-49 / ToDo #159 — the two guards that turn "bigger than me" into "OUTGROWING me" (AL-84).
+# See AiController._lead_is_real for the measurements behind both numbers.
+const ALLY_LEAD_MIN_GAP: int = 2               # ...and it must be a real lead, not a ratio at denominator 2
+# ⚠ Same value as ALLY_LEAD_GAP_STEP and deliberately NOT the same symbol: that one is a widening within
+# ONE turn, told to the LLM as news; this one is growth since the pact was signed. Two windows, and a
+# shared symbol would freeze their agreement into a rule nobody chose.
+const ALLY_LEAD_GROWTH_STEP: float = 0.25      # how far the lead must widen SINCE signature to count
 const ALLY_PACT_AGE_MENTION_TURNS: int = 8     # below this the pact's age sets no scale worth stating
 
 const CHAT_RECIPIENT_BLOC: int = -3

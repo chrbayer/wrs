@@ -1,0 +1,19 @@
+Kennzahl (Diplo-Arm)          hdip-160-neither  hdip-160-baseline  hdip-160-floor  hdip-160-both
+----------------------------  ----------------  -----------------  --------------  -------------
+Spiele                        800               800                800             800          
+Pakte geschlossen             1779              1548               1755            1560         
+Kuendigungen                  1433              1055               1362            1021         
+Median Runden bis Kuendigung  1                 6                  2               6            
+binnen 1 Runde gekuendigt     43 %              1 %                34 %            1 %          
+vor der 5-Runden-Schwelle     56 %              24 %               46 %            20 %         
+nie gekuendigt                19 %              32 %               22 %            35 %         
+geteilte Siege                262               335                269             341          
+Zeitablaeufe                  429               388                414             380          
+Spiele mit einem Dreierblock  78                121                96              128          
+Spiele mit einem Viererblock  0                 0                  0               0            
+
+Kontrollarm OHNE Diplomatie (muss zwischen den Laeufen unveraendert sein):
+  hdip-160-neither         Zeitablaeufe  626, Pakte 0
+  hdip-160-baseline        Zeitablaeufe  626, Pakte 0
+  hdip-160-floor           Zeitablaeufe  626, Pakte 0
+  hdip-160-both            Zeitablaeufe  626, Pakte 0
