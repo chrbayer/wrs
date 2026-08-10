@@ -248,6 +248,24 @@ func _check_option_marks(b: Rect2) -> void:
 	if "TRAP-no-room" in big:
 		_fail("1g/diplo: the fixture leaves a free star, so TRAP-no-room means it is testing the wrong "
 			+ "thing — got '%s'" % big)
+	# ⚠ ToDo #162 — and the ABSOLUTE floor from AL-84. One system of mine against two of theirs is 2.0x
+	# and a single star; the heuristic has refused to call that a reason since #160, and a verdict that
+	# still condemned it would strike out at the entry what the exit no longer objects to.
+	var tiny := {"player_id": 0, "current_turn": 10,
+		"owned_systems": [{"position": mine}],
+		"known_systems": [
+			{"owner_id": 1, "position": mine + Vector2(60, 0), "seen_turn": 10},
+			{"owner_id": 1, "position": mine + Vector2(70, 0), "seen_turn": 10},
+			{"owner_id": -1, "position": mine + Vector2(-40, 0), "seen_turn": 10, "system_id": 11,
+				"production_rate": 5},
+		]}
+	var tiny_s: String = LlmPromptBuilder.partner_situation(tiny, 1)
+	if "TRAP-outgrown" in tiny_s:
+		_fail("1g/diplo: 2 systems against 1 is 2.0x but ONE single star — the absolute floor (AL-84) is "
+			+ "not being applied and the verdict condemns what the exit tolerates: '%s'" % tiny_s)
+	if not "VIABLE" in tiny_s:
+		_fail("1g/diplo: with the size verdict withdrawn and room left, the option must read VIABLE — "
+			+ "got '%s'" % tiny_s)
 	# ⚠ The bar is ECONOMY's 1.6, the MOST TOLERANT persona: a verdict FILTERS, so it must only condemn
 	# what every character would. Just under it must still be VIABLE, or the verdict is a blanket refusal.
 	var mild := giant.duplicate(true)

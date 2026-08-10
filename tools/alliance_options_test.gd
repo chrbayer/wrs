@@ -35,6 +35,8 @@ func _init() -> void:
 	_check_the_pact_is_always_on_the_table()
 	_check_break_pressure_reports_a_change_not_a_state()
 	_check_holding_states_its_return_on_both_sides()
+	_check_being_fenced_in_is_pressure_too()
+	_check_the_endgame_line_matches_the_ruleset()
 	_check_real_events_still_show_as_pressure()
 	_check_entry_pressure_reports_a_change_not_a_state()
 	_check_entry_pressure_is_silent_when_it_points_nowhere()
@@ -834,3 +836,106 @@ func _check_join_return_ablation_leaves_the_rest_intact() -> void:
 	# And it must switch back off, or every later call in the process is silently ablated.
 	if not "60%" in LlmPromptBuilder.bloc_join_tag(st, 0, 2):
 		_fails.append("the return stayed suppressed after the switch was cleared")
+
+
+## ⚠ ToDo #162 — THE PACT AS THE WALL, now on the way out too.
+##
+## The heuristic has had `fenced_me_in` since #137 and acts on it (101 of 1021 terminations in
+## docs/sim-runs/lead-basis-160, 10 %, spread over the whole game). The LLM had only `TRAP-no-room` at the
+## ENTRY: it was warned before signing and never afterwards, so a player fenced in BY the pact learned
+## nothing. That is the same asymmetry #148 closed one reason earlier — and the reason it survived is that
+## nobody asked the exit side the question the entry side already answers.
+func _check_being_fenced_in_is_pressure_too() -> void:
+	var board := func(free_x: float, hostile: bool, hist: bool) -> Dictionary:
+		var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+			"formed_turn": 8}])
+		st["current_turn"] = 10
+		st["owned_systems"] = [{"position": Vector2(0, 0)}]
+		var known: Array = [{"owner_id": 1, "position": Vector2(60, 0)}]
+		if hostile:
+			known.append({"owner_id": 2, "position": Vector2(70, 0)})
+		# The free star sits either in reach or far away; MAX_SYSTEM_DISTANCE is 250.
+		known.append({"owner_id": -1, "position": Vector2(free_x, 0), "system_id": 5})
+		st["known_systems"] = known
+		st["prev_free_near"] = 2
+		st["prev_ally"] = {"1": {"ratio": 1.0, "alt": -1}} if hist else {}
+		return st
+
+	# a) the room ran out THIS turn and every neighbour left is my ally: the pact IS the wall.
+	var walled: Array = LlmPromptBuilder.alliance_break_pressure_parts(board.call(900.0, false, true), 1)
+	if not _has(walled, "every neighbour you still border is an ally"):
+		_fails.append("fenced in by my own pact and the break pressure says nothing — the entry warns "
+			+ "(TRAP-no-room) and the exit stayed silent: %s" % str(walled))
+
+	# b) ⚠ CONTROL: a free star still in reach means there is no wall. Without this the assertion above
+	# would be satisfied by a line that simply always fires.
+	var roomy: Array = LlmPromptBuilder.alliance_break_pressure_parts(board.call(100.0, false, true), 1)
+	if _has(roomy, "every neighbour you still border is an ally"):
+		_fails.append("the wall was reported although an unclaimed star is still within reach: %s"
+			% str(roomy))
+
+	# c) ⚠ CONTROL: a border that is NOT an ally means the pact is not what stops me — a rival is, and
+	# that is a different situation with a different answer.
+	var open_front: Array = LlmPromptBuilder.alliance_break_pressure_parts(
+		board.call(900.0, true, true), 1)
+	if _has(open_front, "every neighbour you still border is an ally"):
+		_fails.append("the pact was blamed for the wall although p2 borders me and is no ally: %s"
+			% str(open_front))
+
+	# d) ⚠ CONTROL: EVENT-shaped, not standing. With the room already gone last turn there is no news,
+	# and a sentence that stands there every turn is the wallpaper #120 removed.
+	var stale: Dictionary = board.call(900.0, false, true)
+	stale["prev_free_near"] = 0
+	if _has(LlmPromptBuilder.alliance_break_pressure_parts(stale, 1),
+			"every neighbour you still border is an ally"):
+		_fails.append("the wall is reported again although it was already there last turn — that is the "
+			+ "wallpaper #120/#123 removed")
+
+	# e) ...but at SIGNATURE it is said once, the #148 rule: a condition true from the start crosses
+	# nothing and would otherwise be reported never.
+	var fresh: Array = LlmPromptBuilder.alliance_break_pressure_parts(board.call(900.0, false, false), 1)
+	if not _has(fresh, "you signed with no unclaimed system left within reach"):
+		_fails.append("a pact signed into a dead end says nothing on the turn it is signed — the "
+			+ "condition can never become news afterwards: %s" % str(fresh))
+
+
+## ⚠ ToDo #162 — the endgame line must match the RULESET it is spoken in.
+##
+## It fired at two survivors and said "it can now take the shared win" without ever asking whether a
+## shared win exists. Under AL-75 a bloc of every survivor is a dead end in that ruleset and dissolves at
+## once, so the sentence stated the opposite of the rule. The heuristic has answered this correctly since
+## AL-62 (`endgame_deadlock`); this is the LLM half.
+func _check_the_endgame_line_matches_the_ruleset() -> void:
+	var board := func(shared: bool) -> Dictionary:
+		var st := _state([{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+			"formed_turn": 8}])
+		st["current_turn"] = 10
+		st["allied_victory"] = shared
+		st["victory_condition"] = "dom60"
+		st["players_info"] = [{"id": 0, "is_eliminated": false}, {"id": 1, "is_eliminated": false},
+			{"id": 2, "is_eliminated": true}]
+		st["owned_systems"] = [{"position": Vector2(0, 0), "production_rate": 3}]
+		st["known_systems"] = [{"owner_id": 1, "position": Vector2(60, 0), "production_rate": 3},
+			{"owner_id": -1, "position": Vector2(100, 0), "system_id": 5, "production_rate": 3}]
+		st["prev_ally"] = {"1": {"ratio": 1.0, "alt": -1}}
+		return st
+
+	var with_shared: Array = LlmPromptBuilder.alliance_break_pressure_parts(board.call(true), 1)
+	if not _has(with_shared, "can now take the shared win"):
+		_fails.append("with shared victory ON the two survivors are not told the bloc can take it: %s"
+			% str(with_shared))
+
+	var without: Array = LlmPromptBuilder.alliance_break_pressure_parts(board.call(false), 1)
+	if _has(without, "can now take the shared win"):
+		_fails.append("a shared win was promised in a ruleset that has none — AL-75 dissolves exactly "
+			+ "this bloc as a dead end: %s" % str(without))
+	if not _has(without, "the game cannot end at all"):
+		_fails.append("with no shared win the deadlock is not named, so the model is told nothing about "
+			+ "the one situation that cannot resolve itself: %s" % str(without))
+
+
+func _has(parts: Array, needle: String) -> bool:
+	for p in parts:
+		if needle in str(p):
+			return true
+	return false

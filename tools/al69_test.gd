@@ -17,6 +17,15 @@ extends SceneTree
 class Sys:
 	var fighter_count: int
 	var bomber_count: int
+	# ⚠ ToDo #161 — without this, `AllianceRules._pos()` threw on every own system (11 script errors per
+	# run) and `front_situation()` handed `_terminate_reason` a border and a free-star count built from
+	# nothing. No assertion here depended on it — this file tests betrayal and self-protection, and the
+	# fence rule cannot fire on these boards anyway because p2 borders us and is not an ally — but a rule
+	# that silently reads garbage is a mine for the next one that looks at `free_near` or `border`.
+	#
+	# ZERO on purpose, not a made-up layout: it is exactly what the failing call effectively produced, so
+	# the fixture keeps the meaning it has always had instead of quietly becoming a different board.
+	var position: Vector2 = Vector2.ZERO
 	func _init(f: int, b: int = 0) -> void:
 		fighter_count = f
 		bomber_count = b

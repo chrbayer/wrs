@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#162`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#165`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -130,7 +130,51 @@
     diese Bretter Unsinn. Die Zusicherungen von `al69` hängen nicht daran (sie prüfen Verrat und
     Selbstschutz, nicht die Zaunregel), aber die Datei sollte ein `position` bekommen. → **#161**
 
-- **#161** **`al69_test`s Fixture-Klasse `Sys` hat kein `position`** — `front_situation()` wirft dort 11
+- **#160 — ANGENOMMEN (Nutzerentscheidung, 2026-08-10).** Die Balance-Verschiebung (geteilte Siege
+  33 % → 43 % der Spiele) bleibt. Damit ist die Entwurfsfrage aus #156 („viele kurze Pakte oder wenige
+  haltbare?") ebenfalls erledigt — sie war unter der kaputten Halteklausel gestellt, und die kurzen Pakte
+  gibt es nicht mehr.
+
+- **#162 ✅ Heuristik und LLM sind synchron, bis auf einen Punkt, der eine Nebelfrage ist** (AL-85,
+  Prüfschritte `situ` + `alli`). Drei Lücken aus dem Abgleich geschlossen:
+  - **(a)** `TRAP-outgrown` kennt jetzt den absoluten Sockel aus AL-84. Ohne ihn hätte der Eingang
+    verurteilt, was der Ausgang seit #160 nicht mehr als Grund behandelt — die Drift, gegen die AL-76 da
+    ist, nur spiegelverkehrt.
+  - **(b)** `fenced_me_in` hat eine Druckzeile: ereignisförmig in der Runde, in der der letzte freie Stern
+    in Reichweite verschwindet und alle verbleibenden Grenzen Verbündete sind, plus die Einmalzeile bei
+    Vertragsschluss nach AL-80. Der Anlass ist belegt (101 von 1021 Kündigungen, über das Spiel verteilt).
+  - **(c)** Die Endspielzeile fragt jetzt `allied_victory`. Sie sagte **„it can now take the shared win"
+    in einem Regelwerk ohne geteilten Sieg** — das Gegenteil von AL-75. Wahrscheinlich unerreichbar, weil
+    AL-75 den Block sofort auflöst; „wahrscheinlich unerreichbar" waren in #151 aber vier Regeln, die es
+    nicht waren. Ohne geteilten Sieg wird jetzt die Patt-Lage benannt (`endgame_deadlock`).
+  - Beide Gegenproben gefahren: ohne die Änderungen scheitert jede Zusicherung am gemeldeten Symptom.
+
+- **#163** **`endgame_betray` hat am LLM keine Entsprechung — und ein einfacher Satz wäre der falsche.**
+  Die Heuristik verrät bei ≤3 Lebenden ohne geteilten Sieg, wenn sie klar vorn liegt (AL-62). Der LLM
+  erfährt davon nichts. ⚠ Eine Zeile „nur noch drei übrig" **steht dann bis zum Spielende** und ist damit
+  die Tapete, die #120/#123 gemessen entfernt haben. Sie braucht ein mitgeführtes `prev_alive` (gleiche
+  Form wie `prev_fronts`/`prev_free_near` aus #120), damit sie das **Zusammenschrumpfen des Feldes**
+  meldet statt eines Dauerzustands. Deshalb bewusst NICHT im selben Zug gebaut.
+
+- **#164** **⚠ Beide KI-Zweige lesen die Bündnisse Dritter — der Mensch darf sie laut AL-71 nicht sehen.**
+  Gefunden beim Abgleich zu #162, und die Richtung ist die umgekehrte von der, die ich erwartet hatte:
+  nicht dem LLM fehlt etwas, sondern **beide KIs wissen mehr als der Mensch**.
+  - AL-71: die Diplomatie-Anzeige zeigt dem Betrachter **nur eigene** Bündnisse; `_personalized_alliances()`
+    filtert fremde Paare heraus.
+  - Die **Heuristik** liest die globale Liste und *handelt* danach (`allied_with_my_attacker`: „mein
+    Partner ist mit meinem Angreifer verbündet").
+  - Der **LLM** bekommt sie ebenfalls, über `bloc_join_tag` („would bind 3 players (p2, p3)").
+  ⚠ **Deshalb wurde die dritte Kohärenzlücke NICHT geschlossen.** `allied_with_my_attacker` dem LLM zu
+  erzählen hätte eine Asymmetrie vertieft statt eine Lücke geschlossen.
+  **Drei Wege, keiner entschieden:** (1) fremde Bündnisse werden allgemein sichtbar — dann ist AL-71 zu
+  ändern und die KIs sind im Recht; (2) die KIs verlieren den Zugriff — dann fällt `allied_with_my_attacker`
+  und `bloc_join_tag` muss auf Eigenes zurückgebaut werden; (3) Sichtbarkeit wird **verhandelbar**, was
+  genau **#102** ist. Weg 3 ist der einzige, der die Information zu einer Spielentscheidung macht statt zu
+  einem Buchhaltungsdetail.
+
+- **#161 ✅ behoben (2026-08-10)** — `Sys` hat jetzt ein `position` (bewusst `Vector2.ZERO`, also genau
+  das, was der fehlschlagende Aufruf faktisch erzeugte, damit die Fixture ihre Bedeutung behält).
+  11 Skriptfehler je Lauf → 0, Zusicherungen unverändert. Ursprünglich: **`al69_test`s Fixture-Klasse `Sys` hat kein `position`** — `front_situation()` wirft dort 11
   Skriptfehler pro Lauf und rechnet mit Müll. Betrifft heute keine Zusicherung, ist aber eine Mine für die
   nächste Regel, die `free_near` oder `border` liest. Ein Feld hinzufügen, dann prüfen, ob eine Zusicherung
   ihre Bedeutung ändert.

@@ -385,6 +385,36 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 		# ToDo #148 — same reason: an alternative that was there all along never APPEARS.
 		parts.append("p%d was already weaker (%d systems) and free when you signed — siding with them would put your ally between two fronts" % [best_alt, best_sz])
 
+	# 2b — THE PACT BECAME THE WALL. ToDo #162: the heuristic has had this reason since #137
+	# (`fenced_me_in`) and the LLM had no counterpart on the way OUT — only `TRAP-no-room` on the way in.
+	# Exactly the asymmetry #148 closed one reason earlier: the entry warns, and whoever gets fenced in
+	# AFTER signing is never told.
+	#
+	# ⚠ The bar is 0 free stars, not ECONOMY's 1. Same discipline as the `TRAP-outgrown` verdict: state it
+	# only where every character would agree the room is gone, and let the persona weigh the rest.
+	# ⚠ Event-shaped, like everything else in this block: the turn the last star in reach disappears, or
+	# once at signature if it was already gone. A standing "you are fenced in" would be the wallpaper #120
+	# removed — and this condition, once true, tends to stay true for the rest of the game.
+	# ⚠ Own board only, no fog problem: my systems, the stars I have seen, and MY OWN pacts.
+	# Frequency of the occasion (`docs/sim-runs/lead-basis-160`): the heuristic's own rule accounts for
+	# 101 of 1021 terminations (10 %), spread over the whole game rather than clustered.
+	var fence: Dictionary = AllianceRules.front_situation(state)
+	var my_allies: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
+	var walled := not (fence["border"] as Dictionary).is_empty()
+	for bo in (fence["border"] as Dictionary):
+		if not int(bo) in my_allies:
+			walled = false
+			break
+	if walled and int(fence["free_near"]) == 0:
+		var prev_free_f: int = int(state.get("prev_free_near", -1))
+		if had_hist and prev_free_f > 0:
+			parts.append("the last unclaimed system within reach went this turn, and every neighbour you "
+				+ "still border is an ally — from here this pact is the only thing between you and any "
+				+ "further gain")
+		elif not had_hist:
+			parts.append("you signed with no unclaimed system left within reach and every remaining "
+				+ "neighbour an ally — the pact closes the last direction you could still grow in")
+
 	# 3 — what they did to you. Genuine events all along; unchanged, and the betrayal record is deliberately
 	# NOT time-limited (a broken pact is a fact about the partner, not a passing condition).
 	for r in state.get("relations", []):
@@ -403,7 +433,17 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 		var elim: bool = bool(p.is_eliminated) if (typeof(p) == TYPE_OBJECT) else bool(p.get("is_eliminated", false))
 		if not elim:
 			alive += 1
-	if alive <= 2:
+	# ⚠ ToDo #162 — the `allied_victory` guard, which was missing. Without it this said "it can now take
+	# the shared win" in a ruleset that has no shared win, i.e. the exact opposite of AL-75, which
+	# dissolves a total bloc immediately in that case. AL-75 probably makes the board unreachable — the
+	# engine dissolves during resolution, before the next prompt — but "probably unreachable" is what four
+	# rules in #151 turned out not to be, and a line that contradicts the rules is not worth the risk.
+	# The heuristic has had the honest answer since AL-62: `endgame_deadlock`.
+	if alive <= 2 and not bool(state.get("allied_victory", false)):
+		parts.append("only the two of you are left and a shared win is NOT enabled — while this pact "
+			+ "holds neither of you may attack the other, so the game cannot end at all. Breaking it is "
+			+ "the only move that resolves anything (a solo win is worth %d)" % ShipTypes.SCORE_SOLO_WIN)
+	elif alive <= 2:
 		# ToDo #133 — say what the situation actually IS, not what it used to be. The old line assumed two
 		# survivors and a pact that could not be won with (AL-01b dissolved it). Now the bloc CAN take the
 		# shared win, and the decision each member faces is personal: leaving costs you your share and
@@ -1595,8 +1635,13 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 	# verdict FILTERS (§7.13), so it must only condemn what every character would condemn; using
 	# BALANCED's 1.25 here would strike out pacts a fortress or a merchant would rightly take. The
 	# persona keeps the choice among what is left, which is the whole point of a verdict over a score.
+	# ⚠ ToDo #162 — and the ABSOLUTE floor from AL-84, which the heuristic's entry has applied since #160.
+	# A ratio is a step function at a small denominator: two of my systems against three is 1.5x and one
+	# single star. Without this the verdict would condemn at the entry what the exit no longer treats as a
+	# reason at all — the mirror of the drift AL-76 exists to prevent, and it would cost pacts silently.
 	var out_ratio: float = (float(theirs.size()) / float(owned.size())) if not owned.is_empty() else 0.0
-	if out_ratio >= ShipTypes.ALLY_LEAD_BAR_ECONOMY:
+	if out_ratio >= ShipTypes.ALLY_LEAD_BAR_ECONOMY \
+			and theirs.size() - owned.size() >= ShipTypes.ALLY_LEAD_MIN_GAP:
 		tok.append("TRAP-outgrown")
 	elif mine_after == 0:
 		tok.append("TRAP-no-room")
