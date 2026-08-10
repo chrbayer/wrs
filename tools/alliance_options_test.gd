@@ -110,11 +110,22 @@ func _check_holding_states_its_return_on_both_sides() -> void:
 		# correctly silent — a conquest game has no percentage to work towards. The first version of this
 		# fixture omitted it and the assertions failed against working code.
 		st["victory_condition"] = "dom60"
-		st["owned_systems"] = [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}]
+		# ⚠ ToDo #158 — production, and FIVE NEUTRALS. Without production nothing can be weighted and
+		# `bloc_share` correctly returns nothing at all; without the neutrals this pair would read 80 %,
+		# which is the neutral-blind answer the fix removes. 12 of 30 = 40 %.
+		st["owned_systems"] = [
+			{"position": Vector2(0, 0), "production_rate": 3},
+			{"position": Vector2(10, 0), "production_rate": 3},
+		]
 		st["known_systems"] = [
-			{"owner_id": 1, "position": Vector2(60, 0)},
-			{"owner_id": 1, "position": Vector2(70, 0)},
-			{"owner_id": 2, "position": Vector2(300, 0)},
+			{"owner_id": 1, "position": Vector2(60, 0), "production_rate": 3},
+			{"owner_id": 1, "position": Vector2(70, 0), "production_rate": 3},
+			{"owner_id": 2, "position": Vector2(300, 0), "production_rate": 3},
+			{"owner_id": -1, "position": Vector2(100, 0), "production_rate": 3},
+			{"owner_id": -1, "position": Vector2(110, 0), "production_rate": 3},
+			{"owner_id": -1, "position": Vector2(120, 0), "production_rate": 3},
+			{"owner_id": -1, "position": Vector2(130, 0), "production_rate": 3},
+			{"owner_id": -1, "position": Vector2(140, 0), "production_rate": 3},
 		]
 		return st
 
@@ -145,28 +156,33 @@ func _check_holding_states_its_return_on_both_sides() -> void:
 		_fails.append("a shared win is quoted although the mode does not allow one")
 
 	# d) the ENTRY half: a plain pair states what it would buy, as an admission into a bloc has since #128.
+	var pair_board: Dictionary = board.call(8)
 	var fresh := {"player_id": 0, "current_turn": 10, "allied_victory": true, "alliances": [],
 		"victory_condition": "dom60",
 		"players_info": [{"id": 0, "is_eliminated": false}, {"id": 1, "is_eliminated": false},
 			{"id": 2, "is_eliminated": false}],
-		"owned_systems": [{"position": Vector2(0, 0)}, {"position": Vector2(10, 0)}],
-		"known_systems": [
-			{"owner_id": 1, "position": Vector2(60, 0)},
-			{"owner_id": 1, "position": Vector2(70, 0)},
-			{"owner_id": 2, "position": Vector2(300, 0)},
-		]}
+		"owned_systems": pair_board["owned_systems"],
+		"known_systems": pair_board["known_systems"]}
 	var pair_tag: String = LlmPromptBuilder.bloc_join_tag(fresh, 0, 1)
 	if not "PAIRING" in pair_tag:
 		_fails.append("a plain pair still says nothing about what the pact would buy — got '%s'; that "
 			% pair_tag + "was `nothing extra to weigh`, and it is the commonest move in the game")
 	if not "shared win needs" in pair_tag:
 		_fails.append("the pairing tag does not state the threshold it works towards — got '%s'" % pair_tag)
-	# ⚠ ONE arithmetic: the pair holds 4 of 5 seen empire systems either way, so the two tags must not
-	# print different percentages for the same board. The bloc branch counted own systems by an
-	# `owner_id` that `owned_systems` need not carry, and quoted a lower share than this one.
-	if not "80%" in pair_tag:
-		_fails.append("the pairing share is not 4 of 5 = 80%% — got '%s'; own systems are probably being "
-			% pair_tag + "dropped from the count")
+	# ⚠ ONE arithmetic: the ENTRY tag and the HOLD line below run over the same board, so they must not
+	# print different percentages. The bloc branch counted own systems by an `owner_id` that
+	# `owned_systems` need not carry, and quoted a lower share than this one (#157).
+	if not "40%" in pair_tag:
+		_fails.append("the pairing share is not 12 of 30 production = 40%% — got '%s'; own systems are "
+			% pair_tag + "probably being dropped from the count")
+	# ⚠ ToDo #158 regression guard: 80 % is what this board reads when the five neutrals are dropped from
+	# the denominator. It would tell the model this pair is past a 60 % line it is nowhere near.
+	if "80%" in pair_tag:
+		_fails.append("the neutral-blind share (80%%) is back in the pairing tag — got '%s'" % pair_tag)
+	# ...and the SAME number must come out of the hold line, or entry and holding quote two figures.
+	if not "40%" in st_run:
+		_fails.append("the hold line quotes a different share than the entry tag for the same board — "
+			+ "'%s' against '%s'" % [st_run, pair_tag])
 
 	# e2) ⚠ CONTROL: a CONQUEST game has no percentage to work towards, so both lines must stay silent
 	# even with shared victory on. This is not hypothetical — it is how the fixtures above first failed.
@@ -720,24 +736,35 @@ func _check_ablation_hides_the_line_but_not_the_measurement() -> void:
 func _check_join_tag_states_what_it_BUYS() -> void:
 	var st := _state([{"player_a": 2, "player_b": 3, "status": "active", "id": "al_0"}])
 	st["victory_condition"] = "dom60"
-	st["owned_systems"] = [{"owner_id": 0}, {"owner_id": 0}]
+	st["owned_systems"] = [{"owner_id": 0, "production_rate": 2}, {"owner_id": 0, "production_rate": 2}]
 	var known: Array = []
 	for i in range(3):
-		known.append({"owner_id": 2})
+		known.append({"owner_id": 2, "production_rate": 2})
 	for i in range(2):
-		known.append({"owner_id": 3})
-	known.append({"owner_id": 1})      # the one who would be left outside
-	known.append({"owner_id": -1})     # neutral — must NOT count toward the share
+		known.append({"owner_id": 3, "production_rate": 2})
+	known.append({"owner_id": 1, "production_rate": 2})   # the one who would be left outside
+	# ⚠ ToDo #158 — these four NEUTRALS are the test. The line above them used to read "neutral — must NOT
+	# count toward the share", and that comment was the bug written down as an assertion: the victory rule
+	# divides by ALL map production, unclaimed stars included, so leaving them out of the denominator
+	# inflates every share the prompt quotes. Here it is the difference between 88 % and 58 %, i.e. between
+	# "you are past the winning line" and "you are below it".
+	for i in range(4):
+		known.append({"owner_id": -1, "production_rate": 2})
 	st["known_systems"] = known
 	var tag := LlmPromptBuilder.bloc_join_tag(st, 0, 2)
 
 	# (1) how close the combined bloc already is to the winning threshold, against that threshold.
 	if not "60%" in tag:
 		_fails.append("the join tag does not state the threshold a shared win needs — got '%s'" % tag)
-	# 2 own + 3 (p2) + 2 (p3) = 7 of 8 empire systems seen; the neutral is not an empire system.
-	if not "88%" in tag:
-		_fails.append("the combined share is wrong or missing (expected 88%% of 8 empire systems, "
-			+ "neutrals excluded) — got '%s'" % tag)
+	# 2 own + 3 (p2) + 2 (p3) = 14 production of 24 seen, neutrals included = 58 %.
+	if not "58%" in tag:
+		_fails.append("the combined share is wrong or missing (expected 58%% of 24 production, neutrals "
+			+ "INCLUDED in the denominator) — got '%s'" % tag)
+	# ⚠ REGRESSION GUARD: 88 % is the neutral-blind answer. It must never come back — it put this bloc
+	# above the winning line when the true share is below it.
+	if "88%" in tag:
+		_fails.append("the neutral-blind share (88%%) is back — the denominator is dropping unclaimed "
+			+ "systems again, which is how the prompt promised payouts that could not arrive: '%s'" % tag)
 	# (2) who is left outside — at four players a trio leaves exactly one, and that is the whole point.
 	if not ("p1" in tag and "alone" in tag):
 		_fails.append("the tag does not name who would stand alone against the bloc — got '%s'" % tag)
@@ -750,8 +777,19 @@ func _check_join_tag_states_what_it_BUYS() -> void:
 	var ctag := LlmPromptBuilder.bloc_join_tag(conq, 0, 2)
 	if "needs" in ctag:
 		_fails.append("a winning threshold was quoted under conquest, where none exists — got '%s'" % ctag)
-	if not "88%" in ctag:
+	if not "58%" in ctag:
 		_fails.append("the combined share vanished with the threshold — it is worth knowing either way")
+
+	# ⚠ ToDo #158 — dom75 on the SAME board. The threshold was a literal in five places and the heuristic's
+	# copy had already drifted to a hard 0.6; nothing asked the other modes anything.
+	var d75 := st.duplicate(true)
+	d75["victory_condition"] = "dom75"
+	var tag75 := LlmPromptBuilder.bloc_join_tag(d75, 0, 2)
+	if not "75%" in tag75:
+		_fails.append("dom75 is not quoted as 75%% — the threshold is not following the victory "
+			+ "condition: '%s'" % tag75)
+	if not "58%" in tag75:
+		_fails.append("the bloc's own share moved with the threshold — it must not: '%s'" % tag75)
 
 
 ## ToDo #130 — the ablation for #128's RETURN half, so the control arm sees the pre-#128 wording exactly.
@@ -764,13 +802,17 @@ func _check_join_tag_states_what_it_BUYS() -> void:
 func _check_join_return_ablation_leaves_the_rest_intact() -> void:
 	var st := _state([{"player_a": 2, "player_b": 3, "status": "active", "id": "al_0"}])
 	st["victory_condition"] = "dom60"
-	st["owned_systems"] = [{"owner_id": 0}, {"owner_id": 0}]
+	# ⚠ ToDo #158 — production, or `bloc_share` has nothing to weigh and returns nothing; and NO neutrals
+	# here on purpose, which makes this the control for the fixture above: with an all-empire board the
+	# production basis and the old system count agree exactly (14 of 16 = 88 %), so the 58 % there is the
+	# neutrals and nothing else.
+	st["owned_systems"] = [{"owner_id": 0, "production_rate": 2}, {"owner_id": 0, "production_rate": 2}]
 	var known: Array = []
 	for i in range(3):
-		known.append({"owner_id": 2})
+		known.append({"owner_id": 2, "production_rate": 2})
 	for i in range(2):
-		known.append({"owner_id": 3})
-	known.append({"owner_id": 1})
+		known.append({"owner_id": 3, "production_rate": 2})
+	known.append({"owner_id": 1, "production_rate": 2})
 	st["known_systems"] = known
 
 	var full := LlmPromptBuilder.bloc_join_tag(st, 0, 2)

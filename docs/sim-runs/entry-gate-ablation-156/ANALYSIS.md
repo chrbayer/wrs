@@ -34,6 +34,16 @@ Heuristik nie ein eingehendes Angebot. Gemessen wurde also die halbe Änderung g
 auf 5 Runden — genau auf `SHARED_WIN_MIN_HOLD_TURNS`, die Schwelle, ab der ein Pakt überhaupt etwas
 einbringen kann.
 
+> ⚠ **KORREKTUR (2026-08-10, #158): das „genau" war ein BODEN, kein Ergebnis.** Die Halteklausel (AL-74)
+> rechnete ihren Anteil auf einer Basis, die die unbesetzten Sterne aus dem Nenner ließ, und lag damit
+> fast immer über der Schwelle — sie unterdrückte also **jede** Kündigung während der ersten
+> `SHARED_WIN_MIN_HOLD_TURNS` Runden. Der Median konnte gar nicht unter 5 liegen. Mit richtiger Basis
+> (`docs/sim-runs/share-basis-158`) beträgt die Sofortfluktuation dieses Arms **43 %** statt 22 % und der
+> Median **1** statt 5.
+>
+> Der **Vergleich** hier bleibt gültig: beide Arme trugen dieselbe Klausel, und das Gate hat etwas bewegt.
+> Die **absoluten Haltbarkeitszahlen** beschreiben aber nicht das Eingangsgate, sondern den Rechenfehler.
+
 **Es kostet Menge.** Ohne Gate werden 34 % mehr Pakte geschlossen und 28 % mehr Dreierblöcke erreicht —
 aber sie zerfallen schneller.
 

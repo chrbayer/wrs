@@ -27,6 +27,7 @@ func _init() -> void:
 	_check_a_big_FLEET_is_not_a_reason_to_leave()
 	_check_recency_vetoes_and_memory_only_discounts()
 	_check_a_record_lowers_the_bar_but_does_not_trigger()
+	_check_the_share_reads_a_REAL_system_object()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
 		quit(0)
@@ -171,21 +172,59 @@ func _check_terminate_when_the_pact_only_hinders() -> void:
 ## ⚠ And the hold (#132) has to work the other way: a bloc two turns from paying out must not be broken.
 ## Without this the heuristic would throw away its own victory, having no other way to know one is coming.
 func _check_the_hold_is_a_reason_to_STAY() -> void:
-	# p0+p1 hold 4 of 5 known empire systems — over the dom60 threshold — and the pact is 2 turns old.
-	var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active", "formed_turn": 28}]
-	# p1 holds 3 systems to my 2 — 1.5x, so reason (1) WOULD fire. The bloc holds 5 of 6 known empire
-	# systems, over the dom60 threshold, and the pact is two turns old.
-	var close := _state(2, [1, 1, 1, 2], al)
-	if AiController._evaluate_terminate_alliance(close, 1):
+	# ⚠ ToDo #158 — the board carries PRODUCTION and a victory condition now, because the clause asks
+	# `AllianceRules.bloc_share()`. It used to count SYSTEMS over the player-owned ones it could see and
+	# compare them against a hard-coded `0.6` — two errors that both made a shared win look nearer than it
+	# was, in the one clause that overrides every reason to leave.
+	#
+	# p1 holds 3 systems to my 2 = 1.5x, so reason (1) always WANTS to fire; the only question on every
+	# board below is whether the hold clause holds it back. All neutrals sit out of reach, so the front
+	# situation is identical everywhere and the denominator is the single variable.
+	var board := func(neutrals: int, mode: String, formed: int = 28) -> Dictionary:
+		var al: Array = [{"id": "a0", "player_a": 0, "player_b": 1, "status": "active",
+			"formed_turn": formed}]
+		var st := _state(2, [1, 1, 1, 2], al)
+		st["victory_condition"] = mode
+		for sys in st["owned_systems"]:
+			sys["production_rate"] = 3
+		for k in st["known_systems"]:
+			k["production_rate"] = 3
+		for i in range(neutrals):
+			st["known_systems"].append({"position": Vector2(900, 0), "owner_id": -1,
+				"fighter_count": 0, "bomber_count": 0, "system_id": 400 + i, "production_rate": 3})
+		return st
+
+	# a) 15 of 18 production = 83 %, past dom60, pact two turns old: the win is real, do not throw it away.
+	if AiController._terminate_reason(board.call(0, "dom60"), 1) != "":
 		_fails.append("broke a pact that is inside the hold window with the bloc already over the "
 			+ "threshold — it was two turns from a shared win")
-	# ⚠ Control: the same board with the pact long past the hold behaves by the ordinary reasons again,
-	# or "never break anything" would satisfy the check above.
-	var old_pact := _state(2, [1, 1, 1, 2], [{"id": "a0", "player_a": 0, "player_b": 1,
-		"status": "active", "formed_turn": 2}])
-	if not AiController._evaluate_terminate_alliance(old_pact, 1):
+
+	# b) ⚠ THE THRESHOLD MUST FOLLOW THE MODE. One neutral takes the bloc to 15 of 21 = 71 %: still past
+	# dom60, but short of dom75. The old hard-coded 0.6 answered "stay" to both, so under a dom75 ruleset
+	# the heuristic protected a win that was fifteen points away.
+	if AiController._terminate_reason(board.call(1, "dom60"), 1) != "":
+		_fails.append("71 %% is past the dom60 line and the pact was dropped anyway")
+	if AiController._terminate_reason(board.call(1, "dom75"), 1) == "":
+		_fails.append("held a pact at 71 %% under dom75, where the bar is 75 %% — the hold clause is not "
+			+ "reading the victory condition, it is using a fixed 0.6")
+
+	# c) ⚠ THE NEUTRALS MUST COUNT. Eight unclaimed stars put the same bloc at 15 of 42 = 36 %, nowhere
+	# near any threshold. Counting only empire systems this board still reads 83 %, and the clause would
+	# suppress every reason to leave for the first five turns of every early-game pact.
+	var far_off: String = AiController._terminate_reason(board.call(8, "dom60"), 1)
+	if far_off != "outgrows_me":
+		_fails.append("at 36 %% of visible production the hold clause still fired (got '%s') — unclaimed "
+			% far_off + "systems are being dropped from the denominator")
+
+	# d) ⚠ Control: past the hold window the ordinary reasons fire again, or "never break anything" would
+	# satisfy (a) and (b) on its own.
+	if AiController._terminate_reason(board.call(0, "dom60", 2), 1) == "":
 		_fails.append("control failed — past the hold the ordinary reasons no longer fire either, so "
 			+ "the check above proves nothing about the hold")
+
+	# e) ⚠ Control: a conquest game has no share threshold, so the clause can never fire.
+	if AiController._terminate_reason(board.call(0, "conquest"), 1) == "":
+		_fails.append("a shared win was protected in a conquest game, where there is none")
 
 
 ## ⚠ A reason to leave is not a reason for EVERY character to leave.
@@ -546,3 +585,46 @@ func _check_a_big_FLEET_is_not_a_reason_to_leave() -> void:
 	if not AiController._evaluate_terminate_alliance(bigger, 1):
 		_fails.append("control failed — a partner at 1.5x my SYSTEMS is not left either, so termination "
 			+ "has been disabled rather than re-based")
+
+
+## ⚠ ToDo #158 — the OBJECT branch of `AllianceRules._prod`, which every fixture in this file misses.
+##
+## `owned_systems` holds real `StarSystem` nodes in every path that matters — SP, MP and the simulator all
+## go through `AiController._build_state` — while `known_systems` holds Dictionaries. Every test board here
+## and in `alliance_options_test` is Dictionaries on both sides, so the branch that actually runs in a game
+## was covered by nothing. If `production_rate` were renamed on the node, `bloc_share` would quietly return
+## `{}`, the two prompt lines would fall silent and the hold clause would stop firing — and all 29 checks
+## would still pass. That is the shape of defect this whole series keeps finding (AL-79), so it gets an
+## assertion rather than an assumption.
+func _check_the_share_reads_a_REAL_system_object() -> void:
+	var s0 := StarSystem.new()
+	s0.system_id = 100
+	s0.owner_id = 0
+	s0.production_rate = 4
+	var s1 := StarSystem.new()
+	s1.system_id = 101
+	s1.owner_id = 0
+	s1.production_rate = 4
+	var st := {
+		"player_id": 0,
+		"victory_condition": "dom60",
+		"owned_systems": [s0, s1],
+		"known_systems": [
+			{"owner_id": 1, "production_rate": 4, "position": Vector2(60, 0)},
+			{"owner_id": -1, "production_rate": 8, "position": Vector2(90, 0)},
+		],
+	}
+	# Pair (0,1) holds 8 + 4 = 12 of 20 total production = 60 %; three systems between them.
+	var sh: Dictionary = AllianceRules.bloc_share(st, [0, 1])
+	if sh.is_empty():
+		_fails.append("bloc_share read nothing at all from real StarSystem nodes — production_rate is not "
+			+ "being reached on the object branch, and both prompt lines plus the hold clause go silent")
+	elif int(sh.get("pct", -1)) != 60:
+		_fails.append("the share over real StarSystem nodes is %s%%, expected 60%% — 33%% would mean the "
+			% str(sh.get("pct", -1)) + "two OWN systems contributed nothing")
+	elif int(sh.get("count", -1)) != 3:
+		_fails.append("the pair's system count is %s, expected 3" % str(sh.get("count", -1)))
+	elif int(sh.get("need", -1)) != 60:
+		_fails.append("dom60 did not come back as 60%% — got %s" % str(sh.get("need", -1)))
+	s0.free()
+	s1.free()

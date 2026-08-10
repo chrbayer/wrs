@@ -97,6 +97,80 @@ static func front_situation(state: Dictionary) -> Dictionary:
 		"dominance": float(state.get("own_dominance", -1.0))}
 
 
+## FUT-49 / ToDo #158 — THE WINNING THRESHOLD, asked instead of restated.
+##
+## `main._victory_result()` decides the game with it, `_build_stats_victory()` prints it, the prompt quotes
+## it to the model and the heuristic's hold clause thresholds on it. That was five copies of
+## "0.75 if dom75 else 0.60", and one had already drifted: the heuristic hard-coded `0.6`, so under a dom75
+## ruleset it believed a shared win was fifteen points closer than it was — and refused to leave a pact
+## for it. Same shape as AL-79, one layer up: the copy that drifts is the one nobody looks at.
+##
+## 0.0 means the mode has no share threshold (conquest); callers read that as "there is nothing to say".
+static func victory_share(victory_condition: String) -> float:
+	match victory_condition:
+		"dom60":
+			return ShipTypes.VICTORY_SHARE_DOM60
+		"dom75":
+			return ShipTypes.VICTORY_SHARE_DOM75
+		_:
+			return 0.0
+
+
+static func _prod(sys) -> float:
+	if sys is Dictionary:
+		return float(sys.get("production_rate", 0))
+	return float(sys.production_rate)
+
+
+## FUT-49 / ToDo #158 — what a GROUP of players holds towards the winning threshold, on the basis the
+## victory rule actually uses, limited to what this player has seen.
+##
+## ⚠ THE BASIS IS THE WHOLE POINT, and both branches had it wrong in the same direction. `_victory_result`
+## divides a player's PRODUCTION by the production of ALL systems — neutral and rebel included. Both AI
+## copies counted SYSTEMS and divided by the player-owned ones alone, dropping every unclaimed star out of
+## the denominator. On a small map that is 16 of 20 systems at turn 1, so a pair holding two of the four
+## empire stars it could see read as "50 % of the way there" when its true share was nearer a tenth of the
+## threshold. The prompt promised a payout that could not arrive (AL-81) and the heuristic's hold clause
+## refused to leave a pact in order to protect it (AL-74).
+##
+## Neutral and rebel systems therefore count in the DENOMINATOR and never in the numerator: they are
+## production nobody holds yet, which is exactly how the victory rule treats them.
+##
+## Fog-limited on purpose, and that bias is the honest one: what a player cannot see is missing from the
+## denominator too, so the figure reads high for a player who has scouted little. The alternative is
+## quoting a number from systems they have no right to know.
+##
+## Returns `{}` when nothing is visible. `pct`/`need` are whole percents; `count` is the group's system
+## COUNT, which stays a count because the one caller that uses it states it as one.
+static func bloc_share(state: Dictionary, group: Array) -> Dictionary:
+	var pid: int = int(state.get("player_id", -1))
+	var mine_counts: bool = pid in group
+	var group_prod := 0.0
+	var total_prod := 0.0
+	var count := 0
+	for sys in state.get("owned_systems", []):
+		var p: float = _prod(sys)
+		total_prod += p
+		if mine_counts:
+			group_prod += p
+			count += 1
+	# `known_systems` never contains the viewer's own systems (AiController builds it with
+	# `sys.owner_id != player_id`), so nothing is counted twice.
+	for k in state.get("known_systems", []):
+		total_prod += _prod(k)
+		var o: int = int(k.get("owner_id", -1)) if k is Dictionary else int(k.owner_id)
+		if o >= 0 and o in group:
+			group_prod += _prod(k)
+			count += 1
+	if total_prod <= 0.0:
+		return {}
+	return {
+		"pct": int(round(100.0 * group_prod / total_prod)),
+		"need": int(round(100.0 * victory_share(str(state.get("victory_condition", "conquest"))))),
+		"count": count,
+	}
+
+
 ## May these two even open a negotiation? Replaces the old blanket "either side is allied → no" (AL-01).
 ##
 ## Two things still block, for reasons that are not the old one:

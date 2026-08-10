@@ -1,9 +1,68 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#158`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#160`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
+
+- **#158 ✅ Eine Siegschwelle, fünf Kopien — und die Bezugsgröße war weiter auseinander als die Zahl**
+  (AL-82, `docs/sim-runs/share-basis-158`). Entstanden als Nebenprodukt der Frage, ob Heuristik und LLM
+  untereinander stimmig sind: beim Einsammeln der letzten Literale fiel auf, dass `0.75 if dom75 else 0.60`
+  an vier Stellen steht und die Heuristik daneben ein nacktes `0.6` führt.
+  - **Der kleinere Teil war die Zahl, der größere der Nenner.** `main._victory_result()` teilt **Produktion**
+    durch **alle** Systeme, neutrale und rebellische eingeschlossen. Beide KI-Zweige zählten **Systeme** und
+    teilten nur durch die **gesehenen Spieler**systeme. Auf `small`/4 Spieler sind anfangs 16 von 20
+    Systemen unbesetzt — der Nenner ließ also den größten Teil der Karte weg.
+  - Reparatur: `AllianceRules.victory_share()` und `AllianceRules.bloc_share()` sind die einzigen Stellen;
+    beide KI-Zweige, die Siegprüfung und der Statistik-Screen fragen sie. Dazu die letzten vier Literale
+    der Bündnislogik nach `ship_types.gd` (`ALLY_BETRAY_LEAD_*`, `ALLY_LEAD_GAP_STEP`,
+    `ALLY_PACT_AGE_MENTION_TURNS`) und die 1,25 im Prompt auf `ALLY_LEAD_BAR_BALANCED`.
+  - ⚠ **Eine Falle beim Vereinheitlichen selbst:** `victory_share()` liefert 0.0 für einen unbekannten
+    Modus, und `anteil >= 0.0` ist für **jeden** Spieler wahr. Der alte Ausdruck brauchte keinen Schutz,
+    der neue schon — sonst hätte eine Zeile „eine Quelle statt fünf" den Sofortsieg aller eingebaut.
+  - **Was die Sonde ergab** (447 Pakte, wahrer Anteil an der Gesamtkarte bei Vertragsschluss): Paare, die
+    schon ≥ 60 % halten, sind **6,0 %** — nicht die in `HOLD-157.md` behaupteten 31,9 %. Median 34,9 %.
+    Bei 94 % der Pakte hat der Prompt eine Auszahlung zugesagt, die nicht kommen konnte. Korrekturblöcke
+    stehen in `HOLD-157.md` und in AL-81.
+  - ⚠ **Der eigentliche Befund war die Halteklausel.** Sie überschreibt jeden Kündigungsgrund, solange die
+    Uhr läuft und der Block über der Schwelle liegt — auf der falschen Basis lag er das fast immer. Damit
+    konnte die Heuristik in den ersten fünf Runden nahezu jedes Pakts gar nicht kündigen.
+
+    | (Diplo-Arm, 800 Spiele) | HEAD | #158 |
+    |---|---|---|
+    | binnen 1 Runde gekündigt | 22 % | **43 %** |
+    | Median Runden bis Kündigung | 5 | **1** |
+    | geteilte Siege | 266 | 262 |
+    | Zeitabläufe | 425 | 429 |
+
+    Ausgang unverändert, Kontrollarm bitgleich (626). → **#159**
+  - ⚠ **Korrektur an #156.** Dort steht, das Eingangsgate hebe die Paktdauer „genau auf
+    `SHARED_WIN_MIN_HOLD_TURNS`". Das war ein **Boden**, kein Ergebnis. Der Vergleich in #156 bleibt gültig
+    (beide Arme trugen dieselbe Klausel), die absoluten Haltbarkeitszahlen nicht.
+  - Grundlinienarm reproduziert `sighted-155` bitgenau — damit ist belegt, dass #156/#157 reine
+    Prompt-Arbeit waren und der Vergleich sauber ist.
+  - Neu abgesichert: `run_checks.sh alli` (neutralenreiches Brett muss 58 % lesen, nicht die
+    neutralenblinden 88 %; dom75 als 75 %; Kontrollbrett ohne Neutrale, wo beide Basen übereinstimmen) und
+    `hdip` (Halteklausel folgt der Siegbedingung, drei Bretter bei 83/71/36 %) — **plus** eine Zusicherung
+    über einen **echten `StarSystem`-Knoten**: sämtliche Fixtures beider Dateien sind Dictionaries, der
+    Objektzweig von `_prod` lief in keinem Test, obwohl er in jedem Spiel läuft.
+  - Gegenprobe in beide Richtungen gefahren: alte Basis wieder eingesetzt → jede neue Zusicherung
+    scheitert am **gemeldeten** Symptom (88 %/80 %, dom75 ignoriert, Conquest nicht still); Objektzweig
+    kaputtgemacht → 33 % statt 60 %, wie vorhergesagt.
+
+- **#159** **43 % der Pakte sterben binnen einer Runde — und das war schon immer so, nur verdeckt.**
+  Aufgedeckt von #158: die Haltbarkeit, die #151/#156 gemessen haben, kam zum großen Teil aus einer
+  Halteklausel, die auf falscher Basis rechnete. Richtig gerechnet hat die Heuristik keinen Grund, einen
+  frischen Pakt zu behalten — der geteilte Sieg ist bei Vertragsschluss im Median 25 Punkte entfernt.
+  Das widerspricht der Prämisse von FUT-49 („Bündnisse als Entscheidung") unmittelbar.
+  ⚠ **Erst messen, welcher Grund die Sofortkündigungen trägt.** Die Gründe sind seit #151 als Token
+  benannt (`outgrows_me`, `fenced_me_in`, `allied_with_my_attacker`, `endgame_*`) und damit zählbar —
+  genau der Weg, der bei #150 funktionierte. #149/#150 waren zwei wirkungslose Reparaturen, die aus dem
+  Raten entstanden sind; das ist hier der teuerste Fehler, den man wiederholen kann.
+  **Offene Kandidaten, ausdrücklich als Vermutungen:** (a) das Eingangsgate lässt Pakte zu, deren
+  Kündigungsgrund eine Runde später entsteht, (b) `outgrows_me` feuert auf Schwankungen von ein, zwei
+  Systemen bei kleinen Reichen, (c) es fehlt schlicht ein Ertrag des Haltens, den die Heuristik sehen
+  kann — der geteilte Sieg ist zu weit weg, um zu tragen.
 
 - **#99** **FUT-49 Umsetzung läuft** — Plan in `FUT-49-BUENDNISOEKONOMIE-PLANUNG.md` §8, fünf Stufen, jede
   für sich lauffähig und mit einem Test, der ohne die Änderung fehlschlägt.

@@ -24,6 +24,15 @@ der Test schlägt dann an.
 
 ## Die Paarungs-Marke am Eingang
 
+> ⚠ **KORREKTUR (2026-08-10, #158): die Tabelle unten ist auf der FALSCHEN Bezugsgröße gerechnet.**
+> „Alle Spielersysteme" lässt die unbesetzten Sterne aus dem Nenner — die Siegregel teilt aber durch die
+> Produktion **aller** Systeme, neutrale eingeschlossen. Auf `small`/4 Spieler sind das anfangs 16 von 20.
+> Nachgemessen auf der richtigen Basis (447 Pakte, `docs/sim-runs/share-basis-158`): Paare, die bei
+> Vertragsschluss schon ≥ 60 % halten, sind nicht 31,9 % sondern **6,0 %**; der Median liegt bei 34,9 %.
+> Die Schlussfolgerung unten („bei drei von vier Pakten entscheidungsrelevant") ist damit hinfällig.
+> Die Zahl im Abschnitt davor — 55,6 % der Paktrunden mit laufender Uhr — bleibt gültig, sie hängt allein
+> an `bloc_age`.
+
 Bei Vertragsschluss, gemessen am kombinierten Anteil der beiden an allen Spielersystemen:
 
 | Lage | Anteil der Pakte |

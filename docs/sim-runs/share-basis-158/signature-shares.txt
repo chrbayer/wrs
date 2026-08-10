@@ -1,0 +1,447 @@
+          ..........PROBE158 turn=11 share=0.4062
+          ........PROBE158 turn=9 share=0.3036
+          .....................PROBE158 turn=22 share=0.2687
+.........*...PROBE158 turn=35 share=0.5455
+          .............PROBE158 turn=14 share=0.4688
+..PROBE158 turn=16 share=0.2344
+PROBE158 turn=16 share=0.4688
+....................PROBE158 turn=36 share=0.2333
+          ...PROBE158 turn=4 share=0.2500
+..............PROBE158 turn=18 share=0.5614
+PROBE158 turn=18 share=0.3860
+          .............PROBE158 turn=14 share=0.2698
+.................................................................PROBE158 turn=79 share=0.3039
+          .........PROBE158 turn=10 share=0.3636
+          .............PROBE158 turn=14 share=0.4857
+          ..............PROBE158 turn=15 share=0.5441
+          ....PROBE158 turn=5 share=0.1765
+...........*....................PROBE158 turn=37 share=0.3333
+......PROBE158 turn=43 share=0.5402
+          .....PROBE158 turn=6 share=0.2500
+...................PROBE158 turn=25 share=0.3857
+          ......PROBE158 turn=7 share=0.2712
+.............PROBE158 turn=20 share=0.1892
+..............PROBE158 turn=34 share=0.5513
+          ...........PROBE158 turn=12 share=0.3125
+.........PROBE158 turn=21 share=0.3438
+          ..........PROBE158 turn=11 share=0.3607
+....................................PROBE158 turn=47 share=0.4648
+          .........PROBE158 turn=10 share=0.2949
+........*............PROBE158 turn=31 share=0.7500
+          .......PROBE158 turn=8 share=0.3065
+......*.PROBE158 turn=16 share=0.3871
+PROBE158 turn=16 share=0.4194
+          .........PROBE158 turn=10 share=0.2373
+........*........PROBE158 turn=27 share=0.7429
+          ...........PROBE158 turn=12 share=0.4478
+          .........PROBE158 turn=10 share=0.3750
+........PROBE158 turn=18 share=0.6207
+PROBE158 turn=18 share=0.5172
+          .....PROBE158 turn=6 share=0.2679
+...............PROBE158 turn=21 share=0.4151
+PROBE158 turn=21 share=0.3019
+          .........PROBE158 turn=10 share=0.2833
+.......PROBE158 turn=17 share=0.4925
+          .......PROBE158 turn=8 share=0.2727
+..............PROBE158 turn=22 share=0.5088
+PROBE158 turn=22 share=0.5614
+          .....PROBE158 turn=6 share=0.1967
+............PROBE158 turn=18 share=0.4375
+.......PROBE158 turn=25 share=0.5294
+          ........PROBE158 turn=9 share=0.3396
+          .......PROBE158 turn=8 share=0.2241
+.......PROBE158 turn=15 share=0.3000
+          ........PROBE158 turn=9 share=0.2500
+.........PROBE158 turn=18 share=0.2419
+.PROBE158 turn=19 share=0.3065
+          ............PROBE158 turn=13 share=0.2909
+.........PROBE158 turn=22 share=0.1803
+          .....PROBE158 turn=6 share=0.2885
+.PROBE158 turn=7 share=0.2778
+......PROBE158 turn=13 share=0.2727
+........*........PROBE158 turn=30 share=0.4600
+          ......PROBE158 turn=7 share=0.2031
+.......PROBE158 turn=14 share=0.0984
+............*...........................PROBE158 turn=54 share=0.4559
+          .........PROBE158 turn=10 share=0.3036
+..PROBE158 turn=12 share=0.3333
+PROBE158 turn=12 share=0.3000
+          ........PROBE158 turn=9 share=0.2537
+          .......PROBE158 turn=8 share=0.3125
+.........................PROBE158 turn=33 share=0.6264
+          ........PROBE158 turn=9 share=0.2319
+...........PROBE158 turn=20 share=0.4156
+..........PROBE158 turn=30 share=0.6512
+          .....PROBE158 turn=6 share=0.3333
+.........PROBE158 turn=15 share=0.3929
+.............................................*PROBE158 turn=61 share=0.4921
+          ..........PROBE158 turn=11 share=0.4247
+.........PROBE158 turn=20 share=0.4217
+...........PROBE158 turn=31 share=0.6410
+          .......PROBE158 turn=8 share=0.2687
+.......PROBE158 turn=15 share=0.4058
+.........PROBE158 turn=24 share=0.5641
+          .....PROBE158 turn=6 share=0.2759
+          .............PROBE158 turn=14 share=0.2000
+          ....PROBE158 turn=5 share=0.2333
+.......PROBE158 turn=12 share=0.3279
+          .............PROBE158 turn=14 share=0.4068
+.......PROBE158 turn=21 share=0.2833
+...........................PROBE158 turn=48 share=0.2597
+          ........PROBE158 turn=9 share=0.2308
+.......PROBE158 turn=16 share=0.3000
+......................PROBE158 turn=38 share=0.4658
+          ...........PROBE158 turn=12 share=0.3692
+..........PROBE158 turn=22 share=0.4074
+.........PROBE158 turn=31 share=0.3924
+          .......PROBE158 turn=8 share=0.2308
+..........PROBE158 turn=18 share=0.4118
+...................PROBE158 turn=37 share=0.7826
+          ......PROBE158 turn=7 share=0.2131
+.......PROBE158 turn=14 share=0.3175
+          .....PROBE158 turn=6 share=0.2121
+...*...............PROBE158 turn=25 share=0.6349
+          ...PROBE158 turn=4 share=0.2222
+..................................*.PROBE158 turn=40 share=0.3763
+          ...........PROBE158 turn=12 share=0.3284
+..PROBE158 turn=14 share=0.4058
+..........PROBE158 turn=24 share=0.3824
+          ...............PROBE158 turn=16 share=0.2727
+..............PROBE158 turn=30 share=0.5000
+          ......PROBE158 turn=7 share=0.2857
+          .............PROBE158 turn=14 share=0.3846
+..........PROBE158 turn=24 share=0.4533
+..............*..................PROBE158 turn=57 share=0.5753
+          .................PROBE158 turn=18 share=0.1159
+....................................PROBE158 turn=54 share=0.5747
+          .....PROBE158 turn=6 share=0.3509
+...........PROBE158 turn=17 share=0.5000
+...............*.PROBE158 turn=34 share=0.5730
+          .........PROBE158 turn=10 share=0.3188
+..................PROBE158 turn=28 share=0.3056
+          ..........PROBE158 turn=11 share=0.3889
+.............*......PROBE158 turn=31 share=0.6964
+          ....PROBE158 turn=5 share=0.3333
+.............PROBE158 turn=18 share=0.4769
+..................*PROBE158 turn=37 share=0.5526
+          .......PROBE158 turn=8 share=0.3214
+....................PROBE158 turn=28 share=0.2609
+.............................PROBE158 turn=57 share=0.2778
+          ..............PROBE158 turn=15 share=0.3699
+.................PROBE158 turn=32 share=0.3563
+          ......................PROBE158 turn=23 share=0.4058
+          ..........PROBE158 turn=11 share=0.2000
+.....................................PROBE158 turn=48 share=0.3647
+          .....PROBE158 turn=6 share=0.2963
+..PROBE158 turn=8 share=0.4737
+PROBE158 turn=8 share=0.3684
+..........................PROBE158 turn=34 share=0.4459
+.......................*........PROBE158 turn=66 share=0.4646
+          .......PROBE158 turn=8 share=0.2857
+.......PROBE158 turn=15 share=0.0923
+...........PROBE158 turn=26 share=0.3594
+          .....PROBE158 turn=6 share=0.3019
+.................PROBE158 turn=23 share=0.4559
+          ...........*....PROBE158 turn=17 share=0.6250
+          .....PROBE158 turn=6 share=0.1964
+...........PROBE158 turn=17 share=0.4590
+.......PROBE158 turn=24 share=0.3889
+..............PROBE158 turn=38 share=0.5119
+          .........PROBE158 turn=10 share=0.2836
+          ..........PROBE158 turn=11 share=0.3175
+.......PROBE158 turn=18 share=0.2667
+          .......PROBE158 turn=8 share=0.1967
+..........PROBE158 turn=18 share=0.3143
+          .........PROBE158 turn=10 share=0.3333
+..........PROBE158 turn=20 share=0.4098
+          ....PROBE158 turn=5 share=0.2373
+.......PROBE158 turn=12 share=0.2540
+...................PROBE158 turn=31 share=0.4306
+..........................PROBE158 turn=57 share=0.5870
+          .............PROBE158 turn=14 share=0.2222
+......*PROBE158 turn=21 share=0.5325
+          .................PROBE158 turn=18 share=0.4648
+.PROBE158 turn=19 share=0.4930
+......................PROBE158 turn=41 share=0.7273
+          ...............................PROBE158 turn=32 share=0.5479
+          ...PROBE158 turn=4 share=0.1897
+.....................PROBE158 turn=25 share=0.3281
+          .....PROBE158 turn=6 share=0.2364
+...................*PROBE158 turn=26 share=0.4444
+          ............PROBE158 turn=13 share=0.1905
+...............PROBE158 turn=28 share=0.4430
+          .....PROBE158 turn=6 share=0.2632
+................*....PROBE158 turn=27 share=0.5625
+          .............PROBE158 turn=14 share=0.1429
+.........PROBE158 turn=23 share=0.4127
+.............PROBE158 turn=36 share=0.1519
+          ...............PROBE158 turn=16 share=0.5714
+.PROBE158 turn=17 share=0.5273
+          ...................PROBE158 turn=20 share=0.1500
+.......PROBE158 turn=27 share=0.2394
+          .....PROBE158 turn=6 share=0.2807
+.........PROBE158 turn=15 share=0.3810
+.....................................*....PROBE158 turn=57 share=0.5732
+          ...........PROBE158 turn=12 share=0.4098
+...........PROBE158 turn=23 share=0.4930
+........................PROBE158 turn=47 share=0.4133
+          ........PROBE158 turn=9 share=0.2586
+.......PROBE158 turn=16 share=0.3125
+          .................PROBE158 turn=18 share=0.2857
+.........PROBE158 turn=27 share=0.2987
+          .........PROBE158 turn=10 share=0.3188
+...PROBE158 turn=13 share=0.3521
+PROBE158 turn=13 share=0.3803
+          ........PROBE158 turn=9 share=0.3667
+.......PROBE158 turn=16 share=0.5882
+          ..............PROBE158 turn=15 share=0.5075
+          ....PROBE158 turn=5 share=0.2549
+....................PROBE158 turn=25 share=0.3649
+............PROBE158 turn=37 share=0.3086
+....................PROBE158 turn=57 share=0.5455
+...................PROBE158 turn=76 share=0.5872
+          .....PROBE158 turn=6 share=0.2500
+.......PROBE158 turn=13 share=0.4355
+          ...........PROBE158 turn=12 share=0.1455
+...............PROBE158 turn=27 share=0.3385
+          ........PROBE158 turn=9 share=0.2167
+..........PROBE158 turn=19 share=0.6061
+          ..........PROBE158 turn=11 share=0.2000
+...........PROBE158 turn=22 share=0.2623
+.PROBE158 turn=23 share=0.4590
+          ..........PROBE158 turn=11 share=0.4355
+.......PROBE158 turn=18 share=0.2794
+          .............PROBE158 turn=14 share=0.5152
+          ............PROBE158 turn=13 share=0.3291
+...............................PROBE158 turn=44 share=0.3611
+          .............PROBE158 turn=14 share=0.3651
+          ..........PROBE158 turn=11 share=0.3860
+.............PROBE158 turn=24 share=0.5714
+          .....PROBE158 turn=6 share=0.2308
+          .......PROBE158 turn=8 share=0.4167
+.PROBE158 turn=9 share=0.3871
+.....................PROBE158 turn=30 share=0.5581
+          ...PROBE158 turn=4 share=0.3000
+.....................................PROBE158 turn=41 share=0.3077
+          ............PROBE158 turn=13 share=0.4688
+          ....PROBE158 turn=5 share=0.1846
+.......PROBE158 turn=12 share=0.1587
+          ...........PROBE158 turn=12 share=0.3529
+.......PROBE158 turn=19 share=0.4154
+...............PROBE158 turn=34 share=0.3333
+          .....PROBE158 turn=6 share=0.2373
+..........PROBE158 turn=16 share=0.2258
+..................PROBE158 turn=34 share=0.5000
+          ....PROBE158 turn=5 share=0.2642
+...............................PROBE158 turn=36 share=0.2656
+.........................PROBE158 turn=61 share=0.5581
+          .....PROBE158 turn=6 share=0.2069
+..................................PROBE158 turn=40 share=0.4021
+          .............PROBE158 turn=14 share=0.2727
+          .................PROBE158 turn=18 share=0.3067
+          ........PROBE158 turn=9 share=0.3390
+..PROBE158 turn=11 share=0.4483
+PROBE158 turn=11 share=0.4138
+          ......PROBE158 turn=7 share=0.3455
+.......PROBE158 turn=14 share=0.2931
+          .......PROBE158 turn=8 share=0.3500
+          ........PROBE158 turn=9 share=0.3175
+.........PROBE158 turn=18 share=0.3788
+.......PROBE158 turn=25 share=0.2571
+............................*....PROBE158 turn=58 share=0.7470
+          ................PROBE158 turn=17 share=0.3429
+.........................PROBE158 turn=42 share=0.3500
+          .......PROBE158 turn=8 share=0.2344
+..................*.........PROBE158 turn=36 share=0.4583
+          ...............PROBE158 turn=16 share=0.4754
+..........*PROBE158 turn=27 share=0.4310
+          .......PROBE158 turn=8 share=0.3725
+          ........PROBE158 turn=9 share=0.4062
+....................PROBE158 turn=29 share=0.4384
+          .......PROBE158 turn=8 share=0.2667
+............PROBE158 turn=20 share=0.5862
+          ........PROBE158 turn=9 share=0.2982
+          ..............PROBE158 turn=15 share=0.2308
+.........PROBE158 turn=24 share=0.3438
+.......................PROBE158 turn=47 share=0.4328
+          ....................PROBE158 turn=21 share=0.3699
+...........PROBE158 turn=32 share=0.5195
+...........PROBE158 turn=43 share=0.5278
+          ........PROBE158 turn=9 share=0.3000
+.........PROBE158 turn=18 share=0.4154
+          ......PROBE158 turn=7 share=0.1852
+.......PROBE158 turn=14 share=0.3509
+........PROBE158 turn=22 share=0.4265
+.......PROBE158 turn=29 share=0.3378
+          ..................PROBE158 turn=19 share=0.3472
+          ....PROBE158 turn=5 share=0.2500
+.......PROBE158 turn=12 share=0.3793
+..................PROBE158 turn=30 share=0.4091
+          ........PROBE158 turn=9 share=0.2419
+...........PROBE158 turn=20 share=0.4853
+.........PROBE158 turn=29 share=0.6712
+          ........PROBE158 turn=9 share=0.2794
+.......................PROBE158 turn=32 share=0.6071
+          .......PROBE158 turn=8 share=0.3036
+.......PROBE158 turn=15 share=0.2909
+................PROBE158 turn=31 share=0.4925
+          ....PROBE158 turn=5 share=0.2321
+.......PROBE158 turn=12 share=0.1579
+          ...PROBE158 turn=4 share=0.2333
+.............PROBE158 turn=17 share=0.2951
+          ..............................PROBE158 turn=31 share=0.5000
+          ........PROBE158 turn=9 share=0.2373
+.........*.........PROBE158 turn=28 share=0.5000
+          ..........PROBE158 turn=11 share=0.2388
+..............................................PROBE158 turn=57 share=0.7108
+          .....PROBE158 turn=6 share=0.2167
+....................................................PROBE158 turn=58 share=0.1412
+          .........PROBE158 turn=10 share=0.3333
+........................PROBE158 turn=34 share=0.4881
+          .........PROBE158 turn=10 share=0.3636
+..........PROBE158 turn=20 share=0.2535
+......*..........PROBE158 turn=37 share=0.4872
+          .................PROBE158 turn=18 share=0.2097
+.......PROBE158 turn=25 share=0.2857
+..............................PROBE158 turn=55 share=0.5370
+.........PROBE158 turn=64 share=0.7797
+          .....PROBE158 turn=6 share=0.1875
+.......................PROBE158 turn=29 share=0.5949
+          .......PROBE158 turn=8 share=0.2769
+          ........PROBE158 turn=9 share=0.2462
+...........PROBE158 turn=20 share=0.3521
+          ......PROBE158 turn=7 share=0.2131
+.......................PROBE158 turn=30 share=0.3636
+          ...........PROBE158 turn=12 share=0.3611
+..........................PROBE158 turn=38 share=0.5200
+.............PROBE158 turn=51 share=0.3867
+          ...PROBE158 turn=4 share=0.2000
+.......PROBE158 turn=11 share=0.2740
+PROBE158 turn=11 share=0.2603
+........................PROBE158 turn=35 share=0.3378
+          ........PROBE158 turn=9 share=0.1452
+          ....PROBE158 turn=5 share=0.2034
+.........PROBE158 turn=14 share=0.3000
+PROBE158 turn=14 share=0.3667
+          .....PROBE158 turn=6 share=0.3265
+....................PROBE158 turn=26 share=0.2632
+          ...PROBE158 turn=4 share=0.2037
+..............PROBE158 turn=18 share=0.5690
+..............................PROBE158 turn=48 share=0.5362
+          ..........PROBE158 turn=11 share=0.2419
+...PROBE158 turn=14 share=0.4032
+PROBE158 turn=14 share=0.3387
+.............PROBE158 turn=27 share=0.3188
+...........PROBE158 turn=38 share=0.5811
+          ..................PROBE158 turn=19 share=0.3425
+.........PROBE158 turn=28 share=0.4615
+PROBE158 turn=28 share=0.6410
+          .....PROBE158 turn=6 share=0.2632
+.............*PROBE158 turn=20 share=0.3500
+          ........PROBE158 turn=9 share=0.2241
+...PROBE158 turn=12 share=0.4426
+PROBE158 turn=12 share=0.3934
+          .......PROBE158 turn=8 share=0.2877
+..........PROBE158 turn=18 share=0.2368
+......PROBE158 turn=24 share=0.6282
+          .........PROBE158 turn=10 share=0.1607
+          ................PROBE158 turn=17 share=0.3429
+..PROBE158 turn=19 share=0.3056
+..............PROBE158 turn=33 share=0.4937
+          ............PROBE158 turn=13 share=0.2676
+.......PROBE158 turn=20 share=0.4265
+          ....PROBE158 turn=5 share=0.2258
+.......PROBE158 turn=12 share=0.2698
+          .......PROBE158 turn=8 share=0.2857
+.........PROBE158 turn=17 share=0.5294
+          ..............PROBE158 turn=15 share=0.4762
+.................PROBE158 turn=32 share=0.6102
+          ....PROBE158 turn=5 share=0.2787
+.......PROBE158 turn=12 share=0.2857
+................*.PROBE158 turn=30 share=0.6061
+          .........PROBE158 turn=10 share=0.3333
+.......PROBE158 turn=17 share=0.3548
+          ...........PROBE158 turn=12 share=0.2787
+          .....PROBE158 turn=6 share=0.2833
+...........PROBE158 turn=17 share=0.2903
+.....................PROBE158 turn=38 share=0.2468
+          ......PROBE158 turn=7 share=0.2586
+.............PROBE158 turn=20 share=0.4815
+          ................PROBE158 turn=17 share=0.2535
+          ...PROBE158 turn=4 share=0.1765
+..........................PROBE158 turn=30 share=0.2651
+          .........................PROBE158 turn=26 share=0.3333
+.......PROBE158 turn=33 share=0.6125
+          .....PROBE158 turn=6 share=0.2034
+......PROBE158 turn=12 share=0.1967
+.........PROBE158 turn=21 share=0.4348
+.............PROBE158 turn=34 share=0.2949
+          ...PROBE158 turn=4 share=0.2931
+.......PROBE158 turn=11 share=0.3448
+..........PROBE158 turn=21 share=0.5323
+          ...............PROBE158 turn=16 share=0.3607
+............PROBE158 turn=28 share=0.3247
+          .............PROBE158 turn=14 share=0.4688
+....PROBE158 turn=18 share=0.4478
+PROBE158 turn=18 share=0.5373
+          ...............PROBE158 turn=16 share=0.4667
+          ..............PROBE158 turn=15 share=0.4630
+          .................PROBE158 turn=18 share=0.4364
+          .......PROBE158 turn=8 share=0.2537
+.......PROBE158 turn=15 share=0.2769
+........PROBE158 turn=23 share=0.3684
+.................PROBE158 turn=40 share=0.3804
+          ........PROBE158 turn=9 share=0.3571
+..............PROBE158 turn=23 share=0.3492
+          ...........PROBE158 turn=12 share=0.4364
+          ..................PROBE158 turn=19 share=0.4203
+...........................PROBE158 turn=46 share=0.4167
+.....................PROBE158 turn=67 share=0.5446
+          .........PROBE158 turn=10 share=0.3167
+.............PROBE158 turn=23 share=0.6324
+          ............PROBE158 turn=13 share=0.3521
+...PROBE158 turn=16 share=0.3380
+PROBE158 turn=16 share=0.2676
+.................................................PROBE158 turn=65 share=0.6296
+          .......PROBE158 turn=8 share=0.2941
+.......PROBE158 turn=15 share=0.2714
+.......*....................PROBE158 turn=43 share=0.4179
+          ...........PROBE158 turn=12 share=0.1356
+          .......PROBE158 turn=8 share=0.2787
+...............PROBE158 turn=23 share=0.3333
+..........................PROBE158 turn=49 share=0.7857
+          .....PROBE158 turn=6 share=0.2623
+..............PROBE158 turn=20 share=0.4648
+          ...PROBE158 turn=4 share=0.2400
+...............PROBE158 turn=19 share=0.2679
+.......................PROBE158 turn=42 share=0.3125
+          ............PROBE158 turn=13 share=0.3571
+....................PROBE158 turn=33 share=0.3261
+          ........PROBE158 turn=9 share=0.3390
+......PROBE158 turn=15 share=0.4035
+PROBE158 turn=15 share=0.2456
+          ...............PROBE158 turn=16 share=0.4225
+          .....PROBE158 turn=6 share=0.2456
+.................PROBE158 turn=23 share=0.3784
+......PROBE158 turn=29 share=0.7051
+          ......PROBE158 turn=7 share=0.2759
+.........PROBE158 turn=16 share=0.2881
+.............PROBE158 turn=29 share=0.5946
+          .....................PROBE158 turn=22 share=0.2958
+          .......PROBE158 turn=8 share=0.3571
+................................PROBE158 turn=40 share=0.5000
+............................*...PROBE158 turn=72 share=0.7222
+          ............PROBE158 turn=13 share=0.4769
+          ................PROBE158 turn=17 share=0.4394
+          ...PROBE158 turn=4 share=0.3214
+.......................PROBE158 turn=27 share=0.5424
+          ..............PROBE158 turn=15 share=0.4306
+............PROBE158 turn=27 share=0.3973
+          .........PROBE158 turn=10 share=0.2881
+.......PROBE158 turn=17 share=0.3279
+          .........PROBE158 turn=10 share=0.4000
+.......PROBE158 turn=17 share=0.2344
+............PROBE158 turn=29 share=0.3718
+.......PROBE158 turn=36 share=0.4875
+          ..........PROBE158 turn=11 share=0.3559
+................*...PROBE158 turn=31 share=0.5541

@@ -352,12 +352,16 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 	# opens, or widens materially, is the news. Threshold and step both, for the same reason #120 counts a
 	# slide as well as a crossing: a partner who was already ahead when the pact was signed never crosses.
 	var prev_ratio: float = float(prev.get("ratio", -1.0))
-	if theirs > 0 and mine > 0 and ratio >= 1.25 and had_hist and prev_ratio >= 0.0:
-		if prev_ratio < 1.25:
+	# ⚠ ToDo #158 — `ALLY_LEAD_BAR_BALANCED`, not a literal 1.25. The heuristic's most impatient persona and
+	# this prompt line have always used the same number; they were two numbers that agreed, and a change to
+	# the ladder in ship_types.gd would have moved one branch and left the other where it was.
+	var say_bar: float = ShipTypes.ALLY_LEAD_BAR_BALANCED
+	if theirs > 0 and mine > 0 and ratio >= say_bar and had_hist and prev_ratio >= 0.0:
+		if prev_ratio < say_bar:
 			parts.append("your ally pulled ahead of you this turn (%.1fx your systems, %d against %d) — an ally that outgrows you is the player you will have to beat" % [ratio, theirs, mine])
-		elif ratio - prev_ratio >= 0.25:
+		elif ratio - prev_ratio >= ShipTypes.ALLY_LEAD_GAP_STEP:
 			parts.append("your ally widened the gap this turn (%.1fx your systems, was %.1fx) — an ally that outgrows you is the player you will have to beat" % [ratio, prev_ratio])
-	elif theirs > 0 and mine > 0 and ratio >= 1.25 and not had_hist:
+	elif theirs > 0 and mine > 0 and ratio >= say_bar and not had_hist:
 		# ⚠ ToDo #148 — THE FLIP SIDE OF #120/#123. Those made the pressure event-shaped, because a
 		# sentence that stands there every turn is wallpaper. The cost was a sentence that stands there
 		# NEVER: a partner already 3x your size at signature crosses no threshold afterwards and widens no
@@ -424,7 +428,7 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 			if (a != pid or b != partner) and (b != pid or a != partner):
 				continue
 			var held: int = turn - int(al.get("formed_turn", turn))
-			if held >= 8:
+			if held >= ShipTypes.ALLY_PACT_AGE_MENTION_TURNS:
 				parts.append("the pact has held %d turns" % held)
 	return parts
 
@@ -1244,28 +1248,12 @@ static func _opt_dir_tag(pos: Vector2, state: Dictionary) -> String:
 ## auseinanderlaufen können — und der Spieler bekäme am Eingang eine andere als beim Halten.
 ##
 ## Nebelehrlich: `known_systems` enthält nur, was dieser Spieler tatsächlich gesehen hat.
+## ⚠ ToDo #158 — this body moved to `AllianceRules.bloc_share()`, and moving it FIXED it. It counted
+## systems and divided by the player-owned ones only, while the victory rule it quotes divides PRODUCTION
+## by all systems including neutral. See the note there; the delegate stays because three call sites read
+## better with the short name.
 static func _group_share(state: Dictionary, group: Array) -> Dictionary:
-	var seen := 0
-	var total := 0
-	var i_am_in: bool = int(state.get("player_id", -1)) in group
-	for _sys in state.get("owned_systems", []):
-		total += 1
-		if i_am_in:
-			seen += 1
-	for k in state.get("known_systems", []):
-		var o: int = int(k.get("owner_id", -1))
-		if o < 0:
-			continue
-		total += 1
-		if o in group:
-			seen += 1
-	if total <= 0:
-		return {}
-	return {
-		"pct": int(round(100.0 * float(seen) / float(total))),
-		"need": int(round(100.0 * _victory_share(state))),
-		"seen": seen,
-	}
+	return AllianceRules.bloc_share(state, group)
 
 
 static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> String:
@@ -1309,7 +1297,7 @@ static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> 
 			var sh: Dictionary = _group_share(state,
 				AllianceRules.bloc_members(pid_s, state.get("alliances", [])))
 			if not sh.is_empty() and int(sh["need"]) > 0:
-				parts.append("your bloc holds %d%% of the empire systems you can see, a shared win needs %d%% and this pact has stood %d of the %d turns it must" % [
+				parts.append("your bloc holds %d%% of the production you can see, a shared win needs %d%% of the WHOLE map, and this pact has stood %d of the %d turns it must" % [
 					int(sh["pct"]), int(sh["need"]), age, ShipTypes.SHARED_WIN_MIN_HOLD_TURNS])
 	if parts.is_empty():
 		return ""
@@ -1346,7 +1334,7 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 		var pair_sh: Dictionary = _group_share(state, [pid, other])
 		if pair_sh.is_empty() or int(pair_sh["need"]) <= 0:
 			return ""
-		return " [PAIRING: together you would hold %d%% of the empire systems you can see, and a shared win needs %d%% — held for %d turns unbroken, it pays you both]" % [
+		return " [PAIRING: together you would hold %d%% of the production you can see, and a shared win needs %d%% of the WHOLE map — held for %d turns unbroken, it pays you both]" % [
 			int(pair_sh["pct"]), int(pair_sh["need"]), ShipTypes.SHARED_WIN_MIN_HOLD_TURNS]
 	var merged: Array = AllianceRules.required_approvers(pid, other, alliances)
 	# ⚠ ToDo #157 — through the SHARED helper. This counted own systems by their `owner_id`, which the
@@ -1355,7 +1343,7 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 	# one could print different percentages for the same board — two numbers where the player is entitled
 	# to one.
 	var share_d: Dictionary = _group_share(state, merged)
-	var seen: int = int(share_d.get("seen", 0))
+	var seen: int = int(share_d.get("count", 0))
 	var who: Array[String] = []
 	for m in merged:
 		if m != pid:
@@ -1378,9 +1366,9 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 	var gain: Array[String] = []
 	if not share_d.is_empty():
 		if int(share_d["need"]) > 0:
-			gain.append("together you would hold %d%% of the empire systems you can see and a shared win needs %d%%" % [int(share_d["pct"]), int(share_d["need"])])
+			gain.append("together you would hold %d%% of the production you can see and a shared win needs %d%% of the WHOLE map" % [int(share_d["pct"]), int(share_d["need"])])
 		else:
-			gain.append("together you would hold %d%% of the empire systems you can see" % int(share_d["pct"]))
+			gain.append("together you would hold %d%% of the production you can see" % int(share_d["pct"]))
 	var outside: Array[String] = []
 	for a in _active_ids(state):
 		if not int(a) in merged:
@@ -1401,14 +1389,10 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 ## The production share a win needs under this game's victory condition, as a fraction; 0.0 when the
 ## condition is conquest (no threshold to be close to). Read from the SAME setting the engine scores by —
 ## #114 was exactly the failure of letting the two drift apart.
+## ToDo #158 — delegates. Kept as a name because five call sites read better with it than with the
+## state-unwrapping repeated at each one.
 static func _victory_share(state: Dictionary) -> float:
-	match str(state.get("victory_condition", "conquest")):
-		"dom60":
-			return 0.60
-		"dom75":
-			return 0.75
-		_:
-			return 0.0
+	return AllianceRules.victory_share(str(state.get("victory_condition", "conquest")))
 
 
 ## FUT-49 / ToDo #112 — the case FOR a pact this turn, computed.

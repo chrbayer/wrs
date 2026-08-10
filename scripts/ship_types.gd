@@ -322,6 +322,30 @@ const ALLY_ROOM_BAR_DEFAULT: int = 0
 # `damaged_systems`, which is why no turn number is needed.
 const ALLY_ATTACK_VETO_TURNS: int = 10
 
+# FUT-49 / ToDo #158 — THE WINNING SHARE, as a number instead of a conditional expression repeated in
+# five places. `AllianceRules.victory_share()` is the only thing that should read these.
+#
+# ⚠ The share is of PRODUCTION over ALL map systems, neutral and rebel included — that is what
+# `main._victory_result()` divides by, and any other basis quotes the threshold in the wrong unit.
+const VICTORY_SHARE_DOM60: float = 0.60
+const VICTORY_SHARE_DOM75: float = 0.75
+
+# FUT-49 / ToDo #158 — the ENDGAME betrayal bars of AL-62, in STRENGTH (fighters), and the last two
+# persona thresholds of the alliance logic that #151 left as literals inside `_terminate_grievance_reasons`.
+# Deliberately NOT the same symbols as `ALLY_LEAD_BAR_*`: those ask "has my ally outgrown me, in systems",
+# these ask "am I far enough ahead of my ally to beat them". ECONOMY's 1.6 matching its lead bar is a
+# coincidence of value, and a shared symbol would freeze that coincidence into a rule.
+const ALLY_BETRAY_LEAD_BALANCED: float = 1.3   # readily, once moderately ahead
+const ALLY_BETRAY_LEAD_ECONOMY: float = 1.6    # pragmatic — only when clearly dominant
+# FORTRESS has none: it breaks only the terminal 1v1 deadlock, never opportunistically (AL-69).
+
+# FUT-49 / ToDo #158 — the two magnitudes the LLM break-pressure block uses to decide that something is
+# WORTH SAYING. They are prompt-side saliency thresholds, not game rules, but they were literals sitting
+# next to a persona ladder that #151 had already named, which is precisely how the 1.25 in the prompt and
+# `ALLY_LEAD_BAR_BALANCED` became two numbers that merely happened to agree.
+const ALLY_LEAD_GAP_STEP: float = 0.25         # a widening of the gap this large is news on its own
+const ALLY_PACT_AGE_MENTION_TURNS: int = 8     # below this the pact's age sets no scale worth stating
+
 const CHAT_RECIPIENT_BLOC: int = -3
 
 const PROTOCOL_VERSION: int = 11  # v11: only UNALLIED players may be admitted (ToDo #131) — the

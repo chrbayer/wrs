@@ -1,0 +1,17 @@
+Kennzahl (Diplo-Arm)          hdip-old158  hdip-new158
+----------------------------  -----------  -----------
+Spiele                        800          800        
+Pakte geschlossen             1709         1779       
+Kuendigungen                  1386         1433       
+Median Runden bis Kuendigung  5            1          
+binnen 1 Runde gekuendigt     22 %         43 %       
+vor der 5-Runden-Schwelle     33 %         56 %       
+nie gekuendigt                19 %         19 %       
+geteilte Siege                266          262        
+Zeitablaeufe                  425          429        
+Spiele mit einem Dreierblock  102          78         
+Spiele mit einem Viererblock  0            0          
+
+Kontrollarm OHNE Diplomatie (muss zwischen den Laeufen unveraendert sein):
+  hdip-old158              Zeitablaeufe  626, Pakte 0
+  hdip-new158              Zeitablaeufe  626, Pakte 0

@@ -3262,13 +3262,16 @@ static func _terminate_reason(state: Dictionary, partner_id: int, hypothetical: 
 			int(state.get("current_turn", 0)))
 		if age_t >= 0 and age_t < ShipTypes.SHARED_WIN_MIN_HOLD_TURNS:
 			var members_t: Array = AllianceRules.intact_bloc_members(state["player_id"], state["alliances"])
-			var share_t: int = mine_t + theirs_t
-			var seen_t: int = mine_t
-			for k2 in state.get("known_systems", []):
-				var o2: int = int(k2.get("owner_id", -1)) if k2 is Dictionary else int(k2.owner_id)
-				if o2 >= 0:
-					seen_t += 1
-			if members_t.size() >= 2 and seen_t > 0 and float(share_t) / float(seen_t) >= 0.6:
+			# ⚠ ToDo #158 — through the SHARED helper, and that repaired two independent errors at once.
+			# This counted SYSTEMS over the player-owned ones it could see and compared them to a hard-coded
+			# `0.6`. The victory rule divides PRODUCTION by ALL systems, neutral included, and its threshold
+			# is 0.75 under dom75. So the clause fired on a pair holding two of four visible empire stars —
+			# early game, with 16 of 20 systems still unclaimed — and refused, for the pact's first five
+			# turns, EVERY reason to leave that the rules below could produce. It was the strongest clause in
+			# the function and the one with the weakest basis.
+			var sh_t: Dictionary = AllianceRules.bloc_share(state, members_t)
+			var need_t: int = int(sh_t.get("need", 0))
+			if members_t.size() >= 2 and need_t > 0 and int(sh_t.get("pct", 0)) >= need_t:
 				return ""   # a win is close and the clock is still running — do not throw it away
 	# ⚠ PERSONA-GATED, and it was not in the first version — the MP scenario caught it where the unit test
 	# did not: FORTRESS is loyal (AL-69) and started breaking pacts the turn after signing them, because
@@ -3386,9 +3389,9 @@ static func _terminate_grievance_reasons(state: Dictionary, partner_id: int) -> 
 		#   ECONOMY:  pragmatic, only when clearly dominant (>=1.6x) with <=3 left.
 		#   FORTRESS: loyal — never betrays opportunistically (only case (a) above).
 		if alive <= 3 and partner_str > 0.0:
-			if tactic == Player.AiTactic.BALANCED and own_str >= partner_str * 1.3:
+			if tactic == Player.AiTactic.BALANCED and own_str >= partner_str * ShipTypes.ALLY_BETRAY_LEAD_BALANCED:
 				return "endgame_betray"
-			if tactic == Player.AiTactic.ECONOMY and own_str >= partner_str * 1.6:
+			if tactic == Player.AiTactic.ECONOMY and own_str >= partner_str * ShipTypes.ALLY_BETRAY_LEAD_ECONOMY:
 				return "endgame_betray"
 	return ""
 

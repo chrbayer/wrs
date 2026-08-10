@@ -9445,7 +9445,7 @@ func _build_stats_victory(player_id: int, own_production: int, map_production: i
 			out["players_left"] += 1
 	if game_victory_condition == "conquest":
 		return out
-	out["threshold"] = 0.75 if game_victory_condition == "dom75" else 0.60
+	out["threshold"] = AllianceRules.victory_share(game_victory_condition)  # ToDo #158 — one source
 	if map_production > 0:
 		out["share"] = float(own_production) / float(map_production)
 	# FUT-44: the combined bar only counts while the alliance is INTACT (AL-23a exception) — showing
@@ -10137,11 +10137,10 @@ func _stats_entry_ratio(e: Dictionary) -> float:
 
 ## Victory threshold as a fraction, or -1 when the mode has none (conquest).
 func _stats_victory_threshold() -> float:
-	if game_victory_condition == "dom75":
-		return 0.75
-	if game_victory_condition == "dom60":
-		return 0.60
-	return -1.0
+	# ToDo #158 — one source. This one keeps -1.0 for "no threshold": the statistics screen distinguishes
+	# "conquest has none" from "the bar is at zero", which `victory_share`'s 0.0 does not.
+	var s: float = AllianceRules.victory_share(game_victory_condition)
+	return s if s > 0.0 else -1.0
 
 
 ## Renders one chapter of the statistics screen as text. Pure function over a snapshot, so the
@@ -10535,7 +10534,12 @@ func _victory_result(victory_cond: String, allied: bool) -> Dictionary:
 		return none
 
 	# Dominance victory: basis = ALL map systems (incl. neutral + rebel)
-	var threshold := 0.75 if victory_cond == "dom75" else 0.60
+	var threshold: float = AllianceRules.victory_share(victory_cond)  # ToDo #158 — one source
+	# ⚠ ToDo #158 — and the guard that the old expression did not need. `0.75 if dom75 else 0.60` answered
+	# 0.60 for anything it did not recognise; `victory_share` answers 0.0, and `share >= 0.0` is true for
+	# every player at once. An unknown mode must decide nothing, not decide everything.
+	if threshold <= 0.0:
+		return none
 	var total_prod := 0.0
 	for system in systems:
 		total_prod += system.production_rate
