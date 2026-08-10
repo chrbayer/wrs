@@ -259,6 +259,37 @@ func _check_option_marks(b: Rect2) -> void:
 			{"owner_id": -1, "position": mine + Vector2(-40, 0), "seen_turn": 10, "system_id": 11,
 				"production_rate": 5},
 		]}
+	# ⚠ ToDo #165 — WHAT THIS CANDIDATE DID TO ME, at the option rather than in the digest. The heuristic
+	# refuses such an offer outright (AL-77) and 46.4 % of all incoming offers come from such a player, so
+	# nearly every entry decision turns on it. It was in the REPUTATION & GRUDGES block, which #108/#115
+	# measured at 0 citations in 392 decisions.
+	var hostile := {"player_id": 0, "current_turn": 30,
+		"owned_systems": [{"position": mine}, {"position": mine + Vector2(10, 0)}],
+		"known_systems": [
+			{"owner_id": 1, "position": mine + Vector2(60, 0), "seen_turn": 30},
+			{"owner_id": -1, "position": mine + Vector2(-40, 0), "seen_turn": 30, "system_id": 12,
+				"production_rate": 5},
+		],
+		"relations": [{"a": 1, "t": 0, "attacks": 2, "systems_taken": 1, "betrayals": [],
+			"gifts": 0, "last_turn": 26}]}
+	var host_s: String = LlmPromptBuilder.partner_situation(hostile, 1)
+	if not "hit-me3x-t26" in host_s:
+		_fail("1g/diplo: a candidate that attacked me four turns ago carries no mark — the heuristic "
+			+ "REFUSES this offer and the model reads it nowhere: '%s'" % host_s)
+	# ⚠ CONTROL: outside ALLY_ATTACK_VETO_TURNS the entry veto lifts, and so must the mark — AL-77 is
+	# recency vetoes, memory only discounts.
+	var stale_h := hostile.duplicate(true)
+	stale_h["current_turn"] = 26 + ShipTypes.ALLY_ATTACK_VETO_TURNS + 1
+	if "hit-me" in LlmPromptBuilder.partner_situation(stale_h, 1):
+		_fail("1g/diplo: the mark still stands after the veto window has passed — a former enemy is "
+			+ "exactly who a pact is most worth having with (AL-77)")
+	# ⚠ CONTROL: an act I committed against THEM is not a reason to distrust them.
+	var mine_did := hostile.duplicate(true)
+	mine_did["relations"] = [{"a": 0, "t": 1, "attacks": 2, "systems_taken": 1, "betrayals": [],
+		"gifts": 0, "last_turn": 26}]
+	if "hit-me" in LlmPromptBuilder.partner_situation(mine_did, 1):
+		_fail("1g/diplo: my OWN attack on them was reported as theirs on me — the ledger is directed")
+
 	var tiny_s: String = LlmPromptBuilder.partner_situation(tiny, 1)
 	if "TRAP-outgrown" in tiny_s:
 		_fail("1g/diplo: 2 systems against 1 is 2.0x but ONE single star — the absolute floor (AL-84) is "

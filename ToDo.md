@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#165`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#167`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -164,6 +164,19 @@
   die Tapete, die #120/#123 gemessen entfernt haben. Sie braucht ein mitgeführtes `prev_alive` (gleiche
   Form wie `prev_fronts`/`prev_free_near` aus #120), damit sie das **Zusammenschrumpfen des Feldes**
   meldet statt eines Dauerzustands. Deshalb bewusst NICHT im selben Zug gebaut.
+
+- **#165 ✅ Der Angreifer steht jetzt an der Option** (AL-88, Prüfschritt `situ`). Beim Vollabgleich
+  gefunden: die Heuristik **lehnt** ein Angebot eines Spielers ab, der innerhalb von
+  `ALLY_ATTACK_VETO_TURNS` angegriffen hat (AL-77) — der LLM hatte die Tatsache nur im
+  `relations_digest`, einem Bestandsblock. **Gemessen: 358 von 771 eingehenden Angeboten = 46,4 %**
+  kommen von genau so einem Spieler. Nach #108/#115 werden Fakten in Bestandslisten **0×** zitiert.
+  Jetzt `hit-me3x-t26` an der Option, quantifiziert. Bewusst eine **Größe, kein Urteil** — AL-77 trennt
+  Aktualität (sperrt) von Erinnerung (rabattiert), und der harte Veto ist die Vereinfachung, die nur eine
+  Heuristik braucht. Zwei Kontrollen und Gegenprobe in beide Richtungen.
+  - ⚠ Die zweite Lücke desselben Abgleichs, `allied_with_my_attacker`, ist **gemessen zu selten**:
+    17 von 1021 Kündigungen = 1,7 %. Nach dem Maßstab dieser Serie (38,5 / 35,1 / 55,6 / 10 %) wäre eine
+    Prompt-Zeile dafür Dekoration. Abgelegt mit der Zahl, damit sie nicht in einem halben Jahr wieder als
+    „offene Lücke" auftaucht.
 
 - **#164 ⚠ MEINE DIAGNOSE WAR ZU WEIT GEGRIFFEN — nachgeprüft und korrigiert (2026-08-10).**
   Behauptet hatte ich: „beide KI-Zweige lesen die Bündnisse Dritter". Nachgeprüft:

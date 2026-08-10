@@ -1653,6 +1653,33 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 	# verdict FILTERS (§7.13), so it must only condemn what every character would condemn; using
 	# BALANCED's 1.25 here would strike out pacts a fortress or a merchant would rightly take. The
 	# persona keeps the choice among what is left, which is the whole point of a verdict over a score.
+	# ⚠ ToDo #165 — WHAT THIS CANDIDATE DID TO ME, at the option. The heuristic REFUSES an offer from a
+	# player that attacked within `ALLY_ATTACK_VETO_TURNS` (AL-77) and the model had the fact only in the
+	# REPUTATION & GRUDGES digest — a stock list, and #108/#115 measured exactly what those are worth:
+	# 0 citations in 392 decisions until the same facts moved onto the option, where they reached 5.1 %.
+	# Measured occasion (100 games, probe on `_evaluate_incoming_offer`): of 771 incoming offers, **358 =
+	# 46.4 %** came from a player that had attacked within the window. Nearly half of every entry decision
+	# turned on a fact the model was not reading.
+	#
+	# ⚠ A MAGNITUDE, not a verdict (§7.13), and that is the deliberate difference from the heuristic. AL-77
+	# splits recency from memory precisely because "a former enemy is exactly who a pact is most worth
+	# having with"; the heuristic's hard veto is the simplification a heuristic needs, and the persona is
+	# supposed to weigh this one.
+	# ⚠ `ALLY_ATTACK_VETO_TURNS`, not `ALLY_GRIEVANCE_WINDOW` (5). The break-pressure side uses the latter
+	# for what a PARTNER did during a pact; this mirrors the ENTRY veto, so it must use the entry's window.
+	var hit_turn := -1
+	var hit_n := 0
+	for r in state.get("relations", []):
+		if int(r.get("a", -1)) != other or int(r.get("t", -1)) != int(state.get("player_id", -1)):
+			continue
+		var n: int = int(r.get("attacks", 0)) + int(r.get("systems_taken", 0))
+		if n > 0:
+			hit_n = n
+			hit_turn = int(r.get("last_turn", -1))
+	if hit_turn >= 0 and int(state.get("current_turn", 0)) - hit_turn <= ShipTypes.ALLY_ATTACK_VETO_TURNS:
+		# Quantified, per #115: `opens-dark` as a bare label scored 0 citations, `revealsN-unseen` 5.1 %.
+		tok.append("hit-me%dx-t%d" % [hit_n, hit_turn])
+
 	# ⚠ ToDo #162 — and the ABSOLUTE floor from AL-84, which the heuristic's entry has applied since #160.
 	# A ratio is a step function at a small denominator: two of my systems against three is 1.5x and one
 	# single star. Without this the verdict would condemn at the entry what the exit no longer treats as a
