@@ -1712,7 +1712,17 @@
     Diplomatie noch klar lohnend (3,7×), Zeitabläufe unter dem Kontrollarm. **Offen: welcher Wert.** Ein weicherer,
     `Siegschwelle × 1,15` ≈ 69 %, träfe denselben Fall (Trio 97,5 → 69) und ließe das Paar unberührt.
 
-- **#168** **Der LLM-Verhaltens-A/B steht seit fünf Prompt-Änderungen aus** — #148 (Einmalzeile bei
+- **#168 ⚙ messbar gemacht — sieben Ablationsschalter, jeder beidseitig geprüft** (Prüfschritt `alli`).
+  Der A/B war **nicht startbar**: die fünf Prompt-Änderungen hatten keine Schalter, nur `ally_pressure`
+  und `join_return` existierten. Jetzt je einer: `sig_lines` (#148 Einmalzeilen), `trap_outgrown`
+  (#148 Urteil), `hold_return` (#157 Halten + PAIRING), `fence_pressure` (#162), `narrowing` (#163),
+  `aggressor_mark` (#165), `refusal_mark` (#139).
+  ⚠ **Der Test prüft beide Richtungen je Schalter** — ohne ihn muss die Zeile da sein, mit ihm weg. Ein
+  Schalter, der nichts tut, macht aus dem Lauf zwei identische Arme, und das Nullergebnis läse sich als
+  „die Zeile wirkt nicht". Genau diese Verwechslung hat #156 an `entry_coherence` gekostet.
+  ⚠ Die Kontrollhälfte fängt zusätzlich das Brett ab, das den Fall gar nicht auslöst — dann prüft der
+  Schaltertest nichts.
+  **Offen bleibt der Lauf selbst.** Ursprünglich: **Der LLM-Verhaltens-A/B steht seit fünf Prompt-Änderungen aus** — #148 (Einmalzeile bei
   Vertragsschluss + `TRAP-outgrown`), #157 (Ertrag des Haltens), #162 (`fenced_me_in`, Endspiel-Regelwerk),
   #163 (Feld schrumpft), #165 (Angreifer an der Option). Für jede ist die **Häufigkeit des Anlasses**
   gemessen, für keine die **Wirkung am Modell**. Das ist zulässig — die Frage „kommt der Fall vor" ist eine

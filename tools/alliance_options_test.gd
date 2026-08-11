@@ -38,6 +38,7 @@ func _init() -> void:
 	_check_being_fenced_in_is_pressure_too()
 	_check_the_endgame_line_matches_the_ruleset()
 	_check_the_field_narrowing_is_an_event()
+	_check_every_ablation_switch_actually_bites()
 	_check_real_events_still_show_as_pressure()
 	_check_entry_pressure_reports_a_change_not_a_state()
 	_check_entry_pressure_is_silent_when_it_points_nowhere()
@@ -982,3 +983,98 @@ func _has(parts: Array, needle: String) -> bool:
 		if needle in str(p):
 			return true
 	return false
+
+
+## ⚠ ToDo #168 — JEDER Ablationsschalter muss seine Zeile auch wirklich entfernen.
+##
+## Fünf Prompt-Änderungen (#148, #157, #162, #163, #165 und #139s Marke) warten auf einen Verhaltenslauf
+## am Modell. Der braucht je einen Arm ohne die Zeile — und ein Schalter, der nichts tut, macht aus dem
+## Lauf zwei identische Arme, deren Nullergebnis dann als „die Zeile wirkt nicht" gelesen würde. Genau die
+## Verwechslung, die #156 an `entry_coherence` gekostet hat: dort war die halbe Änderung nie ausgeführt.
+##
+## Jeder Fall prüft BEIDE Richtungen: ohne Schalter da, mit Schalter weg.
+func _check_every_ablation_switch_actually_bites() -> void:
+	var al: Array = [{"player_a": 0, "player_b": 1, "status": "active", "id": "al_0",
+		"formed_turn": 8, "notice_rounds": 3}]
+	var mine := Vector2(0, 0)
+
+	# 1) sig_lines — die Einmalzeile bei Vertragsschluss (#148). Kein `prev_ally` = frischer Pakt.
+	var sig := _state(al)
+	sig["current_turn"] = 10
+	sig["prev_ally"] = {}
+	sig["owned_systems"] = [{"position": mine}, {"position": mine + Vector2(10, 0)}]
+	sig["known_systems"] = [
+		{"owner_id": 1, "position": mine + Vector2(60, 0)},
+		{"owner_id": 1, "position": mine + Vector2(70, 0)},
+		{"owner_id": 1, "position": mine + Vector2(80, 0)},
+		{"owner_id": 2, "position": mine + Vector2(300, 0)}]
+	_ablation_case("sig_lines", "already larger than you",
+		func(): return str(LlmPromptBuilder.alliance_break_pressure_parts(sig, 1)))
+
+	# 2) hold_return — der Ertrag des Haltens am bestehenden Pakt (#157).
+	var hold := _state(al)
+	hold["current_turn"] = 10
+	hold["allied_victory"] = true
+	hold["victory_condition"] = "dom60"
+	hold["owned_systems"] = [{"position": mine, "production_rate": 3}]
+	hold["known_systems"] = [{"owner_id": 1, "position": mine + Vector2(60, 0), "production_rate": 3}]
+	_ablation_case("hold_return", "of the %d turns it must" % ShipTypes.SHARED_WIN_MIN_HOLD_TURNS,
+		func(): return LlmPromptBuilder.alliance_stakes(hold, hold["alliances"][0], 1))
+
+	# 3) fence_pressure — der Pakt als Wand (#162).
+	var fence := _state(al)
+	fence["current_turn"] = 10
+	fence["prev_free_near"] = 2
+	fence["prev_ally"] = {"1": {"ratio": 1.0, "alt": -1}}
+	fence["owned_systems"] = [{"position": mine}]
+	fence["known_systems"] = [{"owner_id": 1, "position": mine + Vector2(60, 0)},
+		{"owner_id": -1, "position": Vector2(900, 0), "system_id": 5}]
+	_ablation_case("fence_pressure", "every neighbour you still border is an ally",
+		func(): return str(LlmPromptBuilder.alliance_break_pressure_parts(fence, 1)))
+
+	# 4) narrowing — das Feld schrumpft (#163).
+	var narrow := _state(al)
+	narrow["current_turn"] = 10
+	narrow["allied_victory"] = false
+	narrow["prev_alive"] = 4
+	narrow["prev_ally"] = {"1": {"ratio": 1.0, "alt": -1}}
+	narrow["players_info"] = [{"id": 0, "is_eliminated": false}, {"id": 1, "is_eliminated": false},
+		{"id": 2, "is_eliminated": false}, {"id": 3, "is_eliminated": true}]
+	narrow["owned_systems"] = [{"position": mine}]
+	narrow["known_systems"] = [{"owner_id": 1, "position": mine + Vector2(60, 0)},
+		{"owner_id": -1, "position": mine + Vector2(100, 0), "system_id": 5}]
+	_ablation_case("narrowing", "a player was eliminated this turn",
+		func(): return str(LlmPromptBuilder.alliance_break_pressure_parts(narrow, 1)))
+
+	# 5–7) die drei Marken an der Partner-Option (#148 Urteil, #165 Angreifer, #139 Ablehnung).
+	var opt := {"player_id": 0, "current_turn": 30,
+		"owned_systems": [{"position": mine}],
+		"known_systems": [
+			{"owner_id": 1, "position": mine + Vector2(60, 0), "seen_turn": 30},
+			{"owner_id": 1, "position": mine + Vector2(70, 0), "seen_turn": 30},
+			{"owner_id": 1, "position": mine + Vector2(80, 0), "seen_turn": 30},
+			{"owner_id": -1, "position": mine + Vector2(-40, 0), "seen_turn": 30, "system_id": 9,
+				"production_rate": 5}],
+		"relations": [{"a": 1, "t": 0, "attacks": 2, "systems_taken": 1, "betrayals": [],
+			"gifts": 0, "last_turn": 26}],
+		"new_ai_state": {"refused_by": {1: 26}}}
+	for pair in [["trap_outgrown", "TRAP-outgrown"], ["aggressor_mark", "hit-me"],
+			["refusal_mark", "said-no"]]:
+		_ablation_case(str(pair[0]), str(pair[1]),
+			func(): return LlmPromptBuilder.partner_situation(opt, 1))
+
+
+## Beide Richtungen für einen Schalter: ohne ihn muss `needle` da sein, mit ihm weg.
+func _ablation_case(sw: String, needle: String, produce: Callable) -> void:
+	OS.set_environment("WRS_ABLATE", "")
+	var on: String = str(produce.call())
+	if not needle in on:
+		_fails.append("Kontrolle fehlgeschlagen: '%s' erscheint ohne Ablation gar nicht (%s) — der Fall "
+			% [needle, sw] + "wird vom Brett nicht ausgelöst, der Schaltertest prüft dann nichts: %s"
+			% on.substr(0, 160))
+	OS.set_environment("WRS_ABLATE", sw)
+	var off: String = str(produce.call())
+	OS.set_environment("WRS_ABLATE", "")
+	if needle in off:
+		_fails.append("WRS_ABLATE=%s entfernt '%s' NICHT — ein Arm ohne die Zeile wäre mit dem Arm mit "
+			% [sw, needle] + "ihr identisch, und das Nullergebnis läse sich als 'die Zeile wirkt nicht'")

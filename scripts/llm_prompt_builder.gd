@@ -367,7 +367,8 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 		# NEVER: a partner already 3x your size at signature crosses no threshold afterwards and widens no
 		# gap, so the model was never told at all. The pact itself is the event, and this is the turn it
 		# happened — said once, then it becomes history like everything else.
-		parts.append("you signed with a partner already larger than you (%.1fx your systems, %d against %d) — an ally that outgrows you is the player you will have to beat" % [ratio, theirs, mine])
+		if not _ablated("sig_lines"):   # ToDo #168 — Ablation je Zeile, siehe _ablated
+			parts.append("you signed with a partner already larger than you (%.1fx your systems, %d against %d) — an ally that outgrows you is the player you will have to beat" % [ratio, theirs, mine])
 
 	# 2 — the alternative APPEARED: a weaker rival, still free, whom you could side with to put the
 	# overmighty ally between two fronts. The move the old gate could never suggest — but only worth saying
@@ -383,7 +384,8 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 		parts.append("p%d is weaker (%d systems) and still free — siding with them would put your ally between two fronts" % [best_alt, best_sz])
 	elif best_alt >= 0 and theirs > mine and not had_hist:
 		# ToDo #148 — same reason: an alternative that was there all along never APPEARS.
-		parts.append("p%d was already weaker (%d systems) and free when you signed — siding with them would put your ally between two fronts" % [best_alt, best_sz])
+		if not _ablated("sig_lines"):
+			parts.append("p%d was already weaker (%d systems) and free when you signed — siding with them would put your ally between two fronts" % [best_alt, best_sz])
 
 	# 2b — THE PACT BECAME THE WALL. ToDo #162: the heuristic has had this reason since #137
 	# (`fenced_me_in`) and the LLM had no counterpart on the way OUT — only `TRAP-no-room` on the way in.
@@ -405,7 +407,7 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 		if not int(bo) in my_allies:
 			walled = false
 			break
-	if walled and int(fence["free_near"]) == 0:
+	if walled and int(fence["free_near"]) == 0 and not _ablated("fence_pressure"):
 		var prev_free_f: int = int(state.get("prev_free_near", -1))
 		if had_hist and prev_free_f > 0:
 			parts.append("the last unclaimed system within reach went this turn, and every neighbour you "
@@ -470,9 +472,10 @@ static func alliance_break_pressure_parts(state: Dictionary, partner: int) -> Ar
 		# ⚠ No threshold on who is ahead, deliberately. The heuristic needs one because it must decide
 		# (BALANCED at 1.3x, ECONOMY at 1.6x, FORTRESS never); the prompt states the magnitude and the
 		# persona decides (§7.13). Both figures are already in this block from reason 1.
-		parts.append("a player was eliminated this turn and only %d are left, with NO shared win in this "
-			% alive + "ruleset — exactly one of you can win, and while this pact holds you may not "
-			+ "attack the one player inside it (a solo win is worth %d)" % ShipTypes.SCORE_SOLO_WIN)
+		if not _ablated("narrowing"):
+			parts.append("a player was eliminated this turn and only %d are left, with NO shared win in this "
+				% alive + "ruleset — exactly one of you can win, and while this pact holds you may not "
+				+ "attack the one player inside it (a solo win is worth %d)" % ShipTypes.SCORE_SOLO_WIN)
 
 	# The pact's AGE is no longer a reason of its own — it fired every turn from turn 8 on and was the
 	# clearest piece of wallpaper in the block. It is worth saying only ALONGSIDE something that happened,
@@ -1355,8 +1358,9 @@ static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> 
 			var sh: Dictionary = _group_share(state,
 				AllianceRules.bloc_members(pid_s, state.get("alliances", [])))
 			if not sh.is_empty() and int(sh["need"]) > 0:
-				parts.append("your bloc holds %d%% of the production you can see, a shared win needs %d%% of the WHOLE map, and this pact has stood %d of the %d turns it must" % [
-					int(sh["pct"]), int(sh["need"]), age, ShipTypes.SHARED_WIN_MIN_HOLD_TURNS])
+				if not _ablated("hold_return"):
+					parts.append("your bloc holds %d%% of the production you can see, a shared win needs %d%% of the WHOLE map, and this pact has stood %d of the %d turns it must" % [
+						int(sh["pct"]), int(sh["need"]), age, ShipTypes.SHARED_WIN_MIN_HOLD_TURNS])
 	if parts.is_empty():
 		return ""
 	return " [%s]" % "; ".join(parts)
@@ -1391,6 +1395,8 @@ static func bloc_join_tag(state: Dictionary, pid: int, other: int) -> String:
 			return ""
 		var pair_sh: Dictionary = _group_share(state, [pid, other])
 		if pair_sh.is_empty() or int(pair_sh["need"]) <= 0:
+			return ""
+		if _ablated("hold_return"):
 			return ""
 		return " [PAIRING: together you would hold %d%% of the production you can see, and a shared win needs %d%% of the WHOLE map — held for %d turns unbroken, it pays you both]" % [
 			int(pair_sh["pct"]), int(pair_sh["need"]), ShipTypes.SHARED_WIN_MIN_HOLD_TURNS]
@@ -1678,7 +1684,8 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 			hit_turn = int(r.get("last_turn", -1))
 	if hit_turn >= 0 and int(state.get("current_turn", 0)) - hit_turn <= ShipTypes.ALLY_ATTACK_VETO_TURNS:
 		# Quantified, per #115: `opens-dark` as a bare label scored 0 citations, `revealsN-unseen` 5.1 %.
-		tok.append("hit-me%dx-t%d" % [hit_n, hit_turn])
+		if not _ablated("aggressor_mark"):
+			tok.append("hit-me%dx-t%d" % [hit_n, hit_turn])
 
 	# ⚠ ToDo #139 — AND THAT THEY ALREADY SAID NO. The cooldown from AL-91 takes the option away for a few
 	# turns; once it lapses the option simply reappeared, with nothing to say it had been refused before.
@@ -1689,7 +1696,8 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 	var refused: Dictionary = state.get("new_ai_state", {}).get("refused_by", {})
 	if refused.has(other) \
 			and int(state.get("current_turn", 0)) - int(refused[other]) <= ShipTypes.ALLY_REFUSAL_MEMORY_TURNS:
-		tok.append("said-no-t%d" % int(refused[other]))
+		if not _ablated("refusal_mark"):
+			tok.append("said-no-t%d" % int(refused[other]))
 
 	# ⚠ ToDo #162 — and the ABSOLUTE floor from AL-84, which the heuristic's entry has applied since #160.
 	# A ratio is a step function at a small denominator: two of my systems against three is 1.5x and one
@@ -1697,7 +1705,8 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 	# reason at all — the mirror of the drift AL-76 exists to prevent, and it would cost pacts silently.
 	var out_ratio: float = (float(theirs.size()) / float(owned.size())) if not owned.is_empty() else 0.0
 	if out_ratio >= ShipTypes.ALLY_LEAD_BAR_ECONOMY \
-			and theirs.size() - owned.size() >= ShipTypes.ALLY_LEAD_MIN_GAP:
+			and theirs.size() - owned.size() >= ShipTypes.ALLY_LEAD_MIN_GAP \
+			and not _ablated("trap_outgrown"):
 		tok.append("TRAP-outgrown")
 	elif mine_after == 0:
 		tok.append("TRAP-no-room")
