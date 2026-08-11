@@ -1684,7 +1684,25 @@
     zahlt Dominanz 2,4; ein Trio gewinnt mit denselben 60 %, während jedes Mitglied bei 0,8 steht. *Dort*
     ist das Bündnis ein Aufstandsvermeidungsmittel — nicht bei jedem Block überhaupt. Genau das trifft
     der Deckel.
-  - **Offener Stellknopf:** der Deckel sitzt ungetunt auf der Siegschwelle (60 %). Ein weicherer,
+  - **Deckel als Kurve durchgefahren** (Nutzereinwand „die Schutzzone ist mir zu groß"), 800 Spiele je
+    Arm, Kontrollarm ohne Diplomatie **626 Zeitabläufe** in allen:
+
+    | Deckel | Paar/Trio ab | Aufstände b. Verb. | geteilte Siege | Zeitabläufe | BALANCED | RUSH |
+    |---|---|---|---|---|---|---|
+    | V-08 heute | 65 / **97,5** | 1468 (22 %) | 330 | 387 | 0,201 | 0,025 |
+    | 60 | 60 / 60 | 2328 (30 %) | 269 | 451 | 0,171 | 0,021 |
+    | **55** | 55 / 55 | 2877 (34 %) | 214 | 506 | 0,139 | 0,025 |
+    | **50** | 50 / 50 | 3674 (39 %) | 154 | 568 | 0,116 | 0,031 |
+    | 45 | 45 / 45 | 4637 (45 %) | 105 | **625** | 0,081 | 0,030 |
+    | ein Spieler | 36 / 38 | 5717 (49 %) | 22 | **713** | 0,040 | **0,037** |
+
+    ⚠ **Zwei Kipppunkte:** bei Deckel **45** erreichen die Zeitabläufe den Kontrollarm — Diplomatie
+    trägt dann nichts mehr bei. Beim Block-als-ein-Spieler **überholt RUSH** alle anderen — Diplomatie
+    wird zum Nachteil. Der Abstand „lohnt sich Diplomatie" fällt monoton: 8,0× / 8,1× / 5,6× / 3,7× /
+    2,7× / 1,1×.
+  - **Empfehlung: Deckel 50** — „ein Block darf nicht mehr als die halbe Galaxis halten", zugleich exakt
+    der faire Anteil eines Paares. Aufstände bei Verbündeten mehr als verdoppelt (1468 → 3674),
+    Diplomatie noch klar lohnend (3,7×), Zeitabläufe unter dem Kontrollarm. **Offen: welcher Wert.** Ein weicherer,
     `Siegschwelle × 1,15` ≈ 69 %, träfe denselben Fall (Trio 97,5 → 69) und ließe das Paar unberührt.
 
 - **#168** **Der LLM-Verhaltens-A/B steht seit fünf Prompt-Änderungen aus** — #148 (Einmalzeile bei

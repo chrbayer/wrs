@@ -5973,7 +5973,14 @@ func _revolt_pressure(player_id: int, power_scores: Dictionary, avg_power: float
 	# exceeds the winning share. The control that was supposed to catch this ran with four players, where
 	# the cap cannot bite on a single player at all; the case only exists at exactly two.
 	if win_share > 0.0 and bloc.size() > 1 and AiController._ablated("bloc_revolt_capped"):
-		danger_share = minf(danger_share, win_share)
+		# ⚠ MEASUREMENT ONLY — `WRS_BLOC_CAP` overrides where the cap sits, so a sweep needs one binary
+		# instead of one build per value. Unset (the normal case) it is the winning share, which is the
+		# coupling FUT-49 §7.1 asks for. Documented here rather than hidden, like WRS_ABLATE itself.
+		var cap: float = win_share
+		var env_cap: String = OS.get_environment("WRS_BLOC_CAP")
+		if env_cap != "" and env_cap.is_valid_float():
+			cap = float(env_cap)
+		danger_share = minf(danger_share, cap)
 	# ToDo #169 — THE USER'S SHAPE, and a different statement from either of the two above. The bloc is
 	# scored exactly like a single player would be: its COMBINED power against the ordinary average, NOT
 	# divided by its size — minus a small discount of `REBELLION_BLOC_DISCOUNT_PER_MEMBER` per member,

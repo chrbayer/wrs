@@ -147,6 +147,50 @@ und damit Dominanz 0,8 steht. *Dort* wird das Bündnis zum Aufstandsvermeidungsm
 Block überhaupt. Genau diesen Punkt trifft der Deckel aus Abschnitt 3/4: er macht den Block gefährdet,
 sobald er gewinnen **könnte**, und lässt ihn davor in Ruhe.
 
+## 4c. Die ganze Kurve — wo soll der Deckel sitzen?
+
+Einwand: „die Schutzzone ist mir zu groß" (Deckel 60 lässt einem Block 60 gegen 32,5 beim Einzelnen).
+Statt einen weiteren Einzelwert zu raten, der Deckel als **Zahl** durchgefahren. `WRS_BLOC_CAP` überschreibt
+ihn für die Messung; unbelegt ist er die Siegschwelle.
+
+**Aufstandsbeginn** (von 100 Gesamtproduktion, vier Spieler; Parität: Paar 50, Trio 75):
+
+| Regel | Einzelner | Paar | Trio |
+|---|---|---|---|
+| V-08 (heute) | 32,5 | 65,0 | **97,5 (nie)** |
+| Deckel 60 | 32,5 | 60 | 60 |
+| Deckel 55 | 32,5 | 55 | 55 |
+| Deckel 50 | 32,5 | 50 | 50 |
+| Deckel 45 | 32,5 | 45 | 45 |
+| Block als ein Spieler | 32,5 | 36,2 | 38,3 |
+
+**Ergebnis** (800 Spiele je Arm, Kontrollarm ohne Diplomatie **626 Zeitabläufe** in allen):
+
+| Regel | Aufstände | bei Verbünd. | geteilte Siege | Zeitabläufe | BALANCED | RUSH |
+|---|---|---|---|---|---|---|
+| V-08 (heute) | 6564 | 1468 (22 %) | **330** | **387** | 0,201 | 0,025 |
+| Deckel 60 | 7745 | 2328 (30 %) | 269 | 451 | 0,171 | 0,021 |
+| Deckel 55 | 8426 | 2877 (34 %) | 214 | 506 | 0,139 | 0,025 |
+| Deckel 50 | 9361 | 3674 (39 %) | 154 | 568 | 0,116 | 0,031 |
+| Deckel 45 | 10243 | 4637 (45 %) | 105 | **625** | 0,081 | 0,030 |
+| ein Spieler | 11645 | 5717 (49 %) | 22 | **713** | 0,040 | **0,037** |
+
+⚠ **Zwei Kipppunkte lesen sich direkt ab:**
+
+- **Bei Deckel 45** erreichen die Zeitabläufe (625) den Kontrollarm ohne Diplomatie (626). Ab dort trägt
+  Diplomatie nichts mehr zur Auflösung des Spiels bei.
+- **Beim Block-als-ein-Spieler** überholt RUSH (0,037), die einzige Persona ohne Diplomatie, alle anderen.
+  Ab dort ist Diplomatie ein Nachteil.
+
+Der Abstand „lohnt sich Diplomatie" (beste diplomatische Persona gegen RUSH) fällt monoton:
+8,0× (V-08) · 8,1× (60) · 5,6× (55) · 3,7× (50) · 2,7× (45) · 1,1× (ein Spieler).
+
+**Deckel 50 ist der natürliche Landepunkt**, wenn die Schutzzone kleiner sein soll: „ein Block darf nicht
+mehr als die halbe Galaxis halten" — und 50 ist zugleich exakt der faire Anteil eines Paares, das damit
+genau auf der Linie steht statt darüber. Diplomatie lohnt sich dort noch klar (3,7×), die Zeitabläufe
+liegen mit 568 unter dem Kontrollarm, und die Aufstände bei Verbündeten haben sich gegenüber heute
+mehr als verdoppelt (1468 → 3674).
+
 ## 5. ⚠ Nicht ausgeliefert, und ein Stellknopf ist unberührt
 
 Die Vorgabe bleibt V-08; `WRS_ABLATE=bloc_revolt_capped` schaltet die Regel ein. Grund: eine Verschiebung
