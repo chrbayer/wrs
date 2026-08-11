@@ -497,10 +497,6 @@ func _check_every_refusal_names_its_reason() -> void:
 ## sub-linearly puts a PAIR's line at 48.75 % while its fair share is 50 %, so every alliance would be
 ## under revolt pressure from the day it is signed.
 func _check_a_bloc_can_reach_the_revolt_line() -> void:
-	# ⚠ The capped rule is NOT the shipped default — it is measured and awaiting a balance decision, so
-	# the assertions below drive it through its switch, the same way the #128/#130 ablation checks in
-	# alliance_options_test drive theirs. What ships is asserted by the two controls at the end.
-	OS.set_environment("WRS_ABLATE", "bloc_revolt_capped")
 	var g = MainScript.new()
 	g.player_count = 4
 	g.game_victory_condition = "dom60"
@@ -511,88 +507,63 @@ func _check_a_bloc_can_reach_the_revolt_line() -> void:
 	# Trio holding 66 % of all power, evenly split; the fourth player has the rest.
 	var powers := {0: 22.0, 1: 22.0, 2: 22.0, 3: 34.0}
 	var avg: float = 25.0        # 100 / 4
-	var trio: float = _ratio(g, 0, powers, avg)
-	if trio < ShipTypes.REBELLION_DOMINANCE_FACTOR:
-		_fails.append("a trio holding 66 %% of all power is under the revolt line (%.2f) — with the old rule its "
-			% trio + "line sat at 97.5 %%, which no trio can reach while a fourth player lives")
+	if _ratio(g, 0, powers, avg) < ShipTypes.REBELLION_DOMINANCE_FACTOR:
+		_fails.append("a trio holding 66 %% of all power is under the revolt line (%.2f) — under V-08 its "
+			% _ratio(g, 0, powers, avg) + "line sat at 97.5 %%, which no trio can reach while a fourth lives")
 
-	# ⚠ CONTROL: a PAIR at its fair share must NOT be flagged, or alliances would be suicidal from turn 1.
+	# ⚠ CONTROL: a pair BELOW its fair share must not be flagged, or alliances would be suicidal from the
+	# day they are signed. At exactly 50 % — a pair's parity — the cap puts it precisely ON the line;
+	# that is the landmark 0.50 was chosen for, so the control sits below it.
 	var h = MainScript.new()
 	h.player_count = 4
 	h.game_victory_condition = "dom60"
 	h.alliances = [{"id": "al_0", "player_a": 0, "player_b": 1, "status": "active"}]
-	var fair := {0: 25.0, 1: 25.0, 2: 25.0, 3: 25.0}
-	var pair: float = _ratio(h, 0, fair, 25.0)
-	if pair >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
-		_fails.append("a pair holding exactly its fair share (50 %% of a four-player map) is already over the "
-			+ "revolt line (%.2f) — that is the sub-linear-parity trap, not a fix" % pair)
+	var modest := {0: 22.0, 1: 22.0, 2: 28.0, 3: 28.0}      # pair holds 44 %
+	if _ratio(h, 0, modest, avg) >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
+		_fails.append("a pair holding 44 %%, under its fair share of 50 %%, is already over the revolt "
+			+ "line (%.2f)" % _ratio(h, 0, modest, avg))
 
 	# ⚠ CONTROL: an UNALLIED player must be untouched — the rule has to reduce to the pre-FUT-49 formula.
 	var k = MainScript.new()
 	k.player_count = 4
 	k.game_victory_condition = "dom60"
 	k.alliances = []
-	var solo: float = _ratio(k, 0, {0: 40.0, 1: 20.0, 2: 20.0, 3: 20.0}, 25.0)
+	var solo: float = _ratio(k, 0, {0: 40.0, 1: 20.0, 2: 20.0, 3: 20.0}, avg)
 	if absf(solo - 1.6) > 0.001:
-		_fails.append("an unallied player's pressure is %.3f, expected its plain dominance 1.6 — the bloc branch "
-			% solo + "is leaking into the individual case")
+		_fails.append("an unallied player's pressure is %.3f, expected its plain dominance 1.6 — the bloc "
+			% solo + "branch is leaking into the individual case")
 
-	# ⚠ CONTROL: without a share-based victory there is no winning line to cap against, so the rule must
-	# fall back to 1.3x parity rather than inventing a number.
-	var c = MainScript.new()
-	c.player_count = 4
-	c.game_victory_condition = "conquest"
-	c.alliances = g.alliances.duplicate(true)
-	if _ratio(c, 0, powers, avg) >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
-		_fails.append("the winning share was used as a cap in a conquest game, where there is none")
-	# ⚠ CONTROL: TWO players, one of them alone. `1.3 x 1/2 = 65 %` already exceeds the winning share, so
-	# an unguarded cap would move the INDIVIDUAL line from 65 % to 60 % — the rule is about blocs and must
-	# not touch the solo case. The four-player control above cannot see this: there the cap never bites on
-	# a single player. Found by asking whether a bloc is scored exactly like a lone player.
+	# ⚠ CONTROL: TWO players, one of them alone. 1.3 x 1/2 = 65 % exceeds the cap, so an unguarded cap
+	# would move the INDIVIDUAL line from 65 % to 50 %. The four-player control above cannot see this.
 	var duo = MainScript.new()
 	duo.player_count = 2
 	duo.game_victory_condition = "dom60"
 	duo.alliances = []
-	# 62 % of all power: past the capped line (60 %), still under the real one (65 %).
-	var duo_r: float = _ratio(duo, 0, {0: 62.0, 1: 38.0}, 50.0)
-	if duo_r >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
-		_fails.append("a LONE player at 62 %% in a two-player game is over the revolt line (%.2f) — the "
-			% duo_r + "bloc cap leaked into the individual rule, whose line is 65 %% there")
-	duo.free()
+	if _ratio(duo, 0, {0: 60.0, 1: 40.0}, 50.0) >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
+		_fails.append("a LONE player at 60 %% in a two-player game is over the revolt line — the bloc cap "
+			+ "leaked into the individual rule, whose line is 65 %% there")
 
-	# ── ToDo #169, the user's shape: the bloc scored as ONE player ──────────────────────────────────
-	# Combined power against the ordinary average, NOT divided by the bloc size, minus 5 % per member.
-	# One value for the whole bloc, so every member carries it equally.
-	OS.set_environment("WRS_ABLATE", "bloc_revolt_allowance")
-	# Trio at its own parity: 75 % of a four-player map -> 3.0 x 0.85 = 2.55, far over the line.
-	var par := {0: 25.0, 1: 25.0, 2: 25.0, 3: 25.0}
-	var one_body: float = _ratio(g, 0, par, 25.0)
-	if absf(one_body - 2.55) > 0.01:
-		_fails.append("a trio at its own parity scores %.2f, expected 2.55 (3.0 x 0.85) — the bloc is "
-			% one_body + "not being measured as ONE player")
-	# ⚠ CONTROL: every member carries the SAME value, however small its own share. Riding along in an
-	# over-mighty bloc is as dangerous as leading it.
-	var lopsided := {0: 5.0, 1: 35.0, 2: 35.0, 3: 25.0}
-	if absf(_ratio(g, 0, lopsided, 25.0) - _ratio(g, 1, lopsided, 25.0)) > 0.001:
-		_fails.append("the tiny member and the big one carry different bloc pressure — the rule computes "
-			+ "ONE value for the whole bloc")
-	# ⚠ CONTROL: the maxf survives — allying may never RELIEVE a player's own pressure. A giant allied to
-	# two minnows must keep at least its own dominance.
-	var giant := {0: 70.0, 1: 5.0, 2: 5.0, 3: 20.0}
-	if _ratio(g, 0, giant, 25.0) < 70.0 / 25.0:
-		_fails.append("allying LOWERED the giant's pressure below its own dominance — the discount is "
-			+ "being applied to the individual term as well")
-	# ⚠ CONTROL: an unallied player is untouched by the discount.
-	if absf(_ratio(k, 0, {0: 40.0, 1: 20.0, 2: 20.0, 3: 20.0}, 25.0) - 1.6) > 0.001:
-		_fails.append("the per-member discount leaked into the solo case")
+	# ⚠ CONTROL: the cap is ABSOLUTE, not tied to the victory share. The rest of the rebellion system does
+	# not know the victory condition either — a single player's line is the same under dom60, dom75 and
+	# conquest — so a cap that moved with it would be the odd one out.
+	for mode in ["dom75", "conquest"]:
+		var m = MainScript.new()
+		m.player_count = 4
+		m.game_victory_condition = mode
+		m.alliances = g.alliances.duplicate(true)
+		if absf(_ratio(m, 0, powers, avg) - _ratio(g, 0, powers, avg)) > 0.001:
+			_fails.append("the bloc line moved with the victory condition (%s) — the cap must be absolute"
+				% mode)
+		m.free()
 
-	OS.set_environment("WRS_ABLATE", "")
-	# ⚠ CONTROL on what actually SHIPS: without the switch the trio is back under the line, i.e. V-08 is
-	# unchanged. Without this the file would silently start guarding a rule the game does not play.
+	# ⚠ CONTROL on the escape hatch: with V-08 restored the trio is back under the line, so the switch
+	# that reproduces the older runs still does.
+	OS.set_environment("WRS_ABLATE", "bloc_revolt_uncapped")
 	if _ratio(g, 0, powers, avg) >= ShipTypes.REBELLION_DOMINANCE_FACTOR:
-		_fails.append("the cap is active without its switch — the shipped rule is V-08 until the balance "
-			+ "decision is made")
+		_fails.append("WRS_ABLATE=bloc_revolt_uncapped did not restore V-08 — the archived measurements "
+			+ "can no longer be reproduced")
+	OS.set_environment("WRS_ABLATE", "")
 	g.free()
 	h.free()
 	k.free()
-	c.free()
+	duo.free()

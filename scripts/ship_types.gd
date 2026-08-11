@@ -338,15 +338,26 @@ const ALLIANCE_REJECT_COOLDOWN_TURNS: int = 5
 # termination rate by nothing). Ten turns of visibility after the door reopens.
 const ALLY_REFUSAL_MEMORY_TURNS: int = 15
 
-# ToDo #169, Nutzerentwurf — der Aufstandsdruck eines Blocks wird berechnet, als WÄRE der Block ein
-# einzelner Spieler: kombinierte Macht gegen den gewöhnlichen Durchschnitt, NICHT durch die Blockgröße
-# geteilt. Davon werden 5 % je Mitglied abgezogen; das ist der einzige Deckungseffekt, der bleibt. Der
-# Wert gilt für den GANZEN Block, jedes Mitglied trägt ihn gleich.
+# FUT-49 §7.8 / ToDo #169 — DER BLOCKDECKEL: ein Block gilt als übermächtig ab 1,3 × seiner eigenen
+# Parität ODER ab diesem Anteil der Gesamtmacht, was zuerst kommt.
 #
-# ⚠ Der Wert liegt damit naturgemäß weit über den Einzelwerten — das ist die Absicht, nicht ein
-# Nebeneffekt: ein Trio bei eigener Parität (75 % einer Viererkarte) landet bei 3,0 × 0,85 = 2,55 gegen
-# die Linie 1,3. Symmetrisch zu V-07, das den Block beim SIEG schon als einen Spieler wertet.
-const REBELLION_BLOC_DISCOUNT_PER_MEMBER: float = 0.05
+# ⚠ Warum überhaupt ein Deckel. V-08 misst einen Block gegen `1,3 × Blockgröße / Spielerzahl`. Bei vier
+# Spielern liegt die Linie damit bei 32,5 % / 65 % / 97,5 % für 1/2/3 Mitglieder — ein Trio kann sie nicht
+# erreichen, solange der Vierte lebt. Gemessen: der Blockterm ist in 50,2 % der Prüfungen der bindende,
+# hebt ein Mitglied aber nur in 2,5 % über die Linie, bei Blockgröße 3 in **1 von 444**. Die Regel
+# existierte und feuerte nie.
+#
+# ⚠ Warum ABSOLUT und nicht an der Siegschwelle. Der erste Entwurf koppelte ihn an sie („Sieg und
+# Rebellion müssen dieselbe Antwort geben", §7.1). Bei 50 % gegen dom60 ist die Kopplung ohnehin gelöst —
+# der Block wird gefährdet, BEVOR er gewinnen könnte. Und die übrige Aufstandsmechanik kennt die
+# Siegbedingung nicht: `REBELLION_DOMINANCE_FACTOR` ist absolut, die Linie eines Einzelspielers ist unter
+# dom60, dom75 und Conquest dieselbe. Ein Deckel, der die Siegbedingung kennt, wäre der Fremdkörper.
+#
+# 0,50 gewählt aus der gemessenen Kurve (`docs/sim-runs/bloc-revolt-169`, sechs Arme à 800 Spiele): bei
+# 0,45 erreichen die Zeitabläufe den Kontrollarm ohne Diplomatie, ab da trägt Diplomatie nichts mehr bei.
+# 0,50 ist zugleich exakt der faire Anteil eines PAARES bei vier Spielern — ein Paar mit fairem Anteil
+# steht damit genau AUF der Linie, ein Trio mit fairem Anteil (75 %) deutlich darüber.
+const REBELLION_BLOC_CAP_SHARE: float = 0.50
 
 # FUT-49 §7.8 / ToDo #169 — a bloc is over-mighty at 1.3x ITS OWN parity **or** at the winning share,
 # whichever comes first.

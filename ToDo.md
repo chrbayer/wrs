@@ -1700,7 +1700,14 @@
     trägt dann nichts mehr bei. Beim Block-als-ein-Spieler **überholt RUSH** alle anderen — Diplomatie
     wird zum Nachteil. Der Abstand „lohnt sich Diplomatie" fällt monoton: 8,0× / 8,1× / 5,6× / 3,7× /
     2,7× / 1,1×.
-  - **Empfehlung: Deckel 50** — „ein Block darf nicht mehr als die halbe Galaxis halten", zugleich exakt
+  - ✅ **AUSGELIEFERT: Deckel 50 %, absolut** (V-08a, Nutzerentscheidung 2026-08-11).
+    ⚠ **Absolut und nicht an der Siegschwelle** — auf Nutzerfrage („das ist für dom60, was ist mit 75
+    oder Sieg?"): mit 50 gegen dom60 ist die §7.1-Kopplung ohnehin gelöst, und die übrige
+    Aufstandsmechanik kennt die Siegbedingung nicht (die Linie eines Einzelnen ist unter dom60, dom75
+    und Conquest dieselbe). Ein Deckel, der sie kennt, wäre der Fremdkörper. Unter Conquest gab es
+    bisher gar keinen Deckel — jetzt gilt er dort auch.
+    Ausgeliefert reproduziert `hdip-cap-0.50` bitgenau; `WRS_ABLATE=bloc_revolt_uncapped` stellt V-08 her.
+  - Ursprüngliche Empfehlung: **Deckel 50** — „ein Block darf nicht mehr als die halbe Galaxis halten", zugleich exakt
     der faire Anteil eines Paares. Aufstände bei Verbündeten mehr als verdoppelt (1468 → 3674),
     Diplomatie noch klar lohnend (3,7×), Zeitabläufe unter dem Kontrollarm. **Offen: welcher Wert.** Ein weicherer,
     `Siegschwelle × 1,15` ≈ 69 %, träfe denselben Fall (Trio 97,5 → 69) und ließe das Paar unberührt.

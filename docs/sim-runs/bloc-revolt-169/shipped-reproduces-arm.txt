@@ -1,0 +1,17 @@
+Kennzahl (Diplo-Arm)          hdip-cap-0.50  hdip-ship50
+----------------------------  -------------  -----------
+Spiele                        800            800        
+Pakte geschlossen             1654           1654       
+Kuendigungen                  1377           1377       
+Median Runden bis Kuendigung  6              6          
+binnen 1 Runde gekuendigt     2 %            2 %        
+vor der 5-Runden-Schwelle     30 %           30 %       
+nie gekuendigt                17 %           17 %       
+geteilte Siege                154            154        
+Zeitablaeufe                  568            568        
+Spiele mit einem Dreierblock  128            128        
+Spiele mit einem Viererblock  0              0          
+
+Kontrollarm OHNE Diplomatie (muss zwischen den Laeufen unveraendert sein):
+  hdip-cap-0.50            Zeitablaeufe  626, Pakte 0
+  hdip-ship50              Zeitablaeufe  626, Pakte 0

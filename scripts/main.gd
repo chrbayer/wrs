@@ -5959,43 +5959,24 @@ func _revolt_pressure(player_id: int, power_scores: Dictionary, avg_power: float
 	var bloc_power: float = 0.0
 	for m in bloc:
 		bloc_power += float(power_scores.get(m, 0.0))
-	# ToDo #169 — the share of ALL power at which this bloc counts as over-mighty. V-08 is 1.3x the bloc's
-	# own parity, which puts a trio's line at 97.5 % of all power in a four-player game — out of reach.
-	# `WRS_ABLATE=bloc_revolt_capped` caps it at the winning share instead, which is the rule FUT-49 §7.1
-	# asks for ("Sieg und Rebellion müssen dieselbe Antwort geben"). ⚠ NOT the default: measured, it makes
-	# rebellion a real counter to a bloc (+59 % revolts among allied players) at a steep price —
-	# shared wins 330 -> 269, timeouts 387 -> 451. See docs/sim-runs/bloc-revolt-169.
+	# ToDo #169 — the share of ALL power at which this bloc counts as over-mighty: 1.3x its own parity,
+	# capped at REBELLION_BLOC_CAP_SHARE. See ShipTypes for why the cap exists, why it is absolute rather
+	# than tied to the victory share, and how 0.50 was chosen off the measured curve.
+	# `WRS_ABLATE=bloc_revolt_uncapped` restores V-08 exactly, for reproducing the older runs.
 	var danger_share: float = ShipTypes.REBELLION_DOMINANCE_FACTOR \
 		* float(bloc.size()) / float(maxi(player_count, 1))
-	var win_share: float = AllianceRules.victory_share(game_victory_condition)
 	# ⚠ `bloc.size() > 1` — the cap is about BLOCS and must not touch the individual rule. Without it a
-	# TWO-player game would move the lone player's line from 65 % to 60 %, because 1.3 x 1/2 already
-	# exceeds the winning share. The control that was supposed to catch this ran with four players, where
-	# the cap cannot bite on a single player at all; the case only exists at exactly two.
-	if win_share > 0.0 and bloc.size() > 1 and AiController._ablated("bloc_revolt_capped"):
-		# ⚠ MEASUREMENT ONLY — `WRS_BLOC_CAP` overrides where the cap sits, so a sweep needs one binary
-		# instead of one build per value. Unset (the normal case) it is the winning share, which is the
-		# coupling FUT-49 §7.1 asks for. Documented here rather than hidden, like WRS_ABLATE itself.
-		var cap: float = win_share
+	# TWO-player game would move the lone player's line, because 1.3 x 1/2 exceeds the cap. The control
+	# that was supposed to catch this ran with four players, where the cap cannot bite on a single player
+	# at all; the case only exists at exactly two.
+	if bloc.size() > 1 and not AiController._ablated("bloc_revolt_uncapped"):
+		var cap: float = ShipTypes.REBELLION_BLOC_CAP_SHARE
+		# ⚠ MEASUREMENT ONLY — `WRS_BLOC_CAP` moves the cap so a sweep needs one binary instead of one
+		# build per value (docs/sim-runs/bloc-revolt-169). Unset it is the constant above.
 		var env_cap: String = OS.get_environment("WRS_BLOC_CAP")
 		if env_cap != "" and env_cap.is_valid_float():
 			cap = float(env_cap)
 		danger_share = minf(danger_share, cap)
-	# ToDo #169 — THE USER'S SHAPE, and a different statement from either of the two above. The bloc is
-	# scored exactly like a single player would be: its COMBINED power against the ordinary average, NOT
-	# divided by its size — minus a small discount of `REBELLION_BLOC_DISCOUNT_PER_MEMBER` per member,
-	# which is the only shielding a bloc keeps. One value for the WHOLE bloc, so every member carries it
-	# equally: riding along in an over-mighty alliance is as dangerous as leading it, which is how a
-	# rebellion sees it. Symmetric with V-07, which already scores a bloc as one player for the WIN.
-	#
-	# ⚠ It is deliberately much harsher than both alternatives, and the user named that as the point: a
-	# trio at its own parity (75 % of a four-player map) lands at 3.0 x 0.85 = 2.55, far over the 1.3
-	# line. "Der Preis, ein so großes Reich zu haben, das einfacher gewinnen kann."
-	if bloc.size() > 1 and AiController._ablated("bloc_revolt_allowance"):
-		var one_body: float = (bloc_power / avg_power) \
-			* (1.0 - ShipTypes.REBELLION_BLOC_DISCOUNT_PER_MEMBER * float(bloc.size()))
-		# The `maxf` of V-08 stays: allying may never RELIEVE a player's own pressure.
-		return maxf(power / avg_power, one_body)
 	# Turned back into the denominator the ratio below divides by: the bloc crosses
 	# REBELLION_DOMINANCE_FACTOR exactly when it holds `danger_share` of all power.
 	var bloc_avg: float = danger_share * avg_power * float(maxi(player_count, 1)) \
