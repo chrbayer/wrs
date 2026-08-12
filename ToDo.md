@@ -1590,7 +1590,30 @@
       steigen **und** der Dominanzanteil unter die bisherigen 76–91 % fällt. Bewegt sich nur das eine,
       ist das ein Teilerfolg und gehört als solcher notiert, nicht als Erfolg.
 
-- **#111** **Wirkt die Persona auf die Bündniswahl? — der Aufbau, der die richtige Frage stellt.**
+- **#111 ✅ GEMESSEN — kein Persona-Effekt auf die Partnerwahl** (`docs/sim-runs/persona-divergence-111`).
+  Vier Rotationen, Seed 42 fest, 100 Runden je Partie, 62 min je Rotation.
+  - ⚠ **Der Auswerter meldete zuerst „PERSONA WIRKT — 4 von 4 Slots".** Sein Kriterium war „nicht alle
+    vier Personas wählten denselben Partner" — das trifft bei vier Personas und drei Gegenübern **im
+    Zufall zu 96,3 %** zu. Korrigiert: er nennt jetzt die beobachtete Zahl gegen die Zufallserwartung.
+  - **Befund:** beobachtet **2,0** verschiedene Erst-Wahlen je Slot, Zufallserwartung **2,4** — die
+    Personas streuen *weniger* als der Zufall (der liefert in 44 % drei verschiedene, hier nie).
+  - **Hinweis ohne Befundstatus:** `merchant` fragt später (Median Runde 11 gegen 6). Exakter
+    Permutationstest p = 0,038 — aber merchant wurde ausgewählt, *weil* es extrem aussah; bei vier
+    Personas korrigiert das auf p ≈ 0,15. Pakte gesamt 7/7/6/6, kein Unterschied.
+  - ⚠ **Die naheliegende Erklärung geprüft und WIDERLEGT.** „Weniger Streuung als der Zufall" liest sich
+    als überdeterminierte Wahl. Sonde auf `_choose_alliance_partner` (100 Spiele, 4226 Entscheidungen):
+    über das ganze Spiel haben **85,6 %** der Entscheidungen 0 oder 1 Kandidaten — im Fenster, das #111
+    vergleicht (Runde ≤ 15), aber nur **11,6 %**. Früh hat die KI in **88 %** der Fälle zwei oder drei
+    Kandidaten. **Der Raum ist da; die Personas nutzen ihn nicht.** Das Nullergebnis ist damit ein Befund
+    über die Personas, kein Artefakt des Bretts.
+  - **Konsequenz — was NICHT zu tun ist:** kein größerer Persona-Lauf auf die Partnerwahl, bevor
+    feststeht, ob an dieser Entscheidung überhaupt etwas das Modell bewegt. Genau das misst **#168**
+    gerade: es abladiert sieben Zeilen AN DER OPTION. Ändert sich die Wahl, dominieren die Optionszahlen;
+    ändert sie sich nicht, liegt es an der Doktrin. #168 beantwortet die Folgefrage von #111 nebenbei.
+  - ℹ Nebenbefund: in **64 %** aller Aufrufe gibt es gar keinen Kandidaten — das „will ich ein Bündnis"-
+    Gate feuert weit öfter, als es jemanden zu fragen gibt.
+  - ℹ `run_persona_divergence.py` hängt seinen Scratchpad-Pfad vor das Argument — **relativen** Namen
+    übergeben. Ursprünglich: **Wirkt die Persona auf die Bündniswahl? — der Aufbau, der die richtige Frage stellt.**
   ⚠ **Selbstkorrektur:** drei Läufe lang wurde gemessen, ob das Modell die neuen Angaben **erwähnt**.
   Das ist nicht die Frage. Die Frage ist: **wählen verschiedene Personas in derselben Lage verschiedene
   Partner?** Wenn ja, ist die Information angekommen und die Persönlichkeit wirkt — unabhängig von den
