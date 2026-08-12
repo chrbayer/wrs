@@ -1,0 +1,36 @@
+4 von 4 Rotationen fertig (Seed fest)
+
+=== Slot 0 (dieselbe Startposition in allen Rotationen) ===
+   merchant     erster Antrag: T4 an p2     | erster Pakt: T5 mit p2    | Pakte gesamt: 2
+   opportunist  erster Antrag: T6 an p1     | erster Pakt: T7 mit p1    | Pakte gesamt: 1
+   warden       erster Antrag: T6 an p1     | erster Pakt: T6 mit p1    | Pakte gesamt: 1
+   warlord      erster Antrag: T6 an p2     | erster Pakt: T7 mit p2    | Pakte gesamt: 3
+   -> frueh: 2 verschiedene Wahl(en) bei 4 Personas — Zufallserwartung 2.4 (Nullmodell: Persona ohne Wirkung)
+
+=== Slot 1 (dieselbe Startposition in allen Rotationen) ===
+   merchant     erster Antrag: T14 an p0    | erster Pakt: T22 mit p0   | Pakte gesamt: 3
+   opportunist  erster Antrag: T6 an p0     | erster Pakt: T6 mit p0    | Pakte gesamt: 1
+   warden       erster Antrag: T6 an p3     | erster Pakt: T7 mit p3    | Pakte gesamt: 1
+   warlord      erster Antrag: T6 an p0     | erster Pakt: T7 mit p0    | Pakte gesamt: 1
+   -> frueh: 2 verschiedene Wahl(en) bei 4 Personas — Zufallserwartung 2.4 (Nullmodell: Persona ohne Wirkung)
+
+=== Slot 2 (dieselbe Startposition in allen Rotationen) ===
+   merchant     erster Antrag: T12 an p0    | erster Pakt: T16 mit p3   | Pakte gesamt: 1
+   opportunist  erster Antrag: T4 an p0     | erster Pakt: T5 mit p0    | Pakte gesamt: 2
+   warden       erster Antrag: T6 an p0     | erster Pakt: T7 mit p0    | Pakte gesamt: 3
+   warlord      erster Antrag: T8 an p1     | erster Pakt: T10 mit p3   | Pakte gesamt: 1
+   -> frueh: 2 verschiedene Wahl(en) bei 4 Personas — Zufallserwartung 2.4 (Nullmodell: Persona ohne Wirkung)
+
+=== Slot 3 (dieselbe Startposition in allen Rotationen) ===
+   merchant     erster Antrag: T10 an p2    | erster Pakt: T10 mit p2   | Pakte gesamt: 1
+   opportunist  erster Antrag: T7 an p0     | erster Pakt: T10 mit p0   | Pakte gesamt: 3
+   warden       erster Antrag: T13 an p2    | erster Pakt: T16 mit p2   | Pakte gesamt: 1
+   warlord      erster Antrag: T4 an p2     | erster Pakt: T7 mit p1    | Pakte gesamt: 1
+   -> frueh: 2 verschiedene Wahl(en) bei 4 Personas — Zufallserwartung 2.4 (Nullmodell: Persona ohne Wirkung)
+
+=== Zusammenfassung ===
+   Slots mit mehr als einer Erst-Wahl: 4 von 4
+   Verschiedene Wahlen je Slot: beobachtet 2.0, Zufallserwartung 2.4
+   ⚠ 'mehr als eine Wahl' trifft im Nullmodell schon zu 96,3 % zu — die Zeile darueber
+     ist der Befund, diese hier nur die Rohzahl.
+   ⚠ n=4 je Slot — Richtung, nicht Groesse. Ein einzelner Unterschied ist Rauschen.

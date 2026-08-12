@@ -1,0 +1,78 @@
+[
+ {
+  "tag": "rot0",
+  "rotation": 0,
+  "seed": 42,
+  "slot_persona": [
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad//tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/persona111/rot0",
+  "fallbacks": 0,
+  "decisions": 238,
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad//tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/persona111/xdg/rot0",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 5156.7
+ },
+ {
+  "tag": "rot1",
+  "rotation": 1,
+  "seed": 42,
+  "slot_persona": [
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad//tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/persona111/rot1",
+  "fallbacks": 0,
+  "decisions": 332,
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad//tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/persona111/xdg/rot1",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 7733.1
+ },
+ {
+  "tag": "rot2",
+  "rotation": 2,
+  "seed": 42,
+  "slot_persona": [
+   "warden",
+   "opportunist",
+   "warlord",
+   "merchant"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad//tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/persona111/rot2",
+  "fallbacks": 0,
+  "decisions": 324,
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad//tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/persona111/xdg/rot2",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 7084.7
+ },
+ {
+  "tag": "rot3",
+  "rotation": 3,
+  "seed": 42,
+  "slot_persona": [
+   "opportunist",
+   "warlord",
+   "merchant",
+   "warden"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad//tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/persona111/rot3",
+  "fallbacks": 0,
+  "decisions": 171,
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad//tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/persona111/xdg/rot3",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 3749.1
+ }
+]

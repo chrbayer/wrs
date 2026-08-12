@@ -309,7 +309,14 @@
     — erwartet wird *keine* Ausgangsänderung, wohl aber, dass die Begründungen die Lage zitieren (Kriterium
     wie FUT-40 D), plus das A/B aus §6.5, ob die Koordinaten jetzt schaden.
   - Stufen 2–5 (Punktewertung, Blöcke, Laufzeit, Telemetrie) siehe §8 — jede mit Pflichtmessung.
-  - ⚠ **Stufe 1 ist gebaut, aber NICHT abgenommen — bewusst verschoben am 30.07.** Der Code ist committet
+  - > ⚠ **KORREKTUR (2026-08-12): der Absatz hier ist überholt.** Die Abnahme IST gelaufen und liegt als
+    > `docs/sim-runs/perception-quantified-lm95` vor — dieselben vier Seeds 42–45, dieselben
+    > Persona→Slot-Rotationen, 100 Runden, dom60, 870 Entscheidungen, Kriterium (Zitate der Lage) bei
+    > **5,1 % gegen 0** in allen Vorfassungen. Der Vorbehalt aus #104 betrifft dort ausdrücklich nur die
+    > AUSGÄNGE, nicht das Prompt-Nahe — also genau nicht das Abnahmekriterium. Ich hatte den Lauf am
+    > 2026-08-12 erneut gestartet (13 h veranschlagt) und nach 6 Minuten abgebrochen, als der Widerspruch
+    > im Eintrag auffiel. **Stufe 1 ist abgenommen.**
+  - ⚠ Überholt: **Stufe 1 ist gebaut, aber NICHT abgenommen — bewusst verschoben am 30.07.** Der Code ist committet
     (`d3a43b0`, `796b44a`) und headless getestet; was fehlt, ist der **Wirkungsnachweis am Modell**:
     - **Der Lauf hängt am Stufe-1-Commit `796b44a`, nicht am dann aktuellen Baum.** Dafür ist das Binary
       festgenagelt: `exports/wrs_sim_stage1` (gebaut 30.07. aus einem Baum, dessen `scripts/` mit

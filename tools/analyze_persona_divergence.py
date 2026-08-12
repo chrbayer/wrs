@@ -20,6 +20,17 @@ Groessenordnung, die in diesem Projekt schon mehrfach in die Irre gefuehrt hat.
 import json, os, sys
 
 
+
+def _null_distinct(draws, options):
+    """Erwartete Zahl VERSCHIEDENER Wahlen, wenn jede Persona gleichverteilt zieht.
+
+    ⚠ Der Bezugspunkt, der dem alten Urteil fehlte: ohne ihn liest sich jede Streuung als Wirkung.
+    """
+    if options <= 1 or draws <= 0:
+        return 1.0
+    return options * (1.0 - ((options - 1.0) / options) ** draws)
+
+
 def games(base):
     """(rotation, slot_persona, game) je Lauf."""
     man_path = base + "/manifest.json"
@@ -82,19 +93,36 @@ def main():
         partners = {v[1] for v in first_offer.values() if v}
         # ⚠ Mit weniger als zwei Rotationen gibt es nichts zu vergleichen — das als "gleiche Wahl" zu
         # melden waere eine Aussage ueber Daten, die es nicht gibt.
+        # ⚠ KORRIGIERT (ToDo #111, 2026-08-12). Hier stand "len(partners) > 1 -> PERSONA WIRKT". Das ist
+        # fast leer: bei vier Personas und drei moeglichen Partnern treffen "nicht alle gleich" schon
+        # ZUFAELLIG 96,3 % der Faelle. Der erste Lauf meldete damit "4 von 4 Slots — Persona wirkt",
+        # obwohl die Daten in jedem Slot GENAU ZWEI verschiedene Partner zeigten — also WENIGER Streuung,
+        # als der Zufall erzeugt (der liefert in 44,4 % drei verschiedene). Gemeldet wird jetzt die Zahl
+        # der verschiedenen Wahlen gegen das Nullmodell, statt eines Urteils, das immer ja sagt.
+        # ⚠ Die MOEGLICHEN Partner, nicht die beobachteten — sonst ist der Bezugspunkt zirkulaer und
+        # faellt immer knapp unter das Beobachtete. Bei vier Spielern hat jeder drei Gegenueber.
+        n_choices = max(len(rows), 1)
+        # Bei vier Spielern hat jeder drei moegliche Gegenueber; die Rotationen sind die Personas.
+        exp = _null_distinct(n_choices, max(len(rows) - 1, 1))
         if len(rows) < 2:
             verdict = "nur %d Rotation(en) — kein Vergleich moeglich" % len(rows)
-        elif len(partners) > 1:
-            verdict = "PERSONA WIRKT — verschiedene Partner"
-        elif partners:
-            verdict = "gleiche Wahl bei allen Personas"
-        else:
+        elif not partners:
             verdict = "nie ein Antrag"
+        else:
+            verdict = ("%d verschiedene Wahl(en) bei %d Personas — Zufallserwartung %.1f "
+                       "(Nullmodell: Persona ohne Wirkung)") % (
+                len(partners), len(rows), exp)
         print("   -> frueh: %s\n" % verdict)
 
     # Und der Gegenpol: haengt die Wahl vielleicht nur am Platz?
+    #
+    # ⚠ ToDo #111 — `varied` zaehlt Slots mit MEHR ALS EINER Wahl. Als Befund gelesen ist das fast leer:
+    # bei vier Personas und drei Gegenuebern trifft "nicht alle gleich" schon zufaellig in 96,3 % zu.
+    # Der Zaehler bleibt als Rohzahl, die Deutung steht daneben — zusammen mit der Zufallserwartung.
     print("=== Zusammenfassung ===")
     varied = 0
+    distinct_seen = 0
+    distinct_slots = 0
     for slot in range(4):
         partners = set()
         for _rot, _personas, g in rows:
@@ -103,12 +131,21 @@ def main():
                 if slot in (a, b) and e["event"] == "negotiation_started":
                     partners.add(b if a == slot else a)
                     break
+        if partners:
+            distinct_seen += len(partners)
+            distinct_slots += 1
         if len(partners) > 1:
             varied += 1
     if len(rows) < 2:
         print("   (nur %d Rotation(en) — die Frage laesst sich noch nicht stellen)" % len(rows))
         return
-    print("   Slots, in denen die Persona die erste Partnerwahl aenderte: %d von 4" % varied)
+    print("   Slots mit mehr als einer Erst-Wahl: %d von 4" % varied)
+    if distinct_slots:
+        exp_all = _null_distinct(len(rows), max(len(rows) - 1, 1))
+        print("   Verschiedene Wahlen je Slot: beobachtet %.1f, Zufallserwartung %.1f" % (
+            float(distinct_seen) / distinct_slots, exp_all))
+        print("   ⚠ 'mehr als eine Wahl' trifft im Nullmodell schon zu 96,3 % zu — die Zeile darueber")
+        print("     ist der Befund, diese hier nur die Rohzahl.")
     print("   ⚠ n=4 je Slot — Richtung, nicht Groesse. Ein einzelner Unterschied ist Rauschen.")
 
 
