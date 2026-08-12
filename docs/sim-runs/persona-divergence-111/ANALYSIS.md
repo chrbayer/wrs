@@ -57,7 +57,36 @@ nicht.
 
 Pakte insgesamt: merchant 7 · opportunist 7 · warden 6 · warlord 6 — kein Unterschied.
 
-## 4. ⚠ Grenzen
+## 4. Die naheliegende Erklärung — geprüft und WIDERLEGT
+
+Weniger Streuung als der Zufall liest sich zunächst so: die Wahl ist **überdeterminiert**. Wenn nur ein
+Nachbar überhaupt in Frage kommt, kann kein Charakter sich unterscheiden — dann wäre nicht die Persona zu
+schwach, sondern die Entscheidung zu eng.
+
+Nachgemessen mit einer Sonde auf `_choose_alliance_partner` (100 Heuristik-Spiele, 4226 Entscheidungen;
+gezählt wird, wie viele Kandidaten die Filter überhaupt übriglassen):
+
+| Kandidaten zur Wahl | alle Entscheidungen | nur Runde ≤ 15 |
+|---|---|---|
+| 0 | 64,0 % | |
+| 1 | 21,6 % | |
+| 2 | 9,6 % | |
+| 3 | 4,8 % | |
+| **keine echte Wahl (0–1)** | **85,6 %** | **11,6 %** |
+| **echte Wahl (≥ 2)** | **14,4 %** | **88,4 %** |
+
+⚠ **Über das ganze Spiel stimmt die Erklärung — im Fenster, das #111 vergleicht, gerade nicht.** Früh
+hat die KI in **88 %** der Fälle zwei oder drei Kandidaten. Der Raum ist da; die Personas nutzen ihn
+nicht.
+
+Damit ist das Nullergebnis **kein Artefakt eines engen Bretts**, sondern ein Befund über die Personas.
+(Die Sonde misst die Heuristik; der LLM-Zweig filtert am Eingang **weniger** streng — er hat also
+mindestens so viele Kandidaten.)
+
+Nebenbefund: in **64 %** aller Aufrufe gibt es überhaupt keinen Kandidaten. Der „will ich ein Bündnis"-
+Gate feuert also weit öfter, als es jemanden zu fragen gibt.
+
+## 5. ⚠ Grenzen
 
 - **n = 4 je Slot**, eine Partie je Rotation. Richtung, nicht Größe.
 - Ab der ersten abweichenden Entscheidung laufen die Partien auseinander; belastbar sind nur die
