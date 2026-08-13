@@ -1738,8 +1738,21 @@
      hängt an der `cancel`-Aktion und steht in `games.jsonl`; Menschen schreiben `human`.
      ⚠ `reason` ohne Vorgabewert über fünf Aufrufstellen (AL-79-Lehre). Gegenprobe in beide Richtungen:
      ohne den Grund an der Aktion scheitert `hdip`, ohne den Grund im Log scheitert `nledger`.
-  2. **§7.7 Weg 1** (Entwurfsentscheidung): minimale Term-Bewertung — Telemetrie-Stufe akzeptieren,
-     Schiffe weiter ablehnen. Telemetrie hat keine Lieferlogistik, AI-70s Begründung greift dort nicht.
+  2. ✅ **§7.7 Weg 1 gebaut — als Bewertung statt als Verbot** (AL-93, Prüfschritt `hdig`/`hdip`).
+     ⚠ Der Plan formuliert Weg 1 als „Telemetrie-Stufe akzeptieren, Schiffe weiter ablehnen" — die
+     Telemetrie-Stufe gibt es aber erst mit Stufe 5. Die **gemessene** Kollision betrifft Schiffe, also
+     wurde die Regel dort repariert, wo sie wirkt.
+     ⚠ **AI-70s Begründung ist überholt:** `_auto_alliance_logistics()` gibt es in beiden Maschinen,
+     läuft VOR dem Zustimmen und **klemmt** die Zahlung auf das reichste eigene System — die Lieferung
+     kann nicht scheitern. Und die Regel lehnte Zahlungen in **beide** Richtungen ab, also auch
+     Geschenke; das fiel nie auf, weil die Heuristik selbst nie Terme stellt.
+     Neu: eingehende Zahlung nie ein Ablehnungsgrund; ausgehende nur über `ALLY_MAX_PAYMENT_SHARE = 0,2`
+     der eigenen Schiffe (`price_too_high`).
+     ⚠ **Mein eigener Test aus Schritt 1 hatte den Defekt mitgeschrieben** — seine Fixture liess den
+     ANDEREN zahlen und erwartete trotzdem eine Ablehnung. Jetzt drei Fälle plus Kontrolle.
+     **Regressionsnachweis:** gegen die 1600-Spiele-Heuristikserie **bitgenau identisch**
+     (`hdip-ship50` gegen `hdip-172`) — die Änderung ist genau dort wirkungslos, wo sie nicht wirken kann.
+     **Wirkungsmessung am gemischten Tisch läuft.**
 
 - **#170 ⚖ Die Persona wirkt im Bündnisbereich nicht nachweisbar — VORERST AKZEPTIERT**
   (Entscheidung 2026-08-13). Zusammenfassung von #12, #111 und #168.

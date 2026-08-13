@@ -3184,15 +3184,30 @@ static func _offer_refusal_reason(state: Dictionary, tactic: int, partner_id: in
 		neg: Dictionary = {}) -> String:
 	if not _can_use_diplomacy(tactic):
 		return "no_diplomacy"
-	# AI cannot handle non-zero payment logistics — require zero payment on both sides
+	# ⚠ ToDo #172 / FUT-49 §7.7 Weg 1 — AI-70 war zu grob, und zwar auf ZWEI Arten.
+	#
+	# Es lehnte jede Zahlung in BEIDE Richtungen ab. Eine EINGEHENDE Zahlung ist aber ein Geschenk — sie
+	# abzulehnen war nie begründbar, es fiel nur nie auf, weil im reinen Heuristik-Betrieb niemand Terme
+	# stellt (AI-70 verhindert das auf beiden Seiten).
+	#
+	# Und die Begründung selbst ist überholt: `main._auto_alliance_logistics()` / dasselbe in
+	# `game_session` laufen VOR dem Zustimmen und klemmen die ausgehende Zahlung auf das, was das reichste
+	# eigene System hergibt. Die Lieferung kann nicht scheitern. Was bleibt, ist die einzige Frage, die
+	# eine KI hier wirklich beantworten muss: **ist mir der Preis zu hoch?**
 	if not neg.is_empty():
 		var terms: Dictionary = neg.get("terms", {})
-		var has_payment: bool = (
-			terms.get("pay_a_fighters", 0) > 0 or terms.get("pay_a_bombers", 0) > 0 or
-			terms.get("pay_b_fighters", 0) > 0 or terms.get("pay_b_bombers", 0) > 0
-		)
-		if has_payment:
-			return "pays_ships"   # AI-70
+		var is_a: bool = int(neg.get("player_a", -1)) == state["player_id"]
+		var out_f: int = int(terms.get("pay_a_fighters" if is_a else "pay_b_fighters", 0))
+		var out_b: int = int(terms.get("pay_a_bombers" if is_a else "pay_b_bombers", 0))
+		if out_f > 0 or out_b > 0:
+			var price: float = float(out_f) + float(out_b) * 1.5
+			var own: float = 0.0
+			for sys in state.get("owned_systems", []):
+				own += float(sys.fighter_count) + float(sys.bomber_count) * 1.5
+			for fl in state.get("my_fleets", []):
+				own += float(fl.fighter_count) + float(fl.bomber_count) * 1.5
+			if own <= 0.0 or price > own * ShipTypes.ALLY_MAX_PAYMENT_SHARE:
+				return "price_too_high"
 	var pid: int = state["player_id"]
 	# Reject if on cooldown with this partner
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})

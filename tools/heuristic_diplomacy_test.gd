@@ -787,37 +787,39 @@ func _check_the_builder_writes_the_baseline() -> void:
 ## Zusicherung bliebe die Strecke KI → Aktion ungeprüft — genau die Lücke, die bei der Kündigung erst
 ## #159 geschlossen hat, nachdem der Token dort jahrelang berechnet und weggeworfen wurde.
 func _check_the_cancel_action_carries_its_reason() -> void:
-	# Ein Angebot MIT Zahlung: AI-70 lehnt es ab, ohne jede Abwägung.
-	var st := _state(2, [1, -1, -1])
-	st["negotiations"] = [{
-		"negotiation_id": "n0", "player_a": 1, "player_b": 0, "last_modified_by": 1,
-		"approved_by": [1], "group_id": "", "expires_turn": 99,
-		"terms": {"notice_rounds": 3, "pay_a_fighters": 5, "pay_a_bombers": 0,
-			"pay_b_fighters": 0, "pay_b_bombers": 0}}]
-	var acts: Array = AiController._compute_diplomacy_actions(st, Player.AiTactic.BALANCED)
-	var found := false
-	for a in acts:
-		if str(a.get("type", "")) != "cancel":
-			continue
-		found = true
-		if str(a.get("reason", "")) != "pays_ships":
-			_fails.append("die cancel-Aktion trägt den Grund '%s', erwartet 'pays_ships' — am gemischten "
-				% str(a.get("reason", "")) + "Tisch verwirft genau diese Regel 51,9 %% aller LLM-Angebote")
-	if not found:
-		_fails.append("ein Angebot MIT Zahlung wurde nicht abgelehnt — AI-70 greift nicht, und die "
-			+ "Zusicherung darüber prüft nichts")
-	# ⚠ KONTROLLE: dasselbe Angebot OHNE Zahlung wird angenommen, sonst läge es an etwas anderem.
-	var ok := _state(2, [1, -1, -1])
-	ok["negotiations"] = [{
-		"negotiation_id": "n1", "player_a": 1, "player_b": 0, "last_modified_by": 1,
-		"approved_by": [1], "group_id": "", "expires_turn": 99,
-		"terms": {"notice_rounds": 3, "pay_a_fighters": 0, "pay_a_bombers": 0,
-			"pay_b_fighters": 0, "pay_b_bombers": 0}}]
-	var ok_acts: Array = AiController._compute_diplomacy_actions(ok, Player.AiTactic.BALANCED)
-	var approved := false
-	for a in ok_acts:
-		if str(a.get("type", "")) == "approve":
-			approved = true
-	if not approved:
-		_fails.append("Kontrolle fehlgeschlagen — dasselbe Angebot ohne Zahlung wird auch abgelehnt, die "
-			+ "Zusicherung oben zeigt also nicht auf AI-70")
+	# ⚠ Die erste Fassung dieser Zusicherung hat den Defekt aus #172 mitgeschrieben: sie liess p1 zahlen —
+	# fuer UNS also eine EINGEHENDE Zahlung — und erwartete eine Ablehnung. Ein Geschenk abzulehnen war nie
+	# begruendbar; es fiel nur nie auf, weil im reinen Heuristik-Betrieb niemand Terme stellt.
+	var mk := func(pay_a: int, pay_b: int) -> Dictionary:
+		var st := _state(2, [1, -1, -1])          # 2 eigene Systeme a 10 Jaeger = 20
+		st["negotiations"] = [{
+			"negotiation_id": "n", "player_a": 1, "player_b": 0, "last_modified_by": 1,
+			"approved_by": [1], "group_id": "", "expires_turn": 99,
+			"terms": {"notice_rounds": 3, "pay_a_fighters": pay_a, "pay_a_bombers": 0,
+				"pay_b_fighters": pay_b, "pay_b_bombers": 0}}]
+		return st
+	var kind := func(st: Dictionary) -> String:
+		for a in AiController._compute_diplomacy_actions(st, Player.AiTactic.BALANCED):
+			if str(a.get("type", "")) == "cancel":
+				return "cancel:" + str(a.get("reason", ""))
+			if str(a.get("type", "")) == "approve":
+				return "approve"
+		return "nichts"
+
+	# (a) EINGEHEND: p1 zahlt uns 5 Jaeger. Ein Geschenk — muss angenommen werden.
+	if kind.call(mk.call(5, 0)) != "approve":
+		_fails.append("ein Angebot, bei dem der ANDERE zahlt, wurde abgelehnt — das war AI-70s zweiter "
+			+ "Fehler: es prueft beide Richtungen, obwohl nur die eigene etwas kostet")
+	# (b) AUSGEHEND und teuer: wir zahlen 8 von 20 = 40 %, ueber ALLY_MAX_PAYMENT_SHARE.
+	var pricey: String = kind.call(mk.call(0, 8))
+	if pricey != "cancel:price_too_high":
+		_fails.append("eine Zahlung von 40 %% der eigenen Streitmacht wurde nicht als zu teuer abgelehnt "
+			+ "— got '%s'" % pricey)
+	# (c) AUSGEHEND und billig: 2 von 20 = 10 %, unter der Schwelle.
+	if kind.call(mk.call(0, 2)) != "approve":
+		_fails.append("eine Zahlung von 10 %% der eigenen Streitmacht wurde abgelehnt — die Bewertung ist "
+			+ "wieder ein pauschales Nein")
+	# ⚠ KONTROLLE: ohne jede Zahlung wird angenommen, sonst zeigt (b) auf etwas anderes.
+	if kind.call(mk.call(0, 0)) != "approve":
+		_fails.append("Kontrolle fehlgeschlagen — auch ohne Zahlung wird abgelehnt, die Zusicherungen "
+			+ "oben zeigen also nicht auf die Preisbewertung")

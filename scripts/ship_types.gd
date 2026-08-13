@@ -338,6 +338,18 @@ const ALLIANCE_REJECT_COOLDOWN_TURNS: int = 5
 # termination rate by nothing). Ten turns of visibility after the door reopens.
 const ALLY_REFUSAL_MEMORY_TURNS: int = 15
 
+# FUT-49 §7.7 Weg 1 / ToDo #172 — wie viel der eigenen Streitmacht die Heuristik für einen Pakt HERGIBT.
+#
+# ⚠ AI-70 lehnte bisher JEDE Zahlung ab, in beide Richtungen, mit der Begründung, die KI beherrsche die
+# Lieferlogistik nicht. Das stimmt seit langem nicht mehr: `_auto_alliance_logistics()` gibt es in beiden
+# Maschinen, läuft VOR dem Zustimmen und **klemmt** die Zahlung auf das, was das reichste eigene System
+# hergibt (`min(out_f, best.fighter_count)`) — sie kann gar nicht scheitern. Gemessen am gemischten Tisch
+# (`docs/sim-runs/mixed-table-171`) verwarf die Regel damit **51,9 %** aller LLM-Angebote ohne Abwägung.
+#
+# Der Anteil bezieht sich auf die eigenen Schiffe. Bomber zählen wie in `_compute_known_strength` das
+# 1,5-fache, damit ein Bomber nicht als ein Jäger durchgeht.
+const ALLY_MAX_PAYMENT_SHARE: float = 0.2
+
 # FUT-49 §7.8 / ToDo #169 — DER BLOCKDECKEL: ein Block gilt als übermächtig ab 1,3 × seiner eigenen
 # Parität ODER ab diesem Anteil der Gesamtmacht, was zuerst kommt.
 #
