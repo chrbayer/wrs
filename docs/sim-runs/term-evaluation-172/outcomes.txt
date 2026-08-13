@@ -1,0 +1,9 @@
+s42-rot0   LLM  T=26
+s42-rot1   —    T=100
+s42-rot2   LLM  T=72
+s42-rot3   LLM  T=97
+s43-rot0   HEU  T=81
+s43-rot1   HEU  T=47
+s43-rot2   HEU  T=66
+s43-rot3   —    T=100
+LLM 3 | HEU 3 | Timeout 2

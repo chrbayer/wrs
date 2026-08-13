@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#173`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#174`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -1752,7 +1752,25 @@
      ANDEREN zahlen und erwartete trotzdem eine Ablehnung. Jetzt drei Fälle plus Kontrolle.
      **Regressionsnachweis:** gegen die 1600-Spiele-Heuristikserie **bitgenau identisch**
      (`hdip-ship50` gegen `hdip-172`) — die Änderung ist genau dort wirkungslos, wo sie nicht wirken kann.
-     **Wirkungsmessung am gemischten Tisch läuft.**
+     ✅ **Wirkungsmessung durch** (`docs/sim-runs/term-evaluation-172`, 8 Partien):
+     - **`price_too_high` feuert in 60 Ablehnungen NULL Mal.** Alle 27 zahlungstragenden Angebote
+       passieren jetzt — vorher wurden alle 27 verworfen. Das ist die Wirkung, und sie braucht keine
+       Grundlinie.
+     - **Die 51,9 % sind repliziert:** zwei unabhängige Läufe, verschiedene Partien, exakt 27 von 52.
+     - **Neuer Engpass sichtbar:** `attacks_me_now` ist mit **55 %** der häufigste Ablehnungsgrund
+       (AL-77, Zehn-Runden-Sperre), dann `cooldown` 22 %, dann die Ausgangsregeln 20 %. Genau der Ertrag
+       der Protokollierung aus Schritt 1.
+     - ⚠ **Was NICHT gemessen ist:** jede Änderung der Paktquote. Der LLM ist **nichtdeterministisch**
+       (Temperatur 0,7/0,3/0,85, kein Sampling-Seed) — zwei Läufe derselben Fassung ergeben verschiedene
+       Partien, bestätigt an Prüfsumme und Entscheidungszahl. Der Vorher/Nachher-Vergleich mischt
+       Codeänderung und Rauschen, bei n=8. **Das hätte ich vor dem Lauf prüfen müssen.**
+     - ⚠ Auch ungetestet: der 20-%-Deckel selbst — er wurde nie erreicht.
+
+- **#173** **Sampling-Seed an den LLM senden.** Aus #172: der Zweig ist nichtdeterministisch, damit ist
+  **kein** gepaarter Vorher/Nachher-Vergleich am LLM möglich — zwei Läufe derselben Fassung unterscheiden
+  sich. Für die Heuristik gilt Determinismus und ist wiederholt nachgewiesen; für den LLM fehlt er.
+  llama.cpp nimmt `seed` im Request entgegen. ⚠ Ohne das kostet jede LLM-Messung doppelt so viel Zeit für
+  die halbe Aussage — #168 (18–30 h für einen Beleg) wäre mit gepaarten Bretttern deutlich billiger.
 
 - **#170 ⚖ Die Persona wirkt im Bündnisbereich nicht nachweisbar — VORERST AKZEPTIERT**
   (Entscheidung 2026-08-13). Zusammenfassung von #12, #111 und #168.
