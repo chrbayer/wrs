@@ -86,7 +86,62 @@ mindestens so viele Kandidaten.)
 Nebenbefund: in **64 %** aller Aufrufe gibt es überhaupt keinen Kandidaten. Der „will ich ein Bündnis"-
 Gate feuert also weit öfter, als es jemanden zu fragen gibt.
 
-## 5. ⚠ Grenzen
+## 5. Nachtrag: die Persona könnte auch das SUCHEN und das HALTEN treffen
+
+Berechtigter Einwand — #111 hatte nur die **Wahl** geprüft. Die Daten für beide anderen Fragen lagen
+bereits vor: der Aufbau spielt jede Persona genau einmal in jedem Slot, Slot-Effekte heben sich also beim
+Aggregieren auf. 1065 Entscheidungen.
+
+### 5a. Wird überhaupt einer gesucht? — messbar, und wieder ein Null
+
+| Persona | Entsch. | `seek_ally` | `affirm` | `terminate` |
+|---|---|---|---|---|
+| merchant | 282 | 2,8 % | 34,4 % | 0,0 % |
+| opportunist | 209 | **6,7 %** | 27,8 % | 1,0 % |
+| warden | 287 | 3,1 % | **53,3 %** | 0,3 % |
+| warlord | 287 | 3,8 % | 30,7 % | 0,7 % |
+
+Gepoolt sieht das nach Charakter aus: der Opportunist sucht doppelt so oft wie der Händler, der Wächter
+bestätigt am häufigsten. Je Slot:
+
+| `seek_ally` | Slot0 | Slot1 | Slot2 | Slot3 | Rang |
+|---|---|---|---|---|---|
+| opportunist | 6,8 | 2,5 | 18,8 | 5,8 | [1, 3, 1, 1] |
+| warlord | 4,8 | 4,5 | 1,2 | 5,0 | [2, 2, 4, 2] |
+| merchant | 3,0 | 4,8 | 2,6 | 1,2 | [3, 1, 3, 4] |
+| warden | 2,5 | 2,0 | 4,8 | 4,5 | [4, 4, 2, 3] |
+
+⚠ **Keine Persona ist in allen vier Slots erste.** Der Opportunist führt in dreien — die Wahrscheinlichkeit
+dafür liegt im Nullmodell bei 5,1 % für eine *bestimmte* Persona, und da ich ihn *nach* Sicht der Daten
+ausgewählt habe, bei **p ≈ 0,20**. Dasselbe Bild bei `affirm`: der Wächter ist in zwei Slots erster und in
+einem **letzter** (74,2 % gegen 20,5 %) — der Slot dominiert.
+
+### 5b. Wie lange gehalten wird — mit diesem Aufbau NICHT messbar
+
+| Diplomatie-Aktionen im ganzen Lauf | |
+|---|---|
+| `affirm` | 396 |
+| `negotiate` / `approve` | 20 / 20 |
+| **`terminate`** | **5** |
+| `cancel` | 3 |
+
+⚠ **Fünf Kündigungen in 1065 Entscheidungen.** Darauf lässt sich keine Persona-Aussage stützen.
+
+⚠ Und ein Denkfehler, der dabei auffällt: **die Paktdauer ist eine Eigenschaft des PAARES, nicht einer
+Persona.** Jeder Pakt hat zwei Charaktere; ihn beiden zuzuschreiben zählt doppelt und vermischt sie. Die
+zehn aufgelösten Pakte liefern dementsprechend fast identische Werte je Persona (12/14/28/29). Wer *hält*,
+lässt sich nur über den **Kündigenden** zuschreiben — und davon gibt es fünf.
+
+**Der messbare Stellvertreter fürs Halten ist die `affirm`-Rate** (396 Ereignisse, „ich stehe zu diesem
+Pakt", je Entscheidung). Die ist erhoben und zeigt oben dasselbe: gepoolt ein Unterschied, je Slot keiner.
+
+### 5c. Fazit des Nachtrags
+
+Alle drei Verhaltensweisen — **wählen, suchen, halten** — zeigen gepoolt einen Persona-Unterschied und
+keinen, sobald der Slot kontrolliert wird. Das Halten zusätzlich mit dem Vorbehalt, dass der Aufbau es
+gar nicht auflösen kann.
+
+## 6. ⚠ Grenzen
 
 - **n = 4 je Slot**, eine Partie je Rotation. Richtung, nicht Größe.
 - Ab der ersten abweichenden Entscheidung laufen die Partien auseinander; belastbar sind nur die

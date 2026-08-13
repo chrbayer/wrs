@@ -1606,6 +1606,17 @@
     vergleicht (Runde ≤ 15), aber nur **11,6 %**. Früh hat die KI in **88 %** der Fälle zwei oder drei
     Kandidaten. **Der Raum ist da; die Personas nutzen ihn nicht.** Das Nullergebnis ist damit ein Befund
     über die Personas, kein Artefakt des Bretts.
+  - **Nachtrag (Nutzereinwand): die Persona könnte auch das SUCHEN und das HALTEN treffen.** Aus
+    denselben Daten nachgerechnet, ohne neue Rechenzeit (1065 Entscheidungen):
+    - **Suchen — messbar, wieder Null.** Gepoolt `seek_ally` opportunist 6,7 % gegen merchant 2,8 %,
+      `affirm` warden 53,3 % gegen opportunist 27,8 %. Je Slot ist **keine** Persona in allen vier erste;
+      der Opportunist führt in dreien (p ≈ 0,20 nach Auswahlkorrektur), und der Wächter ist bei `affirm`
+      in zwei Slots erster und in einem **letzter** (74,2 % gegen 20,5 %).
+    - **Halten — mit diesem Aufbau NICHT messbar.** Nur **5 `terminate`-Aktionen** im ganzen Lauf.
+      ⚠ Und die Paktdauer ist eine Eigenschaft des **Paares**, nicht einer Persona — jeder Pakt hat zwei
+      Charaktere; sie beiden zuzuschreiben zählt doppelt. Zuschreibbar ist nur der **Kündigende**, und
+      davon gibt es fünf. Messbarer Stellvertreter ist die `affirm`-Rate (396 Ereignisse) — die zeigt
+      dasselbe Muster.
   - **Konsequenz — was NICHT zu tun ist:** kein größerer Persona-Lauf auf die Partnerwahl, bevor
     feststeht, ob an dieser Entscheidung überhaupt etwas das Modell bewegt. Genau das misst **#168**
     gerade: es abladiert sieben Zeilen AN DER OPTION. Ändert sich die Wahl, dominieren die Optionszahlen;
