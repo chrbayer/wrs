@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#170`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#171`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -276,7 +276,12 @@
   nächste Regel, die `free_near` oder `border` liest. Ein Feld hinzufügen, dann prüfen, ob eine Zusicherung
   ihre Bedeutung ändert.
 
-- **#99** **FUT-49 Umsetzung läuft** — Plan in `FUT-49-BUENDNISOEKONOMIE-PLANUNG.md` §8, fünf Stufen, jede
+- **#99 ⚙ FUT-49: Stufen 1–3′ stehen, offen sind nur noch Stufe 4 und 5** (Stand 2026-08-13).
+  **Stufe 1 abgenommen** (`perception-quantified-lm95`, Korrekturblock unten), **Stufe 2** (Punktewertung)
+  und **Stufe 3/3′** (Blöcke, Clique, blockweite Rebellion) gebaut und gemessen. **Offen: Stufe 4**
+  (Laufzeit als verhandelter Term, ungebaut) und **Stufe 5** = **#102**. Damit deckt sich #99 inhaltlich
+  mit #96 — dort steht dieselbe Feststellung.
+  Ursprünglich: **FUT-49 Umsetzung läuft** — Plan in `FUT-49-BUENDNISOEKONOMIE-PLANUNG.md` §8, fünf Stufen, jede
   für sich lauffähig und mit einem Test, der ohne die Änderung fehlschlägt.
   - **Stufe 1a ✅ erledigt** (LM-90, Prüfschritt `run_checks.sh situ`): die KI erfährt, wo sie im Universum
     sitzt — Ecke/Rand/Mitte aus dem Schwerpunkt der eigenen Systeme gegen `generation_bounds()`. Kein neuer
@@ -1683,6 +1688,34 @@
     **Vor** der Stufe-3-Messung, weil sie die größere Frage beantwortet: steigt die Zahl der Bündnisse
     je Spiel deutlich über zwei, war die Prämisse ein Artefakt.
 
+- **#170 ⚖ Die Persona wirkt im Bündnisbereich nicht nachweisbar — VORERST AKZEPTIERT**
+  (Entscheidung 2026-08-13). Zusammenfassung von #12, #111 und #168.
+  - **Drei unabhängige Verhaltensweisen, dreimal dasselbe Muster:** die **Wahl** des Partners
+    (2,0 verschiedene je Slot gegen 2,4 Zufallserwartung), das **Suchen** (`seek_ally`, keine Persona in
+    allen vier Slots erste) und das **Halten** (`affirm`, Wächter in zwei Slots erster, in einem letzter).
+    Jedes Mal ein gepoolter Unterschied, der unter Slot-Kontrolle verschwindet.
+  - **Die bequeme Ausrede trägt nicht:** der Entscheidungsraum ist da — in **88 %** der frühen
+    Entscheidungen stehen zwei oder drei Kandidaten zur Wahl (Sonde, 4226 Entscheidungen).
+  - **Es liegt auch nicht an konkurrierenden Optionszahlen:** #168 abladiert sieben Zeilen an genau
+    dieser Option, und die Partnerwahl ändert sich zwischen den Armen nicht erkennbar.
+  - **Vorbefund passt dazu:** #12 fand kein Persona-Ranking über Siegraten (Slot-Effekt ~3×
+    Persona-Effekt).
+  - ⚠ **Wahrscheinlichste Ursache, und sie ist in diesem Projekt zweimal gemessen:** ein **Etikett** wird
+    nicht gewogen, eine **Zahl** schon (LM-95: 0 Zitate gegen 5,1 %; FUT-40 D: Regeln im Prompt ungenutzt,
+    erst die Kosten AM PAAR wirkten). Die Persona ist heute ein Prosasatz in einem ~27 600 Zeichen langen
+    Prompt — genau die Form, die nachweislich nicht ankommt. Die **Heuristik** hat sie als Schwellen
+    (`ALLY_LEAD_BAR_*`, `_room_bar`, `_tie_better`), und dort wirkt sie messbar.
+  - **ENTSCHEIDUNG: vorerst akzeptiert.** Die Persona bleibt Farbe in der Prosa. Keine weiteren
+    Persona-Messläufe.
+  - ⚠ **Warum nicht einfach größer messen:** die Einheit ist die **Partie**, nicht die Entscheidung. Ein
+    Vorzeichentest braucht 6:0 für p = 0,031, also 6–10 Seeds je Arm = **20–30 h je Frage**, bei drei
+    Fragen 60–90 h GPU — für eine Wirkung, die vier Anläufe nicht andeuten konnten.
+  - **Was den Befund umstoßen würde** (falls die Persona wirken *soll*): **ein enger Entwurfsversuch**,
+    kein größerer Lauf — eine Persona-Schwelle als **Zahl an der Entscheidung** ausgeben, dieselbe Leiter,
+    die die Heuristik hat („dein Charakter verlässt einen Verbündeten ab 1,25×"), und *ein* A/B darauf.
+    ⚠ Das widerspricht §7.13 nicht: es rangiert keine Optionen, es sagt, was dieser Charakter wichtig
+    findet.
+
 - **#169 ⚙ Rebellion gegen einen Block: gemessen, Schalter gebaut, Vorgabe unverändert**
   (`docs/sim-runs/bloc-revolt-169`). Nutzereinwand: „gerade Rebellion kann ein Mittel gegen einen starken
   Block sein."
@@ -1753,7 +1786,7 @@
     Diplomatie noch klar lohnend (3,7×), Zeitabläufe unter dem Kontrollarm. **Offen: welcher Wert.** Ein weicherer,
     `Siegschwelle × 1,15` ≈ 69 %, träfe denselben Fall (Trio 97,5 → 69) und ließe das Paar unberührt.
 
-- **#168 ⚙ messbar gemacht — sieben Ablationsschalter, jeder beidseitig geprüft** (Prüfschritt `alli`).
+- **#168 ✅ ERLEDIGT — Schalter gebaut, Lauf durchgeführt, Ergebnis: Richtung ja, Beleg nein.** Was offen bleibt, ist keine Aufgabe mehr, sondern eine bezifferte Entscheidung (18–30 h für einen Beleg) — siehe **#170**. Sieben Ablationsschalter, jeder beidseitig geprüft (Prüfschritt `alli`).
   Der A/B war **nicht startbar**: die fünf Prompt-Änderungen hatten keine Schalter, nur `ally_pressure`
   und `join_return` existierten. Jetzt je einer: `sig_lines` (#148 Einmalzeilen), `trap_outgrown`
   (#148 Urteil), `hold_return` (#157 Halten + PAIRING), `fence_pressure` (#162), `narrowing` (#163),
@@ -1874,7 +1907,10 @@
 
 # LLM-KI — Verhalten messen
 
-- **#13** FUT-47 P3 — Verhaltenslauf: ändert das Beziehungs-Ledger messbar Zielwahl und persona-konsistenten Verrat?
+- **#13 ⚠ zur Hälfte beantwortet (2026-08-13):** die zweite Hälfte („persona-konsistenter Verrat") ist
+  durch **#111/#170** erledigt — die Persona wirkt im Bündnisbereich nicht nachweisbar, und Verrat ist
+  mit diesem Aufbau ohnehin nicht messbar (**5 `terminate`-Aktionen in 1065 Entscheidungen**). Offen
+  bleibt allein die **Zielwahl**. Ursprünglich: FUT-47 P3 — Verhaltenslauf: ändert das Beziehungs-Ledger messbar Zielwahl und persona-konsistenten Verrat?
   Braucht die Persona-über-Slots-Rotation, die seit #12 als `tools/run_objective_ab.py` vorliegt (dort nur
   `--victory` durch einen Ledger-Schalter ersetzen — den gibt es noch nicht).
   (FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md §4 P3.)
