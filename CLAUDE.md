@@ -44,6 +44,7 @@ tools/analyze_terminate_reasons.py — welcher Kündigungsgrund trägt die Flukt
                              Paktalter (#159; braucht den Grund-Token im `terminate_initiated`-Ereignis)
 tools/analyze_pact_cycles.py — schliesst dasselbe Paar den Pakt wieder, den es gerade verlassen hat
                              (#166; Luecke zwischen dissolved und dem naechsten formed, je Spiel)
+tools/run_mixed_table.py — gemischter Tisch: 2 LLM + 2 Heuristik, zyklische Slot-Rotation (#171)
 tools/run_objective_ab.py  — gepaarter LLM-Lauf: gleicher Seed + gleiche Persona→Slot-Belegung je Paar,
                              nur --victory unterscheidet sich; 4 zyklische Rotationen (ToDo #15)
 tools/analyze_objective_ab.py — dessen Auswertung, alles PRO ENTSCHEIDUNG statt Siegrate; Abschnitt 6 ist

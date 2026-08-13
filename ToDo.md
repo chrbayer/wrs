@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#171`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#172`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -1687,6 +1687,26 @@
     auf Tag `fut49-stage2` (Kontrolle: `_bloc_members`/`AllianceRules` 0×, nur der Zweizeiler ist neu).
     **Vor** der Stufe-3-Messung, weil sie die größere Frage beantwortet: steigt die Zahl der Bündnisse
     je Spiel deutlich über zwei, war die Prämisse ein Artefakt.
+
+- **#171 ⚙ LÄUFT — gemischter Tisch: zwei LLM gegen zwei Heuristiken** (`tools/run_mixed_table.py`).
+  Beide Zweige liefen bisher **getrennt**: die Heuristik in 1600-Spiele-Serien, der LLM in Vierertischen
+  aus lauter Modellen. Diese Sitzung hat an beiden Großes geändert (Heuristik #158–#169, Prompt
+  #139/#148–#165) — ob sie **miteinander** funktionieren, ist unbelegt.
+  - **Aufbau:** zyklische Slot-Rotation von [LLM, LLM, Heuristik, Heuristik] — jeder Slot ist in genau
+    zwei der vier Rotationen ein LLM (BALANCE §17a für den gemischten Fall; ohne Rotation misst man
+    Startpositionen statt Zweige). 2 Seeds × 4 Rotationen = **8 Partien**, 100 Runden, dom60,
+    `--heuristic-diplomacy=1` (sonst verhandelt die Heuristik im Simulator gar nicht, #155).
+  - **Vorab festgelegte Fragen** (sonst wird der Lauf eine Suche nach dem, was gut aussieht):
+    1. **Integration** — entstehen Pakte QUER über die Zweige? ⚠ Konkreter Verdacht vorab benannt: die
+       Heuristik lehnt nach **AI-70** jedes Angebot mit einer Zahlung ab. Schlägt der LLM regelmäßig
+       Schiffe als Term vor, kommt **kein** zweigübergreifender Pakt zustande — das sähe nach „die KIs
+       mögen sich nicht" aus, wäre aber eine Regelkollision. Ablehnungsgründe werden mitgezählt.
+    2. **Verhalten je Entscheidung** — LLM `seek_ally`/`affirm`/`terminate`; Heuristik die
+       Kündigungsgründe aus AL-83.
+    3. **Ausgang** — ausdrücklich **schwach**: bei acht Partien praktisch ohne Aussagekraft (#170: die
+       Einheit ist die Partie, ein Vorzeichentest braucht 6:0). Wird als Beobachtung berichtet, nicht als
+       Urteil.
+  - Geschätzt 4–5 Stunden.
 
 - **#170 ⚖ Die Persona wirkt im Bündnisbereich nicht nachweisbar — VORERST AKZEPTIERT**
   (Entscheidung 2026-08-13). Zusammenfassung von #12, #111 und #168.
