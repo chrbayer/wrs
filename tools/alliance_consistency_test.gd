@@ -126,7 +126,7 @@ func _check(tactic: int, mine: int, theirs: int, free: int, third: int, record: 
 		bloc: bool, alive: int) -> void:
 	_checked += 1
 	var before := _state(tactic, mine, theirs, free, third, record, near, bloc, alive, false)
-	var accepts: bool = AiController._evaluate_incoming_offer(before, tactic, 1, {})
+	var accepts: bool = AiController._offer_refusal_reason(before, tactic, 1, {}).is_empty()
 	var proposes: bool = AiController._choose_alliance_partner(before, tactic) == 1
 	# Coverage is counted over ALL boards with the pact in place, signed or not: the question "can this
 	# rule fire at all" is about the rule, not about how the board was reached.

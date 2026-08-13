@@ -35,6 +35,7 @@ func _init() -> void:
 	game._game_logger.log_level = game._game_logger.LOG_FULL
 	await _scenario_expiry(game)
 	await _scenario_group_cancel(game)
+	await _scenario_refusal_says_why(game)
 	await _scenario_termination_says_why(game)
 
 	if _fails.is_empty():
@@ -169,3 +170,41 @@ func _count(game, event: String, from_index: int) -> int:
 		if str(ev.get("event", "")) == event:
 			n += 1
 	return n
+
+
+## ⚠ ToDo #172 — eine ABLEHNUNG muss sagen, WORAN sie liegt.
+##
+## `_offer_refusal_reason` war ein `bool`, also war die häufigste Handlung im ganzen Diplomatiepfad im Log
+## unsichtbar. Am gemischten Tisch (`docs/sim-runs/mixed-table-171`) verwarf allein AI-70 — Zahlung im
+## Term — **51,9 %** aller LLM-Angebote, und `games.jsonl` verlor kein Wort darüber: `negotiation_blocked`
+## meldete nur `bloc_busy`. Dieselbe Reparatur wie AL-83 für die Kündigung, eine Ebene früher.
+func _scenario_refusal_says_why(game) -> void:
+	var log_before: int = _events(game).size()
+	game.alliance_negotiations = [{"negotiation_id": "r0", "player_a": 1, "player_b": 0,
+		"group_id": "", "approved_by": [1], "last_modified_by": 1,
+		"terms": {"notice_rounds": 3}, "expires_turn": 40}]
+	game.current_player = 0
+	game._hotseat_alliance_cancel("r0", "pays_ships")
+	await process_frame
+	var seen := ""
+	for ev in _events(game).slice(log_before):
+		if str(ev.get("event", "")) == "cancelled":
+			seen = str(ev.get("reason", ""))
+	if seen != "pays_ships":
+		_fails.append("die Ablehnung wurde mit Grund '%s' protokolliert, erwartet 'pays_ships' — eine "
+			% seen + "Regel, die die Hälfte aller Angebote verwirft, darf im Log nicht fehlen")
+
+	# ⚠ KONTROLLE: der Mensch ist vom Regel-Token unterscheidbar, sonst ist der Trichter nicht lesbar.
+	var log_h: int = _events(game).size()
+	game.alliance_negotiations = [{"negotiation_id": "r1", "player_a": 1, "player_b": 0,
+		"group_id": "", "approved_by": [1], "last_modified_by": 1,
+		"terms": {"notice_rounds": 3}, "expires_turn": 40}]
+	game.current_player = 0
+	game._do_alliance_cancel("r1")
+	await process_frame
+	var h := ""
+	for ev2 in _events(game).slice(log_h):
+		if str(ev2.get("event", "")) == "cancelled":
+			h = str(ev2.get("reason", ""))
+	if h != "human":
+		_fails.append("eine menschliche Ablehnung wurde als '%s' protokolliert statt 'human'" % h)

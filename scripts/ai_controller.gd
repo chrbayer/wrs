@@ -3176,10 +3176,14 @@ static func _can_use_diplomacy(tactic: int) -> bool:
 
 ## AL-61: Evaluate whether to accept an incoming alliance offer.
 ## Returns true (approve) or false (cancel).
-static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id: int,
-		neg: Dictionary = {}) -> bool:
+## ToDo #172 — "" = annehmen, sonst der Grund der ABLEHNUNG als Token. Vorher ein `bool`, und damit war
+## die häufigste Handlung im ganzen Diplomatiepfad im Log unsichtbar: am gemischten Tisch verwarf allein
+## AI-70 (Zahlung im Term) **51,9 %** aller LLM-Angebote, ohne dass `games.jsonl` ein Wort darüber verlor
+## (`docs/sim-runs/mixed-table-171`). Dieselbe Reparatur wie AL-83 für die Kündigung, eine Ebene früher.
+static func _offer_refusal_reason(state: Dictionary, tactic: int, partner_id: int,
+		neg: Dictionary = {}) -> String:
 	if not _can_use_diplomacy(tactic):
-		return false
+		return "no_diplomacy"
 	# AI cannot handle non-zero payment logistics — require zero payment on both sides
 	if not neg.is_empty():
 		var terms: Dictionary = neg.get("terms", {})
@@ -3188,12 +3192,12 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 			terms.get("pay_b_fighters", 0) > 0 or terms.get("pay_b_bombers", 0) > 0
 		)
 		if has_payment:
-			return false
+			return "pays_ships"   # AI-70
 	var pid: int = state["player_id"]
 	# Reject if on cooldown with this partner
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
 	if cooldowns.has(partner_id) and (cooldowns[partner_id] as int) > state["current_turn"]:
-		return false
+		return "cooldown"
 	# ToDo #137 — actual aggression, not mere visibility. `_get_known_enemies_filtered` returns every
 	# SCOUTED player, so this used to refuse any offer from a neighbour — the only kind of partner a pact
 	# is worth having. It was parked while the MP scenario failed; #140 found the real cause (the server
@@ -3204,18 +3208,19 @@ static func _evaluate_incoming_offer(state: Dictionary, tactic: int, partner_id:
 	# same record as a discount — an entry may be stricter than an exit without breaking the #151 property,
 	# but it costs pacts, and this one cost nearly all of them.
 	if _is_current_aggressor(state, partner_id):
-		return false
+		return "attacks_me_now"
 	# ToDo #147/#149 — and do not accept what we would leave next turn either. Same rule, other direction.
 	# ⚠ The PREFERENCE for a smaller partner is deliberately NOT applied here: refusing a good offer
 	# because a hypothetically better one might exist would leave the AI waiting for an offer nobody is
 	# obliged to make. Only the hard reasons bar an acceptance.
-	if not _would_leave_at_once(state, partner_id, state.get("tactic", tactic)).is_empty():
-		return false
+	var _wl: String = _would_leave_at_once(state, partner_id, state.get("tactic", tactic))
+	if not _wl.is_empty():
+		return "would_leave:" + _wl
 	# Reject if already allied (should not happen, but guard it)
 	if partner_id in _get_ally_ids(pid, state["alliances"]):
-		return false
+		return "already_allied"
 	# Accept: alliance is free and can't hurt (payment is always 0 for AI)
-	return true
+	return ""
 
 
 ## AL-62/AL-63: Strength of a player estimated from known/owned systems.
@@ -3756,10 +3761,11 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			continue
 		# It's the partner's proposal (or partner just modified terms): evaluate
 		var neg_id: String = neg.get("negotiation_id", "")
-		if _evaluate_incoming_offer(state, tactic, partner_id, neg):
+		var refusal: String = _offer_refusal_reason(state, tactic, partner_id, neg)
+		if refusal.is_empty():
 			actions.append({"type": "approve", "negotiation_id": neg_id})
 		else:
-			actions.append({"type": "cancel", "negotiation_id": neg_id})
+			actions.append({"type": "cancel", "negotiation_id": neg_id, "reason": refusal})
 
 	# Phase C: evaluate existing alliances for termination (AL-62/AL-63)
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})

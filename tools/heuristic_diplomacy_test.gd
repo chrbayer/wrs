@@ -31,6 +31,7 @@ func _init() -> void:
 	_check_the_terminate_action_carries_its_reason()
 	_check_a_lead_must_be_real_and_new()
 	_check_the_builder_writes_the_baseline()
+	_check_the_cancel_action_carries_its_reason()
 	if _fails.is_empty():
 		print("[hdip] RESULT PASS — fronts, threats and the hindrance reasons reach the heuristic")
 		quit(0)
@@ -453,21 +454,21 @@ func _check_entry_does_not_sign_what_exit_would_break() -> void:
 	if pick != 2:
 		_fails.append("did not fall back to the viable partner p2 — got p%d" % pick)
 	# ...and the same on the receiving side.
-	if AiController._evaluate_incoming_offer(st, Player.AiTactic.BALANCED, 1, {}):
+	if AiController._offer_refusal_reason(st, Player.AiTactic.BALANCED, 1, {}).is_empty():
 		_fails.append("accepted an offer from a partner 2.0x my size — same contradiction, other direction")
-	if not AiController._evaluate_incoming_offer(st, Player.AiTactic.BALANCED, 2, {}):
+	if not AiController._offer_refusal_reason(st, Player.AiTactic.BALANCED, 2, {}).is_empty():
 		_fails.append("refused a viable partner — the guard is cutting more than the contradiction")
 	# ⚠ ToDo #150 — FORTRESS is loyal but not blind: AL-62 self-protection gives it a 1.5 threshold, so it
 	# screens at 1.5 like it leaves at 1.5. p1 at 2.0x is past that and must be refused; a partner between
 	# the personas` bars is the case that separates them.
 	st["tactic"] = Player.AiTactic.FORTRESS
-	if AiController._evaluate_incoming_offer(st, Player.AiTactic.FORTRESS, 1, {}):
+	if AiController._offer_refusal_reason(st, Player.AiTactic.FORTRESS, 1, {}).is_empty():
 		_fails.append("FORTRESS accepted a partner at 2.0x — past its own 1.5 self-protection threshold, "
 			+ "so it would leave the pact it just signed")
 	# ...but at 1.3x it stays where BALANCED (1.25) would already go.
 	var mid := _state(3, [1, 1, 1, 1, 2, -1], [], 1.2)
 	mid["tactic"] = Player.AiTactic.FORTRESS
-	if not AiController._evaluate_incoming_offer(mid, Player.AiTactic.FORTRESS, 1, {}):
+	if not AiController._offer_refusal_reason(mid, Player.AiTactic.FORTRESS, 1, {}).is_empty():
 		_fails.append("FORTRESS refused a partner at 1.33x — below its 1.5 bar, and refusing there would "
 			+ "deny the fortress the strong ally that is its whole strategy")
 
@@ -550,7 +551,7 @@ func _check_recency_vetoes_and_memory_only_discounts() -> void:
 	current["tactic"] = Player.AiTactic.BALANCED
 	current["new_ai_state"]["attacker_history"] = {1: 2}
 	current["new_ai_state"]["recent_attackers"] = {1: ShipTypes.ALLY_ATTACK_VETO_TURNS}
-	if AiController._evaluate_incoming_offer(current, Player.AiTactic.BALANCED, 1, {}):
+	if AiController._offer_refusal_reason(current, Player.AiTactic.BALANCED, 1, {}).is_empty():
 		_fails.append("accepted an offer from a player that is attacking me right now")
 	if AiController._choose_alliance_partner(current, Player.AiTactic.BALANCED) == 1:
 		_fails.append("proposed to a player that is attacking me right now")
@@ -561,7 +562,7 @@ func _check_recency_vetoes_and_memory_only_discounts() -> void:
 	former["tactic"] = Player.AiTactic.BALANCED
 	former["new_ai_state"]["attacker_history"] = {1: 2}
 	former["new_ai_state"]["recent_attackers"] = {}
-	if not AiController._evaluate_incoming_offer(former, Player.AiTactic.BALANCED, 1, {}):
+	if not AiController._offer_refusal_reason(former, Player.AiTactic.BALANCED, 1, {}).is_empty():
 		_fails.append("refused an offer from a FORMER enemy whose attack has aged out — the record is a "
 			+ "discount on patience, not a life sentence, and a former enemy is who a pact is most worth "
 			+ "having with")
@@ -778,3 +779,45 @@ func _check_the_builder_writes_the_baseline() -> void:
 			+ "rule could never fire again")
 	for s in sys:
 		s.free()
+
+
+## ⚠ ToDo #172 — der Ablehnungsgrund muss an der AKTION hängen, nicht nur berechnet werden.
+##
+## `nledger` prüft den Weg ins Log, fährt dafür aber `_hotseat_alliance_cancel` direkt. Ohne diese
+## Zusicherung bliebe die Strecke KI → Aktion ungeprüft — genau die Lücke, die bei der Kündigung erst
+## #159 geschlossen hat, nachdem der Token dort jahrelang berechnet und weggeworfen wurde.
+func _check_the_cancel_action_carries_its_reason() -> void:
+	# Ein Angebot MIT Zahlung: AI-70 lehnt es ab, ohne jede Abwägung.
+	var st := _state(2, [1, -1, -1])
+	st["negotiations"] = [{
+		"negotiation_id": "n0", "player_a": 1, "player_b": 0, "last_modified_by": 1,
+		"approved_by": [1], "group_id": "", "expires_turn": 99,
+		"terms": {"notice_rounds": 3, "pay_a_fighters": 5, "pay_a_bombers": 0,
+			"pay_b_fighters": 0, "pay_b_bombers": 0}}]
+	var acts: Array = AiController._compute_diplomacy_actions(st, Player.AiTactic.BALANCED)
+	var found := false
+	for a in acts:
+		if str(a.get("type", "")) != "cancel":
+			continue
+		found = true
+		if str(a.get("reason", "")) != "pays_ships":
+			_fails.append("die cancel-Aktion trägt den Grund '%s', erwartet 'pays_ships' — am gemischten "
+				% str(a.get("reason", "")) + "Tisch verwirft genau diese Regel 51,9 %% aller LLM-Angebote")
+	if not found:
+		_fails.append("ein Angebot MIT Zahlung wurde nicht abgelehnt — AI-70 greift nicht, und die "
+			+ "Zusicherung darüber prüft nichts")
+	# ⚠ KONTROLLE: dasselbe Angebot OHNE Zahlung wird angenommen, sonst läge es an etwas anderem.
+	var ok := _state(2, [1, -1, -1])
+	ok["negotiations"] = [{
+		"negotiation_id": "n1", "player_a": 1, "player_b": 0, "last_modified_by": 1,
+		"approved_by": [1], "group_id": "", "expires_turn": 99,
+		"terms": {"notice_rounds": 3, "pay_a_fighters": 0, "pay_a_bombers": 0,
+			"pay_b_fighters": 0, "pay_b_bombers": 0}}]
+	var ok_acts: Array = AiController._compute_diplomacy_actions(ok, Player.AiTactic.BALANCED)
+	var approved := false
+	for a in ok_acts:
+		if str(a.get("type", "")) == "approve":
+			approved = true
+	if not approved:
+		_fails.append("Kontrolle fehlgeschlagen — dasselbe Angebot ohne Zahlung wird auch abgelehnt, die "
+			+ "Zusicherung oben zeigt also nicht auf AI-70")

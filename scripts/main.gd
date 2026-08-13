@@ -6091,7 +6091,8 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 			_auto_alliance_logistics(_aid, player_id)  # fulfil our side of the payment before approving
 			_hotseat_alliance_approve(_aid)
 		elif _dip_type == "cancel":
-			_hotseat_alliance_cancel(str(_dip_action.get("negotiation_id", "")))
+			_hotseat_alliance_cancel(str(_dip_action.get("negotiation_id", "")),
+				str(_dip_action.get("reason", "")))
 		elif _dip_type == "terminate":
 			# ⚠ ToDo #167 — AL-63's cooldown is NOT written here any more, and its removal is deliberate.
 			# #105 put it here because ai_controller's copy never ran for the LLM; AL-89 then found that
@@ -13397,7 +13398,7 @@ func _do_alliance_cancel(neg_id: String) -> void:
 	if _network_backend != null:
 		_network_backend.alliance_cancel(neg_id)
 	else:
-		_hotseat_alliance_cancel(neg_id)
+		_hotseat_alliance_cancel(neg_id, "human")
 	if _diplomacy_panel_open:
 		_refresh_diplomacy_panel()
 
@@ -13627,14 +13628,18 @@ func _record_refusal_cooldown(neg: Dictionary, canceller: int, other: int) -> vo
 	players[other].ai_state["refused_by"] = rf
 
 
-func _hotseat_alliance_cancel(neg_id: String) -> void:
+## ToDo #172 — `reason` ohne Vorgabewert, über fünf Aufrufstellen. Ein Vorgabewert hätte ausgerechnet die
+## Stelle, die einen Token besitzt (die Heuristik), weiter nichts übergeben lassen — AL-79 zum wiederholten
+## Mal. Menschen schreiben "human"; das ist im Log genauso wertvoll wie der Regel-Token.
+func _hotseat_alliance_cancel(neg_id: String, reason: String) -> void:
 	for _cn in alliance_negotiations:
 		if _cn["negotiation_id"] != neg_id:
 			continue
 		if current_player != _cn["player_a"] and current_player != _cn["player_b"]:
 			return
 		var _cp: int = _cn["player_b"] if _cn["player_a"] == current_player else _cn["player_a"]
-		_game_logger.log_alliance_event(current_turn, "cancelled", current_player, _cp, neg_id)
+		_game_logger.log_alliance_event(current_turn, "cancelled", current_player, _cp, neg_id,
+			"", reason)
 		_record_refusal_cooldown(_cn, current_player, _cp)
 		# The clicked pair is logged above; its siblings die with it and say so (#154).
 		_hotseat_drop_group(str(_cn.get("group_id", "")), "sibling_cancelled", neg_id)

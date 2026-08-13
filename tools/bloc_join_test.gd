@@ -104,7 +104,7 @@ func _check_one_refusal_kills_the_group() -> void:
 	for n in m.alliance_negotiations:
 		if (n["player_a"] == 0 or n["player_b"] == 0) and n["negotiation_id"] != settle:
 			m.current_player = 0
-			m._hotseat_alliance_cancel(n["negotiation_id"])
+			m._hotseat_alliance_cancel(n["negotiation_id"], "human")
 			break
 	if not m.alliance_negotiations.is_empty():
 		_fail("a refusal left %d negotiation(s) of the group open" % m.alliance_negotiations.size())

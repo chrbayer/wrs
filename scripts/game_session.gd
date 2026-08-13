@@ -594,7 +594,7 @@ func handle_message(peer_id: int, data: Dictionary) -> void:
 		"alliance_approve":
 			_handle_alliance_approve(player_id, data)
 		"alliance_cancel_negotiation":
-			_handle_alliance_cancel(player_id, data)
+			_handle_alliance_cancel(player_id, data, "human")
 		"alliance_terminate":
 			_handle_alliance_terminate(player_id, data, "human")
 		"bloc_motion":
@@ -907,7 +907,8 @@ func _handle_alliance_approve(player_id: int, data: Dictionary) -> void:
 		_push_state_to(involved)
 
 
-func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
+## ToDo #172 — `reason` ohne Vorgabewert, siehe main._hotseat_alliance_cancel.
+func _handle_alliance_cancel(player_id: int, data: Dictionary, reason: String) -> void:
 	var neg_id: String = str(data.get("negotiation_id", ""))
 	if not _alliance_negotiations.has(neg_id):
 		return
@@ -918,7 +919,7 @@ func _handle_alliance_cancel(player_id: int, data: Dictionary) -> void:
 		return
 	var other: int = neg["player_b"] if neg["player_a"] == player_id else neg["player_a"]
 	_game._game_logger.log_alliance_event(_game.current_turn, "cancelled",
-		player_id, other, neg_id)
+		player_id, other, neg_id, "", reason)
 	# ToDo #139 / AL-91 — mirrored from main._record_refusal_cooldown; see there for why only the asker
 	# is cooled down and only when the canceller is not the one who made the offer.
 	if int(neg.get("last_modified_by", -1)) == other and other >= 0 and other < _game.players.size():
@@ -2249,7 +2250,8 @@ func _apply_mp_diplomacy(player_id: int, actions: Array) -> void:
 			_auto_alliance_logistics(_aid, player_id)  # fulfil our side of the payment before approving
 			_handle_alliance_approve(player_id, {"negotiation_id": _aid})
 		elif _dip_type == "cancel":
-			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))})
+			_handle_alliance_cancel(player_id, {"negotiation_id": str(_dip_action.get("negotiation_id", ""))},
+				str(_dip_action.get("reason", "")))
 		elif _dip_type == "terminate":
 			_handle_alliance_terminate(player_id,
 				{"alliance_id": str(_dip_action.get("alliance_id", ""))},

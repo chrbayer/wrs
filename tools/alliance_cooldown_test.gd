@@ -196,7 +196,7 @@ func _check_a_refusal_costs_the_asker() -> void:
 		"group_id": "", "approved_by": [1], "last_modified_by": 1, "terms": {"notice_rounds": 3},
 		"expires_turn": 30}]
 	g.current_player = 0
-	g._hotseat_alliance_cancel("n0")
+	g._hotseat_alliance_cancel("n0", "human")
 	var asker: Dictionary = g.players[1].ai_state.get("alliance_cooldowns", {})
 	if not 0 in asker:
 		_fails.append("a refused proposer may ask again next turn — nothing was recorded against the "
@@ -224,7 +224,7 @@ func _check_a_refusal_costs_the_asker() -> void:
 		"group_id": "", "approved_by": [1], "last_modified_by": 1, "terms": {"notice_rounds": 3},
 		"expires_turn": 30}]
 	h.current_player = 1                      # the PROPOSER withdraws
-	h._hotseat_alliance_cancel("n1")
+	h._hotseat_alliance_cancel("n1", "human")
 	if not h.players[0].ai_state.get("alliance_cooldowns", {}).is_empty() \
 			or not h.players[1].ai_state.get("alliance_cooldowns", {}).is_empty():
 		_fails.append("withdrawing one's own offer produced a cooldown — nobody was refused")

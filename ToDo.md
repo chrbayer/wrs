@@ -1732,8 +1732,12 @@
 - **#172** **AI-70 protokollieren, und dann bewerten lassen.** Aus #171: die Heuristik verwirft jedes
   Angebot mit einer Zahlung (`_evaluate_incoming_offer`, stilles `return false`) — am gemischten Tisch
   **51,9 %** aller LLM-Angebote. Zwei Schritte, in dieser Reihenfolge:
-  1. **Sichtbar machen** (klein, sofort): Ablehnungsgrund ins Log, wie AL-83 es für Kündigungen tut.
-     Ohne das ist jede weitere Aussage über den Diplomatie-Trichter im gemischten Betrieb blind.
+  1. ✅ **Sichtbar gemacht** (AL-92, Prüfschritte `nledger` + `hdip`). `_evaluate_incoming_offer` war ein
+     `bool` und heißt jetzt `_offer_refusal_reason` — Token statt Wahrheitswert: `pays_ships`,
+     `cooldown`, `attacks_me_now`, `already_allied`, `no_diplomacy`, `would_leave:<Grund>`. Der Grund
+     hängt an der `cancel`-Aktion und steht in `games.jsonl`; Menschen schreiben `human`.
+     ⚠ `reason` ohne Vorgabewert über fünf Aufrufstellen (AL-79-Lehre). Gegenprobe in beide Richtungen:
+     ohne den Grund an der Aktion scheitert `hdip`, ohne den Grund im Log scheitert `nledger`.
   2. **§7.7 Weg 1** (Entwurfsentscheidung): minimale Term-Bewertung — Telemetrie-Stufe akzeptieren,
      Schiffe weiter ablehnen. Telemetrie hat keine Lieferlogistik, AI-70s Begründung greift dort nicht.
 
