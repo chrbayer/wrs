@@ -1,0 +1,16 @@
+mit    TRAP-outgrown                            79
+mit    hit-me                                   86
+mit    said-no                                  13
+mit    already larger than you                  10
+mit    every neighbour you still border         0
+mit    turns it must                            114
+mit    PAIRING:                                 182
+mit    eliminated this turn                     0
+ohne   TRAP-outgrown                            0
+ohne   hit-me                                   0
+ohne   said-no                                  0
+ohne   already larger than you                  0
+ohne   every neighbour you still border         0
+ohne   turns it must                            0
+ohne   PAIRING:                                 0
+ohne   eliminated this turn                     0

@@ -1,0 +1,74 @@
+[
+ {
+  "tag": "s42-long",
+  "seed": 42,
+  "arm": "long-allied",
+  "slot_persona": [
+   "warlord",
+   "merchant",
+   "warden",
+   "opportunist"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/ab168-ohne/s42-long",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/ab168-ohne/xdg/s42-long",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "allied_victory": true,
+  "secs": 8336.0
+ },
+ {
+  "tag": "s43-long",
+  "seed": 43,
+  "arm": "long-allied",
+  "slot_persona": [
+   "merchant",
+   "warden",
+   "opportunist",
+   "warlord"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/ab168-ohne/s43-long",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/ab168-ohne/xdg/s43-long",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "allied_victory": true,
+  "secs": 4547.1
+ },
+ {
+  "tag": "s44-long",
+  "seed": 44,
+  "arm": "long-allied",
+  "slot_persona": [
+   "warden",
+   "opportunist",
+   "warlord",
+   "merchant"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/ab168-ohne/s44-long",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/ab168-ohne/xdg/s44-long",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "allied_victory": true,
+  "secs": 5678.8
+ },
+ {
+  "tag": "s45-long",
+  "seed": 45,
+  "arm": "long-allied",
+  "slot_persona": [
+   "opportunist",
+   "warlord",
+   "merchant",
+   "warden"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/ab168-ohne/s45-long",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/ab168-ohne/xdg/s45-long",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "allied_victory": true,
+  "secs": 7919.1
+ }
+]

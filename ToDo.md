@@ -1752,7 +1752,26 @@
   „die Zeile wirkt nicht". Genau diese Verwechslung hat #156 an `entry_coherence` gekostet.
   ⚠ Die Kontrollhälfte fängt zusätzlich das Brett ab, das den Fall gar nicht auslöst — dann prüft der
   Schaltertest nichts.
-  **Offen bleibt der Lauf selbst.** Ursprünglich: **Der LLM-Verhaltens-A/B steht seit fünf Prompt-Änderungen aus** — #148 (Einmalzeile bei
+  **✅ Lauf durchgeführt (2026-08-13, `docs/sim-runs/ab168-prompt-lines`, 13 h)** — Ergebnis:
+  **Richtung ja, Beleg nein.**
+  - ⚠ **Ablation verifiziert** in den echten Prompt-Logs: PAIRING 182→0, Halte-Zeile 114→0, `hit-me`
+    86→0, `TRAP-outgrown` 79→0, `said-no` 13→0, Einmalzeile 10→0. Ohne diesen Nachweis wäre alles
+    Weitere wertlos (die #156-Falle).
+  - ⚠ **Zwei der sieben Zeilen hatten in acht Partien keine Gelegenheit** — `fence_pressure` (#162) und
+    `narrowing` (#163). Gemessen wurden also **fünf**. `fenced_me_in` trägt in der Heuristik 10 % der
+    Kündigungen und kam im LLM-Zweig nie vor.
+  - **Gepoolt eindeutig** (je Entscheidung, weil die Partien verschieden lang liefen): `seek_ally`
+    4,3 % gegen 9,0 %, `affirm` 29,9 % gegen 20,2 %, `terminate` 0,7 % gegen 1,1 %, Median Paktdauer
+    19 gegen 9. Dieselbe Richtung wie die Heuristik nach #160: weniger, überlegter, haltbarer.
+  - ⚠ **Je Seed trägt es nicht: 3 von 4** in jede Richtung, nicht 4 von 4. Die Partie ist die Einheit der
+    Unabhängigkeit, nicht die Entscheidung. Vorzeichentest bei n=4 liefert für 3:1 nichts (p ≈ 0,63);
+    selbst 4:4 wäre erst p = 0,125. Die gepoolte Zahl tragen s42 und s45.
+  - ⚠ **Was ein Beleg kostet:** mindestens **6 Seeds je Arm** (6:0 → p = 0,031), besser 8–10, bei ~90 min
+    je Partie also **18–30 Stunden**. Die Aufschlüsselung nach einzelnen Zeilen wäre nochmals das
+    Fünffache — erst müsste der Bündelbefund stehen.
+  - **Nebenertrag für #111:** die Partnerwahl ändert sich zwischen den Armen nicht erkennbar; die
+    Optionszahlen dominieren die Doktrin also nicht. Die Frage aus #111 bleibt damit offen, aber die
+    billigere Hälfte ihrer Antwort ist ausgeschlossen. Ursprünglich: **Der LLM-Verhaltens-A/B steht seit fünf Prompt-Änderungen aus** — #148 (Einmalzeile bei
   Vertragsschluss + `TRAP-outgrown`), #157 (Ertrag des Haltens), #162 (`fenced_me_in`, Endspiel-Regelwerk),
   #163 (Feld schrumpft), #165 (Angreifer an der Option). Für jede ist die **Häufigkeit des Anlasses**
   gemessen, für keine die **Wirkung am Modell**. Das ist zulässig — die Frage „kommt der Fall vor" ist eine
