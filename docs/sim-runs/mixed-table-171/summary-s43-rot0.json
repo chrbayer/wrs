@@ -1,0 +1,33 @@
+{
+	"avg_elimination_turn_by_tactic": {
+		"Balanced": -1.0,
+		"Fortress": -1.0,
+		"LLM": 59.0
+	},
+	"avg_turns": 100.0,
+	"config": {
+		"allied_victory": true,
+		"base_seed": 43,
+		"blocs": true,
+		"contested": false,
+		"games": 1,
+		"heuristic_diplomacy": true,
+		"log_level": "full",
+		"map": "small",
+		"marauders": true,
+		"rebels": true,
+		"tactics": [
+			"LLM",
+			"LLM",
+			"Balanced",
+			"Fortress"
+		]
+	},
+	"games_timed_out": 1,
+	"total_games": 1,
+	"win_rates": {
+		"Balanced": 0.0,
+		"Fortress": 0.0,
+		"LLM": 0.0
+	}
+}

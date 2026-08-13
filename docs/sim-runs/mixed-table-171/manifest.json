@@ -1,0 +1,138 @@
+[
+ {
+  "tag": "s42-rot0",
+  "seed": 42,
+  "rotation": 0,
+  "slots": [
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced",
+   "fortress"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/s42-rot0",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/xdg/s42-rot0",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 783.6
+ },
+ {
+  "tag": "s42-rot1",
+  "seed": 42,
+  "rotation": 1,
+  "slots": [
+   "LLM:merchant",
+   "balanced",
+   "fortress",
+   "LLM:warlord"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/s42-rot1",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/xdg/s42-rot1",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 3412.6
+ },
+ {
+  "tag": "s42-rot2",
+  "seed": 42,
+  "rotation": 2,
+  "slots": [
+   "balanced",
+   "fortress",
+   "LLM:warlord",
+   "LLM:merchant"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/s42-rot2",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/xdg/s42-rot2",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 2278.0
+ },
+ {
+  "tag": "s42-rot3",
+  "seed": 42,
+  "rotation": 3,
+  "slots": [
+   "fortress",
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/s42-rot3",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/xdg/s42-rot3",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 3351.0
+ },
+ {
+  "tag": "s43-rot0",
+  "seed": 43,
+  "rotation": 0,
+  "slots": [
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced",
+   "fortress"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/s43-rot0",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/xdg/s43-rot0",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 3050.2
+ },
+ {
+  "tag": "s43-rot1",
+  "seed": 43,
+  "rotation": 1,
+  "slots": [
+   "LLM:merchant",
+   "balanced",
+   "fortress",
+   "LLM:warlord"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/s43-rot1",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/xdg/s43-rot1",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 2076.7
+ },
+ {
+  "tag": "s43-rot2",
+  "seed": 43,
+  "rotation": 2,
+  "slots": [
+   "balanced",
+   "fortress",
+   "LLM:warlord",
+   "LLM:merchant"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/s43-rot2",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/xdg/s43-rot2",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 3266.6
+ },
+ {
+  "tag": "s43-rot3",
+  "seed": 43,
+  "rotation": 3,
+  "slots": [
+   "fortress",
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced"
+  ],
+  "out": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/s43-rot3",
+  "xdg": "/tmp/claude-1000/-home-chrbayer-wrs/5b96bf16-1e2f-4c39-88e8-f40f7157e680/scratchpad/mixed171/xdg/s43-rot3",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 3774.1
+ }
+]

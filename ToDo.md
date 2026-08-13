@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#172`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#173`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -1688,7 +1688,8 @@
     **Vor** der Stufe-3-Messung, weil sie die größere Frage beantwortet: steigt die Zahl der Bündnisse
     je Spiel deutlich über zwei, war die Prämisse ein Artefakt.
 
-- **#171 ⚙ LÄUFT — gemischter Tisch: zwei LLM gegen zwei Heuristiken** (`tools/run_mixed_table.py`).
+- **#171 ✅ GEMESSEN — die Zweige vertragen sich, aber AI-70 blockiert die Hälfte**
+  (`docs/sim-runs/mixed-table-171`, 8 Partien, 6,1 h). `tools/run_mixed_table.py`.
   Beide Zweige liefen bisher **getrennt**: die Heuristik in 1600-Spiele-Serien, der LLM in Vierertischen
   aus lauter Modellen. Diese Sitzung hat an beiden Großes geändert (Heuristik #158–#169, Prompt
   #139/#148–#165) — ob sie **miteinander** funktionieren, ist unbelegt.
@@ -1706,7 +1707,35 @@
     3. **Ausgang** — ausdrücklich **schwach**: bei acht Partien praktisch ohne Aussagekraft (#170: die
        Einheit ist die Partie, ein Vorzeichentest braucht 6:0). Wird als Beobachtung berichtet, nicht als
        Urteil.
-  - Geschätzt 4–5 Stunden.
+  - **Ergebnis Frage 1 — Integration: ja.** Pakte quer über die Zweige in 7 von 8 Partien, **22
+    HEU-LLM-Pakte**. Erfolgsquoten: HEU-LLM **24,4 %**, HEU-HEU 37,5 %, LLM-LLM 77,8 %.
+    ⚠ **Der vorab benannte Verdacht trifft zu:** **27 von 52 (51,9 %)** aller `negotiate`-Aktionen des
+    LLM tragen eine **Zahlung** im Term, und die Heuristik lehnt nach **AI-70** jede davon ab — ohne
+    Abwägung. Rund die Hälfte aller LLM→Heuristik-Angebote ist damit bei der Zustellung tot, aus einem
+    Regelgrund. Ohne den Vorabverdacht hätte sich die Zahl als „die KIs mögen sich nicht" gelesen.
+    ⚠ **Die Ablehnung ist einseitig:** 57 von 58 Abbrüchen kommen von der **Heuristik**. Sie hat ein
+    explizites Eingangsgate (AL-76/AL-77), der LLM sagt praktisch nie nein.
+    ⚠ **Und sie ist im Log unsichtbar:** `negotiation_blocked` meldet nur `bloc_busy` (23×); die
+    AI-70-Ablehnung ist ein stilles `return false` in `_evaluate_incoming_offer`.
+  - **Frage 2 — Verhalten je Entscheidung (LLM, n=1014):** `seek_ally` 8,8 %, `negotiate` 5,1 %,
+    `approve` 3,3 %, `affirm` 18,0 %, `terminate` 0,6 %. Heuristik-Kündigungsgründe: `outgrows_me` 19,
+    `allied_with_my_attacker` **4** (in reinen Heuristik-Serien 1–2 % — am gemischten Tisch entstehen
+    offenbar öfter Blöcke mit einem Angreifer darin).
+  - **Frage 3 — Ausgang:** LLM 3 · Heuristik 2 · Timeout 3. ⚠ **Keine Aussage** — bei acht Partien trägt
+    3:2 nichts (#170). Steht hier, weil vorab als Beobachtung angekündigt.
+  - **Folgerung:** §7.7 **Weg 1** (Heuristik lernt eine minimale Term-Bewertung) ist damit nicht länger
+    nur Vorbedingung für Stufe 5, sondern eine eigenständige Verbesserung — der Vorbehalt aus §7.7 wirkt
+    schon heute, nicht erst mit der Telemetrie. **Mindestens** sollte die AI-70-Ablehnung protokolliert
+    werden: eine Regel, die die Hälfte aller Angebote verwirft und im Log nicht vorkommt, ist genau die
+    Form von Defekt, die diese Sitzung sechsmal gefunden hat. → **#172**
+
+- **#172** **AI-70 protokollieren, und dann bewerten lassen.** Aus #171: die Heuristik verwirft jedes
+  Angebot mit einer Zahlung (`_evaluate_incoming_offer`, stilles `return false`) — am gemischten Tisch
+  **51,9 %** aller LLM-Angebote. Zwei Schritte, in dieser Reihenfolge:
+  1. **Sichtbar machen** (klein, sofort): Ablehnungsgrund ins Log, wie AL-83 es für Kündigungen tut.
+     Ohne das ist jede weitere Aussage über den Diplomatie-Trichter im gemischten Betrieb blind.
+  2. **§7.7 Weg 1** (Entwurfsentscheidung): minimale Term-Bewertung — Telemetrie-Stufe akzeptieren,
+     Schiffe weiter ablehnen. Telemetrie hat keine Lieferlogistik, AI-70s Begründung greift dort nicht.
 
 - **#170 ⚖ Die Persona wirkt im Bündnisbereich nicht nachweisbar — VORERST AKZEPTIERT**
   (Entscheidung 2026-08-13). Zusammenfassung von #12, #111 und #168.
