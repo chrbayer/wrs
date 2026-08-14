@@ -743,14 +743,14 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 		return
 	var terms_in: Dictionary = data.get("terms", {})
 	# Stufe 3′c — the notice period belongs to the bloc (see AllianceRules.admission_notice).
-	var terms := {
-		"notice_rounds": AllianceRules.admission_notice(player_id, target_id, _game.alliances,
-			int(terms_in.get("notice_rounds", 1))),
-		"pay_a_fighters": max(0, int(terms_in.get("pay_a_fighters", 0))),
-		"pay_a_bombers":  max(0, int(terms_in.get("pay_a_bombers",  0))),
-		"pay_b_fighters": max(0, int(terms_in.get("pay_b_fighters", 0))),
-		"pay_b_bombers":  max(0, int(terms_in.get("pay_b_bombers",  0))),
-	}
+	# Stufe 4 (AL-94) — and so does the term, but it stays a DURATION until formation turns it into a
+	# date; `make_terms` clamps whatever a client sent.
+	var terms: Dictionary = AllianceRules.make_terms(
+		AllianceRules.admission_notice(player_id, target_id, _game.alliances,
+			int(terms_in.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID))),
+		int(terms_in.get("term_rounds", 0)),
+		int(terms_in.get("pay_a_fighters", 0)), int(terms_in.get("pay_a_bombers", 0)),
+		int(terms_in.get("pay_b_fighters", 0)), int(terms_in.get("pay_b_bombers", 0)))
 	var made: Array = _open_negotiation_group(player_id, target_id, terms)
 	var neg_id: String = str(made[0]) if not made.is_empty() else ""
 	if neg_id.is_empty():
@@ -782,7 +782,7 @@ func _open_negotiation_group(player_id: int, target_id: int, terms: Dictionary) 
 				or (ex["player_a"] == target_id and ex["player_b"] == player_id):
 			# ToDo #144 — see main.gd: only a CHANGED offer clears the approvals.
 			var prev_terms: Dictionary = (ex["terms"] as Dictionary).duplicate()
-			ex["terms"] = terms if ex["player_a"] == player_id else _flip_terms(terms)
+			ex["terms"] = terms if ex["player_a"] == player_id else AllianceRules.flip_terms(terms)
 			ex["last_modified_by"] = player_id
 			if not AllianceRules.same_terms(prev_terms, ex["terms"]):
 				ex["approved_by"] = []
@@ -809,9 +809,10 @@ func _open_negotiation_group(player_id: int, target_id: int, terms: Dictionary) 
 		var addressed: bool = [x, y] == mine
 		# Only the pair actually addressed starts from the proposer's terms; the others start blank, or
 		# the proposer would be dictating what two OTHER players pay each other.
-		var t: Dictionary = _blank_terms(int(terms.get("notice_rounds", 1)))
+		var t: Dictionary = AllianceRules.blank_terms(int(terms["notice_rounds"]),
+			int(terms["term_rounds"]))
 		if addressed:
-			t = terms.duplicate() if x == player_id else _flip_terms(terms)
+			t = terms.duplicate() if x == player_id else AllianceRules.flip_terms(terms)
 		_alliance_negotiations[neg_id] = {
 			"group_id": group_id,
 			"player_a": x, "player_b": y,
@@ -828,15 +829,9 @@ func _open_negotiation_group(player_id: int, target_id: int, terms: Dictionary) 
 	return made
 
 
-func _flip_terms(t: Dictionary) -> Dictionary:
-	return {"notice_rounds": t["notice_rounds"],
-		"pay_a_fighters": t["pay_b_fighters"], "pay_a_bombers": t["pay_b_bombers"],
-		"pay_b_fighters": t["pay_a_fighters"], "pay_b_bombers": t["pay_a_bombers"]}
-
-
-func _blank_terms(notice: int) -> Dictionary:
-	return {"notice_rounds": notice, "pay_a_fighters": 0, "pay_a_bombers": 0,
-		"pay_b_fighters": 0, "pay_b_bombers": 0}
+## ⚠ `_flip_terms`/`_blank_terms` lived here AND in main.gd, each spelling out the term keys by hand.
+## Stufe 4 would have had to add `term_rounds` to five such literals; they are one function each in
+## AllianceRules now, for the reason stated at `TERM_KEYS`.
 
 
 ## Every negotiation of one admission, as an array of {id, neg} pairs.
@@ -1025,8 +1020,9 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary, reason: String
 
 ## AL-60: AI-initiated alliance negotiation — like _handle_alliance_negotiate but
 ## skips the "target must not be AI" guard so AI-to-human and AI-to-AI both work.
-## Payment is always 0; notice is always ALLIANCE_AI_NOTICE_ROUNDS (5).
+## FUT-49 Stufe 4 (AL-95): the two contract numbers come from the AI's action, as in SP.
 func _ai_alliance_negotiate(player_id: int, target_id: int,
+		notice: int = ShipTypes.ALLIANCE_NOTICE_MID, term: int = ShipTypes.ALLIANCE_TERM_DEFAULT,
 		my_f: int = 0, my_b: int = 0, pt_f: int = 0, pt_b: int = 0) -> void:
 	if _game == null:
 		return
@@ -1038,11 +1034,9 @@ func _ai_alliance_negotiate(player_id: int, target_id: int,
 	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids(), _game.game_ruleset.blocs, _game.game_allied_victory):
 		return
 	# FUT-37 Phase 1.5: player_id is player_a (initiator) → pay_a = what I give, pay_b = what I demand.
-	var terms := {
-		"notice_rounds": AllianceRules.admission_notice(player_id, target_id, _game.alliances, 5),
-		"pay_a_fighters": maxi(0, my_f), "pay_a_bombers": maxi(0, my_b),
-		"pay_b_fighters": maxi(0, pt_f), "pay_b_bombers": maxi(0, pt_b),
-	}
+	var terms: Dictionary = AllianceRules.make_terms(
+		AllianceRules.admission_notice(player_id, target_id, _game.alliances, notice),
+		term, my_f, my_b, pt_f, pt_b)
 	# Stufe 3′a — the same group as the human path. The proposer approves ITS OWN pair right away
 	# (FUT-37 Phase 1.5 behaviour); the other pairs are for those players to settle.
 	var made: Array = _open_negotiation_group(player_id, target_id, terms)
@@ -1167,6 +1161,9 @@ func _try_form_group(group_id: String) -> void:
 			"player_a": pa, "player_b": pb,
 			"formed_turn": _game.current_turn,
 			"notice_rounds": terms["notice_rounds"],
+			# Stufe 4 (AL-94) — the duration becomes a date here, exactly as in main.gd.
+			"expires_turn": AllianceRules.admission_expiry(pa, pb, _game.alliances,
+				_game.current_turn, int(terms.get("term_rounds", 0))),
 			"status": "active",
 			"terminated_by": -1,
 			"termination_turn": -1,
@@ -1292,6 +1289,18 @@ func _process_alliance_expirations() -> void:
 
 
 func _process_alliance_terminations() -> void:
+	# FUT-49 Stufe 4 (AL-94) — mirrors main._hotseat_process_alliance_terminations: a pact that has
+	# reached its own date dies first, with no notice, no `terminated_by` and no cooldown. See there for
+	# why each of those three absences is the point of the stage.
+	for al in _game.alliances:
+		if not AllianceRules.pact_expired(al, _game.current_turn):
+			continue
+		al["status"] = "dissolved"
+		_game._game_logger.log_alliance_event(_game.current_turn, "expired",
+			al["player_a"], al["player_b"], "", al["id"])
+		_send_alliance_event([al["player_a"], al["player_b"]], {
+			"type": "alliance_event", "event": "expired", "alliance_id": al["id"],
+		})
 	for al in _game.alliances:
 		if al["status"] != "terminating":
 			continue
@@ -1348,6 +1357,9 @@ func _negotiations_for(pid: int) -> Array:
 			"group_settled": g_settled,
 			"notice_locked": AllianceRules.bloc_notice(pid, _game.alliances) > 0
 				or AllianceRules.bloc_notice(partner_id, _game.alliances) > 0,
+			# Stufe 4 (AL-94): the date belongs to the bloc just as the notice does.
+			"term_locked": AllianceRules.bloc_expiry(pid, _game.alliances) >= 0
+				or AllianceRules.bloc_expiry(partner_id, _game.alliances) >= 0,
 			"last_modified_by": neg.get("last_modified_by", -1),
 		})
 	return result
@@ -1366,6 +1378,7 @@ func _alliances_for(pid: int) -> Array:
 			"alliance_id": al["id"],
 			"partner_id": partner_id,
 			"notice_rounds": al["notice_rounds"],
+			"expires_turn": int(al.get("expires_turn", -1)),   # Stufe 4 (AL-94); -1 = unlimited
 			"status": al["status"],
 			"termination_turn": al["termination_turn"],
 			"formed_turn": al["formed_turn"],
@@ -2242,7 +2255,11 @@ func _apply_mp_diplomacy(player_id: int, actions: Array) -> void:
 	for _dip_action in actions:
 		var _dip_type: String = _dip_action.get("type", "")
 		if _dip_type == "negotiate":
+			# Stufe 4 (AL-95) — the contract numbers ride in the action; a missing field means the
+			# default, so nothing that omits them changes. Mirrors main._apply_diplomacy_actions.
 			_ai_alliance_negotiate(player_id, int(_dip_action.get("partner_id", -1)),
+				int(_dip_action.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID)),
+				int(_dip_action.get("term_rounds", ShipTypes.ALLIANCE_TERM_DEFAULT)),
 				int(_dip_action.get("offer_f", 0)), int(_dip_action.get("offer_b", 0)),
 				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0)))
 		elif _dip_type == "approve":
@@ -3096,7 +3113,8 @@ func resume_from_save(envelope: Dictionary) -> bool:
 			# treat int and float as DIFFERENT keys even when numerically equal — {1.0:true}.has(1) is
 			# false — so an un-normalised player_a/player_b silently breaks shared vision after a
 			# resume (the == comparisons used elsewhere still work fine, masking this for a long time).
-			for _k in ["player_a", "player_b", "formed_turn", "notice_rounds", "terminated_by", "termination_turn"]:
+			for _k in ["player_a", "player_b", "formed_turn", "notice_rounds", "expires_turn",
+					"terminated_by", "termination_turn"]:
 				if _al.has(_k):
 					_al[_k] = int(_al[_k])
 			_game.alliances.append(_al)

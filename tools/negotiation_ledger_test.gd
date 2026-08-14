@@ -52,7 +52,7 @@ func _init() -> void:
 func _scenario_expiry(game) -> void:
 	var log_before: int = _events(game).size()
 	game.current_player = 0
-	game._hotseat_alliance_negotiate(1, 3, 0, 0, 0, 0)
+	game._hotseat_alliance_negotiate(1, AllianceRules.make_terms(3, 0, 0, 0, 0, 0))
 	await process_frame
 	if _count(game, "negotiation_started", log_before) == 0:
 		_fails.append("no negotiation was opened at all — the fixture proves nothing")
@@ -74,7 +74,7 @@ func _scenario_group_cancel(game) -> void:
 	game.alliances = [{"id": "a0", "player_a": 1, "player_b": 2, "status": "active",
 		"formed_turn": 1, "notice_turns": 3, "approved_by": [1, 2]}]
 	game.current_player = 0
-	game._hotseat_alliance_negotiate(1, 3, 0, 0, 0, 0)          # joining the {1,2} bloc opens one pair per member
+	game._hotseat_alliance_negotiate(1, AllianceRules.make_terms(3, 0, 0, 0, 0, 0))          # joining the {1,2} bloc opens one pair per member
 	await process_frame
 	var started: int = _count(game, "negotiation_started", log_before)
 	if started < 2:

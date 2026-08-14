@@ -264,13 +264,61 @@ static func negotiate_block_reason(a: int, b: int, alliances: Array, active_ids:
 			return "bloc_busy"
 	return ""
 
+## FUT-49 §8 Stufe 4 — WHAT AN OFFER CONSISTS OF, in one place.
+##
+## ⚠ The list used to be typed out in `same_terms`, in main.gd's negotiate path (three times: the offer,
+## the flip and the blank), and in game_session's `_flip_terms`/`_blank_terms`. Adding `term_rounds` to
+## five hand-written literals is the shape that produced #45 and AL-79 — the copy that is forgotten is
+## the one nobody looks at, and here the forgotten copy would have silently dropped a negotiated term on
+## its way through a bloc admission. One list, and every builder below derives from it.
+const TERM_KEYS: Array = ["notice_rounds", "term_rounds",
+	"pay_a_fighters", "pay_a_bombers", "pay_b_fighters", "pay_b_bombers"]
+
 ## FUT-49 / ToDo #144 — are these two term sets the same offer? Compared field by field over the keys
 ## that make up an offer, so an added key cannot silently make everything "changed".
 static func same_terms(a: Dictionary, b: Dictionary) -> bool:
-	for k in ["notice_rounds", "pay_a_fighters", "pay_a_bombers", "pay_b_fighters", "pay_b_bombers"]:
+	for k in TERM_KEYS:
 		if int(a.get(k, 0)) != int(b.get(k, 0)):
 			return false
 	return true
+
+
+## The two contract NUMBERS clamped to what the rules allow, so a hand-typed offer, an LLM field and an
+## MP message cannot mean different things. Term 0 is preserved as "unlimited" — that is what every pact
+## from before Stufe 4 is, and old saves must keep meaning what they meant.
+static func clamp_term(term: int) -> int:
+	if term <= 0:
+		return 0
+	return clampi(term, ShipTypes.ALLIANCE_TERM_MIN, ShipTypes.ALLIANCE_TERM_MAX)
+
+
+static func clamp_notice(notice: int) -> int:
+	return clampi(notice, 1, 50)
+
+
+## An offer stated from A's side. The only builder of a full term set; `blank_terms` and `flip_terms`
+## work on what it produces.
+static func make_terms(notice: int, term: int, a_f: int, a_b: int, b_f: int, b_b: int) -> Dictionary:
+	return {
+		"notice_rounds": clamp_notice(notice), "term_rounds": clamp_term(term),
+		"pay_a_fighters": maxi(0, a_f), "pay_a_bombers": maxi(0, a_b),
+		"pay_b_fighters": maxi(0, b_f), "pay_b_bombers": maxi(0, b_b),
+	}
+
+
+## The same contract seen from the other side: payments swap, the two contract numbers do not — they
+## bind both parties equally and have no direction.
+static func flip_terms(t: Dictionary) -> Dictionary:
+	return make_terms(int(t.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID)),
+		int(t.get("term_rounds", 0)),
+		int(t.get("pay_b_fighters", 0)), int(t.get("pay_b_bombers", 0)),
+		int(t.get("pay_a_fighters", 0)), int(t.get("pay_a_bombers", 0)))
+
+
+## What the OTHER pairs of an admission start from (Stufe 3′a): the bloc's two contract numbers, no
+## payment — the proposer may not dictate what two other players pay each other.
+static func blank_terms(notice: int, term: int) -> Dictionary:
+	return make_terms(notice, term, 0, 0, 0, 0)
 
 
 
@@ -486,7 +534,100 @@ static func admission_notice(a: int, b: int, alliances: Array, proposed: int) ->
 	var na: int = bloc_notice(a, alliances)
 	var nb: int = bloc_notice(b, alliances)
 	var established: int = maxi(na, nb)
-	return established if established > 0 else maxi(1, proposed)
+	return established if established > 0 else clamp_notice(proposed)
+
+
+## FUT-49 §3 / Stufe 4 — the turn this bloc's pacts END BY THEMSELVES; -1 = nothing, or unlimited.
+##
+## ⚠ Stored as an ABSOLUTE turn on the pact, while the negotiated term is a DURATION. That is not an
+## inconsistency, it is what makes a bloc possible: two members who signed at turn 5 for 20 turns end at
+## 25, and a newcomer at turn 15 taking over "20 turns" would end at 35 — the clique would then dissolve
+## pairwise, leaving members allied for victory and free to attack each other, the exact inconsistency
+## Stufe 3′ exists to prevent. A shared END is the only form a bloc-wide term can take.
+##
+## The EARLIEST is taken, unlike `bloc_notice`'s maximum, and the asymmetry is deliberate: a longer
+## notice takes nothing from anyone (it only delays leaving), whereas a later expiry would bind a member
+## past the point it agreed to — an obligation nobody consented to. Ending sooner returns them to
+## freedom, which is the default state and always renewable.
+static func bloc_expiry(player_id: int, alliances: Array) -> int:
+	var best := -1
+	for m in bloc_members(player_id, alliances):
+		for al in alliances:
+			if str(al.get("status", "")) == "dissolved":
+				continue
+			if int(al.get("player_a", -1)) != m and int(al.get("player_b", -1)) != m:
+				continue
+			var e: int = int(al.get("expires_turn", -1))
+			if e < 0:
+				continue
+			best = e if best < 0 else mini(best, e)
+	return best
+
+
+## The turn a pact formed NOW between these two must expire; -1 = unlimited.
+##
+## Same shape as `admission_notice` and for the same reason: a newcomer takes over the bloc's date and
+## cannot make joining conditional on a different one. Only between two players who hold no pact at all
+## does the proposed duration apply, counted from the turn the pact actually forms.
+static func admission_expiry(a: int, b: int, alliances: Array, current_turn: int, proposed_term: int) -> int:
+	# `WRS_ABLATE=pact_term` restores the pre-Stufe-4 world in which no pact ever ends by itself, so the
+	# measurement can separate the DATE from the varied numbers (`varied_terms`) with one binary.
+	if AiController._ablated("pact_term"):
+		return -1
+	var ea: int = bloc_expiry(a, alliances)
+	var eb: int = bloc_expiry(b, alliances)
+	var established: int = -1
+	if ea >= 0 and eb >= 0:
+		established = mini(ea, eb)
+	elif ea >= 0 or eb >= 0:
+		established = maxi(ea, eb)
+	if established >= 0:
+		return established
+	var term: int = clamp_term(proposed_term)
+	return -1 if term <= 0 else current_turn + term
+
+
+## FUT-49 §3 / Stufe 4 (AL-95) — THE TWO CONTRACT NUMBERS A PLAYER IN THIS POSITION WANTS.
+##
+## §3's whole claim is that these are the first genuinely COUNTER-PRICED terms in the game: the strong
+## side wants a short pact it can walk out of cheaply (long enough to clear the others, short enough to
+## still finish the partner itself), the weak side wants a long one it cannot be dropped from (long
+## enough to reach the shared win before it becomes worth cashing). An axis where both sides want the
+## same value is not a negotiation; this one is.
+##
+## `mine`/`theirs` are SYSTEM counts — the same measure `outgrows_me` (AL-84) uses, and the one victory
+## is actually made of. Fleets swing every turn and cannot carry a decision that costs a notice period.
+##
+## ⚠ One bar for both directions, `ALLY_LEAD_BAR_ECONOMY` (1.6), and deliberately NOT graded per persona.
+## The personas already differ in whether they seek a pact at all (`_can_use_diplomacy`, `_lead_bar`);
+## grading this too would be inventing a preference no measurement supports, and it is the same bar the
+## prompt's `TRAP-outgrown` verdict uses (AL-80) — the most tolerant of the three, so it only calls a
+## side strong or weak where every character would agree. Anything between the two is MID, which is also
+## what an offer with no term field means: the rest position is reachable without choosing it (§7.9).
+static func proposed_contract(mine: int, theirs: int) -> Dictionary:
+	var bar: float = ShipTypes.ALLY_LEAD_BAR_ECONOMY
+	if mine > 0 and theirs > 0:
+		var ratio: float = float(theirs) / float(mine)
+		if ratio >= bar:      # they tower over me — I want to be tied in, and hard to drop
+			return {"notice_rounds": ShipTypes.ALLIANCE_NOTICE_LONG,
+				"term_rounds": ShipTypes.ALLIANCE_TERM_LONG}
+		if ratio <= 1.0 / bar:  # I tower over them — I want my hands free again soon
+			return {"notice_rounds": ShipTypes.ALLIANCE_NOTICE_SHORT,
+				"term_rounds": ShipTypes.ALLIANCE_TERM_SHORT}
+	return {"notice_rounds": ShipTypes.ALLIANCE_NOTICE_MID,
+		"term_rounds": ShipTypes.ALLIANCE_TERM_MID}
+
+
+## Has this pact reached its own end? Unlimited pacts (`expires_turn` < 0, which is every pact from
+## before Stufe 4 and every save written then) never do.
+##
+## ⚠ Asked of ANY non-dissolved pact, `terminating` included: whichever comes first ends it. A notice
+## period cannot carry a pact past its own expiry — it is a delay on leaving, not an extension.
+static func pact_expired(al: Dictionary, current_turn: int) -> bool:
+	if str(al.get("status", "")) == "dissolved":
+		return false
+	var e: int = int(al.get("expires_turn", -1))
+	return e >= 0 and current_turn >= e
 
 
 ## Is anybody in either bloc serving a notice period? Then no admission (AL-23a, extended to the bloc).

@@ -264,6 +264,31 @@ const GAME_VERSION: String = "0.9.4"  # Major.Feature.Bugfix — shown in start 
 # gemessenen Partie SECHSMAL durch schließen/kündigen/auflösen, Periode ~7 Runden.
 const ALLIANCE_COOLDOWN_TURNS: int = 10
 
+# FUT-49 §3 / Stufe 4 — DIE LAUFZEIT eines Paktes, in Runden ab dem Abschluss (AL-94).
+#
+# ⚠ Warum überhaupt eine Laufzeit: bis hierher war die KÜNDIGUNG der einzige Ausgang eines Bündnisses,
+# und damit der NORMALE — deshalb trug sie kein Stigma und kostete nichts. Mit einem Ablaufdatum wird der
+# Ablauf der normale Ausgang und die Kündigung per Definition der Bruch; erst dadurch verdient die
+# bereits gebaute Frist (`notice_rounds`, AL-23a) ihre Bedeutung als BRUCHPREIS.
+#
+# ⚠ Die Spanne ist an einem Befund kalibriert, nicht geraten: die gemessenen Lebensdauern sind
+# ZWEIGIPFELIG (#95-Lauf: gebrochen nach 2/2/2/5/5/9 Runden — oder gar nicht, zwei Pakte über 36 und 50).
+# Mittlere Laufzeiten sind darum vermutlich unnatürlich, und der interessante Verhandlungsbereich liegt
+# kurz. `SHORT`/`MID`/`LONG` sind die drei Werte, die beide KI-Zweige anbieten (AL-95/AL-96): eine Enum
+# statt eines freien Feldes, weil ein Modell "20 kostet mehr als 8" leichter bewertet als eine Zahl aus
+# dem Nichts — und weil ein freies Feld keine strukturell erreichbare Ruhestellung hat (§7.9).
+const ALLIANCE_TERM_MIN: int = 3
+const ALLIANCE_TERM_MAX: int = 50
+const ALLIANCE_TERM_DEFAULT: int = 20   # was ein Angebot OHNE Laufzeitfeld bedeutet = `MID`
+const ALLIANCE_TERM_SHORT: int = 8
+const ALLIANCE_TERM_MID: int = 20
+const ALLIANCE_TERM_LONG: int = 40
+# Dieselben drei Stufen für die Frist. Der Starke will beide kurz, der Schwache beide lang (§3) — es sind
+# gegenläufig bepreiste Zahlen, und genau das macht sie zu einer Verhandlung statt zu einer Vorgabe.
+const ALLIANCE_NOTICE_SHORT: int = 2
+const ALLIANCE_NOTICE_MID: int = 5       # der bisherige Festwert beider KI-Zweige
+const ALLIANCE_NOTICE_LONG: int = 12
+
 # FUT-49 / ToDo #132 — how long a bloc must have STOOD before a shared win counts, measured on its
 # youngest pact. A bloc that just admitted someone starts over: you cannot bolt on a member and cash in.
 #
@@ -424,7 +449,12 @@ const ALLY_PACT_AGE_MENTION_TURNS: int = 8     # below this the pact's age sets 
 
 const CHAT_RECIPIENT_BLOC: int = -3
 
-const PROTOCOL_VERSION: int = 12  # v12: `alliance_candidate_blocs` (ToDo #164) — the offer form now
+const PROTOCOL_VERSION: int = 13  # v13: pacts have a TERM (FUT-49 Stufe 4, AL-94) — `term_rounds` rides
+                                 #      in the negotiation terms and `expires_turn` in the personalised
+                                 #      alliance shape. An old client would send no term (silently
+                                 #      getting the default) and, worse, would never show that a pact it
+                                 #      holds is about to end by itself.
+                                 # v12: `alliance_candidate_blocs` (ToDo #164) — the offer form now
                                  #      states how many players a candidate would bind, which only the
                                  #      server can know (the personalised alliance shape drops
                                  #      player_a/player_b, AL-30/#56). An old client would show a bare

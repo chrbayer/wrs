@@ -1,0 +1,210 @@
+[
+ {
+  "rot": 0,
+  "arm": "base",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot0-base",
+  "games": 400,
+  "secs": 390.8
+ },
+ {
+  "rot": 0,
+  "arm": "term_only",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot0-term_only",
+  "games": 400,
+  "secs": 392.4
+ },
+ {
+  "rot": 1,
+  "arm": "base",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot1-base",
+  "games": 400,
+  "secs": 412.8
+ },
+ {
+  "rot": 1,
+  "arm": "term_only",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot1-term_only",
+  "games": 400,
+  "secs": 413.4
+ },
+ {
+  "rot": 2,
+  "arm": "base",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot2-base",
+  "games": 400,
+  "secs": 413.4
+ },
+ {
+  "rot": 2,
+  "arm": "term_only",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot2-term_only",
+  "games": 400,
+  "secs": 413.4
+ },
+ {
+  "rot": 3,
+  "arm": "base",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot3-base",
+  "games": 400,
+  "secs": 413.4
+ },
+ {
+  "rot": 3,
+  "arm": "term_only",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot3-term_only",
+  "games": 400,
+  "secs": 413.4
+ },
+ {
+  "rot": 0,
+  "arm": "full",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot0-full",
+  "games": 400,
+  "secs": 381.6
+ },
+ {
+  "rot": 0,
+  "arm": "full_strict",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot0-full_strict",
+  "games": 400,
+  "secs": 385.8
+ },
+ {
+  "rot": 1,
+  "arm": "full",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot1-full",
+  "games": 400,
+  "secs": 397.5
+ },
+ {
+  "rot": 1,
+  "arm": "full_strict",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot1-full_strict",
+  "games": 400,
+  "secs": 397.5
+ },
+ {
+  "rot": 2,
+  "arm": "full",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot2-full",
+  "games": 400,
+  "secs": 397.5
+ },
+ {
+  "rot": 2,
+  "arm": "full_strict",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot2-full_strict",
+  "games": 400,
+  "secs": 397.5
+ },
+ {
+  "rot": 3,
+  "arm": "full",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot3-full",
+  "games": 400,
+  "secs": 397.5
+ },
+ {
+  "rot": 3,
+  "arm": "full_strict",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/home/chrbayer/wrs-sim/pact-term-174/rot3-full_strict",
+  "games": 400,
+  "secs": 397.5
+ }
+]

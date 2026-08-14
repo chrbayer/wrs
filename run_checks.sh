@@ -9,6 +9,7 @@
 #   6. blip    allied sensors share BOTH blips of a contact, bright + dim trail (AL-49a)
 #   7. raid    the raid combat report renders localized, drops zero components, names both forces
 #   8. notice  the alliance notice period binds both sides; vision ends only for the terminator
+#   8b. term   a pact ends at its own date, without notice, terminator or cooldown (FUT-49 Stufe 4)
 #   9. stats   the statistics snapshot reads memory only — unknown stays unknown, intel shows its age
 #  10. defer   a session restored with nobody connected defers its AI/LLM gathering (MP-47)
 #  11. overlay modals stay on top and in-game overlays do not outlive the game (UI-40) — drives the
@@ -28,8 +29,9 @@
 #  20. hotseat two humans + an AI play three rounds; the handover screen stays leavable (UI-43)
 #  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (all twenty-three: parse sim save al69 alhaz blip raid notice stats
-# defer overlay fow draw situ score bloc tbloc hdip join bchat motion cool alli llmc exit hotseat mp)
+# Usage: ./run_checks.sh [step ...]  (parse sim save al69 alhaz blip raid notice term stats
+# defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit
+# hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
 #
 # NOT covered — these need a UI and stay playtests: hotseat snapshot/restore across the human
@@ -41,7 +43,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
+    STEPS=(parse sim save al69 alhaz blip raid notice term stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -136,6 +138,15 @@ run_notice() {
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
     verdict "$rc" "notice" "AL-23a binds through the notice period, AL-23b vision asymmetry"
+}
+
+run_term() {
+    step_header "term"
+    local out rc
+    out=$("$GODOT" --headless --script res://tools/pact_term_test.gd 2>&1 | grep -E "^\[term\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL " | sed 's/^/   /'
+    verdict "$rc" "term" "a pact expires on its own date; the bloc shares one (AL-94)"
 }
 
 run_stats() {
@@ -368,6 +379,7 @@ for step in "${STEPS[@]}"; do
         blip)  run_blip ;;
         raid)  run_raid ;;
         notice) run_notice ;;
+        term)  run_term ;;
         stats) run_stats ;;
         defer) run_defer ;;
         overlay) run_overlay ;;

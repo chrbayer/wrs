@@ -1,9 +1,74 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#174`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#175`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
+
+- **#174 ✅ FUT-49 Stufe 4 — Laufzeit als verhandelter Term** (Heuristik gemessen; LLM-Zweig offen) (Plan §3/§3.1, Stufen 4a–4c).
+  Bis hierher war die **Kündigung der einzige Ausgang** eines Bündnisses und damit der *normale* — genau
+  deshalb trug sie kein Stigma und kostete nichts, und `notice_rounds` war ein vollständig gebauter,
+  getesteter Term (Datenmodell, SpinBox 1–50, AL-23a-Bindung), der eine Handlung bepreiste, die ohnehin
+  jeder ausführte. Mit einem Ablaufdatum wird der Ablauf der normale Ausgang und die Kündigung per
+  Definition der **Bruch**.
+  - **4a ✅ Ablaufdatum (AL-94).** `term_rounds` in den Terms, `expires_turn` am Pakt, Ablauf in derselben
+    Runde-Auflösung wie die Kündigungen (SP + MP), Ereignis `expired`. **Drei bewusste Auslassungen am
+    Ablauf:** keine Frist (beide haben diese Runde bei Vertragsschluss zugesagt), kein `terminated_by`
+    (damit die AL-23b-Sichtasymmetrie gar nicht entsteht) und **kein AL-63-Cooldown** (auslaufen lassen
+    ist kein Bruch — das Paar darf sofort verlängern). Protokoll **v13**.
+    - ⚠ **Gespeichert wird ein absolutes Datum, verhandelt eine Dauer.** Das ist die Bedingung dafür, dass
+      ein *Block* überhaupt eine Laufzeit haben kann: ein Neuling, der in Runde 15 „20 Runden" übernimmt,
+      endete fünf Runden nach den Gründern — die Clique fiele paarweise auseinander, Mitglieder wären für
+      den Sieg verbündet und dürften sich zugleich angreifen. Datum gehört darum dem Block
+      (`bloc_expiry`, `term_locked`), und beim Verschmelzen zweier Blöcke gewinnt das **frühere** — genau
+      spiegelbildlich zum Maximum bei `admission_notice`, weil eine längere Frist niemandem etwas nimmt,
+      ein späteres Datum aber jemanden über das hinaus bindet, was er zugesagt hat.
+    - ⚠ `expires_turn` **-1 = unbefristet** — das ist jeder Pakt aus der Zeit davor und jeder alte
+      Spielstand.
+    - Nebenbei aufgeräumt: `_flip_terms`/`_blank_terms` standen in `main.gd` **und** `game_session.gd`,
+      beide mit handgeschriebener Schlüsselliste. Stufe 4 hätte `term_rounds` in **fünf** solche Literale
+      eintragen müssen — jetzt `AllianceRules.TERM_KEYS`/`make_terms`/`flip_terms`/`blank_terms`.
+    - ⚠ **Selbst hineingelaufen:** beim Gegencheck `git checkout scripts/main.gd` benutzt, um eine
+      Testmanipulation zurückzudrehen — und damit **alle** uncommitteten Änderungen der Datei gelöscht.
+      Steht so in den Notizen, ist trotzdem passiert. Gegenchecks ab jetzt über eine Kopie.
+  - **4b ✅ KI variiert die beiden Zahlen (AL-95)** statt fest `5` und unbefristet zu senden.
+    `AllianceRules.proposed_contract()`: klar schwächer → LANG/LANG, klar stärker → KURZ/KURZ, dazwischen
+    MITTE, eine Schranke (`ALLY_LEAD_BAR_ECONOMY`) für beide Richtungen. Dazu die Annahmeseite
+    (`term_too_long`), weil sonst dieselbe KI eine kurze Laufzeit fordert und eine lange unterschreibt —
+    AL-76s Kohärenz einen Term weiter.
+    - ⚠ **Die LANGE Stufe ist auf dem VORSCHLAGSPFAD der Heuristik unerreichbar**, und zwar wegen AL-84,
+      nicht wegen dieser Regel: der Eingangsboden lehnt jedes Brett ab, auf dem sie zustande käme. Sie
+      wird nur beim BEWERTEN gelesen. Wäre beinahe als „Regel, die nie feuert" durchgerutscht — der Test
+      war zuerst auf den unerreichbaren Fall geschrieben und bestand, weil die Partnerwahl einen
+      **ungescouteten** Spieler nahm (der als „klein" zählt).
+  - **4c ✅ beide Zahlen in Prompt, GBNF und Parser (AL-96)** — optionale Felder `"term"`/`"notice"`, die
+    drei Stufen als GBNF-Enum aus denselben Konstanten, aus denen der Prompt-Absatz formatiert wird.
+    Fakten stehen **an der Option** (#115): das ANGEBOT nennt, worauf es einen festlegt, der PAKT, wann er
+    von selbst endet, und ein Kandidat mit blockfester Frist sagt das, statt ein Feld anzubieten, das die
+    Engine überschreibt. `WRS_ABLATE=pact_terms` entfernt Absatz UND Grammatikfelder zusammen.
+  - **Messung ✅ (`docs/sim-runs/pact-term-174`, 4 Arme × 1600 Spiele).**
+    - ⚠ **Validierung gegen den falschen Bezugspunkt gekostet:** ich verglich `base` zuerst mit den in
+      AL-90 dokumentierten Zahlen — die liegen vor #139/#169/#172 und sind nicht mehr die Grundlinie.
+      Richtig ist eine Binary aus dem **vorherigen Commit** (sauberer `git worktree`, gleiche Seeds): elf
+      von elf Kennzahlen identisch.
+    - **AL-94 ist ergebnisneutral** (geteilte Siege 305→297 = 0,5 SE, Zeitabläufe und Spiellänge still)
+      und verändert nur den Lebenszyklus: 27,5 % der Pakte enden durch Ablauf, +16 % Pakte, die Klasse
+      „> 20 Runden" (21 % aller Pakte) verschwindet restlos.
+    - **AL-95 kostet ~10 % der geteilten Siege** (297→265, ~2 SE, nicht über alle Rotationen
+      gleichgerichtet: 91→68, 63→54, 78→**82**, 73→61). Folgt direkt aus §3 — der Starke will kurz, und
+      die Heuristik IST beim Vorschlagen fast immer der Starke. **Balance-Entscheidung, keine Reparatur;**
+      Stellschraube wäre `ALLIANCE_TERM_SHORT` oder die 1,6×-Schranke.
+    - ⚠ **Eine vorregistrierte Erwartung war schlicht falsch** und der Arm hat sie widerlegt: ich hatte
+      notiert, `term_too_long` werde „so gut wie nie feuern, weil beide Seiten dieselbe Regel fahren".
+      Beide rechnen das Verhältnis von entgegengesetzten Enden und durch verschiedenen Nebel. Die strenge
+      Lesart feuerte 2493-mal und kostete 9 % aller Pakte; ausgeliefert wird die weiche (218 Treffer).
+    - ⚠ **Die RUSH-Kontrolle diskriminiert nicht.** RUSH ist von der Diplomatie ausgeschlossen, profitiert
+      aber, wenn die Diplomaten schlechter fahren. Als Rausch-Schranke brauchbar, als Kontrolle nicht —
+      der nächste Lauf braucht einen echten `--heuristic-diplomacy=0`-Arm.
+  - **Offen: der LLM-Zweig.** Variiert das Modell die beiden Zahlen, und **begründet** es sie im `reason`?
+    §7.9s Prüfkriterium ist die Begründung, nicht die Häufigkeit. ⚠ Ohne Sampling-Seed bleibt ein
+    gepaarter Vorher/Nachher-Vergleich unmöglich (**#173**) — die Aussage kann nur eine
+    Innerhalb-Lauf-Aussage sein, wie bei #172.
 
 - **#158 ✅ Eine Siegschwelle, fünf Kopien — und die Bezugsgröße war weiter auseinander als die Zahl**
   (AL-82, `docs/sim-runs/share-basis-158`). Entstanden als Nebenprodukt der Frage, ob Heuristik und LLM

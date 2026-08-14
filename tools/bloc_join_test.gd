@@ -163,7 +163,7 @@ func _game():
 ## Zero payments on both sides — logistics is complete by definition, so only approval is under test.
 func _propose(m, initiator: int, target: int) -> void:
 	m.current_player = initiator
-	m._hotseat_alliance_negotiate(target, 3, 0, 0, 0, 0)
+	m._hotseat_alliance_negotiate(target, AllianceRules.make_terms(3, 0, 0, 0, 0, 0))
 
 
 func _approve(m, who: int) -> void:
@@ -201,7 +201,7 @@ func _check_one_admission_at_a_time() -> void:
 	# ⚠ Restated via a PAYMENT, not the notice period — since 3′c the latter comes from the bloc and is
 	# not the applicant's to change, so using it here would test the wrong rule.
 	m.current_player = 2
-	m._hotseat_alliance_negotiate(1, 4, 6, 0, 0, 0)
+	m._hotseat_alliance_negotiate(1, AllianceRules.make_terms(4, 0, 6, 0, 0, 0))
 	if m.alliance_negotiations.size() != after_first:
 		_fail("re-proposing to the same partner disturbed the open group")
 	var restated := false
@@ -242,7 +242,7 @@ func _check_newcomer_takes_over_the_notice() -> void:
 	pact["notice_rounds"] = 7
 	m.alliances = [pact]
 	m.current_player = 2
-	m._hotseat_alliance_negotiate(1, 1, 0, 0, 0, 0)   # p2 applies asking for notice 1
+	m._hotseat_alliance_negotiate(1, AllianceRules.make_terms(1, 0, 0, 0, 0, 0))   # p2 applies asking for notice 1
 	if m.alliance_negotiations.is_empty():
 		_fail("the application was refused outright")
 		m.free()
@@ -256,7 +256,7 @@ func _check_newcomer_takes_over_the_notice() -> void:
 	var h = _game()
 	h.player_count = 5
 	h.current_player = 0
-	h._hotseat_alliance_negotiate(1, 3, 0, 0, 0, 0)
+	h._hotseat_alliance_negotiate(1, AllianceRules.make_terms(3, 0, 0, 0, 0, 0))
 	if int(h.alliance_negotiations[0]["terms"]["notice_rounds"]) != 3:
 		_fail("two unallied players could not set their own notice period — got %d"
 			% int(h.alliance_negotiations[0]["terms"]["notice_rounds"]))

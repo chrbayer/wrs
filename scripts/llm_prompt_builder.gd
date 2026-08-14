@@ -134,8 +134,21 @@ production_stance: fighters = default offense/garrison; bombers = build them BEF
 - An ally you intend to keep is affirmed or simply left alone — NEVER terminated as a matter of routine. Breaking a pact is a deliberate, costly act of betrayal you choose because the situation now rewards it; if you cannot say in your "reason" WHY this alliance must end now, you do not terminate it.
 - IDs are NOT interchangeable: approve/cancel take an OFFER id shown as an OFFER above (e.g. "neg_3"); terminate takes an ALLIANCE id shown as an ALLY (e.g. "al_1"). Once you are ALREADY allied there is nothing to approve — do NOT re-approve the alliance id every turn; that does nothing.
 - SHIPS AS CURRENCY (optional, negotiate only): add "offer_f"/"offer_b" (fighters/bombers you GIVE the partner to sweeten the deal) and "demand_f"/"demand_b" (ships you DEMAND from them as the price). USE this to make a deal land — a bare alliance is easy to ignore, but offering fighters to a weaker player (or demanding tribute from one who needs you) gives a concrete reason to say yes; prefer a ship-sweetened or ship-conditioned proposal over a bare one when you can afford it. Keep amounts modest and only offer what you can spare. approve/cancel/terminate take no ship fields.
+- THE TWO CONTRACT NUMBERS (optional, negotiate only): add "term" (how many turns the pact RUNS before it ends by itself: %d short, %d medium, %d long) and "notice" (how many turns leaving takes effect in, during which NEITHER of you may attack the other: %d, %d, %d). Omit them and you get %d / %d. These two are the only terms where you and the partner want OPPOSITE values, so they are what there is to haggle over: if you are the STRONGER side you want a SHORT pact with a SHORT notice — long enough to clear your other borders, short enough that you can still finish this partner yourself. If you are the WEAKER side you want a LONG pact with a LONG notice — a long notice is near-unbreakability, which is exactly what a small player needs and what costs a large one the most: not the years, but the lost option to strike the moment it pays. A pact now ENDS on its own date; that is the normal ending and costs nothing. Terminating before it is the BETRAYAL, and the notice is its price.
 - Ally against a SHARED, stronger rival; never ally with the player you are about to attack. See ALLIANCES below for what a pact buys and costs. Fit it to your PERSONA: aggressive personas ally rarely, demand tribute, and betray once dominant; cautious or trading personas ally readily, pay fairly, and stay loyal.
 - WINNING: outcomes are SCORED — the OBJECTIVE line in the next message states exactly what a solo win, a shared win and no win are worth in this game. A solo win is always the best; a shared win still beats no win; a permanent even stand-off with no winner is the worst. Weigh the actual numbers, do not just rank them. But whether you BETRAY (terminate) a pact to convert a shared position into a solo win is driven by your PERSONA, not a blanket rule: an aggressive/ruthless persona breaks the alliance readily once the solo chance is clearly there; a loyal/trading persona honours the pact and will accept a shared win — betraying only if left with no other path to any win at all (e.g. only you and this ally remain). Let your persona, not just the math, decide."""
+		# FUT-49 Stufe 4 (AL-96) — the rungs come from the constants, never typed twice. The grammar is
+		# built from the same three numbers, so a prompt promising "8 / 20 / 40" cannot outlive a change
+		# to what the parser will accept. `WRS_ABLATE=pact_terms` removes the paragraph AND the grammar
+		# fields together (see _diplo_rules), which is the only way an arm without them is really without.
+		if _ablated("pact_terms"):
+			diplo = "\n".join(Array(diplo.split("\n")).filter(
+				func(l): return not str(l).begins_with("- THE TWO CONTRACT NUMBERS")))
+		else:
+			var s2 := ShipTypes
+			diplo = diplo % [s2.ALLIANCE_TERM_SHORT, s2.ALLIANCE_TERM_MID, s2.ALLIANCE_TERM_LONG,
+				s2.ALLIANCE_NOTICE_SHORT, s2.ALLIANCE_NOTICE_MID, s2.ALLIANCE_NOTICE_LONG,
+				s2.ALLIANCE_TERM_DEFAULT, s2.ALLIANCE_NOTICE_MID]
 		parts.append(diplo)
 		parts.append("""== CHAT (Stage 1, optional) — you may send ONE short message to another player ==
 - Chat is RARE but NOT absent: a whole game should still see a FEW real messages from you — roughly 3–8, each at a genuine inflection point (a proposal, a threat, a coordination, a betrayal, a call for aid), NEVER routine narration. On a typical turn you send nothing (set "speak": false); set "speak": true when a message would truly change what another player does. Overusing chat is self-defeating (noise, telegraphs your plans, cheapens your words) — but going fully silent forfeits diplomacy entirely, which is a real weapon, so DO use it at the right moments. A move-announcement like "S5 falls next turn" or "my economy grows" is NARRATION of your own plan: it belongs in your "reason", NEVER in a message — a "message" is ONLY words aimed at another player for them to READ and REACT to. Never re-send the same message to a player: say it ONCE, then let your DEEDS speak.
@@ -651,6 +664,16 @@ static func diplomacy_options(state: Dictionary) -> String:
 		var terms_s: String = ""
 		if they_f + they_b + you_f + you_b > 0:
 			terms_s = " [they give you %dF/%dB, want %dF/%dB from you]" % [they_f, they_b, you_f, you_b]
+		# FUT-49 Stufe 4 (AL-96) — WHAT THIS OFFER ACTUALLY BINDS YOU TO, at the option. The two contract
+		# numbers are the half of the deal the model would otherwise approve blind: it can propose a short
+		# pact and then accept a forty-turn one in the next breath, which is the incoherence AL-76 names
+		# for the entry/exit pair and #164 named for the bloc size. A magnitude, not a verdict (§7.13) —
+		# whether 40 turns is too long is exactly what the persona is here to decide.
+		if not _ablated("pact_terms"):
+			var o_term: int = int(t.get("term_rounds", 0))
+			var o_notice: int = int(t.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID))
+			terms_s += " [runs %s, leaving takes %dt to take effect]" % [
+				("%dt" % o_term) if o_term > 0 else "with NO end date", o_notice]
 		# Deciding whether to ACCEPT is the same question as whether to propose, seen from the other side —
 		# so it gets the same facts. Leaving them off the offer was an inconsistency, not a design.
 		# Stufe 3′a: an admission is a group of bilateral negotiations that form together, so agreeing here
@@ -691,9 +714,20 @@ static func diplomacy_options(state: Dictionary) -> String:
 	# Candidate partners for a NEW proposal.
 	for i in sets["partner_ids"]:
 		# FUT-49 Stufe 1g: who is GROWING, not who is big — the fact a partner choice actually needs.
-		lines.append("- player %d — negotiate to propose a new alliance%s%s%s" % [
+		# Stufe 4 (AL-96): and whether the two contract numbers are even yours to set. Joining a bloc
+		# takes over the date and notice the sitting members agreed among themselves (AL-94), so offering
+		# the model a slot it cannot fill would be the #45 shape once more — the prompt inviting a move
+		# the engine silently overrides.
+		var fixed: String = ""
+		if not _ablated("pact_terms"):
+			var b_exp: int = AllianceRules.bloc_expiry(i, state.get("alliances", []))
+			var b_own: int = AllianceRules.bloc_expiry(pid, state.get("alliances", []))
+			var joint: int = b_exp if b_own < 0 else (b_own if b_exp < 0 else mini(b_exp, b_own))
+			if joint >= 0:
+				fixed = " [term is FIXED by the bloc: ends turn %d — \"term\"/\"notice\" are ignored here]" % joint
+		lines.append("- player %d — negotiate to propose a new alliance%s%s%s%s" % [
 			i, _standing_tag(state, pid, i), partner_situation(state, i),
-			bloc_join_tag(state, pid, i)])
+			bloc_join_tag(state, pid, i), fixed])
 
 	var pressure := alliance_pressure(state)
 	if lines.is_empty():
@@ -1124,7 +1158,7 @@ static func _gbnf_str_lit(s: String) -> String:
 static func _diplo_rules(state: Dictionary) -> String:
 	var lines: Array[String] = ['diplo   ::= "[" ws ( dact ( ws "," ws dact )* ws )? "]"']
 	if state.is_empty():
-		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )? ws "}"')
+		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )? ( ws "," ws pact )? ws "}"')
 		lines.append('dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\"" | "\\"affirm\\""')
 		return "\n".join(lines)
 
@@ -1136,7 +1170,12 @@ static func _diplo_rules(state: Dictionary) -> String:
 		var pids: Array[String] = []
 		for i in sets["partner_ids"]:
 			pids.append(_gbnf_str_lit(str(i)))
-		rules.append('dneg    ::= "{" ws "\\"type\\"" ws ":" ws "\\"negotiate\\"" ws "," ws "\\"id\\"" ws ":" ws dpid ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )? ws "}"')
+		# FUT-49 Stufe 4 (AL-96): the two contract numbers ride BEHIND the ship fields, in a fixed order —
+		# GBNF cannot express "these keys in any order" without an alternation that grows factorially, and
+		# a fixed order is what the parser reads anyway. Optional, so the rest position (omit them, take
+		# the default) stays reachable without the model having to choose it (§7.9).
+		var pact_opt: String = "" if _ablated("pact_terms") else ' ( ws "," ws pact )?'
+		rules.append('dneg    ::= "{" ws "\\"type\\"" ws ":" ws "\\"negotiate\\"" ws "," ws "\\"id\\"" ws ":" ws dpid ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )?' + pact_opt + ' ws "}"')
 		rules.append("dpid    ::= " + " | ".join(pids))
 	if not sets["offer_ids"].is_empty():
 		alts.append("dappr")
@@ -1331,6 +1370,20 @@ static func alliance_stakes(state: Dictionary, al: Dictionary, partner: int) -> 
 		# arms2-pressure-reasons terminated in order to "exploit the 5t notice period to attack p2's
 		# weaker systems". _alliance_binds() bars exactly that. Say what it forbids, not that it binds.
 		parts.append("breaking takes %dt to take effect, and until it does NEITHER of you may attack the other" % notice)
+	# FUT-49 Stufe 4 (AL-96) — when it ends BY ITSELF. This is the whole point of the stage on the exit
+	# side: waiting costs nothing and forfeits nothing, so "terminate" is no longer the only way out of a
+	# pact one no longer wants. Stated as turns remaining rather than as a date, because #115 measured
+	# that a bare label is not read and a magnitude is — and because "in 3t" is the form a decision to
+	# WAIT can be made on.
+	#
+	# ⚠ This is also the natural decision moment #95's event gate exists to manufacture. Once it is
+	# measured to work, that gate should shrink rather than grow (§3, and the plan says so explicitly).
+	if not _ablated("pact_terms"):
+		var exp_t: int = int(al.get("expires_turn", -1))
+		if exp_t >= 0:
+			var left: int = maxi(0, exp_t - turn)
+			parts.append("it ENDS BY ITSELF in %dt (turn %d) — that costs nothing and is not a betrayal" % [
+				left, exp_t])
 	var vis := 0
 	for k in state.get("known_systems", []):
 		if int(k.get("owner_id", -1)) == partner:
@@ -1874,6 +1927,14 @@ static func _sys_pos(sys) -> Vector2:
 ## FUT-45 P2: when the diplomacy module is off, the "diplomacy"+"speak" tail is removed from the root so
 ## the model never even emits them (the sub-rules stay defined but unreferenced — harmless in GBNF). Keeps
 ## the grammar consistent with output_schema, which also drops those keys.
+## The GBNF alternation of a fixed set of integer literals: `"8" | "20" | "40"`.
+static func _gbnf_alt(values: Array) -> String:
+	var parts: Array[String] = []
+	for v in values:
+		parts.append('"%d"' % int(v))
+	return " | ".join(parts)
+
+
 static func stage1_grammar(ruleset = null, state: Dictionary = {}) -> String:
 	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws allypart ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
 notes   ::= "[" ws ( note ( ws "," ws note )* ws )? "]"
@@ -1886,9 +1947,25 @@ posture ::= "\\"expand\\"" | "\\"attack\\"" | "\\"consolidate\\"" | "\\"defend\\
 stance  ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"batteries\\""
 """ + _diplo_rules(state) + """
 ship    ::= "\\"offer_f\\"" ws ":" ws int ws "," ws "\\"offer_b\\"" ws ":" ws int ws "," ws "\\"demand_f\\"" ws ":" ws int ws "," ws "\\"demand_b\\"" ws ":" ws int
+pact    ::= "\\"term\\"" ws ":" ws termv ws "," ws "\\"notice\\"" ws ":" ws noticev
+termv   ::= TERMRUNGS
+noticev ::= NOTICERUNGS
 string  ::= "\\"" ( [^"\\\\] )* "\\""
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
 ws      ::= [ \\t\\n]*"""
+	# FUT-49 Stufe 4 (AL-96) — the three rungs come from the constants, not from the literal above. The
+	# prompt paragraph is formatted from the SAME constants, so the numbers the model is offered and the
+	# numbers the grammar will accept cannot drift apart.
+	#
+	# ⚠ Substituted rather than interpolated inside the triple-quoted block: `""""` there is ambiguous to
+	# the GDScript parser and cost a compile error on the first attempt.
+	# ⚠ No underscore in `termv`/`noticev`/`pact` — llama.cpp accepts only [a-zA-Z0-9-] in a GBNF rule
+	# name, and one underscore silently invalidates the WHOLE grammar (every turn then falls back to the
+	# heuristic without looking like a grammar problem at all).
+	g = g.replace("TERMRUNGS", _gbnf_alt([ShipTypes.ALLIANCE_TERM_SHORT, ShipTypes.ALLIANCE_TERM_MID,
+			ShipTypes.ALLIANCE_TERM_LONG]))
+	g = g.replace("NOTICERUNGS", _gbnf_alt([ShipTypes.ALLIANCE_NOTICE_SHORT, ShipTypes.ALLIANCE_NOTICE_MID,
+			ShipTypes.ALLIANCE_NOTICE_LONG]))
 	if not _rs(ruleset).diplomacy:
 		# FUT-47 B: the subjective notes go with diplomacy — they capture SOCIAL reads (lies, taunts,
 		# broken promises) that only exist once chat/alliances do. Removed in the same replace.

@@ -1,0 +1,47 @@
+==============================================================================
+FUT-49 Stufe 4 (#174) — pact term, four arms out of one binary
+  base      = pre-Stufe-4 (WRS_ABLATE=pact_term,varied_terms)
+  term_only = AL-94 alone: every pact runs the default term
+  full      = AL-94 + AL-95: the heuristic states its own two numbers
+  full_strict = as full, but term_too_long also refuses a MIDDLE offer
+==============================================================================
+                                   base    term_only         full  full_strict
+games                              1600         1600         1600         1600
+games with any pact                1573         1573         1572         1551
+pacts formed                       3277         3803         4241         3859
+shared wins                         305          297          265          251
+timeouts                           1114         1117         1141         1131
+RUSH wins (CONTROL)                  53           53           57           59
+mean game length                   72.2         72.3         72.5         72.7
+median pact life                   11.0         12.0          8.0          8.0
+%% pacts dead in <=1t              0.0%         0.1%         0.6%         0.6%
+
+HOW PACTS END (per pact)
+                                   base    term_only         full  full_strict
+expired                               0         1046         1825         1735
+dissolved                          2701         2293         1993         1746
+stood_to_the_end                    576          464          423          378
+
+REFUSAL REASONS (per cancelled offer)
+                                   base    term_only         full  full_strict
+attacks_me_now                     4458         4873         5468         4900
+cooldown                           2518         2231         1866         1655
+term_too_long                         0            0          218         2493
+would_leave:allied_with_my_attacker           58           73           80           65
+would_leave:fenced_me_in            249          255          237          218
+would_leave:outgrows_me            1470         1752         1824         1715
+
+TERMINATION REASONS (per terminate_initiated)
+                                   base    term_only         full  full_strict
+allied_with_my_attacker              38           55           76           49
+fenced_me_in                        163          158          129          107
+outgrows_me                        2543         2383         2214         1973
+
+PACT LIFETIME DISTRIBUTION (share of ended pacts)
+                                   base    term_only         full  full_strict
+0-1 t                            0 (0%)       4 (0%)      24 (1%)      20 (1%)
+2-5 t                            7 (0%)      19 (1%)    454 (12%)    454 (13%)
+6-10 t                       1187 (44%)   1313 (39%)   2104 (55%)   2016 (58%)
+11-20 t                       953 (35%)   2003 (60%)   1230 (32%)    985 (28%)
+21-40 t                       449 (17%)       0 (0%)       6 (0%)       6 (0%)
+41-999 t                       105 (4%)       0 (0%)       0 (0%)       0 (0%)

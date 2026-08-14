@@ -895,7 +895,15 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 		seen[key] = true
 		if t == "negotiate" and ids.is_valid_int() and allow_new \
 				and (not has_state or valid_partners.has(str(ids.to_int()))):
+			# FUT-49 Stufe 4 (AL-96) — the two contract numbers, clamped through the same rule the human UI
+			# and the MP wire go through. A MISSING field means the default, which is the structurally
+			# reachable rest position §7.9 asks for: the model does not have to choose a term to make a
+			# proposal, so filling the slot stays a decision instead of a reflex.
 			actions.append({"type": "negotiate", "partner_id": ids.to_int(), "why": str(a.get("why", "")),
+				"notice_rounds": AllianceRules.clamp_notice(
+					int(a.get("notice", ShipTypes.ALLIANCE_NOTICE_MID))),
+				"term_rounds": AllianceRules.clamp_term(
+					int(a.get("term", ShipTypes.ALLIANCE_TERM_DEFAULT))),
 				"offer_f": maxi(0, int(a.get("offer_f", 0))), "offer_b": maxi(0, int(a.get("offer_b", 0))),
 				"demand_f": maxi(0, int(a.get("demand_f", 0))), "demand_b": maxi(0, int(a.get("demand_b", 0)))})
 		elif t == "approve" and allow_new and (not has_state or valid_offers.has(ids)):

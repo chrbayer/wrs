@@ -671,6 +671,10 @@ const DE: Dictionary = {
 	# FUT-49 Stufe 3′a — eine Aufnahme ist eine Gruppe zweiseitiger Verhandlungen, die zusammen stehen.
 	"diplomacy_group_fmt": "Teil einer Aufnahme: %d von %d Paaren einig",
 	"diplomacy_notice_locked": "Kündigungsfrist (vom Block vorgegeben):",
+	# FUT-49 Stufe 4 (AL-94) — die Laufzeit des Paktes und sein Ablaufdatum.
+	"diplomacy_term": "Laufzeit (Runden):",
+	"diplomacy_term_locked": "Laufzeit (vom Block vorgegeben):",
+	"diplomacy_pact_expires": "Läuft ab: Runde %d (noch %d)",
 	"diplomacy_leave_bloc": "Block verlassen (beendet alle %d Pakte)",
 	"diplomacy_motions": "BLOCK-ENTSCHEIDUNGEN",
 	"diplomacy_motion_expel": "%s möchte %s ausschließen",
@@ -1370,6 +1374,10 @@ const EN: Dictionary = {
 	"diplomacy_partner_approved": "Partner approved",
 	"diplomacy_group_fmt": "part of an admission: %d of %d pairs agreed",
 	"diplomacy_notice_locked": "Notice period (set by the bloc):",
+	# FUT-49 Stufe 4 (AL-94) — how long the pact runs, and when it ends by itself.
+	"diplomacy_term": "Term (turns):",
+	"diplomacy_term_locked": "Term (set by the bloc):",
+	"diplomacy_pact_expires": "Expires: turn %d (in %d)",
 	"diplomacy_leave_bloc": "Leave the bloc (ends all %d pacts)",
 	"diplomacy_motions": "BLOC DECISIONS",
 	"diplomacy_motion_expel": "%s wants to expel %s",

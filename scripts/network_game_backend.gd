@@ -141,11 +141,8 @@ func send_chat(text: String, recipient_id: int = -1, anonymous: bool = false) ->
 
 # ── Alliance / Diplomacy (FUT-29) ───────────────────────────────────────────────
 
-func alliance_negotiate(partner_id: int, notice_rounds: int,
-		my_fighters: int, my_bombers: int,
-		partner_fighters: int, partner_bombers: int) -> void:
-	_client.send_alliance_negotiate(partner_id, notice_rounds,
-		my_fighters, my_bombers, partner_fighters, partner_bombers)
+func alliance_negotiate(partner_id: int, terms: Dictionary) -> void:
+	_client.send_alliance_negotiate(partner_id, terms)
 
 
 func alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:

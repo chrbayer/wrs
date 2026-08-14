@@ -3208,6 +3208,35 @@ static func _offer_refusal_reason(state: Dictionary, tactic: int, partner_id: in
 				own += float(fl.fighter_count) + float(fl.bomber_count) * 1.5
 			if own <= 0.0 or price > own * ShipTypes.ALLY_MAX_PAYMENT_SHARE:
 				return "price_too_high"
+		# FUT-49 Stufe 4 (AL-95) — and the same question for the OTHER contract number: is this pact
+		# longer than one I would sign?
+		#
+		# ⚠ This is the coherence AL-76 is about, one term further in. Having taught the AI to ask for a
+		# SHORT pact when it towers over the partner, letting it accept a 40-turn one from the same
+		# position would be the entry contradicting the exit — the defect this project has now found in
+		# four different rules. Refused only where its own proposal rule says SHORT, so a middling board
+		# never triggers it.
+		#
+		# ⚠ ONE direction only, and that asymmetry is the point: a pact SHORTER than the weak side wanted
+		# is still better than none (it can be renewed), whereas one LONGER than the strong side wanted
+		# takes away exactly the option it signed for. Refusing both ways would have been symmetry for
+		# its own sake and would have cost the weak player the pact it needs most.
+		#
+		# ⚠ The bar is the LONG rung, not "longer than I would have asked". The strict reading was built
+		# first and measured (`docs/sim-runs/pact-term-174`): it refuses a MIDDLE offer too, which is what
+		# a partner proposes whenever its own fogged view of the board reads as even — 2493 refusals, and
+		# shared wins fell 297 -> 251. Refusing the middle is not the conflict §3 describes; being asked to
+		# be tied in for the LONG term while holding the board is. `WRS_ABLATE=strict_term_refusal`
+		# restores the strict reading so the two can be compared out of one binary.
+		var want: Dictionary = AllianceRules.proposed_contract(
+			state.get("owned_systems", []).size(), _seen_systems_of(state, partner_id))
+		var offered_term: int = int(terms.get("term_rounds", 0))
+		var too_long_bar: int = ShipTypes.ALLIANCE_TERM_SHORT if _ablated("strict_term_refusal") \
+			else ShipTypes.ALLIANCE_TERM_LONG - 1
+		if not _ablated("varied_terms") and offered_term > 0 \
+				and int(want["term_rounds"]) == ShipTypes.ALLIANCE_TERM_SHORT \
+				and offered_term > too_long_bar:
+			return "term_too_long"
 	var pid: int = state["player_id"]
 	# Reject if on cooldown with this partner
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
@@ -3278,6 +3307,21 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 
 ## "" = stay. Otherwise the token of the reason to leave; the same vocabulary `_would_leave_at_once` uses
 ## for the entry, so the two can be compared name by name (tools/alliance_consistency_test.gd).
+## How many of this player's systems the viewer can SEE. The fog bias is the honest one and the same the
+## exit rule has always carried: what the viewer has not scouted does not count against it.
+##
+## ⚠ Shared between the termination rule and Stufe 4's contract choice on purpose — "how big is this
+## player next to me" must give the same answer in both, or the AI would propose a long pact to a partner
+## its own exit rule already counts as outgrowing it.
+static func _seen_systems_of(state: Dictionary, player_id: int) -> int:
+	var n: int = 0
+	for k in state.get("known_systems", []):
+		var o: int = int(k.get("owner_id", -1)) if k is Dictionary else int(k.owner_id)
+		if o == player_id:
+			n += 1
+	return n
+
+
 static func _terminate_reason(state: Dictionary, partner_id: int, hypothetical: bool = false) -> String:
 	var pid: int = state["player_id"]
 	var own_str: float = _compute_known_strength(state, pid)
@@ -3308,11 +3352,7 @@ static func _terminate_reason(state: Dictionary, partner_id: int, hypothetical: 
 	# duplicate.
 	var sit_t: Dictionary = AllianceRules.front_situation(state)
 	var mine_t: int = state.get("owned_systems", []).size()
-	var theirs_t: int = 0
-	for k in state.get("known_systems", []):
-		var o: int = int(k.get("owner_id", -1)) if k is Dictionary else int(k.owner_id)
-		if o == partner_id:
-			theirs_t += 1
+	var theirs_t: int = _seen_systems_of(state, partner_id)
 	# ⚠ ...but FIRST the reason to STAY. Since #132 a shared win needs the bloc to have stood
 	# SHARED_WIN_MIN_HOLD_TURNS, so a pact two turns from paying out is worth more than anything below.
 	# Without this the heuristic would break its own victory — it has no other way to know one is coming.
@@ -3825,7 +3865,19 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 	if not has_pending_outgoing and _evaluate_alliance_want(state, tactic):
 		var target_id: int = _choose_alliance_partner(state, tactic)
 		if target_id >= 0:
-			actions.append({"type": "negotiate", "partner_id": target_id})
+			# FUT-49 Stufe 4 (AL-95) — the offer states its own contract numbers instead of letting the
+			# apply path fill in a constant. Both branches used to send `notice_rounds = 5` and no term at
+			# all, which is precisely why §3.1 called `notice_rounds` a fully-built term that was never a
+			# negotiation: a value one side never varies cannot be haggled over.
+			# `WRS_ABLATE=varied_terms` sends the middle rung for both, isolating this half from AL-94's.
+			var contract: Dictionary = AllianceRules.proposed_contract(
+				state.get("owned_systems", []).size(), _seen_systems_of(state, target_id)) \
+				if not _ablated("varied_terms") else {
+					"notice_rounds": ShipTypes.ALLIANCE_NOTICE_MID,
+					"term_rounds": ShipTypes.ALLIANCE_TERM_MID}
+			actions.append({"type": "negotiate", "partner_id": target_id,
+				"notice_rounds": int(contract["notice_rounds"]),
+				"term_rounds": int(contract["term_rounds"])})
 
 	return actions
 

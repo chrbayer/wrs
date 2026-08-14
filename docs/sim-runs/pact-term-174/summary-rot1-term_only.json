@@ -1,0 +1,35 @@
+{
+	"avg_elimination_turn_by_tactic": {
+		"Balanced": 56.9,
+		"Economy": 43.6633663366337,
+		"Fortress": 53.6086956521739,
+		"Rush": 38.8508771929825
+	},
+	"avg_turns": 73.6725,
+	"config": {
+		"allied_victory": true,
+		"base_seed": 1100,
+		"blocs": true,
+		"contested": false,
+		"games": 400,
+		"heuristic_diplomacy": true,
+		"log_level": "full",
+		"map": "small",
+		"marauders": true,
+		"rebels": true,
+		"tactics": [
+			"Fortress",
+			"Economy",
+			"Rush",
+			"Balanced"
+		]
+	},
+	"games_timed_out": 290,
+	"total_games": 400,
+	"win_rates": {
+		"Balanced": 0.06,
+		"Economy": 0.06,
+		"Fortress": 0.1225,
+		"Rush": 0.0425
+	}
+}

@@ -89,9 +89,10 @@ func get_local_player_id() -> int:
 
 # ── Alliance / Diplomacy (FUT-29) ───────────────────────────────────────────────
 
-func alliance_negotiate(partner_id: int, notice_rounds: int,
-		my_fighters: int, my_bombers: int,
-		partner_fighters: int, partner_bombers: int) -> void:
+## `terms` is what AllianceRules.make_terms() produces, stated from the PROPOSER's side (FUT-49
+## Stufe 4). One dictionary rather than seven positional ints, and the same shape the MP wire has
+## carried since AL-30.
+func alliance_negotiate(partner_id: int, terms: Dictionary) -> void:
 	pass
 
 

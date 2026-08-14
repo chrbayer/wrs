@@ -45,6 +45,8 @@ tools/analyze_terminate_reasons.py — welcher Kündigungsgrund trägt die Flukt
 tools/analyze_pact_cycles.py — schliesst dasselbe Paar den Pakt wieder, den es gerade verlassen hat
                              (#166; Luecke zwischen dissolved und dem naechsten formed, je Spiel)
 tools/run_mixed_table.py — gemischter Tisch: 2 LLM + 2 Heuristik, zyklische Slot-Rotation (#171)
+tools/run_pact_term_ab.py — Stufe 4: vier Arme aus EINER Binary über `WRS_ABLATE` (#174)
+tools/analyze_pact_term.py — dessen Auswertung; Fragen stehen im Runner-Docstring, VOR dem Lauf
 tools/run_objective_ab.py  — gepaarter LLM-Lauf: gleicher Seed + gleiche Persona→Slot-Belegung je Paar,
                              nur --victory unterscheidet sich; 4 zyklische Rotationen (ToDo #15)
 tools/analyze_objective_ab.py — dessen Auswertung, alles PRO ENTSCHEIDUNG statt Siegrate; Abschnitt 6 ist
@@ -54,6 +56,7 @@ tools/al69_test.gd         — Unit-Test: persona-gesteuerter Bündnisverrat (AL
 tools/overlay_layer_test.gd — Overlay-Schichtung + Teardown (UI-40): fährt die ECHTE Szene headless
 tools/fow_texture_test.gd  — FoW-Overlay: Span-Füllung pixelgleich zur Pro-Pixel-Referenz, ohne deren 5,3 s (PERF-01)
 tools/draw_scale_test.gd   — Linienbreiten in Geräte-Pixeln + Streifzug über ALLE Zeichenaufrufe (SC-25b)
+  tools/pact_term_test.gd    — Pakt endet an seinem eigenen Datum, ohne Frist/Kündiger/Cooldown (AL-94)
 tools/llm_cancel_test.gd   — Abbruch eines laufenden LLM-Requests bleibt still, echte Fehler nicht (LM-86)
 tools/exit_clean_test.gd   — Beenden aus laufender Partie lässt nichts geparkt zurück (UI-42, Prüfung auf der Prozessausgabe)
 tools/hotseat_flow_test.gd — Hotseat: zwei Menschen + KI über drei Runden, Übergabeschirm bleibt verlassbar (UI-43)
@@ -136,7 +139,7 @@ godot scenes/main.tscn
 
 # Sanity-Pass vor dem Commit (~20 s): parse + sim + save/load + MP
 ./run_checks.sh                     # alles; Exit != 0 bei Fehlschlag
-./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|al69|alhaz|blip|raid|notice|stats|defer|overlay|fow|draw|llmc|exit|hotseat|mp)
+./run_checks.sh parse mp            # einzelne Schritte (parse|sim|save|al69|alhaz|blip|raid|notice|term|stats|defer|overlay|fow|draw|llmc|exit|hotseat|mp)
 
 # MP-Integrationstest einzeln (startet eigenen headless Server, räumt auf)
 ./run_mp_test.sh                    # modules_on/off, standing, protocol, diplomacy, multiclient

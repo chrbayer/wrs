@@ -215,18 +215,10 @@ func send_chat(text: String, recipient_id: int = -1, anonymous: bool = false) ->
 
 # ── Alliance / Diplomacy (FUT-29) ───────────────────────────────────────────────
 
-func send_alliance_negotiate(partner_id: int, notice_rounds: int,
-		my_fighters: int, my_bombers: int,
-		partner_fighters: int, partner_bombers: int) -> void:
-	_send({
-		"type": "alliance_negotiate",
-		"target_id": partner_id,
-		"terms": {
-			"notice_rounds": notice_rounds,
-			"pay_a_fighters": my_fighters, "pay_a_bombers": my_bombers,
-			"pay_b_fighters": partner_fighters, "pay_b_bombers": partner_bombers,
-		}
-	})
+## Protocol v13: `terms` carries `term_rounds` beside `notice_rounds` (FUT-49 Stufe 4, AL-94). The
+## dictionary goes on the wire as built — the server clamps and applies the bloc's own figures.
+func send_alliance_negotiate(partner_id: int, terms: Dictionary) -> void:
+	_send({"type": "alliance_negotiate", "target_id": partner_id, "terms": terms})
 
 
 func send_alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:

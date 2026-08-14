@@ -65,13 +65,10 @@ func get_local_player_id() -> int:
 
 # ── Alliance / Diplomacy (FUT-29) ───────────────────────────────────────────────
 
-func alliance_negotiate(partner_id: int, notice_rounds: int,
-		my_fighters: int, my_bombers: int,
-		partner_fighters: int, partner_bombers: int) -> void:
+func alliance_negotiate(partner_id: int, terms: Dictionary) -> void:
 	if _game == null:
 		return
-	_game._hotseat_alliance_negotiate(partner_id, notice_rounds,
-		my_fighters, my_bombers, partner_fighters, partner_bombers)
+	_game._hotseat_alliance_negotiate(partner_id, terms)
 
 
 func alliance_set_logistics(neg_id: String, sources: Array, target: int) -> void:

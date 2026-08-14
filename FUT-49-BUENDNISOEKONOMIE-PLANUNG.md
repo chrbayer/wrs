@@ -837,14 +837,40 @@ Dreipeer-Test `run_mp_test.sh blocjoin` (angepasst auf die Gruppenform).
 `approvers_pending` und `alliance_candidates` — in der Clique kann der Client das selbst ausrechnen
 (§7.10). Das Protokoll wird dadurch **kleiner**; die Version steigt trotzdem (NET-14).
 
-### Stufe 4 — Laufzeit als verhandelter Term (§3, §3.1)
+### Stufe 4 — Laufzeit als verhandelter Term (§3, §3.1) — **umgesetzt 2026-08-14 (AL-94/95/96)**
 
-- 4a: Pakte bekommen ein **Ablaufdatum**; Ablauf ist der normale Ausgang, Kündigung wird der Bruch.
-- 4b: die **KI variiert `notice_rounds`** statt fest `5` zu senden (Term existiert samt UI und AL-23a).
-- 4c: beide Zahlen in Prompt, GBNF und Parser — über `diplomacy_id_sets`, wie bei allem anderen.
-- Test: ein abgelaufener Pakt endet ohne Kündigung; ein früher Bruch bindet noch `notice_rounds` Runden.
-- **Messung:** kommen ausgehandelte Werte vor, oder sendet das Modell immer denselben? Prüfkriterium nach
-  §7.9 ist die **Begründung**, nicht die Häufigkeit.
+- 4a ✅: Pakte bekommen ein **Ablaufdatum**; Ablauf ist der normale Ausgang, Kündigung wird der Bruch.
+- 4b ✅: die **KI variiert beide Zahlen** statt fest `5`/unbefristet zu senden.
+- 4c ✅: beide Zahlen in Prompt, GBNF und Parser — aus denselben Konstanten, wie bei allem anderen.
+- Test: `run_checks.sh term` (`tools/pact_term_test.gd`).
+
+**Drei Entwurfsentscheidungen, die beim Bauen erst entstanden sind:**
+
+1. **Gespeichert wird ein absolutes Datum, verhandelt eine Dauer.** Sonst kann ein Block keine Laufzeit
+   haben: ein Neuling, der in Runde 15 „20 Runden" übernimmt, endet nach den Gründern, und die Clique
+   fällt paarweise auseinander — Mitglieder wären für den Sieg verbündet und dürften sich zugleich
+   angreifen. Beim Verschmelzen zweier Blöcke gewinnt das **frühere** Datum (spiegelbildlich zum Maximum
+   bei `admission_notice`: eine längere Frist nimmt niemandem etwas, ein späteres Datum bindet jemanden
+   über seine Zusage hinaus).
+2. **Der Ablauf schreibt weder `terminated_by` noch Cooldown.** Damit entsteht AL-23bs Sichtasymmetrie gar
+   nicht erst, und das Paar darf sofort verlängern — auslaufen lassen ist kein Bruch. Genau das macht
+   `terminate` zum Bruch, den `notice_rounds` immer schon bepreisen sollte.
+3. **Die Annahmeseite gehört dazu** (`term_too_long`), sonst fordert dieselbe KI eine kurze Laufzeit und
+   unterschreibt eine lange — AL-76s Kohärenz einen Term weiter. Nur EINE Richtung: ein zu kurzer Pakt ist
+   für den Schwachen immer noch besser als keiner (verlängerbar), ein zu langer nimmt dem Starken genau
+   die Option, für die er unterschrieben hat.
+
+**Messung (`docs/sim-runs/pact-term-174`, 4 Arme × 1600 Spiele, Heuristik).** Das **Datum allein ist
+ergebnisneutral** (geteilte Siege 305 → 297, Zeitabläufe und Spiellänge still) und verändert nur den
+Lebenszyklus: 27,5 % der Pakte enden durch Ablauf, +16 % Pakte, die Klasse „> 20 Runden" verschwindet
+restlos. Die **variierten Zahlen kosten ~10 % der geteilten Siege** (297 → 265) — eine Balance-Folge aus
+§3, kein Fehler: der Starke will kurz, und wegen AL-84s Eingangsboden IST die Heuristik beim Vorschlagen
+fast immer der Starke. Die **LANGE Stufe ist deshalb auf ihrem Vorschlagspfad unerreichbar** und wird nur
+beim Bewerten gelesen; geprüft wird sie erst im LLM-Zweig.
+
+- **Offen:** der LLM-Zweig — variiert das Modell die Zahlen, und **begründet** es sie? Prüfkriterium nach
+  §7.9 ist die Begründung, nicht die Häufigkeit. ⚠ Ohne Sampling-Seed (ToDo #173) kann das nur eine
+  Innerhalb-Lauf-Aussage sein.
 - Danach: das Ereignis-Gate aus #95 auf Notwendigkeit prüfen — der Ablauf liefert den Entscheidungsmoment,
   den es künstlich herstellt.
 

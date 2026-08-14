@@ -6078,9 +6078,15 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 		if _dip_type == "negotiate":
 			var partner: int = int(_dip_action.get("partner_id", -1))
 			# FUT-37 Phase 1.5: ship terms (offer = ships we give, demand = ships we ask of the partner).
-			_hotseat_alliance_negotiate(partner, 5,
+			# FUT-49 Stufe 4 (AL-95) — the two CONTRACT numbers come from the action now. They were
+			# hard-coded `5` and `unlimited` here, for both AI branches: a term that one side never varies
+			# is not a negotiable term at all, which is exactly why §3.1 called `notice_rounds` built but
+			# unused. A missing field still means the default, so nothing that omits them changes.
+			_hotseat_alliance_negotiate(partner, AllianceRules.make_terms(
+				int(_dip_action.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID)),
+				int(_dip_action.get("term_rounds", ShipTypes.ALLIANCE_TERM_DEFAULT)),
 				int(_dip_action.get("offer_f", 0)), int(_dip_action.get("offer_b", 0)),
-				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0)))
+				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0))))
 			# Auto-fill delivery logistics + approve our own offer so a ship deal can complete.
 			var _nid: String = _find_negotiation_id(player_id, partner)
 			if _nid != "":
@@ -9336,6 +9342,7 @@ func _build_stats_diplomacy(player_id: int, full_reveal: bool) -> Dictionary:
 			"terminated_by": int(al.get("terminated_by", -1)),
 			"termination_turn": int(al.get("termination_turn", -1)),
 			"notice_rounds": int(al.get("notice_rounds", 0)),
+			"expires_turn": int(al.get("expires_turn", -1)),
 		})
 	pacts.sort_custom(func(x, y): return int(x["formed_turn"]) < int(y["formed_turn"]))
 
@@ -12817,6 +12824,9 @@ func _personalized_negotiations() -> Array:
 			# Stufe 3′c: the bloc already has a notice period, so this row must not offer to change it.
 			"notice_locked": AllianceRules.bloc_notice(current_player, alliances) > 0
 				or AllianceRules.bloc_notice(partner_id, alliances) > 0,
+			# Stufe 4 (AL-94): and neither must it offer to change the date the bloc runs to.
+			"term_locked": AllianceRules.bloc_expiry(current_player, alliances) >= 0
+				or AllianceRules.bloc_expiry(partner_id, alliances) >= 0,
 		})
 	return result
 
@@ -12841,6 +12851,7 @@ func _personalized_alliances() -> Array:
 			"alliance_id": al.get("id", ""),
 			"partner_id": partner_id,
 			"notice_rounds": al.get("notice_rounds", 0),
+			"expires_turn": al.get("expires_turn", -1),   # Stufe 4 (AL-94); -1 = unlimited
 			"status": al.get("status", "active"),
 			"termination_turn": al.get("termination_turn", -1),
 			"formed_turn": al.get("formed_turn", 0),
@@ -13020,6 +13031,12 @@ func _rebuild_alliance_row(al: Dictionary) -> void:
 	var partner_name := _get_player_name(partner_id)
 	var status_key := "diplomacy_status_active" if al.get("status") == "active" else "diplomacy_status_terminating"
 	var notice_str := _t("diplomacy_notice_rounds") % al.get("notice_rounds", 0)
+	# Stufe 4 (AL-94) — when the pact ends by itself, and how long that still is. A player who cannot see
+	# the date cannot plan against it, and the whole point of the stage is that the expiry, not the
+	# termination, is the moment the pact is decided about.
+	var expires_turn: int = int(al.get("expires_turn", -1))
+	if expires_turn >= 0:
+		notice_str += " | " + _t("diplomacy_pact_expires") % [expires_turn, maxi(0, expires_turn - current_turn)]
 	var info := Label.new()
 	info.text = "%s — %s | %s" % [partner_name, _t(status_key), notice_str]
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -13110,8 +13127,9 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 		)
 		row.add_child(edit_btn)
 		_build_terms_edit_form(edit_form, neg_id, partner_id,
-			terms.get("notice_rounds", 5), my_f, my_b, pt_f, pt_b,
-			bool(neg.get("notice_locked", false)))
+			terms.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID),
+			terms.get("term_rounds", 0), my_f, my_b, pt_f, pt_b,
+			bool(neg.get("notice_locked", false)), bool(neg.get("term_locked", false)))
 		row.add_child(edit_form)
 
 	# Action buttons
@@ -13237,8 +13255,17 @@ func _rebuild_logistics_section(parent: VBoxContainer, neg: Dictionary,
 
 
 func _build_terms_edit_form(parent: VBoxContainer, neg_id: String, _partner_id: int,
-		cur_notice: int, cur_my_f: int, cur_my_b: int, cur_pt_f: int, cur_pt_b: int,
-		notice_locked: bool = false) -> void:
+		cur_notice: int, cur_term: int, cur_my_f: int, cur_my_b: int, cur_pt_f: int, cur_pt_b: int,
+		notice_locked: bool = false, term_locked: bool = false) -> void:
+	# Stufe 4 (AL-94) — the pact's TERM, same treatment as the notice: shown even when locked, so the
+	# applicant sees what it is signing up to rather than finding out afterwards.
+	var term_spin := SpinBox.new()
+	term_spin.min_value = ShipTypes.ALLIANCE_TERM_MIN; term_spin.max_value = ShipTypes.ALLIANCE_TERM_MAX
+	term_spin.value = cur_term if cur_term > 0 else ShipTypes.ALLIANCE_TERM_DEFAULT
+	term_spin.editable = not term_locked
+	term_spin.modulate = BTN_DIM if term_locked else BTN_AVAILABLE
+	_diplo_row(parent, _t("diplomacy_term_locked") if term_locked else _t("diplomacy_term"), term_spin)
+
 	var notice_spin := SpinBox.new(); notice_spin.min_value = 1; notice_spin.max_value = 50
 	notice_spin.value = cur_notice
 	# Stufe 3′c: the bloc's notice period is not up for negotiation at an admission — a newcomer must not
@@ -13277,9 +13304,10 @@ func _build_terms_edit_form(parent: VBoxContainer, neg_id: String, _partner_id: 
 	var send_btn := Button.new()
 	send_btn.text = _t("diplomacy_send_offer")
 	send_btn.pressed.connect(func():
-		_do_alliance_negotiate(pid, int(notice_spin.value),
+		_do_alliance_negotiate(pid, AllianceRules.make_terms(
+			int(notice_spin.value), int(term_spin.value),
 			int(my_f_spin.value), int(my_b_spin.value),
-			int(pt_f_spin.value), int(pt_b_spin.value))
+			int(pt_f_spin.value), int(pt_b_spin.value)))
 	)
 	parent.add_child(send_btn)
 
@@ -13326,8 +13354,21 @@ func _rebuild_new_offer_section() -> void:
 		partner_opt.set_item_metadata(partner_opt.item_count - 1, pid)
 	_diplo_row(diplomacy_content, _t("diplomacy_partner"), partner_opt)
 
-	# Notice period and payment fields — each label+input on one line
-	var notice_spin := SpinBox.new(); notice_spin.min_value = 1; notice_spin.max_value = 50; notice_spin.value = 5
+	# Term, notice period and payment fields — each label+input on one line
+	# Stufe 4 (AL-94): the two CONTRACT numbers first and next to each other, because they are the pair
+	# that is actually negotiated — how long the pact runs, and what it costs to end it early.
+	var term_spin := SpinBox.new()
+	term_spin.min_value = ShipTypes.ALLIANCE_TERM_MIN; term_spin.max_value = ShipTypes.ALLIANCE_TERM_MAX
+	term_spin.value = ShipTypes.ALLIANCE_TERM_DEFAULT
+	# Locked exactly like the notice when joining an existing bloc — the date belongs to the bloc.
+	var term_locked: bool = AllianceRules.bloc_expiry(current_player, alliances) >= 0
+	term_spin.editable = not term_locked
+	term_spin.modulate = BTN_DIM if term_locked else BTN_AVAILABLE
+	_diplo_row(diplomacy_content, _t("diplomacy_term_locked") if term_locked else _t("diplomacy_term"),
+		term_spin)
+
+	var notice_spin := SpinBox.new(); notice_spin.min_value = 1; notice_spin.max_value = 50
+	notice_spin.value = ShipTypes.ALLIANCE_NOTICE_MID
 	_diplo_row(diplomacy_content, _t("diplomacy_notice"), notice_spin)
 
 	var my_f_spin := SpinBox.new(); my_f_spin.min_value = 0; my_f_spin.max_value = 9999
@@ -13347,26 +13388,30 @@ func _rebuild_new_offer_section() -> void:
 	send_btn.text = _t("diplomacy_send_offer")
 	send_btn.pressed.connect(func():
 		var pid: int = partner_opt.get_item_metadata(partner_opt.selected)
-		_do_alliance_negotiate(pid, int(notice_spin.value),
+		_do_alliance_negotiate(pid, AllianceRules.make_terms(
+			int(notice_spin.value), int(term_spin.value),
 			int(my_f_spin.value), int(my_b_spin.value),
-			int(pt_f_spin.value), int(pt_b_spin.value))
+			int(pt_f_spin.value), int(pt_b_spin.value)))
 	)
 	diplomacy_content.add_child(send_btn)
 
 
 ## Backend-agnostic action helpers
 
-func _do_alliance_negotiate(partner_id: int, notice_rounds: int,
-		my_f: int, my_b: int, pt_f: int, pt_b: int) -> void:
+## FUT-49 Stufe 4 — the offer travels as ONE term set (`AllianceRules.make_terms`) instead of six
+## positional ints. With `term_rounds` there would have been seven, four of them interchangeable at the
+## call site, and the two contract numbers would have sat next to each other unnamed. The MP wire has
+## carried a `terms` dictionary since AL-30; this is the local path catching up to it.
+func _do_alliance_negotiate(partner_id: int, terms: Dictionary) -> void:
 	if _network_backend != null:
-		_network_backend.alliance_negotiate(partner_id, notice_rounds, my_f, my_b, pt_f, pt_b)
+		_network_backend.alliance_negotiate(partner_id, terms)
 		# Clear unread for any existing negotiation with this partner (sender has seen it)
 		for neg in alliance_negotiations:
 			if neg.get("partner_id") == partner_id:
 				_unseen_neg_ids.erase(neg.get("negotiation_id", ""))
 				break
 	else:
-		_hotseat_alliance_negotiate(partner_id, notice_rounds, my_f, my_b, pt_f, pt_b)
+		_hotseat_alliance_negotiate(partner_id, terms)
 		for neg in alliance_negotiations:
 			if (neg.get("player_a") == current_player and neg.get("player_b") == partner_id) \
 					or (neg.get("player_a") == partner_id and neg.get("player_b") == current_player):
@@ -13414,8 +13459,7 @@ func _do_alliance_terminate(alliance_id: String) -> void:
 
 ## Hotseat alliance methods — called by LocalGameBackend
 
-func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
-		my_f: int, my_b: int, pt_f: int, pt_b: int) -> void:
+func _hotseat_alliance_negotiate(partner_id: int, terms_in: Dictionary) -> void:
 	# Initiator is current_player
 	var pa: int = current_player
 	# FUT-49 §8 Stufe 3a — an allied player may now take a FURTHER partner, which is how one joins a bloc
@@ -13441,22 +13485,22 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 	mine.sort()
 	# Stufe 3′c — the notice period belongs to the BLOC. A newcomer takes it over and cannot make joining
 	# conditional on shortening it; only between two unallied players does the proposer's figure apply.
-	var terms := {
-		"notice_rounds": AllianceRules.admission_notice(pa, partner_id, alliances, notice_rounds),
-		"pay_a_fighters": max(0, my_f), "pay_a_bombers": max(0, my_b),
-		"pay_b_fighters": max(0, pt_f), "pay_b_bombers": max(0, pt_b),
-	}
+	# Stufe 4 — the TERM belongs to the bloc the same way, but it travels as a duration and is only turned
+	# into a date at formation (see `_hotseat_try_form_group`): a proposal that sits open for six turns
+	# must not silently shorten the pact it eventually creates.
+	var terms: Dictionary = AllianceRules.make_terms(
+		AllianceRules.admission_notice(pa, partner_id, alliances,
+			int(terms_in.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID))),
+		int(terms_in.get("term_rounds", 0)),
+		int(terms_in.get("pay_a_fighters", 0)), int(terms_in.get("pay_a_bombers", 0)),
+		int(terms_in.get("pay_b_fighters", 0)), int(terms_in.get("pay_b_bombers", 0)))
 	# An existing group covering this pair is an UPDATE of that one negotiation, not a second group.
 	for neg in alliance_negotiations:
 		if (neg["player_a"] == pa and neg["player_b"] == partner_id) \
 				or (neg["player_a"] == partner_id and neg["player_b"] == pa):
 			# Terms are stated from the proposer's side; flip them if the record is the other way round.
 			var _prev_terms: Dictionary = (neg["terms"] as Dictionary).duplicate()
-			neg["terms"] = terms if neg["player_a"] == pa else {
-				"notice_rounds": terms["notice_rounds"],
-				"pay_a_fighters": terms["pay_b_fighters"], "pay_a_bombers": terms["pay_b_bombers"],
-				"pay_b_fighters": terms["pay_a_fighters"], "pay_b_bombers": terms["pay_a_bombers"],
-			}
+			neg["terms"] = terms if neg["player_a"] == pa else AllianceRules.flip_terms(terms)
 			# ⚠ ToDo #144 — only a CHANGED offer clears the approvals. Re-stating the same terms is not a
 			# renegotiation, and treating it as one had two consequences:
 			#
@@ -13495,14 +13539,8 @@ func _hotseat_alliance_negotiate(partner_id: int, notice_rounds: int,
 		# Only the addressed pair starts from the proposer's terms; every other pair starts blank, or the
 		# proposer would be dictating what two OTHER players pay each other.
 		var t: Dictionary = terms.duplicate() if (is_addressed and x == pa) else (
-			{
-				"notice_rounds": terms["notice_rounds"],
-				"pay_a_fighters": terms["pay_b_fighters"], "pay_a_bombers": terms["pay_b_bombers"],
-				"pay_b_fighters": terms["pay_a_fighters"], "pay_b_bombers": terms["pay_a_bombers"],
-			} if is_addressed else {
-				"notice_rounds": terms["notice_rounds"],
-				"pay_a_fighters": 0, "pay_a_bombers": 0, "pay_b_fighters": 0, "pay_b_bombers": 0,
-			})
+			AllianceRules.flip_terms(terms) if is_addressed
+			else AllianceRules.blank_terms(int(terms["notice_rounds"]), int(terms["term_rounds"])))
 		alliance_negotiations.append({
 			"negotiation_id": neg_id,
 			"group_id": group_id,
@@ -13660,7 +13698,7 @@ func _normalize_alliances(arr: Array) -> Array:
 			continue
 		var a: Dictionary = (al as Dictionary).duplicate(true)
 		# partner_id belongs to the PERSONALISED shape the MP server sends (see _get_ally_ids).
-		for k in ["player_a", "player_b", "partner_id", "formed_turn", "notice_rounds",
+		for k in ["player_a", "player_b", "partner_id", "formed_turn", "notice_rounds", "expires_turn",
 				"terminated_by", "termination_turn"]:
 			if a.has(k):
 				a[k] = int(a[k])
@@ -14017,6 +14055,11 @@ func _hotseat_try_form_group(group_id: String) -> void:
 			"player_a": pa, "player_b": pb,
 			"formed_turn": current_turn,
 			"notice_rounds": terms["notice_rounds"],
+			# Stufe 4 (AL-94) — the negotiated DURATION becomes a DATE here, and only here. Asked before
+			# this pact is appended, so a bloc admission reads the date the sitting members already hold
+			# rather than the one the first pair of this very group just wrote.
+			"expires_turn": AllianceRules.admission_expiry(pa, pb, alliances, current_turn,
+				int(terms.get("term_rounds", 0))),
 			"status": "active",
 			"terminated_by": -1,
 			"termination_turn": -1,
@@ -14133,6 +14176,24 @@ func _hotseat_process_alliance_expirations() -> void:
 
 
 func _hotseat_process_alliance_terminations() -> void:
+	# FUT-49 §3 / Stufe 4 (AL-94) — a pact that has reached its own end dies FIRST, and differently.
+	#
+	# ⚠ Three things it deliberately does NOT do, each of them the point of the stage: no notice period
+	# (there is nothing to give notice of — both sides agreed to this turn when they signed), no
+	# `terminated_by` (so AL-23b's vision asymmetry never arises: the pact simply ends for both at once),
+	# and no AL-63 cooldown (that is the price of walking OUT of a standing pact; letting one run its
+	# course is not a breach, and the pair may renew at once). Expiry is the normal exit — which is what
+	# turns `terminate` into the breach that `notice_rounds` was always meant to price.
+	#
+	# ⚠ In the same pass as the terminations on purpose: this is the "which pacts die this turn" step, and
+	# a second pass would have needed its own two call sites (main + simulation_runner) to stay in step.
+	# Every pact of a bloc carries the SAME date (AllianceRules.bloc_expiry), so a bloc ends whole.
+	for al in alliances:
+		if not AllianceRules.pact_expired(al, current_turn):
+			continue
+		al["status"] = "dissolved"
+		_game_logger.log_alliance_event(current_turn, "expired",
+			al["player_a"], al["player_b"], "", al["id"])
 	for al in alliances:
 		if al["status"] != "terminating":
 			continue
