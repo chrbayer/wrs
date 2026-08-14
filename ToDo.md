@@ -65,9 +65,13 @@
     - ⚠ **Die RUSH-Kontrolle diskriminiert nicht.** RUSH ist von der Diplomatie ausgeschlossen, profitiert
       aber, wenn die Diplomaten schlechter fahren. Als Rausch-Schranke brauchbar, als Kontrolle nicht —
       der nächste Lauf braucht einen echten `--heuristic-diplomacy=0`-Arm.
-  - **LLM-Zweig: Lauf gestartet 2026-08-14** (`~/wrs-sim/mixed174`, gemischter Tisch 2 LLM + 2 Heuristik,
-    8 Partien, ~6 h; Fragen unter **2b** im Docstring von `run_mixed_table.py` vorab festgelegt,
-    Auswertung `tools/analyze_pact_term_llm.py`).
+  - **LLM-Zweig: Lauf ABGEBROCHEN, nicht ausgewertet** (`~/wrs-sim/mixed174`, gemischter Tisch 2 LLM +
+    2 Heuristik, geplant 8 Partien à ~6 h; Fragen unter **2b** im Docstring von `run_mixed_table.py`
+    vorab festgelegt, Auswertung `tools/analyze_pact_term_llm.py`).
+    ⚠ **Stand 2026-08-14: 1 von 8 Partien fertig** (`s42-rot0`, 1904 s), `s42-rot1` mitten im Spiel
+    abgebrochen, `games.jsonl` dort leer. Es läuft **kein** Prozess mehr. Eine Partie trägt nichts
+    (#170: die Einheit ist die Partie) — der Lauf muss **neu gestartet** werden, das vorhandene
+    Verzeichnis ist nur als Funktionsprobe brauchbar.
     - ⚠ **Ein Messfehler wäre beinahe eingebaut worden und ist der Grund, warum der Analyzer den ROHTEXT
       liest:** der Parser setzt bei fehlendem Feld die Vorgabe ein (absichtlich, AL-96 — die Ruhestellung
       muss ohne Wahl erreichbar sein). Wer die geparste Aktion auszählt, findet deshalb **per
