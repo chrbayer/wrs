@@ -65,6 +65,16 @@
     - ⚠ **Die RUSH-Kontrolle diskriminiert nicht.** RUSH ist von der Diplomatie ausgeschlossen, profitiert
       aber, wenn die Diplomaten schlechter fahren. Als Rausch-Schranke brauchbar, als Kontrolle nicht —
       der nächste Lauf braucht einen echten `--heuristic-diplomacy=0`-Arm.
+  - **LLM-Zweig: Lauf gestartet 2026-08-14** (`~/wrs-sim/mixed174`, gemischter Tisch 2 LLM + 2 Heuristik,
+    8 Partien, ~6 h; Fragen unter **2b** im Docstring von `run_mixed_table.py` vorab festgelegt,
+    Auswertung `tools/analyze_pact_term_llm.py`).
+    - ⚠ **Ein Messfehler wäre beinahe eingebaut worden und ist der Grund, warum der Analyzer den ROHTEXT
+      liest:** der Parser setzt bei fehlendem Feld die Vorgabe ein (absichtlich, AL-96 — die Ruhestellung
+      muss ohne Wahl erreichbar sein). Wer die geparste Aktion auszählt, findet deshalb **per
+      Konstruktion** 100 % gefüllt und MITTE als häufigsten Wert, ganz gleich, ob das Modell je ein Feld
+      geschrieben hat. Gezählt wird, was im `STAGE1 RESPONSE` steht.
+    - Erste Beobachtung (n=1, nichts wert außer als Funktionsprobe): Grammatik bietet die Felder korrekt
+      an (`termv ::= "8" | "20" | "40"`), das Modell hat sie beim ersten `negotiate` **nicht** gesetzt.
   - **Offen: der LLM-Zweig.** Variiert das Modell die beiden Zahlen, und **begründet** es sie im `reason`?
     §7.9s Prüfkriterium ist die Begründung, nicht die Häufigkeit. ⚠ Ohne Sampling-Seed bleibt ein
     gepaarter Vorher/Nachher-Vergleich unmöglich (**#173**) — die Aussage kann nur eine

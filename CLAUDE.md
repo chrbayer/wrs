@@ -47,6 +47,8 @@ tools/analyze_pact_cycles.py — schliesst dasselbe Paar den Pakt wieder, den es
 tools/run_mixed_table.py — gemischter Tisch: 2 LLM + 2 Heuristik, zyklische Slot-Rotation (#171)
 tools/run_pact_term_ab.py — Stufe 4: vier Arme aus EINER Binary über `WRS_ABLATE` (#174)
 tools/analyze_pact_term.py — dessen Auswertung; Fragen stehen im Runner-Docstring, VOR dem Lauf
+tools/analyze_pact_term_llm.py — Stufe 4 im LLM-Zweig: setzt und BEGRÜNDET das Modell die beiden
+                             Vertragszahlen (#174)? ⚠ liest den ROHTEXT, nicht die geparste Aktion
 tools/run_objective_ab.py  — gepaarter LLM-Lauf: gleicher Seed + gleiche Persona→Slot-Belegung je Paar,
                              nur --victory unterscheidet sich; 4 zyklische Rotationen (ToDo #15)
 tools/analyze_objective_ab.py — dessen Auswertung, alles PRO ENTSCHEIDUNG statt Siegrate; Abschnitt 6 ist

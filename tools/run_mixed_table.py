@@ -21,6 +21,23 @@ funktionieren, ist damit unbelegt.
   2. VERHALTEN je Entscheidung (beschreibend):
      LLM: `seek_ally`/`affirm`/`terminate` je Entscheidung. Heuristik: die Kuendigungsgruende aus AL-83.
 
+  2b. STUFE 4 / #174 — DIE BEIDEN VERTRAGSZAHLEN (vorab festgelegt, 2026-08-14):
+     (a) FUELLT das Modell die Slots ueberhaupt? Anteil der `negotiate`-Aktionen mit "term"/"notice".
+         ⚠ Ein hoher Anteil ist NICHT der Befund — §7.9 hat zweimal gemessen, dass jeder neue Slot
+         reflexhaft gefuellt wird (8 von 8 Pakten gebrochen, 66 % affirm).
+     (b) VARIIERT es sie? Verteilung ueber die drei Stufen, je Persona. EIN Wert ueberall heisst, der
+         Term ist Dekoration — genau der Vorwurf, den §3.1 gegen das feste `5` erhebt.
+     (c) BEGRUENDET es sie? Anteil der `reason`-Texte, die Laufzeit/Frist erwaehnen. **Das ist das
+         Pruefkriterium nach §7.9**, nicht (a) und nicht (b).
+     (d) Passt die RICHTUNG zur Lage? Fragt eine schwaecher stehende Persona haeufiger LANG an als eine
+         staerker stehende? Das ist §3s Behauptung, am Modell geprueft statt an meiner Regel.
+     (e) Wird der ABLAUF zum Entscheidungsmoment? Nennt eine `terminate`-Begruendung je die Restlaufzeit
+         ("laeuft ohnehin in 3 Runden aus")? Faellt das an, kann das Ereignis-Gate aus #95 schrumpfen.
+     (f) Kontrolle: taucht `term_too_long` unter den Heuristik-Absagen auf, und bilden sich weiterhin
+         zweigübergreifende Pakte?
+     ⚠ Alles nur INNERHALB des Laufs. Ohne Sampling-Seed (#173) ist ein Vorher/Nachher-Vergleich mit
+     einem frueheren LLM-Lauf nicht moeglich — dieselbe Einschraenkung wie bei #172.
+
   3. AUSGANG (ausdruecklich SCHWACH):
      Wer gewinnt. ⚠ Bei acht Partien hat das praktisch keine Aussagekraft — die Einheit der
      Unabhaengigkeit ist die PARTIE (siehe #170: ein Vorzeichentest braucht 6:0 fuer p = 0,031).
