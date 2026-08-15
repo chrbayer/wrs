@@ -868,11 +868,27 @@ restlos. Die **variierten Zahlen kosten ~10 % der geteilten Siege** (297 → 265
 fast immer der Starke. Die **LANGE Stufe ist deshalb auf ihrem Vorschlagspfad unerreichbar** und wird nur
 beim Bewerten gelesen; geprüft wird sie erst im LLM-Zweig.
 
-- **Offen:** der LLM-Zweig — variiert das Modell die Zahlen, und **begründet** es sie? Prüfkriterium nach
-  §7.9 ist die Begründung, nicht die Häufigkeit. ⚠ Ohne Sampling-Seed (ToDo #173) kann das nur eine
-  Innerhalb-Lauf-Aussage sein.
-- Danach: das Ereignis-Gate aus #95 auf Notwendigkeit prüfen — der Ablauf liefert den Entscheidungsmoment,
-  den es künstlich herstellt.
+**Messung LLM-Zweig (`docs/sim-runs/pact-term-174-llm`, gemischter Tisch, 8 Partien, 915
+Entscheidungen).** Mechanisch trägt die Stufe auch hier — **59 % der beendeten Pakte enden durch Ablauf**
+statt durch Kündigung. **Die Verhandlung darüber findet aber nicht statt:** das Modell setzt eine
+Vertragszahl in 30 von 100 Vorschlägen, und wenn, dann zu 27/30 die Vorgabe; die **LANGE Stufe wurde in
+acht Partien nie gewählt**, §3s Kernbehauptung ist damit nie ausgeübt worden. Nach §7.9s Kriterium ist
+die Zahl **Reflex**: 7 von 83 Begründungen erwähnen die Laufzeit, davon 3 Verlängerungen wegen des
+Ablaufs, 4 Wiedergaben der blockfesten Frist — und **0 Argumente für eine gewählte Länge**.
+
+⚠ **Diese Passage oben ist damit NICHT belegt** („eine verhandelte Laufzeit liefert den natürlichen
+Entscheidungsmoment, das Ereignis-Gate aus #95 wird größtenteils überflüssig"): **0 von 6** Kündigungen
+nennen die Restlaufzeit. Was der Ablauf tatsächlich auslöst, ist die **Verlängerung** — ein anderer und
+schwächerer Moment als „halten oder brechen". **Das Gate bleibt.**
+
+⚠ **Eine Verallgemeinerung aus §7.9 ist einzuschränken:** „jeder neue Term-Slot wird reflexhaft gefüllt"
+gilt für **Aktionen** (beide Belege — `terminate`, `affirm` — waren Listeneinträge), nicht für **optionale
+Felder**; hier bleiben 70 % leer.
+
+- **Offen:** warum die Achse nicht bespielt wird. Hypothese: beim Wählen steht an der Kandidatenoption
+  nichts über die Laufzeit außer der Zeile mit dem blockfesten Termin — und genau die wird zitiert. Die
+  Erklärung der beiden Zahlen ist stehender Prosatext im Regelteil, also die Tapetenform aus #120/#123.
+  → **ToDo #175**. ⚠ Ohne Sampling-Seed (ToDo #173) bleibt jede Aussage eine Innerhalb-Lauf-Aussage.
 
 ### Stufe 5 — Telemetrie als einseitige Stufe 0–4 (§4, §7.6)
 

@@ -1,0 +1,41 @@
+==============================================================================
+FUT-49 Stufe 4 (#174) — die beiden Vertragszahlen im LLM-Zweig
+  915 Entscheidungen, 8 Spiele, 83 negotiate-Aktionen
+==============================================================================
+
+(a) SLOTS im ROHTEXT GESETZT: 30 von 100 negotiate-Aktionen (30 %)
+    [§7.9: eine hohe Quote ist die ERWARTUNG, nicht der Befund — siehe (c)]
+    ⚠ Die geparste Aktion taugt hier NICHT: ein fehlendes Feld wird zur Vorgabe, also waere sie
+      per Konstruktion zu 100 %% gefuellt.
+    Rohtext-Verteilung  term: {20: 27, 8: 3}
+    Rohtext-Verteilung notice: {5: 28, 2: 2}
+
+(b) term   Verteilung der WIRKSAMEN Werte (Vorgabe eingerechnet): {20: 81, 8: 2}
+    je Persona:
+      merchant     {20: 29, 8: 2}
+      warlord      {20: 52}
+
+(b) notice Verteilung der WIRKSAMEN Werte (Vorgabe eingerechnet): {5: 82, 2: 1}
+    je Persona:
+      merchant     {5: 30, 2: 1}
+      warlord      {5: 52}
+
+(c) IN DER BEGRUENDUNG GENANNT: 7 von 83 (8 %)   <<< das Pruefkriterium nach §7.9
+    [warlord t24 term=20 notice=5] Propose alliance to close the P1 border (S3/S4) and focus on P2. Term fixed end t30.
+    [merchant t27 term=8 notice=5] Renew alliance with p2 to secure flank against p1 and gain eastern vision before turn 31 expiry.
+    [warlord t61 term=20 notice=5] Pact ends t68; propose renewal to secure flank while attacking S0/S2.
+    [warlord t72 term=20 notice=5] p0 borders us, betrayed us but offers shared win path with p2; term fixed t79.
+    [warlord t76 term=20 notice=5] Propose alliance to secure p0 border, allowing full force on S5. Term fixed at turn 79.
+    [warlord t100 term=20 notice=5] Renew alliance to secure eastern border and access high-value rebels held by p3.
+    [warlord t30 term=20 notice=5] Propose alliance to bind p0 in the bloc ending turn 35; frees our SE flank against p0.
+
+(d) RICHTUNG je Persona (LANG = will gebunden werden, KURZ = will die Haende frei):
+    ⚠ Ohne die Brettlage je Entscheidung ist das nur eine Persona-Signatur, keine Lagepruefung.
+    merchant     n=31  haeufigste Laufzeit 20 (94 %)
+    warlord      n=52  haeufigste Laufzeit 20 (100 %)
+
+(e) KUENDIGUNGEN, die die RESTLAUFZEIT nennen: 0 von 6
+
+(f) KONTROLLE — Bündnisereignisse ueber alle Partien: {'negotiation_started': 166, 'approved': 203, 'formed': 40, 'affirmed': 57, 'terminate_initiated': 22, 'dissolved': 15, 'cancelled': 83, 'negotiation_dropped': 25, 'expired': 22, 'negotiation_expired': 13, 'negotiation_obsolete': 3, 'negotiation_blocked': 3, 'negotiation_updated': 3, 'formation_failed': 1, 'total_bloc': 1}
+    Absagegruende der Heuristik: {'cooldown': 11, 'attacks_me_now': 53, 'would_leave:allied_with_my_attacker': 3, 'would_leave:outgrows_me': 12, 'price_too_high': 1}
+    Pakte durch ABLAUF beendet: 22, durch Kuendigung: 15

@@ -1,11 +1,11 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#175`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#176`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
-- **#174 ✅ FUT-49 Stufe 4 — Laufzeit als verhandelter Term** (Heuristik gemessen; LLM-Zweig offen) (Plan §3/§3.1, Stufen 4a–4c).
+- **#174 ✅ FUT-49 Stufe 4 — Laufzeit als verhandelter Term** (beide Zweige gemessen; Folgearbeit → #175) (Plan §3/§3.1, Stufen 4a–4c).
   Bis hierher war die **Kündigung der einzige Ausgang** eines Bündnisses und damit der *normale* — genau
   deshalb trug sie kein Stigma und kostete nichts, und `notice_rounds` war ein vollständig gebauter,
   getesteter Term (Datenmodell, SpinBox 1–50, AL-23a-Bindung), der eine Handlung bepreiste, die ohnehin
@@ -65,24 +65,42 @@
     - ⚠ **Die RUSH-Kontrolle diskriminiert nicht.** RUSH ist von der Diplomatie ausgeschlossen, profitiert
       aber, wenn die Diplomaten schlechter fahren. Als Rausch-Schranke brauchbar, als Kontrolle nicht —
       der nächste Lauf braucht einen echten `--heuristic-diplomacy=0`-Arm.
-  - **LLM-Zweig: Lauf ABGEBROCHEN, nicht ausgewertet** (`~/wrs-sim/mixed174`, gemischter Tisch 2 LLM +
-    2 Heuristik, geplant 8 Partien à ~6 h; Fragen unter **2b** im Docstring von `run_mixed_table.py`
+  - **LLM-Messung ✅** (`docs/sim-runs/pact-term-174-llm`, gemischter Tisch 2 LLM + 2 Heuristik,
+    8 Partien, 915 Entscheidungen, 5,5 h; Fragen unter **2b** im Docstring von `run_mixed_table.py`
     vorab festgelegt, Auswertung `tools/analyze_pact_term_llm.py`).
-    ⚠ **Stand 2026-08-14: 1 von 8 Partien fertig** (`s42-rot0`, 1904 s), `s42-rot1` mitten im Spiel
-    abgebrochen, `games.jsonl` dort leer. Es läuft **kein** Prozess mehr. Eine Partie trägt nichts
-    (#170: die Einheit ist die Partie) — der Lauf muss **neu gestartet** werden, das vorhandene
-    Verzeichnis ist nur als Funktionsprobe brauchbar.
-    - ⚠ **Ein Messfehler wäre beinahe eingebaut worden und ist der Grund, warum der Analyzer den ROHTEXT
-      liest:** der Parser setzt bei fehlendem Feld die Vorgabe ein (absichtlich, AL-96 — die Ruhestellung
-      muss ohne Wahl erreichbar sein). Wer die geparste Aktion auszählt, findet deshalb **per
+    ⚠ **Ein Zwischenstand hat hier kurzzeitig „abgebrochen" behauptet** (Commit `9145095`): zu dem
+    Zeitpunkt war `s42-rot1` mitten in der Partie und ihre `games.jsonl` deshalb leer. Der Lauf lief
+    weiter und ist **vollständig** — 8 von 8 Partien, 20–70 min je Partie, 5,5 h gesamt. Merksatz: eine
+    leere `games.jsonl` heißt bei diesem Runner „läuft noch", nicht „tot"; die Datei wird erst am
+    Partieende geschrieben. Prüfgröße ist der Prozess, nicht die Dateigröße.
+    - ⚠ **Ein Messfehler wäre beinahe eingebaut worden** und ist der Grund, warum der Analyzer den
+      **ROHTEXT** liest: der Parser setzt bei fehlendem Feld die Vorgabe ein (absichtlich, AL-96 — die
+      Ruhestellung muss ohne Wahl erreichbar sein). Wer die geparste Aktion auszählt, findet **per
       Konstruktion** 100 % gefüllt und MITTE als häufigsten Wert, ganz gleich, ob das Modell je ein Feld
-      geschrieben hat. Gezählt wird, was im `STAGE1 RESPONSE` steht.
-    - Erste Beobachtung (n=1, nichts wert außer als Funktionsprobe): Grammatik bietet die Felder korrekt
-      an (`termv ::= "8" | "20" | "40"`), das Modell hat sie beim ersten `negotiate` **nicht** gesetzt.
-  - **Offen: der LLM-Zweig.** Variiert das Modell die beiden Zahlen, und **begründet** es sie im `reason`?
-    §7.9s Prüfkriterium ist die Begründung, nicht die Häufigkeit. ⚠ Ohne Sampling-Seed bleibt ein
-    gepaarter Vorher/Nachher-Vergleich unmöglich (**#173**) — die Aussage kann nur eine
-    Innerhalb-Lauf-Aussage sein, wie bei #172.
+      geschrieben hat.
+    - **Mechanisch trägt die Stufe auch am gemischten Tisch:** von 37 beendeten Pakten enden **22 (59 %)
+      durch Ablauf** statt durch Kündigung; `price_too_high` feuert genau einmal (AL-93 hält);
+      zweigübergreifende Pakte entstehen weiterhin.
+    - **Aber das Modell verhandelt die Zahlen nicht.** Gesetzt in **30 von 100** `negotiate`-Aktionen, und
+      wenn gesetzt, steht zu 27/30 die **Vorgabe** drin. Wirksam laufen **81 von 83** Pakten über 20
+      Runden. Die **LANGE Stufe wurde in 8 Partien kein einziges Mal gewählt** — §3s Kernbehauptung („der
+      Schwache will lang") wurde damit nie ausgeübt, nicht widerlegt. Keine Persona-Signatur (warlord
+      100 % MITTE, merchant 94 %).
+    - **Prüfkriterium §7.9 (Begründung): 7 von 83** — davon 3 **Verlängerungen** wegen des Ablaufs, 4
+      Wiedergaben der blockfesten Frist, und **0 Argumente für eine gewählte Laufzeit**. Urteil: Reflex,
+      nicht Entscheidung. ⚠ Mein Filter war zuerst zu eng (3 statt 7) und verschluckte ausgerechnet die
+      Verlängerungen — eine nennt die Laufzeit, ohne das Wort „term" zu benutzen.
+    - **0 von 6 Kündigungen** nennen die Restlaufzeit. Das Argument „läuft ohnehin aus, ich muss nicht
+      brechen" kommt nicht vor → **§3s Folgerung, das #95-Ereignis-Gate werde überflüssig, ist NICHT
+      belegt.** Gate bleibt.
+    - ⚠ **Eine Verallgemeinerung aus §7.9 ist einzuschränken:** „jeder neue Slot wird reflexhaft gefüllt"
+      gilt für **Aktionen**, nicht für **optionale Felder** — hier bleiben 70 % leer. Beide Belege des
+      Abschnitts (8/8 terminate, 66 % affirm) waren Aktionen in einer Liste.
+    - **Diagnose (Hypothese):** beim WÄHLEN steht an der Kandidatenoption nichts über die Laufzeit — außer
+      der einen Zeile mit dem blockfesten Termin, und **genau die wird gelesen** (alle vier
+      Nicht-Verlängerungs-Zitate geben sie wörtlich wieder). Die Erklärung der beiden Zahlen steht als
+      stehender Absatz im Regelteil — die Tapetenform aus #120/#123, dieselbe Gestalt wie #115. Vierter
+      Fall desselben Musters. → **#175**.
 
 - **#158 ✅ Eine Siegschwelle, fünf Kopien — und die Bezugsgröße war weiter auseinander als die Zahl**
   (AL-82, `docs/sim-runs/share-basis-158`). Entstanden als Nebenprodukt der Frage, ob Heuristik und LLM
@@ -2065,6 +2083,21 @@
   „ich sitze in der Ecke" ist damit unausdrückbar. Billigster Einzelgewinn im ganzen Dokument.
   ⚠ Das Ereignis-Gate aus #95 wird davon größtenteils überflüssig — eine verhandelte Laufzeit liefert den
   natürlichen Entscheidungsmoment, den das Gate künstlich herstellt. Gate deshalb **nicht weiter ausbauen**.
+- **#175** **Die LAGE an die Kandidatenoption stellen, damit die Laufzeit verhandelt wird** (FUT-49 §3,
+  Folge aus #174s LLM-Messung). Der Kanal steht (AL-96: Grammatik, Prompt, Parser), aber das Modell setzt
+  die Laufzeit in nur 30 % der Vorschläge und schreibt dann zu 90 % die Vorgabe hin; die LANGE Stufe wurde
+  in 8 Partien nie gewählt. Beim Wählen steht an der Option nichts über die Laufzeit — außer der Zeile mit
+  dem blockfesten Termin, und **genau die wird zitiert**. Das ist zum vierten Mal die Form aus
+  #115/#120/#123: der Fakt existiert, steht aber nicht dort, wo entschieden wird.
+  - Vorschlag: an der Kandidatenzeile die **Größenordnung** nennen (wie viele Systeme halte ich, wie viele
+    hält der Kandidat — die Zahlen, aus denen `proposed_contract` seine Stufe zieht), **nicht** eine
+    Empfehlung. §7.13: ein Urteil filtert, ein Score rankt — und ranken hieße, die Persona zu ersetzen,
+    die hier gerade auseinanderlaufen soll (warlord kurz, merchant lang).
+  - ⚠ **Erst messen, ob es überhaupt gelesen wird**, bevor mehr Text dazukommt. Und der Vergleich bleibt
+    eine Innerhalb-Lauf-Aussage, solange **#173** (Sampling-Seed) offen ist.
+  - ⚠ Zweitfrage aus demselben Lauf: `term_too_long` (AL-95) kann gegen den LLM gar nicht feuern, weil er
+    nie LANG anbietet. Die Regel wirkt heute ausschließlich unter Heuristiken — kein Fehler, aber ihre
+    gemessene Wirkung (~10 % geteilte Siege) betrifft damit nur den Heuristik-Tisch.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 

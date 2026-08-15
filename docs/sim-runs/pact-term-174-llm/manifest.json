@@ -1,0 +1,138 @@
+[
+ {
+  "tag": "s42-rot0",
+  "seed": 42,
+  "rotation": 0,
+  "slots": [
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced",
+   "fortress"
+  ],
+  "out": "/home/chrbayer/wrs-sim/mixed174/s42-rot0",
+  "xdg": "/home/chrbayer/wrs-sim/mixed174/xdg/s42-rot0",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 1903.7
+ },
+ {
+  "tag": "s42-rot1",
+  "seed": 42,
+  "rotation": 1,
+  "slots": [
+   "LLM:merchant",
+   "balanced",
+   "fortress",
+   "LLM:warlord"
+  ],
+  "out": "/home/chrbayer/wrs-sim/mixed174/s42-rot1",
+  "xdg": "/home/chrbayer/wrs-sim/mixed174/xdg/s42-rot1",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 4174.8
+ },
+ {
+  "tag": "s42-rot2",
+  "seed": 42,
+  "rotation": 2,
+  "slots": [
+   "balanced",
+   "fortress",
+   "LLM:warlord",
+   "LLM:merchant"
+  ],
+  "out": "/home/chrbayer/wrs-sim/mixed174/s42-rot2",
+  "xdg": "/home/chrbayer/wrs-sim/mixed174/xdg/s42-rot2",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 1183.5
+ },
+ {
+  "tag": "s42-rot3",
+  "seed": 42,
+  "rotation": 3,
+  "slots": [
+   "fortress",
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced"
+  ],
+  "out": "/home/chrbayer/wrs-sim/mixed174/s42-rot3",
+  "xdg": "/home/chrbayer/wrs-sim/mixed174/xdg/s42-rot3",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 3918.1
+ },
+ {
+  "tag": "s43-rot0",
+  "seed": 43,
+  "rotation": 0,
+  "slots": [
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced",
+   "fortress"
+  ],
+  "out": "/home/chrbayer/wrs-sim/mixed174/s43-rot0",
+  "xdg": "/home/chrbayer/wrs-sim/mixed174/xdg/s43-rot0",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 2763.2
+ },
+ {
+  "tag": "s43-rot1",
+  "seed": 43,
+  "rotation": 1,
+  "slots": [
+   "LLM:merchant",
+   "balanced",
+   "fortress",
+   "LLM:warlord"
+  ],
+  "out": "/home/chrbayer/wrs-sim/mixed174/s43-rot1",
+  "xdg": "/home/chrbayer/wrs-sim/mixed174/xdg/s43-rot1",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 1386.7
+ },
+ {
+  "tag": "s43-rot2",
+  "seed": 43,
+  "rotation": 2,
+  "slots": [
+   "balanced",
+   "fortress",
+   "LLM:warlord",
+   "LLM:merchant"
+  ],
+  "out": "/home/chrbayer/wrs-sim/mixed174/s43-rot2",
+  "xdg": "/home/chrbayer/wrs-sim/mixed174/xdg/s43-rot2",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 1668.6
+ },
+ {
+  "tag": "s43-rot3",
+  "seed": 43,
+  "rotation": 3,
+  "slots": [
+   "fortress",
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced"
+  ],
+  "out": "/home/chrbayer/wrs-sim/mixed174/s43-rot3",
+  "xdg": "/home/chrbayer/wrs-sim/mixed174/xdg/s43-rot3",
+  "max_turns": 100,
+  "map": "small",
+  "victory": "dom60",
+  "secs": 2735.3
+ }
+]

@@ -26,8 +26,14 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/wrs-sim/mixed
 # Woerter, die eine Begruendung als "spricht ueber die Vertragszahlen" ausweisen. Bewusst breit und
 # bewusst NUR fuer eine ANTEILSANGABE benutzt — die Zitate werden mitgedruckt, damit die Zahl nachpruefbar
 # bleibt statt geglaubt werden zu muessen.
-TERM_WORDS = re.compile(r"\b(term|duration|expir|notice|short pact|long pact|\d+\s*(?:t|turn)s?\b.*pact"
-                        r"|pact.*\d+\s*(?:t|turn)s?)\b", re.I)
+# ⚠ Die erste Fassung dieses Musters war ZU ENG und hat den interessantesten Fall verschluckt: eine
+# VERLAENGERUNG ("renew ... before turn 31 expiry") nennt die Laufzeit, ohne das Wort "term" zu
+# benutzen. 3 Treffer wurden so zu 6, und die zwei zusaetzlichen sind die einzigen, in denen das
+# Ablaufdatum wirklich eine Entscheidung ausloest. Deshalb breit — und deshalb werden alle Treffer
+# ausgedruckt, damit die Zahl nachlesbar ist statt geglaubt werden zu muessen.
+TERM_WORDS = re.compile(r"\b(term|duration|expir|renew|notice|short pact|long pact"
+                        r"|(?:ends?|ending)\s+(?:t|turn)\s*\d+"
+                        r"|\d+\s*(?:t|turn)s?\b.*pact|pact.*\d+\s*(?:t|turn)s?)\b", re.I)
 LEAVE_WORDS = re.compile(r"\b(expir|runs out|ends by itself|ends on its own|remaining|\d+\s*t left)\b", re.I)
 
 RUNGS = {"term": {}, "notice": {}}
@@ -115,7 +121,7 @@ for key, field in (("term", "term_rounds"), ("notice", "notice_rounds")):
 cited = [a for a in negs if TERM_WORDS.search(str(a.get("why", "")))]
 print("\n(c) IN DER BEGRUENDUNG GENANNT: %d von %d (%.0f %%)   <<< das Pruefkriterium nach §7.9"
       % (len(cited), len(negs), 100.0 * len(cited) / len(negs)))
-for a in cited[:12]:
+for a in cited[:20]:
     print("    [%s t%s term=%s notice=%s] %s"
           % (a["_persona"], a["_turn"], a.get("term_rounds"), a.get("notice_rounds"),
              str(a.get("why", ""))[:150]))
