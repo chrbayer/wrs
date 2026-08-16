@@ -128,6 +128,20 @@ for a in cited[:20]:
 if not cited:
     print("    (keine — jede gesetzte Zahl ist damit Reflex, nicht Entscheidung)")
 
+# (c2) ToDo #175 — wird die neue GROESSENANGABE an der Option zitiert?
+#
+# ⚠ Das ist die #115-Kennzahl: dort stieg die Zitatquote von 0 auf 5,1 %, als derselbe Fakt aus dem
+# Sammelblock an die Option wanderte. Gesucht wird nicht das Token selbst (das schreibt niemand ab),
+# sondern ein Groessenvergleich in der Begruendung.
+SIZE_WORDS = re.compile(r"\b(\d+(?:\.\d+)?x\b|larger|bigger|smaller|outsize|twice|half our|our size"
+                        r"|\d+\s*systems?\s*(?:to|vs|against)\s*(?:their|our|my)\s*\d+)", re.I)
+sized = [a for a in negs if SIZE_WORDS.search(str(a.get("why", "")))]
+print("\n(c2) GROESSENVERGLEICH in der Begruendung: %d von %d (%.0f %%)   [#175, Vergleichswert #115: 5,1 %%]"
+      % (len(sized), len(negs), 100.0 * len(sized) / len(negs)))
+for a in sized[:10]:
+    print("    [%s t%s term=%s] %s" % (a["_persona"], a["_turn"], a.get("term_rounds"),
+                                       str(a.get("why", ""))[:150]))
+
 # (d) RICHTUNG — §3s Behauptung, am Modell geprueft.
 print("\n(d) RICHTUNG je Persona (LANG = will gebunden werden, KURZ = will die Haende frei):")
 print("    ⚠ Ohne die Brettlage je Entscheidung ist das nur eine Persona-Signatur, keine Lagepruefung.")

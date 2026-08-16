@@ -725,6 +725,25 @@ static func diplomacy_options(state: Dictionary) -> String:
 			var joint: int = b_exp if b_own < 0 else (b_own if b_exp < 0 else mini(b_exp, b_own))
 			if joint >= 0:
 				fixed = " [term is FIXED by the bloc: ends turn %d — \"term\"/\"notice\" are ignored here]" % joint
+			# ⚠ ToDo #175 — ...and when it is NOT fixed, say so HERE, because otherwise nothing at the option
+			# mentions that a term exists at all.
+			#
+			# Measured (`docs/sim-runs/pact-term-174-llm`): the model set a contract number in 30 of 100
+			# proposals and wrote the DEFAULT in 27 of those 30; the LONG rung was chosen zero times in eight
+			# games. Meanwhile the ONE term sentence that did stand at the option — the bloc-fixed line above
+			# — is quoted verbatim in four of the seven reasons that mention a term at all. The model reads
+			# what is at the option and does not read what is in the rulebook: #115 (0 citations → 5.1 % once
+			# the fact moved), #120/#123 (a standing sentence is wallpaper). Fourth instance of that shape, so
+			# this is its counterpart rather than a new idea.
+			#
+			# ⚠ Still only a STATEMENT OF THE MOVE'S FIELDS and their default — not advice on which rung to
+			# pick. The magnitude that decides it (`size<X>x`) sits in partner_situation, and which rung
+			# follows from that magnitude is the persona's business (§7.13).
+			elif not _ablated("pact_position"):
+				fixed = " [this pact's \"term\" (%d/%d/%d) and \"notice\" (%d/%d/%d) are YOURS to set here; omitting them signs %d/%d]" % [
+					ShipTypes.ALLIANCE_TERM_SHORT, ShipTypes.ALLIANCE_TERM_MID, ShipTypes.ALLIANCE_TERM_LONG,
+					ShipTypes.ALLIANCE_NOTICE_SHORT, ShipTypes.ALLIANCE_NOTICE_MID, ShipTypes.ALLIANCE_NOTICE_LONG,
+					ShipTypes.ALLIANCE_TERM_DEFAULT, ShipTypes.ALLIANCE_NOTICE_MID]
 		lines.append("- player %d — negotiate to propose a new alliance%s%s%s%s" % [
 			i, _standing_tag(state, pid, i), partner_situation(state, i),
 			bloc_join_tag(state, pid, i), fixed])
@@ -1699,6 +1718,23 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 
 	# seen<N> — how much of them you can actually see, so "the pact opens their books" has a size.
 	tok.append("seen%dsys" % theirs.size())
+
+	# ⚠ ToDo #175 — AND WHAT THAT IS NEXT TO MY OWN, as a number. `seen3sys` alone is half a comparison:
+	# the model holds its own count in the board block and would have to carry it here itself, which is
+	# the derivation #115 measured as not happening (0 citations until the fact moved onto the option).
+	#
+	# This is the figure BOTH branches threshold on — `AllianceRules.proposed_contract()` reads exactly
+	# this ratio to pick its term rung, and `TRAP-outgrown` three lines below reads it to condemn. Stating
+	# it is therefore not new information about the board; it is the same number, at the place it decides
+	# something.
+	#
+	# ⚠ A MAGNITUDE, never a recommendation (§7.13). "0.5x" is an input like `estDef`; "you are the
+	# stronger side, ask for a SHORT pact" would be a score, and a score makes the persona decorative —
+	# and the persona is precisely what is supposed to diverge here (warlord short, merchant long).
+	if not _ablated("pact_position"):
+		tok.append("mine%dsys" % owned.size())
+		if owned.size() > 0:
+			tok.append("size%.1fx" % (float(theirs.size()) / float(owned.size())))
 
 	# ⚠ THE VERDICT, in the position CAN-TAKE occupies. A pact that leaves no growth room is a trap
 	# whatever else it offers: it buys security at the price of every remaining option.

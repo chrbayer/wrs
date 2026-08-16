@@ -38,6 +38,23 @@ funktionieren, ist damit unbelegt.
      ⚠ Alles nur INNERHALB des Laufs. Ohne Sampling-Seed (#173) ist ein Vorher/Nachher-Vergleich mit
      einem frueheren LLM-Lauf nicht moeglich — dieselbe Einschraenkung wie bei #172.
 
+  2c. #175 — DIE LAGE AN DER OPTION (vorab festgelegt, 2026-08-16). Der Kanal aus Stufe 4 steht, wird
+     aber nicht bespielt (`docs/sim-runs/pact-term-174-llm`). #175 stellt die Groessenordnung
+     (`mine<N>sys`, `size<X>x`) und die Nennung der beiden Felder AN DIE KANDIDATENOPTION.
+     Q1 (Hauptfrage) Wird die LANGE Stufe ueberhaupt je gewaehlt? Vorher: **0 von 30** gesetzten Werten,
+        0 in 8 Partien. Ein einziges Vorkommen ist eine qualitative Aenderung; bleibt es bei 0, ist der
+        Eingriff gescheitert.
+     Q2 Fuellquote im ROHTEXT. Vorher 30/100.
+     Q3 §7.9-Kriterium: Begruendungen, die fuer eine GEWAEHLTE Laenge argumentieren. Vorher **0 von 83**
+        (7 erwaehnten einen Term, alle Wiedergaben oder Verlaengerungen).
+     Q4 Wird der Groessenvergleich zitiert? Vergleichswert aus #115: 0 % -> 5,1 %, als der Fakt an die
+        Option wanderte.
+     Q5 Kontrollen: Pakte entstehen weiter, der Ablaufanteil bleibt bei ~59 %, die Absagegruende der
+        Heuristik verschieben sich nicht qualitativ.
+     ⚠ **UNGEPAART.** Der Vergleichsarm ist der archivierte #174-Lauf, nicht ein gleichzeitig gefahrener
+     Kontrollarm; das Modell ist ohne Sampling-Seed nichtdeterministisch (#173). Interpretierbar ist nur
+     ein KRASSER Unterschied — insbesondere Q1, weil 0 eine harte Untergrenze ist.
+
   3. AUSGANG (ausdruecklich SCHWACH):
      Wer gewinnt. ⚠ Bei acht Partien hat das praktisch keine Aussagekraft — die Einheit der
      Unabhaengigkeit ist die PARTIE (siehe #170: ein Vorzeichentest braucht 6:0 fuer p = 0,031).

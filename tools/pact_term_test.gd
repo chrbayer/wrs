@@ -38,6 +38,7 @@ func _init() -> void:
 	_test_heuristic_states_its_terms()
 	_test_grammar_and_parser()
 	_test_options_state_the_numbers()
+	_test_position_stands_at_the_option()
 
 	var ok := _fails.is_empty()
 	print("[term] RESULT %s — a pact ends at its date, without notice, cooldown or a terminator%s" % [
@@ -373,6 +374,56 @@ func _test_options_state_the_numbers() -> void:
 	var opts: String = LlmPromptBuilder.diplomacy_options(st3)
 	if not opts.contains("runs %dt" % ShipTypes.ALLIANCE_TERM_LONG):
 		_fail("the OFFER option does not state the term it would bind the reader to:\n%s" % opts)
+
+
+## ToDo #175 / AL-97 — THE CHOICE HAS TO BE VISIBLE WHERE IT IS MADE.
+##
+## Measured in `docs/sim-runs/pact-term-174-llm`: the model set a contract number in 30 of 100 proposals
+## and wrote the default in 27 of those 30; the LONG rung never appeared in eight games. The one term
+## sentence that DID stand at the option — the bloc-fixed date — is quoted verbatim in four of the seven
+## reasons that mention a term at all. So the model reads the option and not the rulebook, for the fourth
+## time in this feature (#115, #120, #123).
+func _test_position_stands_at_the_option() -> void:
+	# ⚠ Three systems for the candidate, not one: the first version of this test used a board where the
+	# candidate held a single star, asserted `size0.5x`, and failed — 1/6 is 0.2x. A fixture whose numbers
+	# were guessed rather than computed would have been "fixed" by loosening the assertion.
+	var st: Dictionary = _diplo_state(6, [1, 1, 1])
+	var opts: String = LlmPromptBuilder.diplomacy_options(st)
+	# The magnitude both branches threshold on, at the option instead of derivable from two other blocks.
+	if not opts.contains("mine6sys"):
+		_fail("the candidate option does not state the viewer's own size:\n%s" % opts)
+	if not opts.contains("size0.5x"):
+		_fail("the candidate option does not state the size RELATION:\n%s" % opts)
+	# And that the two fields exist here at all, with their rest position named.
+	if not opts.contains("YOURS to set here"):
+		_fail("nothing at the candidate option says the contract numbers can be set:\n%s" % opts)
+	# ⚠ A magnitude, never a recommendation (§7.13): a rule that names the rung to pick would have
+	# replaced the persona, which is the one thing this option exists to let diverge.
+	for banned in ["ask for a SHORT", "you should", "recommended"]:
+		if opts.contains(banned):
+			_fail("the option RECOMMENDS a rung ('%s') — that is a score, not a magnitude" % banned)
+
+	# When the bloc fixes the date the two clauses must not BOTH appear: one says the fields are yours,
+	# the other that they are ignored, and together they are a contradiction at the decision point.
+	var bloc_st: Dictionary = _diplo_state(6, [1, 1, 1])
+	bloc_st["alliances"] = [_pact("al_0", 0, 2, 40, 5, 5)]
+	bloc_st["players_info"] = [{"id": 0, "is_eliminated": false}, {"id": 1, "is_eliminated": false},
+		{"id": 2, "is_eliminated": false}]
+	var bloc_opts: String = LlmPromptBuilder.diplomacy_options(bloc_st)
+	if bloc_opts.contains("FIXED by the bloc") and bloc_opts.contains("YOURS to set here"):
+		_fail("a bloc-fixed candidate was told BOTH that the term is fixed and that it is his to set")
+
+	# The ablation has to take both halves away together — the magnitude and the invitation are ONE
+	# intervention, and an arm that keeps half of it measures neither version.
+	OS.set_environment("WRS_ABLATE", "pact_position")
+	var off: String = LlmPromptBuilder.diplomacy_options(_diplo_state(6, [1, 1, 1]))
+	OS.set_environment("WRS_ABLATE", "")
+	if off.contains("size0.5x") or off.contains("mine6sys") or off.contains("YOURS to set here"):
+		_fail("WRS_ABLATE=pact_position left part of the position at the option:\n%s" % off)
+	# Positive control: the seen-count must SURVIVE the ablation, or the switch is removing more than it
+	# claims and the arm would be comparing two different option formats.
+	if not off.contains("seen3sys"):
+		_fail("the ablation also removed the partner's own size — it takes away more than #175 added")
 
 
 ## A board the heuristic will want a pact on: `mine` own systems, `owners` one known system each.

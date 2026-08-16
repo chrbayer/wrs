@@ -2083,8 +2083,8 @@
   „ich sitze in der Ecke" ist damit unausdrückbar. Billigster Einzelgewinn im ganzen Dokument.
   ⚠ Das Ereignis-Gate aus #95 wird davon größtenteils überflüssig — eine verhandelte Laufzeit liefert den
   natürlichen Entscheidungsmoment, den das Gate künstlich herstellt. Gate deshalb **nicht weiter ausbauen**.
-- **#175** **Die LAGE an die Kandidatenoption stellen, damit die Laufzeit verhandelt wird** (FUT-49 §3,
-  Folge aus #174s LLM-Messung). Der Kanal steht (AL-96: Grammatik, Prompt, Parser), aber das Modell setzt
+- **#175 ⚙ Die LAGE an die Kandidatenoption stellen, damit die Laufzeit verhandelt wird** (AL-97, gebaut
+  2026-08-16, Messlauf läuft). Folge aus #174s LLM-Messung. Der Kanal steht (AL-96: Grammatik, Prompt, Parser), aber das Modell setzt
   die Laufzeit in nur 30 % der Vorschläge und schreibt dann zu 90 % die Vorgabe hin; die LANGE Stufe wurde
   in 8 Partien nie gewählt. Beim Wählen steht an der Option nichts über die Laufzeit — außer der Zeile mit
   dem blockfesten Termin, und **genau die wird zitiert**. Das ist zum vierten Mal die Form aus
@@ -2093,8 +2093,18 @@
     hält der Kandidat — die Zahlen, aus denen `proposed_contract` seine Stufe zieht), **nicht** eine
     Empfehlung. §7.13: ein Urteil filtert, ein Score rankt — und ranken hieße, die Persona zu ersetzen,
     die hier gerade auseinanderlaufen soll (warlord kurz, merchant lang).
-  - ⚠ **Erst messen, ob es überhaupt gelesen wird**, bevor mehr Text dazukommt. Und der Vergleich bleibt
-    eine Innerhalb-Lauf-Aussage, solange **#173** (Sampling-Seed) offen ist.
+  - **Gebaut:** `mine<N>sys` + `size<X>x` in `partner_situation` (wirkt damit auch an der ANGEBOTS-Zeile,
+    wo dieselbe Entscheidung von der anderen Seite ansteht), und an der Kandidatenzeile die Nennung der
+    beiden Felder samt Ruhestellung — als `elif` zur blockfesten Zeile, damit nie beides zugleich
+    dasteht („ist deins" und „wird ignoriert" wäre ein Widerspruch am Entscheidungspunkt).
+    Ein Schalter für beide Hälften: `WRS_ABLATE=pact_position`.
+  - **Messlauf gestartet 2026-08-16** (`~/wrs-sim/mixed175`, 8 Partien, ~6 h; Fragen unter **2c** im
+    Docstring von `run_mixed_table.py` vorab festgelegt). Hauptfrage ist **Q1: wird die LANGE Stufe je
+    gewählt?** Vorher 0 von 30 gesetzten Werten — 0 ist eine harte Untergrenze, ein einziges Vorkommen
+    wäre eine qualitative Änderung.
+    ⚠ **Ungepaart:** Vergleichsarm ist der archivierte #174-Lauf, kein gleichzeitiger Kontrollarm, und
+    das Modell ist ohne Sampling-Seed nichtdeterministisch (**#173**). Interpretierbar ist nur ein
+    krasser Unterschied.
   - ⚠ Zweitfrage aus demselben Lauf: `term_too_long` (AL-95) kann gegen den LLM gar nicht feuern, weil er
     nie LANG anbietet. Die Regel wirkt heute ausschließlich unter Heuristiken — kein Fehler, aber ihre
     gemessene Wirkung (~10 % geteilte Siege) betrifft damit nur den Heuristik-Tisch.
