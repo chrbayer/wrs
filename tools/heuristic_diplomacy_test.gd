@@ -454,17 +454,23 @@ func _check_entry_does_not_sign_what_exit_would_break() -> void:
 	if pick != 2:
 		_fails.append("did not fall back to the viable partner p2 — got p%d" % pick)
 	# ...and the same on the receiving side.
-	if AiController._offer_refusal_reason(st, Player.AiTactic.BALANCED, 1, {}).is_empty():
-		_fails.append("accepted an offer from a partner 2.0x my size — same contradiction, other direction")
+	# ⚠ ToDo #177 — REVERSED. Accepting is now correct, and the refusal is what would be wrong. Measured
+	# over 1600 games (`docs/sim-runs/entry-veto-177`): among players ever at a 2.5x disadvantage, the one
+	# who signs with the giant is eliminated 46 % against 29 % and wins 11 % against 6 %, almost all of it
+	# shared — 0.121 expected points against 0.083 under 3/1/0. The entry was refusing a paying move
+	# ~1824 times per 1600-game arm.
+	if not AiController._offer_refusal_reason(st, Player.AiTactic.BALANCED, 1, {}).is_empty():
+		_fails.append("refused an offer from a partner 2.0x my size — #177 removed that veto, and the "
+			+ "board it protects against is one the small player profits from")
 	if not AiController._offer_refusal_reason(st, Player.AiTactic.BALANCED, 2, {}).is_empty():
 		_fails.append("refused a viable partner — the guard is cutting more than the contradiction")
-	# ⚠ ToDo #150 — FORTRESS is loyal but not blind: AL-62 self-protection gives it a 1.5 threshold, so it
-	# screens at 1.5 like it leaves at 1.5. p1 at 2.0x is past that and must be refused; a partner between
-	# the personas` bars is the case that separates them.
+	# ⚠ ToDo #150/#177 — FORTRESS used to screen at its own 1.5 bar here. It no longer screens on SIZE at
+	# all: with #177 the entry asks the exit rule literally, and the exit needs the lead to have WIDENED
+	# since signing (AL-84), which a pact that does not exist cannot have done. Its loyalty is unaffected —
+	# what FORTRESS still refuses are the grievance reasons, checked elsewhere in this file.
 	st["tactic"] = Player.AiTactic.FORTRESS
-	if AiController._offer_refusal_reason(st, Player.AiTactic.FORTRESS, 1, {}).is_empty():
-		_fails.append("FORTRESS accepted a partner at 2.0x — past its own 1.5 self-protection threshold, "
-			+ "so it would leave the pact it just signed")
+	if not AiController._offer_refusal_reason(st, Player.AiTactic.FORTRESS, 1, {}).is_empty():
+		_fails.append("FORTRESS still screens a partner on SIZE at the entry — #177 removed that")
 	# ...but at 1.3x it stays where BALANCED (1.25) would already go.
 	var mid := _state(3, [1, 1, 1, 1, 2, -1], [], 1.2)
 	mid["tactic"] = Player.AiTactic.FORTRESS
@@ -716,12 +722,22 @@ func _check_a_lead_must_be_real_and_new() -> void:
 	if AiController._terminate_reason(board.call(4, 6, 1.0), 1) != "outgrows_me":
 		_fails.append("control failed — an ally that grew from 1.0x to 1.5x was kept, so the baseline "
 			+ "suppresses everything rather than only what did not change")
-	# ⚠ The ENTRY keeps judging in absolute terms: it has no baseline and must not invent one, or AL-62
-	# self-protection would have nowhere left to act (that is the stated price of this change).
+	# ⚠ ToDo #177 — THE ENTRY NO LONGER JUDGES SIZE, and this assertion is now the other way round.
+	# AL-84 had the entry judge absolutely, on the argument that self-protection would otherwise have
+	# nowhere to act. That argument was measured and lost: the pact it protected against pays the small
+	# player ~46 % more expected points, and refusing it cost shared wins (265 -> 291 when the veto went).
+	# The entry now asks the exit rule LITERALLY — no history, no widening, no reason — which also
+	# restores AL-76 instead of carving an exception beside it.
 	var cand: Dictionary = board.call(4, 6, 1.5)
-	if AiController._would_leave_at_once(cand, 1, Player.AiTactic.BALANCED) != "outgrows_me":
-		_fails.append("the ENTRY waved through a partner at 1.5x because a baseline existed — a pact not "
-			+ "yet signed has no history, and the entry is the only place self-protection can still act")
+	if AiController._would_leave_at_once(cand, 1, Player.AiTactic.BALANCED) != "":
+		_fails.append("the entry still refuses on size — #177 removed that, and `_lead_is_real` is the "
+			+ "only place it could come back from")
+	# ⚠ ...and the switch has to bring it back, or the measured arm cannot be reproduced.
+	OS.set_environment("WRS_ABLATE", "entry_size_veto")
+	var back: String = AiController._would_leave_at_once(board.call(4, 6, 1.5), 1, Player.AiTactic.BALANCED)
+	OS.set_environment("WRS_ABLATE", "")
+	if back != "outgrows_me":
+		_fails.append("WRS_ABLATE=entry_size_veto did not restore the old entry refusal — got '%s'" % back)
 
 	# ── both switches, so the three measured arms are real and not one arm three times ──────────────
 	for sw in ["lead_floor", "lead_baseline"]:

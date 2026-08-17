@@ -3461,8 +3461,28 @@ static func _lead_is_real(state: Dictionary, partner_id: int, mine_t: int, their
 		hypothetical: bool) -> bool:
 	if not _ablated("lead_floor") and theirs_t - mine_t < ShipTypes.ALLY_LEAD_MIN_GAP:
 		return false
-	if hypothetical or _ablated("lead_baseline"):
+	if _ablated("lead_baseline"):
 		return true
+	# ⚠ ToDo #177 — A HYPOTHETICAL PACT HAS NO HISTORY, SO THE RULE CANNOT FIRE. Until now the entry
+	# judged size ABSOLUTELY here (AL-84: "no baseline is invented"), which made it a rule of the entry's
+	# own rather than the exit's — and AL-76 says the entry asks the exit rule ITSELF.
+	#
+	# Removing it here rather than special-casing `outgrows_me` at the call site matters: this is the only
+	# caller, so the effect is identical, but the coherence AL-76 demands stays a property of the code
+	# instead of an exception carved beside it.
+	#
+	# **Why it goes at all** (`docs/sim-runs/entry-veto-177`, decision taken with the user): the refusal
+	# was blocking a move that PAYS. Among players ever at a 2.5x disadvantage — same exposure, different
+	# choice — the one who signs with the giant is eliminated 46 % against 29 % and wins 11 % against 6 %,
+	# almost all of it SHARED (59 of 61): 0.121 expected points against 0.083 under 3/1/0. Measured on the
+	# arm: refusals 1824 -> 0, pacts 4241 -> 4855, shared wins 265 -> 291, solo wins 202 -> 174, decided
+	# games unchanged at 467 vs 465, and timeouts, game length and the RUSH control all still.
+	#
+	# ⚠ The outcome mix moving from solo to shared is a DESIGN consequence, taken as one: the lever for it
+	# is `SCORE_SOLO_WIN`/`SCORE_SHARED_WIN`, never a ban at the entry.
+	# `WRS_ABLATE=entry_size_veto` restores the absolute judgement.
+	if hypothetical:
+		return _ablated("entry_size_veto")
 	var base: Dictionary = state["new_ai_state"].get("ally_baseline", {})
 	# ⚠ No baseline for an ACTIVE pact means the state builder did not run — falling back to the absolute
 	# comparison keeps the old behaviour rather than silently never firing, and hdip asserts that the
@@ -3682,25 +3702,6 @@ static func _would_leave_at_once(state: Dictionary, cand: int, tactic: int) -> S
 	var reason: String = _terminate_reason(hypothetical, cand, true)
 	if reason != "" and _ablated("entry_coherence"):
 		return ""      # computed, then deliberately discarded — see the note above
-	# ToDo #177 — VARIANT UNDER MEASUREMENT: `WRS_ABLATE=no_entry_size_veto` drops `outgrows_me` at the
-	# ENTRY only, leaving every other reason and the whole exit untouched.
-	#
-	# ⚠ This is deliberately the SECOND exception to AL-76's "the entry asks the exit rule itself", and
-	# exceptions to that rule are how drift starts, so it needs its reason on the record. The first
-	# exception is AL-74's hold clause, skipped because it protects a hold time a hypothetical pact has
-	# not accrued. This one is different in kind: the exit no longer HAS this reason for an always-large
-	# ally — AL-84 requires the lead to have widened since signing — so what the entry mirrors here is a
-	# rule that fires at the exit only for a partner who GREW. Judging a candidate by absolute size is
-	# therefore not the exit's rule; it is a rule of the entry's own, which AL-76 never sanctioned.
-	#
-	# ⚠ And the measured direction says it costs points. Over 1600 games, among players ever at a 2.5x
-	# disadvantage: signing with the giant means elimination 46 % against 29 % — and winning 11 % against
-	# 6 %, almost entirely SHARED (59 of 61). Under 3/1/0 that is 0.121 expected points against 0.083.
-	# The heuristic refuses that trade ~1500 times per 1600-game arm.
-	#
-	# Default is UNCHANGED until the arms are read; the switch is what makes them comparable.
-	if reason == "outgrows_me" and _ablated("no_entry_size_veto"):
-		return ""
 	return reason
 
 

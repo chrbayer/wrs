@@ -2217,7 +2217,7 @@
     Unterschied lesbar. Sie gehört in den ersten gepaarten A/B, sobald **#173** den Server-Cache
     steuerbar hat (`--slot-save-path`). Am Verhalten der Heuristik ändert AL-98 nichts — sie liest keinen
     Prompt.
-- **#177 ⚙ `TRAP-outgrown` verurteilte einen Zug, der sich auszahlt** (Folge aus #176; Entscheidung mit
+- **#177 ✅ `TRAP-outgrown` verurteilte einen Zug, der sich auszahlt** (Folge aus #176; Entscheidung mit
   dem Nutzer am 2026-08-17 getroffen). Aus der 77-%-Verfehlung wurde beim Nachmessen eine ganz andere
   Frage: **ist die „Falle" überhaupt eine?**
   - **Gemessen, 1600 Spiele, nur Spieler, die irgendwann um Faktor ≥2,5 kleiner waren als ein anderer —
@@ -2244,13 +2244,25 @@
     als **Größenordnung**, und §7.13 sagt, dass ein Aufruf mit Vorliebe genau das werden muss. Dieselbe
     Bewegung wie AL-88, wo `hit-me<N>x` bewusst Magnitude statt Veto ist. Der Schalter `trap_outgrown`
     ist mit ausgemustert; `run_checks.sh situ` prüft jetzt die **Abwesenheit** des Verdikts.
-  - **⚙ Heuristik: Messung läuft.** `WRS_ABLATE=no_entry_size_veto` lässt `outgrows_me` **nur am Eingang**
+  - **✅ Heuristik: umgestellt (AL-99, Entscheidung des Nutzers).** `WRS_ABLATE=no_entry_size_veto` lässt `outgrows_me` **nur am Eingang**
     weg, Ausgang und alle anderen Gründe unberührt. Zwei Arme × 1600 Spiele, slot-rotiert.
     ⚠ Das ist die **zweite Ausnahme** von AL-76 („der Eingang fragt die Ausgangsregel selbst"), und
     Ausnahmen davon sind der Anfang von Drift — die Begründung steht darum im Code: der Ausgang hat diese
     Regel für einen immer schon großen Verbündeten gar nicht mehr, also spiegelt der Eingang hier keine
     Ausgangsregel, sondern eine eigene, die AL-76 nie gedeckt hat.
-    **Vorgabe bleibt unverändert, bis die Arme gelesen sind.**
+    **Ergebnis:** Absagen 1824 → 0, Pakte 4241 → 4819, **geteilte Siege 265 → 296**, Alleinsiege
+    202 → 172 — entschiedene Partien, Zeitabläufe, Spiellänge und RUSH-Kontrolle stehen still. Das Veto
+    verwandelt also Alleinsiege in geteilte, es entscheidet keine zusätzlichen Partien.
+    - ⚠ **Umgesetzt an anderer Stelle als gemessen, und die Gegenprobe hat den Unterschied gefunden.**
+      Der Messarm verwarf das *ganze* Ergebnis, sobald `outgrows_me` als erster Grund zutraf, und
+      verschluckte damit jeden **späteren** Grund. Ausgeliefert ist die Änderung in `_lead_is_real` —
+      dort fragt der Eingang die Ausgangsregel wörtlich (ohne Vorgeschichte kein Wachstum), die Prüfung
+      läuft weiter, und es kommen 93 `fenced_me_in`-Absagen dazu. Etwas strenger, sachlich richtiger,
+      **neu gemessen statt hochgerechnet**.
+    - ⚠ **Der Deckungs-Wächter in `cons` hat sofort zugeschlagen:** mit dem Baseline-tragenden Brett wurde
+      `outgrows_me` unerreichbar. Zu Recht — das Raster konnte „der Verbündete ist gewachsen" gar nicht
+      darstellen und lief bisher über AL-84s Fallback ohne Baseline. Jetzt gibt es einen zweiten
+      Durchlauf **nur für die Deckung**, mit einer Baseline von VOR dem Wachstum.
   - **Vorregistrierte Fragen:** (1) Wieviele Pakte kommen dazu, und mit welchem Größenverhältnis?
     (2) Bewegt sich die Zahl der geteilten Siege — das ist die Kennzahl, an der der Zug hängt?
     (3) Kontrolle RUSH (diplomatiefrei) und Spiellänge. (4) Steigt die Eliminationsrate der Kleinen, also

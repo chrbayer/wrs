@@ -52,6 +52,26 @@ func _init() -> void:
 									for alive in [4, 3, 2]:
 										_check(tactic, mine, theirs, free, third, record, near,
 											bloc, alive)
+	# ⚠ ToDo #177 — A SECOND SWEEP, FOR COVERAGE ONLY, and the guard is what forced it.
+	#
+	# Since the entry stopped judging size (#177) and the fixture started carrying AL-84's baseline, the
+	# grid above can no longer make `outgrows_me` fire: every board's baseline IS its current ratio, so
+	# nothing has WIDENED. The guard reported the reason unreachable within the minute — the same way it
+	# caught two genuinely dead rules before. It was right: the grid could not express "the ally grew".
+	#
+	# These boards express it, by carrying a baseline from BEFORE the growth. They are deliberately kept
+	# out of the contradiction check: the entry decision they would be paired with was taken on a
+	# different board — the one where the ally was still small — so calling it a contradiction would be
+	# comparing two different moments and blaming the earlier one for the later one.
+	for tactic2 in [Player.AiTactic.BALANCED, Player.AiTactic.ECONOMY]:
+		for mine2 in [2, 4]:
+			for theirs2 in [4, 8]:
+				var grown := _state(tactic2, mine2, theirs2, 1, 1, 0, true, false, 4, true)
+				var base_then: float = float(theirs2) / float(mine2) - 1.0   # they have since widened
+				grown["new_ai_state"]["ally_baseline"] = {1: maxf(0.0, base_then)}
+				var r2: String = AiController._terminate_reason(grown, 1)
+				if r2 != "":
+					_seen_reason[r2] = int(_seen_reason.get(r2, 0)) + 1
 	print("[cons] %d Bretter, %d Unterschriften" % [_checked, _signed])
 	var missing: Array = []
 	for r in REASONS:
@@ -118,6 +138,18 @@ func _state(tactic: int, mine: int, theirs: int, free: int, third: int, record: 
 			"alliance_cooldowns": {},
 			"attacker_history": ({2: 3} if record > 0 else {}),
 			"recent_attackers": ({2: ShipTypes.ALLY_ATTACK_VETO_TURNS} if record == 2 else {}),
+			# ⚠ ToDo #177 — the SIGNED board carries the baseline AL-84 records, because the engine always
+			# does: it is written on the first turn a pact exists and rebuilt from the live alliance list
+			# every turn afterwards. Without it `_lead_is_real` takes its documented fallback and judges
+			# size ABSOLUTELY, so this fixture used to ask the exit a question the engine never asks —
+			# and once the entry stopped judging size at all (#177), 1980 boards read as a contradiction
+			# that cannot occur in a running game.
+			#
+			# The baseline is the ratio AT SIGNING, which is exactly what the engine stores, so the rule
+			# still fires here whenever the ally has WIDENED — the teeth are in the growth, not in the
+			# size. The fallback path itself stays guarded, by `run_checks.sh hdip`, which asserts the
+			# state builder writes a baseline for an active pact.
+			"ally_baseline": ({1: float(theirs) / float(mine)} if (allied and mine > 0) else {}),
 		},
 	}
 

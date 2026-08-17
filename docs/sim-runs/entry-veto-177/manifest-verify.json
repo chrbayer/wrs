@@ -1,0 +1,54 @@
+[
+ {
+  "rot": 0,
+  "arm": "shipped",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177-verify/rot0-shipped",
+  "games": 400,
+  "secs": 371.8
+ },
+ {
+  "rot": 1,
+  "arm": "shipped",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177-verify/rot1-shipped",
+  "games": 400,
+  "secs": 381.4
+ },
+ {
+  "rot": 2,
+  "arm": "shipped",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177-verify/rot2-shipped",
+  "games": 400,
+  "secs": 381.4
+ },
+ {
+  "rot": 3,
+  "arm": "shipped",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177-verify/rot3-shipped",
+  "games": 400,
+  "secs": 381.4
+ }
+]

@@ -61,9 +61,30 @@ gebaut, dass solo dreimal so viel wert ist. Das ist **kein Widerspruch, sondern 
 FUT-49 erzeugen wollte**: was für den Einzelnen rational ist, macht das Feld gemeinsamer. Ob das
 erwünscht ist, ist eine Design-Entscheidung und keine Messfrage.
 
-## 4. Stand
+## 4. Umgestellt — und die Auslieferung ist NICHT der gemessene Arm
+
+Der Nutzer hat am 2026-08-17 entschieden: das Veto fällt. Umgesetzt aber an einer anderen Stelle als im
+Messarm — in `_lead_is_real`, wo der Eingang die Ausgangsregel **wörtlich** fragt: ohne Vorgeschichte
+kein Wachstum, also kein Grund. Damit bleibt AL-76 eine Eigenschaft des Codes, statt eine Ausnahme
+danebengestellt zu bekommen.
+
+⚠ **Das ist verhaltensmäßig nicht dasselbe, und die Gegenprobe hat es gezeigt.** Der Messarm verwarf das
+*ganze* Ergebnis, sobald `outgrows_me` als erster Grund zutraf — und verschluckte damit jeden **späteren**
+Grund. Die ausgelieferte Fassung lässt die Prüfung weiterlaufen:
+
+| | keep_veto | drop_veto (gemessen) | **ausgeliefert** |
+|---|---|---|---|
+| Pakte | 4241 | 4855 | **4819** |
+| geteilte Siege | 265 | 291 | **296** |
+| Alleinsiege | 202 | 174 | **172** |
+| Absagen `fenced_me_in` | 237 | 226 | **319** |
+| Zeitabläufe / Spiellänge | 1141 / 72,5 | 1143 / 72,3 | 1141 / 72,2 |
+
+Die 93 zusätzlichen `fenced_me_in`-Absagen sind genau die Gründe, die der Messarm geschluckt hat. Die
+ausgelieferte Fassung ist also **etwas strenger und sachlich richtiger**, und sie landet auf denselben
+Ausgängen (geteilt 296 statt 291, solo 172 statt 174). Neu gemessen, nicht extrapoliert.
 
 - **LLM: `TRAP-outgrown` ist entfernt** (AL-80 zurückgezogen). Der Fakt bleibt als Größenordnung
   `size>=<X>x` (AL-98) — §7.13: ein Aufruf mit Vorliebe muss zur Magnitude werden.
-- **Heuristik: Vorgabe UNVERÄNDERT.** Das Veto steht weiter; `WRS_ABLATE=no_entry_size_veto` ist der
-  gemessene Gegenarm. Die Umstellung wäre eine Balance-Entscheidung des Nutzers, keine Reparatur.
+- **Heuristik: `outgrows_me` verbietet keinen Eingang mehr** (AL-99). `WRS_ABLATE=entry_size_veto` stellt
+  die alte Ablehnung wieder her.
