@@ -2162,9 +2162,28 @@
     entsteht dadurch keine neue Information, und AL-82 hat bei `bloc_share` dieselbe Verzerrung
     ausdrücklich dokumentiert statt korrigiert. Dort sind aber **beide** Seiten des Bruchs nebelbegrenzt,
     hier nur eine — das ist der Unterschied, der es hier zu einem Fehler statt zu einer Konvention macht.
-  - ⚠ **Vorher klären, ob die 6 % überhaupt ein Prompt-Problem sind:** möglich ist auch, dass ein
-    Vierertisch auf `small` selten einen klar größeren *scoutbaren* Nachbarn hervorbringt. Das ist ohne
-    LLM messbar — eine Sonde über die Heuristik-Läufe reicht.
+  - ✅ **Vorfrage beantwortet, und die Antwort ist deutlich** (Sonde über dieselben 98 Kandidatenzeilen
+    des #175-Laufs, `per_turn.systems` als Wahrwert — kein neuer LLM-Lauf nötig):
+
+    | | gesehen (was im Prompt steht) | wahr |
+    |---|---|---|
+    | Median-Verhältnis | **0,30×** | **1,00×** |
+    | „ich bin klar größer" | 79 % | 29 % |
+    | „ähnlich groß" | 15 % | 45 % |
+    | **„ich bin klar kleiner"** | **6 %** | **27 %** |
+
+    Der Kandidat wird in **91 von 98 Fällen (93 %) zu klein gesehen** — 171 gesehene gegen 392 wirkliche
+    Systeme, das Modell sieht also **44 %** des Gegenübers. Es ist **kein** Kartenbefund: die Lage, in der
+    §3 die lange Laufzeit vorsieht, kommt in Wahrheit in **27 %** der Gelegenheiten vor, der Prompt zeigt
+    sie in 6 %.
+  - ⚠ **Damit ist es größer als #175.** `TRAP-outgrown` (AL-80) schwellt auf **derselben** verzerrten Zahl
+    bei 1,6×: gesehen erreichen 6 % der Bretter die Schranke, wahr 27 %. Das Urteil verfehlt also grob
+    drei Viertel der Lagen, die es verurteilen soll — und dasselbe gilt für `outgrows_me` der Heuristik am
+    **Eingang** (AL-83 hat das für den Ausgang gemessen: dort `known == true` in 99 %).
+  - **Vorschlag:** das Verhältnis als **untere Schranke** ausweisen (`size0.3x+`, „mindestens"), weil
+    `gesehen ≤ wahr` immer gilt (empirisch: 93 % zu klein, 7 % exakt, **nie** zu groß). Das erfindet keine
+    Information und benennt die Richtung des Fehlers. Ob zusätzlich die Schranke von `TRAP-outgrown`
+    nachgezogen werden muss, ist eine Balance-Frage und gehört gemessen, nicht geraten.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 
