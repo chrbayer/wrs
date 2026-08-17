@@ -392,8 +392,15 @@ func _test_position_stands_at_the_option() -> void:
 	# The magnitude both branches threshold on, at the option instead of derivable from two other blocks.
 	if not opts.contains("mine6sys"):
 		_fail("the candidate option does not state the viewer's own size:\n%s" % opts)
-	if not opts.contains("size0.5x"):
-		_fail("the candidate option does not state the size RELATION:\n%s" % opts)
+	# ⚠ ToDo #176 — as a BOUND, not as a fact. The numerator is fog-limited and the denominator is not,
+	# so the figure is too small in 93 % of cases (measured over `docs/sim-runs/pact-position-175`
+	# against the true system counts). A bare "size0.5x" asserted a precision the number does not have.
+	if not opts.contains("size>=0.5x"):
+		_fail("the candidate option does not state the size RELATION as a lower bound:\n%s" % opts)
+	var exact := RegEx.new()
+	exact.compile("size[0-9]")
+	if exact.search(opts) != null:
+		_fail("the size is still stated as an exact figure somewhere:\n%s" % opts)
 	# And that the two fields exist here at all, with their rest position named.
 	if not opts.contains("YOURS to set here"):
 		_fail("nothing at the candidate option says the contract numbers can be set:\n%s" % opts)
@@ -418,7 +425,7 @@ func _test_position_stands_at_the_option() -> void:
 	OS.set_environment("WRS_ABLATE", "pact_position")
 	var off: String = LlmPromptBuilder.diplomacy_options(_diplo_state(6, [1, 1, 1]))
 	OS.set_environment("WRS_ABLATE", "")
-	if off.contains("size0.5x") or off.contains("mine6sys") or off.contains("YOURS to set here"):
+	if off.contains("size>=0.5x") or off.contains("mine6sys") or off.contains("YOURS to set here"):
 		_fail("WRS_ABLATE=pact_position left part of the position at the option:\n%s" % off)
 	# Positive control: the seen-count must SURVIVE the ablation, or the switch is removing more than it
 	# claims and the arm would be comparing two different option formats.

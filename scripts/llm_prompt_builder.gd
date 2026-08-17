@@ -1734,7 +1734,22 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 	if not _ablated("pact_position"):
 		tok.append("mine%dsys" % owned.size())
 		if owned.size() > 0:
-			tok.append("size%.1fx" % (float(theirs.size()) / float(owned.size())))
+			# ⚠ ToDo #176 — A LOWER BOUND, and it says so. The numerator is what the viewer has SEEN of
+			# them; the denominator is its own holdings, which it knows completely. The ratio is therefore
+			# systematically too small, and #175's measurement put a size on that: over the 98 candidate
+			# options of `docs/sim-runs/pact-position-175`, checked against `per_turn.systems`, the
+			# candidate was seen too small in **93 %** of cases — 171 seen systems against 392 real ones,
+			# i.e. the viewer sees 44 % of a candidate. Median seen ratio 0.30x against a true 1.00x.
+			#
+			# The consequence was not cosmetic: the board on which §3 writes the LONG term ("they tower
+			# over me") is 6 % as shown and 27 % in fact, so the axis this figure was added to open looked
+			# one-sided when it is not. `>=` costs two characters and removes the false certainty; it
+			# invents nothing, because seen <= true is what an omission does.
+			#
+			# ⚠ Not a theorem, a near-certainty: `known_systems` is MEMORY, so a system remembered as
+			# theirs after they lost it could in principle push the figure the other way. Omission
+			# dominates by far — measured 93 % understated, 7 % exact, 0 of 98 overstated.
+			tok.append("size>=%.1fx" % (float(theirs.size()) / float(owned.size())))
 
 	# ⚠ THE VERDICT, in the position CAN-TAKE occupies. A pact that leaves no growth room is a trap
 	# whatever else it offers: it buys security at the price of every remaining option.

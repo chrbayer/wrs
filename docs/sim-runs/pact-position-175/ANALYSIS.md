@@ -82,6 +82,27 @@ Zähler ist **nebelbegrenzt** (`seen<N>sys` — nur was der Betrachter gesehen h
 (`mine<N>sys` — die eigenen Systeme sind vollständig bekannt). Das Verhältnis ist damit systematisch
 nach „du bist größer" verzerrt, und zwar genau in der Richtung, die die LANGE Stufe unterdrückt.
 
+**⚠ Nachgemessen, statt vermutet (2026-08-17, #176/AL-98).** Über dieselben 98 Kandidatenzeilen, mit
+`per_turn.systems` als Wahrwert:
+
+| | gesehen (im Prompt) | wahr |
+|---|---|---|
+| Median-Verhältnis | **0,30×** | **1,00×** |
+| „ich bin klar größer" | 79 % | 29 % |
+| „ähnlich groß" | 15 % | 45 % |
+| **„ich bin klar kleiner"** | **6 %** | **27 %** |
+
+Der Kandidat wird in **91 von 98 Fällen (93 %) zu klein gesehen** — 171 gesehene gegen 392 wirkliche
+Systeme, das Modell sieht **44 %** seines Gegenübers, und **null** Fälle zu groß. Die fehlende lange
+Laufzeit ist damit **kein Kartenbefund**: die Lage, für die §3 sie vorsieht, kommt viermal so oft vor wie
+der Prompt zeigt.
+
+**Und es trifft mehr als diese Zahl.** `TRAP-outgrown` (AL-80) schwellt auf demselben Verhältnis
+(1,6× **und** Boden +2 Systeme): auf gesehenen Zahlen feuert es auf **6 von 98** Brettern, auf wahren auf
+**26 von 98** — es **verfehlt 77 %** dessen, was es verurteilen soll, bei **null** Fehlalarmen. Genau
+diese Form garantiert eine untere Schranke: das Urteil ist **korrekt, aber unvollständig**. Die Schranke
+zu senken kauft Abdeckung gegen Korrektheit und ist eine Balance-Entscheidung, keine Reparatur.
+
 Das ist kein neuer Befund, sondern **AL-83 an einer neuen Stelle**: dort war der Satz *„der Verbündete
 ist nicht gewachsen — er ist sichtbar geworden"*, gemessen als 21 % zu klein gesehene Partner am
 Eingang gegen `known == true` in 99 % der Fälle am Ausgang. `TRAP-outgrown` liest dieselbe verzerrte

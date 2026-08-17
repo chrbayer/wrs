@@ -2150,7 +2150,7 @@
   - ⚠ Zweitfrage aus demselben Lauf: `term_too_long` (AL-95) kann gegen den LLM gar nicht feuern, weil er
     nie LANG anbietet. Die Regel wirkt heute ausschließlich unter Heuristiken — kein Fehler, aber ihre
     gemessene Wirkung (~10 % geteilte Siege) betrifft damit nur den Heuristik-Tisch.
-- **#176** **`size<X>x` ist nebelverzerrt und sagt es nicht** (Befund aus #175s Messung). Der Zähler ist
+- **#176 ✅ `size<X>x` war nebelverzerrt und sagte es nicht** (AL-98; die `TRAP-outgrown`-Folge bleibt offen) (Befund aus #175s Messung). Der Zähler ist
   nebelbegrenzt (`seen<N>sys` — nur Gesehenes), der Nenner nicht (`mine<N>sys` — eigene Systeme sind
   vollständig bekannt). Das Verhältnis ist damit systematisch nach „du bist größer" verzerrt: Median
   **0,30×** über 98 Kandidatenzeilen, und die Lage „ich bin klar kleiner" erscheint in **6 %** — genau die
@@ -2180,10 +2180,28 @@
     bei 1,6×: gesehen erreichen 6 % der Bretter die Schranke, wahr 27 %. Das Urteil verfehlt also grob
     drei Viertel der Lagen, die es verurteilen soll — und dasselbe gilt für `outgrows_me` der Heuristik am
     **Eingang** (AL-83 hat das für den Ausgang gemessen: dort `known == true` in 99 %).
-  - **Vorschlag:** das Verhältnis als **untere Schranke** ausweisen (`size0.3x+`, „mindestens"), weil
-    `gesehen ≤ wahr` immer gilt (empirisch: 93 % zu klein, 7 % exakt, **nie** zu groß). Das erfindet keine
-    Information und benennt die Richtung des Fehlers. Ob zusätzlich die Schranke von `TRAP-outgrown`
-    nachgezogen werden muss, ist eine Balance-Frage und gehört gemessen, nicht geraten.
+  - **✅ Umgesetzt (AL-98, 2026-08-17):** das Verhältnis steht als **untere Schranke** an der Option —
+    `size>=0.3x`. Kostet zwei Zeichen, erfindet nichts (Weglassen macht die Zahl zu klein, nie zu groß)
+    und nimmt ihr die falsche Genauigkeit. ⚠ Keine Theorem-Behauptung: `known_systems` ist **Gedächtnis**,
+    ein als ihres erinnertes, längst verlorenes System könnte die Zahl prinzipiell nach oben ziehen — das
+    Weglassen überwiegt aber deutlich (93 % zu klein, 7 % exakt, **0 von 98** zu groß).
+  - **⚠ Offen und ausdrücklich als BALANCE-ENTSCHEIDUNG stehengelassen: `TRAP-outgrown`.** Präzise
+    nachgerechnet (Schranke 1,6× **und** Boden +2 Systeme, dieselben 98 Zeilen):
+    | | feuert |
+    |---|---|
+    | auf **gesehenen** Zahlen | 6 von 98 (6 %) |
+    | auf **wahren** Zahlen | 26 von 98 (27 %) |
+    | **verfehlt** | **20 von 26 = 77 %** |
+    | **falsch positiv** | **0** |
+    Das ist genau die Form, die eine untere Schranke garantiert: das Urteil ist **korrekt, aber
+    unvollständig**. Die Schranke zu senken kauft Abdeckung gegen Korrektheit — eine Balance-Frage, keine
+    Reparatur, und darum nicht von mir entschieden. Dasselbe gilt für `outgrows_me` am **Eingang** der
+    Heuristik (AL-83 hat die Verzerrung am **Ausgang** gemessen, dort `known == true` in 99 %).
+  - **Messung des Prompt-Effekts steht aus** und ist bewusst **zurückgestellt**: die Frage („wählt das
+    Modell jetzt öfter LANG?") ist dieselbe wie in #175 und ohne gepaarte Läufe nur bei krassem
+    Unterschied lesbar. Sie gehört in den ersten gepaarten A/B, sobald **#173** den Server-Cache
+    steuerbar hat (`--slot-save-path`). Am Verhalten der Heuristik ändert AL-98 nichts — sie liest keinen
+    Prompt.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 
