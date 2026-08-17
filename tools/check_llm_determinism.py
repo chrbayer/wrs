@@ -27,6 +27,8 @@ reproducible, is the cache state equal, does the seed arrive.
 `run_checks.sh`, which must run anywhere.
 
 Usage:  python3 tools/check_llm_determinism.py [--turns=12] [--seed=42]
+        WRS_LLM_ENDPOINT=http://127.0.0.1:8003/v1/chat/completions python3 tools/check_llm_determinism.py
+          — points BOTH the probe and the replayed game at another server, for comparing models.
 """
 import subprocess, os, sys, re, glob, shutil, json, urllib.request
 
@@ -84,11 +86,15 @@ def run(tag):
     os.makedirs(xdg + "/godot/app_userdata/Weltraumschlacht", exist_ok=True)
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ, XDG_DATA_HOME=xdg)
-    subprocess.run([BIN, "--headless", "--", "--sim", "--players=4",
-                    "--tactics=LLM:warlord,LLM:merchant,balanced,fortress", "--games=1",
-                    "--map=small", "--seed=%d" % SEED, "--max-turns=%d" % TURNS,
-                    "--victory=dom60", "--allied-victory=1", "--heuristic-diplomacy=1",
-                    "--out=" + out], cwd=PROJ, env=env, check=False)
+    cmd = [BIN, "--headless", "--", "--sim", "--players=4",
+           "--tactics=LLM:warlord,LLM:merchant,balanced,fortress", "--games=1",
+           "--map=small", "--seed=%d" % SEED, "--max-turns=%d" % TURNS,
+           "--victory=dom60", "--allied-victory=1", "--heuristic-diplomacy=1", "--out=" + out]
+    # A model on a different port needs no code change — LlmConfig.apply_cli_overrides takes the flag,
+    # and llama.cpp answers with whatever it has loaded regardless of the `model` field.
+    if "WRS_LLM_ENDPOINT" in os.environ:
+        cmd.append("--llm-endpoint=" + os.environ["WRS_LLM_ENDPOINT"])
+    subprocess.run(cmd, cwd=PROJ, env=env, check=False)
     return xdg
 
 
@@ -134,7 +140,8 @@ def forward_pass_probe():
 
 def _logprobs(pad):
     filler = "The galaxy is old. " * pad
-    body = json.dumps({"model": "qwen-moe", "temperature": 0.0, "seed": 1, "max_tokens": 5,
+    body = json.dumps({"model": os.environ.get("WRS_LLM_MODEL", "qwen-moe"),
+                       "temperature": 0.0, "seed": 1, "max_tokens": 5,
                        "logprobs": True, "top_logprobs": 1,
                        "messages": [{"role": "user",
                                      "content": filler + "Invent one sentence about a nameless star."}]})
