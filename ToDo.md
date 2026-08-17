@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#178`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#179`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2267,6 +2267,43 @@
     (2) Bewegt sich die Zahl der geteilten Siege — das ist die Kennzahl, an der der Zug hängt?
     (3) Kontrolle RUSH (diplomatiefrei) und Spiellänge. (4) Steigt die Eliminationsrate der Kleinen, also
     zahlt die Heuristik den gemessenen Preis auch wirklich?
+- **#178** **Verhandeln kann niemand — Gegenangebote sind in beiden KI-Zweigen abgeschaltet** (Frage des
+  Nutzers, 2026-08-17). **Vor Stufe 5** einzuordnen, siehe unten.
+  - **Die Engine kann es vollständig.** Eine Verhandlung ist ein stehender Datensatz; ein Angebot an ein
+    Paar mit offener Verhandlung ist ein **Update** (#144), ein GEÄNDERTES Angebot löscht alle
+    Zustimmungen, ein unverändertes tut nichts. Laufzeit 10 Runden
+    (`ALLIANCE_NEGOTIATION_TURNS`). Der Mensch hat dafür „Edit Terms" in der Diplomatie-UI.
+  - **Beide KIs benutzen es praktisch nicht** — gemessen: Heuristik **585 Updates auf 24 982**
+    Verhandlungen (**2,3 %**), gemischter Tisch 6 auf 173 (3,5 %).
+    - **Heuristik:** `_compute_diplomacy_actions` Phase B kennt nur `approve` und `cancel`; ein
+      Gegenvorschlag existiert nicht. Zusätzlich sperrt `has_pending_outgoing` jeden neuen Vorschlag,
+      solange irgendeine eigene Verhandlung offen ist (#143).
+    - **LLM:** `diplomacy_id_sets` bietet `negotiate` nur `if allow_new and not has_pending_outgoing` —
+      wer zuletzt an einer Verhandlung gedreht hat, verliert den Kandidaten aus den Optionen. Die 6
+      Updates entstanden nur, weil die **Gegenseite** zuletzt dran war.
+  - **Woher die Sperren kommen:** aus #143/#144. Unter simultaner Auflösung (FUT-46) schrieben zwei KIs
+    einander die Verhandlung endlos um, ohne je zu unterschreiben (290 Zustimmungen, 247 Updates, **null**
+    Bündnisse). Die Sperre hat das behoben **und das Feilschen gleich mit abgeschafft** — eine
+    Vorsichtsmaßnahme, die zu grob geraten ist.
+  - **Vorschlag, gezielter:** ein Gegenangebot nur als **Antwort** erlauben, also wenn
+    `last_modified_by != pid`. Das ist genau die Bedingung, die Phase B schon fährt, und schließt das
+    Ping-Pong weiter aus (wer zuletzt bot, muss warten).
+    - Heuristik: statt `cancel` mit `term_too_long` (AL-95) das **eigene** `proposed_contract` gegenbieten
+      — die Regel dafür existiert seit Stufe 4 bereits.
+    - LLM: der Kandidat erscheint wieder, aber die Optionszeile muss sagen, dass es ein **Gegenangebot**
+      ist und was gerade auf dem Tisch liegt (die OFFER-Zeile trägt die Terme seit AL-96). Sonst
+      wiederholt das Modell dieselben Terme und erzeugt einen No-Op.
+    - ⚠ **Entwurfsgefahr, vorher benennen:** zwei Heuristiken mit gegenläufigen Wünschen könnten sich bis
+      zum Verhandlungsablauf gegenseitig überbieten. Grenze nötig (höchstens ein Gegenangebot je Seite je
+      Verhandlung), und die 10-Runden-Frist ist nur die zweite Sicherung, nicht die erste.
+  - **⚠ Reihenfolge: VOR Stufe 5 (#102).** §7.6 begründet die Telemetrie-Stufe damit, es bleibe „**eine
+    Zahl gegen eine Zahl** (Stufe gegen Laufzeit), also ein **echter Handel**". Ein Handel braucht
+    mindestens einen Rückweg. Ohne Gegenangebot wären es zwei Felder, die eine Seite ausfüllt und die
+    andere nur annehmen oder ablehnen kann — und §7.5s Staffelungsregel („erst messen, ob EINE Achse
+    vernünftig bespielt wird") wäre mit einer zweiten Achse beantwortet, bevor die erste verhandelbar ist.
+  - **Prüfkriterium**, wenn gebaut: nicht die Zahl der Updates (die steigt trivial), sondern ob ein
+    Gegenangebot **zu einem Abschluss führt, den die erste Fassung nicht bekommen hätte** — also Pakte,
+    deren Terme sich zwischen Start und Abschluss geändert haben.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 

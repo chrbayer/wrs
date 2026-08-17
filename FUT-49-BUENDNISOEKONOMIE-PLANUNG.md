@@ -391,7 +391,17 @@ mehr zuzuordnen, welcher Parameter welche Wirkung hatte. Vorschlag für die Reih
 3. **Blöcke statt Paare** (E3) mit skalierender Siegschwelle **und blockweiter Rebellion** (§7.8) — die
    eigentliche Regeländerung. Beide Hälften gehören in denselben Schritt: sähe der Sieg den Block und die
    Bremse nicht, wäre der Block ein dominanter Zug.
-4. **Laufzeit** als verhandelter Term (§3).
+4. **Laufzeit** als verhandelter Term (§3). — ✅ umgesetzt und gemessen (Stufe 4, AL-94/95/96/97/98).
+4b. **Gegenangebote überhaupt möglich machen** (ToDo #178) — **nachträglich eingeschoben, 2026-08-17.**
+   Die Engine kann Nachverhandeln vollständig (ein Angebot an ein Paar mit offener Verhandlung ist ein
+   Update, ein geändertes löscht die Zustimmungen), aber **beide KI-Zweige haben es abgeschaltet**:
+   gemessen **2,3 %** Updates bei der Heuristik (585 von 24 982) und 3,5 % am gemischten Tisch. Ursache
+   sind die Sperren aus #143/#144 gegen ein Ping-Pong unter simultaner Auflösung — nötig, aber zu grob.
+   ⚠ **Das gehört vor 5**, und zwar aus §7.6s eigener Begründung: die Telemetrie-Stufe wird damit
+   gerechtfertigt, es bleibe „eine Zahl gegen eine Zahl, also ein **echter Handel**". Ein Handel braucht
+   einen Rückweg. Ohne Gegenangebot sind es zwei Felder, die eine Seite ausfüllt und die andere nur
+   annehmen oder ablehnen kann — und §7.5s Staffelungsregel wäre mit einer zweiten Achse beantwortet,
+   bevor die erste verhandelbar ist.
 5. **Telemetrie** als Term (§4) samt Verdünnung des Basis-Bündnisses.
 
 ### 7.6 Telemetrie: EINE geordnete Stufe, verhandelbar (E2, entschieden 2026-07-30)
