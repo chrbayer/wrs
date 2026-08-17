@@ -1058,7 +1058,8 @@ func _check_every_ablation_switch_actually_bites() -> void:
 		"relations": [{"a": 1, "t": 0, "attacks": 2, "systems_taken": 1, "betrayals": [],
 			"gifts": 0, "last_turn": 26}],
 		"new_ai_state": {"refused_by": {1: 26}}}
-	for pair in [["trap_outgrown", "TRAP-outgrown"], ["aggressor_mark", "hit-me"],
+	# ⚠ `trap_outgrown` retired with the verdict itself (#177) — the switch and the token are both gone.
+	for pair in [["aggressor_mark", "hit-me"],
 			["refusal_mark", "said-no"]]:
 		_ablation_case(str(pair[0]), str(pair[1]),
 			func(): return LlmPromptBuilder.partner_situation(opt, 1))

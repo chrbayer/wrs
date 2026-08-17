@@ -48,6 +48,7 @@ Usage:  GAMES=400 python3 tools/run_pact_term_ab.py
 import subprocess, json, os, sys, time
 
 BASE = os.environ.get("OUT_BASE", os.path.expanduser("~/wrs-sim/pact-term-174"))
+ARMS_ENV = os.environ.get("ARMS", "")
 BIN = os.environ.get("WRS_SIM_BIN", "/home/chrbayer/wrs/exports/wrs_sim")
 TACTICS = ["BALANCED", "FORTRESS", "ECONOMY", "RUSH"]
 GAMES = int(os.environ.get("GAMES", "400"))       # per rotation per arm -> 1600 per arm
@@ -60,6 +61,9 @@ ARMS = [
     ("full", ""),
     ("full_strict", "strict_term_refusal"),
 ]
+# ⚠ ToDo #177 reuses this runner with its own two arms; ARMS="name=switches;name=switches" overrides.
+if ARMS_ENV:
+    ARMS = [(a.split("=", 1)[0], a.split("=", 1)[1]) for a in ARMS_ENV.split(";") if a]
 
 os.makedirs(BASE, exist_ok=True)
 manifest_path = BASE + "/manifest.json"

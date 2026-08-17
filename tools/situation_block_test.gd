@@ -226,10 +226,12 @@ func _check_option_marks(b: Rect2) -> void:
 		_fail("1g/diplo: room remains, so the verdict must be VIABLE — got '%s'" % rs)
 	if not "seen1sys" in ps:
 		_fail("1g/diplo: how much of them you can see is not stated — got '%s'" % ps)
-	# ⚠ ToDo #148 — TRAP-outgrown: a reason to LEAVE a pact is a reason not to SIGN it, and "the ally
-	# outgrew me" is the first reason the heuristic asks on both sides since #151. The entry had no
-	# counterpart at all, so the model could sign with a partner three times its size and learn what that
-	# meant from a break-pressure line that never came (the other half of #148).
+	# ⚠ ToDo #177 — `TRAP-outgrown` is GONE, and this fixture now asserts its ABSENCE. #148 added it on
+	# the argument that a reason to leave is a reason not to sign; AL-84 then removed the exit's reaction
+	# to an always-large ally, and a 1600-game probe showed the move PAYS for the small player (eliminated
+	# 46 % against 29 %, but winning 11 % against 6 %, almost all of it shared — 0.121 expected points
+	# against 0.083 under 3/1/0). A verdict that condemns a profitable move is worse than none.
+	# What carries the fact now is `size>=<X>x`, a magnitude (§7.13, and the AL-88 precedent).
 	var giant := {"player_id": 0, "current_turn": 10,
 		"owned_systems": [{"position": mine}, {"position": mine + Vector2(10, 0)}],
 		"known_systems": [
@@ -243,8 +245,14 @@ func _check_option_marks(b: Rect2) -> void:
 				"production_rate": 5},
 		]}
 	var big: String = LlmPromptBuilder.partner_situation(giant, 1)
-	if not "TRAP-outgrown" in big:
-		_fail("1g/diplo: a partner at 2.0x my systems carries no size verdict — got '%s'" % big)
+	if "TRAP-outgrown" in big:
+		_fail("1g/diplo: the size VERDICT is back — it condemns a move measured to pay (#177): '%s'" % big)
+	# The fact itself must survive as a magnitude, or removing the verdict would have removed the
+	# information with it.
+	if not "size>=2.0x" in big:
+		_fail("1g/diplo: a partner at 2.0x carries no size MAGNITUDE — got '%s'" % big)
+	if not "VIABLE" in big:
+		_fail("1g/diplo: with room left and no size verdict the option must read VIABLE — got '%s'" % big)
 	if "TRAP-no-room" in big:
 		_fail("1g/diplo: the fixture leaves a free star, so TRAP-no-room means it is testing the wrong "
 			+ "thing — got '%s'" % big)
@@ -324,20 +332,20 @@ func _check_option_marks(b: Rect2) -> void:
 
 	var tiny_s: String = LlmPromptBuilder.partner_situation(tiny, 1)
 	if "TRAP-outgrown" in tiny_s:
-		_fail("1g/diplo: 2 systems against 1 is 2.0x but ONE single star — the absolute floor (AL-84) is "
-			+ "not being applied and the verdict condemns what the exit tolerates: '%s'" % tiny_s)
+		_fail("1g/diplo: the size verdict is back (#177): '%s'" % tiny_s)
 	if not "VIABLE" in tiny_s:
 		_fail("1g/diplo: with the size verdict withdrawn and room left, the option must read VIABLE — "
 			+ "got '%s'" % tiny_s)
-	# ⚠ The bar is ECONOMY's 1.6, the MOST TOLERANT persona: a verdict FILTERS, so it must only condemn
-	# what every character would. Just under it must still be VIABLE, or the verdict is a blanket refusal.
+	# The magnitude has to MOVE with the board, or it is a constant dressed as information.
 	var mild := giant.duplicate(true)
 	mild["known_systems"] = (giant["known_systems"] as Array).slice(0, 3) + [
 		{"owner_id": -1, "position": mine + Vector2(-40, 0), "seen_turn": 10, "system_id": 9,
 			"production_rate": 5}]
 	var mildly: String = LlmPromptBuilder.partner_situation(mild, 1)
 	if "TRAP-outgrown" in mildly:
-		_fail("1g/diplo: 1.5x is under ECONOMY's 1.6 bar and must not be condemned — got '%s'" % mildly)
+		_fail("1g/diplo: the size verdict is back (#177) — got '%s'" % mildly)
+	if not "size>=1.5x" in mildly:
+		_fail("1g/diplo: 3 against 2 systems must read as 1.5x — got '%s'" % mildly)
 
 	# ⚠ Never scouted: a token saying so, but NO verdict — judging an unknown player VIABLE would be a
 	# verdict without grounds, and that is worse than saying nothing.

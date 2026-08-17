@@ -1,0 +1,106 @@
+[
+ {
+  "rot": 0,
+  "arm": "keep_veto",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177/rot0-keep_veto",
+  "games": 400,
+  "secs": 390.3
+ },
+ {
+  "rot": 0,
+  "arm": "drop_veto",
+  "slots": [
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177/rot0-drop_veto",
+  "games": 400,
+  "secs": 390.3
+ },
+ {
+  "rot": 1,
+  "arm": "keep_veto",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177/rot1-keep_veto",
+  "games": 400,
+  "secs": 401.9
+ },
+ {
+  "rot": 1,
+  "arm": "drop_veto",
+  "slots": [
+   "FORTRESS",
+   "ECONOMY",
+   "RUSH",
+   "BALANCED"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177/rot1-drop_veto",
+  "games": 400,
+  "secs": 401.9
+ },
+ {
+  "rot": 2,
+  "arm": "keep_veto",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177/rot2-keep_veto",
+  "games": 400,
+  "secs": 401.9
+ },
+ {
+  "rot": 2,
+  "arm": "drop_veto",
+  "slots": [
+   "ECONOMY",
+   "RUSH",
+   "BALANCED",
+   "FORTRESS"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177/rot2-drop_veto",
+  "games": 400,
+  "secs": 401.9
+ },
+ {
+  "rot": 3,
+  "arm": "keep_veto",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177/rot3-keep_veto",
+  "games": 400,
+  "secs": 401.9
+ },
+ {
+  "rot": 3,
+  "arm": "drop_veto",
+  "slots": [
+   "RUSH",
+   "BALANCED",
+   "FORTRESS",
+   "ECONOMY"
+  ],
+  "out": "/home/chrbayer/wrs-sim/entry-veto-177/rot3-drop_veto",
+  "games": 400,
+  "secs": 401.9
+ }
+]

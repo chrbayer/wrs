@@ -1803,16 +1803,33 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 		if not _ablated("refusal_mark"):
 			tok.append("said-no-t%d" % int(refused[other]))
 
-	# ⚠ ToDo #162 — and the ABSOLUTE floor from AL-84, which the heuristic's entry has applied since #160.
-	# A ratio is a step function at a small denominator: two of my systems against three is 1.5x and one
-	# single star. Without this the verdict would condemn at the entry what the exit no longer treats as a
-	# reason at all — the mirror of the drift AL-76 exists to prevent, and it would cost pacts silently.
-	var out_ratio: float = (float(theirs.size()) / float(owned.size())) if not owned.is_empty() else 0.0
-	if out_ratio >= ShipTypes.ALLY_LEAD_BAR_ECONOMY \
-			and theirs.size() - owned.size() >= ShipTypes.ALLY_LEAD_MIN_GAP \
-			and not _ablated("trap_outgrown"):
-		tok.append("TRAP-outgrown")
-	elif mine_after == 0:
+	# ⚠ ToDo #177 — `TRAP-outgrown` IS GONE, and it was not removed for being noisy. It was WRONG.
+	#
+	# AL-80 put it here on the argument that "a reason to LEAVE a pact is a reason not to SIGN it". Two
+	# things have since undone that argument:
+	#
+	#   1. AL-84 took the exit's reaction to an always-large ally away — `outgrows_me` now needs the lead
+	#      to have WIDENED since signing. So there is no longer an exit reason for this verdict to mirror.
+	#   2. It calls "trap" a move that PAYS. Measured over 1600 games on the players who were ever at a
+	#      2.5x disadvantage — same exposure, different choice: the one who signed with the giant is
+	#      eliminated far more often (46 % against 29 %) and wins far more often (11 % against 6 %),
+	#      almost entirely through SHARED wins (59 of 61). Under the game's own 3/1/0 scoring that is
+	#      0.121 expected points against 0.083 — the pact is worth ~46 % more to the small player. It is
+	#      exactly the bargain §3 describes: lifespan traded for a share of the win.
+	#
+	# ⚠ And that reframes AL-98's finding. The fog understates a candidate by 2.3x at the median, so this
+	# verdict fired on 6 % of the boards where its own rule would have fired on 27 %. That looked like a
+	# defect; with the payoff measured it was a mercy — the bias was suppressing a verdict pointing the
+	# wrong way. Raising the coverage would have made the AI refuse a profitable move MORE often.
+	#
+	# What replaces it is nothing extra: `size>=<X>x` two lines above is the same fact as a MAGNITUDE, and
+	# §7.13 says that is what a call carrying a preference has to become. Same movement as AL-88, where
+	# `hit-me<N>x` is deliberately a magnitude and not a veto, "because a former enemy is exactly who a
+	# pact is most worth having with".
+	#
+	# ⚠ The ablation switch `trap_outgrown` is retired with it. `run_checks.sh situ` asserts the verdict is
+	# GONE, so a revival cannot pass unnoticed.
+	if mine_after == 0:
 		tok.append("TRAP-no-room")
 	else:
 		tok.append("VIABLE")

@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#177`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#178`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2217,6 +2217,44 @@
     Unterschied lesbar. Sie gehört in den ersten gepaarten A/B, sobald **#173** den Server-Cache
     steuerbar hat (`--slot-save-path`). Am Verhalten der Heuristik ändert AL-98 nichts — sie liest keinen
     Prompt.
+- **#177 ⚙ `TRAP-outgrown` verurteilte einen Zug, der sich auszahlt** (Folge aus #176; Entscheidung mit
+  dem Nutzer am 2026-08-17 getroffen). Aus der 77-%-Verfehlung wurde beim Nachmessen eine ganz andere
+  Frage: **ist die „Falle" überhaupt eine?**
+  - **Gemessen, 1600 Spiele, nur Spieler, die irgendwann um Faktor ≥2,5 kleiner waren als ein anderer —
+    gleiche Gelegenheit, unterschiedliche Entscheidung:**
+
+    | der kleine Spieler | n | eliminiert | Endsysteme | geteilter Sieg | Alleinsieg |
+    |---|---|---|---|---|---|
+    | **schließt Pakt mit dem Riesen** | 541 | **46 %** | 1 | **11 %** | 0,4 % |
+    | schließt ihn nicht | 3928 | 29 % | 2 | 5 % | 1,1 % |
+
+    Er stirbt öfter **und verdoppelt seine Siegchance**, praktisch nur über den geteilten Sieg (59 von 61).
+    Nach der 3/1/0-Wertung: **0,121 gegen 0,083 erwartete Punkte** — der Pakt ist dem Kleinen rund 46 %
+    mehr wert. Genau §3s Geschäft: Lebensdauer gegen Anteil am Sieg.
+    ⚠ **Kein Zufallsexperiment** — wer unterschreibt, ist womöglich ohnehin bedrängter. Richtung über
+    4469 Spielerfälle aber eindeutig.
+  - **AL-80s Begründung trägt nicht mehr.** Sie lautete „ein Grund zu gehen ist ein Grund, nicht zu
+    unterschreiben" — aber **AL-84** hat dem Ausgang genau diese Reaktion auf einen *immer schon* großen
+    Verbündeten weggenommen (der Vorsprung muss seit Vertragsschluss gewachsen sein). Das Verdikt
+    spiegelte also eine Ausgangsregel, die es so nicht mehr gibt.
+  - ⚠ **Damit dreht sich #176s Befund um:** dass der Nebel das Verdikt auf 6 statt 27 % drückt, war kein
+    Defekt, sondern ein Glücksfall. Die Abdeckung zu erhöhen hätte einen einträglichen Zug **häufiger**
+    verboten.
+  - **✅ LLM: Verdikt entfernt.** Ersatz ist nichts Zusätzliches — `size>=<X>x` (AL-98) ist derselbe Fakt
+    als **Größenordnung**, und §7.13 sagt, dass ein Aufruf mit Vorliebe genau das werden muss. Dieselbe
+    Bewegung wie AL-88, wo `hit-me<N>x` bewusst Magnitude statt Veto ist. Der Schalter `trap_outgrown`
+    ist mit ausgemustert; `run_checks.sh situ` prüft jetzt die **Abwesenheit** des Verdikts.
+  - **⚙ Heuristik: Messung läuft.** `WRS_ABLATE=no_entry_size_veto` lässt `outgrows_me` **nur am Eingang**
+    weg, Ausgang und alle anderen Gründe unberührt. Zwei Arme × 1600 Spiele, slot-rotiert.
+    ⚠ Das ist die **zweite Ausnahme** von AL-76 („der Eingang fragt die Ausgangsregel selbst"), und
+    Ausnahmen davon sind der Anfang von Drift — die Begründung steht darum im Code: der Ausgang hat diese
+    Regel für einen immer schon großen Verbündeten gar nicht mehr, also spiegelt der Eingang hier keine
+    Ausgangsregel, sondern eine eigene, die AL-76 nie gedeckt hat.
+    **Vorgabe bleibt unverändert, bis die Arme gelesen sind.**
+  - **Vorregistrierte Fragen:** (1) Wieviele Pakte kommen dazu, und mit welchem Größenverhältnis?
+    (2) Bewegt sich die Zahl der geteilten Siege — das ist die Kennzahl, an der der Zug hängt?
+    (3) Kontrolle RUSH (diplomatiefrei) und Spiellänge. (4) Steigt die Eliminationsrate der Kleinen, also
+    zahlt die Heuristik den gemessenen Preis auch wirklich?
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 

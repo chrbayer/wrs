@@ -3682,6 +3682,25 @@ static func _would_leave_at_once(state: Dictionary, cand: int, tactic: int) -> S
 	var reason: String = _terminate_reason(hypothetical, cand, true)
 	if reason != "" and _ablated("entry_coherence"):
 		return ""      # computed, then deliberately discarded — see the note above
+	# ToDo #177 — VARIANT UNDER MEASUREMENT: `WRS_ABLATE=no_entry_size_veto` drops `outgrows_me` at the
+	# ENTRY only, leaving every other reason and the whole exit untouched.
+	#
+	# ⚠ This is deliberately the SECOND exception to AL-76's "the entry asks the exit rule itself", and
+	# exceptions to that rule are how drift starts, so it needs its reason on the record. The first
+	# exception is AL-74's hold clause, skipped because it protects a hold time a hypothetical pact has
+	# not accrued. This one is different in kind: the exit no longer HAS this reason for an always-large
+	# ally — AL-84 requires the lead to have widened since signing — so what the entry mirrors here is a
+	# rule that fires at the exit only for a partner who GREW. Judging a candidate by absolute size is
+	# therefore not the exit's rule; it is a rule of the entry's own, which AL-76 never sanctioned.
+	#
+	# ⚠ And the measured direction says it costs points. Over 1600 games, among players ever at a 2.5x
+	# disadvantage: signing with the giant means elimination 46 % against 29 % — and winning 11 % against
+	# 6 %, almost entirely SHARED (59 of 61). Under 3/1/0 that is 0.121 expected points against 0.083.
+	# The heuristic refuses that trade ~1500 times per 1600-game arm.
+	#
+	# Default is UNCHANGED until the arms are read; the switch is what makes them comparable.
+	if reason == "outgrows_me" and _ablated("no_entry_size_veto"):
+		return ""
 	return reason
 
 
