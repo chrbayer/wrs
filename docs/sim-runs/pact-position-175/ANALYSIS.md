@@ -110,8 +110,11 @@ Zahl seit jeher; #175 hat sie nur zum ersten Mal **hingeschrieben**.
 
 AL-82 hat die gleiche Verzerrung bei `bloc_share` ausdrücklich als „die ehrliche Richtung" akzeptiert und
 dokumentiert. Hier ist sie es nicht, weil die beiden Seiten des Bruchs **verschieden** behandelt werden.
-Die billigste ehrliche Reparatur ist, sie zu benennen (`size0.3x(seen)`), nicht sie zu verstecken — neue
-Information entstünde dadurch nicht. → **ToDo #176**.
+
+**✅ Repariert am selben Tag (AL-98):** die Zahl steht jetzt als untere Schranke — `size>=0.3x`. Zwei
+Zeichen, keine erfundene Information, und die falsche Genauigkeit ist weg. Was ausdrücklich **nicht**
+mitrepariert wurde, ist die Schranke von `TRAP-outgrown`: sie zu senken kauft Abdeckung gegen
+Korrektheit und ist damit eine Balance-Entscheidung, keine Reparatur (siehe ToDo #176).
 
 ## 4. Was NICHT passiert ist (e) und Kontrollen (f)
 
