@@ -29,6 +29,22 @@ const REQUEST_TIMEOUT_SEC: float = 900.0 # per call (15 min). Stage-1 reasoning 
 # game strength here. The flag is left on as a harmless hint; do the actual disabling at server launch.
 const DISABLE_THINKING: bool = true
 
+# ToDo #173 — send a SAMPLER SEED with every request, derived per (game, turn, player, call) in
+# `LlmAiController._sampling_seed()`.
+#
+# ⚠ Why this is a measurement tool and not a feature: every LLM comparison in this project so far has
+# been UNPAIRED. Two runs of the same code on the same game seed diverged in decision count and turn
+# count (#172: 1014 vs 1012 decisions, 19 vs 26 turns), which voided the before/after half of #172 and
+# forced #174 and #175 to be read as "only a stark difference means anything". With a seed, an A/B on a
+# prompt or rule change can finally be paired on the game.
+#
+# ⚠ It does NOT make the model deterministic by decree — llama.cpp still has to reproduce the same
+# forward pass. Whether it actually does is a question for a measurement, not an assumption; see
+# `tools/check_llm_determinism.py`, which runs the same short game twice and diffs the raw responses.
+#
+# Off = the old behaviour (llama.cpp draws its own seed per request).
+const SAMPLING_SEED: bool = true
+
 # Grammar model label for the GBNF-constrained calls (llama.cpp ignores it; the loaded model answers).
 # BOTH order stages are GBNF-constrained and run on the SAME primary ENDPOINT — there is no separate
 # grammar endpoint any more (a reasoning-free :8001 serves both stages; that is the only supported

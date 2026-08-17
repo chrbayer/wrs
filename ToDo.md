@@ -1863,11 +1863,41 @@
        Codeänderung und Rauschen, bei n=8. **Das hätte ich vor dem Lauf prüfen müssen.**
      - ⚠ Auch ungetestet: der 20-%-Deckel selbst — er wurde nie erreicht.
 
-- **#173** **Sampling-Seed an den LLM senden.** Aus #172: der Zweig ist nichtdeterministisch, damit ist
-  **kein** gepaarter Vorher/Nachher-Vergleich am LLM möglich — zwei Läufe derselben Fassung unterscheiden
-  sich. Für die Heuristik gilt Determinismus und ist wiederholt nachgewiesen; für den LLM fehlt er.
-  llama.cpp nimmt `seed` im Request entgegen. ⚠ Ohne das kostet jede LLM-Messung doppelt so viel Zeit für
-  die halbe Aussage — #168 (18–30 h für einen Beleg) wäre mit gepaarten Bretttern deutlich billiger.
+- **#173 ⚙ Sampling-Seed an den LLM senden — gebaut, reicht ALLEIN nicht** (LM-97, 2026-08-17).
+  Aus #172: der Zweig ist nichtdeterministisch, damit ist **kein** gepaarter Vorher/Nachher-Vergleich am
+  LLM möglich — zwei Läufe derselben Fassung unterscheiden sich (1014 vs 1012 Entscheidungen, 19 vs 26
+  Runden). Für die Heuristik gilt Determinismus und ist wiederholt nachgewiesen.
+  - **Gebaut:** `LlmConfig.SAMPLING_SEED`; `_sampling_seed()` mischt Spiel-Seed, Runde, Spieler und den
+    **Aufruf-Index innerhalb der Runde**. Der Index ist tragend: `_resolve_turn` wiederholt eine leere
+    Doktrin **einmal**, und ein Seed ohne Versuchsnummer würde genau die Antwort reproduzieren, vor der
+    die Wiederholung ausweichen soll. Auf 31 Bit maskiert (llama.cpp: negativ = zufällig). Gesetzt auch
+    auf dem **Wiederverwendungs**pfad von `_get_llm_controller` — der Simulator verwendet Controller am
+    stärksten wieder und ist damit der Messpfad (AL-79/#155-Muster).
+  - **⚠ Gemessen und NICHT ausreichend** (`tools/check_llm_determinism.py`, spielt dieselbe kurze Partie
+    zweimal): **0 von 24** Entscheidungen reproduziert, Abweichung schon bei Runde 1.
+  - **Die Ursache ist isoliert, und es ist nicht der Seed.** Drei Sonden:
+    | Sonde | Ergebnis |
+    |---|---|
+    | gierig (temp 0), mit einer fremden Anfrage dazwischen | **identisch** → die Arithmetik ist stabil |
+    | gleicher Seed, **gleiche Anfragen-Historie** | **identisch** |
+    | gleicher Seed, **eine** fremde Anfrage dazwischen | **verschieden** |
+    | **ohne** Seed, gleiche Historie | verschieden → der Seed ist **nötig** |
+    llama.cpp verwendet den KV-Cache der zuletzt beantworteten Anfrage weiter; ein teilweise
+    wiederverwendetes Präfix verschiebt die Logits in den letzten Bits — unter gierigem Dekodieren
+    unsichtbar, bei Temperatur 0,7 entscheidend. Lauf B startete also mit Lauf A's ganzer Partie im
+    Cache. Eine feste Aufwärm-Anfrage vor jedem Lauf gleicht das **nicht** aus (gemessen).
+  - **Was fehlt, ist eine Zeile beim Serverstart.** `POST /slots/0?action=erase` antwortet mit **501**,
+    weil der Server ohne `--slot-save-path` läuft. Mit
+    `--slot-save-path /tmp/wrs-slots` am :8001-Aufruf kann der Prüfer den Cache vor jedem Arm leeren —
+    dann trägt die Induktion: gleiche Historie ⇒ gleiche Ausgabe ⇒ gleicher Spielzustand ⇒ gleiche
+    nächste Anfrage. Alternative ohne Flag: llama-server **zwischen den Armen neu starten**.
+    ⚠ Nicht selbst gemacht: der Server ist die Umgebung des Nutzers, und seine Startflags
+    (Modell, `--parallel 1`, reasoning-frei) wieder korrekt zu treffen ist nichts, was ich stillschweigend
+    tun sollte.
+  - **Was der Seed schon jetzt bringt:** innerhalb eines Laufs ist die Ziehung an (Spiel, Runde, Spieler,
+    Aufruf) gebunden statt an die Uhr — und sobald der Cache steuerbar ist, sind gepaarte A/B ohne weitere
+    Codeänderung möglich. Erster Kandidat dafür: die beiden Hälften von #175 trennen (Größenangabe gegen
+    Feldnennung), was mit einem Arm ausdrücklich nicht ging.
 
 - **#170 ⚖ Die Persona wirkt im Bündnisbereich nicht nachweisbar — VORERST AKZEPTIERT**
   (Entscheidung 2026-08-13). Zusammenfassung von #12, #111 und #168.

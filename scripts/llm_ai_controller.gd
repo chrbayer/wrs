@@ -32,6 +32,21 @@ var allied_victory: bool = false
 var ruleset: Ruleset = null
 var _http: HTTPRequest
 var _busy: bool = false  # guards the single HTTPRequest against overlapping calls on this controller
+## ToDo #173 — THE GAME'S SEED, so a request can be sampled REPRODUCIBLY.
+##
+## ⚠ Without this every LLM measurement in this project has been unpaired. Two runs of the same code on
+## the same seed differ in decision count and turn count (#172 measured 1014 against 1012 decisions, 19
+## against 26 turns), so a before/after comparison of an LLM change could never be a paired one — #172's
+## own before/after half had to be voided, and #174/#175 could only be read as "either the difference is
+## stark or it says nothing".
+##
+## Set by `main._get_llm_controller()` — on the reuse path too, exactly like `victory_condition`. A field
+## the factory sets only when it CREATES the controller is the AL-79/#155 shape: the one call site that
+## keeps the stale value is usually the measurement one.
+var game_seed: int = 0
+var _seed_turn: int = 0
+var _seed_player: int = 0
+
 var _stage_label: String = ""   # tag for the current _chat call (stage1/stage2), used in telemetry
 var _turn_calls: Array = []     # per-call telemetry for the current turn (ts/bytes/status/ms)
 # Set true when the controller is cancelled (quit / new game / abort). An async turn can outlive the game
@@ -136,6 +151,9 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 
 	# One structured record per turn (latency / doctrine / order stats / fallback) for analysis.
 	_turn_calls = []
+	# ToDo #173: what this turn's sampling seeds are derived from (see `_sampling_seed`).
+	_seed_turn = p_current_turn
+	_seed_player = player_id
 	var rec := {"turn": p_current_turn, "player": player_id, "persona": persona_key,
 		"grammar": false, "fallback": false}
 	var fb := func(reason: String) -> Dictionary:
@@ -378,6 +396,33 @@ func _merge_notes(prev: Dictionary, doctrine: Dictionary, state: Dictionary, pla
 	return notes_state
 
 
+## ToDo #173 — the sampler seed for the call about to go out, from four parts:
+##
+##   `game_seed`          two games of one run must not sample identically; the simulator gives game i
+##                        `base + i` and the controllers are rebuilt between games, so this changes.
+##   `_seed_turn`         the same player must not draw the same numbers every turn of a game.
+##   `_seed_player`       nor two players in the same turn — their prompts differ, but a shared RNG
+##                        stream would still couple them for no reason.
+##   `_turn_calls.size()` the call INDEX inside the turn, and this one is load-bearing: stage 1, stage 2
+##                        and the chat-authoring call must differ, and — the reason it is a count rather
+##                        than the stage name — `_resolve_turn` RETRIES an empty doctrine once. With a
+##                        seed that ignored the attempt, the retry would reproduce the empty answer it is
+##                        there to escape. `_turn_calls` is appended AFTER the payload is built, so this
+##                        reads as "how many calls this turn already went out".
+##
+## Two identical runs therefore take identical seeds as long as the call HISTORY is identical, which is
+## exactly the condition under which they are comparable at all.
+##
+## ⚠ Masked to 31 bits: llama.cpp's `seed` is a 32-bit field and a negative value there means "random",
+## which would silently restore the old behaviour on roughly half of all calls.
+func _sampling_seed() -> int:
+	var h: int = game_seed * 0x9E3779B1
+	h = (h ^ (_seed_turn * 0x85EBCA6B)) * 0xC2B2AE35
+	h = h ^ (_seed_player * 0x27D4EB2F)
+	h = h ^ (_turn_calls.size() * 0x165667B1)
+	return h & 0x7FFFFFFF
+
+
 ## Last _chat failure reason (HTTP status / server error body snippet) — surfaced into the eval log
 ## so an opaque "no Stage N response" fallback can actually be diagnosed.
 var last_chat_error: String = ""
@@ -398,6 +443,10 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		"max_tokens": LlmConfig.MAX_TOKENS if p_max_tokens < 0 else p_max_tokens,
 		"cache_prompt": true,
 	}
+	# ToDo #173 — a REPRODUCIBLE sampler seed. See `_sampling_seed` for what it is derived from and why
+	# each part has to be in there.
+	if LlmConfig.SAMPLING_SEED:
+		payload["seed"] = _sampling_seed()
 	# Pin to this player's fixed KV slot (per stage) so its prompt cache is reused instead of being evicted
 	# by another player's request (only meaningful on a multi-slot server; -1 lets the server pick). NEVER
 	# pin the chat-authoring call: it targets a DIFFERENT server (CHAT_ENDPOINT) whose slots don't match.

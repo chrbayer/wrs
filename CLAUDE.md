@@ -47,6 +47,8 @@ tools/analyze_pact_cycles.py — schliesst dasselbe Paar den Pakt wieder, den es
 tools/run_mixed_table.py — gemischter Tisch: 2 LLM + 2 Heuristik, zyklische Slot-Rotation (#171)
 tools/run_pact_term_ab.py — Stufe 4: vier Arme aus EINER Binary über `WRS_ABLATE` (#174)
 tools/analyze_pact_term.py — dessen Auswertung; Fragen stehen im Runner-Docstring, VOR dem Lauf
+tools/check_llm_determinism.py — spielt dieselbe kurze Partie zweimal und difft die Rohantworten
+                             (#173). ⚠ braucht einen laufenden llama-server, daher NICHT in run_checks.sh
 tools/analyze_pact_term_llm.py — Stufe 4 im LLM-Zweig: setzt und BEGRÜNDET das Modell die beiden
                              Vertragszahlen (#174)? ⚠ liest den ROHTEXT, nicht die geparste Aktion
 tools/run_objective_ab.py  — gepaarter LLM-Lauf: gleicher Seed + gleiche Persona→Slot-Belegung je Paar,

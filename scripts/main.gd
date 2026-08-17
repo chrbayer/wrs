@@ -5680,12 +5680,17 @@ func _get_llm_controller(pid: int, persona: String) -> LlmAiController:
 		c.victory_condition = game_victory_condition  # TODO-93: tell the LLM the real objective
 		c.allied_victory = game_allied_victory
 		c.ruleset = game_ruleset  # FUT-45 P2: prompt describes only active modules
+		c.game_seed = _game_seed   # ToDo #173: reproducible sampling
 		add_child(c)
 		_llm_controllers[pid] = c
 	else:
 		_llm_controllers[pid].persona_key = want  # honour a persona change (belt-and-suspenders vs stale reuse)
 		_llm_controllers[pid].victory_condition = game_victory_condition
 		_llm_controllers[pid].allied_victory = game_allied_victory
+		# ⚠ ToDo #173 — on the REUSE path as well. A controller that outlives a game would otherwise keep
+		# sampling from the previous game's seed, and it is the simulator (many games, one process) that
+		# reuses hardest — i.e. the measurement path, which is the AL-79/#155 shape exactly.
+		_llm_controllers[pid].game_seed = _game_seed
 	return _llm_controllers[pid]
 
 
