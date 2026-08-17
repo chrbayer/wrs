@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#176`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#177`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2083,8 +2083,8 @@
   „ich sitze in der Ecke" ist damit unausdrückbar. Billigster Einzelgewinn im ganzen Dokument.
   ⚠ Das Ereignis-Gate aus #95 wird davon größtenteils überflüssig — eine verhandelte Laufzeit liefert den
   natürlichen Entscheidungsmoment, den das Gate künstlich herstellt. Gate deshalb **nicht weiter ausbauen**.
-- **#175 ⚙ Die LAGE an die Kandidatenoption stellen, damit die Laufzeit verhandelt wird** (AL-97, gebaut
-  2026-08-16, Messlauf läuft). Folge aus #174s LLM-Messung. Der Kanal steht (AL-96: Grammatik, Prompt, Parser), aber das Modell setzt
+- **#175 ✅ Die LAGE an die Kandidatenoption stellen, damit die Laufzeit verhandelt wird** (AL-97,
+  2026-08-17; Folgebefund → #176). Folge aus #174s LLM-Messung. Der Kanal steht (AL-96: Grammatik, Prompt, Parser), aber das Modell setzt
   die Laufzeit in nur 30 % der Vorschläge und schreibt dann zu 90 % die Vorgabe hin; die LANGE Stufe wurde
   in 8 Partien nie gewählt. Beim Wählen steht an der Option nichts über die Laufzeit — außer der Zeile mit
   dem blockfesten Termin, und **genau die wird zitiert**. Das ist zum vierten Mal die Form aus
@@ -2098,16 +2098,43 @@
     beiden Felder samt Ruhestellung — als `elif` zur blockfesten Zeile, damit nie beides zugleich
     dasteht („ist deins" und „wird ignoriert" wäre ein Widerspruch am Entscheidungspunkt).
     Ein Schalter für beide Hälften: `WRS_ABLATE=pact_position`.
-  - **Messlauf gestartet 2026-08-16** (`~/wrs-sim/mixed175`, 8 Partien, ~6 h; Fragen unter **2c** im
-    Docstring von `run_mixed_table.py` vorab festgelegt). Hauptfrage ist **Q1: wird die LANGE Stufe je
-    gewählt?** Vorher 0 von 30 gesetzten Werten — 0 ist eine harte Untergrenze, ein einziges Vorkommen
-    wäre eine qualitative Änderung.
-    ⚠ **Ungepaart:** Vergleichsarm ist der archivierte #174-Lauf, kein gleichzeitiger Kontrollarm, und
-    das Modell ist ohne Sampling-Seed nichtdeterministisch (**#173**). Interpretierbar ist nur ein
-    krasser Unterschied.
+  - **Messung ✅ (`docs/sim-runs/pact-position-175`, 8 Partien, 1088 Entscheidungen, ~8 h).**
+    ⚠ **Ungepaart** gegen den archivierten #174-Lauf; ohne Sampling-Seed (**#173**) ist nur ein krasser
+    Unterschied lesbar — deshalb war Q1 die Hauptfrage.
+    - **Auf §7.9s Kriterium kippt es:** Argumente **für eine gewählte Länge 0 → 25**, Füllquote im
+      Rohtext 30 % → **61 %**, Erwähnungen 8 % → **32 %**. Das Modell reproduziert §3s Logik fast
+      wörtlich („Short term (8) to allow quick exit if solo win becomes viable", „Short notice (5) allows
+      betrayal later"). Damit ist die Zahl **Entscheidung statt Reflex**.
+    - **Persona-Divergenz in der vorhergesagten Richtung:** warlord fragt KURZ in 32 % der Vorschläge,
+      merchant in 15 %.
+    - ⚠ **Q1 bleibt praktisch negativ: 0 → 1.** Und der Grund ist nicht der Prompt: über 98
+      Kandidatenzeilen zeigt die Option den Betrachter zu **79 % als klar größer** und nur zu **6 % als
+      klar kleiner** (Median 0,30×); alle 14 zuordenbaren Entscheidungen lagen im Feld „ich bin größer".
+      §3s „der Schwache will lang" beschreibt eine Lage, die an der Option jede sechzehnte Gelegenheit
+      vorkommt — dieselbe Struktur, die auf der Heuristik-Seite AL-84s Boden erzeugt.
+    - **0 von 10 Kündigungen** nennen die Restlaufzeit (vorher 0 von 6). §3s Folgerung, das
+      #95-Ereignis-Gate werde überflüssig, ist damit **im zweiten Lauf** nicht belegt. Gate bleibt.
+    - ⚠ Der Größenvergleich selbst wird in **1 von 102** Begründungen zitiert (#115-Vergleichswert:
+      5,1 %). Die naheliegende Lesart ist, dass die **Nennung der Felder** gewirkt hat, nicht die
+      Größenangabe — mit einem Arm nicht trennbar.
   - ⚠ Zweitfrage aus demselben Lauf: `term_too_long` (AL-95) kann gegen den LLM gar nicht feuern, weil er
     nie LANG anbietet. Die Regel wirkt heute ausschließlich unter Heuristiken — kein Fehler, aber ihre
     gemessene Wirkung (~10 % geteilte Siege) betrifft damit nur den Heuristik-Tisch.
+- **#176** **`size<X>x` ist nebelverzerrt und sagt es nicht** (Befund aus #175s Messung). Der Zähler ist
+  nebelbegrenzt (`seen<N>sys` — nur Gesehenes), der Nenner nicht (`mine<N>sys` — eigene Systeme sind
+  vollständig bekannt). Das Verhältnis ist damit systematisch nach „du bist größer" verzerrt: Median
+  **0,30×** über 98 Kandidatenzeilen, und die Lage „ich bin klar kleiner" erscheint in **6 %** — genau die
+  Lage, in der §3 die LANGE Laufzeit vorsieht, die deshalb tot bleibt.
+  - **Das ist AL-83 an neuer Stelle** („der Verbündete ist nicht gewachsen — er ist sichtbar geworden":
+    21 % zu klein gesehene Partner am Eingang, `known == true` in 99 % am Ausgang). `TRAP-outgrown` liest
+    dieselbe verzerrte Zahl seit jeher; #175 hat sie nur zum ersten Mal **hingeschrieben**.
+  - **Billigste ehrliche Reparatur:** die Verzerrung benennen (`size0.3x(seen)`), nicht verstecken — es
+    entsteht dadurch keine neue Information, und AL-82 hat bei `bloc_share` dieselbe Verzerrung
+    ausdrücklich dokumentiert statt korrigiert. Dort sind aber **beide** Seiten des Bruchs nebelbegrenzt,
+    hier nur eine — das ist der Unterschied, der es hier zu einem Fehler statt zu einer Konvention macht.
+  - ⚠ **Vorher klären, ob die 6 % überhaupt ein Prompt-Problem sind:** möglich ist auch, dass ein
+    Vierertisch auf `small` selten einen klar größeren *scoutbaren* Nachbarn hervorbringt. Das ist ohne
+    LLM messbar — eine Sonde über die Heuristik-Läufe reicht.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 

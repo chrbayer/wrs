@@ -1,0 +1,57 @@
+==============================================================================
+FUT-49 Stufe 4 (#174) — die beiden Vertragszahlen im LLM-Zweig
+  1088 Entscheidungen, 8 Spiele, 102 negotiate-Aktionen
+==============================================================================
+
+(a) SLOTS im ROHTEXT GESETZT: 76 von 124 negotiate-Aktionen (61 %)
+    [§7.9: eine hohe Quote ist die ERWARTUNG, nicht der Befund — siehe (c)]
+    ⚠ Die geparste Aktion taugt hier NICHT: ein fehlendes Feld wird zur Vorgabe, also waere sie
+      per Konstruktion zu 100 %% gefuellt.
+    Rohtext-Verteilung  term: {20: 43, 8: 32, 40: 1}
+    Rohtext-Verteilung notice: {5: 54, 2: 21, 12: 1}
+
+(b) term   Verteilung der WIRKSAMEN Werte (Vorgabe eingerechnet): {20: 74, 8: 27, 40: 1}
+    je Persona:
+      merchant     {20: 29, 8: 5}
+      warlord      {20: 45, 8: 22, 40: 1}
+
+(b) notice Verteilung der WIRKSAMEN Werte (Vorgabe eingerechnet): {5: 84, 2: 17, 12: 1}
+    je Persona:
+      merchant     {5: 29, 2: 5}
+      warlord      {5: 55, 2: 12, 12: 1}
+
+(c) IN DER BEGRUENDUNG GENANNT: 33 von 102 (32 %)   <<< das Pruefkriterium nach §7.9
+    [warlord t64 term=40 notice=12] Propose long pact with reliable p1 to secure shared win path.
+    [warlord t8 term=20 notice=5] Join strong bloc for shared win; term fixed turn 13.
+    [warlord t20 term=20 notice=5] p1 is hostile but aligns against p2; pact ends turn 36, giving us 16 turns to secure S13 and dominate.
+    [warlord t43 term=8 notice=5] Propose pact to secure south flank while attacking p2's S7. Short term (8) to allow quick exit if solo win becomes viable.
+    [warlord t46 term=20 notice=5] Secure border with p2 to focus all strength on p1. Short notice (5) allows betrayal later.
+    [warlord t60 term=8 notice=2] Propose alliance to focus on p1; offer short term (8) / notice (2) to keep option open for solo break later.
+    [warlord t64 term=8 notice=2] Propose alliance to secure shared win against p2; offer short term (8) for flexibility.
+    [warlord t68 term=8 notice=2] Propose alliance to isolate p2 and secure western flank. Short term (8) allows quick breakup if needed.
+    [warlord t71 term=8 notice=2] Propose alliance to secure southern flank against P2, freeing forces for P1/S14. Short term/notice allows betrayal later.
+    [warlord t73 term=8 notice=5] p2 is hostile but borders us; pact frees southern flank for S17 attack. Short term (8) to keep option open.
+    [warlord t88 term=8 notice=2] Propose alliance to lock north flank; offer short term (8) for flexibility.
+    [warlord t93 term=8 notice=5] Propose alliance to secure north flank against p1, enabling full southern assault on p2. Short term (8) for quick shared win.
+    [warlord t97 term=20 notice=5] Join p1-p2 bloc for shared win; term fixed to t103.
+    [warlord t4 term=8 notice=2] Secure border, combine power for dominance goal. Short term pact to keep options open.
+    [warlord t16 term=20 notice=5] Close p1 front, squeeze p3 together. Pact ends t22, fits my expansion window.
+    [warlord t17 term=20 notice=5] Propose alliance to stabilize dominance and combine strength for S6/S17 pushes. Term 20/Notice 5 balances security with flexibility.
+    [merchant t74 term=20 notice=5] Propose alliance to secure shared win with outgrown rival; term 20/notice 5.
+    [merchant t76 term=20 notice=5] Propose alliance to secure flank against p1 while we crush their center at S6. Term 20/Notice 5 balances commitment and flexibility.
+    [merchant t95 term=20 notice=5] Propose alliance to freeze p1's border while we take S6. Term 20/Notice 5 is standard; we want stability now.
+    [merchant t20 term=8 notice=2] Renew pact to keep p3 focused north/north-east, freeing our west flank for neutrals. Short term (8) lets us break if solo win looks clear.
+
+(c2) GROESSENVERGLEICH in der Begruendung: 1 von 102 (1 %)   [#175, Vergleichswert #115: 5,1 %]
+    [merchant t20 term=20] Viable partner, borders us, low power (0.2x). Alliance frees S6 and reveals p1's true strength.
+
+(d) RICHTUNG je Persona (LANG = will gebunden werden, KURZ = will die Haende frei):
+    ⚠ Ohne die Brettlage je Entscheidung ist das nur eine Persona-Signatur, keine Lagepruefung.
+    merchant     n=34  haeufigste Laufzeit 20 (85 %)
+    warlord      n=68  haeufigste Laufzeit 20 (66 %)
+
+(e) KUENDIGUNGEN, die die RESTLAUFZEIT nennen: 0 von 10
+
+(f) KONTROLLE — Bündnisereignisse ueber alle Partien: {'negotiation_started': 173, 'approved': 227, 'cancelled': 93, 'formed': 49, 'negotiation_expired': 17, 'affirmed': 87, 'terminate_initiated': 27, 'dissolved': 20, 'expired': 20, 'negotiation_blocked': 3, 'negotiation_dropped': 9, 'negotiation_obsolete': 4, 'negotiation_updated': 6, 'total_bloc': 1, 'formation_failed': 1}
+    Absagegruende der Heuristik: {'attacks_me_now': 60, 'term_too_long': 1, 'cooldown': 20, 'would_leave:allied_with_my_attacker': 1, 'would_leave:outgrows_me': 7, 'would_leave:fenced_me_in': 1}
+    Pakte durch ABLAUF beendet: 20, durch Kuendigung: 20
