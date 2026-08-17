@@ -1863,7 +1863,8 @@
        Codeänderung und Rauschen, bei n=8. **Das hätte ich vor dem Lauf prüfen müssen.**
      - ⚠ Auch ungetestet: der 20-%-Deckel selbst — er wurde nie erreicht.
 
-- **#173 ⚙ Sampling-Seed an den LLM senden — gebaut, reicht ALLEIN nicht** (LM-97, 2026-08-17).
+- **#173 ✅ Sampling-Seed an den LLM senden — gebaut; gepaarte Läufe bleiben trotzdem unmöglich**
+  (LM-97, 2026-08-17). Negatives Ergebnis mit genauer Ursache.
   Aus #172: der Zweig ist nichtdeterministisch, damit ist **kein** gepaarter Vorher/Nachher-Vergleich am
   LLM möglich — zwei Läufe derselben Fassung unterscheiden sich (1014 vs 1012 Entscheidungen, 19 vs 26
   Runden). Für die Heuristik gilt Determinismus und ist wiederholt nachgewiesen.
@@ -1886,18 +1887,32 @@
     wiederverwendetes Präfix verschiebt die Logits in den letzten Bits — unter gierigem Dekodieren
     unsichtbar, bei Temperatur 0,7 entscheidend. Lauf B startete also mit Lauf A's ganzer Partie im
     Cache. Eine feste Aufwärm-Anfrage vor jedem Lauf gleicht das **nicht** aus (gemessen).
-  - **Was fehlt, ist eine Zeile beim Serverstart.** `POST /slots/0?action=erase` antwortet mit **501**,
-    weil der Server ohne `--slot-save-path` läuft. Mit
-    `--slot-save-path /tmp/wrs-slots` am :8001-Aufruf kann der Prüfer den Cache vor jedem Arm leeren —
-    dann trägt die Induktion: gleiche Historie ⇒ gleiche Ausgabe ⇒ gleicher Spielzustand ⇒ gleiche
-    nächste Anfrage. Alternative ohne Flag: llama-server **zwischen den Armen neu starten**.
-    ⚠ Nicht selbst gemacht: der Server ist die Umgebung des Nutzers, und seine Startflags
-    (Modell, `--parallel 1`, reasoning-frei) wieder korrekt zu treffen ist nichts, was ich stillschweigend
-    tun sollte.
-  - **Was der Seed schon jetzt bringt:** innerhalb eines Laufs ist die Ziehung an (Spiel, Runde, Spieler,
-    Aufruf) gebunden statt an die Uhr — und sobald der Cache steuerbar ist, sind gepaarte A/B ohne weitere
-    Codeänderung möglich. Erster Kandidat dafür: die beiden Hälften von #175 trennen (Größenangabe gegen
-    Feldnennung), was mit einem Arm ausdrücklich nicht ging.
+  - **⚠ Der Cache war es auch nicht — und die Antwort liegt eine Schicht tiefer.** Nach dem Neustart mit
+    `--slot-save-path` (Nutzer, 2026-08-17) leert der Prüfer den Slot vor jedem Arm; die Wiederholung
+    scheitert **trotzdem**, 0 von 24. Also eine Sonde ohne jedes Sampling: zwei identische, frisch
+    vorgerechnete **gierige** Anfragen, Logprobs verglichen.
+
+    | Modell | kurzer Prompt | spielgroßer Prompt |
+    |---|---|---|
+    | **MoE** (Qwen3.6-35B-A3B, Entscheidungen) | max\|Δ\| **0,14** | **1,06** |
+    | dicht (Llama-3.3-70B, :8002) | 0,0086 | 0,00097 |
+
+    **Der Vorwärtspass ist nicht reproduzierbar.** Beim dichten Modell ist es gewöhnliches
+    CUDA-Reduktionsrauschen; beim MoE ist es **drei Größenordnungen** mehr und kippt sogar das gierige
+    Token — typisch für Expert-Routing, das mit der Batch-Zusammensetzung variiert. Damit ist es **kein
+    Seed-Problem, kein Cache-Problem und nichts, was clientseitig zu reparieren wäre.**
+  - **Der Seed bleibt drin und ist weiterhin nötig** (bei gleicher Historie und ohne Seed weicht die
+    Ausgabe ab) — er ist nur nicht hinreichend.
+  - **Konsequenz für die Methodik, und die ist die eigentliche Ausbeute:** LLM-Vergleiche bleiben
+    **ungepaart**. Sie brauchen vorab festgelegte Fragen und sind nur bei krassem Unterschied lesbar —
+    genau so sind AL-96, AL-97 und AL-98 schon geschrieben. Wer es doch gepaart will, muss am
+    **Deployment** ansetzen (dichtes Modell für Messläufe, oder CPU-Inferenz), und das ändert, *was*
+    gemessen wird — eine Entscheidung des Nutzers, keine Reparatur.
+  - ⚠ **Zwei falsche Fährten, beide von mir, beide plausibel:** erst der Seed („llama.cpp nimmt `seed`
+    entgegen" — stimmt, reicht nicht), dann der KV-Cache („gleiche Historie reproduziert" — stimmt auch,
+    war aber nicht die Ursache). Erst die Sonde **ohne Sampling** (gierig + Logprobs) hat die Frage
+    entschieden. Merksatz: bei Reproduzierbarkeit **zuerst die Arithmetik prüfen**, dann den Zustand,
+    dann den Zufall — ich bin die Reihenfolge zweimal falsch herum gegangen.
 
 - **#170 ⚖ Die Persona wirkt im Bündnisbereich nicht nachweisbar — VORERST AKZEPTIERT**
   (Entscheidung 2026-08-13). Zusammenfassung von #12, #111 und #168.
