@@ -2337,6 +2337,26 @@
   - **✅ Ergebnis: kein Wechsel** (`docs/sim-runs/qwen38-probe-179`). Der einzige Grund, der 4,5-fache
     Messkosten gerechtfertigt hätte, war Reproduzierbarkeit — widerlegt. Das MoE bleibt.
   - **Nebenfund, der beide Modelle betrifft → #180.**
+  - **⚠ NACHTRAG 2026-08-18: das dichte Modell wurde beschleunigt (`--spec-type draft-mtp`) — nachgeprüft.**
+    - **Grammatik hält** (gültiges JSON, `finish_reason: stop`) — spekulatives Dekodieren und GBNF
+      vertragen sich hier.
+    - **Tempo: 42,4 / 44,6 s je Spielerzug** gegen vorher 61 s, also ~1,4×. ⚠ Der zweite Wert entstand auf
+      **freier** Maschine und ist der langsamere — die Bandbreitenkonkurrenz war nicht der Engpass.
+      Gegenüber dem MoE (~13,5 s) bleiben ~3,2×.
+    - **Arithmetik jetzt reproduzierbar:** Vorwärtspass-Sonde `max|Δ| = 0` für kurze wie spielgroße
+      Prompts (vorher 0,05–0,39 auf demselben Modell).
+    - **Der Partie-Replay scheitert trotzdem: 0 von 24.** Prompts der ersten Runde identisch, Antworten
+      nicht — der Unterschied entsteht in der Erzeugung.
+    - **Auflösung: es ist eine RATE, kein Faktor.** 10 identische Anfragen (gleicher Seed, Cache je
+      vorher geleert): **9 von 10 gleich** → ~90 % je Aufruf, **0,9²⁴ ≈ 8 %** für eine ganze Partie.
+    - ⚠ **Eigener Fehler, wert festgehalten zu werden:** ich habe Grammatik, `cache_prompt` und
+      Promptlänge nacheinander als Ursache geprüft — mit je **einem** Vergleich. Bei 10 % Kippchance ist
+      das ein Münzwurf; zwei meiner Zwischenergebnisse widersprachen sich dann auch prompt („Grammatik
+      bricht es" / „Grammatik hält"). **Bei sporadischen Effekten zuerst die Rate messen, dann Faktoren
+      trennen.**
+    - **Was es praktisch ändert:** gepaarter **Partie**-Replay bleibt unerreichbar; ein gepaarter
+      Vergleich auf **Einzelentscheidungen** wird möglich, weil das Rauschen durch Wiederholung
+      bezifferbar ist. Das wäre der Weg für #180 und #178.
 - **#180** **`negotiate` bei `seek_ally: false` stirbt lautlos — die #45-Form, in BEIDEN Modellen**
   (Nebenfund aus #179). Das Modell gibt einen Vorschlag aus und antwortet im selben Objekt „ich suche
   keinen Verbündeten"; #112 macht `seek_ally` bindend, der Parser setzt `allow_new = false` und **verwirft

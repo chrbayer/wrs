@@ -94,6 +94,11 @@ def run(tag):
     # and llama.cpp answers with whatever it has loaded regardless of the `model` field.
     if "WRS_LLM_ENDPOINT" in os.environ:
         cmd.append("--llm-endpoint=" + os.environ["WRS_LLM_ENDPOINT"])
+    # An EMPTY value is meaningful: it turns the chat-authoring offload off and lets the decision model
+    # write its own chat lines. Needed when the prose server is down, and better stated deliberately than
+    # left to fail per call (`_author_chat_text` swallows the error, but pays the timeout every time).
+    if "WRS_LLM_CHAT_ENDPOINT" in os.environ:
+        cmd.append("--llm-chat-endpoint=" + os.environ["WRS_LLM_CHAT_ENDPOINT"])
     subprocess.run(cmd, cwd=PROJ, env=env, check=False)
     return xdg
 
