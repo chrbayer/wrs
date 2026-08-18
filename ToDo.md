@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#180`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#181`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2304,7 +2304,7 @@
   - **Prüfkriterium**, wenn gebaut: nicht die Zahl der Updates (die steigt trivial), sondern ob ein
     Gegenangebot **zu einem Abschluss führt, den die erste Fassung nicht bekommen hätte** — also Pakte,
     deren Terme sich zwischen Start und Abschluss geändert haben.
-- **#179 ⚙ Modelltest Qwen3.8-27B (dicht, Q6_K) gegen Qwen3-A3B-35B (MoE)** — auf Wunsch des Nutzers,
+- **#179 ✅ Modelltest Qwen3.8-27B (dicht, Q6_K) gegen Qwen3-A3B-35B (MoE)** — auf Wunsch des Nutzers,
   2026-08-18. Nur **ein** Entscheidungsmodell passt gleichzeitig ins VRAM, also sequenziell; das
   Chat-Modell auf :8002 blieb oben, damit genau eine Variable wechselt.
   ⚠ Kein Codeänderungsbedarf: llama.cpp **ignoriert das `model`-Feld** (nachgemessen) und stolpert nicht
@@ -2328,7 +2328,34 @@
   - **3. Qualität: läuft sauber, Aussage steht aus.** 0 Fallbacks, Grammatik greift, Begründungen zitieren
     die vorberechneten Werte („S4 (estDef6) and S13 (estDef15) are too strong to take this turn").
     Kurzprobe (2 Partien × 40 Runden) läuft; ⚠ n=2 trägt statistisch nichts, die Einheit ist die Partie.
-  - **Entscheidung des Nutzers:** Kurzprobe zu Ende laufen lassen, dann entscheiden.
+  - **3b. ⚠ Mein Befund aus Partie 1 war falsch und ist zurückgezogen.** Dort: 0 Diplomatie-Aktionen,
+    80× `seek_ally: false` bei 111 angebotenen Kandidatenzeilen — ich hatte „das Modell macht keine
+    Diplomatie" berichtet. **Partie 2: 34 Aktionen und mehr Territorium als das MoE.** Partie-spezifisch,
+    nicht modell-spezifisch. Die Bedingung dafür hatte ich vorher benannt; sie ist eingetreten.
+    Über beide Partien: Territorium 5,63 gegen 5,34, Diplomatie 34 gegen 64 Aktionen — **auf n=2 kein
+    behauptbarer Unterschied**. 0 Fallbacks, Grammatik sauber.
+  - **✅ Ergebnis: kein Wechsel** (`docs/sim-runs/qwen38-probe-179`). Der einzige Grund, der 4,5-fache
+    Messkosten gerechtfertigt hätte, war Reproduzierbarkeit — widerlegt. Das MoE bleibt.
+  - **Nebenfund, der beide Modelle betrifft → #180.**
+- **#180** **`negotiate` bei `seek_ally: false` stirbt lautlos — die #45-Form, in BEIDEN Modellen**
+  (Nebenfund aus #179). Das Modell gibt einen Vorschlag aus und antwortet im selben Objekt „ich suche
+  keinen Verbündeten"; #112 macht `seek_ally` bindend, der Parser setzt `allow_new = false` und **verwirft
+  die Aktion, ohne dass irgendetwas zurückkommt**.
+  | T ≤ 40 | ausgegebene `negotiate` | davon verworfen |
+  |---|---|---|
+  | Qwen3.8 rot1 | 12 | **10 (83 %)** |
+  | MoE rot0 | 10 | 2 (20 %) |
+  | MoE rot1 | 12 | 4 (33 %) |
+  Über die MoE-Läufe rund **27 %** aller Vorschläge — eine Aktion, die das Modell für getan hält, und aus
+  der es nie etwas lernt. **Die Bindung selbst ist richtig** (#112 wollte „unabhängig bleiben" als
+  *Antwort* erzwingen); falsch ist, dass die Grammatik den Widerspruch zulässt.
+  - **Reparatur mit Präzedenzfall:** `_diplo_rules` macht die falsche Typ/Id-Paarung schon heute
+    **unerreichbar** statt sie hinterher zu verwerfen. Hier geht dasselbe, weil `seek_ally` im
+    Wurzelobjekt **vor** `diplomacy` steht: `allypart` verzweigt in „false → Liste ohne `negotiate`" und
+    „true → mit". Kostet keine Serveränderung und keinen zweiten Aufruf.
+  - ⚠ **Vor der Messung klären, was das Kriterium ist:** nicht „mehr Pakte" (trivial), sondern ob die
+    zusätzlich *durchkommenden* Vorschläge zu Abschlüssen führen — und ob `seek_ally: true` dadurch
+    häufiger wird, was die eigentliche Absicht von #112 war.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 

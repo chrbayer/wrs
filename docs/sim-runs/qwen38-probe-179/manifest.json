@@ -1,0 +1,26 @@
+[
+ {
+  "tag": "s42-rot0",
+  "slots": [
+   "LLM:warlord",
+   "LLM:merchant",
+   "balanced",
+   "fortress"
+  ],
+  "out": "/home/chrbayer/wrs-sim/qwen38-probe/s42-rot0",
+  "xdg": "/home/chrbayer/wrs-sim/qwen38-probe/xdg/s42-rot0",
+  "secs": 4983.9
+ },
+ {
+  "tag": "s42-rot1",
+  "slots": [
+   "LLM:merchant",
+   "balanced",
+   "fortress",
+   "LLM:warlord"
+  ],
+  "out": "/home/chrbayer/wrs-sim/qwen38-probe/s42-rot1",
+  "xdg": "/home/chrbayer/wrs-sim/qwen38-probe/xdg/s42-rot1",
+  "secs": 6271.1
+ }
+]
