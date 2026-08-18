@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#179`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#180`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2304,6 +2304,31 @@
   - **Prüfkriterium**, wenn gebaut: nicht die Zahl der Updates (die steigt trivial), sondern ob ein
     Gegenangebot **zu einem Abschluss führt, den die erste Fassung nicht bekommen hätte** — also Pakte,
     deren Terme sich zwischen Start und Abschluss geändert haben.
+- **#179 ⚙ Modelltest Qwen3.8-27B (dicht, Q6_K) gegen Qwen3-A3B-35B (MoE)** — auf Wunsch des Nutzers,
+  2026-08-18. Nur **ein** Entscheidungsmodell passt gleichzeitig ins VRAM, also sequenziell; das
+  Chat-Modell auf :8002 blieb oben, damit genau eine Variable wechselt.
+  ⚠ Kein Codeänderungsbedarf: llama.cpp **ignoriert das `model`-Feld** (nachgemessen) und stolpert nicht
+  über `chat_template_kwargs`.
+  - **1. Determinismus: WIDERLEGT — und meine Erklärung aus #173 gleich mit.**
+
+    | max\|Δ\|, spielgroßer Prompt | Wiederholungen | gieriger Text verschieden |
+    |---|---|---|
+    | **Qwen3.8-27B (dicht)** | **0,052 / 0,387** | **2 von 3** |
+    | Llama-3.3-70B (dicht) | 0,0045 / 0,0039 | 0 von 3 |
+    | Qwen3-A3B (MoE) | 0,10–1,06 | — |
+
+    „Dicht statt MoE" war **nicht** die erklärende Variable — das neue dichte Modell ist hundertmal
+    verrauschter als das dichte 70B. Warum die Llama-Installation stabil ist, bleibt **ungeklärt**.
+    **Operative Regel:** Reproduzierbarkeit ist eine Eigenschaft des konkreten Modells samt Installation
+    und muss **je Modell** gemessen werden — die Sonde kostet zwei Minuten. LM-97 und die Notizen sind
+    korrigiert.
+  - **2. Geschwindigkeit: ~4,5× langsamer.** 61 s je Spielerzug (Stage 1+2) gegen ~13,5 s beim MoE,
+    gemessen über 17 Züge. Folge: ein voller gemischter Tisch **~27 h statt 5,5 h** — das trifft jede
+    künftige LLM-Messung, nicht nur diesen Test.
+  - **3. Qualität: läuft sauber, Aussage steht aus.** 0 Fallbacks, Grammatik greift, Begründungen zitieren
+    die vorberechneten Werte („S4 (estDef6) and S13 (estDef15) are too strong to take this turn").
+    Kurzprobe (2 Partien × 40 Runden) läuft; ⚠ n=2 trägt statistisch nichts, die Einheit ist die Partie.
+  - **Entscheidung des Nutzers:** Kurzprobe zu Ende laufen lassen, dann entscheiden.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 
