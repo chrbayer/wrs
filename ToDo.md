@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#181`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#182`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2400,6 +2400,31 @@
   - ⚠ **Vor der Messung klären, was das Kriterium ist:** nicht „mehr Pakte" (trivial), sondern ob die
     zusätzlich *durchkommenden* Vorschläge zu Abschlüssen führen — und ob `seek_ally: true` dadurch
     häufiger wird, was die eigentliche Absicht von #112 war.
+- **#181 ⚙ Entscheidungsqualität dreier Modelle vergleichen — ohne eine einzige Partie** (Wunsch des
+  Nutzers, 2026-08-18: qwen-moe gegen qwen3.8-27B gegen llama3.3-70B).
+  - **Der Hebel ist die Messform, nicht die Rechenzeit.** Bisher kostete jeder LLM-Vergleich einen
+    Achtpartien-Lauf (5–28 h), war **ungepaart** (#173) und darum nur bei krassen Unterschieden lesbar.
+    Statt dessen bekommt jedes Modell **denselben festen Satz archivierter Stage-1-Anfragen** vorgelegt:
+    auf dem Brett gepaart, Sekunden statt Stunden je Entscheidung, und **modellwechsel-tauglich**, weil
+    die Arme nacheinander laufen können (nur ein Modell passt ins VRAM).
+  - **Gebaut:** `tools/decision_ab.py` (`extract` / `run`, fortsetzbar) und
+    `tools/analyze_decision_ab.py`. Brettsatz liegt in `docs/sim-runs/decision-ab-181/prompts.json` —
+    40 Anfragen, **je 20 aus einem MoE- und einem Qwen3.8-Lauf**.
+    - ⚠ **Nach Quelle ausbalanciert**, weil die Bretter eines Laufs von dem Modell geformt sind, das ihn
+      gespielt hat. Nur aus MoE-Partien zu ziehen hieße, jedes andere Modell auf fremdem Terrain zu
+      prüfen — ein Vorteil, den man erst hinterher bemerkt.
+    - ⚠ **Nur Züge MIT Diplomatie-Optionen**, sonst wären die Fragen 4 und 5 vakuum-leer.
+    - ⚠ **Permissive Grammatik für alle Arme.** Im Spiel bindet `_diplo_rules` jeden Aktionstyp an die
+      diesmal legalen ids (LM-41) — das würde hier einen Qualitätsunterschied **verstecken**. Zustandsfrei
+      darf jedes Modell eine beliebige id nennen, und die id-Disziplin wird messbar (#109s Befund).
+    - ⚠ **Cache vor JEDEM Aufruf geleert**, sonst wäre die Prompt-Reihenfolge eine verdeckte Variable.
+  - **Vorregistrierte Fragen:** (1) Selbstkonsistenz über Wiederholungen — liefert nebenbei die
+    **Reproduktionsrate je Modell**, die für das MoE noch fehlt (#179); (2) formale Gültigkeit;
+    (3) Zitatquote der vorgerechneten Größen (#115-Vergleichswert 5,1 %); (4) Diplomatie-Beteiligung samt
+    **#180-Widersprüchen**; (5) Term-Argumente nach §7.9.
+  - ⚠ **Was es NICHT misst: die Folgen.** Eine Entscheidung, die für sich gut aussieht, kann im Spiel
+    schlecht sein. Bewusster Tausch — bei acht Partien trägt eine Ergebnismessung ohnehin nichts (#170).
+  - **Offen: Läufe.** Kein Server geladen (Stand 2026-08-18). Reihenfolge egal, aber je Modell einmal.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 
