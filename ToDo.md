@@ -2334,8 +2334,32 @@
     nicht modell-spezifisch. Die Bedingung dafür hatte ich vorher benannt; sie ist eingetreten.
     Über beide Partien: Territorium 5,63 gegen 5,34, Diplomatie 34 gegen 64 Aktionen — **auf n=2 kein
     behauptbarer Unterschied**. 0 Fallbacks, Grammatik sauber.
-  - **✅ Ergebnis: kein Wechsel** (`docs/sim-runs/qwen38-probe-179`). Der einzige Grund, der 4,5-fache
-    Messkosten gerechtfertigt hätte, war Reproduzierbarkeit — widerlegt. Das MoE bleibt.
+  - **Ergebnis (Stand 2026-08-18): offen, und es hängt an EINER noch fehlenden Zahl.**
+    ⚠ Mein erstes Urteil („kein Wechsel", `docs/sim-runs/qwen38-probe-179`) beruhte darauf, dass
+    Reproduzierbarkeit **nirgends** zu haben sei. Das gilt nicht mehr: **spekulatives Dekodieren geht nur
+    mit dem neuen Modell** (Nutzer, 2026-08-18) — beim MoE ist `--spec-type` nicht ohne Weiteres möglich.
+    Damit steht ~90 % Reproduktion je Aufruf gegen ~3,2× Messkosten.
+
+    | | MoE (Qwen3-A3B) | Qwen3.8-27B + spec |
+    |---|---|---|
+    | s je Spielerzug | ~13,5 | ~43 |
+    | Logit-Abweichung, spielgroß | bis 1,06 | **0** |
+    | Reproduktion je Aufruf | **ungemessen** | ~90 % |
+    | gepaarte Einzelentscheidungen | ? | möglich |
+    | Spielstärke / Diplomatie | ununterscheidbar bei n=2 | ununterscheidbar |
+
+  - **⚠ Die fehlende Zahl ist die Reproduktionsrate des MoE — und sie kostet zwei Minuten.** Ich habe beim
+    MoE nur **Logit-Abweichungen** gemessen, nie die **Ausgabe-Reproduktion**. Δ bis 1 nat legt eine
+    niedrige Rate nahe, aber das ist eine Vermutung. Zehn identische Anfragen mit gleichem Seed, Cache je
+    vorher geleert, verschiedene Ausgaben zählen — **sobald das MoE wieder geladen ist, vor jeder weiteren
+    Modellentscheidung.**
+    - Rate hoch (≳70 %): Einzelentscheidungs-A/B geht auch dort → das MoE gewinnt über die Geschwindigkeit.
+    - Rate nahe null: der dichte Weg ist der **einzige** zu gepaarten Messungen, und dann sind 3,2 % …
+      3,2× Messkosten der Preis dafür.
+  - **Warum das mehr wert ist, als es klingt:** ein Einzelentscheidungs-A/B braucht **gar keine Partien** —
+    es spielt archivierte Prompts erneut ab. 200 Bretter × 2 Varianten sind ein paar Stunden statt eines
+    8-Partien-Laufs, und es beantwortet genau die Fragen, die #176 und #178 mangels Paarung offenlassen
+    mussten.
   - **Nebenfund, der beide Modelle betrifft → #180.**
   - **⚠ NACHTRAG 2026-08-18: das dichte Modell wurde beschleunigt (`--spec-type draft-mtp`) — nachgeprüft.**
     - **Grammatik hält** (gültiges JSON, `finish_reason: stop`) — spekulatives Dekodieren und GBNF
