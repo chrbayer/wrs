@@ -311,6 +311,20 @@ func _test_grammar_and_parser() -> void:
 			_fail("GBNF rule name '%s' contains an underscore — llama.cpp rejects the WHOLE grammar"
 				% m.get_string(1))
 
+	# ⚠ A root rule must NOT end in `ws`. `ws ::= [ \t\n]*` is unbounded, so a trailing one lets the
+	# model keep emitting whitespace after the finished JSON — nothing forces it to stop. llama and qwen
+	# happen to emit EOS and never fell in; gemma-4-31B hit the token limit EVERY turn: 18 526 characters
+	# of answer, 99.2 % of it whitespace, 614 s for one turn against 3-9 s. It also produced the
+	# 56 925-character outlier in the llama stage-2 run (#181), which looked like a model quirk and was
+	# this hole. Checked on ALL THREE grammars, since the defect sat in each of them.
+	for pair in [["stage1", LlmPromptBuilder.stage1_grammar(Ruleset.new(), {})],
+			["stage2", LlmPromptBuilder.stage2_grammar(Ruleset.new())],
+			["single", LlmPromptBuilder.single_call_grammar(Ruleset.new(), {})]]:
+		for line in str(pair[1]).split("\n"):
+			if line.begins_with("root") and line.strip_edges().ends_with(" ws"):
+				_fail("%s grammar: the root rule ends in `ws` — the model may emit unbounded "
+					% pair[0] + "whitespace after the JSON and never stop")
+
 	# ⚠ The ablation has to remove the paragraph AND the grammar fields TOGETHER. Half an ablation is
 	# worse than none: the arm would believe it is measuring a world without the term while the model
 	# could still emit one, and the comparison would silently be between two versions of the same thing.

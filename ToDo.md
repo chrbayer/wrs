@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#183`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#184`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2489,6 +2489,24 @@
     - Offen: dieselbe Messung für qwen-moe und qwen3.8 (je ein Modellwechsel, ein Aufruf).
   - Offen: `run_checks.sh snap` deckt eine Runde eines Bretts ab. Ein zweiter Schnappschuss aus einer
     Partie mit Stationen und aktiven Schildlinien würde mehr Engine-Fläche treffen (→ #183 bei Bedarf).
+
+- **#183 ✅ Grammatikleck: die Wurzelregel endete auf `ws`, das Modell hörte nie auf** (LM-99, gefunden
+  beim Vorscreening von gemma-4-31B am 2026-08-19).
+  - `root ::= "{" … "}" ws` mit `ws ::= [ \t\n]*` erlaubt **hinter** dem fertigen JSON beliebig viel
+    Leerraum. Nichts zwingt zum Stopp. llama und qwen setzen von sich aus EOS und fielen nie hinein.
+  - **gemma fiel jedes Mal hinein:** Stufe 2 dauerte **614 s** statt 3–9 s und lieferte **18 526 Zeichen,
+    davon 99,2 % Leerraum** — das eigentliche JSON waren 250 Zeichen. Nach der Reparatur: **13,9 s und
+    250 Zeichen**, also 44× schneller.
+  - ⚠ **Rückwirkend erklärt es den llama-Ausreißer aus #181**: die 56 925-Zeichen-Antwort mit 300
+    Wiederholungen eines Einrückungsblocks war kein Modellmarotte, sondern dieselbe Lücke. Ich hatte sie
+    als Modellqualität verbucht — falsch.
+  - Behoben in allen drei Wurzelregeln (`stage1_grammar`, `stage2_grammar`, `single_call_grammar`).
+    **Riegel** in `run_checks.sh term`, gegengeprüft: mit wieder eingebautem Fehler schlägt er an und
+    benennt die Grammatik.
+  - ⚠ **Offen und davon unabhängig:** gemma schlägt `from: -1, to: -1` vor — Platzhalter statt echter
+    System-IDs, alle Vorschläge werden verworfen. Kein Grammatikproblem. Eine Grammatik, die `from`/`to`
+    auf die tatsächlich legalen IDs einschränkt, würde diese Fehlerklasse unmöglich machen (Entwurfs-
+    frage, keine Reparatur).
 
 - **#181 ⚙ Entscheidungsqualität dreier Modelle vergleichen — ohne eine einzige Partie** (Wunsch des
   Nutzers, 2026-08-18: qwen-moe gegen qwen3.8-27B gegen llama3.3-70B).

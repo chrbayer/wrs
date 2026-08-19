@@ -779,6 +779,7 @@ static func single_call_instruction() -> String:
 ## name characters, so an "orders_obj" rule makes the whole grammar fail to parse (HTTP 400 "failed to
 ## parse grammar") — which the engine then reports as an empty response and silently falls back to the
 ## heuristic AI for every turn.
+## ⚠ Kein abschliessendes `ws` — siehe die Begruendung bei `stage1_grammar`.
 static func single_call_grammar(ruleset = null, state: Dictionary = {}) -> String:
 	var lines: Array[String] = []
 	var seen := {}
@@ -797,7 +798,7 @@ static func single_call_grammar(ruleset = null, state: Dictionary = {}) -> Strin
 				continue
 			seen[name] = body
 			lines.append("%s ::=%s" % [name, body])
-	lines.insert(0, "root    ::= \"{\" ws \"\\\"doctrine\\\"\" ws \":\" ws doctrine-obj ws \",\" ws \"\\\"orders\\\"\" ws \":\" ws orders-obj ws \"}\" ws")
+	lines.insert(0, "root    ::= \"{\" ws \"\\\"doctrine\\\"\" ws \":\" ws doctrine-obj ws \",\" ws \"\\\"orders\\\"\" ws \":\" ws orders-obj ws \"}\"")
 	return "\n".join(lines)
 
 
@@ -2034,8 +2035,14 @@ static func _gbnf_alt(values: Array) -> String:
 	return " | ".join(parts)
 
 
+## ⚠ KEIN abschliessendes `ws` in einer Wurzelregel. `ws ::= [ \t\n]*` ist unbegrenzt — steht es hinter
+## der schliessenden Klammer, erlaubt die Grammatik nach dem fertigen JSON beliebig viel Leerraum, und
+## nichts zwingt das Modell zu stoppen. llama und qwen setzen von sich aus EOS und fielen nie hinein;
+## gemma-4-31B lief jedes Mal bis ins Token-Limit: 18 526 Zeichen Antwort, davon 99,2 % Leerraum, 614 s
+## fuer EINE Runde gegen 3-9 s bei llama. Derselbe Riss erzeugte den 56 925-Zeichen-Ausreisser im
+## llama-Stufe-2-Lauf (ToDo #181). Das Leerraum-`ws` gehoert ZWISCHEN die Felder, nie ans Ende.
 static func stage1_grammar(ruleset = null, state: Dictionary = {}) -> String:
-	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws allypart ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
+	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws allypart ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}"
 notes   ::= "[" ws ( note ( ws "," ws note )* ws )? "]"
 note    ::= "{" ws "\\"p\\"" ws ":" ws int ws "," ws "\\"trust\\"" ws ":" ws trustval ws "," ws "\\"why\\"" ws ":" ws string ws "}"
 trustval ::= "\\"hostile\\"" | "\\"wary\\"" | "\\"neutral\\"" | "\\"reliable\\""
@@ -2077,9 +2084,10 @@ ws      ::= [ \\t\\n]*"""
 ## GBNF grammar that forces a well-formed Stage 2 orders object. FUT-45 P2: the stations/shields keys and the
 ## attack "raid" field are removed from the root/attack rule when those modules are off (unreferenced
 ## sub-rules stay — harmless), keeping the grammar consistent with output_schema/_map_orders.
+## ⚠ Kein abschliessendes `ws` — siehe die Begruendung bei `stage1_grammar`.
 static func stage2_grammar(ruleset = null) -> String:
 	var rs := _rs(ruleset)
-	var g := """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws moves ws "," ws "\\"reinforce\\"" ws ":" ws moves ws "," ws "\\"production\\"" ws ":" ws prods ws "," ws "\\"stations\\"" ws ":" ws stations ws "," ws "\\"shields\\"" ws ":" ws shields ws "}" ws
+	var g := """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws moves ws "," ws "\\"reinforce\\"" ws ":" ws moves ws "," ws "\\"production\\"" ws ":" ws prods ws "," ws "\\"stations\\"" ws ":" ws stations ws "," ws "\\"shields\\"" ws ":" ws shields ws "}"
 attacks ::= "[" ws ( attack ( ws "," ws attack )* ws )? "]"
 attack  ::= "{" ws "\\"from\\"" ws ":" ws int ws "," ws "\\"to\\"" ws ":" ws int ws "," ws "\\"bombers\\"" ws ":" ws bool ws "," ws "\\"raid\\"" ws ":" ws bool ws "}"
 moves   ::= "[" ws ( move ( ws "," ws move )* ws )? "]"
