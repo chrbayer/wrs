@@ -39,6 +39,11 @@ run_mp_test.sh             — MP-Integrationstest gegen echten headless Server 
 tools/mp_integration_test.gd — skriptgesteuerter WebSocket-Client dafür (Szenarien via --scenario=)
 tools/save_load_test.gd    — Save/Load-Regression: Modul-Toggles überleben den Round-Trip (RS-18)
 tools/deferred_gather_test.gd — beim Serverstart wiederhergestellte Partie sammelt KI-Züge erst beim Reconnect (MP-77a)
+tools/snapshot_ab.py       — Schnappschuss-Durchgang je Modell (#182 Schicht B): dieselben 12 Bretter,
+                             slot-rotiert, Persona als lateinisches Quadrat. Merkt den Heuristik-
+                             RUECKFALL mit — ohne ihn saehe ein langsames Modell besser aus
+tools/snapshot_raw.py      — dessen eigentliche Kennzahl: was das Modell VORSCHLUG gegen das, was der
+                             Parser durchliess. ⚠ Auf dem geparsten Zugsatz waere sie immer 100 %
 tools/fixtures/            — Schnappschuss-Fixture fuer `run_checks.sh snap` (ToDo #182): Zustand,
                              EINGEFRORENER Zugsatz und Goldwert. Die Zuege sind Daten, keine KI —
                              eine KI-/Persona-Aenderung darf den Goldwert NICHT bewegen

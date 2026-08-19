@@ -2468,6 +2468,25 @@
     warlord), je mit eigenem Goldwert. Beim Prüfen läuft **kein Modell und keine KI**; der zweite Satz
     bringt Engine-Fläche, weil das LLM andere Ziele angreift (201 statt 196 Jäger). Der Goldwert ist bei einer Balance-Änderung **bewusst** neu zu setzen, mit
     Begründung im Commit — er ist kein Rauschen, das man wegdrückt.
+  - **Schicht B ist gefahren (2026-08-19, llama3.3):** `tools/snapshot_ab.py` legt jedem Modell
+    DIESELBEN 12 eingefrorenen Bretter vor (4 Seeds × Runde 8/16/24, `docs/sim-runs/snapshot-ab/`),
+    slot-rotiert mit Persona als lateinischem Quadrat. 46 Entscheidungen, 43 min.
+    - ⚠ **Die naheliegende Kennzahl war wertlos.** Die Gültigkeit der GEPARSTEN Züge ergab exakt
+      100,0 % in jeder Aufschlüsselung — weil `LlmAiController` einen Vorschlag genau dann verwirft,
+      wenn Quelle nicht eigen / Ziel nicht angreifbar / Quelle belegt / zu wenig Schiffe. Wer den
+      Zugsatz auszählt, misst den **Parser**. Ersetzt durch `tools/snapshot_raw.py`, das den ROHTEXT
+      liest und zählt, was vorgeschlagen wurde und was durchkam. Gegenprobe: akzeptiert == die
+      `fleet_orders` der Engine in allen 45 Läufen, die Regeln sind also exakt nachgebildet.
+    - **Befund llama3.3:** 63 Vorschläge, **58 akzeptiert (92,1 %)**, **5 verworfen (7,9 %) —
+      ausnahmslos „Quelle gehört dem Spieler nicht"**. Kein unbekanntes Ziel, kein Selbstangriff.
+      3 von 45 Runden ohne einen Zug. Median 35,5 s je Entscheidung.
+    - ⚠ **Der Rückfall verfälscht jeden Modellvergleich.** Der Controller fällt bei JEDEM Fehler
+      still auf die Heuristik zurück; eine Runde lief in einen 900-s-Timeout und stand danach in den
+      Ergebnissen, als hätte das Modell entschieden. Das dreht die Messung um — ein **langsameres**
+      Modell sähe besser aus, weil die Heuristik einspringt. Der Treiber liest den Marker jetzt aus
+      `llm_eval.jsonl`, beide Auswertungen schließen solche Runden aus und benennen sie.
+    - ⚠ Persona-/Slot-Tabellen liegen bei, sind mit n=10–12 aber **Kontrolle, kein Befund**.
+    - Offen: dieselbe Messung für qwen-moe und qwen3.8 (je ein Modellwechsel, ein Aufruf).
   - Offen: `run_checks.sh snap` deckt eine Runde eines Bretts ab. Ein zweiter Schnappschuss aus einer
     Partie mit Stationen und aktiven Schildlinien würde mehr Engine-Fläche treffen (→ #183 bei Bedarf).
 
