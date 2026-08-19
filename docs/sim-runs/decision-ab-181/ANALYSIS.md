@@ -1,85 +1,81 @@
-# Entscheidungsqualität auf identischen Brettern: das MoE verhandelt, das dichte Modell schweigt (2026-08-19)
+# Drei Modelle auf identischen Brettern: das MoE ist schneller UND besser (2026-08-19)
 
 **Frage (ToDo #181).** Wie unterscheidet sich die **Entscheidungsqualität** zwischen qwen-moe
-(Qwen3-A3B-35B) und Qwen3.8-27B? Llama-3.3 blieb auf Wunsch außen vor.
+(Qwen3.6-35B-A3B), Qwen3.8-27B (dicht) und Llama-3.3-70B (dicht)?
 
-**Aufbau — und der Grund, warum er neu ist.** Kein Partienlauf. Beide Modelle bekommen **denselben festen
-Satz von 40 archivierten Stage-1-Anfragen**, je 20 aus einem MoE- und einem Qwen3.8-Lauf, je 3
-Wiederholungen = 120 Aufrufe je Modell. Damit ist der Vergleich **auf dem Brett gepaart** — die stärkste
-Rauschquelle (welches Brett) fällt weg —, und die Arme können nacheinander laufen, was der VRAM-Grenze
-entgegenkommt. Permissive Grammatik für beide, Cache vor jedem Aufruf geleert.
+**Aufbau.** Keine Partien. Alle drei bekommen **denselben eingefrorenen Satz von 40 archivierten
+Stage-1-Anfragen**, je 20 aus einem MoE- und einem Qwen3.8-Lauf, je 3 Wiederholungen = 120 Aufrufe je
+Modell. Permissive Grammatik fuer alle, Cache vor jedem Aufruf geleert. Damit ist der Vergleich **auf dem
+Brett gepaart** — die staerkste Rauschquelle faellt weg —, und die Arme konnten nacheinander laufen, was
+der VRAM-Grenze entgegenkommt (nur ein Modell passt gleichzeitig).
+
+⚠ **Vorab festgelegt**, um nicht hinterher die schoenste von acht Spalten zu waehlen:
+**Gate** = Gueltigkeit; **primaer** = Diplomatie-Beteiligung und Zitatquote, **je Aufruf**; alles andere
+beschreibend.
 
 ---
 
-## 1. Technisch: beide tadellos
+## 1. Gate: alle drei bestehen
 
-| | qwen-moe | qwen38 |
-|---|---|---|
-| Aufrufe | 120 | 120 |
-| Fehler / unparsebar / abgeschnitten | **0 / 0 / 0** | **0 / 0 / 0** |
-| s je Aufruf (Median) | **15,8** | 43,8 |
-
-## 2. Diplomatie: der Unterschied ist groß und quellenunabhängig
-
-| | qwen-moe | qwen38 |
-|---|---|---|
-| `seek_ally: true` | **13/40 (33 %)** | **1/40 (2,5 %)** |
-| Zug mit Diplomatie-Aktion | **22/40 (55 %)** | **6/40 (15 %)** |
-| Laufzeit gesetzt / begründet | 8 / 3 | 1 / 1 |
-| #180-Widerspruch (`negotiate` bei `seek_ally:false`) | 2 | 0 |
-
-⚠ **Robustheitsprüfung, weil die Hälfte der Bretter aus Qwen3.8s eigenen Partien stammt** — der Verdacht
-war, das Modell könnte auf fremdem Terrain benachteiligt sein. Es hält in **beide** Richtungen:
-
-| Modell | Brettquelle | `seek_ally` | mit Aktion |
+| | llama33 | qwen-moe | qwen38 |
 |---|---|---|---|
-| qwen-moe | mixed175 (MoE-Partien) | 25 % | 65 % |
-| qwen-moe | qwen38-probe | **40 %** | 45 % |
-| qwen38 | mixed175 | 0 % | 5 % |
-| qwen38 | qwen38-probe (eigene) | 5 % | 25 % |
+| Aufrufe | 120 | 120 | 120 |
+| Fehler / unparsebar / abgeschnitten | **0 / 0 / 0** | **0 / 0 / 0** | **0 / 0 / 0** |
 
-Das MoE ist auf **fremden** Brettern sogar aktiver; Qwen3.8 bleibt auch auf den **eigenen** passiv. Der
-frühere Eindruck aus der Kurzprobe (Partie 1: null Diplomatie, Partie 2: normal) löst sich damit auf:
-Partie 2 war die Ausnahme, nicht die Regel.
+Die permissive GBNF haelt ueber drei verschiedene Modellfamilien hinweg. Kein Fallback, kein Abschneiden.
 
-⚠ Die 0 Widersprüche bei Qwen3.8 sind **keine Tugend** — wer kaum verhandelt, kann sich dabei auch nicht
-widersprechen.
+## 2. Primaere Kennzahlen, je Aufruf
 
-## 3. Zitatquote: MoE vorn
+| | llama33 | **qwen-moe** | qwen38 |
+|---|---|---|---|
+| **zitiert Vorgerechnetes** | **1/120 (0,8 %)** | **58/120 (48 %)** | 48/120 (40 %) |
+| **Zug mit Diplomatie-Aktion** | 2/120 (1,7 %) | **41/120 (34 %)** | 9/120 (7,5 %) |
+| `seek_ally: true` | 6/120 | **27/120** | 1/120 |
+| s je Aufruf (Median) | 102,5 | **15,8** | 43,8 |
 
-| | qwen-moe | qwen38 |
-|---|---|---|
-| `reason` nennt eine vorgerechnete Größe | **31/40 (78 %)** | 24/40 (60 %) |
+**Das MoE gewinnt jede primaere Kennzahl — und ist dabei 2,8x bzw. 6,5x schneller.**
 
-⚠ **Nicht mit #115s 5,1 % vergleichen.** Dort ging es um *Diplomatie*-Begründungen und einen Fakt aus dem
-Sammelblock; hier ist es das `reason`-Feld der Doktrin, wo `estDef`/`CAN-TAKE` ohnehin zu Hause sind.
-Verglichen werden dürfen nur die beiden Spalten miteinander.
+Der Llama-Befund ist der schaerfste: **1 Zitat in 120 Aufrufen**. Seine Begruendungen sind halb so lang
+(Median 110 gegen 249 Zeichen) und generische Strategieprosa — *"Continuing to press the attack against
+p0 ... provides a secure flank"* — ohne jeden Bezug auf `estDef`, `CAN-TAKE`, `prod<N>`, die der Prompt an
+**jede** Option schreibt. Das trifft die Entwurfspraemisse direkt: der Prompt sagt ausdruecklich *"every
+option below is ALREADY scored for you — do NOT recompute, trust them and pick"*. Ein Modell, das die
+Werte nie nennt, benutzt die Vorberechnung nicht.
 
-## 4. ⚠ Reproduzierbarkeit: die Hoffnung ist auch für das dichte Modell tot
+⚠ Es *koennte* sie nutzen, ohne sie zu benennen; messbar ist das nicht. Die Zitatquote ist der etablierte
+Ersatzindikator dieses Projekts (#115), und die halbierte Begruendungslaenge stuetzt die Lesart.
 
-Gleicher Seed (777), dieselben 10 Bretter, je 3 Wiederholungen:
+Eine Feinheit, die gegen ein simples Ranking spricht: **Llama sagt haeufiger `seek_ally: true` als
+Qwen3.8** (6 gegen 1), **handelt aber seltener** (2 gegen 9). Absicht und Tat fallen bei ihm auseinander;
+Qwen3.8 handelt still. Beide liegen weit unter dem MoE.
 
-| | 3× wortgleich |
-|---|---|
-| qwen-moe | **0 von 10** |
-| Qwen3.8 + `--spec-type draft-mtp` | **0 von 10** |
+## 3. Beschreibendes
 
-Alle 60 Antworten verschieden. **Das korrigiert meinen Befund vom Vortag:** die dort gemessenen „9 von 10"
-galten für einen **kurzen synthetischen** Prompt (~2k Token). Auf echten Spielbrettern (~9k Token)
-reproduziert **keines** der beiden Modelle. Gegenprobe: der feste Seed war nachweislich gesetzt
-(777/777/777), und zwei Einzelaufrufe auf einem echten Brett weichen ebenfalls ab.
+| | llama33 | qwen-moe | qwen38 |
+|---|---|---|---|
+| Laufzeit gesetzt / begruendet | 0 / 0 | 8 / 3 | 1 / 1 |
+| #180-Widerspruch | 0 | 2 | 0 |
+| gleiche Antwort trotz Seedwechsel | 0/40 | 0/40 | 0/40 |
 
-**Folge:** gepaarte LLM-Vergleiche bleiben unmöglich — auch mit spekulativem Dekodieren. Was bleibt und
-trägt, ist die **Paarung auf dem Brett** (identische Eingaben, Wiederholungen zum Ausmitteln), also genau
-das Instrument dieses Laufs.
+⚠ Die 0 Widersprueche bei llama und qwen38 sind **keine Tugend** — wer kaum verhandelt, kann sich dabei
+auch nicht widersprechen. (Der Widerspruch ist seit LM-98 ohnehin grammatikalisch unmoeglich.)
+
+## 4. Reproduzierbarkeit: fuer keines der Modelle
+
+Gleicher Seed, dieselben 10 Bretter, je 3 Wiederholungen: **0 von 10 bei qwen-moe UND bei Qwen3.8** (mit
+`--spec-type draft-mtp`). Alle 60 Antworten verschieden. Die frueher gemessenen "9 von 10" galten einem
+**kurzen synthetischen** Prompt (~2k Token); auf echten Brettern (~9k) reproduziert keines.
+
+**Folge:** gepaarte LLM-Vergleiche bleiben unmoeglich. Was traegt, ist die Paarung auf dem **Brett** — also
+genau dieses Instrument.
 
 ## 5. Ergebnis
 
-**Das MoE bleibt Entscheidungsmodell**, und diesmal auf Qualitätsgründen statt nur auf Geschwindigkeit:
-es sucht viermal so oft ein Bündnis, handelt dreieinhalbmal so oft, zitiert häufiger die vorgerechneten
-Größen — bei **2,8× kürzerer** Antwortzeit. Für ein Spiel, dessen aktuelle Entwicklungslinie
-Bündnisökonomie ist, ist das der Unterschied zwischen Mitspielen und Zuschauen.
+**Das MoE bleibt Entscheidungsmodell**, und zwar auf jeder gemessenen Achse zugleich: dreimal so oft eine
+Diplomatie-Aktion wie das naechstbeste, 60x so oft ein Zitat wie Llama, und die kuerzeste Antwortzeit.
+Fuer ein Spiel, dessen Entwicklungslinie Buendnisoekonomie ist, ist der Diplomatie-Abstand der Unterschied
+zwischen Mitspielen und Zuschauen.
 
-⚠ **Was dieser Lauf nicht misst: die Folgen.** Ein Modell, das seltener verhandelt, könnte damit
-richtigliegen. Dagegen steht nur, dass die Partienläufe (#175, #179) keinen Territorialvorteil für
-Qwen3.8 zeigen — und dass das Spiel Diplomatie als Mechanik anbietet, die genutzt werden soll.
+⚠ **Was dieser Lauf nicht misst: die Folgen.** Ein Modell, das seltener verhandelt oder die vorgerechneten
+Zahlen ignoriert, koennte trotzdem gut spielen. Genau dafuer entsteht als naechstes die
+Snapshot-Auswertung — Zustand laden, Zuege anwenden, eine Runde aufloesen, Wirkung messen.

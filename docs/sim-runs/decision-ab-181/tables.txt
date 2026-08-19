@@ -1,20 +1,25 @@
-================================================================
+==============================================================================================
 ToDo #181 — Entscheidungsqualität je Modell, gleicher Brettsatz
 ⚠ misst die ENTSCHEIDUNG, nicht ihre Folgen
-================================================================
-                                         qwen-moe         qwen38
-Bretter                                        40             40
-Aufrufe                                       120            120
-Fehler (HTTP/Timeout)                           0              0
-unparsebar                                      0              0
-abgeschnitten (length)                          0              0
-gleiche Antwort trotz Seedwechsel            0/40           0/40
-zitiert Vorgerechnetes                      31/40          24/40
-seek_ally true                              13/40           1/40
-Zug mit Diplomatie-Aktion                   22/40           6/40
-#180-Widerspruch                                2              0
-Laufzeit gesetzt / begruendet               8 / 3          1 / 1
-s je Aufruf (Median)                         15.8           43.8
+==============================================================================================
+                                          llama33       qwen-moe         qwen38     s2-llama33
+Bretter                                        40             40             40              0
+Aufrufe                                       120            120            120              0
+Fehler (HTTP/Timeout)                           0              0              0              0
+unparsebar                                      0              0              0              0
+abgeschnitten (length)                          0              0              0              0
+gleiche Antwort trotz Seedwechsel            0/40           0/40           0/40              -
+zitiert Vorgerechnetes                       1/40          31/40          24/40            0/0
+seek_ally true                               2/40          13/40           1/40            0/0
+Zug mit Diplomatie-Aktion                    1/40          22/40           6/40            0/0
+#180-Widerspruch                                0              2              0              0
+Laufzeit gesetzt / begruendet               0 / 0          8 / 3          1 / 1          0 / 0
+— je AUFRUF —                                                                                 
+zitiert (je Aufruf)                         1/120         58/120         48/120              -
+seek_ally true (je Aufruf)                  6/120         27/120          1/120              -
+Aktion (je Aufruf)                          2/120         41/120          9/120              -
+Prompt-Token (Median)                           -              -              -              -
+s je Aufruf (Median)                        102.5           15.8           43.8              -
 
 Hinweise:
   · 'gleiche Antwort trotz Seedwechsel' = alle Wiederholungen eines Bretts wortgleich, OBWOHL
