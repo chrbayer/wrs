@@ -1,0 +1,83 @@
+{
+	"0": {
+		"diplomacy_actions": [],
+		"fleet_orders": [
+			{
+				"bombers": 0,
+				"fighters": 27,
+				"source_id": 4,
+				"target_id": 3
+			},
+			{
+				"bombers": 0,
+				"fighters": 13,
+				"source_id": 6,
+				"target_id": 4
+			}
+		],
+		"intercept_orders": [],
+		"patrol_orders": [],
+		"production_changes": [
+			{
+				"mode": 0,
+				"system_id": 17
+			},
+			{
+				"mode": 0,
+				"system_id": 19
+			}
+		],
+		"station_actions": []
+	},
+	"1": {
+		"diplomacy_actions": [
+			{
+				"notice_rounds": 5,
+				"partner_id": 0,
+				"term_rounds": 20,
+				"type": "negotiate"
+			}
+		],
+		"fleet_orders": [
+			{
+				"bombers": 0,
+				"fighters": 18,
+				"source_id": 7,
+				"target_id": 13
+			}
+		],
+		"intercept_orders": [],
+		"patrol_orders": [
+			{
+				"bombers": 0,
+				"cyclic": false,
+				"fighters": 3,
+				"source_id": 15,
+				"waypoint": {
+					"__v2": [
+						385.941345214844,
+						488.968170166016
+					]
+				}
+			}
+		],
+		"production_changes": [],
+		"station_actions": []
+	},
+	"3": {
+		"diplomacy_actions": [],
+		"fleet_orders": [
+			{
+				"bombers": 0.0,
+				"departure_turn": 20.0,
+				"fighters": 12.0,
+				"source_id": 1.0,
+				"target_id": 15.0
+			}
+		],
+		"intercept_orders": [],
+		"patrol_orders": [],
+		"production_changes": [],
+		"station_actions": []
+	}
+}

@@ -98,6 +98,12 @@ func _ready() -> void:
 
 	_write_summary(out_dir)
 	print("Simulator: done. Results in %s" % out_dir)
+	# ⚠ Ein fehlgeschlagener Replay MUSS den Exit-Code tragen. Hier stand `quit(0)` unbedingt — ein
+	# Abnahmeschritt, der immer 0 zurueckgibt, besteht auch dann, wenn er nichts geprueft hat.
+	for _r in _results:
+		if (_r as Dictionary).get("replay", false) and not (_r as Dictionary).get("ok", true):
+			get_tree().quit(1)
+			return
 	get_tree().quit(0)
 
 
@@ -154,7 +160,7 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	# nachweislich; ihn zu benutzen ist billiger und sicherer, als den Aufbau ein fuenftes Mal
 	# abzuschreiben. Dieselbe Ueberlegung wie bei `resolve_one_turn`.
 	if not str(_cfg.get("replay_snapshot", "")).is_empty():
-		return _replay_snapshot(game, str(_cfg["replay_snapshot"]), n)
+		return await _replay_snapshot(game, str(_cfg["replay_snapshot"]), n)
 
 	# FUT-45 P2/P6: ruleset module overrides (e.g. --diplomacy=0 --stations=0). _start_game already built
 	# game_ruleset from the engine toggles; these override individual modules not yet exposed as toggles so
@@ -192,6 +198,23 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	var timed_out := false
 	printraw("          ")  # indent for dot progress line
 	while game.current_turn <= _cfg["max_turns"]:
+		# ToDo #182 — Schnappschuss GANZ am Rundenanfang: vor den Dauerauftraegen und vor PHASE 1.
+		#
+		# ⚠ Diese Zeile stand einmal weiter unten, direkt vor `resolve_one_turn` — dem Kommentar nach
+		# "vor der Aufloesung", und das stimmte auch. Nur waren die Zuege dieser Runde da laengst
+		# erteilt UND angewandt: der Replay fragte die KI nach einer Runde, die sie schon entschieden
+		# hatte, die Garnison war verplant, die Flotten unterwegs — und er bekam bei allen vier
+		# Spielern null Flottenbefehle zurueck. Das sah nach einem KI-Fehler aus und war der Zeitpunkt.
+		# Der Schnappschuss muss den Zustand tragen, aus dem die Entscheidungen HERVORGEHEN.
+		if not _cfg["snapshot_dir"].is_empty() \
+				and str(game.current_turn) in _cfg["snapshot_turns"]:
+			# ⚠ Der SEED benennt den Schnappschuss, nicht ein Laufindex: derselbe Seed erzeugt dieselbe
+			# Partie, also ist der Name reproduzierbar und ueber Laeufe hinweg vergleichbar.
+			var _sp: String = "%s/snap_s%d_t%d.json" % [_cfg["snapshot_dir"], game_seed,
+				game.current_turn]
+			if game.write_save_envelope(_sp, "snap_s%d_t%d" % [game_seed, game.current_turn]):
+				printraw("S")
+
 		# Standing orders first (mirrors _resolve_turn in GameSession)
 		for pid in range(n):
 			if not game._is_player_eliminated(pid):
@@ -258,16 +281,6 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 		for pid in range(n):
 			if not game._is_player_eliminated(pid):
 				active_before.append(pid)
-
-		# ToDo #182 — Schnappschuss VOR der Aufloesung, wenn diese Runde angefordert wurde.
-		if not _cfg["snapshot_dir"].is_empty() \
-				and str(game.current_turn) in _cfg["snapshot_turns"]:
-			# ⚠ Der SEED benennt den Schnappschuss, nicht ein Laufindex: derselbe Seed erzeugt dieselbe
-			# Partie, also ist der Name reproduzierbar und ueber Laeufe hinweg vergleichbar.
-			var _sp: String = "%s/snap_s%d_t%d.json" % [_cfg["snapshot_dir"], game_seed,
-				game.current_turn]
-			if game.write_save_envelope(_sp, "snap_s%d_t%d" % [game_seed, game.current_turn]):
-				printraw("S")
 
 		# ToDo #182 — eine Aufloesung, zwei Nutzer. `active_before` bleibt hier, der Callback schliesst
 		# darueber; es wird VOR der Aufloesung gebildet und gehoert dem Aufrufer.
@@ -516,6 +529,9 @@ func _parse_args() -> bool:
 			if args.get("snapshot-turns", "") != "" else []),
 		"snapshot_dir": args.get("snapshot-dir", ""),
 		"replay_snapshot": args.get("replay-snapshot", ""),
+		"replay_orders": args.get("replay-orders", ""),
+		"dump_orders": args.get("dump-orders", ""),
+		"expect": args.get("expect", ""),
 		"log_level": log_level,
 		"log_level_name": log_level_name,
 		"victory": victory_raw,
@@ -614,24 +630,218 @@ func _replay_snapshot(game, path: String, n: int) -> Dictionary:
 			game.players.size()])
 		return {"replay": true, "ok": false, "reason": "empty"}
 	var pn: int = game.players.size()
+
+	# ⚠ SL-43 — TYPtest auf dem geladenen Gedaechtnis, kein Werttest. JSON macht aus 26 eine 26.0:
+	# numerisch gleich, aber die KI fragt an sieben Stellen `x is int`, um Gewusstes von `"?"` zu
+	# unterscheiden. Kam eine Zahl als Float zurueck, galt die ganze erinnerte Lage als unbekannt und
+	# die KI rechnete mit ihren Ersatzwerten — still, in JEDEM geladenen Spielstand. Der Riegel steht
+	# hier und nicht im save/load-Test, weil dessen headless-Ladepfad an fehlenden UI-Knoten abbricht,
+	# BEVOR das Gedaechtnis gesetzt wird: dort waere er gruen, ohne je eine Zahl gesehen zu haben.
+	var mem_int := 0
+	var mem_float := 0
+	for _pid in game.system_memory:
+		for _sid in game.system_memory[_pid]:
+			var _e: Dictionary = game.system_memory[_pid][_sid]
+			for _f in ["owner_id", "fighter_count", "bomber_count", "battery_count", "seen_turn"]:
+				var _v = _e.get(_f, "?")
+				if _v is int:
+					mem_int += 1
+				elif typeof(_v) == TYPE_FLOAT:
+					mem_float += 1
+	# Ein Zaehler deckt beides ab: die Regression (Floats > 0) UND den Leerlauf (int == 0).
+	if mem_float > 0 or mem_int == 0:
+		printerr("[replay] GEDAECHTNIS-TYPEN falsch: %d int, %d FLOAT (SL-43)" % [mem_int, mem_float])
+		return {"replay": true, "ok": false, "reason": "memory_types",
+			"mem_int": mem_int, "mem_float": mem_float}
+	print("[replay] Gedaechtnis: %d gemerkte Zahlen, alle int (SL-43)" % mem_int)
+
+	# ⚠ Zufallsstrom NACH dem Laden neu setzen. Der Aufbau vor dem Laden verbraucht Zufall, und wie
+	# viel haengt an `--map` und `--tactics` — derselbe Schnappschuss lieferte mit `--map=small` 180
+	# und ohne 186 Jaeger. Ein Goldwert darf nicht an Argumenten haengen, die das Brett gar nicht mehr
+	# bestimmen: ab hier entscheidet nur noch Schnappschuss + Seed.
+	seed(int(_cfg.get("base_seed", 0)))
+
 	var before: Dictionary = _measure_state(game, pn)
+
+	# Der Rundenanfang muss dem normalen Lauf gleichen: dort laufen die Dauerauftraege VOR PHASE 1,
+	# und ihre Flotten stehen der KI in derselben Runde nicht mehr als Garnison zur Verfuegung.
+	for _pid in range(pn):
+		if not game._is_player_eliminated(_pid):
+			game._execute_standing_orders(_pid)
+
+	# ⚠ ZWEI SCHICHTEN, und die Trennung ist der ganze Punkt.
+	#
+	#   `--replay-orders=<datei>`  Zuege kommen als DATEN aus der Fixture. Persona-frei und vollstaendig
+	#     deterministisch: geprueft wird ausschliesslich die ENGINE — Kampf, Produktion, Rebellion,
+	#     Buendnisaufloesung, Sieg. Eine Aenderung an der KI bewegt die Erwartung NICHT.
+	#   ohne die Option         Zuege kommen von der KI (Heuristik oder LLM). Das ist eine MESSUNG, kein
+	#     Goldwert — beim LLM waere einer ohnehin unmoeglich (Reproduktion 0 von 10 auf echten Brettern).
+	#
+	# Ohne die Trennung wuerde ein Release-Test KI- und Engine-Aenderungen vermischen: er schlaege an,
+	# wenn sich eine Persona aendert, und eine echte Engine-Aenderung koennte von einer KI-Aenderung in
+	# Gegenrichtung VERDECKT werden.
+	var frozen: Dictionary = {}
+	var orders_path: String = str(_cfg.get("replay_orders", ""))
+	if not orders_path.is_empty():
+		var fh := FileAccess.open(orders_path, FileAccess.READ)
+		if fh == null:
+			printerr("[replay] Zugsatz nicht lesbar: %s" % orders_path)
+			return {"replay": true, "ok": false, "reason": "orders_unreadable"}
+		var parsed = JSON.parse_string(fh.get_as_text())
+		fh.close()
+		if typeof(parsed) != TYPE_DICTIONARY:
+			printerr("[replay] Zugsatz unbrauchbar: %s" % orders_path)
+			return {"replay": true, "ok": false, "reason": "orders_malformed"}
+		frozen = _orders_from_json(parsed)
+
+	var used: Dictionary = {}
+	var pending: Dictionary = {}  # pid -> decisions (PHASE 1 sammelt, PHASE 2 wendet an)
 	for pid in range(pn):
 		if game.players[pid].is_eliminated:
 			continue
-		var dec: Dictionary = GameSession.compute_ai_decisions(game, pid,
-			game.players[pid].ai_tactic, game.players[pid].ai_state, [], game.current_turn,
-			game.alliance_negotiations)
-		game.players[pid].ai_state = GameSession.apply_decisions(game, pid, dec,
+		var dec: Dictionary
+		if frozen.is_empty():
+			# SCHICHT B — die Zuege kommen von der KI. Und der LLM-Zweig gehoert ausdruecklich dazu:
+			# ein Schnappschuss, den nur die Heuristik befahren kann, misst die Zugqualitaet des
+			# Modells nicht, um die es geht. Hier steht dieselbe Verzweigung wie im normalen Lauf.
+			if int(game.players[pid].ai_tactic) == int(Player.AiTactic.LLM):
+				var llm = game._get_llm_controller(pid, game.players[pid].llm_persona)
+				game.update_system_memory_for_player(pid)
+				dec = await llm.execute_turn_async(
+					pid, game.players[pid].ai_tactic, game.systems, game.fleets_in_transit,
+					game.system_memory, game.shield_lines, game.shield_activations, game.stations,
+					game.players[pid].ai_state, game.pending_combat_reports.get(pid, []),
+					game.current_turn, game.alliances, game.alliance_negotiations, game.players,
+					game._contested_system_ids, game._next_contested_rotation_turn,
+					game._chat_messages, game._relations_to_array())
+			else:
+				# ⚠ Die Kampfmeldungen der Vorrunde MUESSEN mit: die KI entscheidet aus ihnen
+				# (Gegenangriff, Verteidigungsmodus). Hier stand einmal `[]`, und der Replay erzeugte
+				# nach einer Kampfrunde still ANDERE Zuege als die Originalpartie.
+				dec = GameSession.compute_ai_decisions(game, pid,
+					game.players[pid].ai_tactic, game.players[pid].ai_state,
+					game.pending_combat_reports.get(pid, []), game.current_turn,
+					game.alliance_negotiations)
+		else:
+			# ⚠ `production_changes` und `fleet_orders` liest apply_decisions DIREKT, nicht ueber .get() —
+			# fehlen sie, stuerzt es ab statt still nichts zu tun. Darum hier auffuellen.
+			var raw = frozen.get(str(pid), {})
+			dec = {"production_changes": raw.get("production_changes", []),
+				"fleet_orders": raw.get("fleet_orders", []),
+				"patrol_orders": raw.get("patrol_orders", []),
+				"intercept_orders": raw.get("intercept_orders", []),
+				"station_actions": raw.get("station_actions", []),
+				"diplomacy_actions": raw.get("diplomacy_actions", [])}
+		# ⚠ ALLE Schluessel, die `apply_decisions` liest. `patrol_orders` fehlte hier einmal, und eine
+		# eingefrorene Fixture haette die Patrouillen still verloren — im Vergleich faellt so etwas
+		# nicht auf, weil beide Seiten dieselbe Luecke haetten.
+		used[str(pid)] = {"production_changes": dec.get("production_changes", []),
+			"fleet_orders": dec.get("fleet_orders", []),
+			"patrol_orders": dec.get("patrol_orders", []),
+			"intercept_orders": dec.get("intercept_orders", []),
+			"station_actions": dec.get("station_actions", []),
+			"diplomacy_actions": dec.get("diplomacy_actions", [])}
+		pending[pid] = dec
+
+	# ⚠ PHASE 2 getrennt, genau wie im normalen Lauf (FUT-46 S2). Hier stand einmal ein einziger
+	# Durchlauf, der je Spieler sofort anwandte — und damit entschied p1 gegen ein Brett, auf dem p0s
+	# Flotten schon abgeflogen waren. Der Replay erzeugte dadurch andere Zuege als die Originalpartie.
+	for pid in range(pn):
+		if not pending.has(pid):
+			continue
+		var dec2: Dictionary = pending[pid]
+		game.players[pid].ai_state = GameSession.apply_decisions(game, pid, dec2,
 			game.current_turn).get("new_ai_state", {})
-		game._apply_diplomacy_actions(pid, dec.get("diplomacy_actions", []))
+		game._apply_diplomacy_actions(pid, dec2.get("diplomacy_actions", []))
+
+	# ⚠ Den benutzten Zugsatz herausschreiben, damit eine Fixture EINMAL aus einem Lauf entsteht und
+	# danach eingefroren ist. `ai_state` bleibt bewusst draussen: das ist KI-Innenleben, kein Zug.
+	var dump: String = str(_cfg.get("dump_orders", ""))
+	if not dump.is_empty():
+		var dh := FileAccess.open(dump, FileAccess.WRITE)
+		if dh != null:
+			dh.store_string(JSON.stringify(_orders_to_json(used), "\t"))
+			dh.close()
+			print("[replay] Zugsatz geschrieben: %s" % dump)
 	var vr: Dictionary = resolve_one_turn(game, _cfg.get("victory", "dom60"),
 		_cfg.get("allied_victory", false), pn)
 	var after: Dictionary = _measure_state(game, pn)
 	print("[replay] %s  T%d->%d  Systeme %s -> %s | Jaeger %s -> %s" % [path.get_file(),
 		before["turn"], after["turn"], str(before["systems"]), str(after["systems"]),
 		str(before["fighters"]), str(after["fighters"])])
-	return {"replay": true, "ok": true, "snapshot": path.get_file(),
-		"before": before, "after": after, "winner": int(vr["winner"])}
+
+	# ⚠ Der Goldwert-Vergleich muss sagen, WAS sich geaendert hat, nicht nur DASS etwas anders ist.
+	# Ein "differs" zwingt den Naechsten, den Lauf von Hand zu wiederholen; "p1 Jaeger 104 -> 97"
+	# zeigt sofort, ob eine Kampf- oder eine Produktionsaenderung dahintersteckt.
+	var expect_path: String = str(_cfg.get("expect", ""))
+	if expect_path.is_empty():
+		return {"replay": true, "ok": true, "snapshot": path.get_file(),
+			"before": before, "after": after, "winner": int(vr["winner"])}
+	var eh := FileAccess.open(expect_path, FileAccess.READ)
+	if eh == null:
+		printerr("[replay] Erwartung nicht lesbar: %s" % expect_path)
+		return {"replay": true, "ok": false, "reason": "expect_unreadable"}
+	var exp = JSON.parse_string(eh.get_as_text())
+	eh.close()
+	if typeof(exp) != TYPE_DICTIONARY:
+		printerr("[replay] Erwartung unbrauchbar: %s" % expect_path)
+		return {"replay": true, "ok": false, "reason": "expect_malformed"}
+	var diffs: Array = []
+	for field in ["systems", "fighters", "bombers"]:
+		if not (exp as Dictionary).has(field):
+			continue
+		var want: Array = (exp as Dictionary)[field]
+		var got: Array = after[field]
+		for pi in range(mini(want.size(), got.size())):
+			if int(want[pi]) != int(got[pi]):
+				diffs.append("p%d %s %d -> %d" % [pi, field, int(want[pi]), int(got[pi])])
+	if int((exp as Dictionary).get("winner", -1)) != int(vr["winner"]):
+		diffs.append("Sieger %d -> %d" % [int((exp as Dictionary).get("winner", -1)),
+			int(vr["winner"])])
+	if diffs.is_empty():
+		print("[replay] ERWARTUNG ERFUELLT (%d Spieler)" % pn)
+		return {"replay": true, "ok": true, "snapshot": path.get_file(),
+			"before": before, "after": after, "winner": int(vr["winner"])}
+	printerr("[replay] ERWARTUNG VERFEHLT: %s" % ", ".join(diffs))
+	return {"replay": true, "ok": false, "reason": "expect_mismatch",
+		"diffs": diffs, "before": before, "after": after}
+
+
+## ⚠ JSON kennt keinen Vector2. `JSON.stringify` macht daraus den STRING "(385.9, 488.9)", und beim
+## Zurueckladen fliegt `var wp: Vector2 = order["waypoint"]` mit "String an Vector2" auseinander —
+## eine eingefrorene Fixture waere also unbrauchbar gewesen, und zwar erst beim Anwenden, nicht beim
+## Schreiben. Darum hin und zurueck ueber eine ausdrueckliche Form.
+static func _orders_to_json(v):
+	if v is Vector2:
+		return {"__v2": [v.x, v.y]}
+	if v is Array:
+		var a: Array = []
+		for e in v:
+			a.append(_orders_to_json(e))
+		return a
+	if v is Dictionary:
+		var d: Dictionary = {}
+		for k in v:
+			d[k] = _orders_to_json(v[k])
+		return d
+	return v
+
+
+static func _orders_from_json(v):
+	if v is Dictionary:
+		if v.has("__v2"):
+			var xy: Array = v["__v2"]
+			return Vector2(float(xy[0]), float(xy[1]))
+		var d: Dictionary = {}
+		for k in v:
+			d[k] = _orders_from_json(v[k])
+		return d
+	if v is Array:
+		var a: Array = []
+		for e in v:
+			a.append(_orders_from_json(e))
+		return a
+	return v
 
 
 ## Die Kennzahlen einer Runde, JE SPIELER — sonst liesse sich eine Wirkung keinem Zug zuordnen.

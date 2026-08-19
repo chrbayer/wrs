@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#182`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#183`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2413,6 +2413,64 @@
     zusätzlich *durchkommenden* Vorschläge zu Abschlüssen führen — und ob `seek_ally: true` dadurch
     häufiger wird, was die eigentliche Absicht von #112 war. Das Instrument dafür ist
     `tools/decision_ab.py` (#181), nicht ein Partienlauf.
+- **#182 ✅ Schnappschuss-Replay: eine Runde aus festem Zustand, zwei Schichten** (Wunsch des Nutzers,
+  2026-08-18/19: „können wir auch schon die snapshot Variante vorbereiten? das können wir auch später
+  immer noch als Schnelltest für die Absicherung von Release verwenden" — und dann: „Dann muss es aber
+  auch eindeutig sein und nicht Persona getrieben, das soll ja am Ende nicht nur aus der Heuristik
+  sondern insbesondere aus dem LLM Zweig kommen.").
+  - **Die Zweiteilung ist der ganze Punkt.**
+    - **Schicht A — `--replay-orders`:** die Züge kommen als DATEN aus einer eingefrorenen Datei. Es
+      läuft **keine KI**, also ist der Goldwert persona-frei und misst ausschließlich die ENGINE
+      (Kampf, Produktion, Rebellion, Bündnisauflösung, Sieg). Das ist der Release-Riegel
+      (`run_checks.sh snap`). Strukturell garantiert, nicht nur gemessen: `compute_ai_decisions` wird
+      auf diesem Pfad nie aufgerufen; drei `WRS_ABLATE`-Varianten bestätigen es.
+    - **Schicht B — ohne die Option:** die Züge kommen von der KI. **Der LLM-Zweig gehört ausdrücklich
+      dazu** — `AiTactic.LLM` läuft über `execute_turn_async`, dieselbe Verzweigung wie im normalen
+      Lauf. Das ist eine MESSUNG, nie ein Goldwert: für das LLM wäre einer ohnehin unmöglich
+      (Reproduktion 0 von 10 auf echten Brettern, #173).
+  - **Abgenommen wurde nicht „es läuft", sondern: erzeugt der Replay dieselben Züge wie die
+    Originalpartie in genau dieser Runde?** Das hängt nicht am Kampf-Zufall und ist darum der scharfe
+    Test. Ergebnis nach vier Reparaturen: **T10 und T20 exakt identisch** (Spieler, Quelle, Ziel,
+    Jäger, Bomber).
+  - ⚠ **Vier Fehler, die diese Prüfung gefunden hat — und die der Augenschein alle durchgelassen hätte:**
+    1. **Der Schnappschuss stand am falschen Punkt der Runde.** Die Zeile lag „vor der Auflösung", was
+       stimmte — aber hinter den Daueraufträgen und hinter PHASE 1+2. Die Züge der Runde waren also
+       schon erteilt UND angewandt. Der Replay fragte die KI nach einer Runde, die sie bereits
+       entschieden hatte: Garnison verplant, Flotten unterwegs, **null Flottenbefehle bei allen vier
+       Spielern**. Das sah zwei Stunden lang nach einem KI-Fehler aus. Jetzt ganz am Rundenanfang, und
+       nachgewiesen: Schnappschuss bei T == `per_turn` T−1, exakt.
+    2. **⚠ Erinnerte Zahlen kamen als Float zurück — und das ist KEIN Werkzeugfehler, sondern ein
+       Spielfehler.** JSON kennt eine Zahl; `fighter_count: 26` wird 26.0. Die KI unterscheidet an
+       **sieben** Stellen mit `x is int`, ob sie eine Feindstärke KENNT oder nur `"?"` erinnert. Ein
+       Float ist kein int — also galt nach **jedem Laden** die ganze erinnerte Lage als unbekannt, und
+       die KI rechnete mit ihren Ersatzwerten (5 Jäger, 0.0). Still, ohne Meldung, in jedem geladenen
+       Spielstand und jeder MP-Synchronisierung. → SL-43.
+    3. **Der Replay verletzte FUT-46s gather↔apply-Trennung**: er wandte je Spieler sofort an, also
+       entschied p1 gegen ein Brett, auf dem p0s Flotten schon abgeflogen waren.
+    4. **Der Zugsatz war unvollständig und nicht round-trip-fähig**: `patrol_orders` fehlte (eine
+       eingefrorene Fixture hätte die Patrouillen still verloren — im Vergleich fällt das nicht auf,
+       weil **beide Seiten dieselbe Lücke** hätten), und `JSON.stringify` macht aus dem Vector2-Wegpunkt
+       den String `"(385.9, 488.9)"`, der erst beim ANWENDEN auseinanderfliegt, nicht beim Schreiben.
+  - **Zwei weitere Vakuum-Fallen geschlossen:** der Simulator endete unbedingt in `quit(0)` — ein
+    Abnahmeschritt, der immer 0 zurückgibt, besteht auch dann, wenn er nichts geprüft hat. Und der
+    Ausgang hing an den Aufbau-Argumenten (`--map=small` → 180 Jäger, ohne → 186), weil der Aufbau vor
+    dem Laden Zufall verbraucht; jetzt wird nach dem Laden neu geseedet (SIM-12).
+  - ⚠ **Was der Replay NICHT kann:** die Originalauflösung bitgenau nachbilden. Der Kampf-Zufallsstrom
+    steht nicht im Spielstand. Reproduzierbar sind die ZÜGE (exakt) und der Replay in sich (gleicher
+    Seed → gleiches Ergebnis) — und genau das braucht ein Goldwert.
+  - ⚠ **Gemessen wird EINE Runde.** Ein Zug, der kurzfristig verliert, kann langfristig richtig sein;
+    das entscheidet dieses Werkzeug nicht.
+  - **Requirements:** SIM-10 (Zeitpunkt), SIM-11 (die zwei Schichten), SIM-12 (Reseed), SIM-13
+    (vollstaendiger, round-trip-faehiger Zugsatz), SIM-14 (`--expect` + Exit-Code), SL-43 (int-Typen),
+    SL-44 (Kampfmeldungen im Spielstand).
+  - **Fixture:** `tools/fixtures/snap_s1000_t20.json` mit ZWEI eingefrorenen Zugsätzen auf demselben
+    Brett — `orders_s1000_t20.json` (Heuristik) und `orders_llm_s1000_t20.json` (LLM-Zweig, Persona
+    warlord), je mit eigenem Goldwert. Beim Prüfen läuft **kein Modell und keine KI**; der zweite Satz
+    bringt Engine-Fläche, weil das LLM andere Ziele angreift (201 statt 196 Jäger). Der Goldwert ist bei einer Balance-Änderung **bewusst** neu zu setzen, mit
+    Begründung im Commit — er ist kein Rauschen, das man wegdrückt.
+  - Offen: `run_checks.sh snap` deckt eine Runde eines Bretts ab. Ein zweiter Schnappschuss aus einer
+    Partie mit Stationen und aktiven Schildlinien würde mehr Engine-Fläche treffen (→ #183 bei Bedarf).
+
 - **#181 ⚙ Entscheidungsqualität dreier Modelle vergleichen — ohne eine einzige Partie** (Wunsch des
   Nutzers, 2026-08-18: qwen-moe gegen qwen3.8-27B gegen llama3.3-70B).
   - **Der Hebel ist die Messform, nicht die Rechenzeit.** Bisher kostete jeder LLM-Vergleich einen

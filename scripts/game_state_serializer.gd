@@ -41,6 +41,12 @@ static func serialize(game: Node) -> Dictionary:
 		"stats_combat_foes": _serialize_stats_foes(game._stats_combat_foes),
 		"stats_territory": _serialize_stats_territory(game._stats_territory),
 		"fleet_blip_memory": _serialize_fleet_blip_memory(game._fleet_blip_memory),
+		# ToDo #182: die noch nicht gelesenen Kampfmeldungen der VORrunde. Sie sind rundenfluechtig
+		# und standen darum nie im Spielstand — aber die KI entscheidet aus ihnen (Gegenangriff,
+		# Verteidigungsmodus). Ohne sie ist ein Schnappschuss NICHT selbsttragend: der Replay einer
+		# Runde nach einem Kampf erzeugte andere Zuege als die Originalpartie, und zwar still.
+		# Additiver Schluessel wie `stats_history` — ein aelterer Spielstand hat ihn schlicht nicht.
+		"pending_combat_reports": _serialize_pending_reports(game.pending_combat_reports),
 	}
 
 
@@ -80,6 +86,7 @@ static func serialize_reveal_for_player(game: Node, player_id: int) -> Dictionar
 	s.erase("stats_combat")
 	s.erase("stats_combat_foes")
 	s.erase("stats_territory")
+	s.erase("pending_combat_reports")  # ToDo #182: KI-Eingabe, kein Brettzustand
 	return s
 
 
@@ -91,6 +98,9 @@ static func serialize_for_player(game: Node, player_id: int, fow_enabled: bool =
 	if not fow_enabled:
 		var s := serialize(game)
 		s["fow_enabled"] = false
+		# ToDo #182: KI-Eingabe, kein Brettzustand — und was hier drin steht, geht ueber die Leitung.
+		# Draussen lassen heisst: der Schnappschuss-Schluessel ist KEINE Protokollaenderung.
+		s.erase("pending_combat_reports")
 		return s
 	# FUT-48 SC-08 / stage 3: the fog lifts once the game is over, and for a player who is already
 	# out — they cannot act on it any more, and the review is the point of the statistics screen for
@@ -355,6 +365,8 @@ static func deserialize(data: Dictionary, game: Node) -> void:
 	# System memory
 	game.system_memory = _deserialize_system_memory(data["system_memory"])
 	game._stats_history = _deserialize_stats_history(data.get("stats_history", {}))
+	game.pending_combat_reports = _deserialize_pending_reports(
+		data.get("pending_combat_reports", {}))
 	game._stats_combat = _deserialize_stats_combat(data.get("stats_combat", {}))
 	game._stats_combat_foes = _deserialize_stats_foes(data.get("stats_combat_foes", {}))
 	game._stats_territory = _deserialize_stats_territory(data.get("stats_territory", {}))
@@ -580,12 +592,44 @@ static func _serialize_system_memory(system_memory: Dictionary) -> Dictionary:
 	return out
 
 
+## ⚠ Die Schluessel sind SPIELER-IDs. Ueber JSON werden sie zu Strings, und `.has(pid)` mit einem
+## int findet danach nichts — still, ohne Fehler. Darum beim Laden zurueck auf int.
+static func _serialize_pending_reports(reports: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pid in reports:
+		out[str(pid)] = (reports[pid] as Array).duplicate(true)
+	return out
+
+
+static func _deserialize_pending_reports(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pkey in d:
+		out[int(pkey)] = (d[pkey] as Array).duplicate(true)
+	return out
+
+
+## ⚠ Die WERTE muessen wieder int werden, nicht nur die Schluessel.
+##
+## JSON kennt nur eine Zahl: `fighter_count: 26` kommt als 26.0 zurueck. Numerisch ist das egal —
+## aber die KI unterscheidet an sieben Stellen mit `x is int`, ob sie eine Staerke KENNT oder nur
+## `"?"` erinnert (`_deserialize` laesst den String in Ruhe). Ein Float ist kein int, also galt nach
+## jedem Laden jede erinnerte Feindstaerke als unbekannt, und die KI rechnete mit ihren Ersatzwerten
+## (5 Jaeger bzw. 0.0) statt mit dem, was sie gesehen hatte. Still, ohne Fehlermeldung, in JEDEM
+## geladenen Spielstand — gefunden ueber den Schnappschuss-Replay (ToDo #182), der nach einer
+## Kampfrunde andere Zuege erzeugte als die Originalpartie.
+const _MEMORY_INT_FIELDS := ["owner_id", "fighter_count", "bomber_count", "battery_count",
+	"seen_turn"]
+
 static func _deserialize_system_memory(d: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for pkey in d:
 		var inner: Dictionary = {}
 		for skey in d[pkey]:
-			inner[int(skey)] = (d[pkey][skey] as Dictionary).duplicate(true)
+			var entry: Dictionary = (d[pkey][skey] as Dictionary).duplicate(true)
+			for f in _MEMORY_INT_FIELDS:
+				if entry.has(f) and typeof(entry[f]) == TYPE_FLOAT:
+					entry[f] = int(entry[f])
+			inner[int(skey)] = entry
 		out[int(pkey)] = inner
 	return out
 

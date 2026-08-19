@@ -3,6 +3,8 @@
 #
 #   1. parse    every scripts/*.gd and tools/*.gd is parseable
 #   2. sim      a short headless simulation actually plays games to a winner
+#   2b. snap    a frozen order set on a fixed snapshot resolves to a golden outcome — the ENGINE
+#              alone, since the moves are data and no AI runs (ToDo #182)
 #   3. save     save/load restores the module set a game was played with (RS-18)
 #   4. al69    persona-gated alliance betrayal decided correctly (AL-69 pure-function unit test)
 #   5. alhaz   client-side alliance ingestion: JSON float/int hazard + the MP personalised shape
@@ -29,7 +31,7 @@
 #  20. hotseat two humans + an AI play three rounds; the handover screen stays leavable (UI-43)
 #  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (parse sim save al69 alhaz blip raid notice term stats
+# Usage: ./run_checks.sh [step ...]  (parse sim snap save al69 alhaz blip raid notice term stats
 # defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit
 # hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
@@ -43,7 +45,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim save al69 alhaz blip raid notice term stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
+    STEPS=(parse sim snap save al69 alhaz blip raid notice term stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -84,6 +86,35 @@ run_sim() {
         echo "$out" | tail -15
         verdict 1 "sim" "expected 2 finished games, got $games"
     fi
+}
+
+run_snap() {
+    step_header "snap"
+    local out rc
+    # Schicht A: die Zuege kommen als DATEN aus der Fixture, nicht von der KI. Geprueft wird damit
+    # ausschliesslich die ENGINE — Kampf, Produktion, Rebellion, Buendnisaufloesung, Sieg. Eine
+    # Aenderung an der KI oder an einer Persona darf diesen Schritt NICHT bewegen; tut sie es, ist
+    # der Zugsatz undicht. Umgekehrt ist jede Bewegung hier ein Engine-Befund.
+    out=$("$GODOT" --headless scenes/simulation.tscn -- --sim --games=1 --seed=1000 \
+        --replay-snapshot=tools/fixtures/snap_s1000_t20.json \
+        --replay-orders=tools/fixtures/orders_s1000_t20.json \
+        --expect=tools/fixtures/expect_s1000_t20.json 2>&1)
+    rc=$?
+    echo "$out" | grep -E "^\[replay\]" | sed 's/^/   /'
+    if [ "$rc" -ne 0 ]; then
+        verdict 1 "snap" "frozen HEURISTIC orders on a fixed snapshot missed the golden outcome"
+        return
+    fi
+    # Zweiter Zugsatz auf DEMSELBEN Brett, aber aus dem LLM-Zweig (Persona warlord). Eingefroren ist
+    # er genauso — es laeuft kein Modell. Der Gewinn ist Engine-Flaeche: das LLM greift andere Ziele
+    # an als die Heuristik (201 statt 196 Jaeger), also trifft eine Kampfaenderung hier anders.
+    out=$("$GODOT" --headless scenes/simulation.tscn -- --sim --games=1 --seed=1000 \
+        --replay-snapshot=tools/fixtures/snap_s1000_t20.json \
+        --replay-orders=tools/fixtures/orders_llm_s1000_t20.json \
+        --expect=tools/fixtures/expect_llm_s1000_t20.json 2>&1)
+    rc=$?
+    echo "$out" | grep -E "^\[replay\]" | sed 's/^/   /'
+    verdict "$rc" "snap" "two frozen order sets (heuristic + LLM origin) resolve to their golden outcomes"
 }
 
 run_save() {
@@ -373,6 +404,7 @@ for step in "${STEPS[@]}"; do
     case "$step" in
         parse) run_parse ;;
         sim)   run_sim ;;
+        snap)  run_snap ;;
         save)  run_save ;;
         al69)  run_al69 ;;
         alhaz) run_alhaz ;;
