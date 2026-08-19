@@ -2492,17 +2492,28 @@
 
 - **#183 ✅ Grammatikleck: die Wurzelregel endete auf `ws`, das Modell hörte nie auf** (LM-99, gefunden
   beim Vorscreening von gemma-4-31B am 2026-08-19).
-  - `root ::= "{" … "}" ws` mit `ws ::= [ \t\n]*` erlaubt **hinter** dem fertigen JSON beliebig viel
-    Leerraum. Nichts zwingt zum Stopp. llama und qwen setzen von sich aus EOS und fielen nie hinein.
+  - `ws ::= [ \t\n]*` ist unbegrenzt, und `ws` steht an **jeder Fuge** der Grammatik — an jeder darf das
+    Modell beliebig lange Leerraum erzeugen, nur das Token-Limit beendet den Zug. llama und qwen setzen
+    von sich aus EOS und fielen nie hinein.
+  - ⚠ **Mein erster Anlauf war unvollständig und sah trotzdem nach Erfolg aus:** ich entfernte nur das
+    `ws` am ENDE der Wurzelregel; die erste Entscheidung danach lief in 78 s statt 678 s. Der nächste
+    Leerraumblock saß einfach eine Fuge weiter innen (hinter `},` im attacks-Array), und Entscheidung 3
+    brauchte wieder 615 s. **Ein Loch zu stopfen genügt nicht, wenn die Regel selbst unbegrenzt ist.**
+    Behoben durch `{0,10}` an `ws`; begrenzte Wiederholung vorher gegen den Server geprüft.
   - **gemma fiel jedes Mal hinein:** Stufe 2 dauerte **614 s** statt 3–9 s und lieferte **18 526 Zeichen,
     davon 99,2 % Leerraum** — das eigentliche JSON waren 250 Zeichen. Nach der Reparatur: **13,9 s und
     250 Zeichen**, also 44× schneller.
   - ⚠ **Rückwirkend erklärt es den llama-Ausreißer aus #181**: die 56 925-Zeichen-Antwort mit 300
     Wiederholungen eines Einrückungsblocks war kein Modellmarotte, sondern dieselbe Lücke. Ich hatte sie
     als Modellqualität verbucht — falsch.
-  - Behoben in allen drei Wurzelregeln (`stage1_grammar`, `stage2_grammar`, `single_call_grammar`).
-    **Riegel** in `run_checks.sh term`, gegengeprüft: mit wieder eingebautem Fehler schlägt er an und
-    benennt die Grammatik.
+  - **Bestätigt über alle vier Entscheidungen einer sauberen Vorprobe:** Stufe 2 13,8–25,1 s,
+    Antwortlängen 227–523 Zeichen, kein Ausreißer. **Riegel** in `run_checks.sh term` prüft die REGEL
+    (kein `ws` auf `*`/`+`) in allen drei Grammatiken, plus Abdeckungsprüfung gegen ein leeres Bestehen;
+    gegengeprüft mit wieder eingebautem Fehler.
+  - ⚠ **Zwei Selbstkontaminationen unterwegs**, beide aus derselben Ursache — Godot lädt Skripte beim
+    PROZESSSTART, also verfälscht jede Bearbeitung während eines laufenden Satzes die Messung: ein
+    abgebrochener Vordergrundlauf ließ sein Godot weiterlaufen und teilte sich den Single-Slot-Server,
+    und die Gegenprobe mit wieder eingebautem Fehler lief genau in den Start der zweiten Entscheidung.
   - ⚠ **Offen und davon unabhängig:** gemma schlägt `from: -1, to: -1` vor — Platzhalter statt echter
     System-IDs, alle Vorschläge werden verworfen. Kein Grammatikproblem. Eine Grammatik, die `from`/`to`
     auf die tatsächlich legalen IDs einschränkt, würde diese Fehlerklasse unmöglich machen (Entwurfs-

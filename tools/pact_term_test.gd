@@ -311,19 +311,29 @@ func _test_grammar_and_parser() -> void:
 			_fail("GBNF rule name '%s' contains an underscore — llama.cpp rejects the WHOLE grammar"
 				% m.get_string(1))
 
-	# ⚠ A root rule must NOT end in `ws`. `ws ::= [ \t\n]*` is unbounded, so a trailing one lets the
-	# model keep emitting whitespace after the finished JSON — nothing forces it to stop. llama and qwen
-	# happen to emit EOS and never fell in; gemma-4-31B hit the token limit EVERY turn: 18 526 characters
-	# of answer, 99.2 % of it whitespace, 614 s for one turn against 3-9 s. It also produced the
-	# 56 925-character outlier in the llama stage-2 run (#181), which looked like a model quirk and was
-	# this hole. Checked on ALL THREE grammars, since the defect sat in each of them.
+	# ⚠ A whitespace rule must be BOUNDED. `ws ::= [ \t\n]*` is unbounded and `ws` sits at every seam of
+	# the grammar, so at any one of them the model may emit whitespace for ever — only the token limit
+	# ends the turn. llama and qwen emit EOS on their own and never fell in; gemma-4-31B fell in every
+	# turn: 18 465 characters of answer, 99.2 % whitespace, 615 s for ONE turn against 3-9 s. The
+	# 56 925-character outlier in the llama stage-2 run (#181) was the same crack.
+	#
+	# ⚠ Guarding "the ROOT rule must not end in ws" is NOT enough, and it looked like a fix: the first
+	# decision after it was fast, and the next whitespace block simply sat one seam further in, behind
+	# `},` inside the attacks array. The bound belongs on the RULE, so that is what is checked here.
 	for pair in [["stage1", LlmPromptBuilder.stage1_grammar(Ruleset.new(), {})],
 			["stage2", LlmPromptBuilder.stage2_grammar(Ruleset.new())],
 			["single", LlmPromptBuilder.single_call_grammar(Ruleset.new(), {})]]:
+		var saw_ws := false
 		for line in str(pair[1]).split("\n"):
-			if line.begins_with("root") and line.strip_edges().ends_with(" ws"):
-				_fail("%s grammar: the root rule ends in `ws` — the model may emit unbounded "
-					% pair[0] + "whitespace after the JSON and never stop")
+			var t: String = line.strip_edges()
+			if not t.begins_with("ws"):
+				continue
+			saw_ws = true
+			if t.ends_with("*") or t.ends_with("+"):
+				_fail("%s grammar: `%s` is unbounded — the model may emit whitespace until the "
+					% [pair[0], t] + "token limit at every seam")
+		if not saw_ws:
+			_fail("%s grammar defines no `ws` rule — this check would pass vacuously" % pair[0])
 
 	# ⚠ The ablation has to remove the paragraph AND the grammar fields TOGETHER. Half an ablation is
 	# worse than none: the arm would believe it is measuring a world without the term while the model

@@ -2035,12 +2035,21 @@ static func _gbnf_alt(values: Array) -> String:
 	return " | ".join(parts)
 
 
-## ⚠ KEIN abschliessendes `ws` in einer Wurzelregel. `ws ::= [ \t\n]*` ist unbegrenzt — steht es hinter
-## der schliessenden Klammer, erlaubt die Grammatik nach dem fertigen JSON beliebig viel Leerraum, und
-## nichts zwingt das Modell zu stoppen. llama und qwen setzen von sich aus EOS und fielen nie hinein;
-## gemma-4-31B lief jedes Mal bis ins Token-Limit: 18 526 Zeichen Antwort, davon 99,2 % Leerraum, 614 s
-## fuer EINE Runde gegen 3-9 s bei llama. Derselbe Riss erzeugte den 56 925-Zeichen-Ausreisser im
-## llama-Stufe-2-Lauf (ToDo #181). Das Leerraum-`ws` gehoert ZWISCHEN die Felder, nie ans Ende.
+## ⚠ `ws` MUSS begrenzt sein. `ws ::= [ \t\n]*` ist unbegrenzt, und `ws` steht an JEDER Fuge der
+## Grammatik — an jeder einzelnen darf das Modell dann beliebig lange Leerraum erzeugen, ohne dass
+## irgendetwas es zum Stoppen zwingt. Nur das Token-Limit beendet den Zug.
+##
+## llama und qwen setzen von sich aus EOS und fielen nie hinein; gemma-4-31B faellt jedes Mal hinein:
+## 18 465 Zeichen Antwort, davon 99,2 % Leerraum, 615 s fuer EINE Runde gegen 3-9 s bei llama. Denselben
+## Riss zeigte der 56 925-Zeichen-Ausreisser im llama-Stufe-2-Lauf (ToDo #181).
+##
+## ⚠ Ein erster Anlauf entfernte nur das `ws` am ENDE der Wurzelregel. Das war zu wenig und sah
+## trotzdem nach Erfolg aus, weil die erste Entscheidung danach schnell war: der naechste Leerraumblock
+## sass einfach eine Fuge weiter innen, hinter `},` im attacks-Array. Ein Loch zu stopfen genuegt nicht,
+## wenn die Regel selbst unbegrenzt ist — die Schranke gehoert an `ws`.
+##
+## `{0,10}` traegt Zeilenumbruch plus Einrueckung (gemma nutzte 7 Zeichen) und deckelt den Rest.
+## Begrenzte Wiederholung ist in diesem llama.cpp-Build geprueft: `root ::= [0-9]{3,5}` liefert 200.
 static func stage1_grammar(ruleset = null, state: Dictionary = {}) -> String:
 	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws allypart ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}"
 notes   ::= "[" ws ( note ( ws "," ws note )* ws )? "]"
@@ -2060,7 +2069,7 @@ termv   ::= TERMRUNGS
 noticev ::= NOTICERUNGS
 string  ::= "\\"" ( [^"\\\\] )* "\\""
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
-ws      ::= [ \\t\\n]*"""
+ws      ::= [ \\t\\n]{0,10}"""
 	# FUT-49 Stufe 4 (AL-96) — the three rungs come from the constants, not from the literal above. The
 	# prompt paragraph is formatted from the SAME constants, so the numbers the model is offered and the
 	# numbers the grammar will accept cannot drift apart.
@@ -2101,7 +2110,7 @@ shields    ::= "[" ws ( shieldact ( ws "," ws shieldact )* ws )? "]"
 shieldact  ::= "{" ws "\\"activate\\"" ws ":" ws int ws "}"
 bool    ::= "true" | "false"
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
-ws      ::= [ \\t\\n]*"""
+ws      ::= [ \\t\\n]{0,10}"""
 	if not rs.stations:
 		g = g.replace(""" ws "," ws "\\"stations\\"" ws ":" ws stations""", "")
 	if not rs.shields:
