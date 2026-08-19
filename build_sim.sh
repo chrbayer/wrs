@@ -36,5 +36,23 @@ trap restore EXIT
 
 echo "Building SIMULATOR binary (${EXPORT_CMD#--export-})…"
 sed -i "s|run/main_scene=.*|run/main_scene=\"res://scenes/simulation.tscn\"|" "$PROJECT"
-"$GODOT" --headless $EXPORT_CMD "Simulation" "$OUT_DIR/wrs_sim"
+# ⚠ Godot meldet einen fehlgeschlagenen Export mit Exit-Code 0 und schreibt den Fehler nur ins Log.
+# Ohne die folgende Prüfung meldete dieses Skript trotzdem "Done", liess die ALTE Binary liegen — und
+# eine Messung, die darauf aufbaute, verglich zweimal denselben Stand. Genau das ist am 2026-08-19
+# passiert, nachdem Godot auf 4.7.2 aktualisiert wurde und die Exportvorlagen noch für 4.7.1 dalagen:
+# eine 400-Spiele-Verifikation kam "bit-identisch" zurueck, weil beide Laeufe den Vorher-Code fuhren.
+BEFORE=$(stat -c %Y "$OUT_DIR/wrs_sim" 2>/dev/null || echo 0)
+if ! "$GODOT" --headless $EXPORT_CMD "Simulation" "$OUT_DIR/wrs_sim" 2>&1 | tee /tmp/wrs_export.$$.log; then
+    echo "FEHLER: Export-Kommando mit Fehlercode beendet." >&2; rm -f /tmp/wrs_export.$$.log; exit 1
+fi
+if grep -qiE "Cannot export|export.*failed|Keine Exportvorlage|No export template" /tmp/wrs_export.$$.log; then
+    echo "FEHLER: Export gemeldet fehlgeschlagen (siehe oben) — alte Binary bleibt liegen." >&2
+    rm -f /tmp/wrs_export.$$.log; exit 1
+fi
+rm -f /tmp/wrs_export.$$.log
+AFTER=$(stat -c %Y "$OUT_DIR/wrs_sim" 2>/dev/null || echo 0)
+if [ "$AFTER" -le "$BEFORE" ]; then
+    echo "FEHLER: $OUT_DIR/wrs_sim wurde nicht neu geschrieben (Zeitstempel unveraendert)." >&2
+    exit 1
+fi
 echo "Done: $OUT_DIR/wrs_sim"

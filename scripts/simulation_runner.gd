@@ -248,6 +248,16 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			if not game._is_player_eliminated(pid):
 				active_before.append(pid)
 
+		# ToDo #182 — Schnappschuss VOR der Aufloesung, wenn diese Runde angefordert wurde.
+		if not _cfg["snapshot_dir"].is_empty() \
+				and str(game.current_turn) in _cfg["snapshot_turns"]:
+			# ⚠ Der SEED benennt den Schnappschuss, nicht ein Laufindex: derselbe Seed erzeugt dieselbe
+			# Partie, also ist der Name reproduzierbar und ueber Laeufe hinweg vergleichbar.
+			var _sp: String = "%s/snap_s%d_t%d.json" % [_cfg["snapshot_dir"], game_seed,
+				game.current_turn]
+			if game.write_save_envelope(_sp, "snap_s%d_t%d" % [game_seed, game.current_turn]):
+				printraw("S")
+
 		# ToDo #182 — eine Aufloesung, zwei Nutzer. `active_before` bleibt hier, der Callback schliesst
 		# darueber; es wird VOR der Aufloesung gebildet und gehoert dem Aufrufer.
 		var _vr: Dictionary = resolve_one_turn(game, _cfg.get("victory", "dom60"), allied_victory, n,
@@ -487,6 +497,13 @@ func _parse_args() -> bool:
 		"map": args.get("map", "medium"),
 		"base_seed": int(args.get("seed", 0)),
 		"out": args.get("out", "user://sim_results"),
+		# ToDo #182 — Zustandsschnappschuesse: `--snapshot-turns=10,25,40 --snapshot-dir=/pfad`.
+		# Geschrieben wird VOR der Auflösung der genannten Runde, also genau der Zustand, auf dem die
+		# Zuege dieser Runde entschieden wurden — sonst bewertete man Zuege gegen ein Brett, das es zum
+		# Entscheidungszeitpunkt nicht gab.
+		"snapshot_turns": (args.get("snapshot-turns", "").split(",", false)
+			if args.get("snapshot-turns", "") != "" else []),
+		"snapshot_dir": args.get("snapshot-dir", ""),
 		"log_level": log_level,
 		"log_level_name": log_level_name,
 		"victory": victory_raw,

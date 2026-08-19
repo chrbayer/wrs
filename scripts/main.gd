@@ -14310,9 +14310,15 @@ func _process(delta: float) -> void:
 # ── FUT-01: Save / Load ────────────────────────────────────────────────────────
 
 ## Write the current game state to user://saves/<slot_name>.json.
-func save_game(slot_name: String) -> void:
-	if server_mode:
-		return
+## ToDo #182 — der Speicherstand als DATEN, ohne Datei und ohne den server_mode-Riegel.
+##
+## ⚠ `save_game()` steigt in `server_mode` wortlos aus, und genau in diesem Modus laeuft der Simulator
+## (`simulation_runner` setzt ihn in Zeile 134). Ein Schnappschuss von dort haette also **nichts
+## geschrieben und nichts gemeldet** — die Sorte Fehler, die man erst drei Messungen spaeter bemerkt.
+## Der Riegel ist trotzdem richtig: er verhindert, dass der MP-Server versehentlich einen SP-Spielstand
+## anlegt, wo `_save_mp_game()` zustaendig ist. Er gehoert nur an den SLOT-Aufruf, nicht an das Bauen
+## der Daten.
+func build_save_envelope(slot_name: String) -> Dictionary:
 	var state = GameStateSerializer.serialize(self)
 	var envelope = {
 		"save_version": ShipTypes.SAVE_VERSION,
@@ -14349,6 +14355,28 @@ func save_game(slot_name: String) -> void:
 		"chat_messages": _chat_messages.duplicate(true),  # FUT-37: persist the chat log across save/load
 		"relations": _relations_to_array(),  # FUT-47: persist the relationship ledger
 	}
+	return envelope
+
+
+## ToDo #182 — einen Schnappschuss an einen FREIEN Pfad schreiben. Nutzt denselben Umschlag wie der
+## normale Speicherstand, damit `load_game()` ihn ohne Sonderweg wieder einliest.
+func write_save_envelope(path: String, slot_name: String) -> bool:
+	var dir := path.get_base_dir()
+	if not dir.is_empty():
+		DirAccess.make_dir_recursive_absolute(dir)
+	var fh := FileAccess.open(path, FileAccess.WRITE)
+	if fh == null:
+		push_error("write_save_envelope: cannot open %s" % path)
+		return false
+	fh.store_string(JSON.stringify(build_save_envelope(slot_name), "\t"))
+	fh.close()
+	return true
+
+
+func save_game(slot_name: String) -> void:
+	if server_mode:
+		return
+	var envelope := build_save_envelope(slot_name)
 	DirAccess.make_dir_recursive_absolute("user://saves")
 	var path = "user://saves/%s.json" % slot_name
 	var f = FileAccess.open(path, FileAccess.WRITE)
