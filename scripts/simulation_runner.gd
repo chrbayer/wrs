@@ -248,54 +248,30 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 			if not game._is_player_eliminated(pid):
 				active_before.append(pid)
 
-		game._process_turn_end()
+		# ToDo #182 — eine Aufloesung, zwei Nutzer. `active_before` bleibt hier, der Callback schliesst
+		# darueber; es wird VOR der Aufloesung gebildet und gehoert dem Aufrufer.
+		var _vr: Dictionary = resolve_one_turn(game, _cfg.get("victory", "dom60"), allied_victory, n,
+			func():
 
-		# Log newly eliminated players; emit progress char immediately
-		var _any_elim := false
-		for pid in active_before:
-			if game._is_player_eliminated(pid):
-				game._game_logger.log_eliminated(game.current_turn, pid, -1)
-				_any_elim = true
-		printraw("*" if _any_elim else ".")
+			# Log newly eliminated players; emit progress char immediately
+			var _any_elim := false
+			for pid in active_before:
+				if game._is_player_eliminated(pid):
+					game._game_logger.log_eliminated(game.current_turn, pid, -1)
+					_any_elim = true
+			printraw("*" if _any_elim else ".")
 
-		# Per-turn snapshot
-		game._game_logger.end_turn(game.current_turn, game)
+			# Per-turn snapshot
+			game._game_logger.end_turn(game.current_turn, game)
 
-		game.current_turn += 1
-		game._purge_blip_memory()
-
-		# ⚠ Alliance expirations and terminations — the simulation did NOT do this, and it silently
-		# distorted every archived run: 49 `terminate_initiated` events across 7 runs, ZERO dissolutions.
-		# A pact stays "terminating" for ever, and AL-23a says a terminating pact still BINDS, so two
-		# players who broke their alliance could never fight again. That is very probably where the
-		# stalemates in those runs came from — an artefact of the harness, not a property of the balance.
-		# MP does this in _resolve_turn (AL-32), hotseat in _advance_to_next_player (AL-35); the sim is
-		# the third caller and simply never had it.
-		game._hotseat_process_alliance_expirations()
-		game._hotseat_process_alliance_terminations()
-
-		# Update is_eliminated flag (mirrors GameSession._resolve_turn)
-		for pid in range(n):
-			if not game.players[pid].is_eliminated and game._is_player_eliminated(pid):
-				game.players[pid].is_eliminated = true
-
-		# Victory — through main.gd's OWN decision, not a copy of it. This block used to mirror
-		# _check_victory by hand, which meant every balance measurement ran a second, silently diverging
-		# rule: when the bloc victory (V-07) landed in main.gd, this copy still summed exactly two
-		# players, so a measurement of the bloc rules would have reported on a check that could not see
-		# a bloc. _victory_result() is UI-free precisely so this caller can use it.
-		var vres: Dictionary = game._victory_result(_cfg.get("victory", "dom60"), allied_victory)
-		if int(vres["winner"]) >= 0:
-			winner_id = int(vres["winner"])
-			var vallies: Array = vres["allies"]
-			ally_id = int(vallies[0]) if not vallies.is_empty() else -1
-			all_allies = vallies.duplicate()
+		)
+		if int(_vr["winner"]) >= 0:
+			winner_id = int(_vr["winner"])
+			var _va: Array = _vr["allies"]
+			ally_id = int(_va[0]) if not _va.is_empty() else -1
+			all_allies = _va.duplicate()
 			break
-		# ToDo #132: the cap is gone; what main.gd now does after a turn without a winner is maintain the
-		# "bloc holds everyone" marker, because the confirmation round counts from that turn. Mirroring the
-		# ENGINE call rather than a copy of its logic — V-07a was exactly this omission.
-		game._update_total_bloc_state()
-		game._dissolve_total_bloc()   # ToDo #135: no-op with shared victory on
+
 		var still_alive := 0
 		for pid in range(n):
 			if not game._is_player_eliminated(pid):
@@ -530,3 +506,61 @@ func _parse_args() -> bool:
 			ov[k] = str(args[k]) != "0"
 	_cfg["ruleset_overrides"] = ov
 	return true
+
+
+## ToDo #182 — DIE RUNDENAUFLOESUNG DES SIMULATORS, an EINER Stelle.
+##
+## Sie stand inline in der Spielschleife und wird ein zweites Mal gebraucht: das Snapshot-Werkzeug laedt
+## einen gespeicherten Zustand, wendet gegebene Zuege an und loest GENAU EINE Runde auf. Sie dort
+## abzuschreiben waere die vierte Kopie einer Sequenz gewesen, die es dreimal gibt — und der Kommentar
+## im Rumpf haelt fest, was die dritte gekostet hat: 49 Kuendigungen ohne eine einzige Aufloesung ueber
+## sieben archivierte Laeufe, weil dem Simulator zwei Zeilen fehlten.
+##
+## ⚠ Bewusst NICHT ueber die drei Engines vereinheitlicht. SP und MP gehen beide durch `_check_victory()`,
+## das `_update_total_bloc_state`/`_dissolve_total_bloc` enthaelt; der Simulator rollt sie aus, weil er
+## den Sieger als WERT braucht statt als Bildschirm. Begruendeter Unterschied, keine Drift — nachgeprueft,
+## bevor hier etwas angefasst wurde.
+##
+## ⚠ `after_combat` haelt die HARNESS-Anteile draussen (Fortschrittspunkt, Eliminations-Log,
+## Rundenschnappschuss). Die sitzen MITTEN in der Sequenz — zwischen Kampfaufloesung und
+## Rundenzaehler —, lassen sich also nicht ans Ende schieben, ohne genau die Reihenfolge zu aendern, die
+## hier bewahrt werden soll. Das Snapshot-Werkzeug uebergibt nichts und bekommt die reine Aufloesung.
+##
+## Rueckgabe: {"winner": int, "allies": Array}; winner < 0 heisst "kein Sieger, weiterspielen".
+static func resolve_one_turn(game, victory: String, allied_victory: bool, n: int,
+		after_combat: Callable = Callable()) -> Dictionary:
+	game._process_turn_end()
+	if after_combat.is_valid():
+		after_combat.call()
+	game.current_turn += 1
+	game._purge_blip_memory()
+
+	# ⚠ Alliance expirations and terminations — the simulation did NOT do this, and it silently
+	# distorted every archived run: 49 `terminate_initiated` events across 7 runs, ZERO dissolutions.
+	# A pact stays "terminating" for ever, and AL-23a says a terminating pact still BINDS, so two
+	# players who broke their alliance could never fight again. That is very probably where the
+	# stalemates in those runs came from — an artefact of the harness, not a property of the balance.
+	# MP does this in _resolve_turn (AL-32), hotseat in _advance_to_next_player (AL-35); the sim is
+	# the third caller and simply never had it.
+	game._hotseat_process_alliance_expirations()
+	game._hotseat_process_alliance_terminations()
+
+	# Update is_eliminated flag (mirrors GameSession._resolve_turn)
+	for pid in range(n):
+		if not game.players[pid].is_eliminated and game._is_player_eliminated(pid):
+			game.players[pid].is_eliminated = true
+
+	# Victory — through main.gd's OWN decision, not a copy of it. This block used to mirror
+	# _check_victory by hand, which meant every balance measurement ran a second, silently diverging
+	# rule: when the bloc victory (V-07) landed in main.gd, this copy still summed exactly two
+	# players, so a measurement of the bloc rules would have reported on a check that could not see
+	# a bloc. _victory_result() is UI-free precisely so this caller can use it.
+	var vres: Dictionary = game._victory_result(victory, allied_victory)
+	if int(vres["winner"]) >= 0:
+		return {"winner": int(vres["winner"]), "allies": (vres["allies"] as Array).duplicate()}
+	# ToDo #132: the cap is gone; what main.gd now does after a turn without a winner is maintain the
+	# "bloc holds everyone" marker, because the confirmation round counts from that turn. Mirroring the
+	# ENGINE call rather than a copy of its logic — V-07a was exactly this omission.
+	game._update_total_bloc_state()
+	game._dissolve_total_bloc()   # ToDo #135: no-op with shared victory on
+	return {"winner": -1, "allies": []}
