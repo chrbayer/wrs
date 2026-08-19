@@ -2470,7 +2470,22 @@
       **0 von 10 bei BEIDEN**. Meine „9 von 10" vom Vortag galten einem **kurzen synthetischen** Prompt
       (~2k Token); auf echten Brettern (~9k) reproduziert keines. Seed nachweislich gesetzt, per
       Einzelaufruf gegengeprüft. → **#173 bleibt negativ, auch mit `--spec-type`.**
-  - **Ergebnis: das MoE bleibt** — diesmal aus Qualitätsgründen, nicht nur wegen des Tempos.
+  - **✅ Dritter Arm (llama3.3-70B) durch — Ergebnis eindeutig** (`docs/sim-runs/decision-ab-181`):
+    | je Aufruf | llama33 | **qwen-moe** | qwen38 |
+    |---|---|---|---|
+    | zitiert Vorgerechnetes | **1/120** | **58/120** | 48/120 |
+    | Diplomatie-Aktion | 2/120 | **41/120** | 9/120 |
+    | `seek_ally: true` | 6/120 | **27/120** | 1/120 |
+    | s je Aufruf | 102,5 | **15,8** | 43,8 |
+    **Das MoE gewinnt jede primäre Kennzahl und ist dabei 2,8× bzw. 6,5× schneller.** Gate bestanden von
+    allen dreien (0 Fehler, 0 unparsebar, 0 abgeschnitten — die permissive GBNF hält über drei
+    Modellfamilien).
+    - **Llama zitiert 1× in 120 Aufrufen.** Begründungen halb so lang (Median 110 gegen 249 Zeichen),
+      generische Strategieprosa ohne Bezug auf `estDef`/`CAN-TAKE`/`prod<N>`. Das trifft die
+      Entwurfsprämisse „every option is ALREADY scored for you — trust them and pick".
+    - ⚠ Gegen ein simples Ranking: **llama sagt öfter `seek_ally: true` als qwen38 (6 zu 1), handelt aber
+      seltener (2 zu 9)** — Absicht und Tat fallen auseinander. Beide weit unter dem MoE.
+  - **Ergebnis: das MoE bleibt** — auf jeder gemessenen Achse zugleich, nicht nur wegen des Tempos.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 
