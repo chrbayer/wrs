@@ -2444,7 +2444,7 @@
        **sieben** Stellen mit `x is int`, ob sie eine Feindstärke KENNT oder nur `"?"` erinnert. Ein
        Float ist kein int — also galt nach **jedem Laden** die ganze erinnerte Lage als unbekannt, und
        die KI rechnete mit ihren Ersatzwerten (5 Jäger, 0.0). Still, ohne Meldung, in jedem geladenen
-       Spielstand und jeder MP-Synchronisierung. → SL-43.
+       Spielstand und jeder MP-Synchronisierung. → SV-25.
     3. **Der Replay verletzte FUT-46s gather↔apply-Trennung**: er wandte je Spieler sofort an, also
        entschied p1 gegen ein Brett, auf dem p0s Flotten schon abgeflogen waren.
     4. **Der Zugsatz war unvollständig und nicht round-trip-fähig**: `patrol_orders` fehlte (eine
@@ -2461,8 +2461,8 @@
   - ⚠ **Gemessen wird EINE Runde.** Ein Zug, der kurzfristig verliert, kann langfristig richtig sein;
     das entscheidet dieses Werkzeug nicht.
   - **Requirements:** SIM-10 (Zeitpunkt), SIM-11 (die zwei Schichten), SIM-12 (Reseed), SIM-13
-    (vollstaendiger, round-trip-faehiger Zugsatz), SIM-14 (`--expect` + Exit-Code), SL-43 (int-Typen),
-    SL-44 (Kampfmeldungen im Spielstand).
+    (vollstaendiger, round-trip-faehiger Zugsatz), SIM-14 (`--expect` + Exit-Code), SV-25 (int-Typen),
+    SV-26 (Kampfmeldungen im Spielstand).
   - **Fixture:** `tools/fixtures/snap_s1000_t20.json` mit ZWEI eingefrorenen Zugsätzen auf demselben
     Brett — `orders_s1000_t20.json` (Heuristik) und `orders_llm_s1000_t20.json` (LLM-Zweig, Persona
     warlord), je mit eigenem Goldwert. Beim Prüfen läuft **kein Modell und keine KI**; der zweite Satz
@@ -4099,7 +4099,7 @@ Nach #83 alle Fehlerklassen dieser Sitzung systematisch durchsucht:
 - ~~LM-81: MP-Lobby bietet keinen LLM-Slot an~~ 2026-07-22 geschlossen: Dropdown-Einträge `LLM: Auto` +
   je Persona (Metadaten wie im SP-Setup), Persona wandert Lobby → `create_game`-Settings → `_slot_configs`
   → `player_configs` → `Player.llm_persona`, wird in `lobby_state` mitgesendet und übersteht einen
-  Server-Neustart (SL-13a). End-to-End gegen echten Server verifiziert. **Nebenbefund als LM-82
+  Server-Neustart (SV-13a). End-to-End gegen echten Server verifiziert. **Nebenbefund als LM-82
   dokumentiert:** `ai_tactic` wird für fremde Spieler maskiert, `llm_persona` nicht — das ist korrekt,
   weil der LLM-Spieler ohnehin nach seiner Persona benannt ist.
 
@@ -4390,7 +4390,7 @@ Nach #83 alle Fehlerklassen dieser Sitzung systematisch durchsucht:
   ergänzt; FUT-37 von „📝 Konzept" auf „✅ Done" gezogen; FUT-40/FUT-47 verweisen jetzt auf die LM-IDs.
   Dabei gefunden: **LM-81 = echte Lücke** — die MP-Lobby bietet keinen LLM-Slot an (Taktik-Dropdown
   listet nur die Heuristiken), obwohl der Serverpfad (`game_session._gather_ai_orders`) LLM kann.
-  Querschnitts-IDs (V-06, AL-69/70, SL-13a/b, P-04a, CH-34, UI-39d) wurden referenziert statt dupliziert.
+  Querschnitts-IDs (V-06, AL-69/70, SV-13a/b, P-04a, CH-34, UI-39d) wurden referenziert statt dupliziert.
 - ~~Chat zu häufig (~74% der Züge)~~ 2026-07-22 — **Prämisse widerlegt, Drossel trotzdem eingebaut.**
   Nachgemessen über zwei Läufe (Seed 42, 128 bzw. 184 Spieler-Züge): das Modell WILL nur in 12-15% der Züge
   sprechen (`speak=true`), nicht 74%. Die 74% stammen aus p1-test seed7 und sind auf diesem Build nicht

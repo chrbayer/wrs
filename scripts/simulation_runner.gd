@@ -631,7 +631,7 @@ func _replay_snapshot(game, path: String, n: int) -> Dictionary:
 		return {"replay": true, "ok": false, "reason": "empty"}
 	var pn: int = game.players.size()
 
-	# ⚠ SL-43 — TYPtest auf dem geladenen Gedaechtnis, kein Werttest. JSON macht aus 26 eine 26.0:
+	# ⚠ SV-25 — TYPtest auf dem geladenen Gedaechtnis, kein Werttest. JSON macht aus 26 eine 26.0:
 	# numerisch gleich, aber die KI fragt an sieben Stellen `x is int`, um Gewusstes von `"?"` zu
 	# unterscheiden. Kam eine Zahl als Float zurueck, galt die ganze erinnerte Lage als unbekannt und
 	# die KI rechnete mit ihren Ersatzwerten — still, in JEDEM geladenen Spielstand. Der Riegel steht
@@ -650,10 +650,10 @@ func _replay_snapshot(game, path: String, n: int) -> Dictionary:
 					mem_float += 1
 	# Ein Zaehler deckt beides ab: die Regression (Floats > 0) UND den Leerlauf (int == 0).
 	if mem_float > 0 or mem_int == 0:
-		printerr("[replay] GEDAECHTNIS-TYPEN falsch: %d int, %d FLOAT (SL-43)" % [mem_int, mem_float])
+		printerr("[replay] GEDAECHTNIS-TYPEN falsch: %d int, %d FLOAT (SV-25)" % [mem_int, mem_float])
 		return {"replay": true, "ok": false, "reason": "memory_types",
 			"mem_int": mem_int, "mem_float": mem_float}
-	print("[replay] Gedaechtnis: %d gemerkte Zahlen, alle int (SL-43)" % mem_int)
+	print("[replay] Gedaechtnis: %d gemerkte Zahlen, alle int (SV-25)" % mem_int)
 
 	# ⚠ Zufallsstrom NACH dem Laden neu setzen. Der Aufbau vor dem Laden verbraucht Zufall, und wie
 	# viel haengt an `--map` und `--tactics` — derselbe Schnappschuss lieferte mit `--map=small` 180

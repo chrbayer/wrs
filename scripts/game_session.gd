@@ -3073,7 +3073,7 @@ func resume_from_save(envelope: Dictionary) -> bool:
 	_slot_configs.clear()
 	for p in saved_state["players"]:
 		if p.get("is_ai", false):
-			# LM-81: keep the LLM persona across a server restart (Player.to_dict persists it, SL-13a).
+			# LM-81: keep the LLM persona across a server restart (Player.to_dict persists it, SV-13a).
 			_slot_configs.append({"type": "ai", "tactic": p.get("ai_tactic", Player.AiTactic.BALANCED),
 				"persona": str(p.get("llm_persona", ""))})
 		else:

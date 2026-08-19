@@ -87,7 +87,7 @@ A als objektives Rückgrat, optional B für sozialen Farbton. **Mit A beginnen**
 ## 3. Persistenz & MP
 
 - **SP/Hotseat:** Ledger lebt im `game_state`, serialisiert wie `alliances`/`chat_messages` (additive
-  optionale Felder → kein `SAVE_VERSION`-Bump, vgl. SL-03). Bei Load wiederherstellen.
+  optionale Felder → kein `SAVE_VERSION`-Bump, vgl. SV-03). Bei Load wiederherstellen.
 - **MP:** Der Server hält den maßgeblichen `game_state` und pflegt das Ledger zentral bei der
   Rundenauflösung (wie Combat/Alliance heute). Es fließt in `serialize_for_player` — **FoW-gefiltert**:
   ein Spieler sieht nur Fakten über Ereignisse, an denen er beteiligt war (Angriffe auf SEINE Systeme,

@@ -775,67 +775,75 @@
 
 ---
 
-## Save / Load (FUT-01)
+## Save / Load (SV, FUT-01)
 
 > Phase 1: single-player. Phase 2: multiplayer server-side. Full concept: `FUT-01-KONZEPT.md`
+>
+> ⚠ **Prefix renamed `SL-` → `SV-` (2026-08-19).** `SL-` was carrying two unrelated requirement sets:
+> Shield Lines (SL-01…SL-42) and this one (SL-01…SL-24). The ranges overlapped completely, so a code
+> comment or commit message citing "SL-18" named two different requirements at once and neither could
+> be looked up with confidence. Numbers are otherwise unchanged; the two added on 2026-08-19 were only
+> at SL-43/SL-44 to dodge the collision and are now SV-25/SV-26. **Anything written before this date
+> that cites `SL-01`…`SL-24` has to be read in context** — inside a save/load, migration or session
+> resumption topic it means the `SV-` requirement of the same number.
 
 ### File Format & Versioning
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
-| SL-01 | Save files shall use a JSON envelope with fields `save_version`, `game_version`, `timestamp`, `slot_name`, and `state` | ✅ Done |
-| SL-02 | `save_version` shall be a standalone integer constant in `ship_types.gd`, independent of the game version; it shall only be incremented for incompatible format changes (renamed/removed fields, restructured data, re-numbered enums) | ✅ Done |
-| SL-03 | Purely additive changes (new optional fields with defaults) shall not require a version increment              | ✅ Done |
-| SL-04 | `MIN_SUPPORTED_SAVE_VERSION` shall define the oldest version that can be migrated; saves older than this shall be rejected with an error | ✅ Done |
-| SL-05 | Saves with `save_version` greater than the current `SAVE_VERSION` shall be rejected with an error             | ✅ Done |
-| SL-06 | A `SaveMigrator` class shall chain-migrate save files from any supported version up to the current `SAVE_VERSION` (v → v+1 → … → SAVE_VERSION); each step is an isolated function | ✅ Done |
+| SV-01 | Save files shall use a JSON envelope with fields `save_version`, `game_version`, `timestamp`, `slot_name`, and `state` | ✅ Done |
+| SV-02 | `save_version` shall be a standalone integer constant in `ship_types.gd`, independent of the game version; it shall only be incremented for incompatible format changes (renamed/removed fields, restructured data, re-numbered enums) | ✅ Done |
+| SV-03 | Purely additive changes (new optional fields with defaults) shall not require a version increment              | ✅ Done |
+| SV-04 | `MIN_SUPPORTED_SAVE_VERSION` shall define the oldest version that can be migrated; saves older than this shall be rejected with an error | ✅ Done |
+| SV-05 | Saves with `save_version` greater than the current `SAVE_VERSION` shall be rejected with an error             | ✅ Done |
+| SV-06 | A `SaveMigrator` class shall chain-migrate save files from any supported version up to the current `SAVE_VERSION` (v → v+1 → … → SAVE_VERSION); each step is an isolated function | ✅ Done |
 
 ### Slots
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
-| SL-07 | The game shall maintain 6 save slots: one auto-save and five manually named slots, stored under `user://saves/` | ✅ Done |
-| SL-08 | The game shall automatically save to the auto-save slot after every full round (all players have taken their turn) in single-player mode | ✅ Done |
-| SL-09 | The auto-save slot shall not be writable via the manual save dialog                                           | ✅ Done |
+| SV-07 | The game shall maintain 6 save slots: one auto-save and five manually named slots, stored under `user://saves/` | ✅ Done |
+| SV-08 | The game shall automatically save to the auto-save slot after every full round (all players have taken their turn) in single-player mode | ✅ Done |
+| SV-09 | The auto-save slot shall not be writable via the manual save dialog                                           | ✅ Done |
 
 ### UI
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
-| SL-10 | An in-game "Save" button in the TopBar shall open a save dialog showing all six slots with turn number and date/time (or "[empty]" for vacant slots) | ✅ Done |
-| SL-11 | A "Load Game" button on the setup screen shall open a load dialog; empty slots shall be disabled              | ✅ Done |
-| SL-12 | The ESC key shall close the save/load dialog without taking any action                                        | ✅ Done |
+| SV-10 | An in-game "Save" button in the TopBar shall open a save dialog showing all six slots with turn number and date/time (or "[empty]" for vacant slots) | ✅ Done |
+| SV-11 | A "Load Game" button on the setup screen shall open a load dialog; empty slots shall be disabled              | ✅ Done |
+| SV-12 | The ESC key shall close the save/load dialog without taking any action                                        | ✅ Done |
 
 ### Restore Behaviour (Single-Player)
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
-| SL-13 | Loading a save shall fully restore all game state: players, star systems, fleets, stations, shield lines, standing orders, system memory, and current turn/player. This also includes the full **diplomacy** state (alliances, negotiations, and their sequence counters — saved in the envelope) and the **chat log** (`_chat_messages`, saved in the envelope; the chat UI is refreshed on load) | ✅ Done |
-| SL-13a | Each player's `llm_persona` shall be persisted (`Player.to_dict`) and restored so an LLM player keeps its character (system prompt / behaviour / name) across save/load. Old saves without the field default to empty (round-robin re-assignment) | ✅ Done |
-| SL-13b | Per-round AI decisions (the `_llm_prefetch` cache) are **not** serialized (they may contain non-JSON `Vector2` waypoints and can be mid-flight/async). On load, `_llm_prefetch` is cleared and the round is re-prefetched on the restored start-of-round state via the player transition: the heuristic recompute is deterministic; an LLM re-runs its decision (with the restored persona) | ✅ Done |
-| SL-14 | After loading, the player-transition screen shall appear for the restored current player, as if the turn were just starting | ✅ Done |
+| SV-13 | Loading a save shall fully restore all game state: players, star systems, fleets, stations, shield lines, standing orders, system memory, and current turn/player. This also includes the full **diplomacy** state (alliances, negotiations, and their sequence counters — saved in the envelope) and the **chat log** (`_chat_messages`, saved in the envelope; the chat UI is refreshed on load) | ✅ Done |
+| SV-13a | Each player's `llm_persona` shall be persisted (`Player.to_dict`) and restored so an LLM player keeps its character (system prompt / behaviour / name) across save/load. Old saves without the field default to empty (round-robin re-assignment) | ✅ Done |
+| SV-13b | Per-round AI decisions (the `_llm_prefetch` cache) are **not** serialized (they may contain non-JSON `Vector2` waypoints and can be mid-flight/async). On load, `_llm_prefetch` is cleared and the round is re-prefetched on the restored start-of-round state via the player transition: the heuristic recompute is deterministic; an LLM re-runs its decision (with the restored persona) | ✅ Done |
+| SV-14 | After loading, the player-transition screen shall appear for the restored current player, as if the turn were just starting | ✅ Done |
 
 ### Multiplayer Server-Side Save (Phase 2)
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
-| SL-15 | The server shall automatically save the full game state to `user://mp_saves/<game_code>.json` after each resolved turn | ✅ Done |
-| SL-16 | The server shall save the game state immediately before tearing down an abandoned session (abandon timeout) | ✅ Done |
-| SL-17 | Multiplayer save files shall include an `mp_player_tokens` field mapping player_id to session token, enabling authenticated session resumption | ✅ Done |
-| SL-18 | The client shall persist the session token and player_id for each game to `user://mp_tokens.json` when the game is joined, so sessions can later be resumed | ✅ Done |
+| SV-15 | The server shall automatically save the full game state to `user://mp_saves/<game_code>.json` after each resolved turn | ✅ Done |
+| SV-16 | The server shall save the game state immediately before tearing down an abandoned session (abandon timeout) | ✅ Done |
+| SV-17 | Multiplayer save files shall include an `mp_player_tokens` field mapping player_id to session token, enabling authenticated session resumption | ✅ Done |
+| SV-18 | The client shall persist the session token and player_id for each game to `user://mp_tokens.json` when the game is joined, so sessions can later be resumed | ✅ Done |
 
 ### Multiplayer Session Resumption (Phase 2)
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
-| SL-19 | A client shall be able to request session resumption by sending `{"type": "load_game", "game_code": "ABCD"}` to the server | ✅ Done |
-| SL-20 | The server shall validate the save file, create a new `GameSession`, restore the game state via `SaveMigrator`, and reply with `{"type": "game_loaded", "game_code": "ABCD"}` | ✅ Done |
-| SL-21 | After receiving `game_loaded`, the client shall look up its saved token and send a `reconnect` message to authenticate and receive the current game state | ✅ Done |
-| SL-22 | The server shall send `game_started` (not `game_state_update`) for the first-ever reconnect to a resumed session, so the client lobby creates a `NetworkGameBackend` and transitions to the game UI | ✅ Done |
-| SL-23 | In a resumed session, all original human players shall be marked disconnected at startup; the server shall start the abandon timer immediately and cancel it when any player reconnects | ✅ Done |
-| SL-24 | The lobby shall expose a "Resume Saved Game" input (game code + button) on the connect panel for session resumption | ✅ Done |
-| SL-43 | **System memory shall restore its NUMBERS as ints, not just its keys.** JSON has one number type, so a saved `fighter_count: 26` returns as 26.0. The AI distinguishes a known enemy strength from a remembered `"?"` with `x is int` in seven places; a float is not an int, so after every load the AI treated its whole remembered picture as unknown and fell back on its substitutes (5 fighters, 0.0 threat) — silently, in every loaded game and every MP sync. `_deserialize_system_memory` coerces `owner_id`, `fighter_count`, `bomber_count`, `battery_count` and `seen_turn` back to int and leaves the `"?"` string alone. |
-| SL-44 | The unread combat reports of the previous turn are part of a saved state (`pending_combat_reports`). They are turn-transient and were therefore never saved, but the AI decides out of them (counter-attack, defensive mode), so without them a snapshot is not self-contained. Additive key, no `SAVE_VERSION` bump; it is stripped from both personalised paths (`serialize_for_player` with fog off, `serialize_reveal_for_player`) so it is AI input, never board state, and **never a protocol change**. |
+| SV-19 | A client shall be able to request session resumption by sending `{"type": "load_game", "game_code": "ABCD"}` to the server | ✅ Done |
+| SV-20 | The server shall validate the save file, create a new `GameSession`, restore the game state via `SaveMigrator`, and reply with `{"type": "game_loaded", "game_code": "ABCD"}` | ✅ Done |
+| SV-21 | After receiving `game_loaded`, the client shall look up its saved token and send a `reconnect` message to authenticate and receive the current game state | ✅ Done |
+| SV-22 | The server shall send `game_started` (not `game_state_update`) for the first-ever reconnect to a resumed session, so the client lobby creates a `NetworkGameBackend` and transitions to the game UI | ✅ Done |
+| SV-23 | In a resumed session, all original human players shall be marked disconnected at startup; the server shall start the abandon timer immediately and cancel it when any player reconnects | ✅ Done |
+| SV-24 | The lobby shall expose a "Resume Saved Game" input (game code + button) on the connect panel for session resumption | ✅ Done |
+| SV-25 | **System memory shall restore its NUMBERS as ints, not just its keys.** JSON has one number type, so a saved `fighter_count: 26` returns as 26.0. The AI distinguishes a known enemy strength from a remembered `"?"` with `x is int` in seven places; a float is not an int, so after every load the AI treated its whole remembered picture as unknown and fell back on its substitutes (5 fighters, 0.0 threat) — silently, in every loaded game and every MP sync. `_deserialize_system_memory` coerces `owner_id`, `fighter_count`, `bomber_count`, `battery_count` and `seen_turn` back to int and leaves the `"?"` string alone. |
+| SV-26 | The unread combat reports of the previous turn are part of a saved state (`pending_combat_reports`). They are turn-transient and were therefore never saved, but the AI decides out of them (counter-attack, defensive mode), so without them a snapshot is not self-contained. Additive key, no `SAVE_VERSION` bump; it is stripped from both personalised paths (`serialize_for_player` with fog off, `serialize_reveal_for_player`) so it is AI input, never board state, and **never a protocol change**. |
 
 ---
 
@@ -1451,7 +1459,7 @@
 > grammars, options), `scripts/llm_config.gd` (endpoints, personas, budgets). Planning documents:
 > `FUT-37-LLM-KI-PLANUNG.md`, `FUT-40-KI-WERKZEUGNUTZUNG-PLANUNG.md`, `FUT-47-LANGZEITGEDAECHTNIS-PLANUNG.md`.
 > Related requirements elsewhere: P-04a (prefetch/transition screen), V-06 + AL-69/AL-70 (victory valuation,
-> betrayal, objective), SL-13a/SL-13b (persona persistence, prefetch not serialized), CH-34 (canonical
+> betrayal, objective), SV-13a/SV-13b (persona persistence, prefetch not serialized), CH-34 (canonical
 > id↔name chat translation), UI-39d (teardown), GS-19 (allied-victory toggle).
 
 ### Player Setup & Persona
@@ -1604,7 +1612,7 @@
 | ID    | Requirement | Status |
 |-------|-------------|--------|
 | LM-80 | The multiplayer server shall support LLM players on the same path as single-player (`game_session._gather_ai_orders`): an LLM slot resolves asynchronously and returns orders, diplomacy and chat; a disconnected human or an LLM fallback plays `BALANCED`. Turn resolution is guarded against re-entry while an async LLM turn is in flight. | ✅ Done |
-| LM-81 | The multiplayer lobby shall offer LLM slots like the single-player setup screen: one `LLM: Auto` entry plus one per persona, all sharing the LLM tactic id with the persona key as item metadata. The persona travels lobby → `create_game` settings → `_slot_configs` → `player_configs` → `Player.llm_persona`; `""` (Auto) leaves the round-robin assignment to the game (LM-03). It is echoed in `lobby_state` so every client renders the slot, and survives a server restart via the saved `llm_persona` (SL-13a). Note the LLM slot needs a reachable endpoint **on the server**; without one each turn falls back to the heuristic (LM-35), so the game stays playable either way. | ✅ Done |
+| LM-81 | The multiplayer lobby shall offer LLM slots like the single-player setup screen: one `LLM: Auto` entry plus one per persona, all sharing the LLM tactic id with the persona key as item metadata. The persona travels lobby → `create_game` settings → `_slot_configs` → `player_configs` → `Player.llm_persona`; `""` (Auto) leaves the round-robin assignment to the game (LM-03). It is echoed in `lobby_state` so every client renders the slot, and survives a server restart via the saved `llm_persona` (SV-13a). Note the LLM slot needs a reachable endpoint **on the server**; without one each turn falls back to the heuristic (LM-35), so the game stays playable either way. | ✅ Done |
 | LM-82 | A player's `ai_tactic` is masked to `NONE` for every other player in the fog-of-war state (no tactic leakage), but `llm_persona` is not — an LLM player's persona is public by design, since the player is *named* after it (LM-04). Revealing the persona therefore leaks nothing the display name does not already show. | ✅ Done |
 | LM-83 | The simulation runner shall accept LLM slots as `--tactics=LLM` or `LLM:<persona>` per slot, assign each slot its persona, apply the LLM's diplomacy actions and post its chat messages (LLM-branch only, so heuristic baselines stay diplomacy-free), and label result rows `LLM:<persona>`. Because LLM turns are async and slow, such games run one at a time — the LLM player is not viable for the large paired balance runs. | ✅ Done |
 | LM-84 | A `Ruleset` preset `ai_friendly` shall exist that disables the modules the AI does not use well — stations and shields are behaviourally near-inert for the LLM, patrols/intercept/carriers are human-only — while keeping diplomacy and the engine-driven modules. | ✅ Done |
@@ -1660,7 +1668,7 @@
 
 | ID     | Requirement                                                                                        | Status            |
 |--------|----------------------------------------------------------------------------------------------------|-------------------|
-| FUT-01 | Save and load game state. See SL-01 – SL-24 and `FUT-01-KONZEPT.md`                              | ✅ Done |
+| FUT-01 | Save and load game state. See SV-01 – SV-26 and `FUT-01-KONZEPT.md`                              | ✅ Done |
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
 | FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
