@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Was der Parser WEGWIRFT — die Kennzahl, die `snapshot_ab.py analyze` nicht liefern kann.
+
+⚠ Warum es dieses zweite Werkzeug gibt. Die Gültigkeit der GEPARSTEN Züge ist zu 100 % tautologisch:
+`LlmAiController` verwirft einen Vorschlag genau dann, wenn die Quelle nicht dem Spieler gehört, das
+Ziel nicht angreifbar ist, die Quelle schon eine Flotte losgeschickt hat oder nicht genug Schiffe da
+sind — also exakt die Fälle, die man hinterher prüfen würde. Wer den Zugsatz auszählt, misst den
+Parser. Gemessen werden muss, was das Modell VORGESCHLAGEN hat und was davon durchkam.
+
+Die Regeln unten sind aus `llm_ai_controller.gd` und `AiController._build_fleet_order` nachgebildet.
+Weichen sie ab, ist die Zahl falsch — darum steht neben jeder Regel, woher sie stammt, und die
+Gegenprobe ist: akzeptiert(hier) == fleet_orders(Zugsatz) für jeden Lauf.
+
+Aufruf:  tools/snapshot_raw.py --raw=<datei.json> --runs=<snapshot-LABEL.jsonl> [--boards=DIR]
+"""
+
+import argparse
+import collections
+import json
+import os
+import re
+
+ATTACK_GARRISON = 4      # LlmPromptBuilder.ATTACK_GARRISON
+ATTACK_FRACTION = 0.75   # LlmPromptBuilder.ATTACK_FRACTION
+REINFORCE_GARRISON = 2   # llm_ai_controller.gd: _build_fleet_order(..., 0.75, 0.0, 2)
+REINFORCE_FRACTION = 0.75
+
+
+def board_state(boards_dir, name):
+    return json.load(open(os.path.join(boards_dir, name)))["state"]
+
+
+def known_to(state, pid):
+    """`state["known_systems"]` der KI: die ERINNERTEN Systeme, deren aktueller Besitzer nicht der
+    Spieler selbst ist. Nicht alle Systeme der Karte — was nie gesehen wurde, ist kein Ziel."""
+    mem = state.get("system_memory", {}).get(str(pid), {})
+    owner = {int(s["system_id"]): int(s.get("owner_id", -1)) for s in state["systems"]}
+    return {int(sid) for sid in mem if owner.get(int(sid), -1) != pid}
+
+
+def ally_ids(state, pid):
+    out = set()
+    for al in state.get("alliances", []) if isinstance(state.get("alliances"), list) else []:
+        if str(al.get("status", "")) not in ("active", "terminating"):
+            continue
+        if int(al.get("player_a", -1)) == pid:
+            out.add(int(al.get("player_b", -1)))
+        elif int(al.get("player_b", -1)) == pid:
+            out.add(int(al.get("player_a", -1)))
+    return out
+
+
+def classify(state, pid, data):
+    """Ein Vorschlag, ein Urteil — in der REIHENFOLGE des Parsers, sonst zählt man den falschen Grund."""
+    owned = {int(s["system_id"]): s for s in state["systems"] if int(s.get("owner_id", -1)) == pid}
+    owner = {int(s["system_id"]): int(s.get("owner_id", -1)) for s in state["systems"]}
+    allies = ally_ids(state, pid)
+    attackable = {sid for sid in known_to(state, pid)
+                  if owner.get(sid, -1) != pid and owner.get(sid, -1) not in allies}
+    seen_sources = set()
+    tally = collections.Counter()
+    for kind in ("attacks", "expansions", "reinforce"):
+        for mv in data.get(kind, []) or []:
+            if not isinstance(mv, dict):
+                tally["nicht_objekt"] += 1
+                continue
+            tally["vorgeschlagen"] += 1
+            f_id = int(mv.get("from", -1))
+            t_id = int(mv.get("to", -1))
+            if f_id not in owned:
+                tally["quelle_nicht_eigen"] += 1
+                continue
+            if f_id in seen_sources:
+                tally["quelle_schon_belegt"] += 1
+                continue
+            if kind == "reinforce":
+                if t_id not in owned or t_id == f_id:
+                    tally["ziel_nicht_eigen"] += 1
+                    continue
+                gar, frac = REINFORCE_GARRISON, REINFORCE_FRACTION
+            else:
+                if t_id not in attackable:
+                    tally["ziel_nicht_angreifbar"] += 1
+                    continue
+                gar, frac = ATTACK_GARRISON, ATTACK_FRACTION
+            have_f = int(owned[f_id].get("fighter_count", 0))
+            have_b = int(owned[f_id].get("bomber_count", 0))
+            send_f = int(max(0, have_f - gar) * frac)
+            send_b = int(have_b * (1.0 if (kind == "attacks" and mv.get("bombers")) else 0.0))
+            if send_f <= 0 and send_b <= 0:
+                tally["zu_schwach"] += 1
+                continue
+            tally["akzeptiert"] += 1
+            seen_sources.add(f_id)
+    return tally
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--raw", required=True)
+    ap.add_argument("--runs", required=True)
+    ap.add_argument("--boards", default="docs/sim-runs/snapshot-ab/boards")
+    a = ap.parse_args()
+
+    raws = json.load(open(a.raw))
+    runs = {(r["board"], r["slot"]): r for r in
+            (json.loads(l) for l in open(a.runs))}
+
+    total = collections.Counter()
+    per_persona = collections.defaultdict(collections.Counter)
+    per_slot = collections.defaultdict(collections.Counter)
+    unparsable = 0
+    mismatch = []
+
+    fb = sum(1 for e in raws if e.get("fallback"))
+    raws = [e for e in raws if not e.get("fallback")]
+    if fb:
+        print("⚠ %d Heuristik-Rueckfall/-Rueckfaelle ausgeschlossen — das war nicht das Modell\n" % fb)
+    for e in raws:
+        body = e["body"].strip()
+        m = re.search(r"\{.*\}", body, re.S)
+        if not m:
+            unparsable += 1
+            continue
+        try:
+            data = json.loads(m.group(0))
+        except Exception:
+            unparsable += 1
+            continue
+        st = board_state(a.boards, e["board"])
+        t = classify(st, e["slot"], data)
+        total.update(t)
+        per_persona[e["persona"]].update(t)
+        per_slot[e["slot"]].update(t)
+        # ⚠ Gegenprobe: die nachgebildeten Regeln muessen auf denselben Zugsatz kommen wie die Engine.
+        run = runs.get((e["board"], e["slot"]))
+        if run and t["akzeptiert"] != run["counts"]["fleet_orders"]:
+            mismatch.append((e["board"], e["slot"], t["akzeptiert"],
+                             run["counts"]["fleet_orders"]))
+
+    n = total["vorgeschlagen"]
+    print("== Rohvorschlaege gegen den Parser — %d Antworten, %d Vorschlaege ==" % (len(raws), n))
+    if unparsable:
+        print("   %d Antworten ohne lesbares JSON" % unparsable)
+    print("\n1. Was der Parser mit den Vorschlaegen macht (JE VORSCHLAG)")
+    for k, name in (("akzeptiert", "akzeptiert"),
+                    ("ziel_nicht_angreifbar", "Ziel nicht angreifbar (unbekannt/eigen/verbuendet)"),
+                    ("quelle_nicht_eigen", "Quelle gehoert dem Spieler nicht"),
+                    ("quelle_schon_belegt", "Quelle hat diese Runde schon gesendet"),
+                    ("ziel_nicht_eigen", "Verstaerkungsziel nicht eigen"),
+                    ("zu_schwach", "zu wenig Schiffe nach Garnison"),
+                    ("nicht_objekt", "kein Objekt")):
+        if total[k] or k == "akzeptiert":
+            print("   %-48s %4d  (%4.1f %%)" % (name, total[k], 100.0 * total[k] / n if n else 0))
+
+    print("\n2. ⚠ Gegenprobe gegen die Engine")
+    if mismatch:
+        print("   %d Laeufe weichen ab — die nachgebildeten Regeln stimmen NICHT:" % len(mismatch))
+        for b, s, mine, engine in mismatch[:8]:
+            print("      %-22s slot %d: hier %d, Engine %d" % (b, s, mine, engine))
+    else:
+        print("   alle %d Laeufe: akzeptiert == fleet_orders der Engine" % len(raws))
+
+    print("\n3. Je Persona (slot-rotiert, darum lesbar)")
+    for p, t in sorted(per_persona.items()):
+        v = t["vorgeschlagen"]
+        print("   %-12s Vorschlaege %3d  akzeptiert %3d (%4.1f %%)" % (
+            p, v, t["akzeptiert"], 100.0 * t["akzeptiert"] / v if v else 0))
+
+    print("\n4. ⚠ Slot-Kontrolle — laeuft die Quote je Slot auseinander, gehoert sie dem Slot")
+    for s, t in sorted(per_slot.items()):
+        v = t["vorgeschlagen"]
+        print("   Slot %d       Vorschlaege %3d  akzeptiert %3d (%4.1f %%)" % (
+            s, v, t["akzeptiert"], 100.0 * t["akzeptiert"] / v if v else 0))
+
+
+if __name__ == "__main__":
+    main()

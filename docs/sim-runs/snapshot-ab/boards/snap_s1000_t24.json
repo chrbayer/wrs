@@ -1,0 +1,1988 @@
+{
+	"alliance_negotiations": [],
+	"alliance_next_motion_seq": 0,
+	"alliance_next_neg_seq": 6,
+	"alliance_next_seq": 1,
+	"alliances": [
+		{
+			"expires_turn": 31,
+			"formed_turn": 11,
+			"id": "al_0",
+			"notice_rounds": 5,
+			"player_a": 0,
+			"player_b": 1,
+			"status": "dissolved",
+			"terminated_by": 0,
+			"termination_turn": 14
+		}
+	],
+	"bloc_motions": [],
+	"chat_messages": [],
+	"game_settings": {
+		"allied_victory": false,
+		"carriers": true,
+		"contested": false,
+		"defender_bonus": 1.5,
+		"diplomacy": true,
+		"fow": true,
+		"galaxy_size": "small",
+		"intercept": true,
+		"marauders": true,
+		"patrols": true,
+		"raid_mode": true,
+		"rebellion": true,
+		"shields": true,
+		"stations": true,
+		"victory": "dom60"
+	},
+	"game_version": "0.9.4",
+	"relations": [
+		{
+			"a": 2,
+			"attacks": 1,
+			"betrayals": [],
+			"gifts": 0,
+			"last_gift_turn": -1,
+			"last_turn": 8,
+			"systems_taken": 0,
+			"t": 0
+		},
+		{
+			"a": 0,
+			"attacks": 2,
+			"betrayals": [],
+			"gifts": 0,
+			"last_gift_turn": -1,
+			"last_turn": 11,
+			"systems_taken": 1,
+			"t": 2
+		},
+		{
+			"a": 0,
+			"attacks": 0,
+			"betrayals": [
+				14
+			],
+			"gifts": 0,
+			"last_gift_turn": -1,
+			"last_turn": 14,
+			"systems_taken": 0,
+			"t": 1
+		},
+		{
+			"a": 0,
+			"attacks": 1,
+			"betrayals": [],
+			"gifts": 0,
+			"last_gift_turn": -1,
+			"last_turn": 19,
+			"systems_taken": 0,
+			"t": 3
+		},
+		{
+			"a": 1,
+			"attacks": 0,
+			"betrayals": [],
+			"gifts": 2,
+			"last_gift_turn": 18,
+			"last_turn": -1,
+			"systems_taken": 0,
+			"t": 0
+		},
+		{
+			"a": 1,
+			"attacks": 1,
+			"betrayals": [],
+			"gifts": 0,
+			"last_gift_turn": -1,
+			"last_turn": 23,
+			"systems_taken": 0,
+			"t": 3
+		},
+		{
+			"a": 3,
+			"attacks": 2,
+			"betrayals": [],
+			"gifts": 0,
+			"last_gift_turn": -1,
+			"last_turn": 22,
+			"systems_taken": 1,
+			"t": 1
+		}
+	],
+	"save_version": 3,
+	"slot_name": "snap_s1000_t24",
+	"state": {
+		"contested_double_prod": {},
+		"contested_pending_add": -1,
+		"contested_pending_remove": -1,
+		"contested_pvp_happened": {},
+		"contested_system_ids": [],
+		"current_player": 0,
+		"fleet_blip_memory": {
+			"0_12_4_21": {
+				"owner_id": 0,
+				"px": 1170.41918945312,
+				"py": 293.154876708984,
+				"size_hint": "mittel",
+				"turn": 23
+			},
+			"0_19_4_21": {
+				"owner_id": 0,
+				"px": 1173.17028808594,
+				"py": 248.760650634766,
+				"size_hint": "mittel",
+				"turn": 23
+			},
+			"0_4_3_23": {
+				"owner_id": 0,
+				"px": 962.439208984375,
+				"py": 268.237121582031,
+				"size_hint": "klein",
+				"turn": 23
+			},
+			"0_6_6_18": {
+				"owner_id": 0,
+				"px": 1250.75830078125,
+				"py": 304.956451416016,
+				"size_hint": "klein",
+				"turn": 23
+			},
+			"1_15_15_20": {
+				"owner_id": 1,
+				"px": 745.118286132812,
+				"py": 750.523498535156,
+				"size_hint": "klein",
+				"turn": 23
+			},
+			"1_7_13_22": {
+				"owner_id": 1,
+				"px": 1046.2578125,
+				"py": 652.824279785156,
+				"size_hint": "mittel",
+				"turn": 23
+			},
+			"3_8_8_19": {
+				"owner_id": 3,
+				"px": 274.01318359375,
+				"py": 256.984008789062,
+				"size_hint": "klein",
+				"turn": 23
+			}
+		},
+		"fleets": [
+			{
+				"arrival_turn": 32,
+				"bomber_count": 0,
+				"cyclic": false,
+				"departure_turn": 23,
+				"fighter_count": 3,
+				"is_patrol": true,
+				"outbound": false,
+				"owner_id": 0,
+				"source_system_id": -1,
+				"target_system_id": 17,
+				"waypoint_x": 385.941345214844,
+				"waypoint_y": 488.968170166016
+			},
+			{
+				"arrival_turn": 25,
+				"bomber_count": 0,
+				"cyclic": false,
+				"departure_turn": 18,
+				"fighter_count": 3,
+				"is_patrol": true,
+				"outbound": true,
+				"owner_id": 0,
+				"source_system_id": 6,
+				"target_system_id": -1,
+				"waypoint_x": 274.01318359375,
+				"waypoint_y": 256.984008789062
+			},
+			{
+				"arrival_turn": 29,
+				"bomber_count": 0,
+				"cyclic": false,
+				"departure_turn": 24,
+				"fighter_count": 3,
+				"is_patrol": true,
+				"outbound": false,
+				"owner_id": 3,
+				"source_system_id": -1,
+				"target_system_id": 8,
+				"waypoint_x": 885.578002929688,
+				"waypoint_y": 521.909301757812
+			},
+			{
+				"arrival_turn": 26,
+				"bomber_count": 0,
+				"cyclic": false,
+				"departure_turn": 23,
+				"fighter_count": 3,
+				"is_patrol": true,
+				"outbound": false,
+				"owner_id": 1,
+				"source_system_id": -1,
+				"target_system_id": 15,
+				"waypoint_x": 385.941345214844,
+				"waypoint_y": 488.968170166016
+			},
+			{
+				"arrival_turn": 25,
+				"bomber_count": 0,
+				"departure_turn": 21,
+				"fighter_count": 14,
+				"owner_id": 0,
+				"source_system_id": 12,
+				"target_system_id": 3
+			},
+			{
+				"arrival_turn": 29,
+				"bomber_count": 0,
+				"cyclic": false,
+				"departure_turn": 21,
+				"fighter_count": 3,
+				"is_patrol": true,
+				"outbound": true,
+				"owner_id": 0,
+				"source_system_id": 12,
+				"target_system_id": -1,
+				"waypoint_x": 268.188751220703,
+				"waypoint_y": 535.928344726562
+			},
+			{
+				"arrival_turn": 25,
+				"bomber_count": 0,
+				"departure_turn": 23,
+				"fighter_count": 10,
+				"owner_id": 0,
+				"source_system_id": 4,
+				"target_system_id": 5
+			},
+			{
+				"arrival_turn": 25,
+				"bomber_count": 0,
+				"departure_turn": 23,
+				"fighter_count": 20,
+				"owner_id": 0,
+				"source_system_id": 17,
+				"target_system_id": 12
+			},
+			{
+				"arrival_turn": 25,
+				"bomber_count": 0,
+				"departure_turn": 23,
+				"fighter_count": 15,
+				"owner_id": 1,
+				"source_system_id": 10,
+				"target_system_id": 5
+			},
+			{
+				"arrival_turn": 26,
+				"bomber_count": 0,
+				"departure_turn": 23,
+				"fighter_count": 19,
+				"owner_id": 1,
+				"source_system_id": 10,
+				"target_system_id": 2
+			}
+		],
+		"marauder_held_systems": {},
+		"next_contested_rotation_turn": 0,
+		"next_marauder_turn": 50,
+		"next_station_id": 0,
+		"pending_combat_reports": {
+			"1": [
+				{
+					"attacker_bomber_losses": 0,
+					"attacker_bombers": 0,
+					"attacker_fighter_losses": 3,
+					"attacker_fighter_morale": 0.6,
+					"attacker_fighters": 3,
+					"attacker_id": 1,
+					"attacker_name": "AI 2 (Fortress)",
+					"batteries_after": 1,
+					"batteries_before": 1,
+					"battery_bomber_kills": 0,
+					"battery_fighter_kills": 3,
+					"battery_losses": 0,
+					"carriers_lost": 0,
+					"combat_rounds": 0,
+					"conquest_occurred": false,
+					"conquest_production_loss": 0,
+					"contested_imm_bounty_fighters": 0,
+					"defender_bomber_losses": 0,
+					"defender_bombers": 0,
+					"defender_fighter_losses": 0,
+					"defender_fighters": 28,
+					"defender_id": 3,
+					"defender_is_rebel": false,
+					"defender_name": "AI 4 (Rush)",
+					"eff_batteries": 1,
+					"new_owner_id": 3,
+					"ownership_changed": false,
+					"production_damage": 0,
+					"production_rate": 5,
+					"remaining_bombers": 0,
+					"remaining_fighters": 28,
+					"system_id": 15,
+					"system_name": "Vega Minor",
+					"winner_id": 3,
+					"winner_name": "AI 4 (Rush)"
+				},
+				{
+					"attacker_bomber_losses": 0,
+					"attacker_bombers": 0,
+					"attacker_fighter_losses": 1,
+					"attacker_fighter_morale": 1.0,
+					"attacker_fighters": 11,
+					"attacker_id": 1,
+					"attacker_name": "AI 2 (Fortress)",
+					"batteries_after": 0,
+					"batteries_before": 0,
+					"battery_bomber_kills": 0,
+					"battery_fighter_kills": 0,
+					"battery_losses": 0,
+					"carriers_lost": 0,
+					"combat_rounds": 1,
+					"conquest_occurred": false,
+					"conquest_production_loss": 0,
+					"contested_imm_bounty_fighters": 0,
+					"defender_bomber_losses": 0,
+					"defender_bombers": 0,
+					"defender_fighter_losses": 2,
+					"defender_fighters": 2,
+					"defender_id": -1,
+					"defender_is_rebel": false,
+					"defender_name": "Neutral",
+					"eff_batteries": 0,
+					"new_owner_id": 1,
+					"ownership_changed": true,
+					"production_damage": 0,
+					"production_rate": 4,
+					"remaining_bombers": 0,
+					"remaining_fighters": 10,
+					"system_id": 13,
+					"system_name": "Gamma V",
+					"winner_id": 1,
+					"winner_name": "AI 2 (Fortress)"
+				}
+			],
+			"3": [
+				{
+					"attacker_bomber_losses": 0,
+					"attacker_bombers": 0,
+					"attacker_fighter_losses": 3,
+					"attacker_fighter_morale": 0.6,
+					"attacker_fighters": 3,
+					"attacker_id": 1,
+					"attacker_name": "AI 2 (Fortress)",
+					"batteries_after": 1,
+					"batteries_before": 1,
+					"battery_bomber_kills": 0,
+					"battery_fighter_kills": 3,
+					"battery_losses": 0,
+					"carriers_lost": 0,
+					"combat_rounds": 0,
+					"conquest_occurred": false,
+					"conquest_production_loss": 0,
+					"contested_imm_bounty_fighters": 0,
+					"defender_bomber_losses": 0,
+					"defender_bombers": 0,
+					"defender_fighter_losses": 0,
+					"defender_fighters": 28,
+					"defender_id": 3,
+					"defender_is_rebel": false,
+					"defender_name": "AI 4 (Rush)",
+					"eff_batteries": 1,
+					"new_owner_id": 3,
+					"ownership_changed": false,
+					"production_damage": 0,
+					"production_rate": 5,
+					"remaining_bombers": 0,
+					"remaining_fighters": 28,
+					"system_id": 15,
+					"system_name": "Vega Minor",
+					"winner_id": 3,
+					"winner_name": "AI 4 (Rush)"
+				}
+			]
+		},
+		"players": [
+			{
+				"ai_state": {
+					"alliance_cooldowns": {
+						"1": 29
+					},
+					"ally_baseline": {},
+					"attack_count": {
+						"6": 1
+					},
+					"attack_target_age": 0,
+					"attack_target_id": -1,
+					"attacker_history": {
+						"2": 1
+					},
+					"bomber_mode_rounds": {},
+					"buildup_mode": false,
+					"buildup_since": 0,
+					"buildup_target_id": -1,
+					"buildup_warnings": {},
+					"contested_systems": {
+						"4": 1
+					},
+					"cumulative_prod_damage": {},
+					"damaged_systems": {
+						"3": 2,
+						"5": 4
+					},
+					"expansion_stall_turns": 2,
+					"failed_attacks": {},
+					"force_ratio_history": [
+						{
+							"sent": 20,
+							"target_strength": 17.0,
+							"won": false
+						},
+						{
+							"sent": 15,
+							"target_strength": 6.0,
+							"won": true
+						},
+						{
+							"sent": 15,
+							"target_strength": 22.0,
+							"won": false
+						},
+						{
+							"sent": 20,
+							"target_strength": 15.0,
+							"won": true
+						},
+						{
+							"sent": 23,
+							"target_strength": 15.0,
+							"won": true
+						}
+					],
+					"force_ratio_modifier": 0.0,
+					"llm_prev_alive": -1,
+					"llm_prev_ally": {},
+					"llm_prev_dominance": -1.0,
+					"llm_prev_free_near": -1,
+					"llm_prev_fronts": -1,
+					"owned_count_last": 6,
+					"phase": "balanced_mid",
+					"prev_system_memory": {
+						"0": {
+							"battery_count": 1,
+							"bomber_count": 0,
+							"fighter_count": 26,
+							"has_batteries": true,
+							"owner_id": 3,
+							"seen_turn": 19
+						},
+						"1": {
+							"battery_count": 2,
+							"bomber_count": 0,
+							"fighter_count": 19,
+							"has_batteries": true,
+							"owner_id": 3,
+							"seen_turn": 20
+						},
+						"2": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 11,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 23
+						},
+						"3": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 17,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 23
+						},
+						"4": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 25,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 23
+						},
+						"5": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 9,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 23
+						},
+						"6": {
+							"battery_count": 2,
+							"bomber_count": 0,
+							"fighter_count": 35,
+							"has_batteries": true,
+							"owner_id": 0,
+							"seen_turn": 23
+						},
+						"7": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 17,
+							"has_batteries": false,
+							"owner_id": 1,
+							"seen_turn": 14
+						},
+						"10": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 18,
+							"has_batteries": false,
+							"owner_id": 1,
+							"seen_turn": 14
+						},
+						"11": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 10,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 13
+						},
+						"12": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 9,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 22
+						},
+						"13": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 12
+						},
+						"14": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 13,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 19
+						},
+						"15": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 10,
+							"has_batteries": false,
+							"owner_id": 1,
+							"seen_turn": 14
+						},
+						"16": {
+							"battery_count": 1,
+							"bomber_count": 0,
+							"fighter_count": 8,
+							"has_batteries": true,
+							"owner_id": 1,
+							"seen_turn": 14
+						},
+						"17": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 41,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 23
+						},
+						"18": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 12
+						},
+						"19": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 26,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 23
+						}
+					},
+					"rebellion_pressure": 4,
+					"recent_attackers": {},
+					"recently_attacked": {},
+					"reconquest_targets": {},
+					"refused_by": {},
+					"scheduled_attacks": [],
+					"stalemate_scale": 1.0,
+					"turns_without_attack": 12
+				},
+				"ai_tactic": 5,
+				"home_system_id": 17,
+				"id": 0,
+				"is_ai": true,
+				"is_eliminated": false,
+				"llm_persona": "",
+				"player_name": "AI 1 (Balanced)"
+			},
+			{
+				"ai_state": {
+					"alliance_cooldowns": {},
+					"ally_baseline": {},
+					"attack_count": {
+						"10": 1,
+						"15": 1
+					},
+					"attack_target_age": 0,
+					"attack_target_id": 5,
+					"attacker_history": {
+						"3": 2
+					},
+					"bomber_mode_rounds": {},
+					"buildup_mode": false,
+					"buildup_since": 0,
+					"buildup_target_id": -1,
+					"buildup_warnings": {
+						"15": 18
+					},
+					"contested_systems": {
+						"15": 1
+					},
+					"cumulative_prod_damage": {},
+					"damaged_systems": {
+						"13": 3
+					},
+					"expansion_stall_turns": 14,
+					"failed_attacks": {
+						"13": 2
+					},
+					"force_ratio_history": [
+						{
+							"sent": 17,
+							"target_strength": 14.0,
+							"won": true
+						},
+						{
+							"sent": 16,
+							"target_strength": 8.0,
+							"won": true
+						},
+						{
+							"sent": 13,
+							"target_strength": 4.0,
+							"won": true
+						},
+						{
+							"sent": 18,
+							"target_strength": 15.0,
+							"won": false
+						}
+					],
+					"force_ratio_modifier": 0.0,
+					"llm_prev_alive": -1,
+					"llm_prev_ally": {},
+					"llm_prev_dominance": -1.0,
+					"llm_prev_free_near": -1,
+					"llm_prev_fronts": -1,
+					"owned_count_last": 3,
+					"phase": "fortress",
+					"prev_system_memory": {
+						"0": {
+							"battery_count": 1,
+							"bomber_count": 0,
+							"fighter_count": 32,
+							"has_batteries": true,
+							"owner_id": 3,
+							"seen_turn": 21
+						},
+						"1": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": true,
+							"owner_id": 3,
+							"seen_turn": 10
+						},
+						"2": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 11,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 23
+						},
+						"3": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 12
+						},
+						"4": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 20,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 18
+						},
+						"5": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 23
+						},
+						"6": {
+							"battery_count": 2,
+							"bomber_count": 0,
+							"fighter_count": 25,
+							"has_batteries": true,
+							"owner_id": 0,
+							"seen_turn": 18
+						},
+						"7": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 15,
+							"has_batteries": false,
+							"owner_id": 1,
+							"seen_turn": 23
+						},
+						"10": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 36,
+							"has_batteries": false,
+							"owner_id": 1,
+							"seen_turn": 23
+						},
+						"11": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 10,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 13
+						},
+						"12": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 22,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 18
+						},
+						"13": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 2,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 21
+						},
+						"14": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 13,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 18
+						},
+						"15": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 28,
+							"has_batteries": false,
+							"owner_id": 3,
+							"seen_turn": 22
+						},
+						"16": {
+							"battery_count": 2,
+							"bomber_count": 0,
+							"fighter_count": 24,
+							"has_batteries": true,
+							"owner_id": 1,
+							"seen_turn": 23
+						},
+						"17": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 22,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 18
+						},
+						"18": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 2
+						},
+						"19": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 29,
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 18
+						}
+					},
+					"rebellion_pressure": 0,
+					"recent_attackers": {
+						"3": 10
+					},
+					"recently_attacked": {
+						"15": 3
+					},
+					"reconquest_targets": {
+						"15": 5
+					},
+					"refused_by": {},
+					"scheduled_attacks": [],
+					"stalemate_scale": 0.9,
+					"turns_without_attack": 0
+				},
+				"ai_tactic": 3,
+				"home_system_id": 15,
+				"id": 1,
+				"is_ai": true,
+				"is_eliminated": false,
+				"llm_persona": "",
+				"player_name": "AI 2 (Fortress)"
+			},
+			{
+				"ai_state": {
+					"alliance_cooldowns": {},
+					"ally_baseline": {},
+					"attack_count": {
+						"4": 1
+					},
+					"attack_target_age": 0,
+					"attack_target_id": -1,
+					"attacker_history": {
+						"0": 1
+					},
+					"bomber_mode_rounds": {},
+					"buildup_mode": false,
+					"buildup_since": 0,
+					"buildup_target_id": -1,
+					"buildup_warnings": {},
+					"contested_systems": {},
+					"cumulative_prod_damage": {},
+					"damaged_systems": {},
+					"expansion_stall_turns": 10,
+					"failed_attacks": {},
+					"force_ratio_history": [
+						{
+							"sent": 24,
+							"target_strength": 19.0,
+							"won": false
+						},
+						{
+							"sent": 9,
+							"target_strength": 26.0,
+							"won": false
+						}
+					],
+					"force_ratio_modifier": 0.0,
+					"llm_prev_alive": -1,
+					"llm_prev_ally": {},
+					"llm_prev_dominance": -1.0,
+					"llm_prev_free_near": -1,
+					"llm_prev_fronts": -1,
+					"owned_count_last": 1,
+					"phase": "economy",
+					"prev_system_memory": {
+						"3": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 1
+						},
+						"4": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 3,
+							"has_batteries": false,
+							"owner_id": 2,
+							"seen_turn": 11
+						},
+						"5": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 1
+						},
+						"6": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 22,
+							"has_batteries": true,
+							"owner_id": 0,
+							"seen_turn": 8
+						}
+					},
+					"rebellion_pressure": 0,
+					"recent_attackers": {
+						"0": 10
+					},
+					"recently_attacked": {
+						"4": 3
+					},
+					"reconquest_targets": {},
+					"refused_by": {},
+					"scheduled_attacks": [],
+					"stalemate_scale": 1.0,
+					"turns_without_attack": 0
+				},
+				"ai_tactic": 4,
+				"home_system_id": 4,
+				"id": 2,
+				"is_ai": true,
+				"is_eliminated": true,
+				"llm_persona": "",
+				"player_name": "AI 3 (Economy)"
+			},
+			{
+				"ai_state": {
+					"alliance_cooldowns": {},
+					"ally_baseline": {},
+					"attack_count": {
+						"1": 1
+					},
+					"attack_target_age": 0,
+					"attack_target_id": -1,
+					"attacker_history": {
+						"0": 1
+					},
+					"bomber_mode_rounds": {},
+					"buildup_mode": true,
+					"buildup_since": 0,
+					"buildup_target_id": 15,
+					"buildup_warnings": {},
+					"contested_systems": {
+						"15": 1
+					},
+					"cumulative_prod_damage": {},
+					"damaged_systems": {
+						"15": 4
+					},
+					"expansion_stall_turns": 0,
+					"failed_attacks": {},
+					"force_ratio_history": [
+						{
+							"sent": 28,
+							"target_strength": 21.0,
+							"won": true
+						},
+						{
+							"sent": 18,
+							"target_strength": 19.0,
+							"won": false
+						},
+						{
+							"sent": 20,
+							"target_strength": 19.0,
+							"won": true
+						},
+						{
+							"sent": 26,
+							"target_strength": 31.0,
+							"won": false
+						},
+						{
+							"sent": 30,
+							"target_strength": 10.0,
+							"won": true
+						}
+					],
+					"force_ratio_modifier": 0.0,
+					"llm_prev_alive": -1,
+					"llm_prev_ally": {},
+					"llm_prev_dominance": -1.0,
+					"llm_prev_free_near": -1,
+					"llm_prev_fronts": -1,
+					"owned_count_last": 4,
+					"phase": "consolidation",
+					"prev_system_memory": {
+						"0": {
+							"battery_count": 1,
+							"bomber_count": 0,
+							"fighter_count": 32,
+							"has_batteries": true,
+							"owner_id": 3,
+							"seen_turn": 23
+						},
+						"1": {
+							"battery_count": 2,
+							"bomber_count": 0,
+							"fighter_count": 11,
+							"has_batteries": true,
+							"owner_id": 3,
+							"seen_turn": 23
+						},
+						"2": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 11,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 8
+						},
+						"3": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": 0,
+							"seen_turn": 21
+						},
+						"7": {
+							"battery_count": -1,
+							"bomber_count": 0,
+							"fighter_count": "?",
+							"has_batteries": false,
+							"owner_id": 1,
+							"seen_turn": 23
+						},
+						"8": {
+							"battery_count": 1,
+							"bomber_count": 0,
+							"fighter_count": 17,
+							"has_batteries": true,
+							"owner_id": 3,
+							"seen_turn": 23
+						},
+						"9": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 5,
+							"has_batteries": false,
+							"owner_id": -1,
+							"seen_turn": 6
+						},
+						"10": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 24,
+							"has_batteries": false,
+							"owner_id": 1,
+							"seen_turn": 18
+						},
+						"15": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 28,
+							"has_batteries": false,
+							"owner_id": 3,
+							"seen_turn": 23
+						},
+						"16": {
+							"battery_count": 0,
+							"bomber_count": 0,
+							"fighter_count": 13,
+							"has_batteries": true,
+							"owner_id": 1,
+							"seen_turn": 9
+						}
+					},
+					"rebellion_pressure": 0,
+					"recent_attackers": {
+						"0": 7
+					},
+					"recently_attacked": {},
+					"reconquest_targets": {},
+					"refused_by": {},
+					"scheduled_attacks": [],
+					"stalemate_scale": 1.0,
+					"turns_without_attack": 0
+				},
+				"ai_tactic": 2,
+				"home_system_id": 8,
+				"id": 3,
+				"is_ai": true,
+				"is_eliminated": false,
+				"llm_persona": "",
+				"player_name": "AI 4 (Rush)"
+			}
+		],
+		"ruleset": {
+			"allied_victory": false,
+			"blocs": true,
+			"carriers": true,
+			"contested": false,
+			"diplomacy": true,
+			"fow": true,
+			"intercept": true,
+			"marauders": true,
+			"patrols": true,
+			"raid_mode": true,
+			"rebellion": true,
+			"shields": true,
+			"stations": true
+		},
+		"seed": 1000,
+		"shield_activations": [],
+		"shield_lines": [],
+		"standing_orders": {},
+		"stations": [],
+		"stats_combat": {},
+		"stats_combat_foes": {},
+		"stats_history": {},
+		"stats_territory": {},
+		"system_memory": {
+			"0": {
+				"0": {
+					"battery_count": 1,
+					"bomber_count": 0,
+					"fighter_count": 26,
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 19
+				},
+				"1": {
+					"battery_count": 2,
+					"bomber_count": 0,
+					"fighter_count": 19,
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 20
+				},
+				"10": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 18,
+					"has_batteries": false,
+					"owner_id": 1,
+					"seen_turn": 14
+				},
+				"11": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 10,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 13
+				},
+				"12": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 9,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 22
+				},
+				"13": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 12
+				},
+				"14": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 13,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 19
+				},
+				"15": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 10,
+					"has_batteries": false,
+					"owner_id": 1,
+					"seen_turn": 14
+				},
+				"16": {
+					"battery_count": 1,
+					"bomber_count": 0,
+					"fighter_count": 8,
+					"has_batteries": true,
+					"owner_id": 1,
+					"seen_turn": 14
+				},
+				"17": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 41,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 23
+				},
+				"18": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 12
+				},
+				"19": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 26,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 23
+				},
+				"2": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 11,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 23
+				},
+				"3": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 35,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 23
+				},
+				"4": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 38,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 23
+				},
+				"5": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 9,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 23
+				},
+				"6": {
+					"battery_count": 2,
+					"bomber_count": 0,
+					"fighter_count": 43,
+					"has_batteries": true,
+					"owner_id": 0,
+					"seen_turn": 23
+				},
+				"7": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 17,
+					"has_batteries": false,
+					"owner_id": 1,
+					"seen_turn": 14
+				}
+			},
+			"1": {
+				"0": {
+					"battery_count": 1,
+					"bomber_count": 0,
+					"fighter_count": 32,
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 21
+				},
+				"1": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 10
+				},
+				"10": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 36,
+					"has_batteries": false,
+					"owner_id": 1,
+					"seen_turn": 23
+				},
+				"11": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 10,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 13
+				},
+				"12": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 22,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 18
+				},
+				"13": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 10,
+					"has_batteries": false,
+					"owner_id": 1,
+					"seen_turn": 23
+				},
+				"14": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 13,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 18
+				},
+				"15": {
+					"battery_count": 1,
+					"bomber_count": 0,
+					"fighter_count": 28,
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 23
+				},
+				"16": {
+					"battery_count": 2,
+					"bomber_count": 0,
+					"fighter_count": 24,
+					"has_batteries": true,
+					"owner_id": 1,
+					"seen_turn": 23
+				},
+				"17": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 22,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 18
+				},
+				"18": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 2
+				},
+				"19": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 29,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 18
+				},
+				"2": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 11,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 23
+				},
+				"3": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 12
+				},
+				"4": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 20,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 18
+				},
+				"5": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 23
+				},
+				"6": {
+					"battery_count": 2,
+					"bomber_count": 0,
+					"fighter_count": 25,
+					"has_batteries": true,
+					"owner_id": 0,
+					"seen_turn": 18
+				},
+				"7": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 15,
+					"has_batteries": false,
+					"owner_id": 1,
+					"seen_turn": 23
+				}
+			},
+			"2": {
+				"3": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 1
+				},
+				"4": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 11,
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 11
+				},
+				"5": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 1
+				},
+				"6": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 22,
+					"has_batteries": true,
+					"owner_id": 0,
+					"seen_turn": 8
+				}
+			},
+			"3": {
+				"0": {
+					"battery_count": 1,
+					"bomber_count": 0,
+					"fighter_count": 32,
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 23
+				},
+				"1": {
+					"battery_count": 2,
+					"bomber_count": 0,
+					"fighter_count": 11,
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 23
+				},
+				"10": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 24,
+					"has_batteries": false,
+					"owner_id": 1,
+					"seen_turn": 18
+				},
+				"15": {
+					"battery_count": 1,
+					"bomber_count": 0,
+					"fighter_count": 28,
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 23
+				},
+				"16": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 13,
+					"has_batteries": true,
+					"owner_id": 1,
+					"seen_turn": 9
+				},
+				"2": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 11,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 8
+				},
+				"3": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": 0,
+					"seen_turn": 21
+				},
+				"7": {
+					"battery_count": -1,
+					"bomber_count": 0,
+					"fighter_count": "?",
+					"has_batteries": false,
+					"owner_id": 1,
+					"seen_turn": 23
+				},
+				"8": {
+					"battery_count": 1,
+					"bomber_count": 0,
+					"fighter_count": 20,
+					"has_batteries": true,
+					"owner_id": 3,
+					"seen_turn": 23
+				},
+				"9": {
+					"battery_count": 0,
+					"bomber_count": 0,
+					"fighter_count": 5,
+					"has_batteries": false,
+					"owner_id": -1,
+					"seen_turn": 6
+				}
+			}
+		},
+		"systems": [
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 1,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 32,
+				"is_rebel": false,
+				"owner_id": 3,
+				"position_x": 449.688507080078,
+				"position_y": 331.816955566406,
+				"production_mode": 2,
+				"production_rate": 6,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 0,
+				"system_name": "Rigel III",
+				"upgrade_progress": 0.5
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 2,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 11,
+				"is_rebel": false,
+				"owner_id": 3,
+				"position_x": 671.944763183594,
+				"position_y": 312.525817871094,
+				"production_mode": 2,
+				"production_rate": 4,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 1,
+				"system_name": "Proxima V",
+				"upgrade_progress": 0.75
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 11,
+				"is_rebel": false,
+				"owner_id": -1,
+				"position_x": 385.941345214844,
+				"position_y": 488.968170166016,
+				"production_mode": 0,
+				"production_rate": 4,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 2,
+				"system_name": "Alpha",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 35,
+				"is_rebel": false,
+				"owner_id": 0,
+				"position_x": 893.955139160156,
+				"position_y": 283.408660888672,
+				"production_mode": 0,
+				"production_rate": 3,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 3,
+				"system_name": "Beta",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 38,
+				"is_rebel": false,
+				"owner_id": 0,
+				"position_x": 1030.92333984375,
+				"position_y": 253.065582275391,
+				"production_mode": 0,
+				"production_rate": 3,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 4,
+				"system_name": "Rigel I",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 13,
+				"is_rebel": false,
+				"owner_id": 0,
+				"position_x": 1003.30889892578,
+				"position_y": 496.648773193359,
+				"production_mode": 0,
+				"production_rate": 4,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 5,
+				"system_name": "Zeta",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 2,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 43,
+				"is_rebel": false,
+				"owner_id": 0,
+				"position_x": 1250.75830078125,
+				"position_y": 304.956451416016,
+				"production_mode": 0,
+				"production_rate": 5,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": 114,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 6,
+				"system_name": "Proxima Minor",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 1,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 15,
+				"is_rebel": false,
+				"owner_id": 1,
+				"position_x": 957.229858398438,
+				"position_y": 627.843994140625,
+				"production_mode": 3,
+				"production_rate": 3,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 7,
+				"system_name": "Nova",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 1,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 20,
+				"is_rebel": false,
+				"owner_id": 3,
+				"position_x": 274.01318359375,
+				"position_y": 256.984008789062,
+				"production_mode": 2,
+				"production_rate": 4,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 8,
+				"system_name": "Gamma Major",
+				"upgrade_progress": 0.75
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 5,
+				"is_rebel": false,
+				"owner_id": -1,
+				"position_x": 268.188751220703,
+				"position_y": 535.928344726562,
+				"production_mode": 0,
+				"production_rate": 1,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 9,
+				"system_name": "Sirius IV",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 1,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 2,
+				"is_rebel": false,
+				"owner_id": 1,
+				"position_x": 782.927978515625,
+				"position_y": 625.154052734375,
+				"production_mode": 3,
+				"production_rate": 3,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": 114,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 10,
+				"system_name": "Proxima",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 10,
+				"is_rebel": false,
+				"owner_id": -1,
+				"position_x": 428.574645996094,
+				"position_y": 722.810180664062,
+				"production_mode": 0,
+				"production_rate": 2,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 11,
+				"system_name": "Proxima Major",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 14,
+				"is_rebel": true,
+				"owner_id": -1,
+				"position_x": 1449.41076660156,
+				"position_y": 373.333465576172,
+				"production_mode": 0,
+				"production_rate": 5,
+				"rebel_production_decay": 1,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 12,
+				"system_name": "Epsilon II",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 10,
+				"is_rebel": false,
+				"owner_id": 1,
+				"position_x": 1135.28576660156,
+				"position_y": 677.804565429688,
+				"production_mode": 0,
+				"production_rate": 4,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 13,
+				"system_name": "Gamma V",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 13,
+				"is_rebel": false,
+				"owner_id": -1,
+				"position_x": 1309.29284667969,
+				"position_y": 729.847839355469,
+				"production_mode": 0,
+				"production_rate": 4,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 14,
+				"system_name": "Rigel",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 1,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 28,
+				"is_rebel": false,
+				"owner_id": 3,
+				"position_x": 745.118286132812,
+				"position_y": 750.523498535156,
+				"production_mode": 3,
+				"production_rate": 5,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 15,
+				"system_name": "Vega Minor",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 2,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 26,
+				"is_rebel": false,
+				"owner_id": 1,
+				"position_x": 641.241943359375,
+				"position_y": 524.297180175781,
+				"production_mode": 0,
+				"production_rate": 2,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": 111,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 16,
+				"system_name": "Altair",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 21,
+				"is_rebel": false,
+				"owner_id": 0,
+				"position_x": 1632.203125,
+				"position_y": 292.327758789062,
+				"production_mode": 2,
+				"production_rate": 4,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 17,
+				"system_name": "Delta IV",
+				"upgrade_progress": 0.5
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 3,
+				"is_rebel": false,
+				"owner_id": -1,
+				"position_x": 885.578002929688,
+				"position_y": 521.909301757812,
+				"production_mode": 0,
+				"production_rate": 1,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 18,
+				"system_name": "Sirius III",
+				"upgrade_progress": 0.0
+			},
+			{
+				"battery_build_progress": 0.0,
+				"battery_count": 0,
+				"bomber_count": 0,
+				"bomber_production_progress": 0.0,
+				"carrier_count": 0,
+				"fighter_count": 30,
+				"is_rebel": false,
+				"owner_id": 0,
+				"position_x": 1457.66430664062,
+				"position_y": 240.150787353516,
+				"production_mode": 0,
+				"production_rate": 4,
+				"rebel_production_decay": 0,
+				"rebellion_protected_until_turn": -1,
+				"shield_activate_partner_id": -1,
+				"shield_activate_progress": 0,
+				"system_id": 19,
+				"system_name": "Alpha III",
+				"upgrade_progress": 0.0
+			}
+		],
+		"turn": 24
+	},
+	"timestamp": 1787158809
+}
