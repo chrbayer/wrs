@@ -1,0 +1,24 @@
+================================================================
+ToDo #181 — Entscheidungsqualität je Modell, gleicher Brettsatz
+⚠ misst die ENTSCHEIDUNG, nicht ihre Folgen
+================================================================
+                                         qwen-moe         qwen38
+Bretter                                        40             40
+Aufrufe                                       120            120
+Fehler (HTTP/Timeout)                           0              0
+unparsebar                                      0              0
+abgeschnitten (length)                          0              0
+gleiche Antwort trotz Seedwechsel            0/40           0/40
+zitiert Vorgerechnetes                      31/40          24/40
+seek_ally true                              13/40           1/40
+Zug mit Diplomatie-Aktion                   22/40           6/40
+#180-Widerspruch                                2              0
+Laufzeit gesetzt / begruendet               8 / 3          1 / 1
+s je Aufruf (Median)                         15.8           43.8
+
+Hinweise:
+  · 'gleiche Antwort trotz Seedwechsel' = alle Wiederholungen eines Bretts wortgleich, OBWOHL
+    jede einen anderen Seed hatte. Das ist ANTWORTVIELFALT, NICHT die Reproduktionsrate —
+    die braucht denselben Seed (decision_ab.py --fixed-seed).
+  · '#180-Widerspruch' zaehlt `negotiate`, waehrend `seek_ally` false ist — der Parser
+    verwirft solche Aktionen lautlos.

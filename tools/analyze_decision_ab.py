@@ -104,7 +104,7 @@ for lb in labels:
         "Fehler (HTTP/Timeout)": errs,
         "unparsebar": bad,
         "abgeschnitten (length)": trunc,
-        "selbstkonsistent (Bretter)": "%d/%d" % (sum(cons), len(cons)) if cons else "-",
+        "gleiche Antwort trotz Seedwechsel": "%d/%d" % (sum(cons), len(cons)) if cons else "-",
         "zitiert Vorgerechnetes": "%d/%d" % (cited, boards),
         "seek_ally true": "%d/%d" % (seek_true, boards),
         "Zug mit Diplomatie-Aktion": "%d/%d" % (acted, boards),
@@ -115,7 +115,8 @@ for lb in labels:
 for k in stat[labels[0]]:
     print(W % (k, *[stat[lb][k] for lb in labels]))
 print("\nHinweise:")
-print("  · 'selbstkonsistent' = alle Wiederholungen eines Bretts wortgleich; das ist zugleich die")
-print("    Reproduktionsrate des Deployments (#173).")
+print("  · 'gleiche Antwort trotz Seedwechsel' = alle Wiederholungen eines Bretts wortgleich, OBWOHL")
+print("    jede einen anderen Seed hatte. Das ist ANTWORTVIELFALT, NICHT die Reproduktionsrate —")
+print("    die braucht denselben Seed (decision_ab.py --fixed-seed).")
 print("  · '#180-Widerspruch' zaehlt `negotiate`, waehrend `seek_ally` false ist — der Parser")
 print("    verwirft solche Aktionen lautlos.")

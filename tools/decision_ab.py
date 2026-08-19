@@ -27,8 +27,11 @@ dieselbe, im Prompt-Satz mitgespeicherte Grammatik.
 beantwortet hat (#173) — und die Reihenfolge der Prompts wäre eine verdeckte Variable.
 
 **VORAB FESTGELEGTE FRAGEN** (Auswertung: tools/analyze_decision_ab.py):
-  1. SELBSTKONSISTENZ — wie viele der `reps` Wiederholungen sind identisch? Liefert nebenbei die
-     Reproduktionsrate je Modell, die für das MoE noch fehlt.
+  1. ANTWORTVIELFALT — wie viele der `reps` Wiederholungen sind identisch?
+     ⚠ Das ist NICHT die Reproduktionsrate: die Wiederholungen laufen mit VERSCHIEDENEN Seeds
+     (`1000 + rep`), sind also verschiedene Stichproben desselben Bretts. Gemessen wird, wie stark ein
+     Modell auf demselben Brett streut. Für die Reproduktionsrate (#173) braucht es denselben Seed —
+     dafür `--fixed-seed=N`.
   2. FORMALE GÜLTIGKEIT — parsebares JSON, Pflichtfelder da, genannte ids im Optionsblock vorhanden.
   3. ZITATQUOTE — nennt `reason` die vorgerechneten Größen (estDef / CAN-TAKE / size>= / hit-me /
      frees / keeps)? Vergleichswert aus #115: 0 % → 5,1 %, als der Fakt an die Option wanderte.
@@ -126,7 +129,11 @@ def run():
                                                               data=b""), timeout=30).read()
             except Exception:
                 pass
-            body = json.dumps({"model": "x", "temperature": 0.7, "seed": 1000 + rep,
+            # ⚠ Verschiedene Seeds je Wiederholung = Stichproben (Vielfalt). GLEICHER Seed über
+            # `--fixed-seed` = Reproduktionstest. Zwei verschiedene Fragen, ein Schalter.
+            fixed = _arg("fixed-seed")
+            seed = int(fixed) if fixed else 1000 + rep
+            body = json.dumps({"model": "x", "temperature": 0.7, "seed": seed,
                                "max_tokens": 12288, "grammar": st["grammar"], "cache_prompt": True,
                                "messages": [{"role": "system", "content": p["system"]},
                                             {"role": "user", "content": p["user"]}]})

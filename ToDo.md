@@ -2424,7 +2424,22 @@
     **#180-Widersprüchen**; (5) Term-Argumente nach §7.9.
   - ⚠ **Was es NICHT misst: die Folgen.** Eine Entscheidung, die für sich gut aussieht, kann im Spiel
     schlecht sein. Bewusster Tausch — bei acht Partien trägt eine Ergebnismessung ohnehin nichts (#170).
-  - **Offen: Läufe.** Kein Server geladen (Stand 2026-08-18). Reihenfolge egal, aber je Modell einmal.
+  - **✅ Beide Arme gelaufen** (`docs/sim-runs/decision-ab-181`, je 40 Bretter × 3 = 120 Aufrufe;
+    llama3.3 auf Wunsch ausgelassen).
+    - **Technisch beide tadellos:** 0 Fehler, 0 unparsebar, 0 abgeschnitten. Tempo 15,8 s gegen 43,8 s.
+    - **Diplomatie — der große Unterschied:** `seek_ally: true` **13/40 gegen 1/40**, Zug mit Aktion
+      **22/40 gegen 6/40**, Laufzeit gesetzt/begründet 8/3 gegen 1/1.
+      ⚠ **Quellenunabhängig geprüft**, weil die Hälfte der Bretter aus Qwen3.8s eigenen Partien stammt:
+      das MoE ist auf **fremden** Brettern sogar aktiver (40 % gegen 25 %), Qwen3.8 bleibt auch auf den
+      **eigenen** passiv (5 % / 25 %). Damit löst sich der Widerspruch der Kurzprobe auf — Partie 2 war
+      die Ausnahme.
+    - **Zitatquote 31/40 gegen 24/40.** ⚠ Nicht mit #115s 5,1 % vergleichbar: anderer Nenner
+      (Doktrin-`reason` statt Diplomatie-Begründung).
+    - **⚠ Reproduzierbarkeit ist auch für das dichte Modell tot** — gleicher Seed, dieselben 10 Bretter:
+      **0 von 10 bei BEIDEN**. Meine „9 von 10" vom Vortag galten einem **kurzen synthetischen** Prompt
+      (~2k Token); auf echten Brettern (~9k) reproduziert keines. Seed nachweislich gesetzt, per
+      Einzelaufruf gegengeprüft. → **#173 bleibt negativ, auch mit `--spec-type`.**
+  - **Ergebnis: das MoE bleibt** — diesmal aus Qualitätsgründen, nicht nur wegen des Tempos.
 - **#11** `AI_FRIENDLY`-Preset als Default für KI-lastige Spiele evaluieren: trifft die LLM-KI bei reduziertem
   Ruleset messbar bessere Entscheidungen? (FUT-45 §P6)
 
