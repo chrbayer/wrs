@@ -2437,6 +2437,24 @@
     **#180-Widersprüchen**; (5) Term-Argumente nach §7.9.
   - ⚠ **Was es NICHT misst: die Folgen.** Eine Entscheidung, die für sich gut aussieht, kann im Spiel
     schlecht sein. Bewusster Tausch — bei acht Partien trägt eine Ergebnismessung ohnehin nichts (#170).
+  - **Stufe 2 nachgerüstet, BEVOR weitere Modelle kamen** (Einwand des Nutzers, 2026-08-19: bei diesen
+    Messzeiten lieber gleich den richtigen Mechanismus). `--stage=2` spielt die **Züge** nach, mit der
+    **archivierten Doktrin** als Vorgeschichte — dieselbe für jedes Modell, sonst misst man Doktrin und
+    Ausführung vermischt.
+    - ⚠ **Die Erhebung braucht das Modell im VRAM, die Bewertung nicht.** Ein später nachgeschobener
+      Zug-Vergleich hätte jedes bereits gemessene Modell ein zweites Mal geladen gebraucht — bei diesen
+      Zeiten die teuerste Art, sich Arbeit zu sparen.
+    - ⚠ **Die Stufe-1-Arme bleiben gültig:** der Brettsatz wurde nur ERWEITERT (Doktrin + angehängte
+      Anweisung), und das ist **Brett für Brett nachgewiesen** — gleicher Seed, gleiche Auswahl,
+      `system`/`user` byte-gleich. Nichts muss wiederholt werden.
+    - **Zuggüte gegen die Vorberechnung im Prompt selbst:** über die 40 Bretter stehen **522×
+      `too-strong`**, **59× `CAN-TAKE`**, je Quelle `deploys F<n>`, je Ziel `estDef<N>`. Daraus:
+      Verschwendung (Angriff auf `too-strong`), Unterdeckung (Kraft gegen `estDef`×1,5), verpasste
+      Gelegenheit, Illegalität.
+    - ⚠ **Das ist nicht strategische Güte**, sondern Übereinstimmung mit der eigenen Vorberechnung des
+      Spiels. Sauber getroffen wird **systematische** Verschwendung. Die gründlichere Variante wäre
+      Ein-Runden-Auflösung durch die Engine — die braucht Zustandsschnappschüsse und **kann den
+      eingefrorenen Brettsatz nicht nutzen**, ist also ein eigenes Instrument, kein Ersatz.
   - **✅ Beide Arme gelaufen** (`docs/sim-runs/decision-ab-181`, je 40 Bretter × 3 = 120 Aufrufe;
     llama3.3 auf Wunsch ausgelassen).
     - **Technisch beide tadellos:** 0 Fehler, 0 unparsebar, 0 abgeschnitten. Tempo 15,8 s gegen 43,8 s.

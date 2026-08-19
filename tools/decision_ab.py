@@ -38,12 +38,33 @@ beantwortet hat (#173) — und die Reihenfolge der Prompts wäre eine verdeckte 
   4. DIPLOMATIE-BETEILIGUNG — Anteil `seek_ally: true`, Anteil Züge mit Aktion, und die #180-Widersprüche
      (`negotiate`, während `seek_ally` false ist — wird vom Parser verworfen).
   5. TERM-ARGUMENTE (§7.9) — wo eine Laufzeit gesetzt ist: wird sie BEGRÜNDET oder nur gesetzt?
+  6. ZUGGÜTE (Stufe 2), gegen die Vorberechnung, die im Prompt selbst steht — über die 40 Bretter
+     522x `too-strong` und 59x `CAN-TAKE`, dazu je Quelle `deploys F<n>` und je Ziel `estDef<N>`:
+       · Angriff auf ein als `too-strong` markiertes Ziel      -> Verschwendung
+       · Summe der eingesetzten Kraft gegen `estDef` x 1,5     -> Unterdeckung
+       · ein `CAN-TAKE`-Ziel stand da und wurde ignoriert      -> verpasste Gelegenheit
+       · Quelle nicht in den Optionen / Ziel ein Verbündeter   -> Illegalität
+     ⚠ Das ist NICHT strategische Güte, sondern Übereinstimmung mit der EIGENEN Vorberechnung des
+     Spiels. Ein „verschwenderischer" Angriff kann ein sinnvolles Opfer sein. Sauber getroffen wird
+     SYSTEMATISCHE Verschwendung — und genau die erwartet man bei einem Modell, das die vorgerechneten
+     Zahlen nie zitiert (llama3.3: 0 von 87).
 """
 import json, os, re, sys, glob, random, time, urllib.request
 
 PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARK = re.compile(r"^===== turn (\d+) player (\d+)(?: \[(\w+)\])? STAGE1 @ [^=]*=====$", re.M)
 END = re.compile(r"^===== ", re.M)
+
+
+def _block(txt, key, kind):
+    """Der Rumpf des Blocks `kind` fuer (Runde, Spieler) — oder "" wenn es ihn nicht gibt."""
+    pat = re.compile(r"^===== turn %d player %d(?: \[\w+\])? %s @ [^=]*=====$"
+                     % (key[0], key[1], kind), re.M)
+    m = pat.search(txt)
+    if not m:
+        return ""
+    e = END.search(txt, m.end())
+    return txt[m.end():e.start() if e else len(txt)].strip()
 
 
 def _arg(name, default=None):
@@ -83,10 +104,17 @@ def extract():
                     continue
                 sysmsg = body.split("[system]", 1)[1].split("[user]", 1)[0].strip()
                 usermsg = body.split("[user]", 1)[1].strip()
+                # ⚠ Fuer Stufe 2 zusaetzlich die ARCHIVIERTE Doktrin und die angehaengte Anweisung.
+                # Die Kette [system, user, Doktrin, Stage-2-Anweisung] ist damit vollstaendig, und weil
+                # ALLE Modelle dieselbe Doktrin vorgelegt bekommen, misst der Vergleich die AUSFUEHRUNG
+                # statt Doktrin und Ausfuehrung vermischt.
+                key = (int(m.group(1)), int(m.group(2)))
                 pool.setdefault(src, []).append(
                     {"src": src, "dir": os.path.basename(d), "turn": int(m.group(1)),
                      "player": int(m.group(2)), "persona": m.group(3) or "",
-                     "system": sysmsg, "user": usermsg})
+                     "system": sysmsg, "user": usermsg,
+                     "doctrine": _block(txt, key, "STAGE1 RESPONSE"),
+                     "stage2": _block(txt, key, "STAGE2 REQUEST \\(appended\\)")})
     if not pool:
         sys.exit("keine passenden Anfragen gefunden")
     per = max(1, n // len(pool))
@@ -98,7 +126,10 @@ def extract():
     gram = open(os.environ.get("WRS_GRAMMAR",
                 os.path.expanduser("~/.claude/jobs/c6c55abd/tmp/stage1_permissive.gbnf"))).read()
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    json.dump({"grammar": gram, "prompts": picked}, open(out, "w"), ensure_ascii=False, indent=1)
+    gram2 = open(os.environ.get("WRS_GRAMMAR2",
+                 os.path.expanduser("~/.claude/jobs/c6c55abd/tmp/stage2.gbnf"))).read()
+    json.dump({"grammar": gram, "grammar2": gram2, "prompts": picked},
+              open(out, "w"), ensure_ascii=False, indent=1)
     print("%d Anfragen aus %d Quellen -> %s" % (len(picked), len(pool), out))
     for src in sorted(pool):
         print("   %-14s Pool %4d, genommen %d" % (src, len(pool[src]),
@@ -109,8 +140,12 @@ def run():
     ep = os.environ.get("WRS_LLM_ENDPOINT", "http://127.0.0.1:8001/v1/chat/completions")
     st = json.load(open(_arg("set", PROJ + "/docs/sim-runs/decision-ab-181/prompts.json")))
     label = _arg("label") or "unnamed"
+    stage = int(_arg("stage", "1"))
     reps = int(_arg("reps", "3"))
-    out = _arg("out", PROJ + "/docs/sim-runs/decision-ab-181/answers-%s.jsonl" % label)
+    if stage == 2 and "grammar2" not in st:
+        sys.exit("Der Brettsatz traegt keine Stufe-2-Grammatik — mit `extract` neu erzeugen.")
+    out = _arg("out", PROJ + "/docs/sim-runs/decision-ab-181/answers%s-%s.jsonl"
+                       % ("" if stage == 1 else "-s2", label))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     done = set()
     if os.path.exists(out):                      # fortsetzbar: ein Abbruch kostet nur den Rest
@@ -133,19 +168,31 @@ def run():
             # `--fixed-seed` = Reproduktionstest. Zwei verschiedene Fragen, ein Schalter.
             fixed = _arg("fixed-seed")
             seed = int(fixed) if fixed else 1000 + rep
-            body = json.dumps({"model": "x", "temperature": 0.7, "seed": seed,
-                               "max_tokens": 12288, "grammar": st["grammar"], "cache_prompt": True,
-                               "messages": [{"role": "system", "content": p["system"]},
-                                            {"role": "user", "content": p["user"]}]})
+            # Stufe 1 = Doktrin + Diplomatie. Stufe 2 = die ZUEGE, mit der ARCHIVIERTEN Doktrin als
+            # Vorgeschichte — gleiche Doktrin fuer alle Modelle, sonst misst man beides vermischt.
+            msgs = [{"role": "system", "content": p["system"]},
+                    {"role": "user", "content": p["user"]}]
+            if stage == 2:
+                msgs.append({"role": "assistant", "content": p.get("doctrine", "")})
+                msgs.append({"role": "user", "content": p.get("stage2", "")})
+            body = json.dumps({"model": "x", "temperature": 0.3 if stage == 2 else 0.7,
+                               "seed": seed, "max_tokens": 12288,
+                               "grammar": st["grammar2"] if stage == 2 else st["grammar"],
+                               "cache_prompt": True, "messages": msgs})
             t = time.time()
             try:
                 r = json.loads(urllib.request.urlopen(urllib.request.Request(
                     ep, data=body.encode(), headers={"Content-Type": "application/json"}),
                     timeout=1800).read())
                 ch = r["choices"][0]
+                # ⚠ `usage` mitschreiben: ein Modell mit kleinerem Kontext koennte den 9k-Token-Prompt
+                # still abschneiden, und dann waere der Vergleich unfair, ohne dass man es sieht.
+                u = r.get("usage") or {}
                 rec = {"i": i, "rep": rep, "label": label, "turn": p["turn"],
                        "player": p["player"], "persona": p["persona"], "src": p["src"],
+                       "stage": stage,
                        "secs": round(time.time() - t, 1), "finish": ch.get("finish_reason"),
+                       "ptok": u.get("prompt_tokens"), "ctok": u.get("completion_tokens"),
                        "content": ch["message"]["content"]}
             except Exception as ex:
                 rec = {"i": i, "rep": rep, "label": label, "turn": p["turn"],

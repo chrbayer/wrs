@@ -98,6 +98,15 @@ for lb in labels:
                     termset += 1
                     if TERMARG.search(str(a.get("why", ""))):
                         termarg += 1
+    # ⚠ Zusaetzlich JE AUFRUF, nicht nur "mindestens eine von reps Wiederholungen". Die
+    # Brett-Aggregation haengt an der Wiederholungszahl: mit mehr Wiederholungen steigt jedes "irgendeine
+    # tat X" automatisch. Die Rate je Aufruf ist davon unabhaengig und macht Arme mit ungleichem `reps`
+    # vergleichbar. Beide werden berichtet, weil sie verschiedene Fragen beantworten.
+    calls_ok = [b for _, _, b in parsed if b]
+    c_seek = sum(1 for b in calls_ok if b.get("seek_ally") is True)
+    c_act = sum(1 for b in calls_ok if b.get("diplomacy"))
+    c_cite = sum(1 for b in calls_ok if CITED.search(str(b.get("reason", ""))))
+    ptok = [r.get("ptok") for v in d.values() for r in v if r.get("ptok")]
     secs = [r["secs"] for v in d.values() for r in v if "secs" in r]
     stat[lb] = {
         "Bretter": boards, "Aufrufe": calls,
@@ -110,6 +119,11 @@ for lb in labels:
         "Zug mit Diplomatie-Aktion": "%d/%d" % (acted, boards),
         "#180-Widerspruch": contra,
         "Laufzeit gesetzt / begruendet": "%d / %d" % (termset, termarg),
+        "— je AUFRUF —": "",
+        "zitiert (je Aufruf)": "%d/%d" % (c_cite, len(calls_ok)) if calls_ok else "-",
+        "seek_ally true (je Aufruf)": "%d/%d" % (c_seek, len(calls_ok)) if calls_ok else "-",
+        "Aktion (je Aufruf)": "%d/%d" % (c_act, len(calls_ok)) if calls_ok else "-",
+        "Prompt-Token (Median)": int(statistics.median(ptok)) if ptok else "-",
         "s je Aufruf (Median)": round(statistics.median(secs), 1) if secs else "-",
     }
 for k in stat[labels[0]]:
