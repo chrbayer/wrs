@@ -2381,7 +2381,7 @@
     - **Was es praktisch ändert:** gepaarter **Partie**-Replay bleibt unerreichbar; ein gepaarter
       Vergleich auf **Einzelentscheidungen** wird möglich, weil das Rauschen durch Wiederholung
       bezifferbar ist. Das wäre der Weg für #180 und #178.
-- **#180** **`negotiate` bei `seek_ally: false` stirbt lautlos — die #45-Form, in BEIDEN Modellen**
+- **#180 ✅ `negotiate` bei `seek_ally: false` stirbt lautlos — behoben (LM-98, 2026-08-19)**
   (Nebenfund aus #179). Das Modell gibt einen Vorschlag aus und antwortet im selben Objekt „ich suche
   keinen Verbündeten"; #112 macht `seek_ally` bindend, der Parser setzt `allow_new = false` und **verwirft
   die Aktion, ohne dass irgendetwas zurückkommt**.
@@ -2397,9 +2397,22 @@
     **unerreichbar** statt sie hinterher zu verwerfen. Hier geht dasselbe, weil `seek_ally` im
     Wurzelobjekt **vor** `diplomacy` steht: `allypart` verzweigt in „false → Liste ohne `negotiate`" und
     „true → mit". Kostet keine Serveränderung und keinen zweiten Aufruf.
+  - **✅ Gebaut:** die Wurzel verzweigt auf `seek_ally` — der `false`-Zweig trägt `diplons`, dieselbe
+    Aktionsliste **ohne** `negotiate`; der `true`-Zweig die volle. Der Parser-Check bleibt als
+    Zweitsicherung für alle grammatikfreien Pfade.
+    - ⚠ **Beim Bauen prompt hineingelaufen:** `diplons` unbedingt oben angehängt referenzierte `dactns`
+      auch dort, wo es keine negotiate-freie Alternative gibt. Eine **unaufgelöste Regel macht die GANZE
+      Grammatik ungültig** — jeder Zug wäre still in die Heuristik gefallen, und es sieht nach allem aus,
+      nur nicht nach einem Grammatikproblem (dieselbe Klasse wie der Unterstrich im Regelnamen). Jetzt
+      wird `diplons` **pro Zweig** gesetzt.
+    - **Neuer Dauerwächter** in `run_checks.sh term`: über drei Grammatikzustände muss **jede
+      referenzierte Regel definiert** sein. ⚠ Meine erste Gegenprobe war wertlos — ich hatte `dactXX`
+      eingesetzt, und die Regex `[a-z][a-z0-9-]*` kürzt das auf `dact`, das **existiert**. Mit
+      kleingeschriebenem Namen schlägt der Wächter an. *Gegenproben brauchen selbst eine Gegenprobe.*
   - ⚠ **Vor der Messung klären, was das Kriterium ist:** nicht „mehr Pakte" (trivial), sondern ob die
     zusätzlich *durchkommenden* Vorschläge zu Abschlüssen führen — und ob `seek_ally: true` dadurch
-    häufiger wird, was die eigentliche Absicht von #112 war.
+    häufiger wird, was die eigentliche Absicht von #112 war. Das Instrument dafür ist
+    `tools/decision_ab.py` (#181), nicht ein Partienlauf.
 - **#181 ⚙ Entscheidungsqualität dreier Modelle vergleichen — ohne eine einzige Partie** (Wunsch des
   Nutzers, 2026-08-18: qwen-moe gegen qwen3.8-27B gegen llama3.3-70B).
   - **Der Hebel ist die Messform, nicht die Rechenzeit.** Bisher kostete jeder LLM-Vergleich einen

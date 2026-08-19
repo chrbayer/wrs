@@ -1174,12 +1174,31 @@ static func _gbnf_str_lit(s: String) -> String:
 ## thrown away by _parse_diplomacy for exactly that (an al_N alliance id under "negotiate", which expects the
 ## player id, plus repeated approve on an already-formed alliance) — each one a negotiation move the model
 ## believed it had made. Same movement as the notes trust axis: enforce the shape, don't explain it in prose.
+## ⚠ ToDo #180 — ZWEI Listen, und der Unterschied ist der ganze Punkt. `diplo` ist die volle Liste,
+## `diplons` dieselbe OHNE `negotiate`. Welche gilt, entscheidet `seek_ally` im Wurzelobjekt: wer "false"
+## antwortet, kann anschliessend gar keinen Vorschlag mehr ausdruecken.
+##
+## Warum das noetig war: #112 machte `seek_ally` BINDEND — der Parser setzt bei false `allow_new = false`
+## und verwirft jeden `negotiate`. Gemessen (`docs/sim-runs/decision-ab-181` und die Partienlaeufe): das
+## Modell tat beides im selben Objekt, und rund **27 %** aller Vorschlaege starben so lautlos. Das ist die
+## #45-Form — eine Aktion, die das Modell fuer getan haelt, verschwindet im Nichts, und es lernt nie etwas
+## daraus.
+##
+## Die Bindung selbst bleibt richtig; falsch war nur, dass die Grammatik den Widerspruch zuliess. Genau
+## dieselbe Bewegung wie LM-41, wo die falsche Typ/Id-Paarung unerreichbar gemacht wurde statt hinterher
+## verworfen. Moeglich ist es, weil `seek_ally` im Wurzelobjekt VOR `diplomacy` steht.
 static func _diplo_rules(state: Dictionary) -> String:
 	var lines: Array[String] = ['diplo   ::= "[" ws ( dact ( ws "," ws dact )* ws )? "]"']
+	# ⚠ `diplons` wird PRO ZWEIG gesetzt, nicht hier oben. Unbedingt angehaengt referenzierte es `dactns`
+	# auch dort, wo es keine Alternative ohne `negotiate` gibt — eine unaufgeloeste Regel macht die
+	# GANZE Grammatik ungueltig, und der Prüfer in tools/ hat genau das gefunden.
+	var listns := '\ndiplons ::= "[" ws ( dactns ( ws "," ws dactns )* ws )? "]"'
 	if state.is_empty():
 		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )? ( ws "," ws pact )? ws "}"')
 		lines.append('dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\"" | "\\"affirm\\""')
-		return "\n".join(lines)
+		lines.append('dactns  ::= "{" ws "\\"type\\"" ws ":" ws dtypens ws "," ws "\\"id\\"" ws ":" ws string ws "," ws "\\"why\\"" ws ":" ws string ws "}"')
+		lines.append('dtypens ::= "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\"" | "\\"affirm\\""')
+		return "\n".join(lines) + listns
 
 	var sets: Dictionary = diplomacy_id_sets(state)
 	var alts: Array[String] = []
@@ -1220,15 +1239,27 @@ static func _diplo_rules(state: Dictionary) -> String:
 		rules.append('dterm   ::= "{" ws "\\"type\\"" ws ":" ws "\\"terminate\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "," ws "\\"why\\"" ws ":" ws string ws "}"')
 		rules.append('daff    ::= "{" ws "\\"type\\"" ws ":" ws "\\"affirm\\"" ws "," ws "\\"id\\"" ws ":" ws dall ws "," ws "\\"why\\"" ws ":" ws string ws "}"')
 		rules.append("dall    ::= " + " | ".join(aids))
+	# ⚠ #180 — dieselben Alternativen OHNE `dneg`. Bleibt nichts uebrig (der Spieler kann diesen Zug nur
+	# vorschlagen, sonst nichts), ist die Liste zwingend leer — und genau das soll sie dann auch sein.
+	var altsns: Array[String] = alts.filter(func(a): return a != "dneg")
+	var ns: String = '\ndiplons ::= "[]"'
+	if not altsns.is_empty():
+		lines.append("dactns  ::= " + " | ".join(altsns))
+		ns = listns
 	if alts.is_empty():
 		# Nothing legal this turn — the list can only stay empty. NO `ws` between the brackets: with a
 		# grammar that permits nothing else, a model that still "wants" to act pours unbounded whitespace
 		# into the one open slot and runs to max_tokens (observed: a full response of tabs, finish_reason
 		# "length"). The literal "[]" closes that escape hatch.
-		return 'diplo   ::= "[]"'
+		# ⚠ #180 — BEIDE Regeln, nicht nur `diplo`. Dieser Zweig gab frueher `lines` komplett auf und
+		# lieferte eine einzelne Zeile zurueck; mit der neuen Wurzel referenziert die aber `diplons`, und
+		# eine Grammatik mit unaufgeloester Regel ist als GANZES ungueltig — jeder Zug waere still in den
+		# Heuristik-Fallback gelaufen. Dieselbe Klasse Fehler wie der Unterstrich im Regelnamen: sieht
+		# nicht nach Grammatikproblem aus.
+		return 'diplo   ::= "[]"\ndiplons ::= "[]"'
 	lines.append("dact    ::= " + " | ".join(alts))
 	lines.append_array(rules)
-	return "\n".join(lines)
+	return "\n".join(lines) + ns
 
 
 ## FUT-49 §8 Stufe 1f — the direction tag that belongs AT THE SYSTEM.
@@ -2004,11 +2035,13 @@ static func _gbnf_alt(values: Array) -> String:
 
 
 static func stage1_grammar(ruleset = null, state: Dictionary = {}) -> String:
-	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws allypart ws "," ws "\\"diplomacy\\"" ws ":" ws diplo ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
+	var g := """root    ::= "{" ws "\\"posture\\"" ws ":" ws posture ws "," ws "\\"primary_target_owner\\"" ws ":" ws int ws "," ws "\\"production_stance\\"" ws ":" ws stance ws "," ws "\\"reason\\"" ws ":" ws string ws "," ws "\\"notes\\"" ws ":" ws notes ws "," ws "\\"seek_ally\\"" ws ":" ws allypart ws "," ws "\\"speak\\"" ws ":" ws chatpart ws "}" ws
 notes   ::= "[" ws ( note ( ws "," ws note )* ws )? "]"
 note    ::= "{" ws "\\"p\\"" ws ":" ws int ws "," ws "\\"trust\\"" ws ":" ws trustval ws "," ws "\\"why\\"" ws ":" ws string ws "}"
 trustval ::= "\\"hostile\\"" | "\\"wary\\"" | "\\"neutral\\"" | "\\"reliable\\""
-allypart ::= "false" | "true" ws "," ws "\\"ally_why\\"" ws ":" ws string
+allypart ::= allyno | allyyes
+allyno   ::= "false" ws "," ws "\\"diplomacy\\"" ws ":" ws diplons
+allyyes  ::= "true" ws "," ws "\\"ally_why\\"" ws ":" ws string ws "," ws "\\"diplomacy\\"" ws ":" ws diplo
 chatpart ::= "false" | "true" ws "," ws "\\"message\\"" ws ":" ws msg
 msg     ::= "{" ws "\\"text\\"" ws ":" ws string ws "," ws "\\"to\\"" ws ":" ws int ws "}"
 posture ::= "\\"expand\\"" | "\\"attack\\"" | "\\"consolidate\\"" | "\\"defend\\""

@@ -326,6 +326,90 @@ func _test_grammar_and_parser() -> void:
 	if not LlmPromptBuilder.system_prompt("warlord", Ruleset.new()).contains("THE TWO CONTRACT NUMBERS"):
 		_fail("the contract paragraph is missing from the prompt even WITHOUT the ablation")
 
+	# ⚠ ToDo #180 — JEDE REFERENZIERTE REGEL MUSS DEFINIERT SEIN, in jedem Zweig.
+	#
+	# Eine unaufgeloeste Regel macht die GANZE GBNF ungueltig, und der Ausfall sieht nicht nach einem
+	# Grammatikproblem aus: jeder Zug faellt still in die Heuristik zurueck. Dieselbe Klasse wie der
+	# Unterstrich im Regelnamen zwei Zeilen weiter oben — und beim Bau von #180 ist es prompt passiert,
+	# weil `diplons` unbedingt angehaengt wurde und `dactns` nur manchmal entstand.
+	for st in [{}, _diplo_state(4, [1, 1, 1]), _diplo_state(1, [])]:
+		var gg: String = LlmPromptBuilder.stage1_grammar(Ruleset.new(), st)
+		var defined := {}
+		for l in gg.split("\n"):
+			var t := l.strip_edges()
+			var at := t.find("::=")
+			if at > 0:
+				defined[t.substr(0, at).strip_edges()] = true
+		for l2 in gg.split("\n"):
+			var at2 := l2.find("::=")
+			if at2 < 0:
+				continue
+			# Zeichenketten-Literale entfernen, sonst zaehlen Wortinhalte wie "expand" als Regelverweis.
+			# ⚠ Zeichenketten UND Zeichenklassen ueberspringen. Ohne die Klassen meldet der Waechter `t`
+			# und `n` aus `ws ::= [ \\t\\n]*` als fehlende Regeln — ein Waechter, der falsch alarmiert,
+			# wird abgeschaltet und schuetzt dann gar nichts mehr.
+			var rhs := ""
+			var inq := false
+			var incls := false
+			var body2 := l2.substr(at2 + 3)
+			for ci in range(body2.length()):
+				var ch := body2[ci]
+				var esc: bool = ci > 0 and body2[ci - 1] == "\\"
+				if ch == "\"" and not esc and not incls:
+					inq = not inq
+				elif ch == "[" and not esc and not inq:
+					incls = true
+				elif ch == "]" and not esc and not inq:
+					incls = false
+				elif not inq and not incls:
+					rhs += ch
+			var wre := RegEx.new()
+			wre.compile("[a-z][a-z0-9-]*")
+			for m3 in wre.search_all(rhs):
+				var name := m3.get_string(0)
+				if name in ["ws", "int", "string"] or defined.has(name):
+					continue
+				_fail("GBNF: Regel '%s' wird benutzt, ist aber nicht definiert — die GANZE Grammatik ist "
+					% name + "damit ungueltig und jeder Zug faellt still zurueck")
+
+	# ⚠ ToDo #180 — DIE EIGENTLICHE ZUSICHERUNG: wer "ich suche keinen Verbuendeten" antwortet, kann
+	# anschliessend gar keinen Vorschlag mehr ausdruecken.
+	#
+	# #112 machte `seek_ally` bindend — der Parser setzt bei false `allow_new = false` und verwirft jeden
+	# `negotiate`. Gemessen ueber Partien und `docs/sim-runs/decision-ab-181`: das Modell tat beides im
+	# selben Objekt, rund 27 % aller Vorschlaege starben so lautlos. Das ist die #45-Form. Die Bindung
+	# bleibt richtig; die Grammatik darf den Widerspruch nur nicht mehr zulassen (wie LM-41 es fuer die
+	# Typ/Id-Paarung tut).
+	var gsplit: String = LlmPromptBuilder.stage1_grammar(Ruleset.new(), _offer_state())
+	var brline := ""
+	var yesline := ""
+	for l3 in gsplit.split("\n"):
+		if l3.begins_with("allyno"):
+			brline = l3
+		elif l3.begins_with("allyyes"):
+			yesline = l3
+	if brline.is_empty() or yesline.is_empty():
+		_fail("die Wurzel verzweigt nicht auf seek_ally — #180 ist nicht wirksam:\n%s" % gsplit)
+	else:
+		if not brline.contains("diplons"):
+			_fail("der false-Zweig benutzt nicht die negotiate-freie Liste: %s" % brline)
+		if not yesline.contains("diplo") or yesline.contains("diplons"):
+			_fail("der true-Zweig benutzt nicht die VOLLE Liste: %s" % yesline)
+	# ...und die negotiate-freie Liste darf `dneg` nirgends erreichen.
+	var nsrule := ""
+	for l4 in gsplit.split("\n"):
+		if l4.begins_with("dactns"):
+			nsrule = l4
+	if nsrule.contains("dneg"):
+		_fail("die negotiate-freie Aktionsliste enthaelt doch `dneg`: %s" % nsrule)
+	# Positivkontrolle: der VOLLE Zweig muss `dneg` anbieten, sonst prueft das obige nichts.
+	var full := ""
+	for l5 in gsplit.split("\n"):
+		if l5.begins_with("dact "):
+			full = l5
+	if not full.contains("dneg"):
+		_fail("die volle Aktionsliste bietet kein `dneg` an — die Kontrolle ist wertlos: %s" % full)
+
 	var llm = load("res://scripts/llm_ai_controller.gd").new()
 	var stated: Array = llm._parse_diplomacy(
 		'{"diplomacy": [{"type": "negotiate", "id": "2", "why": "x", "term": %d, "notice": %d}]}'
@@ -431,6 +515,20 @@ func _test_position_stands_at_the_option() -> void:
 	# claims and the arm would be comparing two different option formats.
 	if not off.contains("seen3sys"):
 		_fail("the ablation also removed the partner's own size — it takes away more than #175 added")
+
+
+## Ein Brett mit Kandidat UND offenem Angebot: nur dann sind die volle und die negotiate-freie Liste
+## beide nichtleer, und der Vergleich der beiden Zweige prueft ueberhaupt etwas (#180).
+func _offer_state() -> Dictionary:
+	var st: Dictionary = _diplo_state(4, [1, 1, 1])
+	st["players_info"] = [{"id": 0, "is_eliminated": false}, {"id": 1, "is_eliminated": false},
+		{"id": 2, "is_eliminated": false}]
+	st["negotiations"] = [{"negotiation_id": "neg_0", "player_a": 2, "player_b": 0,
+		"approved_by": [2], "last_modified_by": 2, "created_turn": 28, "expires_turn": 38,
+		"group_id": "grp_0",
+		"terms": AllianceRules.make_terms(ShipTypes.ALLIANCE_NOTICE_MID,
+			ShipTypes.ALLIANCE_TERM_MID, 0, 0, 0, 0)}]
+	return st
 
 
 ## A board the heuristic will want a pact on: `mine` own systems, `owners` one known system each.
