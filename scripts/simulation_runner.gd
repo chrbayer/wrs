@@ -145,6 +145,17 @@ func _run_one_game(game_seed: int, games_path: String) -> Dictionary:
 	game._game_seed = game_seed
 	game._start_game(player_configs)
 
+	# ToDo #182 — SCHNAPPSCHUSS-WIEDERGABE: den gespeicherten Zustand ueber die frisch gestartete Partie
+	# legen, dann genau EINE Runde spielen und die Wirkung melden.
+	#
+	# ⚠ Warum hier und nicht in einem eigenen Werkzeug: der Aufbau einer headless spielbaren Partie ist
+	# nicht trivial — `_start_game` haengt an `game_galaxy_size`, `system_count` und der Szenenstruktur,
+	# und ein nachgebauter Aufbau lieferte mir vier Spieler mit NULL Sternen. Der Simulator kann es
+	# nachweislich; ihn zu benutzen ist billiger und sicherer, als den Aufbau ein fuenftes Mal
+	# abzuschreiben. Dieselbe Ueberlegung wie bei `resolve_one_turn`.
+	if not str(_cfg.get("replay_snapshot", "")).is_empty():
+		return _replay_snapshot(game, str(_cfg["replay_snapshot"]), n)
+
 	# FUT-45 P2/P6: ruleset module overrides (e.g. --diplomacy=0 --stations=0). _start_game already built
 	# game_ruleset from the engine toggles; these override individual modules not yet exposed as toggles so
 	# reduced rulesets can be simulated. Applied post-start, then normalised for the dependency graph.
@@ -504,6 +515,7 @@ func _parse_args() -> bool:
 		"snapshot_turns": (args.get("snapshot-turns", "").split(",", false)
 			if args.get("snapshot-turns", "") != "" else []),
 		"snapshot_dir": args.get("snapshot-dir", ""),
+		"replay_snapshot": args.get("replay-snapshot", ""),
 		"log_level": log_level,
 		"log_level_name": log_level_name,
 		"victory": victory_raw,
@@ -581,3 +593,66 @@ static func resolve_one_turn(game, victory: String, allied_victory: bool, n: int
 	game._update_total_bloc_state()
 	game._dissolve_total_bloc()   # ToDo #135: no-op with shared victory on
 	return {"winner": -1, "allies": []}
+
+
+## ToDo #182 — einen Schnappschuss laden, EINE Runde aufloesen, die Wirkung je Spieler melden.
+##
+## Zwei Verwendungen aus einem Mechanismus:
+##   Release-Absicherung — Heuristik-Zuege auf festen Schnappschuessen sind deterministisch, jede
+##     Aenderung an Kampf, Produktion, Rebellion oder Buendnisaufloesung faellt sofort auf.
+##   Zugbewertung — misst die tatsaechliche WIRKUNG statt der Uebereinstimmung mit einer Vorberechnung.
+##
+## ⚠ Gemessen wird EINE Runde. Ein Zug, der kurzfristig verliert, kann langfristig richtig sein; das
+## entscheidet dieses Werkzeug nicht.
+func _replay_snapshot(game, path: String, n: int) -> Dictionary:
+	if not game.load_game_from(path):
+		printerr("[replay] Schnappschuss nicht ladbar: %s" % path)
+		return {"replay": true, "ok": false, "reason": "unreadable"}
+	# ⚠ Vakuum-Riegel: ein Werkzeug, dessen Erfolgsmeldung auch bei leerem Zustand kommt, prueft nichts.
+	if game.systems.is_empty() or game.players.is_empty():
+		printerr("[replay] leerer Zustand: %d Sterne, %d Spieler" % [game.systems.size(),
+			game.players.size()])
+		return {"replay": true, "ok": false, "reason": "empty"}
+	var pn: int = game.players.size()
+	var before: Dictionary = _measure_state(game, pn)
+	for pid in range(pn):
+		if game.players[pid].is_eliminated:
+			continue
+		var dec: Dictionary = GameSession.compute_ai_decisions(game, pid,
+			game.players[pid].ai_tactic, game.players[pid].ai_state, [], game.current_turn,
+			game.alliance_negotiations)
+		game.players[pid].ai_state = GameSession.apply_decisions(game, pid, dec,
+			game.current_turn).get("new_ai_state", {})
+		game._apply_diplomacy_actions(pid, dec.get("diplomacy_actions", []))
+	var vr: Dictionary = resolve_one_turn(game, _cfg.get("victory", "dom60"),
+		_cfg.get("allied_victory", false), pn)
+	var after: Dictionary = _measure_state(game, pn)
+	print("[replay] %s  T%d->%d  Systeme %s -> %s | Jaeger %s -> %s" % [path.get_file(),
+		before["turn"], after["turn"], str(before["systems"]), str(after["systems"]),
+		str(before["fighters"]), str(after["fighters"])])
+	return {"replay": true, "ok": true, "snapshot": path.get_file(),
+		"before": before, "after": after, "winner": int(vr["winner"])}
+
+
+## Die Kennzahlen einer Runde, JE SPIELER — sonst liesse sich eine Wirkung keinem Zug zuordnen.
+func _measure_state(game, pn: int) -> Dictionary:
+	var sysc: Array = []
+	var figs: Array = []
+	var bombs: Array = []
+	var prod: Array = []
+	for _i in range(pn):
+		sysc.append(0); figs.append(0); bombs.append(0); prod.append(0)
+	for s in game.systems:
+		var o: int = int(s.owner_id)
+		if o >= 0 and o < pn:
+			sysc[o] += 1
+			figs[o] += int(s.fighter_count)
+			bombs[o] += int(s.bomber_count)
+			prod[o] += int(s.production_rate)
+	for fl in game.fleets_in_transit:
+		var fo: int = int(fl.owner_id)
+		if fo >= 0 and fo < pn:
+			figs[fo] += int(fl.fighter_count)
+			bombs[fo] += int(fl.bomber_count)
+	return {"turn": int(game.current_turn), "systems": sysc, "fighters": figs, "bombers": bombs,
+		"production": prod}

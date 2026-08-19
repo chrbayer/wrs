@@ -14398,8 +14398,18 @@ func _sync_web_fs() -> void:
 
 ## Load and restore a game from user://saves/<slot_name>.json.
 ## Returns true on success.
+## ToDo #182 — einen Spielstand von einem FREIEN Pfad laden. Spiegelbild zu `write_save_envelope()`:
+## dasselbe Format, dieselbe Migration, nur ohne die Slot-Konvention. Das Snapshot-Werkzeug braucht das,
+## und ein zweiter Lade-Pfad waere die Kopie, die frueher oder spaeter von der Migration abweicht.
+func load_game_from(path: String) -> bool:
+	return _load_envelope_at(path)
+
+
 func load_game(slot_name: String) -> bool:
-	var path = "user://saves/%s.json" % slot_name
+	return _load_envelope_at("user://saves/%s.json" % slot_name)
+
+
+func _load_envelope_at(path: String) -> bool:
 	if not FileAccess.file_exists(path):
 		return false
 	var f = FileAccess.open(path, FileAccess.READ)
