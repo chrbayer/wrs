@@ -29,13 +29,27 @@ PROMPT_LOG = os.path.expanduser(
 def extract_raw(runs_path):
     """Die Stufe-2-Rohtexte zu einem Lauf einsammeln.
 
-    ⚠ Die Zuordnung wird BEWIESEN, nicht angenommen. Die Logs sammeln jeden Lauf des Tages, und
-    ein erster Anlauf war um eins verschoben, weil eine Zeitprobe im selben Fenster lag. Darum:
-    die eval-Folge muss Zug fuer Zug zur Lauf-Folge passen, und die Bloecke muessen restlos
-    aufgehen. Sonst Abbruch — eine halb zugeordnete Messung ist schlimmer als keine.
+    ⚠ Die Zuordnung wird BEWIESEN, nicht angenommen — und der naheliegende Beweis taugt NICHT.
+    Eine erste Fassung nahm die LETZTEN n eval-Eintraege und pruefte die (Runde, Spieler)-Folge.
+    Das ging still schief, sobald ein zweites Modell gelaufen war: jedes Modell bekommt DIESELBEN
+    12 Bretter in DERSELBEN Reihenfolge, also ist diese Folge fuer alle Modelle identisch und die
+    Pruefung gegenueber dem Modellwechsel blind. Ausgewertet wurde dann der zuletzt gelaufene Satz,
+    egal welches Label man angab — beide Modelle lieferten auf die Zeichen genau dieselbe Tabelle.
+    Deshalb ankert die Zuordnung hier an den `stage2_ms` des Laufs: 46 Zahlen, die das MODELL
+    erzeugt hat, nicht der Aufbau.
     """
     runs = [json.loads(l) for l in open(runs_path)]
-    ev = [json.loads(l) for l in open(EVAL_LOG) if l.strip()][-len(runs):]
+    evall = [json.loads(l) for l in open(EVAL_LOG) if l.strip()]
+    sig = [r.get("stage2_ms") for r in runs]
+    if any(v is None for v in sig):
+        raise SystemExit("Lauf ohne `stage2_ms` — ohne Fingerabdruck ist die Zuordnung nicht sicher")
+    ev = None
+    for k in range(len(evall) - len(runs), -1, -1):
+        if [x.get("stage2_ms") for x in evall[k:k + len(runs)]] == sig:
+            ev = evall[k:k + len(runs)]
+            break
+    if ev is None:
+        raise SystemExit("kein eval-Fenster passt zu den stage2_ms dieses Laufs — Abbruch")
     want = [(int(re.search(r"_t(\d+)\.json", r["board"]).group(1)), r["slot"]) for r in runs]
     got = [(int(x["turn"]), int(x["player"])) for x in ev]
     if want != got:
@@ -43,7 +57,8 @@ def extract_raw(runs_path):
     raw = open(PROMPT_LOG, encoding="utf-8", errors="replace").read()
     pat = re.compile(r"===== turn (\d+) player (\d+) STAGE2 RESPONSE @ ([0-9T:-]+) =====\n"
                      r"(.*?)(?:\n=====|\Z)", re.S)
-    blocks = [b for b in pat.findall(raw) if b[2] >= str(ev[0]["ts"])[:16]]
+    blocks = [b for b in pat.findall(raw)
+              if str(ev[0]["ts"])[:19] <= b[2] <= str(ev[-1]["ts"])[:19]]
     out, bi = [], 0
     for r, x in zip(runs, ev):
         if bi < len(blocks) and (int(blocks[bi][0]), int(blocks[bi][1])) == (

@@ -1,4 +1,4 @@
-# Schnappschuss-Durchgang je Modell — gemma-4-31B (2026-08-20)
+# Schnappschuss-Durchgang je Modell — gemma dense gegen gemma MoE (2026-08-20)
 
 **Aufbau (ToDo #182).** 12 eingefrorene Bretter (4 Seeds × Runde 8/16/24), rein heuristisch erzeugt,
 für jedes Modell identisch. Das LLM besetzt **jeden Slot einzeln**, die anderen drei Spieler bleiben
@@ -67,3 +67,53 @@ Ebenfalls offen: qwen-moe und qwen3.8 haben noch gar keinen Durchgang.
 Persona- und Slot-Tabellen liegen bei (`snapshot_raw.py`, Abschnitte 3–4), sind mit n = 15–30
 Vorschlägen aber **Kontrolle, kein Befund**. Slot 2 steht auf 100 %, Slot 1 auf 85,7 % — bei 19 bzw.
 21 Vorschlägen ist das Rauschen.
+
+
+---
+
+# 5. gemma-4-26B-A4B (MoE) — erstes Modellpaar unter GLEICHER Grammatik
+
+46 Entscheidungen, dieselben 12 Bretter, dieselbe Slot-Rotation, kein Rückfall. Beide gemma-Läufe
+liefen unter LM-99 + LM-100, sind also **untereinander** vergleichbar (llama ist es nicht, §3).
+
+| | dense 31B | MoE 26B-A4B |
+|---|---|---|
+| **Zeit je Entscheidung (Median)** | **71,2 s** | **18,8 s** |
+| Gesamtdauer | 55,4 min | 14,1 min |
+| Vorschläge | 80 | 82 |
+| Vorschläge je Entscheidung | 1,74 | 1,78 |
+| akzeptiert (gepoolt) | 73 (91,2 %) | 68 (82,9 %) |
+| Flottenbefehle je Entsch. (Median) | 2 | 1 |
+| Produktionsumstellungen (Median) | 3 | 2 |
+| leere Runden | 1 / 46 | 1 / 46 |
+
+## 5.1 Der einzige belastbare Unterschied ist die ZEIT
+
+**3,8× schneller** bei praktisch gleicher Vorschlagsmenge (1,74 gegen 1,78 je Entscheidung). Das ist
+über 46 gepaarte Bretter gemessen und nicht wegzudiskutieren.
+
+## 5.2 ⚠ Der Qualitätsunterschied ist KEINER — er ist ein Poolungsartefakt
+
+Gepoolt sieht es nach 91,2 % gegen 82,9 % aus. Die Vorschläge einer Runde sind aber **nicht
+unabhängig**: wer zweimal dieselbe Quelle nimmt, erzeugt korrelierte Ablehnungen in EINER Entscheidung.
+Auf der richtigen Einheit:
+
+| | Entscheidungen mit mindestens einer Dublette |
+|---|---|
+| dense | 5 von 46 (10,9 %) |
+| MoE | 10 von 46 (21,7 %) |
+
+**Fisher exakt, zweiseitig: p = 0,259.** Bei n = 46 ist das nicht unterscheidbar. Die Richtung mag
+stimmen, die Zahl trägt sie nicht.
+
+## 5.3 ⚠ Ein Werkzeugfehler, der beinahe zwei identische Tabellen erzeugt hätte
+
+`snapshot_raw.py` ordnete die Rohtexte über die **letzten n** eval-Einträge zu und prüfte die
+(Runde, Spieler)-Folge. Das ging still schief, sobald ein zweites Modell gelaufen war — denn jedes
+Modell bekommt dieselben Bretter in derselben Reihenfolge, **die Prüfung ist gegenüber dem
+Modellwechsel blind**. Ausgewertet wurde dann immer der zuletzt gelaufene Satz, unabhängig vom
+angegebenen Label; beide Modelle lieferten auf die Zeichen genau dieselbe Tabelle. Aufgefallen ist es
+nur, weil zwei Zeilen identisch waren.
+
+Die Zuordnung ankert jetzt an den **`stage2_ms` des Laufs** — 46 Zahlen, die das MODELL erzeugt hat,
+nicht der Aufbau. Ein Fingerabdruck, den ein anderes Modell nicht reproduziert.
