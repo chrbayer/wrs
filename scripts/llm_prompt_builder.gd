@@ -783,7 +783,7 @@ static func single_call_instruction() -> String:
 static func single_call_grammar(ruleset = null, state: Dictionary = {}) -> String:
 	var lines: Array[String] = []
 	var seen := {}
-	for pair in [[stage1_grammar(ruleset, state), "doctrine-obj"], [stage2_grammar(ruleset), "orders-obj"]]:
+	for pair in [[stage1_grammar(ruleset, state), "doctrine-obj"], [stage2_grammar(ruleset, state), "orders-obj"]]:
 		for raw in str(pair[0]).split("\n"):
 			var line := str(raw)
 			if line.strip_edges().is_empty() or not "::=" in line:
@@ -2094,15 +2094,17 @@ ws      ::= [ \\t\\n]{0,10}"""
 ## attack "raid" field are removed from the root/attack rule when those modules are off (unreferenced
 ## sub-rules stay — harmless), keeping the grammar consistent with output_schema/_map_orders.
 ## ⚠ Kein abschliessendes `ws` — siehe die Begruendung bei `stage1_grammar`.
-static func stage2_grammar(ruleset = null) -> String:
+static func stage2_grammar(ruleset = null, state: Dictionary = {}) -> String:
 	var rs := _rs(ruleset)
-	var g := """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws moves ws "," ws "\\"reinforce\\"" ws ":" ws moves ws "," ws "\\"production\\"" ws ":" ws prods ws "," ws "\\"stations\\"" ws ":" ws stations ws "," ws "\\"shields\\"" ws ":" ws shields ws "}"
+	var g := """root    ::= "{" ws "\\"attacks\\"" ws ":" ws attacks ws "," ws "\\"expansions\\"" ws ":" ws expmoves ws "," ws "\\"reinforce\\"" ws ":" ws reinmoves ws "," ws "\\"production\\"" ws ":" ws prods ws "," ws "\\"stations\\"" ws ":" ws stations ws "," ws "\\"shields\\"" ws ":" ws shields ws "}"
 attacks ::= "[" ws ( attack ( ws "," ws attack )* ws )? "]"
-attack  ::= "{" ws "\\"from\\"" ws ":" ws int ws "," ws "\\"to\\"" ws ":" ws int ws "," ws "\\"bombers\\"" ws ":" ws bool ws "," ws "\\"raid\\"" ws ":" ws bool ws "}"
-moves   ::= "[" ws ( move ( ws "," ws move )* ws )? "]"
-move    ::= "{" ws "\\"from\\"" ws ":" ws int ws "," ws "\\"to\\"" ws ":" ws int ws "}"
+attack  ::= "{" ws "\\"from\\"" ws ":" ws SRCID ws "," ws "\\"to\\"" ws ":" ws TGTID ws "," ws "\\"bombers\\"" ws ":" ws bool ws "," ws "\\"raid\\"" ws ":" ws bool ws "}"
+expmoves ::= "[" ws ( expmove ( ws "," ws expmove )* ws )? "]"
+expmove  ::= "{" ws "\\"from\\"" ws ":" ws SRCID ws "," ws "\\"to\\"" ws ":" ws TGTID ws "}"
+reinmoves ::= "[" ws ( reinmove ( ws "," ws reinmove )* ws )? "]"
+reinmove  ::= "{" ws "\\"from\\"" ws ":" ws SRCID ws "," ws "\\"to\\"" ws ":" ws SRCID ws "}"
 prods   ::= "[" ws ( prod ( ws "," ws prod )* ws )? "]"
-prod    ::= "{" ws "\\"system\\"" ws ":" ws int ws "," ws "\\"mode\\"" ws ":" ws mode ws "}"
+prod    ::= "{" ws "\\"system\\"" ws ":" ws SRCID ws "," ws "\\"mode\\"" ws ":" ws mode ws "}"
 mode    ::= "\\"fighters\\"" | "\\"bombers\\"" | "\\"upgrade\\"" | "\\"battery\\""
 stations   ::= "[" ws ( stationact ( ws "," ws stationact )* ws )? "]"
 stationact ::= "{" ws ( "\\"build\\"" ws ":" ws int | "\\"battery\\"" ws ":" ws int ) ws "}"
@@ -2111,6 +2113,50 @@ shieldact  ::= "{" ws "\\"activate\\"" ws ":" ws int ws "}"
 bool    ::= "true" | "false"
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
 ws      ::= [ \\t\\n]{0,10}"""
+	# ToDo #183 — die IDs stehen IN der Grammatik, nicht nur im Prompt.
+	#
+	# Vorher waren `from`/`to`/`system` ein freies `int`. Der Optionsblock nennt die Systeme als `S6`,
+	# das Schema will die nackte 6 — diese Umsetzung leisten llama und qwen, gemma-4-31B nicht: es wich
+	# an JEDER Stelle auf `-1` aus, 12 von 12 Vorschlaegen wurden verworfen, null Zuege. Steht die Menge
+	# in der Grammatik, ist `-1` nicht mehr erzeugbar.
+	#
+	# ⚠ Die Mengen muessen die des PARSERS sein (`LlmAiController._map_orders`), sonst verbietet die
+	# Grammatik etwas Legales: Quelle und Produktionssystem = eigene Systeme, Angriffs-/Expansionsziel =
+	# angreifbar (bekannt, nicht eigen, nicht verbuendet), Verstaerkungsziel = eigenes System.
+	# Stationen und Schilde bleiben `int`: deren Zahlen sind INDIZES in die Optionsliste bzw.
+	# Stations-IDs, ein anderer Namensraum.
+	var owned_ids: Array = []
+	for osys in state.get("owned_systems", []):
+		owned_ids.append(int(osys.system_id))
+	# ⚠ DIESELBE Funktion wie der Parser, nicht eine nachgebaute Bedingung — sonst driften die beiden
+	# Mengen auseinander und die Grammatik verbietet einen Zug, den der Parser akzeptiert haette.
+	var ally_ids: Dictionary = {}
+	for aid in AiController._get_ally_ids(int(state.get("player_id", -1)),
+			state.get("alliances", [])):
+		ally_ids[int(aid)] = true
+	var target_ids: Array = []
+	for k in state.get("known_systems", []):
+		var koid: int = int(k.get("owner_id", -1))
+		if koid != int(state.get("player_id", -1)) and not ally_ids.has(koid):
+			target_ids.append(int(k.get("system_id", -1)))
+	if owned_ids.is_empty():
+		# Kein Brettwissen (der Test ruft die Grammatik ohne `state`) — dann bleibt es beim freien int,
+		# statt eine LEERE Alternative zu erzeugen: `SRCID ::=` waere ungueltiges GBNF und wuerde die
+		# GANZE Grammatik kippen, also jeden Zug still in die Heuristik schicken.
+		g = g.replace("SRCID", "int").replace("TGTID", "int")
+	else:
+		g = g.replace("SRCID", "srcid").replace("TGTID", "tgtid")
+		g += "\nsrcid   ::= " + _gbnf_alt(owned_ids)
+		if target_ids.is_empty():
+			# Nichts Angreifbares bekannt: die Listen MUESSEN leer bleiben. Eine leere `tgtid`-Regel
+			# waere ungueltig, darum werden die beiden Listen selbst auf "[]" festgenagelt.
+			g = g.replace('attacks ::= "[" ws ( attack ( ws "," ws attack )* ws )? "]"',
+				'attacks ::= "[]"')
+			g = g.replace('expmoves ::= "[" ws ( expmove ( ws "," ws expmove )* ws )? "]"',
+				'expmoves ::= "[]"')
+		else:
+			g += "\ntgtid   ::= " + _gbnf_alt(target_ids)
+
 	if not rs.stations:
 		g = g.replace(""" ws "," ws "\\"stations\\"" ws ":" ws stations""", "")
 	if not rs.shields:

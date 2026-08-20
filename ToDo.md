@@ -2514,10 +2514,26 @@
     PROZESSSTART, also verfälscht jede Bearbeitung während eines laufenden Satzes die Messung: ein
     abgebrochener Vordergrundlauf ließ sein Godot weiterlaufen und teilte sich den Single-Slot-Server,
     und die Gegenprobe mit wieder eingebautem Fehler lief genau in den Start der zweiten Entscheidung.
-  - ⚠ **Offen und davon unabhängig:** gemma schlägt `from: -1, to: -1` vor — Platzhalter statt echter
-    System-IDs, alle Vorschläge werden verworfen. Kein Grammatikproblem. Eine Grammatik, die `from`/`to`
-    auf die tatsächlich legalen IDs einschränkt, würde diese Fehlerklasse unmöglich machen (Entwurfs-
-    frage, keine Reparatur).
+  - **Zweiter, unabhängiger Befund — behoben (LM-100, Entscheidung des Nutzers):** gemma setzte JEDE ID
+    auf `-1` (alle vier Personas, Angriffe/Expansionen/Verstärkung/Produktion), 12 von 12 Vorschlägen
+    verworfen, null Züge. Der Optionsblock nennt Systeme als `S6`, das Schema will die nackte `6`;
+    llama und qwen leisten diese Umsetzung, gemma nicht und weicht unter der Grammatik auf `-1` aus.
+    - **Die legalen IDs stehen jetzt IN der Grammatik** (`srcid`/`tgtid` als Alternativen aus dem Brett),
+      `-1` ist nicht mehr erzeugbar. Ergebnis auf demselben Brett: **21 Vorschläge, 20 akzeptiert**
+      gegen vorher 0 — je Entscheidung 3/2/1/1 Züge statt 0/0/0/0, bei unveränderter Laufzeit.
+    - `moves` musste **aufgeteilt** werden (`expmove`/`reinmove`): es bediente Expansion und Verstärkung
+      gemeinsam, die aber verschiedene Zielmengen haben.
+    - ⚠ Die Mengen kommen aus **derselben Funktion wie der Parser** (`AiController._get_ally_ids`), sonst
+      verbietet die Grammatik einen Zug, den der Parser akzeptiert hätte.
+    - ⚠ **Leere Menge ist der gefährliche Fall:** `tgtid ::=` ohne Alternative ist ungültiges GBNF und
+      kippt die GANZE Grammatik → jeder Zug still in die Heuristik. Ist nichts angreifbar, wird die Liste
+      auf `[]` festgenagelt; ohne Brettwissen bleibt es beim freien `int`. Beides geprüft.
+    - Der einzige noch verworfene Vorschlag war „eine Flotte je Quelle pro Runde" — zustandsabhängig über
+      die Liste, in GBNF nicht ausdrückbar, gehört korrekt in den Parser.
+  - ⚠ **Folge für den Modellvergleich:** llamas Schnappschuss-Durchgang (`ed0c68c`) ist unter der neuen
+    Grammatik **nicht mehr reproduzierbar** — seine 5 verworfenen Vorschläge („Quelle nicht in Besitz")
+    können jetzt gar nicht mehr entstehen. Er muss wiederholt werden, sobald llama wieder geladen ist,
+    sonst vergleicht man zwei Regelwerke.
 
 - **#181 ⚙ Entscheidungsqualität dreier Modelle vergleichen — ohne eine einzige Partie** (Wunsch des
   Nutzers, 2026-08-18: qwen-moe gegen qwen3.8-27B gegen llama3.3-70B).

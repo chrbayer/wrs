@@ -311,6 +311,32 @@ func _test_grammar_and_parser() -> void:
 			_fail("GBNF rule name '%s' contains an underscore — llama.cpp rejects the WHOLE grammar"
 				% m.get_string(1))
 
+	# ToDo #183 — the legal ids must be IN the grammar, not only in the prompt. `from`/`to`/`system` used
+	# to be a free `int`; the options block names systems as `S6` while the schema wants a bare 6, and
+	# gemma-4-31B answered `-1` at every one of them — 12 of 12 proposals dropped, no move at all.
+	#
+	# ⚠ The dangerous half is the EMPTY set: `tgtid ::=` with no alternatives is invalid GBNF, which
+	# invalidates the WHOLE grammar and drops every turn into the heuristic without looking like a
+	# grammar problem. So both cases are asserted: ids present, and nothing attackable.
+	var g_ids: String = LlmPromptBuilder.stage2_grammar(Ruleset.new(), _grammar_state(7, [3, 9]))
+	if not g_ids.contains("srcid   ::= \"7\""):
+		_fail("stage2 grammar does not carry the owned system id as a source alternative")
+	if not g_ids.contains("tgtid"):
+		_fail("stage2 grammar does not carry the attackable ids as a target alternative")
+	if g_ids.contains("ws int ws \",\" ws \"\\\"to\\\"\""):
+		_fail("stage2 grammar still uses a free int for a fleet source")
+	for line in g_ids.split("\n"):
+		var t: String = line.strip_edges()
+		if t.begins_with("srcid") or t.begins_with("tgtid"):
+			if t.split("::=")[1].strip_edges().is_empty():
+				_fail("EMPTY alternative in `%s` — that is invalid GBNF and kills the whole grammar" % t)
+
+	var g_none: String = LlmPromptBuilder.stage2_grammar(Ruleset.new(), _grammar_state(7, []))
+	if not g_none.contains("attacks ::= \"[]\""):
+		_fail("with nothing attackable the attacks list must be pinned to [] instead of an empty rule")
+	if g_none.contains("tgtid   ::= \n") or g_none.contains("tgtid   ::= "):
+		_fail("with nothing attackable the grammar must not define an empty `tgtid`")
+
 	# ⚠ A whitespace rule must be BOUNDED. `ws ::= [ \t\n]*` is unbounded and `ws` sits at every seam of
 	# the grammar, so at any one of them the model may emit whitespace for ever — only the token limit
 	# ends the turn. llama and qwen emit EOS on their own and never fell in; gemma-4-31B fell in every
@@ -583,3 +609,17 @@ func _diplo_state(mine: int, owners: Array) -> Dictionary:
 func _fail(msg: String) -> void:
 	_fails.append(msg)
 	print("[term]   FAIL ", msg)
+
+
+## Ein Brettzustand, der nur so viel traegt, wie die Grammatik davon liest: eigene Systeme und das,
+## was der Spieler von fremden weiss. Kein Fixture-Ersatz fuer den echten `_build_state` — die
+## Grammatik liest genau diese drei Schluessel.
+func _grammar_state(own_id: int, target_ids: Array) -> Dictionary:
+	var owned: Array = []
+	var sys := StarSystem.new()
+	sys.system_id = own_id
+	owned.append(sys)
+	var known: Array = []
+	for t in target_ids:
+		known.append({"system_id": int(t), "owner_id": 1})
+	return {"player_id": 0, "owned_systems": owned, "known_systems": known, "alliances": []}

@@ -327,7 +327,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		_stage_label = "stage2"
 		t0 = Time.get_ticks_msec()
 		rec["grammar"] = true
-		content = await _chat(messages, LlmPromptBuilder.stage2_grammar(rs),
+		content = await _chat(messages, LlmPromptBuilder.stage2_grammar(rs, state),
 			LlmConfig.TEMPERATURE_ORDERS, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 		rec["stage2_ms"] = Time.get_ticks_msec() - t0
 		rec["stage2_len"] = content.length()
