@@ -20,6 +20,43 @@ import json
 import os
 import re
 
+EVAL_LOG = os.path.expanduser(
+    "~/.local/share/godot/app_userdata/Weltraumschlacht/llm_eval.jsonl")
+PROMPT_LOG = os.path.expanduser(
+    "~/.local/share/godot/app_userdata/Weltraumschlacht/llm_log.txt")
+
+
+def extract_raw(runs_path):
+    """Die Stufe-2-Rohtexte zu einem Lauf einsammeln.
+
+    ⚠ Die Zuordnung wird BEWIESEN, nicht angenommen. Die Logs sammeln jeden Lauf des Tages, und
+    ein erster Anlauf war um eins verschoben, weil eine Zeitprobe im selben Fenster lag. Darum:
+    die eval-Folge muss Zug fuer Zug zur Lauf-Folge passen, und die Bloecke muessen restlos
+    aufgehen. Sonst Abbruch — eine halb zugeordnete Messung ist schlimmer als keine.
+    """
+    runs = [json.loads(l) for l in open(runs_path)]
+    ev = [json.loads(l) for l in open(EVAL_LOG) if l.strip()][-len(runs):]
+    want = [(int(re.search(r"_t(\d+)\.json", r["board"]).group(1)), r["slot"]) for r in runs]
+    got = [(int(x["turn"]), int(x["player"])) for x in ev]
+    if want != got:
+        raise SystemExit("eval-Folge passt nicht zu den Laeufen — Zuordnung unsicher, Abbruch")
+    raw = open(PROMPT_LOG, encoding="utf-8", errors="replace").read()
+    pat = re.compile(r"===== turn (\d+) player (\d+) STAGE2 RESPONSE @ ([0-9T:-]+) =====\n"
+                     r"(.*?)(?:\n=====|\Z)", re.S)
+    blocks = [b for b in pat.findall(raw) if b[2] >= str(ev[0]["ts"])[:16]]
+    out, bi = [], 0
+    for r, x in zip(runs, ev):
+        if bi < len(blocks) and (int(blocks[bi][0]), int(blocks[bi][1])) == (
+                int(x["turn"]), int(x["player"])):
+            out.append({"board": r["board"], "slot": r["slot"], "persona": r["persona"],
+                        "fallback": bool(x.get("fallback")), "body": blocks[bi][3]})
+            bi += 1
+    if bi != len(blocks):
+        raise SystemExit("%d Bloecke blieben uebrig — Zuordnung unsicher, Abbruch"
+                         % (len(blocks) - bi))
+    print("Rohtexte eingesammelt: %d von %d Laeufen (Bloecke restlos)" % (len(out), len(runs)))
+    return out
+
 ATTACK_GARRISON = 4      # LlmPromptBuilder.ATTACK_GARRISON
 ATTACK_FRACTION = 0.75   # LlmPromptBuilder.ATTACK_FRACTION
 REINFORCE_GARRISON = 2   # llm_ai_controller.gd: _build_fleet_order(..., 0.75, 0.0, 2)
@@ -97,12 +134,12 @@ def classify(state, pid, data):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--raw", required=True)
+    ap.add_argument("--raw", help="vorbereitete Rohtexte; ohne dies aus den Logs eingesammelt")
     ap.add_argument("--runs", required=True)
     ap.add_argument("--boards", default="docs/sim-runs/snapshot-ab/boards")
     a = ap.parse_args()
 
-    raws = json.load(open(a.raw))
+    raws = json.load(open(a.raw)) if a.raw else extract_raw(a.runs)
     runs = {(r["board"], r["slot"]): r for r in
             (json.loads(l) for l in open(a.runs))}
 
