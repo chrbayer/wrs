@@ -151,7 +151,8 @@ def run():
     if os.path.exists(out):                      # fortsetzbar: ein Abbruch kostet nur den Rest
         for line in open(out):
             r = json.loads(line)
-            done.add((r["i"], r["rep"]))
+            if "content" in r:      # ⚠ ein Fehlschlag ist kein Ergebnis — sonst ueberspringt
+                done.add((r["i"], r["rep"]))   # ihn der Nachlauf und er fehlt dauerhaft
     fh = open(out, "a")
     base = ep.split("/v1/")[0]
     t0 = time.time()
