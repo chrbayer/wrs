@@ -327,7 +327,20 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 		_stage_label = "stage2"
 		t0 = Time.get_ticks_msec()
 		rec["grammar"] = true
-		content = await _chat(messages, LlmPromptBuilder.stage2_grammar(rs, state),
+		# ⚠ ToDo #183 — die ID-Alternativen MITSCHREIBEN. In qwen-moes Durchgang kam auf genau einem
+		# Brett `"from": -1` durch, obwohl `srcid` dort nur "10" | "17" haetten sein duerfen, und der
+		# Eintrag meldete `grammar: true`. Ohne die tatsaechlich gesendeten Regeln laesst sich nicht
+		# entscheiden, ob die Konstruktion ein Loch hat oder der Server die Grammatik nicht angewandt
+		# hat — beim naechsten Auftreten steht es hier.
+		var _g2: String = LlmPromptBuilder.stage2_grammar(rs, state)
+		for _gl in _g2.split("\n"):
+			if _gl.begins_with("srcid") or _gl.begins_with("tgtid"):
+				rec["g2_ids"] = str(rec.get("g2_ids", "")) + _gl + " | "
+		if not rec.has("g2_ids"):
+			rec["g2_ids"] = "KEINE srcid/tgtid — freies int, owned=%d known=%d" % [
+				(state.get("owned_systems", []) as Array).size(),
+				(state.get("known_systems", []) as Array).size()]
+		content = await _chat(messages, _g2,
 			LlmConfig.TEMPERATURE_ORDERS, _grammar_ep(), LlmConfig.GRAMMAR_MODEL)
 		rec["stage2_ms"] = Time.get_ticks_msec() - t0
 		rec["stage2_len"] = content.length()

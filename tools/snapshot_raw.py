@@ -83,11 +83,20 @@ def board_state(boards_dir, name):
 
 
 def known_to(state, pid):
-    """`state["known_systems"]` der KI: die ERINNERTEN Systeme, deren aktueller Besitzer nicht der
-    Spieler selbst ist. Nicht alle Systeme der Karte — was nie gesehen wurde, ist kein Ziel."""
-    mem = state.get("system_memory", {}).get(str(pid), {})
+    """Angreifbar = nicht eigen (und nicht verbuendet, siehe `classify`).
+
+    ⚠ Hier stand einmal die ERINNERTE Menge aus `system_memory` des Schnappschusses, und das war zu
+    eng: `compute_ai_decisions` ruft `update_system_memory_for_player` AUF, bevor die KI entscheidet,
+    das Gedaechtnis ist zur Entscheidungszeit also frischer als der gespeicherte Zustand. Die Folge
+    waren Ablehnungen, die es nicht gab — die Engine hatte den Zug akzeptiert. Aufgefallen ist es nur
+    an der Gegenprobe (`akzeptiert == fleet_orders`), die genau dafuer da ist.
+
+    Seit LM-100 traegt die GRAMMATIK die legalen Ziele, gebaut aus dem Zustand zur Entscheidungszeit.
+    Ein unbekanntes Ziel ist damit nicht mehr erzeugbar, und die Gedaechtnisbedingung hier nachzubauen
+    hiesse nur, die eigene Veraltung mitzumessen. Bei Laeufen VOR LM-100 war die Kategorie echt —
+    dort meldet die Gegenprobe eine Abweichung, und das ist dann der richtige Hinweis."""
     owner = {int(s["system_id"]): int(s.get("owner_id", -1)) for s in state["systems"]}
-    return {int(sid) for sid in mem if owner.get(int(sid), -1) != pid}
+    return {sid for sid, o in owner.items() if o != pid}
 
 
 def ally_ids(state, pid):
