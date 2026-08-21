@@ -29,6 +29,24 @@ const REQUEST_TIMEOUT_SEC: float = 900.0 # per call (15 min). Stage-1 reasoning 
 # game strength here. The flag is left on as a harmless hint; do the actual disabling at server launch.
 const DISABLE_THINKING: bool = true
 
+## ⚠ Reasoning-Modelle und GBNF vertragen sich nicht — und der Server sagt es mit einem 500.
+##
+## Muse-Glimmer-30B erzeugt IMMER einen Denkblock; `--reasoning off --reasoning-budget 0` auf der
+## Serverzeile greift dort nicht, und `chat_template_kwargs.enable_thinking=false` ebenso wenig
+## (beides gemessen). MIT Grammatik antwortet llama.cpp dann mit
+## "The model produced output that does not match the expected peg-native format" — der Controller
+## wertet das korrekt als Fehlschlag und faellt auf die Heuristik zurueck. Ein ganzer Durchgang sah
+## dadurch nach einer Messung aus und bestand nur aus Heuristik-Zuegen.
+##
+## `reasoning_format=none` schaltet die Template-Auswertung ab und loest es: Inhalt kommt, Grammatik
+## greift. Nebenwirkung: das Endtoken leckt in den Text (`{...}<|eot|>`) — harmlos, weil
+## `_extract_json` das erste ausbalancierte Objekt herausschneidet.
+##
+## ⚠ VORGABE LEER, mit Absicht. Der Parameter aendert die Anfrage fuer JEDES Modell; die vier bereits
+## vermessenen (gemma dense/MoE, qwen-moe, qwen3.8) sollen exakt reproduzierbar bleiben. Nur setzen,
+## wo er gebraucht wird:  WRS_LLM_REASONING_FORMAT=none
+static var REASONING_FORMAT: String = OS.get_environment("WRS_LLM_REASONING_FORMAT")
+
 # ToDo #173 — send a SAMPLER SEED with every request, derived per (game, turn, player, call) in
 # `LlmAiController._sampling_seed()`.
 #

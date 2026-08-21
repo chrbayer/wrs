@@ -469,6 +469,10 @@ func _chat(messages: Array, grammar: String = "", temperature: float = LlmConfig
 		payload["id_slot"] = use_slot
 	if not grammar.is_empty():
 		payload["grammar"] = grammar
+	# LM-101: siehe LlmConfig.REASONING_FORMAT — ohne diesen Parameter scheitert JEDE Anfrage eines
+	# Reasoning-Modells an der Grammatik, und zwar mit HTTP 500, nicht mit einer schlechten Antwort.
+	if not LlmConfig.REASONING_FORMAT.is_empty():
+		payload["reasoning_format"] = LlmConfig.REASONING_FORMAT
 	elif force_json:
 		payload["response_format"] = {"type": "json_object"}
 	# else: free-form text (the chat-authoring pass) — no grammar, no JSON response_format.
