@@ -189,7 +189,7 @@ verzerrt die fehlende ID-Einschränkung diesen Strang also nicht.
 
 ---
 
-# 7. Muse-Glimmer-30B: nicht messbar (Vorprobe, 2026-08-21)
+# 7. Muse-Glimmer-30B: erst nicht messbar, dann gemessen (2026-08-21)
 
 **Voller Durchgang NICHT gefahren.** Die Vorprobe (1 Brett, 4 Entscheidungen, 4 min) zeigte in allen
 vier Fällen `fallback=True`, `grammar=False`, keine Stufe 2 — das Modell kam über Stufe 1 nie hinaus,
@@ -217,3 +217,47 @@ jede Runde entschied die **Heuristik**.
 **Voraussetzung für eine Messung:** das Reasoning muss für dieses Modell tatsächlich aus sein (anderes
 Chat-Template oder ein Ladeweg, bei dem die Flags greifen). Bis dahin ist jede Zahl aus diesem Modell
 eine Heuristik-Zahl.
+
+## 7.1 Nach LM-101 messbar — und ein fünftes Modell im Feld
+
+`reasoning_format=none` behebt es (LM-101). Danach: **46 Entscheidungen, 0 Heuristik-Rückfälle**,
+Stufe 1 mit 120 Antworten, alle `stop`, keine leere, kein unlesbares JSON.
+
+⚠ **Muse ist das einzige Modell mit `reasoning_format=none`.** Der Parameter schaltet nur die
+Template-Auswertung ab und sollte inhaltlich nichts verschieben — es bleibt ein Aufbauunterschied.
+
+| Modell | n | Vorschl./Entsch. | akzeptiert | Entsch. mit Dublette |
+|---|---|---|---|---|
+| gemma dense 31B | 45 | 1,78 | 73 (91,2 %) | 5 (11,1 %) |
+| gemma MoE 26B-A4B | 45 | 1,82 | 68 (82,9 %) | 10 (22,2 %) |
+| qwen-moe 35B-A3B | 45 | 2,40 | 94 (87,0 %) | 13 (28,9 %) |
+| qwen3.8 27B dense | 45 | 1,82 | 69 (84,1 %) | 10 (22,2 %) |
+| **Muse-Glimmer 30B** | 45 | **2,42** | **74 (67,9 %)** | **18 (40,0 %)** |
+
+**Muse schlägt viel vor und wiederholt dabei die Quelle.** Es hat die höchste Vorschlagszahl UND die
+niedrigste Annahmequote — beides hängt zusammen: „eine Flotte je Quelle pro Runde" wirft den Rest weg.
+
+| Vorschläge je Entscheidung | 0 | 1 | 2 | 3 | 4 | 5+ |
+|---|---|---|---|---|---|---|
+| gemma dense | 9 | 11 | 13 | 7 | 3 | 2 |
+| gemma MoE | 2 | 20 | 15 | 5 | — | 3 |
+| qwen-moe | 0 | 8 | 18 | 12 | 7 | — |
+| qwen3.8 | 4 | 16 | 15 | 6 | 3 | 1 |
+| **Muse** | 7 | 6 | 12 | 9 | 7 | **4 (bis 8)** |
+
+Muses Verteilung ist die **breiteste** im Feld: 7 leere Runden neben einer mit 8 Vorschlägen.
+
+## 7.2 ⚠ Was davon trägt — und was an der Mehrfachtestung scheitert
+
+| Aussage | p | Urteil |
+|---|---|---|
+| Muse dupliziert mehr als gemma dense (18/45 gegen 5/45) | 0,003 | trägt |
+| Muse dupliziert mehr als das übrige Feld (18/45 gegen 38/180) | 0,0121 | trägt |
+| qwen-moe schlägt mehr vor als die anderen drei (§6.2) | 0,0063 | trägt |
+| Muse schlägt mehr vor als die anderen vier (2,42 gegen 1,96) | 0,0405 | **trägt nicht** |
+| alle paarweisen Annahmequoten (§6.1) | ≥ 0,063 | trägt nicht |
+
+⚠ Über diese Auswertung hinweg sind rund **zehn paarweise Tests** gerechnet worden. Bei α = 0,05 ist
+ein bis zwei „signifikante" Ergebnisse allein durch Zufall zu erwarten. Wer die Zahlen als Rangliste
+liest, überliest das. Belastbar bleiben nur die beiden Befunde mit p ≤ 0,013 — und auch die sind
+Verhaltensaussagen über EINE Runde, keine Aussagen darüber, wer besser SPIELT.
