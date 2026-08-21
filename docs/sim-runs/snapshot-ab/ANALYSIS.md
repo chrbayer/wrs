@@ -1,4 +1,4 @@
-# Schnappschuss-Durchgang je Modell — gemma dense gegen gemma MoE (2026-08-20)
+# Schnappschuss-Durchgang je Modell — vier Modelle unter derselben Grammatik
 
 **Aufbau (ToDo #182).** 12 eingefrorene Bretter (4 Seeds × Runde 8/16/24), rein heuristisch erzeugt,
 für jedes Modell identisch. Das LLM besetzt **jeden Slot einzeln**, die anderen drei Spieler bleiben
@@ -117,3 +117,72 @@ nur, weil zwei Zeilen identisch waren.
 
 Die Zuordnung ankert jetzt an den **`stage2_ms` des Laufs** — 46 Zahlen, die das MODELL erzeugt hat,
 nicht der Aufbau. Ein Fingerabdruck, den ein anderes Modell nicht reproduziert.
+
+---
+
+# 6. Vier Modelle, eine Grammatik (2026-08-21)
+
+Alle vier liefen unter LM-99 + LM-100 auf denselben 12 Brettern, slot-rotiert, Persona als lateinisches
+Quadrat, ohne Heuristik-Rückfall.
+
+⚠ **Eine Entscheidung ist bei ALLEN herausgerechnet** (`snap_s4000_t24`, Slot 3): dort lief die KI in
+SV-27 und entschied aus einem leeren Zustand. qwen3.8 ist das einzige Modell, das nach der Reparatur
+lief — ohne den Ausschluss stünden 46 gegen 45 Entscheidungen.
+
+| Modell | n | Vorschl./Entsch. | Entsch. mit Dublette | akzept. (gepoolt) |
+|---|---|---|---|---|
+| gemma dense 31B | 45 | 1,78 | 5 (11,1 %) | 73 / 80 (91,2 %) |
+| gemma MoE 26B-A4B | 45 | 1,82 | 10 (22,2 %) | 68 / 82 (82,9 %) |
+| qwen-moe 35B-A3B | 45 | **2,40** | 13 (28,9 %) | 94 / 108 (87,0 %) |
+| qwen3.8 27B dense | 45 | 1,82 | 10 (22,2 %) | 69 / 82 (84,1 %) |
+
+## 6.1 ⚠ Die Annahmequoten unterscheiden die Modelle NICHT
+
+82,9 % bis 91,2 % sieht nach einer Rangfolge aus. Auf der Einheit **Entscheidung** — Vorschläge
+innerhalb einer Runde sind nicht unabhängig — ist **kein einziges Paar** unterscheidbar:
+
+| | p (Fisher exakt, zweiseitig) |
+|---|---|
+| gemma dense ↔ gemma MoE | 0,258 |
+| gemma dense ↔ qwen-moe | 0,063 |
+| gemma dense ↔ qwen3.8 | 0,258 |
+| gemma MoE ↔ qwen-moe | 0,629 |
+| gemma MoE ↔ qwen3.8 | 1,000 |
+| qwen-moe ↔ qwen3.8 | 0,629 |
+
+Bei n = 45 je Modell trägt keine dieser Differenzen. Wer die gepoolten Prozentwerte nebeneinanderstellt,
+liest Rauschen.
+
+## 6.2 Was sich SEHR WOHL unterscheidet: die Aktivität
+
+**qwen-moe schlägt 2,40 Züge je Entscheidung vor gegen 1,81 bei den drei anderen** — Permutationstest
+über 20 000 Ziehungen, **p = 0,0063**.
+
+Der Mechanismus steht in der Verteilung: qwen-moe schlägt **nie null** vor.
+
+| Vorschläge je Entscheidung | 0 | 1 | 2 | 3 | 4+ |
+|---|---|---|---|---|---|
+| gemma dense | **9** | 11 | 13 | 7 | 5 |
+| gemma MoE | **2** | 20 | 15 | 5 | 3 |
+| qwen-moe | **0** | 8 | 18 | 12 | 7 |
+| qwen3.8 | **4** | 16 | 15 | 6 | 4 |
+
+gemma dense lässt jede fünfte Entscheidung ungenutzt verstreichen, qwen-moe keine einzige. Ob das
+besser SPIELT, sagt dieser Durchgang nicht — gemessen wird eine Runde, und Untätigkeit kann richtig
+sein. Es ist eine Verhaltens-, keine Qualitätsaussage.
+
+## 6.3 Zeiten, und warum sie hier wenig taugen
+
+Median je Entscheidung: gemma MoE 18,8 s, qwen-moe 21,6 s, qwen3.8 52,4 s, gemma dense 71,2 s.
+
+⚠ Darin stecken **zwei Modellaufrufe plus ein Godot-Start**. Im `decision-ab`-Strang, wo nur der
+Modellaufruf zählt, braucht dasselbe qwen3.8 rund **18 s je Anfrage**. Die Sekunden hier vergleichen
+Modelle untereinander unter gleichen Bedingungen — als Aussage über reine Modellgeschwindigkeit taugen
+sie nicht.
+
+## 6.4 Der `-1`-Platzhalter bleibt gemma-spezifisch
+
+Im `decision-ab`-Strang ist das ID-Feld weiterhin ein freies `int` (LM-100 lässt sich auf den
+eingefrorenen Satz nicht übertragen). Dort greift qwen3.8 in **0 von 651** IDs zum Platzhalter, qwen-moe
+in 0 von 848, llama3.3 in 0 von 525. Nur gemma tat es — und zwar bei *jeder* ID. Für qwen und llama
+verzerrt die fehlende ID-Einschränkung diesen Strang also nicht.
