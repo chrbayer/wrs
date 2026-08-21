@@ -261,3 +261,40 @@ Muses Verteilung ist die **breiteste** im Feld: 7 leere Runden neben einer mit 8
 ein bis zwei „signifikante" Ergebnisse allein durch Zufall zu erwarten. Wer die Zahlen als Rangliste
 liest, überliest das. Belastbar bleiben nur die beiden Befunde mit p ≤ 0,013 — und auch die sind
 Verhaltensaussagen über EINE Runde, keine Aussagen darüber, wer besser SPIELT.
+
+---
+
+# 8. Magnum v4 72B (Qwen-2.5-Basis) — und was die Vorprobe NICHT kann (2026-08-21)
+
+46 Entscheidungen, **0 Heuristik-Rückfälle**, Gegenprobe gegen die Engine bestanden. Ohne
+`reasoning_format`, also unter denselben Bedingungen wie die vier regulär vermessenen Modelle.
+
+⚠ **Als Prüfstein ohne Befund** — das erste Modell, das keine Lücke in unserem Code oder unserer
+Konfiguration aufdeckt. Nach LM-99, LM-100 und LM-101 ist das eine gute Nachricht: die Pipeline trägt
+inzwischen fünf verschiedene Modellfamilien ohne Zwischenfall.
+
+## 8.1 ⚠ Die 95 % der Vorprobe waren Rauschen
+
+Die Vorprobe (4 Entscheidungen, 22 Vorschläge) ergab **21/22 = 95 %** akzeptiert — der höchste Wert im
+Feld, und der Anlass, den vollen Durchgang zu fahren. Über 45 Entscheidungen bleiben **82/93 = 88,2 %**,
+mitten im Feld.
+
+Das ist die Vorprobe in ihrer eigentlichen Rolle: sie ist ein **Funktionstest**, kein Messinstrument.
+Sie hat bei gemma und Muse zuverlässig gezeigt, dass die Pipeline bricht — eine Quote aus 22
+Vorschlägen zu lesen war ein Fehler, den erst der volle Lauf korrigiert hat.
+
+## 8.2 Sechs Modelle
+
+| Modell | n | Vorschl./Entsch. | akzeptiert | Entsch. mit Dublette |
+|---|---|---|---|---|
+| gemma dense 31B | 45 | 1,78 | 73 (91,2 %) | 5 (11,1 %) |
+| gemma MoE 26B-A4B | 45 | 1,82 | 68 (82,9 %) | 10 (22,2 %) |
+| qwen-moe 35B-A3B | 45 | 2,40 | 94 (87,0 %) | 13 (28,9 %) |
+| qwen3.8 27B dense | 45 | 1,82 | 69 (84,1 %) | 10 (22,2 %) |
+| Muse-Glimmer 30B | 45 | 2,42 | 74 (67,9 %) | 18 (40,0 %) |
+| Magnum v4 72B | 45 | 2,07 | 82 (88,2 %) | 9 (20,0 %) |
+
+Magnum ist gegen **kein** anderes Modell unterscheidbar (alle p ≥ 0,065). Der Hauptbefund aus §6.1
+steht damit auch nach dem sechsten Modell: **die Annahmequoten trennen die Modelle nicht.** Belastbar
+bleiben allein die beiden Verhaltensbefunde — qwen-moe schlägt mehr vor (p = 0,0063), Muse dupliziert
+mehr (p = 0,0121) — und auch die nur unter dem Vorbehalt der Mehrfachtestung aus §7.2.
