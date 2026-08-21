@@ -79,3 +79,31 @@ zwischen Mitspielen und Zuschauen.
 ⚠ **Was dieser Lauf nicht misst: die Folgen.** Ein Modell, das seltener verhandelt oder die vorgerechneten
 Zahlen ignoriert, koennte trotzdem gut spielen. Genau dafuer entsteht als naechstes die
 Snapshot-Auswertung — Zustand laden, Zuege anwenden, eine Runde aufloesen, Wirkung messen.
+
+---
+
+# qwen-moe Stufe 2: der Nachlauf ist mit dem ersten Durchgang vergleichbar (2026-08-21)
+
+Der Lauf verlor mitten in Stufe 2 den Server (ein Timeout nach 1800 s, danach 31× „Connection
+refused"); 32 der 120 Anfragen wurden später mit **nachweislich demselben Modell** nachgeholt (Alias
+und Dateipfad geprüft). Die nachgeholten Antworten waren **kürzer** — Median 248 gegen 428 Zeichen.
+
+⚠ **Durchgang und Brettindex sind konfundiert:** der Brettsatz ist sortiert (0–19 `mixed175`,
+20–39 `qwen38-probe`), und der Nachlauf traf ausgerechnet das Ende, also nur eine Quelle. Aus den
+Daten selbst ließ sich nicht entscheiden, ob es an den Brettern liegt oder am Neustart.
+
+**Gepaart nachgemessen** — dieselben Bretter 0–9, dasselbe Modell, nur später:
+
+| | |
+|---|---|
+| Δ Median Gegentest − Original | **+0** (Spanne −55 … +85) |
+| Streuung zwischen 3 gewöhnlichen Wiederholungen desselben Bretts | Median **84**, max **331** |
+
+Die Differenz Nachlauf↔Original ist **kleiner als die Streuung zweier gewöhnlicher Wiederholungen**.
+Ein Batch-Effekt ist damit ausgeschlossen; die kürzeren Antworten gehören den Brettern. **Der Datensatz
+ist vollständig verwendbar, ein Neulauf ist nicht nötig.**
+
+⚠ Der Test kann keine Gleichheit zeigen — das Modell ist nichtdeterministisch (#173). Er zeigt, dass
+der Unterschied in der Größenordnung des ohnehin vorhandenen Rauschens liegt, und die drei
+Wiederholungen je Brett liefern diesen Vergleichsmaßstab gratis mit. Nebenbefund: 4 der 10 Bretter
+reproduzieren zeichengenau — der Nichtdeterminismus ist real, aber nicht überall gleich stark.
