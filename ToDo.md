@@ -2487,6 +2487,14 @@
       `llm_eval.jsonl`, beide Auswertungen schließen solche Runden aus und benennen sie.
     - ⚠ Persona-/Slot-Tabellen liegen bei, sind mit n=10–12 aber **Kontrolle, kein Befund**.
     - Offen: dieselbe Messung für qwen-moe und qwen3.8 (je ein Modellwechsel, ein Aufruf).
+  - **✅ erledigt für vier Modelle** (gemma dense, gemma MoE, qwen-moe, qwen3.8) — Auswertung in
+    `docs/sim-runs/snapshot-ab/ANALYSIS.md` §6. Kernbefund: die Annahmequoten unterscheiden die
+    Modelle NICHT (alle Fisher-p ≥ 0,063 auf der Einheit Entscheidung), die **Aktivität** schon
+    (qwen-moe 2,40 Vorschläge je Entscheidung gegen 1,81, p = 0,0063 — es schlägt nie null vor).
+  - ⚠ **Stufe 2 des `decision-ab`-Strangs ist eingestellt** (Entscheidung des Nutzers, 2026-08-21):
+    ihr eingefrorener Satz kann LM-100 nicht tragen, und gemma setzt unter freiem `int` jede ID auf
+    `-1` — der Lauf misst dort den Platzhalter. Der Schnappschuss-Strang übernimmt die Zugqualität.
+    **Stufe 1 bleibt gültig** (keine System-IDs in ihrer Grammatik) und misst die Doktrin.
   - Offen: `run_checks.sh snap` deckt eine Runde eines Bretts ab. Ein zweiter Schnappschuss aus einer
     Partie mit Stationen und aktiven Schildlinien würde mehr Engine-Fläche treffen (→ #183 bei Bedarf).
 

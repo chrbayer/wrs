@@ -107,3 +107,31 @@ ist vollständig verwendbar, ein Neulauf ist nicht nötig.**
 der Unterschied in der Größenordnung des ohnehin vorhandenen Rauschens liegt, und die drei
 Wiederholungen je Brett liefern diesen Vergleichsmaßstab gratis mit. Nebenbefund: 4 der 10 Bretter
 reproduzieren zeichengenau — der Nichtdeterminismus ist real, aber nicht überall gleich stark.
+
+---
+
+# ⚠ Stufe 2 dieses Strangs ist EINGESTELLT (Entscheidung des Nutzers, 2026-08-21)
+
+**Nicht wieder aufnehmen, ohne den Grund hier zu entkräften.**
+
+Der eingefrorene Prompt-Satz trägt die Grammatik mit sich, und für System-IDs ist das weiterhin ein
+freies `int`. **LM-100 lässt sich hier nicht ehrlich nachziehen:** die Einträge enthalten nur Text,
+keinen Brettzustand, und eine Rekonstruktion der legalen IDs aus dem Optionsblock ist gegen dieses
+Archiv nicht prüfbar — es hält nicht fest, welche Vorschläge akzeptiert wurden.
+
+Das ist keine Formalie: **gemma setzt unter freiem `int` JEDE ID auf `-1`** (12 von 12 Vorschlägen
+verworfen, null Züge). Ein Stufe-2-Lauf misst dort den Platzhalter, nicht das Modell. qwen-moe (0 von
+848), qwen3.8 (0 von 651) und llama3.3 (0 von 525) sind nicht betroffen — die Fehlerklasse ist
+gemma-spezifisch, aber sie macht den Strang für einen VERGLEICH unbrauchbar.
+
+**Übernommen hat der Schnappschuss-Strang** (`docs/sim-runs/snapshot-ab/`): er misst Zugqualität gegen
+die ECHTE aktuelle Grammatik, brettgepaart, slot-rotiert, mit Gegenprobe gegen die Engine, und liegt
+für alle vier Modelle vor.
+
+**Stufe 1 bleibt und ist gültig.** Ihre Grammatik enthält gar keine System-IDs — die `int`-Felder sind
+`primary_target_owner`, `p`, `to` (Spieler-IDs) und Schiffszahlen. LM-100 hat sie nicht berührt, LM-99
+(`ws` begrenzt) ist nachgezogen. Sie misst die DOKTRIN, was der Schnappschuss-Strang nicht tut.
+
+Die vorhandenen Stufe-2-Dateien (`answers-s2-qwen-moe`, `answers-s2-qwen38`, sowie llama unter
+`alt-grammatik/`) bleiben als Archiv liegen. Sie haben ihren Zweck erfüllt — aus ihnen stammt die
+`-1`-Auszählung, die zeigt, dass die Fehlerklasse gemma-spezifisch ist.
