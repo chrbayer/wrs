@@ -186,3 +186,34 @@ Im `decision-ab`-Strang ist das ID-Feld weiterhin ein freies `int` (LM-100 läss
 eingefrorenen Satz nicht übertragen). Dort greift qwen3.8 in **0 von 651** IDs zum Platzhalter, qwen-moe
 in 0 von 848, llama3.3 in 0 von 525. Nur gemma tat es — und zwar bei *jeder* ID. Für qwen und llama
 verzerrt die fehlende ID-Einschränkung diesen Strang also nicht.
+
+---
+
+# 7. Muse-Glimmer-30B: nicht messbar (Vorprobe, 2026-08-21)
+
+**Voller Durchgang NICHT gefahren.** Die Vorprobe (1 Brett, 4 Entscheidungen, 4 min) zeigte in allen
+vier Fällen `fallback=True`, `grammar=False`, keine Stufe 2 — das Modell kam über Stufe 1 nie hinaus,
+jede Runde entschied die **Heuristik**.
+
+**Ursachenkette, gemessen:**
+
+1. Ohne Grammatik antwortet das Modell — aber `content` ist leer und `reasoning_content` gefüllt:
+   es erzeugt **immer** einen Denkblock. Mit `max_tokens=64` gehen alle 64 Tokens dafür drauf
+   (`finish: length`, Inhalt leer); mit 1200 kommt nach 400 Zeichen Denken die Antwort.
+   ⚠ `--reasoning off --reasoning-budget 0` steht auf der Serverzeile und **greift bei diesem Modell
+   nicht**.
+2. **Mit** Grammatik antwortet der Server mit **HTTP 500**:
+   `"The model produced output that does not match the expected peg-native format"`.
+   Der Denkblock und die GBNF-Grammatik schließen einander aus.
+3. Der Controller wertet die fehlgeschlagene Anfrage korrekt als Fehler, wiederholt einmal, scheitert
+   erneut und fällt auf die Heuristik zurück.
+
+**Das Token-Budget ist nicht schuld:** `LlmConfig.MAX_TOKENS` steht auf 12288.
+
+⚠ **Ohne den Rückfall-Marker wäre der Lauf als Messung durchgegangen.** Das Lauf-Log zeigte
+„Flotten=5, gültig=5/5" — plausible Zahlen, die vollständig von der Heuristik stammten. Erst
+`fallback=True` im eval-Eintrag deckt es auf. Genau dafür wurde der Marker gestern eingebaut.
+
+**Voraussetzung für eine Messung:** das Reasoning muss für dieses Modell tatsächlich aus sein (anderes
+Chat-Template oder ein Ladeweg, bei dem die Flags greifen). Bis dahin ist jede Zahl aus diesem Modell
+eine Heuristik-Zahl.

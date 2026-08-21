@@ -2491,6 +2491,13 @@
     `docs/sim-runs/snapshot-ab/ANALYSIS.md` §6. Kernbefund: die Annahmequoten unterscheiden die
     Modelle NICHT (alle Fisher-p ≥ 0,063 auf der Einheit Entscheidung), die **Aktivität** schon
     (qwen-moe 2,40 Vorschläge je Entscheidung gegen 1,81, p = 0,0063 — es schlägt nie null vor).
+  - ⚠ **Muse-Glimmer-30B ist in diesem Aufbau NICHT messbar** (Vorprobe 2026-08-21, voller Durchgang
+    nicht gefahren): es erzeugt immer einen Denkblock — `--reasoning off/--reasoning-budget 0` greifen
+    bei diesem Modell nicht —, und **mit** GBNF-Grammatik antwortet der Server mit HTTP 500
+    („does not match the expected peg-native format"). Jede Runde fiel still auf die Heuristik zurück.
+    Das Lauf-Log zeigte dabei plausible „Flotten=5, gültig=5/5" — **nur der gestern eingebaute
+    Rückfall-Marker deckte auf, dass keine einzige Zahl vom Modell stammte.** Messbar erst, wenn das
+    Reasoning tatsächlich aus ist.
   - ⚠ **Stufe 2 des `decision-ab`-Strangs ist eingestellt** (Entscheidung des Nutzers, 2026-08-21):
     ihr eingefrorener Satz kann LM-100 nicht tragen, und gemma setzt unter freiem `int` jede ID auf
     `-1` — der Lauf misst dort den Platzhalter. Der Schnappschuss-Strang übernimmt die Zugqualität.
