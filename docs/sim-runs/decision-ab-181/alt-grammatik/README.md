@@ -18,3 +18,11 @@ welche Vorschläge akzeptiert wurden — 39 von 142 IDs aus llamas Antworten lie
 rekonstruierten Mengen, und ob das an der Rekonstruktion oder an illegalen Vorschlägen liegt, ist
 nicht entscheidbar. Wer LM-100 auch auf diesem Strang messen will, braucht einen NEUEN Brettsatz aus
 Partien unter dem neuen Code.
+
+---
+
+⚠ **`answers-llama33.jsonl` (Stufe 1) wurde ins Hauptverzeichnis zurückgeholt.** Für Stufe 1 wurde
+NACHGEMESSEN, dass die alte Grammatik keinen Unterschied macht: längste Leerraumkette 1 Zeichen, keine
+einzige über 10 — `ws {0,10}` hätte die Ausgabe nicht verändert. Der Satz ist damit gleichwertig zu
+einem Neulauf und wird im Sechs-Modell-Vergleich mitgeführt. Das spart einen 3,5-Stunden-Lauf.
+Stufe 2 (`answers-s2-llama33.jsonl`) bleibt hier: dort steht eine Leerraumkette von 56 872 Zeichen.

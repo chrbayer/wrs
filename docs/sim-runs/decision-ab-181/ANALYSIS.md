@@ -135,3 +135,46 @@ für alle vier Modelle vor.
 Die vorhandenen Stufe-2-Dateien (`answers-s2-qwen-moe`, `answers-s2-qwen38`, sowie llama unter
 `alt-grammatik/`) bleiben als Archiv liegen. Sie haben ihren Zweck erfüllt — aus ihnen stammt die
 `-1`-Auszählung, die zeigt, dass die Fehlerklasse gemma-spezifisch ist.
+
+---
+
+# Stufe 1 über sechs Modelle: hier trennt es (2026-08-21)
+
+⚠ **Vorab festgelegt**, bevor die Zahlen gesehen wurden: (1) parst die Doktrin sauber? (2) zitiert die
+Begründung die **vorgerechneten Zahlen an der Option** (#115)? Alles andere in der Tabelle ist
+Beschreibung, kein Befund.
+
+**(1) Parsen: durchweg sauber.** 0 unparsebare Antworten bei allen sechs (Muses 31 Fehlerzeilen
+stammen aus dem HTTP-500-Lauf vor LM-101 und sind ausgeschlossen). Keine abgeschnittene Antwort.
+
+**(2) Zitieren — und hier gehen die Modelle weit auseinander:**
+
+| Modell | zitiert (40 Bretter) | je Aufruf (120) |
+|---|---|---|
+| qwen-moe 35B-A3B | **28/40** | 54/120 |
+| qwen3.8 27B dense | 24/40 | 45/120 |
+| Muse-Glimmer 30B | 18/40 | 26/120 |
+| gemma dense 31B | 11/40 | 13/120 |
+| gemma MoE 26B-A4B | 7/40 | 7/120 |
+| llama3.3 70B | **1/40** | 1/120 |
+
+**7 von 15 Paaren halten der Bonferroni-Korrektur stand** (p < 0,0033), darunter
+qwen-moe ↔ llama3.3 (p = 8,7e-11), qwen3.8 ↔ llama3.3 (p = 1,4e-8), qwen-moe ↔ gemma MoE (p = 3,9e-6).
+Der Test ist dabei **konservativ**: der Aufbau ist gepaart (dieselben 40 Bretter), gerechnet wurde
+ungepaart.
+
+## ⚠ Warum das wichtig ist — und was es NICHT sagt
+
+Der Schnappschuss-Strang fand **keinen** Unterschied zwischen den Modellen (alle Annahmequoten p ≥
+0,063). Stufe 1 findet einen, und zwar einen sehr großen. Die beiden Stränge messen also
+Verschiedenes: der eine, ob ein Zug legal und ausführbar ist; der andere, ob das Modell die
+**hingelegte Information benutzt**. Ein Modell kann brauchbare Züge machen, ohne die Begründung an den
+Zahlen festzumachen — llama3.3 ist genau dieser Fall.
+
+⚠ Was hier NICHT steht: dass ein zitierendes Modell **besser spielt**. #115 hat gezeigt, dass eine
+Zahl an der Option gelesen wird und eine im Sammelblock nicht — das ist eine Aussage über die
+Prompt-Bauweise. Ob das Zitieren zu besseren Zügen führt, misst weder dieser Strang noch der andere.
+
+⚠ **llama3.3 ist der älteste Lauf** und der einzige unter der alten Grammatik. Für Stufe 1 wurde
+nachgewiesen, dass das keinen Unterschied macht (längste Leerraumkette: 1 Zeichen, keine Kette über
+10, also hätte `ws {0,10}` die Ausgabe nicht verändert). Er ist deshalb hier mitgeführt.
