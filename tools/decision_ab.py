@@ -49,7 +49,8 @@ beantwortet hat (#173) — und die Reihenfolge der Prompts wäre eine verdeckte 
      SYSTEMATISCHE Verschwendung — und genau die erwartet man bei einem Modell, das die vorgerechneten
      Zahlen nie zitiert (llama3.3: 0 von 87).
 """
-import json, os, re, sys, glob, random, time, urllib.request
+import json
+import os, re, sys, glob, random, time, urllib.request
 
 PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARK = re.compile(r"^===== turn (\d+) player (\d+)(?: \[(\w+)\])? STAGE1 @ [^=]*=====$", re.M)
@@ -176,10 +177,19 @@ def run():
             if stage == 2:
                 msgs.append({"role": "assistant", "content": p.get("doctrine", "")})
                 msgs.append({"role": "user", "content": p.get("stage2", "")})
-            body = json.dumps({"model": "x", "temperature": 0.3 if stage == 2 else 0.7,
-                               "seed": seed, "max_tokens": 12288,
-                               "grammar": st["grammar2"] if stage == 2 else st["grammar"],
-                               "cache_prompt": True, "messages": msgs})
+            payload = {"model": "x", "temperature": 0.3 if stage == 2 else 0.7,
+                       "seed": seed, "max_tokens": 12288,
+                       "grammar": st["grammar2"] if stage == 2 else st["grammar"],
+                       "cache_prompt": True, "messages": msgs}
+            # ⚠ LM-101, und derselbe Schalter wie im Godot-Zweig. Dieses Werkzeug baut seine Anfrage
+            # SELBST und kennt `LlmConfig` nicht — der Schalter dort half hier gar nichts. Bei einem
+            # Reasoning-Modell antwortete der Server auf JEDE Anfrage mit HTTP 500 ("does not match
+            # the expected peg-native format"), 20 Minuten lang, bevor es auffiel. Zwei Clients, ein
+            # Verhalten: was der eine braucht, braucht der andere auch.
+            rf = os.environ.get("WRS_LLM_REASONING_FORMAT", "")
+            if rf:
+                payload["reasoning_format"] = rf
+            body = json.dumps(payload)
             t = time.time()
             try:
                 r = json.loads(urllib.request.urlopen(urllib.request.Request(
