@@ -298,3 +298,57 @@ Magnum ist gegen **kein** anderes Modell unterscheidbar (alle p ≥ 0,065). Der 
 steht damit auch nach dem sechsten Modell: **die Annahmequoten trennen die Modelle nicht.** Belastbar
 bleiben allein die beiden Verhaltensbefunde — qwen-moe schlägt mehr vor (p = 0,0063), Muse dupliziert
 mehr (p = 0,0121) — und auch die nur unter dem Vorbehalt der Mehrfachtestung aus §7.2.
+
+---
+
+# 9. llama3.3 unter der neuen Grammatik — sieben Modelle vollständig (2026-08-22)
+
+46 Entscheidungen, **0 Heuristik-Rückfälle**, Gegenprobe bestanden. Der alte Durchgang (vor LM-99/
+LM-100) liegt als `snapshot-llama33-alte-grammatik.jsonl` daneben und wird NICHT mit den neuen Zahlen
+vermischt.
+
+| Modell | n | Vorschl./Entsch. | akzeptiert | Entsch. mit Dublette |
+|---|---|---|---|---|
+| gemma dense 31B | 45 | 1,78 | 73 (91,2 %) | 5 (11,1 %) |
+| gemma MoE 26B-A4B | 45 | 1,82 | 68 (82,9 %) | 10 (22,2 %) |
+| qwen-moe 35B-A3B | 45 | 2,40 | 94 (87,0 %) | 13 (28,9 %) |
+| qwen3.8 27B | 45 | 1,82 | 69 (84,1 %) | 10 (22,2 %) |
+| Muse-Glimmer 30B | 45 | 2,42 | 74 (67,9 %) | 18 (40,0 %) |
+| Magnum v4 72B | 45 | 2,07 | 82 (88,2 %) | 9 (20,0 %) |
+| **llama3.3 70B** | 45 | **1,40** | **62 (98,4 %)** | **1 (2,2 %)** |
+
+## 9.1 llama ist das sparsamste Modell — und das gilt
+
+**1,40 Vorschläge je Entscheidung gegen 2,05 bei den sechs anderen**, Permutationstest über 20 000
+Ziehungen **p = 0,0013**. Seine Verteilung ist die engste im Feld: nie mehr als 3 Vorschläge, in 23 von
+45 Entscheidungen genau einer.
+
+Dazu die höchste Annahmequote (98,4 %) und mit 1 von 45 die wenigsten Dubletten — zwei Paare halten
+dort der Bonferroni-Schwelle stand (gegen qwen-moe p = 7,6e-4, gegen Muse p = 1,1e-5).
+
+⚠ Das ist **kein Qualitätsurteil**. Wenig vorzuschlagen und dabei selten danebenzuliegen ist genau das,
+was ein vorsichtiges Modell tut; ob Vorsicht auf diesen Brettern richtig ist, misst dieser Strang
+nicht. Gemessen wird EINE Runde.
+
+## 9.2 ⚠ Eine strangübergreifende Beobachtung, ausdrücklich post hoc
+
+llama steht auf **beiden** Achsen am Ende: die wenigsten Vorschläge (Schnappschuss) und mit 1 von 40
+Brettern die seltensten Zitate der vorgerechneten Zahlen (Stufe 1). Das ließe sich als „benutzt die
+hingelegte Information nicht und hält sich deshalb zurück" erzählen.
+
+**Diese Erzählung ist nicht geprüft.** Beide Zahlen stammen aus derselben Modelleigenschaft zu
+behaupten, wäre eine Hypothese über einen Mechanismus, für den es hier keinen Test gibt — und sie
+entstand, nachdem beide Tabellen vorlagen. Wer sie prüfen will, braucht einen Aufbau, der die
+Zahlenzitate gezielt variiert (wie #115 es für die Prompt-Position getan hat).
+
+## 9.3 Stand der Messreihe
+
+Sieben Modelle, beide Stränge, alle unter LM-99 + LM-100. Was über die ganze Reihe trägt:
+
+| Aussage | Test | p |
+|---|---|---|
+| Stufe 1: die Modelle zitieren unterschiedlich oft | 8 von 21 Paaren, Bonferroni | bis 8,7e-11 |
+| llama schlägt am wenigsten vor | Permutation | 0,0013 |
+| Muse dupliziert mehr als das Feld | Fisher | 0,0121 |
+| qwen-moe schlägt mehr vor als drei andere | Permutation | 0,0063 |
+| **die Annahmequoten trennen die Modelle NICHT** | 21 Paare | alle ≥ 0,0024 nach Korrektur |
