@@ -138,7 +138,7 @@ Die vorhandenen Stufe-2-Dateien (`answers-s2-qwen-moe`, `answers-s2-qwen38`, sow
 
 ---
 
-# Stufe 1 über sechs Modelle: hier trennt es (2026-08-21)
+# Stufe 1 über sieben Modelle: hier trennt es (2026-08-21/22)
 
 ⚠ **Vorab festgelegt**, bevor die Zahlen gesehen wurden: (1) parst die Doktrin sauber? (2) zitiert die
 Begründung die **vorgerechneten Zahlen an der Option** (#115)? Alles andere in der Tabelle ist
@@ -156,12 +156,16 @@ stammen aus dem HTTP-500-Lauf vor LM-101 und sind ausgeschlossen). Keine abgesch
 | Muse-Glimmer 30B | 18/40 | 26/120 |
 | gemma dense 31B | 11/40 | 13/120 |
 | gemma MoE 26B-A4B | 7/40 | 7/120 |
+| Magnum v4 72B | 12/40 | 14/120 |
 | llama3.3 70B | **1/40** | 1/120 |
 
-**7 von 15 Paaren halten der Bonferroni-Korrektur stand** (p < 0,0033), darunter
-qwen-moe ↔ llama3.3 (p = 8,7e-11), qwen3.8 ↔ llama3.3 (p = 1,4e-8), qwen-moe ↔ gemma MoE (p = 3,9e-6).
-Der Test ist dabei **konservativ**: der Aufbau ist gepaart (dieselben 40 Bretter), gerechnet wurde
-ungepaart.
+Mit Magnum v4 72B (12/40, Mittelfeld) sind es sieben Modelle und 21 Paare, Schwelle p < 0,0024.
+**8 von 21 Paaren halten der Korrektur stand**, darunter qwen-moe ↔ llama3.3 (p = 8,7e-11),
+qwen3.8 ↔ llama3.3 (p = 1,4e-8) und qwen-moe ↔ gemma MoE (p = 3,9e-6). Der Test ist dabei
+**konservativ**: der Aufbau ist gepaart (dieselben 40 Bretter), gerechnet wurde ungepaart.
+
+Die Rangfolge ist stabil: **qwen-moe 28 > qwen3.8 24 > Muse 18 > Magnum 12 ≈ gemma dense 11 >
+gemma MoE 7 > llama3.3 1**. Kein benachbartes Paar ist unterscheidbar — was trennt, sind die Enden.
 
 ## ⚠ Warum das wichtig ist — und was es NICHT sagt
 
@@ -178,3 +182,37 @@ Prompt-Bauweise. Ob das Zitieren zu besseren Zügen führt, misst weder dieser S
 ⚠ **llama3.3 ist der älteste Lauf** und der einzige unter der alten Grammatik. Für Stufe 1 wurde
 nachgewiesen, dass das keinen Unterschied macht (längste Leerraumkette: 1 Zeichen, keine Kette über
 10, also hätte `ws {0,10}` die Ausgabe nicht verändert). Er ist deshalb hier mitgeführt.
+
+## ⚠ Eine Beobachtung, die NICHT vorab festgelegt war
+
+Magnum nutzt Diplomatie mit Abstand am häufigsten (24 von 40 Brettern) — und produziert dabei **6
+`#180`-Widersprüche**: `negotiate`, während `seek_ally` auf `false` steht. Der Parser verwirft solche
+Aktionen **lautlos**. Alle anderen Modelle liegen bei 0 oder 1.
+
+| Modell | Züge mit Diplomatie-Aktion | davon still verworfen |
+|---|---|---|
+| Magnum v4 72B | 24/40 | **6** |
+| qwen-moe | 19/40 | 1 |
+| gemma dense | 13/40 | 0 |
+| gemma MoE | 11/40 | 0 |
+| qwen3.8 | 8/40 | 1 |
+| Muse-Glimmer | 8/40 | 1 |
+| llama3.3 | 1/40 | 0 |
+
+Das ist **kein Befund**, sondern eine Beobachtung: die Frage war nicht vorab festgelegt, und bei sieben
+Modellen und mehreren Kennzahlen findet man solche Auffälligkeiten auch im Rauschen. Sie ist aber
+notiert, weil sie zu einer bekannten Klasse gehört (`reference_silent_engine_guard`): eine Aktion, die
+das Modell setzt und die Engine kommentarlos wegwirft. Wer sie prüfen will, braucht einen eigenen Lauf
+mit vorab gestellter Frage.
+
+## ⚠ Lehre zur Kostenschätzung
+
+Magnums Stufe 1 wurde mit **68 Minuten** veranschlagt und brauchte **208**. Der Fehler war, den Median
+aus dem Schnappschuss-Strang zu übertragen (34 s). Dort wiederholen sich **12** Bretter, der
+Prompt-Cache greift; der `decision-ab`-Satz hat **40 verschiedene** — praktisch keine Wiederverwendung,
+104 s je Anfrage. **Latenzen sind zwischen den beiden Strängen nicht umrechenbar**, auch nicht beim
+selben Modell.
+
+Nebenbefund aus demselben Lauf: das `timeout 10800` im Treiberskript reichte nicht (Abbruch bei
+92/120). Die Wiederholungsschleife fing es auf und setzte bei 92 auf — sie repariert hier aber etwas,
+das gar nicht erst kaputtgehen müsste; die Zeitgrenze gehört hochgesetzt.
