@@ -204,7 +204,6 @@ static func _build_state(player_id: int, tactic: int,
 	for system in p_systems:
 		if system.owner_id == player_id:
 			owned.append(system)
-
 	var known: Array = []
 	var player_mem: Dictionary = p_system_memory.get(player_id, {})
 	for system_id in player_mem:
@@ -633,7 +632,15 @@ static func _compute_combat_derived_state(player_id: int,
 	for eid in attacker_history:
 		if attacker_history[eid] > max_attacks:
 			max_attacks = attacker_history[eid]
-			nemesis_id = eid
+			# ⚠ `int(str(eid))`, aus demselben Grund wie bei den Dicts oben: nach einem
+			# JSON-Round-Trip ist der SCHLUESSEL ein String. `nemesis_id = eid` warf dann
+			# "String an int" — mitten in `_compute_combat_derived_state`, das daraufhin `{}`
+			# lieferte, worauf `_build_state` an `cds["force_ratio_history"]` scheiterte und
+			# SELBST `{}` zurueckgab. Die KI bekam einen voellig LEEREN Zustand: keine eigenen
+			# Systeme, kein Gedaechtnis. Still, in JEDEM geladenen Spielstand, und nur fuer
+			# Spieler mit einem Angreifer ueber der Schwelle (> 2) — deshalb fiel es jahrelang
+			# nicht auf. Gefunden ueber EINE `-1` in 109 Vorschlaegen eines Modellvergleichs.
+			nemesis_id = int(str(eid))
 
 	# Diplomatic restraint: under simultaneous multi-front attack
 	var defensive_mode: bool = active_aggressors.size() >= 2

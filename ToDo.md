@@ -1,7 +1,7 @@
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 
-> bekommt die nächste freie. **Nächste freie Nummer: `#184`** (bei Vergabe hier hochzählen).
+> bekommt die nächste freie. **Nächste freie Nummer: `#185`** (bei Vergabe hier hochzählen).
 
 # Findings aktuelle Testrunde
 
@@ -2489,6 +2489,30 @@
     - Offen: dieselbe Messung für qwen-moe und qwen3.8 (je ein Modellwechsel, ein Aufruf).
   - Offen: `run_checks.sh snap` deckt eine Runde eines Bretts ab. Ein zweiter Schnappschuss aus einer
     Partie mit Stationen und aktiven Schildlinien würde mehr Engine-Fläche treffen (→ #183 bei Bedarf).
+
+- **#184 ✅ ⚠ Die KI stand nach JEDEM Laden ohne Zustand da — eine Zeile, jahrelang unbemerkt** (SV-27,
+  gefunden 2026-08-21 aus EINER `-1` in 109 Vorschlägen des qwen-moe-Modellvergleichs).
+  - `nemesis_id = eid` über `attacker_history`: nach dem JSON-Round-Trip ist der Schlüssel ein
+    **String**. Die Zuweisung an ein `int` warf, `_compute_combat_derived_state` brach ab und lieferte
+    `{}`, `_build_state` scheiterte darauf an `cds["force_ratio_history"]` und gab **selbst `{}`**
+    zurück. Ergebnis: die KI bekam einen **völlig leeren Zustand** — keine eigenen Systeme, kein
+    Gedächtnis — in jedem geladenen Spielstand und jeder wiederaufgenommenen MP-Partie.
+  - **Warum es nie auffiel:** die Zuweisung wird nur erreicht, wenn ein Angreifer die Nemesis-Schwelle
+    (> 2) überschreitet. Auf dem Fundbrett traf das genau einen von vier Spielern — p2 hatte `{"1": 2}`
+    und lief normal, p3 hatte `{"0": 3}` und war blind. Alle **benachbarten** Schleifen derselben
+    Funktion sichern längst mit `int(str(k))` ab, mit Kommentar zum JSON-Round-Trip; diese eine nicht.
+  - **Der Weg dorthin war eine Kette von sechs widerlegten Vermutungen** — Serialisierung, Typ von
+    `owner_id`, Überschreiben von `owned`, früher Ausstieg, verrutschtes Argument, Grammatikloch. Jede
+    klang plausibel, jede fiel bei der nächsten Messung. Entschieden hat es erst das **Lesen der
+    Fehlermeldung**: `SCRIPT ERROR … ai_controller.gd:644`. Die stand die ganze Zeit im Log.
+  - **Riegel:** `run_checks.sh state` (`tools/build_state_test.gd`) fährt denselben Aufruf mit int- und
+    mit String-Schlüsseln und prüft zusätzlich, dass die Schwelle überhaupt überschritten wird —
+    sonst bestünde er, ohne die Zeile je zu erreichen. Gegengeprüft: mit wieder eingebautem Fehler rot.
+  - **Folge für die Messungen — ausgezählt:** je **1 von 46** Entscheidungen (2,2 %) bei gemma dense,
+    gemma MoE und qwen-moe, und zwar **dasselbe Brett und derselbe Slot** (`snap_s4000_t24`, Slot 3).
+    Der Modellvergleich ist damit **nicht verzerrt** — alle drei sind identisch betroffen. Die drei
+    Entscheidungen selbst sind unbrauchbar (die KI entschied aus dem Leeren) und wären bei Gelegenheit
+    nachzumessen; an den Quoten (91,2 / 82,9 / 86,2 %) ändert eine einzelne Entscheidung nichts.
 
 - **#183 ✅ Grammatikleck: die Wurzelregel endete auf `ws`, das Modell hörte nie auf** (LM-99, gefunden
   beim Vorscreening von gemma-4-31B am 2026-08-19).

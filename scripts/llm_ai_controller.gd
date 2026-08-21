@@ -131,6 +131,7 @@ func _resolve_turn(player_id: int, tactic: int, p_systems: Array, fleets: Array,
 	var state: Dictionary = AiController._build_state(player_id, tactic, p_systems, fleets,
 		p_system_memory, p_shield_lines, p_shield_activations, p_stations, p_ai_state,
 		p_combat_reports, p_current_turn, p_alliances, p_negotiations, p_players_info)
+
 	state["contested_ids"] = p_contested_ids
 	state["relations"] = p_relations  # FUT-47: flat relations-ledger array (see _relations_to_array)
 	state["next_contested_rotation_turn"] = p_next_contested_rotation_turn
