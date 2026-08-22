@@ -41,3 +41,29 @@ Ohne diesen Vergleich misst man die Instabilität, nicht den Eingriff.
 
 Ob die Zahlen zu **besseren** Zügen führen. Gemessen wird, ob die Entscheidung sich ändert — nicht,
 ob sie sich zum Guten ändert.
+
+---
+
+## Nachtrag, ebenfalls VOR dem Ergebnis festgehalten (2026-08-22, llama bei 33/120)
+
+**Frage des Nutzers: müsste der Test nicht für alle sieben Modelle laufen?** Ja — für die eigentliche
+Hypothese schon. Sie behauptet einen ZUSAMMENHANG (wer zitiert, reagiert), und ein Zusammenhang
+braucht mehr als zwei Punkte: llama und qwen unterscheiden sich in vielem, nicht nur im Zitieren.
+Belastbar wäre erst eine Korrelation zwischen Zitierrate (1/40 … 28/40) und Ablations-Empfindlichkeit
+über alle sieben.
+
+**Kosten dafür:** ~12,6 h reine Rechenzeit über sieben Ladezyklen (Stufe-1-Mediane: llama 102 s,
+Magnum 104 s, gemma dense 60 s, qwen3.8 44 s, Muse 40 s, qwen-moe 16 s, gemma MoE 13 s, je 120 Aufrufe).
+
+**Darum gestuft, mit dieser Regel:**
+
+* **Stufe A (läuft):** die beiden Extreme — llama3.3 (zitiert 1/40, 100 % stabil) und qwen-moe
+  (zitiert 28/40, 48 % stabil). ~4 h.
+* **Abbruchbedingung:** zeigt sich bei **beiden** keine Änderung über der jeweiligen Eigeninstabilität,
+  ist die Erzählung aus §10.4 tot. Dann wird Stufe B **nicht** gefahren — die 12,6 h entfallen, und in
+  die Analyse kommt der Nullbefund.
+* **Fortsetzungsbedingung:** unterscheiden sich die beiden Extreme wie vorhergesagt, wird Stufe B
+  gefahren (die übrigen fünf Modelle), und **erst dann** wird die Korrelation über alle sieben
+  gerechnet. Vorher nicht — zwei Punkte ergeben keine Gerade.
+* ⚠ Auch bei Fortsetzung bleibt n = 7 klein. Eine Korrelation über sieben Punkte ist ein Hinweis,
+  kein Beweis; sie wird als solcher berichtet.
