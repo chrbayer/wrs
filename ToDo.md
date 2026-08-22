@@ -2061,7 +2061,23 @@
     zuerst. Das erzeugt einen Zwischenstand, in dem Bündnisse schlechter sind und es keinen Ersatz
     gibt — nicht sinnvoll messbar. Erst den Term mit verhaltenserhaltender Vorgabe, dann die Vorgabe
     kippen, folgt §8s eigenem Prinzip „erst was nichts an den Regeln ändert".
-  - **Offen:** 5a Vorgabe auf 0 (⚠ Balance-Eingriff, Messung Pflicht) · Stufen 1/2/4 (bisher wirkt nur
+  - **5a gemessen (als ABLATION, nicht als Vorgabe)** — `docs/sim-runs/thin-pact-102/ANALYSIS.md`,
+    200 Partien: Bündnisse werden **nicht seltener** (4,00 → 4,49, p = 0,19), aber die Auflösungen
+    brechen um **63 %** ein (1,67 → 0,61, p < 0,0001). Die ganze Differenz steckt in EINEM Grund:
+    `outgrows_me` 175 → 31. Das bestätigt #159 direkt — der Pakt schenkt Sicht und erzeugt damit den
+    Grund, ihn zu verlassen.
+    - ⚠ **Das ist keine Verbesserung, sondern eine Blindheit.** Der Pakt hält, weil der Spieler nicht
+      mehr sieht, dass er überflügelt wird; `outgrows_me` war kein Fehlalarm. Ob das ein besseres Spiel
+      ergibt, ist eine Design-, keine Messfrage (§9: „ein Playtest, keine Simulation").
+    - Geteilte Siege bewegen sich **nicht** (42 → 48, p = 0,48) — dieselbe Kennzahl steht damit zum
+      dritten Mal still, nach #178 und der Laufzeit aus Stufe 4.
+  - ⚠ **Der erste Anlauf war WIRKUNGSLOS und fiel fast durch.** Der Bündnissatz trug keine `terms`
+    (`notice_rounds`/`expires_turn` werden herausgeflacht, der Rest verworfen), also fiel die Sicht
+    still auf die Vorgabe zurück. Der Test war grün, weil er den Bündnissatz VON HAND baute — ein
+    Fixture kann nicht zeigen, dass der Erzeuger ein Feld vergisst. Aufgefallen ist es nur an der
+    Ablation: beide Arme lieferten bis auf die letzte Stelle identische Zahlen. Behoben in BEIDEN
+    Schreibern (`game_session.gd`, `main.gd`); der Test fährt jetzt `_hotseat_try_form_group`.
+  - **Offen:** 5a als Vorgabe zu setzen (Design-Entscheidung, nicht Messfrage) · Stufen 1/2/4 (bisher wirkt nur
     die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
     UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
     `PROTOCOL_VERSION` hoch).

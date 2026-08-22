@@ -56,6 +56,10 @@ const TELEMETRY_MIN: int = 0
 const TELEMETRY_MAX: int = 4
 const TELEMETRY_LIVE: int = 3            # ab hier laufende Einsicht statt Schnappschuss
 const TELEMETRY_DEFAULT: int = 3
+# ⚠ Platzhalter fuer "nicht angegeben" in `make_terms`. Muss AUSSERHALB des gueltigen Bereichs liegen
+# und darf sich nicht mit einer ungueltigen Eingabe ueberschneiden, die geklemmt werden soll: -1 tat
+# genau das und liess den Klemmtest (-7) in den Vorgabezweig laufen.
+const TELEMETRY_UNSET: int = -999
 const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation expires
 # FUT-37: opening gate on NEW alliances (LLM players). A round-1 alliance is blind — no scouting intel and
 # no identified shared threat. Proposing/approving a NEW alliance is allowed only from this turn on AND once

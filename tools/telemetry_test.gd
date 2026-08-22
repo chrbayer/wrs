@@ -14,6 +14,7 @@ func _init() -> void:
 	_test_flip_swaps_direction()
 	_test_clamp()
 	_test_vision_reads_the_term()
+	_test_the_real_producer_carries_it()
 	if _fails.is_empty():
 		print("[telemetry] RESULT PASS — Sicht folgt der Stufe, und die Richtung stimmt")
 	else:
@@ -77,5 +78,48 @@ func _test_vision_reads_the_term() -> void:
 	if not game._get_vision_ally_ids(0).is_empty() or not game._get_vision_ally_ids(1).is_empty():
 		_fails.append("bei Stufe 0 auf beiden Seiten wird trotzdem Sicht gewährt")
 
+	root.remove_child(game)
+	game.free()
+
+
+## ⚠ DER eigentliche Riegel, und der Grund, warum es ihn gibt: der erste Anlauf war WIRKUNGSLOS.
+##
+## Der Bündnissatz flacht die Terme heraus (`notice_rounds`, `expires_turn`) und verwarf den Rest —
+## also trug ein geschlossener Pakt nie eine Telemetriestufe, und `_get_vision_ally_ids` fiel still auf
+## die Vorgabe zurück. Der damalige Test merkte davon nichts, weil er den Bündnissatz VON HAND baute.
+## Ein Fixture kann nicht zeigen, dass der Produzent ein Feld vergisst.
+##
+## Deshalb wird hier der echte Weg gefahren: Verhandlung anlegen, beide zustimmen lassen, Pakt
+## entstehen lassen — und DANN prüfen, ob die Stufe angekommen ist.
+func _test_the_real_producer_carries_it() -> void:
+	var game: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.current_turn = 5
+	game.alliances = []
+	game.alliance_negotiations = []
+
+	var terms: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0, 1, ShipTypes.TELEMETRY_MAX)
+	game.alliance_negotiations = [{
+		"negotiation_id": "neg_p", "player_a": 0, "player_b": 1,
+		"created_turn": 5, "expires_turn": 15, "terms": terms,
+		"pay_a_sources": [], "pay_a_target": -1, "pay_b_sources": [], "pay_b_target": -1,
+		"approved_by": [0, 1], "last_modified_by": 0, "group_id": "grp_p",
+	}]
+	# ⚠ Der ECHTE Weg, nicht ein nachgebauter: dieselbe Funktion, die der Einzelspieler-Ablauf aufruft,
+	# wenn alle Zustimmungen vorliegen (main.gd:13642).
+	game._hotseat_try_form_group("grp_p")
+
+	if game.alliances.is_empty():
+		_fails.append("die echte Kette bildete keinen Pakt — der Riegel prüft nichts")
+		root.remove_child(game); game.free(); return
+	var al: Dictionary = game.alliances[0]
+	if not al.has("terms"):
+		_fails.append("der ERZEUGTE Pakt trägt keine `terms` — die Stufe kommt nie an, "
+			+ "und die Sicht fällt still auf die Vorgabe zurück")
+	else:
+		if int((al["terms"] as Dictionary).get("telemetry_a", -1)) != 1 \
+				or int((al["terms"] as Dictionary).get("telemetry_b", -1)) != ShipTypes.TELEMETRY_MAX:
+			_fails.append("der erzeugte Pakt trägt andere Stufen als verhandelt: %s"
+				% str(al.get("terms", {})))
 	root.remove_child(game)
 	game.free()

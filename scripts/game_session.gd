@@ -1161,6 +1161,13 @@ func _try_form_group(group_id: String) -> void:
 			"player_a": pa, "player_b": pb,
 			"formed_turn": _game.current_turn,
 			"notice_rounds": terms["notice_rounds"],
+			# FUT-49 Stufe 5 (AL-101) — die Telemetriestufen MUESSEN mit an den Pakt. Der Satz flacht
+			# die Terme heraus; was hier fehlt, existiert fuer die Sicht nicht, und `_get_vision_ally_ids`
+			# faellt still auf die Vorgabe zurueck. Genau daran war der erste Anlauf wirkungslos, und der
+			# Test merkte es nicht, weil er den Bundessatz von Hand baute statt ihn erzeugen zu lassen.
+			# ⚠ ZWEI Schreiber: hier und in der jeweils anderen Datei. Nur einen zu aendern tarnt die
+			# Aenderung als wirkungslos (dieselbe Bauform wie #167).
+			"terms": (terms as Dictionary).duplicate(true),
 			# Stufe 4 (AL-94) — the duration becomes a date here, exactly as in main.gd.
 			"expires_turn": AllianceRules.admission_expiry(pa, pb, _game.alliances,
 				_game.current_turn, int(terms.get("term_rounds", 0))),

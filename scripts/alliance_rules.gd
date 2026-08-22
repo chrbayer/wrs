@@ -303,18 +303,35 @@ static func clamp_notice(notice: int) -> int:
 ## denen Telemetrie keine Rolle spielt — der Riegel sitzt deshalb auf dem PFAD statt auf der Signatur:
 ## `pact_term_test` faehrt die echte Kette Angebot → Pakt und prueft, dass die Stufe ankommt.
 static func make_terms(notice: int, term: int, a_f: int, a_b: int, b_f: int, b_b: int,
-		tel_a: int = ShipTypes.TELEMETRY_DEFAULT, tel_b: int = ShipTypes.TELEMETRY_DEFAULT) -> Dictionary:
+		tel_a: int = ShipTypes.TELEMETRY_UNSET,
+		tel_b: int = ShipTypes.TELEMETRY_UNSET) -> Dictionary:
 	return {
 		"notice_rounds": clamp_notice(notice), "term_rounds": clamp_term(term),
 		"pay_a_fighters": maxi(0, a_f), "pay_a_bombers": maxi(0, a_b),
 		"pay_b_fighters": maxi(0, b_f), "pay_b_bombers": maxi(0, b_b),
 		# FUT-49 Stufe 5: was A dem B gewaehrt und umgekehrt — EINSEITIG (§7.6 E2-i).
-		"telemetry_a": clamp_telemetry(tel_a), "telemetry_b": clamp_telemetry(tel_b),
+		"telemetry_a": clamp_telemetry(default_telemetry() if tel_a == ShipTypes.TELEMETRY_UNSET else tel_a),
+		"telemetry_b": clamp_telemetry(default_telemetry() if tel_b == ShipTypes.TELEMETRY_UNSET else tel_b),
 	}
 
 
 static func clamp_telemetry(v: int) -> int:
 	return clampi(v, ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX)
+
+
+## FUT-49 §8 Stufe 5a als ABLATION statt als Vorgabe — und das ist der Unterschied zwischen messen und
+## ausliefern.
+##
+## ⚠ Die Vorgabe auf 0 zu senken waere als ausgelieferter Zustand NICHT schluessig, solange weder KI noch
+## UI die Stufe setzen koennen (5b/5d): dann verschwaende geteilte Sicht einfach aus dem Spiel, statt
+## verhandelbar zu werden. Als Frage ist sie trotzdem richtig — "wie viel traegt die geteilte Sicht zum
+## Wert eines Buendnisses bei?" —, und eine Frage misst man mit einem Schalter.
+##
+##     WRS_ABLATE=thin_pact
+static func default_telemetry() -> int:
+	if OS.get_environment("WRS_ABLATE").split(",").has("thin_pact"):
+		return ShipTypes.TELEMETRY_MIN
+	return ShipTypes.TELEMETRY_DEFAULT
 
 
 ## The same contract seen from the other side: payments swap, the two contract numbers do not — they
