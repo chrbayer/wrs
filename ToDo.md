@@ -2077,7 +2077,13 @@
     Fixture kann nicht zeigen, dass der Erzeuger ein Feld vergisst. Aufgefallen ist es nur an der
     Ablation: beide Arme lieferten bis auf die letzte Stelle identische Zahlen. Behoben in BEIDEN
     Schreibern (`game_session.gd`, `main.gd`); der Test fährt jetzt `_hotseat_try_form_group`.
-  - **Offen:** 5a als Vorgabe zu setzen (Design-Entscheidung, nicht Messfrage) · Stufen 1/2/4 (bisher wirkt nur
+  - **✅ Design-Entscheidung getroffen (Nutzer, 2026-08-22):** die Blindheit ist GEWOLLT — „wenn man
+    Sicht nicht vereinbart, merkt man eben nicht, dass man überflügelt wird". Damit ist `outgrows_me`
+    kein Nebeneffekt der Sicht, sondern das, wofür man sie kauft: der Nehmende bekommt Frühwarnung, der
+    Gebende macht sich durchschaubar. Das dünne Basis-Bündnis bleibt.
+  - ⚠ **Reihenfolge daraus:** die Stufe muss SETZBAR sein, bevor die Vorgabe auf 0 kippt — sonst
+    verschwindet Sicht aus dem Spiel, statt verhandelbar zu werden.
+  - **Offen:** Stufe setzbar machen (Heuristik, LLM-Grammatik + Prompt, UI-Schieber) · Stufen 1/2/4 (bisher wirkt nur
     die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
     UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
     `PROTOCOL_VERSION` hoch).

@@ -47,6 +47,20 @@ bloß „weniger Nutzen". Es verändert die Bündnisdynamik grundlegend, indem e
 Information entzieht. Ob das ein besseres Spiel ergibt, ist eine Design-, keine Messfrage — genau wie
 §9 des Planungsdokuments es sagt („ein Playtest, keine Simulation, entscheidet das").
 
+## ✅ ENTSCHIEDEN (Nutzer, 2026-08-22): die Blindheit ist gewollt
+
+> „ich finde das nicht schlecht, wenn man sicht nicht vereinbart, merkt man eben nicht, dass man
+> überflügelt wird."
+
+Damit ist der Befund oben **kein Einwand mehr, sondern die Begründung**: Sicht ist eine Leistung, die
+man aushandelt, und wer sie nicht aushandelt, zahlt mit Unkenntnis. Das macht die Telemetriestufe zu
+einer Ware mit echtem Preis — der Nehmende bekommt Frühwarnung, der Gebende macht sich durchschaubar.
+`outgrows_me` ist damit kein Nebeneffekt der Sicht, sondern **das, wofür man sie kauft**.
+
+⚠ Was das für den Rest von Stufe 5 heißt: die Stufe muss **setzbar** werden, bevor die Vorgabe auf 0
+kippt. Sonst verschwindet Sicht aus dem Spiel, statt verhandelbar zu werden — der Unterschied zwischen
+„Ware mit Preis" und „Ware nicht im Sortiment".
+
 ## 4. Was sich NICHT bewegt
 
 **Geteilte Siege: 42 → 48, p = 0,48.** Haltbarere Bündnisse setzen sich nicht in gemeinsame Siege um.
