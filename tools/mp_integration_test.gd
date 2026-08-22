@@ -151,7 +151,11 @@ func _on_started() -> void:
 		# Offer the FORTRESS AI a bare alliance (no ship terms → no logistics to settle). Its reply is
 		# produced by _evaluate_incoming_offer on the SERVER — the very heuristic path the sim harness
 		# never runs. A fresh, payment-free offer from a non-hostile neighbour is accepted.
-		_send({"type": "alliance_negotiate", "target_id": FORTRESS_SLOT, "terms": {"notice_rounds": 1}})
+		# FUT-49 Stufe 5 (AL-104) — die Sichtstufen MUESSEN ueber die Leitung ueberleben. Bewusst 1 und
+		# TELEMETRY_MAX: keiner der beiden ist die Vorgabe, sonst bestuende der Riegel auch dann, wenn der
+		# Server die Stufen verwirft und auffuellt. Genau das tat er vor diesem Commit.
+		_send({"type": "alliance_negotiate", "target_id": FORTRESS_SLOT,
+			"terms": {"notice_rounds": 1, "telemetry_a": 1, "telemetry_b": ShipTypes.TELEMETRY_MAX}})
 		print("[mp] human offered FORTRESS (p%d) a bare alliance" % FORTRESS_SLOT)
 		_sent_orders = true
 		_send({"type": "end_turn"})
@@ -210,6 +214,12 @@ func _on_resolved() -> void:
 		if not _approved:
 			for neg in _state.get("negotiations", []):
 				if int(neg.get("partner_id", -1)) == FORTRESS_SLOT:
+					var trm: Dictionary = neg.get("terms", {})
+					_tel_seen = true
+					_tel_ok = int(trm.get("telemetry_a", -1)) == 1 \
+						and int(trm.get("telemetry_b", -1)) == ShipTypes.TELEMETRY_MAX
+					if not _tel_ok:
+						_log.append("telemetry levels did NOT survive the wire: %s" % str(trm))
 					_send({"type": "alliance_approve", "negotiation_id": str(neg.get("negotiation_id", ""))})
 					_approved = true
 					print("[mp] human approved its own offer to FORTRESS")
@@ -269,6 +279,8 @@ func _human_fortress_alliance_active() -> bool:
 	return false
 
 
+var _tel_seen := false
+var _tel_ok := false
 var _evaluated := false
 ## AI-80 — the sole claim: the FORTRESS AI ACCEPTED the human offer on the server (the alliance went
 ## active, i.e. its approval ran through the heuristic _evaluate_incoming_offer). Loyalty is al69_test.gd.
@@ -277,6 +289,11 @@ func _evaluate_diplomacy() -> void:
 		return
 	_evaluated = true
 	var accepted: bool = _alliance_turn >= 0
+	# ⚠ Ungeprueft ist ein FEHLSCHLAG, nicht ein stilles Bestehen: taucht die eigene Verhandlung nie im
+	# personalisierten Zustand auf, hat dieser Riegel nichts geprueft und darf nicht gruen melden.
+	if not _tel_seen:
+		_log.append("never saw our own negotiation — the telemetry check ran on NOTHING")
+	accepted = accepted and _tel_seen and _tel_ok
 	if accepted:
 		_log.append("FORTRESS accepted the human offer — alliance active at turn %d" % _alliance_turn)
 	else:

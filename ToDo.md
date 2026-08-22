@@ -2049,7 +2049,7 @@
   Ablationsmuster (`WRS_ABLATE`) liegt für jede Zeile bereit. Zusammen mit #111 zu planen, das denselben
   Aufbau braucht.
 
-- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 3 von 5 gebaut** (FUT-49 §7.11/§7.6,
+- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 4 von 5 gebaut** (FUT-49 §7.11/§7.6,
   Stufe 5; begonnen 2026-08-22).
   - **Gebaut (AL-101):** der Term existiert und die Sicht liest ihn. `telemetry_a`/`telemetry_b`, 0–4,
     **einseitig** (§7.6 E2-i); `flip_terms` tauscht sie wie die Zahlungen. Live-Sicht ab Stufe 3.
@@ -2124,7 +2124,19 @@
   - ⚠ **Der Grammatiktest hätte leer bestanden:** die Sprossen über die GANZE Grammatik zu suchen findet
     `"0"` schon in `int ::= "-"? ( "0" | [1-9] [0-9]* )` und weitere Ziffern in den Fristsprossen. Er
     prüft jetzt die `telv`-Zeile selbst; Gegenprobe mit entfernter Sprosse schlägt fehl wie gewollt.
-  - **Offen:** Stufe setzbar machen (UI-Schieber) · Stufen 1/2/4 (bisher wirkt nur
+  - **Gebaut (AL-104): der UI-Schieber, und der MP-Draht.** Je Richtung ein `HSlider` 0–4 mit der Stufe
+    als Zahl daneben, in BEIDEN Formularen (Neuangebot, Terme bearbeiten); das Bearbeiten-Formular ist
+    richtungsaufgelöst vorbelegt. Ein Schieber statt drei Häkchen, weil die Stufe eine GEORDNETE Größe
+    ist — Häkchen ließen eine Skala wie drei unabhängige Rechte aussehen.
+  - ⚠ **VIERTE Stelle derselben Bauform:** `game_session._handle_alliance_negotiate` baut die Terme neu
+    und ließ die Stufen fallen — der Schieber wäre im Mehrspieler wirkungslos gewesen, und zwar lautlos,
+    weil ein Vertrag mit der Vorgabestufe völlig normal aussieht. (Vorher: Bündnissatz,
+    `_hotseat_alliance_negotiate`, `blank_terms`.) **Vor dem Ändern die SCHREIBER zählen, nicht die Leser.**
+  - **MP-Riegel mit Gegenprobe:** das `diplomacy`-Szenario schickt 1 / `TELEMETRY_MAX` — bewusst keine
+    Vorgabewerte, sonst bestünde es auch bei verworfenen Stufen. Ungeprüft zählt als FEHLSCHLAG, nicht
+    als stilles Bestehen. Zurückgedrehter Server ⇒ FAIL, wie gewollt.
+  - **⚠ `PROTOCOL_VERSION` 13 → 14** — die Stufen reisen in den `terms`.
+  - **Offen:** Stufen 1/2/4 (bisher wirkt nur
     die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
     UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
     `PROTOCOL_VERSION` hoch).

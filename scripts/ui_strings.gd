@@ -673,6 +673,10 @@ const DE: Dictionary = {
 	"diplomacy_notice_locked": "Kündigungsfrist (vom Block vorgegeben):",
 	# FUT-49 Stufe 4 (AL-94) — die Laufzeit des Paktes und sein Ablaufdatum.
 	"diplomacy_term": "Laufzeit (Runden):",
+	"diplomacy_tel_show": "Ich zeige:",
+	"diplomacy_tel_see": "Ich sehe:",
+	"diplomacy_tel_0": "nichts",
+	"diplomacy_tel_live": "live",
 	"diplomacy_term_locked": "Laufzeit (vom Block vorgegeben):",
 	"diplomacy_pact_expires": "Läuft ab: Runde %d (noch %d)",
 	"diplomacy_leave_bloc": "Block verlassen (beendet alle %d Pakte)",
@@ -1376,6 +1380,10 @@ const EN: Dictionary = {
 	"diplomacy_notice_locked": "Notice period (set by the bloc):",
 	# FUT-49 Stufe 4 (AL-94) — how long the pact runs, and when it ends by itself.
 	"diplomacy_term": "Term (turns):",
+	"diplomacy_tel_show": "I show:",
+	"diplomacy_tel_see": "I see:",
+	"diplomacy_tel_0": "nothing",
+	"diplomacy_tel_live": "live",
 	"diplomacy_term_locked": "Term (set by the bloc):",
 	"diplomacy_pact_expires": "Expires: turn %d (in %d)",
 	"diplomacy_leave_bloc": "Leave the bloc (ends all %d pacts)",

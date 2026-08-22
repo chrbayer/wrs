@@ -745,12 +745,18 @@ func _handle_alliance_negotiate(player_id: int, data: Dictionary) -> void:
 	# Stufe 3′c — the notice period belongs to the bloc (see AllianceRules.admission_notice).
 	# Stufe 4 (AL-94) — and so does the term, but it stays a DURATION until formation turns it into a
 	# date; `make_terms` clamps whatever a client sent.
+	# FUT-49 Stufe 5 (AL-104) — die Sichtstufen ueber die Leitung. Diese Funktion BAUT die Terme neu und
+	# liess sie fallen: der Schieber des Clients waere im Mehrspieler wirkungslos gewesen, und zwar
+	# lautlos, weil ein Vertrag mit der Vorgabestufe voellig normal aussieht. Dritte Stelle dieser
+	# Bauform in dieser Stufe (Buendnissatz, _hotseat_alliance_negotiate, hier).
 	var terms: Dictionary = AllianceRules.make_terms(
 		AllianceRules.admission_notice(player_id, target_id, _game.alliances,
 			int(terms_in.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID))),
 		int(terms_in.get("term_rounds", 0)),
 		int(terms_in.get("pay_a_fighters", 0)), int(terms_in.get("pay_a_bombers", 0)),
-		int(terms_in.get("pay_b_fighters", 0)), int(terms_in.get("pay_b_bombers", 0)))
+		int(terms_in.get("pay_b_fighters", 0)), int(terms_in.get("pay_b_bombers", 0)),
+		int(terms_in.get("telemetry_a", ShipTypes.TELEMETRY_UNSET)),
+		int(terms_in.get("telemetry_b", ShipTypes.TELEMETRY_UNSET)))
 	var made: Array = _open_negotiation_group(player_id, target_id, terms)
 	var neg_id: String = str(made[0]) if not made.is_empty() else ""
 	if neg_id.is_empty():

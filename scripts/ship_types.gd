@@ -465,7 +465,13 @@ const ALLY_PACT_AGE_MENTION_TURNS: int = 8     # below this the pact's age sets 
 
 const CHAT_RECIPIENT_BLOC: int = -3
 
-const PROTOCOL_VERSION: int = 13  # v13: pacts have a TERM (FUT-49 Stufe 4, AL-94) — `term_rounds` rides
+const PROTOCOL_VERSION: int = 14  # v14: pacts carry two TELEMETRY LEVELS (FUT-49 Stufe 5, AL-101/104)
+                                 #      — `telemetry_a`/`telemetry_b` ride in the negotiation terms and
+                                 #      decide allied VISION. A mismatch is silent in the worst way: an
+                                 #      old client sends no levels and signs the default without knowing
+                                 #      it granted full sight; an old server drops the levels a new
+                                 #      client set, and the resulting pact looks completely normal.
+                                 # v13: pacts have a TERM (FUT-49 Stufe 4, AL-94) — `term_rounds` rides
                                  #      in the negotiation terms and `expires_turn` in the personalised
                                  #      alliance shape. An old client would send no term (silently
                                  #      getting the default) and, worse, would never show that a pact it

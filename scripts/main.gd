@@ -13134,10 +13134,17 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 			diplomacy_content.get_parent().queue_sort()
 		)
 		row.add_child(edit_btn)
+		# ⚠ Richtung wie bei den Zahlungen: `telemetry_a` ist, was A dem B gewährt. Wer als B liest,
+		# zeigt mit `telemetry_b` und sieht über `telemetry_a`.
+		var my_tel: int = terms.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT) if i_am_a \
+			else terms.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT)
+		var pt_tel: int = terms.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT) if i_am_a \
+			else terms.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)
 		_build_terms_edit_form(edit_form, neg_id, partner_id,
 			terms.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID),
 			terms.get("term_rounds", 0), my_f, my_b, pt_f, pt_b,
-			bool(neg.get("notice_locked", false)), bool(neg.get("term_locked", false)))
+			bool(neg.get("notice_locked", false)), bool(neg.get("term_locked", false)),
+			int(my_tel), int(pt_tel))
 		row.add_child(edit_form)
 
 	# Action buttons
@@ -13262,9 +13269,49 @@ func _rebuild_logistics_section(parent: VBoxContainer, neg: Dictionary,
 	parent.add_child(confirm_btn)
 
 
+## FUT-49 Stufe 5 (AL-104) — EIN Schieber je Richtung, nicht drei Häkchen (§7.6). Die Stufe ist eine
+## GEORDNETE Größe: 0 nichts, `TELEMETRY_LIVE` und darüber laufende Einsicht, dazwischen ein alternder
+## Schnappschuss. Häkchen würden diese Ordnung verstecken und die Achse wie drei unabhängige Rechte
+## aussehen lassen — sie ist aber eine Skala, auf der man sich in der Mitte trifft.
+##
+## ⚠ Der Wert steht als Zahl DANEBEN. Ein Schieber ohne Anzeige ist im Spielstand nicht wiederfindbar:
+## der Spieler sieht später `telemetry_a = 2` im Vertrag und hätte keine Möglichkeit, das mit dem
+## Griffpunkt in Verbindung zu bringen, den er gezogen hat.
+func _telemetry_slider(parent: VBoxContainer, lbl_text: String, value: int) -> HSlider:
+	var sl := HSlider.new()
+	sl.min_value = ShipTypes.TELEMETRY_MIN
+	sl.max_value = ShipTypes.TELEMETRY_MAX
+	sl.step = 1
+	sl.value = clampi(value, ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX)
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if _touch_mode:
+		sl.custom_minimum_size.y = 44.0   # AN-02: Griffpunkt fingergroß
+	var val := Label.new()
+	val.custom_minimum_size.x = 62.0
+	val.clip_text = true
+	val.text = _telemetry_label(int(sl.value))
+	sl.value_changed.connect(func(v): val.text = _telemetry_label(int(v)))
+	var box := HBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(sl)
+	box.add_child(val)
+	_diplo_row(parent, lbl_text, box)
+	return sl
+
+
+func _telemetry_label(v: int) -> String:
+	if v <= ShipTypes.TELEMETRY_MIN:
+		return "%d (%s)" % [v, _t("diplomacy_tel_0")]
+	if v >= ShipTypes.TELEMETRY_LIVE:
+		return "%d (%s)" % [v, _t("diplomacy_tel_live")]
+	return str(v)
+
+
 func _build_terms_edit_form(parent: VBoxContainer, neg_id: String, _partner_id: int,
 		cur_notice: int, cur_term: int, cur_my_f: int, cur_my_b: int, cur_pt_f: int, cur_pt_b: int,
-		notice_locked: bool = false, term_locked: bool = false) -> void:
+		notice_locked: bool = false, term_locked: bool = false,
+		cur_tel_show: int = ShipTypes.TELEMETRY_DEFAULT,
+		cur_tel_see: int = ShipTypes.TELEMETRY_DEFAULT) -> void:
 	# Stufe 4 (AL-94) — the pact's TERM, same treatment as the notice: shown even when locked, so the
 	# applicant sees what it is signing up to rather than finding out afterwards.
 	var term_spin := SpinBox.new()
@@ -13300,6 +13347,9 @@ func _build_terms_edit_form(parent: VBoxContainer, neg_id: String, _partner_id: 
 	pt_b_spin.value = cur_pt_b
 	_diplo_row(parent, _t("diplomacy_partner_bombers"), pt_b_spin)
 
+	var tel_show := _telemetry_slider(parent, _t("diplomacy_tel_show"), cur_tel_show)
+	var tel_see := _telemetry_slider(parent, _t("diplomacy_tel_see"), cur_tel_see)
+
 	# Find partner player_id from the raw negotiation data
 	var neg_data := alliance_negotiations.filter(func(n): return n.get("negotiation_id") == neg_id)
 	var pid: int = -1
@@ -13312,10 +13362,13 @@ func _build_terms_edit_form(parent: VBoxContainer, neg_id: String, _partner_id: 
 	var send_btn := Button.new()
 	send_btn.text = _t("diplomacy_send_offer")
 	send_btn.pressed.connect(func():
+		# ⚠ `make_terms` wird IMMER aus MEINER Sicht gestellt (ich bin A): was ich zeige, ist
+		# telemetry_a. Vertauscht sähe der Vertrag völlig normal aus und gäbe Sicht falschherum.
 		_do_alliance_negotiate(pid, AllianceRules.make_terms(
 			int(notice_spin.value), int(term_spin.value),
 			int(my_f_spin.value), int(my_b_spin.value),
-			int(pt_f_spin.value), int(pt_b_spin.value)))
+			int(pt_f_spin.value), int(pt_b_spin.value),
+			int(tel_show.value), int(tel_see.value)))
 	)
 	parent.add_child(send_btn)
 
@@ -13391,6 +13444,13 @@ func _rebuild_new_offer_section() -> void:
 	var pt_b_spin := SpinBox.new(); pt_b_spin.min_value = 0; pt_b_spin.max_value = 9999
 	_diplo_row(diplomacy_content, _t("diplomacy_partner_bombers"), pt_b_spin)
 
+	# FUT-49 Stufe 5 (AL-104) — die Sichtstufen, je Richtung ein Schieber. Vorbelegt mit der Vorgabe,
+	# damit das Neuangebot ohne Zutun genau das unterschreibt, was der Pakt heute ohnehin gibt.
+	var tel_show := _telemetry_slider(diplomacy_content, _t("diplomacy_tel_show"),
+		ShipTypes.TELEMETRY_DEFAULT)
+	var tel_see := _telemetry_slider(diplomacy_content, _t("diplomacy_tel_see"),
+		ShipTypes.TELEMETRY_DEFAULT)
+
 	var send_btn := Button.new()
 	send_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	send_btn.text = _t("diplomacy_send_offer")
@@ -13399,7 +13459,8 @@ func _rebuild_new_offer_section() -> void:
 		_do_alliance_negotiate(pid, AllianceRules.make_terms(
 			int(notice_spin.value), int(term_spin.value),
 			int(my_f_spin.value), int(my_b_spin.value),
-			int(pt_f_spin.value), int(pt_b_spin.value)))
+			int(pt_f_spin.value), int(pt_b_spin.value),
+			int(tel_show.value), int(tel_see.value)))
 	)
 	diplomacy_content.add_child(send_btn)
 
