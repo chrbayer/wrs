@@ -352,3 +352,67 @@ Sieben Modelle, beide Stränge, alle unter LM-99 + LM-100. Was über die ganze R
 | Muse dupliziert mehr als das Feld | Fisher | 0,0121 |
 | qwen-moe schlägt mehr vor als drei andere | Permutation | 0,0063 |
 | **die Annahmequoten trennen die Modelle NICHT** | 21 Paare | alle ≥ 0,0024 nach Korrektur |
+
+---
+
+# 10. Nachauswertung der vorhandenen Daten (2026-08-22)
+
+⚠ **Drei Fragen, VOR dem Rechnen festgelegt** und dem Nutzer so vorgelegt. Keine weiteren Schnitte —
+bei sieben Modellen und einem Dutzend Feldern findet man sonst garantiert etwas.
+
+## 10.1 Die Modelle sind NICHT austauschbar (Stufe 1, 120 Zellen)
+
+Auf demselben Brett, mit derselben Persona (die ist im Prompt-Satz fixiert, also kontrolliert):
+
+| Feld | alle sieben einig |
+|---|---|
+| `posture` | **21 / 120 (18 %)** |
+| `primary_target_owner` | 63 / 120 (52 %) |
+| `production_stance` | 31 / 120 (26 %) |
+
+Das ZIEL ist offenbar naheliegend, der Umgang damit nicht. Die Temperamente gehen weit auseinander:
+llama wählt 9-mal `attack`, Muse 43-mal; gemma MoE steht auf `expand` (69), gemma dense auf
+`consolidate` (67).
+
+## 10.2 ⚠ Und trotzdem ändert die Modellwahl meist nichts am Gebietsstand
+
+Derselbe Schnappschuss, 45 Bretter/Slots, Ergebnis NACH der Runde:
+
+| | bei allen sieben identisch |
+|---|---|
+| **Systemstand** | **29 / 45 (64 %)** |
+| Jägerstand | 7 / 45 (16 %) |
+
+In fast zwei Dritteln der Entscheidungen macht das Modell für den Gebietsstand keinen Unterschied — und
+das Gebiet entscheidet das Spiel. ⚠ Gemessen ist EINE Runde, und Gebiet ändert sich langsamer als
+Material; die Richtung ist erwartbar, die Größenordnung bleibt bemerkenswert. **Zusammen mit 10.1
+heißt das: die Modelle denken verschieden und tun kurzfristig meist dasselbe.**
+
+## 10.3 Die Entscheidungsstabilität ist modellspezifisch — sehr
+
+Drei Wiederholungen je Brett, gleicher Prompt, anderer Sampling-Seed:
+
+| Modell | Wortlaut identisch | `posture` identisch | Ziel identisch |
+|---|---|---|---|
+| llama3.3 70B | 0 % | **100 %** | **100 %** |
+| gemma dense | 0 % | 95 % | 98 % |
+| gemma MoE | 0 % | 95 % | 95 % |
+| Muse-Glimmer | 0 % | 88 % | 72 % |
+| Magnum v4 | 0 % | 78 % | **45 %** |
+| qwen3.8 | 0 % | **48 %** | 82 % |
+| qwen-moe | 0 % | **48 %** | 78 % |
+
+Der Wortlaut ist nie identisch, die Entscheidung bei llama immer. **Das ist für #173 unmittelbar
+brauchbar:** Nichtdeterminismus ist keine Eigenschaft „des LLM", sondern des einzelnen Modells. Wer
+reproduzierbare Messungen braucht, bekommt sie bei llama auf Doktrinebene geschenkt und bei qwen nicht.
+
+## 10.4 ⚠ Ein Muster, das ich ausdrücklich NICHT als Befund führe
+
+Die qwen-Modelle zitieren die vorgerechneten Zahlen am häufigsten (28/40, 24/40) und sind zugleich am
+instabilsten (48 %). llama zitiert am seltensten (1/40) und ist vollkommen stabil (100 %). Die
+naheliegende Erzählung — „wer die Zahlen liest, reagiert auf sie; wer sie ignoriert, folgt einer festen
+Disposition" — ist **nicht geprüft** und entstand, nachdem beide Tabellen vorlagen.
+
+Prüfbar wäre sie mit einem Aufbau, der die Zahlen gezielt VARIIERT und misst, ob die Entscheidung
+mitgeht: dasselbe Brett, einmal mit und einmal ohne die vorgerechneten Größen an der Option — die
+Bauform von #115. Bis dahin ist es eine Beobachtung.
