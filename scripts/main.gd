@@ -6091,7 +6091,10 @@ func _apply_diplomacy_actions(player_id: int, actions: Array) -> void:
 				int(_dip_action.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID)),
 				int(_dip_action.get("term_rounds", ShipTypes.ALLIANCE_TERM_DEFAULT)),
 				int(_dip_action.get("offer_f", 0)), int(_dip_action.get("offer_b", 0)),
-				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0))))
+				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0)),
+				# FUT-49 Stufe 5 — wir sind A: `grant` ist telemetry_a, `demand` ist telemetry_b.
+				int(_dip_action.get("telemetry_grant", ShipTypes.TELEMETRY_UNSET)),
+				int(_dip_action.get("telemetry_demand", ShipTypes.TELEMETRY_UNSET))))
 			# Auto-fill delivery logistics + approve our own offer so a ship deal can complete.
 			var _nid: String = _find_negotiation_id(player_id, partner)
 			if _nid != "":
@@ -13498,7 +13501,13 @@ func _hotseat_alliance_negotiate(partner_id: int, terms_in: Dictionary) -> void:
 			int(terms_in.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID))),
 		int(terms_in.get("term_rounds", 0)),
 		int(terms_in.get("pay_a_fighters", 0)), int(terms_in.get("pay_a_bombers", 0)),
-		int(terms_in.get("pay_b_fighters", 0)), int(terms_in.get("pay_b_bombers", 0)))
+		int(terms_in.get("pay_b_fighters", 0)), int(terms_in.get("pay_b_bombers", 0)),
+		# FUT-49 Stufe 5 — auch hier durchreichen. Diese Funktion baut die Terme NEU und kopierte nur
+		# Frist, Laufzeit und Zahlungen; die Telemetriestufen fielen still auf die Vorgabe zurueck. Das
+		# ist dieselbe Bauform wie beim Buendnissatz, der die Terme herausflachte — ein Feld, das eine
+		# Zwischenstation nicht kennt, existiert am Ziel nicht.
+		int(terms_in.get("telemetry_a", ShipTypes.TELEMETRY_UNSET)),
+		int(terms_in.get("telemetry_b", ShipTypes.TELEMETRY_UNSET)))
 	# An existing group covering this pair is an UPDATE of that one negotiation, not a second group.
 	for neg in alliance_negotiations:
 		if (neg["player_a"] == pa and neg["player_b"] == partner_id) \
@@ -14090,7 +14099,9 @@ func _hotseat_try_form_group(group_id: String) -> void:
 			"terminated_by": -1,
 			"termination_turn": -1,
 		})
-		_game_logger.log_alliance_event(current_turn, "formed", pa, pb, "", alliance_id)
+		_game_logger.log_alliance_event(current_turn, "formed", pa, pb, "", alliance_id, "",
+			{"telemetry_a": int(terms.get("telemetry_a", -1)),
+			"telemetry_b": int(terms.get("telemetry_b", -1))})
 		# Phase 4 — reveal all stations to both new allies
 		for station in stations:
 			if station["owner_id"] == pa and pb not in station["discovered_by"]:

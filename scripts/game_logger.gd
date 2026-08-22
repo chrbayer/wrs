@@ -394,7 +394,8 @@ func log_eliminated(turn: int, player_id: int, by_player: int) -> void:
 ## negotiation_id / alliance_id: include only if relevant (pass "" otherwise).
 func log_alliance_event(turn: int, event: String,
 		player_a: int, player_b: int,
-		negotiation_id: String = "", alliance_id: String = "", reason: String = "") -> void:
+		negotiation_id: String = "", alliance_id: String = "", reason: String = "",
+		extra: Dictionary = {}) -> void:
 	if not enabled or log_level < LOG_FULL:
 		return
 	var ev := {
@@ -405,6 +406,10 @@ func log_alliance_event(turn: int, event: String,
 		"player_b": player_b,
 		"reason": reason,
 	}
+	# FUT-49 Stufe 5 — ein Term, den das Log nicht traegt, ist nicht messbar, und dann laesst er sich
+	# auch nicht abstimmen. Bei `formed` reisen die beiden Telemetriestufen mit.
+	for k in extra:
+		ev[k] = extra[k]
 	if negotiation_id != "":
 		ev["negotiation_id"] = negotiation_id
 	if alliance_id != "":

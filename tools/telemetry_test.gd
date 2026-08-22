@@ -15,6 +15,7 @@ func _init() -> void:
 	_test_clamp()
 	_test_vision_reads_the_term()
 	_test_the_real_producer_carries_it()
+	_test_heuristic_sets_a_level()
 	if _fails.is_empty():
 		print("[telemetry] RESULT PASS — Sicht folgt der Stufe, und die Richtung stimmt")
 	else:
@@ -121,5 +122,51 @@ func _test_the_real_producer_carries_it() -> void:
 				or int((al["terms"] as Dictionary).get("telemetry_b", -1)) != ShipTypes.TELEMETRY_MAX:
 			_fails.append("der erzeugte Pakt trägt andere Stufen als verhandelt: %s"
 				% str(al.get("terms", {})))
+	root.remove_child(game)
+	game.free()
+
+
+## FUT-49 Stufe 5 — die HEURISTIK muss die Stufe setzen, sonst wäre Telemetrie ein LLM-only-Feature
+## (§9s ausdrückliche Sorge).
+##
+## ⚠ Geprüft wird die RICHTUNG mit, und zwar an der Lage: wer klein ist, will viel sehen und wenig
+## zeigen. Kämen `demand` und `grant` vertauscht an, gäbe der Schwache dem Starken Einblick und stünde
+## selbst im Dunkeln — ein Pakt, der von außen völlig normal aussieht.
+func _test_heuristic_sets_a_level() -> void:
+	# Ich bin klein (2 Systeme), der Partner groß (6 gesehene): ich will Höchststufe, gebe fast nichts.
+	var weak: Dictionary = AllianceRules.proposed_telemetry(2, 6)
+	if int(weak["demand"]) != ShipTypes.TELEMETRY_MAX:
+		_fails.append("der Kleine fordert nicht die Höchststufe: %s" % weak)
+	if int(weak["grant"]) >= int(weak["demand"]):
+		_fails.append("der Kleine gewährt mindestens so viel, wie er fordert — das ist kein Handel: %s"
+			% weak)
+	# Umgekehrte Lage: ich bin groß, brauche keine Warnung und will nicht durchschaubar sein.
+	var strong: Dictionary = AllianceRules.proposed_telemetry(6, 2)
+	if int(strong["grant"]) != ShipTypes.TELEMETRY_MIN:
+		_fails.append("der Große macht sich trotzdem durchschaubar: %s" % strong)
+	if int(strong["demand"]) >= int(weak["demand"]):
+		_fails.append("der Große fordert so viel wie der Kleine — die Achse trennt die Lagen nicht")
+
+	# ⚠ Und jetzt die KETTE: die Aktion der Heuristik muss als Verhandlungsterm ankommen, richtigherum.
+	var game: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.current_turn = 5
+	game.alliances = []
+	game.alliance_negotiations = []
+	game.current_player = 0
+	game._apply_diplomacy_actions(0, [{
+		"type": "negotiate", "partner_id": 1,
+		"notice_rounds": ShipTypes.ALLIANCE_NOTICE_MID,
+		"term_rounds": ShipTypes.ALLIANCE_TERM_MID,
+		"telemetry_grant": 1, "telemetry_demand": ShipTypes.TELEMETRY_MAX,
+	}])
+	if game.alliance_negotiations.is_empty():
+		_fails.append("die Heuristik-Aktion erzeugte keine Verhandlung — die Kette prüft nichts")
+	else:
+		var t: Dictionary = game.alliance_negotiations[0].get("terms", {})
+		if int(t.get("telemetry_a", -1)) != 1:
+			_fails.append("`grant` kam nicht als telemetry_a an: %s" % str(t))
+		if int(t.get("telemetry_b", -1)) != ShipTypes.TELEMETRY_MAX:
+			_fails.append("`demand` kam nicht als telemetry_b an: %s" % str(t))
 	root.remove_child(game)
 	game.free()

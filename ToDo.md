@@ -2049,7 +2049,7 @@
   Ablationsmuster (`WRS_ABLATE`) liegt für jede Zeile bereit. Zusammen mit #111 zu planen, das denselben
   Aufbau braucht.
 
-- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 1 von 5 gebaut** (FUT-49 §7.11/§7.6,
+- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 2 von 5 gebaut** (FUT-49 §7.11/§7.6,
   Stufe 5; begonnen 2026-08-22).
   - **Gebaut (AL-101):** der Term existiert und die Sicht liest ihn. `telemetry_a`/`telemetry_b`, 0–4,
     **einseitig** (§7.6 E2-i); `flip_terms` tauscht sie wie die Zahlungen. Live-Sicht ab Stufe 3.
@@ -2083,7 +2083,27 @@
     Gebende macht sich durchschaubar. Das dünne Basis-Bündnis bleibt.
   - ⚠ **Reihenfolge daraus:** die Stufe muss SETZBAR sein, bevor die Vorgabe auf 0 kippt — sonst
     verschwindet Sicht aus dem Spiel, statt verhandelbar zu werden.
-  - **Offen:** Stufe setzbar machen (Heuristik, LLM-Grammatik + Prompt, UI-Schieber) · Stufen 1/2/4 (bisher wirkt nur
+  - **Gebaut (AL-102): die HEURISTIK setzt beide Stufen.** `AllianceRules.proposed_telemetry(mine,
+    theirs)` bildet das Systemverhältnis auf eine geforderte und eine gewährte Stufe ab, mit
+    **entgegengesetzten Vorzeichen**: der Kleine fordert am meisten (er wird überflügelt und merkt es
+    ohne Sicht nicht) und gewährt am wenigsten (Durchschaubarkeit ist genau das, was dem Partner den
+    Grund zum Gehen gibt). Verdrahtet an BEIDEN Vorschlagsstellen — Neuangebot und AL-100-Gegenangebot.
+    ⚠ Bewusst **nicht** symmetrisch zu AL-95: dort will der Kleine lang gebunden sein, hier viel sehen.
+    Hätte ich sie gleichgesetzt, wäre die zweite Achse nur eine Kopie der ersten.
+  - **Gemessen (25 Partien, `--heuristic-diplomacy=1 --allied-victory=1`, Seed 8000):** 136 Pakte, und
+    die Stufen streuen entlang der LAGE statt auf einer Konstante zu stehen — 3/2 + 2/3 = 44,1 %
+    (ähnlich groß), 1/0 + 0/1 = 44,1 % (einer klar größer), 4/1 + 1/4 = 6,6 % (starkes Gefälle). Damit
+    ist die Achse im echten Spiel verhandelt, nicht nur im Test.
+  - ⚠ **Dabei ein DRITTER Schreiber aufgefallen:** 5,1 % der Pakte tragen 3/3 — eine Kombination, die
+    die Regel nie erzeugt. Sie stammt aus `AllianceRules.blank_terms` (die übrigen Paare einer
+    Blockaufnahme, Stufe 3′a). Deren eigene Begründung lautet „der Vorschlagende darf nicht
+    diktieren, was zwei andere einander zahlen" — und setzt für Zahlungen darum 0. Für Telemetrie
+    setzt sie **nichts** und landet auf der Vorgabe 3, also der großzügigsten Stufe: inhaltlich das
+    Gegenteil der eigenen Begründung. **Gehört zu 5a** (dieselbe Frage: was bedeutet eine NICHT
+    vereinbarte Stufe), dort mit umstellen auf `TELEMETRY_MIN`.
+  - **Neu im Log:** das `formed`-Ereignis trägt jetzt `telemetry_a`/`telemetry_b`. Ohne das war der
+    Term nicht messbar — und ein Term, den man nicht messen kann, lässt sich auch nicht abstimmen.
+  - **Offen:** Stufe setzbar machen (LLM-Grammatik + Prompt, UI-Schieber) · Stufen 1/2/4 (bisher wirkt nur
     die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
     UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
     `PROTOCOL_VERSION` hoch).

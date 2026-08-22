@@ -1023,7 +1023,9 @@ func _handle_alliance_terminate(player_id: int, data: Dictionary, reason: String
 ## FUT-49 Stufe 4 (AL-95): the two contract numbers come from the AI's action, as in SP.
 func _ai_alliance_negotiate(player_id: int, target_id: int,
 		notice: int = ShipTypes.ALLIANCE_NOTICE_MID, term: int = ShipTypes.ALLIANCE_TERM_DEFAULT,
-		my_f: int = 0, my_b: int = 0, pt_f: int = 0, pt_b: int = 0) -> void:
+		my_f: int = 0, my_b: int = 0, pt_f: int = 0, pt_b: int = 0,
+		tel_grant: int = ShipTypes.TELEMETRY_UNSET,
+		tel_demand: int = ShipTypes.TELEMETRY_UNSET) -> void:
 	if _game == null:
 		return
 	if target_id < 0 or target_id >= _game.players.size() or target_id == player_id:
@@ -1034,9 +1036,12 @@ func _ai_alliance_negotiate(player_id: int, target_id: int,
 	if not AllianceRules.may_negotiate(player_id, target_id, _game.alliances, _game._active_player_ids(), _game.game_ruleset.blocs, _game.game_allied_victory):
 		return
 	# FUT-37 Phase 1.5: player_id is player_a (initiator) → pay_a = what I give, pay_b = what I demand.
+	# FUT-49 Stufe 5 — `player_id` ist A, also ist `telemetry_a` das, was ICH gewaehre, und
+	# `telemetry_b` das, was ich verlange. Dieselbe Richtungsregel wie bei den Zahlungen eine Zeile
+	# darueber; sie zu vertauschen faellt nicht auf, weil ein Pakt mit falscher Richtung normal aussieht.
 	var terms: Dictionary = AllianceRules.make_terms(
 		AllianceRules.admission_notice(player_id, target_id, _game.alliances, notice),
-		term, my_f, my_b, pt_f, pt_b)
+		term, my_f, my_b, pt_f, pt_b, tel_grant, tel_demand)
 	# Stufe 3′a — the same group as the human path. The proposer approves ITS OWN pair right away
 	# (FUT-37 Phase 1.5 behaviour); the other pairs are for those players to settle.
 	var made: Array = _open_negotiation_group(player_id, target_id, terms)
@@ -1176,7 +1181,9 @@ func _try_form_group(group_id: String) -> void:
 			"termination_turn": -1,
 		})
 		formed_ids.append(alliance_id)
-		_game._game_logger.log_alliance_event(_game.current_turn, "formed", pa, pb, "", alliance_id)
+		_game._game_logger.log_alliance_event(_game.current_turn, "formed", pa, pb, "", alliance_id, "",
+			{"telemetry_a": int(terms.get("telemetry_a", -1)),
+			"telemetry_b": int(terms.get("telemetry_b", -1))})
 		# Phase 4 — reveal all stations to both new allies
 		for station in _game.stations:
 			if station["owner_id"] == pa and pb not in station["discovered_by"]:
@@ -2268,7 +2275,9 @@ func _apply_mp_diplomacy(player_id: int, actions: Array) -> void:
 				int(_dip_action.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID)),
 				int(_dip_action.get("term_rounds", ShipTypes.ALLIANCE_TERM_DEFAULT)),
 				int(_dip_action.get("offer_f", 0)), int(_dip_action.get("offer_b", 0)),
-				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0)))
+				int(_dip_action.get("demand_f", 0)), int(_dip_action.get("demand_b", 0)),
+				int(_dip_action.get("telemetry_grant", ShipTypes.TELEMETRY_UNSET)),
+				int(_dip_action.get("telemetry_demand", ShipTypes.TELEMETRY_UNSET)))
 		elif _dip_type == "approve":
 			var _aid: String = str(_dip_action.get("negotiation_id", ""))
 			_auto_alliance_logistics(_aid, player_id)  # fulfil our side of the payment before approving

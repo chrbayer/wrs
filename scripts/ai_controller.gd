@@ -3875,9 +3875,13 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			# (`proposed_contract`) — kein neuer Regelsatz, keine zweite Wahrheit ueber die eigene Lage.
 			var counter: Dictionary = AllianceRules.proposed_contract(
 				state.get("owned_systems", []).size(), _seen_systems_of(state, partner_id))
+			var ctel: Dictionary = AllianceRules.proposed_telemetry(
+				state.get("owned_systems", []).size(), _seen_systems_of(state, partner_id))
 			actions.append({"type": "negotiate", "partner_id": partner_id,
 				"notice_rounds": int(counter["notice_rounds"]),
-				"term_rounds": int(counter["term_rounds"])})
+				"term_rounds": int(counter["term_rounds"]),
+				"telemetry_grant": int(ctel["grant"]),
+				"telemetry_demand": int(ctel["demand"])})
 			_mark_countered(state, neg_id)
 		else:
 			actions.append({"type": "cancel", "negotiation_id": neg_id, "reason": refusal})
@@ -3935,9 +3939,18 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 				if not _ablated("varied_terms") else {
 					"notice_rounds": ShipTypes.ALLIANCE_NOTICE_MID,
 					"term_rounds": ShipTypes.ALLIANCE_TERM_MID}
+			# FUT-49 Stufe 5 — die Telemetriestufen gehoeren an DASSELBE Angebot. Waeren sie ein
+			# Folgeschritt, boete die Heuristik einen Pakt an, dessen Sichtbedingungen erst jemand
+			# anders setzt — und §9s Sorge waere wahr, Diplomatie wuerde ein LLM-only-Feature.
+			var tel: Dictionary = AllianceRules.proposed_telemetry(
+				state.get("owned_systems", []).size(), _seen_systems_of(state, target_id))
 			actions.append({"type": "negotiate", "partner_id": target_id,
 				"notice_rounds": int(contract["notice_rounds"]),
-				"term_rounds": int(contract["term_rounds"])})
+				"term_rounds": int(contract["term_rounds"]),
+				# ⚠ Richtung: `grant` ist, was ICH dem Partner gebe, `demand` was ich von ihm will.
+				# Die Apply-Seite legt sie als telemetry_a/_b ab, je nachdem wer A ist.
+				"telemetry_grant": int(tel["grant"]),
+				"telemetry_demand": int(tel["demand"])})
 
 	return actions
 

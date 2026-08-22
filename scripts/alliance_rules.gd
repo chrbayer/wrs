@@ -650,6 +650,31 @@ static func proposed_contract(mine: int, theirs: int) -> Dictionary:
 		"term_rounds": ShipTypes.ALLIANCE_TERM_MID}
 
 
+## FUT-49 Stufe 5 — welche Telemetriestufe fordere ich, und welche gewaehre ich?
+##
+## Beide auf DERSELBEN Groessenachse wie `proposed_contract`, aber mit **entgegengesetzten Vorzeichen**:
+## genau das macht daraus eine Verhandlung statt einer Formel.
+##
+##   FORDERN  haengt am Risiko. Wer kleiner ist, wird ueberfluegelt und merkt es ohne Sicht NICHT —
+##            gemessen: `outgrows_me` faellt von 175 auf 31, wenn die Sicht fehlt
+##            (`docs/sim-runs/thin-pact-102`). Fruehwarnung ist der Grund, Sicht zu kaufen.
+##   GEWAEHREN haengt an der Preisgabe. Wer groesser ist, macht sich mit Sicht durchschaubar und
+##            liefert dem Kleinen genau den Anlass, den Pakt zu verlassen. Also gibt der Grosse wenig.
+##
+## ⚠ Bewusst NICHT symmetrisch zu `proposed_contract`: dort will der Kleine LANG gebunden sein, hier
+## will er VIEL sehen — beides folgt aus derselben Lage, aber es sind zwei verschiedene Waren. Wer sie
+## gleichsetzt, bekommt eine Achse, die nichts Neues verhandelt (§7.6s Begruendung gegen zwei Achsen).
+static func proposed_telemetry(mine: int, theirs: int) -> Dictionary:
+	var bar: float = ShipTypes.ALLY_LEAD_BAR_ECONOMY
+	if mine > 0 and theirs > 0:
+		var ratio: float = float(theirs) / float(mine)
+		if ratio >= bar:        # sie ueberragen mich: ich will sehen, und gebe ungern zurueck
+			return {"demand": ShipTypes.TELEMETRY_MAX, "grant": ShipTypes.TELEMETRY_MIN + 1}
+		if ratio <= 1.0 / bar:  # ich ueberrage sie: ich brauche keine Warnung und will nicht durchschaubar sein
+			return {"demand": ShipTypes.TELEMETRY_MIN + 1, "grant": ShipTypes.TELEMETRY_MIN}
+	return {"demand": ShipTypes.TELEMETRY_LIVE, "grant": ShipTypes.TELEMETRY_LIVE - 1}
+
+
 ## Has this pact reached its own end? Unlimited pacts (`expires_turn` < 0, which is every pact from
 ## before Stufe 4 and every save written then) never do.
 ##
