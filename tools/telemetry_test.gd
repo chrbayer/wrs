@@ -8,6 +8,7 @@ extends SceneTree
 ## und ein Pakt, der Sicht in die falsche Richtung gibt, sieht von außen völlig normal aus.
 
 var _fails: Array[String] = []
+var _state_cache: Dictionary = {}
 
 
 func _init() -> void:
@@ -16,6 +17,10 @@ func _init() -> void:
 	_test_vision_reads_the_term()
 	_test_the_real_producer_carries_it()
 	_test_heuristic_sets_a_level()
+	_test_llm_branch_sets_a_level()
+	_test_grammar_offers_every_rung()
+	_test_grammar_with_state_offers_it()
+	_test_option_line_names_the_levels()
 	if _fails.is_empty():
 		print("[telemetry] RESULT PASS — Sicht folgt der Stufe, und die Richtung stimmt")
 	else:
@@ -170,3 +175,137 @@ func _test_heuristic_sets_a_level() -> void:
 			_fails.append("`demand` kam nicht als telemetry_b an: %s" % str(t))
 	root.remove_child(game)
 	game.free()
+
+
+## FUT-49 Stufe 5 (AL-103) — der LLM-Zweig. Das Modell nennt "show" (was es zeigt) und "see" (was es
+## sehen will); der Parser muss beides als `telemetry_grant`/`telemetry_demand` weiterreichen.
+##
+## ⚠ Der zweite Teil ist der wichtigere: ein FEHLENDES Feld muss UNSET bleiben, nicht 0 werden. Klemmte
+## man es hier, hiesse "nichts gesagt" plötzlich "zeig mir nichts" — die Ruheposition aus §7.9 waere weg,
+## und das Modell muesste eine Stufe waehlen, statt sie waehlen zu koennen.
+func _test_llm_branch_sets_a_level() -> void:
+	var llm = load("res://scripts/llm_ai_controller.gd").new()
+	# ⚠ `_parse_diplomacy` liest das GANZE Antwortobjekt, nicht die Aktionsliste.
+	var raw := '{"diplomacy":[{"type":"negotiate","id":"1","why":"x","show":1,"see":4}]}'
+	var acts: Array = llm._parse_diplomacy(raw)
+	if acts.is_empty():
+		_fails.append("LLM: die negotiate-Aktion wurde gar nicht geparst")
+	else:
+		var a: Dictionary = acts[0]
+		if int(a.get("telemetry_grant", -1)) != 1:
+			_fails.append("LLM: \"show\" kam nicht als telemetry_grant an: %s" % str(a))
+		if int(a.get("telemetry_demand", -1)) != ShipTypes.TELEMETRY_MAX:
+			_fails.append("LLM: \"see\" kam nicht als telemetry_demand an: %s" % str(a))
+
+	# Ruheposition: keine Felder genannt → UNSET, damit die Vorgabe greift.
+	var bare: Array = llm._parse_diplomacy('{"diplomacy":[{"type":"negotiate","id":"1","why":"x"}]}')
+	if not bare.is_empty():
+		if int(bare[0].get("telemetry_grant", 0)) != ShipTypes.TELEMETRY_UNSET \
+				or int(bare[0].get("telemetry_demand", 0)) != ShipTypes.TELEMETRY_UNSET:
+			_fails.append("LLM: ein weggelassenes Feld wurde zu einer echten Stufe statt UNSET zu bleiben "
+				+ "— damit gibt es keine Ruheposition mehr: %s" % str(bare[0]))
+
+	# Und die Klemme greift trotzdem, wenn das Modell etwas Ungueltiges nennt.
+	var wild: Array = llm._parse_diplomacy('{"diplomacy":[{"type":"negotiate","id":"1","why":"x","show":9,"see":-3}]}')
+	if not wild.is_empty():
+		if int(wild[0].get("telemetry_grant", -1)) != ShipTypes.TELEMETRY_MAX \
+				or int(wild[0].get("telemetry_demand", -1)) != ShipTypes.TELEMETRY_MIN:
+			_fails.append("LLM: Stufen ausserhalb 0..%d wurden nicht geklemmt: %s"
+				% [ShipTypes.TELEMETRY_MAX, str(wild[0])])
+
+
+## ⚠ Die Grammatik muss JEDE Stufe anbieten, und die Leiter muss aus den Konstanten kommen. Steht im
+## Prompt eine Stufe, die die Grammatik nicht kennt, faellt der ganze Zug still auf die Heuristik zurueck
+## — das sieht nicht nach einem Grammatikproblem aus (siehe die Unterstrich-Falle im selben Modul).
+func _test_grammar_offers_every_rung() -> void:
+	var g: String = LlmPromptBuilder.stage1_grammar()
+	if not g.contains("tele    ::="):
+		_fails.append("Grammatik: die tele-Regel fehlt ganz")
+		return
+	# ⚠ Die Sprossen NUR in der telv-Zeile suchen. Ueber die ganze Grammatik gesucht bestuende dieser
+	# Test auch ohne die tele-Regel: `int ::= "-"? ( "0" | [1-9] [0-9]* )` enthaelt schon "0", und die
+	# Fristsprossen liefern weitere Ziffern. Genau die Abdeckungsfalle, die dieses Projekt kennt.
+	var telv := ""
+	for line in g.split("\n"):
+		if str(line).begins_with("telv"):
+			telv = str(line)
+			break
+	if telv.is_empty():
+		_fails.append("Grammatik: die telv-Regel fehlt — dann ist keine Stufe erreichbar")
+		return
+	for lvl in range(ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX + 1):
+		if not telv.contains('"%d"' % lvl):
+			_fails.append("Grammatik: Stufe %d fehlt in telv: %s" % [lvl, telv])
+	if telv.contains("TELERUNGS"):
+		_fails.append("Grammatik: der Platzhalter TELERUNGS wurde nie ersetzt")
+	# ⚠ GBNF-Regelnamen duerfen nur [a-zA-Z0-9-] — ein Unterstrich macht die GANZE Grammatik ungueltig.
+	for line in g.split("\n"):
+		if not str(line).contains("::="):
+			continue
+		var nm: String = str(line).split("::=")[0].strip_edges()
+		if nm.contains("_"):
+			_fails.append("Grammatik: Regelname mit Unterstrich (macht die ganze Grammatik ungueltig): %s" % nm)
+
+
+## ⚠ DER Riegel, den `_test_grammar_offers_every_rung` NICHT stellt — und der Grund, warum es ihn gibt.
+##
+## Ohne Zustand nimmt `_diplo_rules` einen ANDEREN Zweig (`dact`) als im echten Spiel (`dneg`). Der
+## Test ohne Zustand kann also gruen sein, waehrend die `tele`-Regel an der Regel, die das Modell
+## tatsaechlich benutzt, gar nicht haengt — die Stufe koennte dann nie ankommen, und das saehe von
+## aussen exakt aus wie "das Modell will keine Stufe nennen". Genau diese Verwechslung ist der
+## Unterschied zwischen einem Verhaltensbefund und einem toten Feld.
+func _test_grammar_with_state_offers_it() -> void:
+	var players: Array = []
+	for i in range(3):
+		players.append(Player.new(i, "p%d" % i, true, Player.AiTactic.LLM))
+	# ⚠ Das Eroeffnungsgate muss aufgehen, sonst ist `partner_ids` leer und `dneg` fehlt — dann prueft
+	# dieser Test wieder nichts. Runde ueber ALLIANCE_OPENING_MIN_TURN und ein gescoutetes Rivalensystem.
+	var systems: Array = [_sys(0, 0), _sys(1, 1), _sys(2, 2)]
+	# `known_systems` speist sich aus dem GEDAECHTNIS, nicht aus der Sichtweite — ohne Eintrag bleibt
+	# das Gate zu (kein gescouteter Rivale) und `partner_ids` leer.
+	var mem: Dictionary = {0: {
+		1: {"owner_id": 1, "fighter_count": 3, "bomber_count": 0, "battery_count": 0, "seen_turn": 4},
+		2: {"owner_id": 2, "fighter_count": 2, "bomber_count": 0, "battery_count": 0, "seen_turn": 4},
+	}}
+	var state: Dictionary = AiController._build_state(0, Player.AiTactic.LLM, systems, [], mem,
+		[], [], [], {}, [], ShipTypes.ALLIANCE_OPENING_MIN_TURN + 4, [], [], players)
+	var sets: Dictionary = LlmPromptBuilder.diplomacy_id_sets(state)
+	if (sets["partner_ids"] as Array).is_empty():
+		_fails.append("Aufbaufehler: keine Verhandlungspartner im Zustand — der Riegel prueft NICHTS")
+		return
+	_state_cache = state
+	var g: String = LlmPromptBuilder.stage1_grammar(null, state)
+	var dneg := ""
+	for line in g.split("\n"):
+		if str(line).begins_with("dneg"):
+			dneg = str(line)
+			break
+	if dneg.is_empty():
+		_fails.append("mit Zustand fehlt die dneg-Regel ganz")
+	elif not dneg.contains("tele"):
+		_fails.append("die LIVE-Regel dneg verweist NICHT auf tele — die Stufe kann nie ankommen, "
+			+ "und das saehe aus wie ein Modell, das keine nennen will: %s" % dneg)
+
+
+func _sys(id: int, owner: int) -> StarSystem:
+	var s := StarSystem.new()
+	s.system_id = id
+	s.owner_id = owner
+	s.position = Vector2(100 * id, 100)
+	return s
+
+
+## FUT-49 Stufe 5 (AL-103) — die Stufen muessen AN DER OPTION stehen, nicht nur im Regelblock.
+##
+## ⚠ Das ist der einzige Teil dieser Stufe, der GEMESSEN wurde statt hergeleitet: mit dem Absatz nur im
+## Regelblock nannte qwen-moe in 0 von 14 Verhandlungen eine Stufe, mit der Optionszeile in 4 von 16
+## (p = 0,10 — ein Richtungssignal, keine belegte Wirkung). Verschwindet die Zeile wieder, faellt das
+## Feld lautlos auf 0 zurueck und niemand merkt es, weil ein nicht genanntes Feld voellig normal aussieht.
+func _test_option_line_names_the_levels() -> void:
+	if _state_cache.is_empty():
+		_fails.append("kein Zustand zwischengespeichert — die Optionszeile wurde nicht geprueft")
+		return
+	var opts: String = LlmPromptBuilder.diplomacy_options(_state_cache)
+	if not opts.contains("\"show\"") or not opts.contains("\"see\""):
+		_fails.append("die Optionszeile nennt die Sichtstufen nicht — gemessen faellt das Feld dann auf "
+			+ "0 von 14 zurueck: %s" % opts.substr(0, 240))

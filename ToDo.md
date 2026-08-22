@@ -2049,7 +2049,7 @@
   Ablationsmuster (`WRS_ABLATE`) liegt für jede Zeile bereit. Zusammen mit #111 zu planen, das denselben
   Aufbau braucht.
 
-- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 2 von 5 gebaut** (FUT-49 §7.11/§7.6,
+- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 3 von 5 gebaut** (FUT-49 §7.11/§7.6,
   Stufe 5; begonnen 2026-08-22).
   - **Gebaut (AL-101):** der Term existiert und die Sicht liest ihn. `telemetry_a`/`telemetry_b`, 0–4,
     **einseitig** (§7.6 E2-i); `flip_terms` tauscht sie wie die Zahlungen. Live-Sicht ab Stufe 3.
@@ -2103,7 +2103,28 @@
     vereinbarte Stufe), dort mit umstellen auf `TELEMETRY_MIN`.
   - **Neu im Log:** das `formed`-Ereignis trägt jetzt `telemetry_a`/`telemetry_b`. Ohne das war der
     Term nicht messbar — und ein Term, den man nicht messen kann, lässt sich auch nicht abstimmen.
-  - **Offen:** Stufe setzbar machen (LLM-Grammatik + Prompt, UI-Schieber) · Stufen 1/2/4 (bisher wirkt nur
+  - **Gebaut (AL-103): der LLM-Zweig kann die Stufen setzen.** `"show"` (was ich zeige) und `"see"`
+    (was ich sehen will) in der negotiate-Aktion, GBNF-Sprossen aus den Konstanten erzeugt statt
+    literal — sonst kann der Prompt eine Stufe versprechen, die der Parser nicht annimmt. Offene
+    Angebote und AL-100-Gegenangebote NENNEN die Stufen auf dem Tisch, richtungsaufgelöst: ohne diese
+    Hälfte stimmt das Modell blind zu bzw. wiederholt die vorliegende Stufe (die No-Op-Gefahr aus #178).
+    ⚠ Ein FEHLENDES Feld bleibt `TELEMETRY_UNSET` — es zu klemmen machte aus „nichts gesagt" die Stufe
+    0 und nähme §7.9 die Ruheposition. Eigener Schalter `WRS_ABLATE=telemetry`, getrennt von `pact_terms`.
+  - **Gemessen (qwen-moe, je 3 Partien, Seed 9100, gleiche Bretter):** der Absatz allein im REGELBLOCK
+    wirkt **gar nicht** — 0 von 14 Verhandlungen nannten eine Stufe, alle 10 Pakte standen auf der
+    Vorgabe. Mit der Zeile AN DER OPTION: 4 von 16 (p = 0,10, Fisher). ⚠ **Aber Nennen ist nicht
+    Wählen:** 3 der 4 genannten Stufen sind 3/3, also exakt die Vorgabe; abweichend ist **1 von 16**
+    (p = 1,00). Damit ist die Achse im LLM-Zweig **erreichbar, aber praktisch ungenutzt** — dasselbe
+    Muster wie #174 bei den Vertragszahlen (30 von 100 gesetzt, davon 27 die Vorgabe).
+    - ⚠ **Kein Signifikanzanspruch:** 14 bzw. 16 Verhandlungen sind eine winzige Basis, und LLM-Läufe
+      sind nicht paarbar. Das ist ein Richtungssignal für die PLATZIERUNG, kein Wirksamkeitsbeleg.
+    - Vor der Deutung ausgeschlossen, dass das Feld gar nicht ankommen kann: eigener Riegel prüft die
+      LIVE-Regel `dneg` (nicht die zustandslose Variante), Gegenprobe schlägt fehl wie gewollt. Ohne
+      diesen Schritt wäre „totes Feld" von „Modell will nicht" nicht zu unterscheiden gewesen.
+  - ⚠ **Der Grammatiktest hätte leer bestanden:** die Sprossen über die GANZE Grammatik zu suchen findet
+    `"0"` schon in `int ::= "-"? ( "0" | [1-9] [0-9]* )` und weitere Ziffern in den Fristsprossen. Er
+    prüft jetzt die `telv`-Zeile selbst; Gegenprobe mit entfernter Sprosse schlägt fehl wie gewollt.
+  - **Offen:** Stufe setzbar machen (UI-Schieber) · Stufen 1/2/4 (bisher wirkt nur
     die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
     UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
     `PROTOCOL_VERSION` hoch).

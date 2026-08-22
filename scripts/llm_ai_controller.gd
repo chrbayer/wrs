@@ -972,7 +972,15 @@ func _parse_diplomacy(content: String, state: Dictionary = {}) -> Array:
 				"term_rounds": AllianceRules.clamp_term(
 					int(a.get("term", ShipTypes.ALLIANCE_TERM_DEFAULT))),
 				"offer_f": maxi(0, int(a.get("offer_f", 0))), "offer_b": maxi(0, int(a.get("offer_b", 0))),
-				"demand_f": maxi(0, int(a.get("demand_f", 0))), "demand_b": maxi(0, int(a.get("demand_b", 0)))})
+				"demand_f": maxi(0, int(a.get("demand_f", 0))), "demand_b": maxi(0, int(a.get("demand_b", 0))),
+				# FUT-49 Stufe 5 (AL-103) — "show" is what I let them see of me, "see" is what I want of
+				# them. Same rest position as the contract numbers: a MISSING field means UNSET, so the
+				# pact falls back to the default level and filling the slot stays a decision (§7.9).
+				# ⚠ UNSET must survive the clamp — clamping it here would turn "said nothing" into level 0.
+				"telemetry_grant": (AllianceRules.clamp_telemetry(int(a["show"]))
+					if a.has("show") else ShipTypes.TELEMETRY_UNSET),
+				"telemetry_demand": (AllianceRules.clamp_telemetry(int(a["see"]))
+					if a.has("see") else ShipTypes.TELEMETRY_UNSET)})
 		elif t == "approve" and allow_new and (not has_state or valid_offers.has(ids)):
 			actions.append({"type": "approve", "negotiation_id": ids, "why": str(a.get("why", ""))})
 		elif t == "cancel" and (not has_state or valid_offers.has(ids)):

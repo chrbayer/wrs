@@ -150,6 +150,26 @@ production_stance: fighters = default offense/garrison; bombers = build them BEF
 				s2.ALLIANCE_NOTICE_SHORT, s2.ALLIANCE_NOTICE_MID, s2.ALLIANCE_NOTICE_LONG,
 				s2.ALLIANCE_TERM_DEFAULT, s2.ALLIANCE_NOTICE_MID]
 		parts.append(diplo)
+		# FUT-49 Stufe 5 (AL-103) — the telemetry paragraph. Deliberately a SEPARATE append instead of
+		# another `%d` in the block above: `WRS_ABLATE=telemetry` and `=pact_terms` must be able to fire
+		# independently, and one shared format array would tie the two arms together.
+		#
+		# ⚠ The #175/AL-96 lesson applies here: cost AND benefit belong AT THE OPTION. A model that reads
+		# only the rules section proposes a level as a reflex; one that reads what sight buys and what it
+		# costs has to decide. The numbers come from the constants, like the grammar rungs.
+		if not _ablated("telemetry"):
+			parts.append(("- TELEMETRY, THE PRICE OF SIGHT (optional, negotiate only): add \"show\" (how much "
+				+ "of YOUR space the partner may see) and \"see\" (how much of THEIRS you want), each %d "
+				+ "(nothing) to %d (everything); %d and up is LIVE sight, below that a snapshot that ages. "
+				+ "Omit them and the pact signs %d / %d. Sight is not a courtesy, it is the good you are "
+				+ "trading. What you SEE is early warning: you notice a partner outgrowing you in time to "
+				+ "act, and with a low \"see\" you will not notice at all. What you SHOW is exposure: you "
+				+ "hand them that same warning about you, and it is the usual reason a partner walks away. "
+				+ "So the WEAKER side wants a high \"see\" and a low \"show\"; the STRONGER side needs "
+				+ "little warning but pays the most by showing. Both sides at %d is a bare non-aggression "
+				+ "pact — cheap, and blind.") % [ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX,
+					ShipTypes.TELEMETRY_LIVE, ShipTypes.TELEMETRY_DEFAULT, ShipTypes.TELEMETRY_DEFAULT,
+					ShipTypes.TELEMETRY_MIN])
 		parts.append("""== CHAT (Stage 1, optional) — you may send ONE short message to another player ==
 - Chat is RARE but NOT absent: a whole game should still see a FEW real messages from you — roughly 3–8, each at a genuine inflection point (a proposal, a threat, a coordination, a betrayal, a call for aid), NEVER routine narration. On a typical turn you send nothing (set "speak": false); set "speak": true when a message would truly change what another player does. Overusing chat is self-defeating (noise, telegraphs your plans, cheapens your words) — but going fully silent forfeits diplomacy entirely, which is a real weapon, so DO use it at the right moments. A move-announcement like "S5 falls next turn" or "my economy grows" is NARRATION of your own plan: it belongs in your "reason", NEVER in a message — a "message" is ONLY words aimed at another player for them to READ and REACT to. Never re-send the same message to a player: say it ONCE, then let your DEEDS speak.
 - When you DO break silence, chat is a STRATEGIC WEAPON, never small talk — the message must serve a clear PURPOSE, one of: THREATEN/DETER (make a rival back off your border), APPEASE/DEFLECT (convince someone you're no threat so they strike elsewhere), BUILD TRUST (warm a partner up before an alliance offer), DECEIVE/MISDIRECT (feign weakness, name a false target, bait an overextension), COORDINATE (privately line up a joint blow with an ally: agree WHICH common enemy to focus, name the exact target system, arrive the SAME turn so your forces combine into one attack, and split the fronts and the spoils), CALL FOR AID (when you are weak or being overrun — beg a protector, offer tribute/ships or vassalage to a stronger power to survive, or point a strong player at a bigger threat than you), or ISOLATE (turn the table against a dangerous rival — brand a proven backstabber so others distrust them, or rally a coalition against whoever is running away with the game). NEVER narrate your own moves or state the obvious.
@@ -689,6 +709,17 @@ static func diplomacy_options(state: Dictionary) -> String:
 			var o_notice: int = int(t.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID))
 			terms_s += " [runs %s, leaving takes %dt to take effect]" % [
 				("%dt" % o_term) if o_term > 0 else "with NO end date", o_notice]
+		# FUT-49 Stufe 5 (AL-103) — dieselbe Begruendung eine Ebene weiter: die Sichtstufen sind die
+		# andere Haelfte dessen, was hier unterschrieben wird, und ohne sie stimmt das Modell blind zu.
+		# ⚠ Die RICHTUNG haengt an `is_a`: `telemetry_a` ist, was A dem B gewaehrt. Wer als B liest,
+		# bekommt telemetry_a als "sie zeigen dir" — vertauscht sieht die Zeile voellig normal aus.
+		if not _ablated("telemetry"):
+			var they_show: int = int(t.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT)) if is_a \
+				else int(t.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT))
+			var you_show: int = int(t.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)) if is_a \
+				else int(t.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT))
+			terms_s += " [sight: they show you %d, you show them %d, of %d]" % [
+				they_show, you_show, ShipTypes.TELEMETRY_MAX]
 		# Deciding whether to ACCEPT is the same question as whether to propose, seen from the other side —
 		# so it gets the same facts. Leaving them off the offer was an inconsistency, not a design.
 		# Stufe 3′a: an admission is a group of bilateral negotiations that form together, so agreeing here
@@ -759,6 +790,21 @@ static func diplomacy_options(state: Dictionary) -> String:
 					ShipTypes.ALLIANCE_TERM_SHORT, ShipTypes.ALLIANCE_TERM_MID, ShipTypes.ALLIANCE_TERM_LONG,
 					ShipTypes.ALLIANCE_NOTICE_SHORT, ShipTypes.ALLIANCE_NOTICE_MID, ShipTypes.ALLIANCE_NOTICE_LONG,
 					ShipTypes.ALLIANCE_TERM_DEFAULT, ShipTypes.ALLIANCE_NOTICE_MID]
+		# FUT-49 Stufe 5 (AL-103) — dieselbe Lehre, an derselben Stelle, fuer die Sichtstufen.
+		#
+		# ⚠ GEMESSEN, nicht vermutet: mit dem Absatz nur im Regelblock nannte qwen-moe in 0 von 14
+		# Verhandlungen eine Stufe (3 Partien, 10 Pakte, ALLE auf der Vorgabe). Dass das Feld ankommen
+		# KANN, ist getrennt verriegelt (`_test_grammar_with_state_offers_it`) — es ist also Verhalten,
+		# kein totes Feld. Der Vergleichsfall daneben sagt, was zu erwarten ist: die Vertragszahlen
+		# stehen an der Option und kommen auf 30 von 100. Ein Regelabsatz allein ist Tapete.
+		#
+		# ⚠ Ausserhalb der if/elif-Kette: einen Block bindet die gemeinsame Laufzeit, aber NICHT die
+		# Sicht — die bleibt auch bei einer Blockaufnahme bilateral und damit hier zu setzen.
+		if not _ablated("telemetry"):
+			fixed += " [sight is a TERM here too: \"show\" %d-%d to them, \"see\" %d-%d of them; omitting both signs %d/%d]" % [
+				ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX,
+				ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX,
+				ShipTypes.TELEMETRY_DEFAULT, ShipTypes.TELEMETRY_DEFAULT]
 		# ToDo #178 / AL-100 — steht auf dem Tisch schon ein Angebot DER GEGENSEITE, ist dies ein
 		# GEGENANGEBOT, und die Zeile muss beides sagen: dass es eins ist, und was gerade geboten wird.
 		# Ohne die zweite Haelfte wiederholt das Modell die vorliegenden Terme und erzeugt einen No-Op —
@@ -773,6 +819,12 @@ static func diplomacy_options(state: Dictionary) -> String:
 					var ct: Dictionary = neg.get("terms", {})
 					on_table = " — they offer term %d / notice %d" % [
 						int(ct.get("term_rounds", 0)), int(ct.get("notice_rounds", 0))]
+					# ⚠ Wir sind hier IMMER die Gegenseite des Anbieters: sein `telemetry_a` ist, was er
+					# uns zeigt. Ohne diese Haelfte wiederholt das Gegenangebot die vorliegende Stufe.
+					if not _ablated("telemetry"):
+						on_table += ", sight %d to you / %d to them" % [
+							int(ct.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)),
+							int(ct.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT))]
 					break
 			verb = "negotiate to COUNTER their standing offer%s (your numbers replace theirs)" % on_table
 		lines.append("- player %d — %s%s%s%s%s" % [
@@ -1226,7 +1278,7 @@ static func _diplo_rules(state: Dictionary) -> String:
 	# GANZE Grammatik ungueltig, und der Prüfer in tools/ hat genau das gefunden.
 	var listns := '\ndiplons ::= "[" ws ( dactns ( ws "," ws dactns )* ws )? "]"'
 	if state.is_empty():
-		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )? ( ws "," ws pact )? ws "}"')
+		lines.append('dact    ::= "{" ws "\\"type\\"" ws ":" ws dtype ws "," ws "\\"id\\"" ws ":" ws string ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )? ( ws "," ws pact )? ( ws "," ws tele )? ws "}"')
 		lines.append('dtype   ::= "\\"negotiate\\"" | "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\"" | "\\"affirm\\""')
 		lines.append('dactns  ::= "{" ws "\\"type\\"" ws ":" ws dtypens ws "," ws "\\"id\\"" ws ":" ws string ws "," ws "\\"why\\"" ws ":" ws string ws "}"')
 		lines.append('dtypens ::= "\\"approve\\"" | "\\"cancel\\"" | "\\"terminate\\"" | "\\"affirm\\""')
@@ -1245,6 +1297,10 @@ static func _diplo_rules(state: Dictionary) -> String:
 		# a fixed order is what the parser reads anyway. Optional, so the rest position (omit them, take
 		# the default) stays reachable without the model having to choose it (§7.9).
 		var pact_opt: String = "" if _ablated("pact_terms") else ' ( ws "," ws pact )?'
+		# FUT-49 Stufe 5 (AL-103) — eigener Ablationsschalter, damit sich der Telemetrie-Arm getrennt
+		# von den Vertragszahlen messen laesst (#174-Muster: beide Arme aus EINER Binary).
+		if not _ablated("telemetry"):
+			pact_opt += ' ( ws "," ws tele )?'
 		rules.append('dneg    ::= "{" ws "\\"type\\"" ws ":" ws "\\"negotiate\\"" ws "," ws "\\"id\\"" ws ":" ws dpid ws "," ws "\\"why\\"" ws ":" ws string ( ws "," ws ship )?' + pact_opt + ' ws "}"')
 		rules.append("dpid    ::= " + " | ".join(pids))
 	if not sets["offer_ids"].is_empty():
@@ -2098,6 +2154,8 @@ ship    ::= "\\"offer_f\\"" ws ":" ws int ws "," ws "\\"offer_b\\"" ws ":" ws in
 pact    ::= "\\"term\\"" ws ":" ws termv ws "," ws "\\"notice\\"" ws ":" ws noticev
 termv   ::= TERMRUNGS
 noticev ::= NOTICERUNGS
+tele    ::= "\\"show\\"" ws ":" ws telv ws "," ws "\\"see\\"" ws ":" ws telv
+telv    ::= TELERUNGS
 string  ::= "\\"" ( [^"\\\\] )* "\\""
 int     ::= "-"? ( "0" | [1-9] [0-9]* )
 ws      ::= [ \\t\\n]{0,10}"""
@@ -2114,6 +2172,13 @@ ws      ::= [ \\t\\n]{0,10}"""
 			ShipTypes.ALLIANCE_TERM_LONG]))
 	g = g.replace("NOTICERUNGS", _gbnf_alt([ShipTypes.ALLIANCE_NOTICE_SHORT, ShipTypes.ALLIANCE_NOTICE_MID,
 			ShipTypes.ALLIANCE_NOTICE_LONG]))
+	# FUT-49 Stufe 5 (AL-103) — dieselbe Kopplung fuer die Telemetriestufen: die Leiter kommt aus
+	# TELEMETRY_MIN..TELEMETRY_MAX, damit die dem Modell angebotenen Zahlen nicht von den akzeptierten
+	# abweichen koennen.
+	var rungs: Array = []
+	for lvl in range(ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX + 1):
+		rungs.append(lvl)
+	g = g.replace("TELERUNGS", _gbnf_alt(rungs))
 	if not _rs(ruleset).diplomacy:
 		# FUT-47 B: the subjective notes go with diplomacy — they capture SOCIAL reads (lies, taunts,
 		# broken promises) that only exist once chat/alliances do. Removed in the same replace.
