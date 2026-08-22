@@ -627,14 +627,29 @@ static func diplomacy_id_sets(state: Dictionary) -> Dictionary:
 				continue
 			if cooldowns.has(i) and int(cooldowns[i]) > turn:
 				continue
+			# ToDo #178 / AL-100 — ein Partner mit offener Verhandlung fiel hier BEDINGUNGSLOS heraus,
+			# und damit konnte der LLM-Zweig nie gegenbieten: der Kandidat verschwand aus den Optionen,
+			# sobald irgendeine Verhandlung mit ihm lief. Gemessen: 6 Updates auf 173 Verhandlungen.
+			#
+			# Jetzt bleibt er, wenn WIR am Zug sind (`last_modified_by != pid`) und noch nicht
+			# gegengeboten haben. Wer zuletzt bot, muss weiter warten — das ist die Bedingung, die
+			# #143s Endlos-Ping-Pong ausschloss, und sie gilt unveraendert.
+			var countered: Dictionary = state.get("new_ai_state", {}).get("countered_negs", {})
 			var in_neg := false
+			var counter_neg := ""
 			for neg in negotiations:
 				if (neg.get("player_a", -1) == pid and neg.get("player_b", -1) == i) \
 						or (neg.get("player_b", -1) == pid and neg.get("player_a", -1) == i):
 					in_neg = true
+					if int(neg.get("last_modified_by", -1)) != pid \
+							and not countered.has(str(neg.get("negotiation_id", ""))):
+						counter_neg = str(neg.get("negotiation_id", ""))
 					break
-			if in_neg:
+			if in_neg and counter_neg.is_empty():
 				continue
+			if not counter_neg.is_empty():
+				out["counter_of"] = out.get("counter_of", {})
+				out["counter_of"][i] = counter_neg
 			out["partner_ids"].append(i)
 	return out
 
@@ -744,8 +759,24 @@ static func diplomacy_options(state: Dictionary) -> String:
 					ShipTypes.ALLIANCE_TERM_SHORT, ShipTypes.ALLIANCE_TERM_MID, ShipTypes.ALLIANCE_TERM_LONG,
 					ShipTypes.ALLIANCE_NOTICE_SHORT, ShipTypes.ALLIANCE_NOTICE_MID, ShipTypes.ALLIANCE_NOTICE_LONG,
 					ShipTypes.ALLIANCE_TERM_DEFAULT, ShipTypes.ALLIANCE_NOTICE_MID]
-		lines.append("- player %d — negotiate to propose a new alliance%s%s%s%s" % [
-			i, _standing_tag(state, pid, i), partner_situation(state, i),
+		# ToDo #178 / AL-100 — steht auf dem Tisch schon ein Angebot DER GEGENSEITE, ist dies ein
+		# GEGENANGEBOT, und die Zeile muss beides sagen: dass es eins ist, und was gerade geboten wird.
+		# Ohne die zweite Haelfte wiederholt das Modell die vorliegenden Terme und erzeugt einen No-Op —
+		# die Entwurfsgefahr, die im ToDo ausdruecklich benannt ist. Die Zahlen an die OPTION zu stellen
+		# ist dieselbe Lehre wie bei AL-96/#175: was im Regelblock steht, wird nicht gelesen.
+		var verb := "negotiate to propose a new alliance"
+		var cn: String = str((sets.get("counter_of", {}) as Dictionary).get(i, ""))
+		if not cn.is_empty():
+			var on_table := ""
+			for neg in negotiations:
+				if str(neg.get("negotiation_id", "")) == cn:
+					var ct: Dictionary = neg.get("terms", {})
+					on_table = " — they offer term %d / notice %d" % [
+						int(ct.get("term_rounds", 0)), int(ct.get("notice_rounds", 0))]
+					break
+			verb = "negotiate to COUNTER their standing offer%s (your numbers replace theirs)" % on_table
+		lines.append("- player %d — %s%s%s%s%s" % [
+			i, verb, _standing_tag(state, pid, i), partner_situation(state, i),
 			bloc_join_tag(state, pid, i), fixed])
 
 	var pressure := alliance_pressure(state)

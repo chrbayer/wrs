@@ -36,6 +36,7 @@ func _init() -> void:
 	_test_terms_carry_the_number()
 	_test_contract_is_counter_priced()
 	_test_heuristic_states_its_terms()
+	_test_counter_offer()
 	_test_grammar_and_parser()
 	_test_options_state_the_numbers()
 	_test_position_stands_at_the_option()
@@ -290,6 +291,62 @@ func _test_heuristic_states_its_terms() -> void:
 		ShipTypes.ALLIANCE_TERM_SHORT, 0, 0, 0, 0)
 	if AiController._offer_refusal_reason(strong, Player.AiTactic.BALANCED, 1, short_offer) == "term_too_long":
 		_fail("a SHORT pact was refused as too long")
+
+
+## ToDo #178 / AL-100 — auf ein zu langes Angebot GEGENBIETEN statt abbrechen.
+##
+## ⚠ Was hier bewacht wird, ist der Unterschied zwischen Verhandeln und Ausfuellen. Bis AL-100 kannte
+## die Heuristik auf ein Angebot nur `approve` und `cancel`; gemessen waren 585 Updates auf 24 982
+## Verhandlungen (2,3 %). Ein Handel braucht einen Rueckweg.
+func _test_counter_offer() -> void:
+	var strong: Dictionary = _diplo_state(6, [1, -1, -1])
+	var long_offer: Dictionary = {"player_a": 1, "player_b": 0, "negotiation_id": "neg_c1",
+		"approved_by": [], "last_modified_by": 1,
+		"terms": AllianceRules.make_terms(ShipTypes.ALLIANCE_NOTICE_LONG,
+			ShipTypes.ALLIANCE_TERM_LONG, 0, 0, 0, 0)}
+	strong["negotiations"] = [long_offer]
+
+	var acts: Array = AiController._compute_diplomacy_actions(strong, Player.AiTactic.BALANCED)
+	var counter: Dictionary = {}
+	for a in acts:
+		if str(a.get("type", "")) == "negotiate" and int(a.get("partner_id", -1)) == 1:
+			counter = a
+	if counter.is_empty():
+		var kinds: Array = []
+		for a in acts:
+			kinds.append(str(a.get("type", "")))
+		_fail("kein Gegenangebot auf ein zu langes Angebot — stattdessen: %s" % str(kinds))
+		return
+	# ⚠ Die Zahl muss die EIGENE sein, sonst ist es kein Gegenangebot, sondern ein Echo.
+	if int(counter.get("term_rounds", -1)) != ShipTypes.ALLIANCE_TERM_SHORT:
+		_fail("das Gegenangebot traegt term %s statt der eigenen SHORT-Stufe"
+			% counter.get("term_rounds", "<fehlt>"))
+	for a in acts:
+		if str(a.get("type", "")) == "cancel" and str(a.get("negotiation_id", "")) == "neg_c1":
+			_fail("neben dem Gegenangebot wurde dieselbe Verhandlung auch abgebrochen")
+
+	# ⚠ GRENZE: hoechstens EIN Gegenangebot je Seite und Verhandlung — sonst ueberbieten sich zwei
+	# Heuristiken bis zum Ablauf (#143s Ping-Pong, 290 Zustimmungen und NULL Buendnisse).
+	var again: Dictionary = _diplo_state(6, [1, -1, -1])
+	again["negotiations"] = [long_offer]
+	again["new_ai_state"]["countered_negs"] = {"neg_c1": 30}
+	var acts2: Array = AiController._compute_diplomacy_actions(again, Player.AiTactic.BALANCED)
+	var second := false
+	var cancelled := false
+	for a in acts2:
+		if str(a.get("type", "")) == "negotiate" and int(a.get("partner_id", -1)) == 1: second = true
+		if str(a.get("type", "")) == "cancel" and str(a.get("negotiation_id", "")) == "neg_c1": cancelled = true
+	if second:
+		_fail("zweites Gegenangebot in derselben Verhandlung — die Grenze greift nicht")
+	if not cancelled:
+		_fail("nach dem Gegenangebot wurde weder abgebrochen noch zugestimmt — die Verhandlung haengt")
+
+	# ⚠ Und der Merker muss die Runde ueberleben. Wird er nicht mitgetragen, ist die Grenze wirkungslos —
+	# genau die Bauform, mit der AL-63 sein ganzes Leben lang nichts tat (#105).
+	var carried: Dictionary = AiController._build_state(0, Player.AiTactic.BALANCED, [], [], {}, [], [],
+		[], {"countered_negs": {"neg_c1": 30}}, [], 31, [], [], [])
+	if not (carried.get("new_ai_state", {}).get("countered_negs", {}) as Dictionary).has("neg_c1"):
+		_fail("`countered_negs` ueberlebt die Rundengrenze nicht — die Grenze waere wirkungslos")
 
 
 ## AL-96 — grammar, prompt and parser have to agree, because that trio is where this project's most

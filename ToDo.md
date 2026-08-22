@@ -2267,8 +2267,37 @@
     (2) Bewegt sich die Zahl der geteilten Siege — das ist die Kennzahl, an der der Zug hängt?
     (3) Kontrolle RUSH (diplomatiefrei) und Spiellänge. (4) Steigt die Eliminationsrate der Kleinen, also
     zahlt die Heuristik den gemessenen Preis auch wirklich?
-- **#178** **Verhandeln kann niemand — Gegenangebote sind in beiden KI-Zweigen abgeschaltet** (Frage des
-  Nutzers, 2026-08-17). **Vor Stufe 5** einzuordnen, siehe unten.
+- **#178 ✅ Gegenangebote gebaut (AL-100) — der Handel funktioniert, das Ergebnis bewegt sich nicht**
+  (Frage des Nutzers, 2026-08-17; gebaut und gemessen 2026-08-22).
+  - **Gebaut, beide Zweige:** die Heuristik antwortet auf ein zu langes Angebot mit dem **eigenen**
+    `proposed_contract` statt mit `cancel`; im LLM-Zweig fiel der Partner bisher BEDINGUNGSLOS aus den
+    Optionen, sobald eine Verhandlung mit ihm lief (`if in_neg: continue`) — jetzt bleibt er, wenn wir
+    am Zug sind, und die Optionszeile weist das Gegenangebot samt der Terme aus, die auf dem Tisch
+    liegen (sonst wiederholt das Modell sie und erzeugt einen No-Op).
+  - Beides behält #143s Bedingung: wer zuletzt bot, muss warten. Dazu **höchstens ein Gegenangebot je
+    Seite und Verhandlung**; der Merker liegt im `ai_state` (kein neues Feld an der Verhandlung, also
+    weder Speicherformat noch Protokoll) und wird ausdrücklich über die Rundengrenze getragen — sonst
+    wäre die Grenze wirkungslos, die Bauform von AL-63 (#105).
+  - **Messung** (`docs/sim-runs/counter-offer-178/ANALYSIS.md`): 200 Partien, beide Arme aus derselben
+    Quelle über `WRS_ABLATE=counter_offer`, slot-rotiert, Einheit ist die Partie.
+    - **Kriterium erfüllt:** **101 Pakte (25,2 %) mit geänderten Termen** gegen 21 (6,6 %). Der Zuwachs
+      insgesamt (+84) entspricht fast genau der Differenz dieser Pakte (+80).
+    - Pakte je Partie **3,16 → 4,00** (p = 0,0067), Abbrüche 737 → 520.
+    - **Entwurfsgefahr ausgeblieben:** abgelaufene Verhandlungen unverändert (p = 0,93); Pakte nicht
+      brüchiger (Auflösungsquote 44 % → 42 %).
+  - ⚠ **Aber die geteilten Siege stehen still: 39 → 42, p = 0,78** — bei 27 % mehr Pakten. Mehr
+    Bündnisse heißt nicht mehr gemeinsame Siege. Denselben Bruch zeigte #160, wo erst die
+    Eingangs-Grundlinie das Ergebnis bewegte (262 → 341), nicht die Zahl der Verhandlungen.
+  - ⚠ **Folge für Stufe 5, ausdrücklich festgehalten:** §7.5s Staffelungsregel („erst messen, ob EINE
+    Achse vernünftig bespielt wird") ist damit beantwortet — sie WIRD bespielt, und es ändert am
+    Ergebnis nichts. Dass eine ZWEITE Achse es tut, ist danach weniger wahrscheinlich, nicht mehr.
+    Stufe 5 bleibt möglich, braucht aber eine bewusste Begründung als Mechanik-Ausbau statt der
+    Erwartung, die Punktewertung zu bewegen.
+  - ⚠ **Zwei Messfehler auf dem Weg**, beide gefunden und dokumentiert: der erste Lauf lief ohne
+    `--allied-victory` (geteilte Siege strukturell unmöglich, und der KI fehlte der Bündnisanreiz), und
+    das Kriterium war zunächst über `negotiation_id` verknüpft, während `formed` eine `alliance_id`
+    trägt — das ergab „0 von 433" und hätte den Mechanismus für wirkungslos erklärt.
+  - Ursprüngliche Fassung: **Vor Stufe 5** einzuordnen, siehe unten.
   - **Die Engine kann es vollständig.** Eine Verhandlung ist ein stehender Datensatz; ein Angebot an ein
     Paar mit offener Verhandlung ist ein **Update** (#144), ein GEÄNDERTES Angebot löscht alle
     Zustimmungen, ein unverändertes tut nichts. Laufzeit 10 Runden

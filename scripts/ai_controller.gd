@@ -357,7 +357,21 @@ static func _build_state(player_id: int, tactic: int,
 	for k in p_ai_state.get("refused_by", {}):
 		carried_refusals[int(str(k))] = int(p_ai_state["refused_by"][k])
 
+	# ToDo #178 — MITGETRAGEN, aus demselben Grund wie die beiden Nachbarn: `new_ai_state` ist ein
+	# frisches Literal je Runde, und was hier nicht steht, ist naechste Runde weg. Genau so war AL-63
+	# sein ganzes Leben lang wirkungslos (#105). Ohne diese Zeile wuerde die Ein-Gegenangebot-Grenze nie
+	# greifen, weil der Merker jede Runde verschwaende — und das Ping-Pong aus #143 waere zurueck.
+	#
+	# Schluessel sind negotiation_ids (Strings, ueberleben JSON unveraendert). Alte Eintraege fallen
+	# heraus: eine Verhandlung lebt hoechstens `ALLIANCE_NEGOTIATION_TURNS` Runden, danach ist der
+	# Merker Ballast.
+	var carried_countered: Dictionary = {}
+	for _nk in p_ai_state.get("countered_negs", {}):
+		var _nt: int = int(p_ai_state["countered_negs"][_nk])
+		if p_current_turn - _nt <= ShipTypes.ALLIANCE_NEGOTIATION_TURNS * 2:
+			carried_countered[str(_nk)] = _nt
 	var new_ai_state: Dictionary = {
+		"countered_negs": carried_countered,
 		"alliance_cooldowns": carried_cooldowns,
 		# ToDo #139 — carried for the same reason and with the same float-key normalisation: a fresh literal
 		# every turn is how AL-63 was a no-op for its whole life (#105, hole 2).
@@ -3846,6 +3860,25 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 		var refusal: String = _offer_refusal_reason(state, tactic, partner_id, neg)
 		if refusal.is_empty():
 			actions.append({"type": "approve", "negotiation_id": neg_id})
+		elif refusal == "term_too_long" and not _ablated("counter_offer") \
+				and not _has_countered(state, neg_id):
+			# ToDo #178 / AL-100 — GEGENANGEBOT statt Abbruch. Bis hierher konnte die Heuristik auf ein
+			# Angebot nur mit `approve` oder `cancel` antworten; ein Gegenvorschlag existierte nicht, und
+			# damit war "verhandeln" das Ausfuellen von Feldern durch EINE Seite. Gemessen: 585 Updates
+			# auf 24 982 Verhandlungen (2,3 %).
+			#
+			# Nur `term_too_long`, und nur als ANTWORT: die Schleife oben laesst diesen Zweig ohnehin nur
+			# zu, wenn `last_modified_by != pid` (oder der Partner schon zugestimmt hat). Wer zuletzt bot,
+			# muss warten — das ist die Bedingung, die #143s Ping-Pong ausschloss, und sie bleibt.
+			#
+			# ⚠ Die Zahl, die wir gegenbieten, ist DIESELBE, die wir selbst vorgeschlagen haetten
+			# (`proposed_contract`) — kein neuer Regelsatz, keine zweite Wahrheit ueber die eigene Lage.
+			var counter: Dictionary = AllianceRules.proposed_contract(
+				state.get("owned_systems", []).size(), _seen_systems_of(state, partner_id))
+			actions.append({"type": "negotiate", "partner_id": partner_id,
+				"notice_rounds": int(counter["notice_rounds"]),
+				"term_rounds": int(counter["term_rounds"])})
+			_mark_countered(state, neg_id)
 		else:
 			actions.append({"type": "cancel", "negotiation_id": neg_id, "reason": refusal})
 
@@ -3908,6 +3941,24 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 
 	return actions
 
+
+
+## ToDo #178 — hat DIESER Spieler in DIESER Verhandlung schon einmal gegengeboten?
+##
+## ⚠ Der Merker liegt im `ai_state`, NICHT an der Verhandlung. Ein Feld dort haette Speicherformat und
+## MP-Protokoll beruehrt, fuer eine reine KI-Begrenzung ein zu grosser Eingriff — und es haette einen
+## zweiten Schreiber gebraucht (main.gd fuehrt seine eigene Kopie der Verhandlungslogik).
+##
+## ⚠ Schluessel ist die negotiation_id, ein STRING. Nach einem JSON-Round-Trip bleiben Strings Strings,
+## anders als int-Schluessel (SV-27) — genau deshalb ist die id hier der richtige Schluessel.
+static func _has_countered(state: Dictionary, neg_id: String) -> bool:
+	return (state["new_ai_state"].get("countered_negs", {}) as Dictionary).has(neg_id)
+
+
+static func _mark_countered(state: Dictionary, neg_id: String) -> void:
+	var seen: Dictionary = state["new_ai_state"].get("countered_negs", {})
+	seen[neg_id] = int(state.get("current_turn", 0))
+	state["new_ai_state"]["countered_negs"] = seen
 
 ## D1: Gift fleet orders — send fighters to allied systems with low garrison.
 ## Only FORTRESS / ECONOMY / BALANCED tactics; at most one gift per turn.
