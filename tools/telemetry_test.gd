@@ -21,6 +21,8 @@ func _init() -> void:
 	_test_grammar_offers_every_rung()
 	_test_grammar_with_state_offers_it()
 	_test_option_line_names_the_levels()
+	_test_every_rung_differs()
+	_test_level4_never_downgrades()
 	if _fails.is_empty():
 		print("[telemetry] RESULT PASS — Sicht folgt der Stufe, und die Richtung stimmt")
 	else:
@@ -309,3 +311,88 @@ func _test_option_line_names_the_levels() -> void:
 	if not opts.contains("\"show\"") or not opts.contains("\"see\""):
 		_fails.append("die Optionszeile nennt die Sichtstufen nicht — gemessen faellt das Feld dann auf "
 			+ "0 von 14 zurueck: %s" % opts.substr(0, 240))
+
+
+## FUT-49 Stufe 5 (AL-105) — JEDE Sprosse muss etwas anderes tun.
+##
+## ⚠ Das ist der eigentliche Riegel dieser Stufe. Vorher wirkte nur die Schwelle bei 3: 0/1/2 gaben
+## gleich viel (nichts), 3/4 gleich viel (alles). Der Schieber hatte fuenf Rastungen und ZWEI
+## Wirkungen — man konnte sich auf ihm nicht in der Mitte treffen, und damit war die Achse als
+## Verhandlungsgegenstand wertlos. Ein Test, der nur 0 gegen 3 prueft, haette das nie gezeigt.
+func _test_every_rung_differs() -> void:
+	var seen: Dictionary = {}
+	for lvl in range(ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX + 1):
+		var game: Node = load("res://scenes/main.tscn").instantiate()
+		root.add_child(game)
+		game.current_turn = 7
+		# ⚠ Ein DRITTER muss im Spiel sein, sonst sind 3 und 4 nicht unterscheidbar — Stufe 4 besteht
+		# genau aus dem Wissen ueber Dritte. Ohne ihn meldet dieser Test faelschlich eine tote Sprosse.
+		var sl: Array[StarSystem] = [_mk_sys(game, 0, 0, 5, 2, 1), _mk_sys(game, 1, 1, 9, 4, 3),
+			_mk_sys(game, 2, 2, 6, 1, 0)]
+		game.systems = sl
+		game.system_memory = {0: {}, 1: {2: {"owner_id": 2, "fighter_count": 6, "bomber_count": 1,
+			"battery_count": 0, "has_batteries": false, "seen_turn": 6}}}
+		game.alliances = []
+		# p1 gewaehrt p0 die Stufe `lvl` (telemetry_b ist, was B dem A gewaehrt).
+		var terms: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0, 0, lvl)
+		game.alliances = [{"id": "al_l%d" % lvl, "player_a": 0, "player_b": 1,
+			"status": "active", "terms": terms}]
+		game._apply_telemetry_snapshot(0, 1, terms)
+		game._merge_ally_memory(0)
+		var live: bool = 1 in game._get_vision_ally_ids(0)
+		var m: Dictionary = (game.system_memory[0] as Dictionary).get(1, {})
+		var third: bool = (game.system_memory[0] as Dictionary).has(2)
+		var sig := "live=%s owner=%s fighters=%s third=%s" % [live, m.get("owner_id", "-"),
+			m.get("fighter_count", "-"), third]
+		if seen.has(sig):
+			_fails.append("Stufe %d wirkt genau wie Stufe %s (%s) — die Skala hat weniger Sprossen "
+				% [lvl, seen[sig], sig] + "als Rastungen, damit ist sie kein Verhandlungsgegenstand")
+		seen[sig] = lvl
+		root.remove_child(game)
+		game.free()
+
+
+## ⚠ Stufe 4 darf NIEMALS schlechter informieren als gar keine. Ohne den `seen_turn`-Vergleich
+## ueberschreibt der alte Stand des Partners meine frische eigene Aufklaerung — die hoechste Stufe
+## machte den Empfaenger dann blinder, und beim Spielen faellt das fast nicht auf.
+func _test_level4_never_downgrades() -> void:
+	var game: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.current_turn = 20
+	var sl2: Array[StarSystem] = [_mk_sys(game, 0, 0, 1, 0, 0), _mk_sys(game, 1, 1, 1, 0, 0),
+		_mk_sys(game, 2, 2, 7, 3, 2)]
+	game.systems = sl2
+	# Ich weiss ueber das Drittsystem etwas FRISCHES, der Partner etwas ALTES.
+	game.system_memory = {
+		0: {2: {"owner_id": 2, "fighter_count": 7, "bomber_count": 3, "battery_count": 2,
+			"has_batteries": true, "seen_turn": 19}},
+		1: {2: {"owner_id": 2, "fighter_count": 1, "bomber_count": 0, "battery_count": 0,
+			"has_batteries": false, "seen_turn": 4}},
+	}
+	game.alliances = [{"id": "al_m", "player_a": 0, "player_b": 1, "status": "active",
+		"terms": AllianceRules.make_terms(5, 20, 0, 0, 0, 0, 0, ShipTypes.TELEMETRY_MEMORY)}]
+	game._merge_ally_memory(0)
+	var e: Dictionary = (game.system_memory[0] as Dictionary).get(2, {})
+	if int(e.get("seen_turn", -1)) != 19 or int(e.get("fighter_count", -1)) != 7:
+		_fails.append("Stufe 4 hat frische eigene Aufklaerung mit einem AELTEREN Partnerstand "
+			+ "ueberschrieben — die hoechste Stufe informiert damit schlechter als keine: %s" % str(e))
+
+	# Abdeckungsriegel: umgekehrt MUSS der Partnerstand ankommen, sonst prueft der Test nur ein No-Op.
+	game.system_memory[1][3] = {"owner_id": 2, "fighter_count": 4, "bomber_count": 0,
+		"battery_count": 0, "has_batteries": false, "seen_turn": 18}
+	game._merge_ally_memory(0)
+	if not (game.system_memory[0] as Dictionary).has(3):
+		_fails.append("Stufe 4 uebernahm gar nichts vom Partner — der Riegel oben prueft dann nichts")
+	root.remove_child(game)
+	game.free()
+
+
+func _mk_sys(game: Node, id: int, owner: int, f: int, b: int, bat: int) -> StarSystem:
+	var sy := StarSystem.new()
+	sy.system_id = id
+	sy.owner_id = owner
+	sy.fighter_count = f
+	sy.bomber_count = b
+	sy.battery_count = bat
+	sy.position = Vector2(120 * id, 100)
+	return sy

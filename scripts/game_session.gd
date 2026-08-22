@@ -1190,6 +1190,8 @@ func _try_form_group(group_id: String) -> void:
 		_game._game_logger.log_alliance_event(_game.current_turn, "formed", pa, pb, "", alliance_id, "",
 			{"telemetry_a": int(terms.get("telemetry_a", -1)),
 			"telemetry_b": int(terms.get("telemetry_b", -1))})
+		# FUT-49 Stufe 5 (AL-105) — der Schnappschuss, zweiter Schreiber. Siehe main.gd.
+		_game._apply_telemetry_snapshot(pa, pb, terms)
 		# Phase 4 — reveal all stations to both new allies
 		for station in _game.stations:
 			if station["owner_id"] == pa and pb not in station["discovered_by"]:

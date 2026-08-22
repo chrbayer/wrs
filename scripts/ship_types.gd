@@ -54,7 +54,10 @@ const MAX_PRODUCTION_RATE: int = 8
 # Balance-Eingriff (§8 Stufe 5a) und gehoert in einen eigenen, eigens gemessenen Schritt.
 const TELEMETRY_MIN: int = 0
 const TELEMETRY_MAX: int = 4
+const TELEMETRY_SNAP_COARSE: int = 1     # Schnappschuss, grob: Besitzer ja, Staerken nein (FUT-49 §7.6)
+const TELEMETRY_SNAP_EXACT: int = 2      # Schnappschuss, exakt: plus genaue Werte
 const TELEMETRY_LIVE: int = 3            # ab hier laufende Einsicht statt Schnappschuss
+const TELEMETRY_MEMORY: int = 4          # live PLUS das Gedaechtnis des Partners ueber DRITTE
 const TELEMETRY_DEFAULT: int = 3
 # ⚠ Platzhalter fuer "nicht angegeben" in `make_terms`. Muss AUSSERHALB des gueltigen Bereichs liegen
 # und darf sich nicht mit einer ungueltigen Eingabe ueberschneiden, die geklemmt werden soll: -1 tat

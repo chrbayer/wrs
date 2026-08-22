@@ -2031,6 +2031,17 @@ func update_system_memory_for_player(player_id: int) -> void:
 					"seen_turn": current_turn if owner_changed else int(existing.get("seen_turn", -1)),
 				}
 
+	# FUT-49 Stufe 5 (AL-105) — Stufe 4 zum Schluss: erst die eigene Aufklaerung, dann das, was der
+	# Partner ueber Dritte weiss.
+	#
+	# ⚠ Bewusst HIER und nicht als eigener Durchgang ueber alle Spieler. Diese Funktion hat sechs
+	# Aufrufstellen, die je EINEN Spieler aktualisieren, kurz bevor er handelt; ein gemeinsamer
+	# Durchgang muesste an allen sechs eingehaengt werden. Die Folge ist eine Asymmetrie von einer
+	# Runde — ich bekomme, was mein Verbuendeter beim letzten Blick wusste, nicht was er jetzt weiss.
+	# Das ist als Bedeutung vertretbar ("Aufklaerung reist mit Verzoegerung") und wird hier benannt
+	# statt als Symmetrie ausgegeben, die es nicht gibt.
+	_merge_ally_memory(player_id)
+
 
 ## Server-side radar scan for one player (FUT-05 Phase 3).
 ## Populates _mp_blip_memory[player_id] with detections for current_turn.
@@ -13892,6 +13903,67 @@ func _get_vision_ally_ids(player_id: int) -> Array:
 	return ids
 
 
+## FUT-49 Stufe 5 (AL-105, §7.6) — die SCHNAPPSCHUSS-Stufen 1 und 2, einmalig bei Vertragsschluss.
+##
+## Bis hierher wirkte nur die Schwelle bei 3: 0/1/2 gaben gleich viel (nichts), 3/4 gleich viel (alles).
+## Der Schieber hatte damit fuenf Rastungen und zwei Wirkungen — eine Skala, auf der man sich nicht in
+## der Mitte treffen kann, und genau das ist der Verhandlungsraum, den §7.6 will.
+##
+## Stufe 1 gibt den BESITZER, aber nicht die Staerken; Stufe 2 zusaetzlich die genauen Werte. Beide
+## altern danach: `seen_turn` bleibt stehen, der Empfaenger sieht also, wie alt seine Information ist.
+## Das ist derselbe Zustand, den E2-iii nach Paktende ohnehin vorsieht — der letzte Stand bleibt.
+func _apply_telemetry_snapshot(pa: int, pb: int, terms: Dictionary) -> void:
+	# ⚠ Richtung: `telemetry_a` ist, was A dem B GEWAEHRT — Empfaenger ist also pb.
+	_snapshot_one_way(pb, pa, int(terms.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)))
+	_snapshot_one_way(pa, pb, int(terms.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT)))
+
+
+## Ein Schnappschuss von `grantor`s Systemen in `recipient`s Gedaechtnis.
+func _snapshot_one_way(recipient: int, grantor: int, level: int) -> void:
+	if level < ShipTypes.TELEMETRY_SNAP_COARSE or level >= ShipTypes.TELEMETRY_LIVE:
+		return   # 0 gibt nichts; ab 3 liefert die laufende Einsicht ohnehin mehr
+	if not system_memory.has(recipient):
+		system_memory[recipient] = {}
+	var exact: bool = level >= ShipTypes.TELEMETRY_SNAP_EXACT
+	for sys in systems:
+		if sys.owner_id != grantor:
+			continue
+		system_memory[recipient][sys.system_id] = {
+			"owner_id": sys.owner_id,
+			"fighter_count": sys.fighter_count if exact else "?",
+			"bomber_count": sys.bomber_count if exact else 0,
+			"battery_count": sys.battery_count if exact else -1,
+			"has_batteries": sys.battery_count > 0,
+			"seen_turn": current_turn,
+		}
+
+
+## Stufe 4 — was der Partner ueber DRITTE weiss, laufend. Das ist der groesste Wertsprung der Skala
+## (E2-ii): nicht mehr Sicht auf den Partner, sondern auf dessen Aufklaerung.
+##
+## ⚠ Nur NEUERE Eintraege ueberschreiben. Ohne den `seen_turn`-Vergleich wuerde ein alter Stand des
+## Partners meine frische eigene Aufklaerung ueberschreiben — die Stufe wuerde mich schlechter
+## informieren als gar keine, und das faellt beim Spielen fast nicht auf.
+func _merge_ally_memory(player_id: int) -> void:
+	if not system_memory.has(player_id):
+		return
+	for al in alliances:
+		if not _alliance_binds(al) or _alliance_terminated_by(al, player_id):
+			continue
+		var partner := _alliance_partner(al, player_id)
+		if partner < 0 or _telemetry_granted_to(al, player_id) < ShipTypes.TELEMETRY_MEMORY:
+			continue
+		var theirs: Dictionary = system_memory.get(partner, {})
+		for sid in theirs:
+			var their_e: Dictionary = theirs[sid]
+			# Ueber den Partner selbst sagt das nichts Neues — Stufe 4 schliesst Stufe 3 ein.
+			if int(their_e.get("owner_id", -1)) == partner:
+				continue
+			var mine: Dictionary = system_memory[player_id].get(sid, {})
+			if int(their_e.get("seen_turn", -1)) > int(mine.get("seen_turn", -1)):
+				system_memory[player_id][sid] = their_e.duplicate(true)
+
+
 ## Welche Telemetriestufe gewaehrt der Partner DIESEM Spieler? (Nicht umgekehrt.)
 ##
 ## ⚠ `telemetry_a` ist, was A dem B gewaehrt. Wer also als B fragt, liest `telemetry_a`.
@@ -14163,6 +14235,10 @@ func _hotseat_try_form_group(group_id: String) -> void:
 		_game_logger.log_alliance_event(current_turn, "formed", pa, pb, "", alliance_id, "",
 			{"telemetry_a": int(terms.get("telemetry_a", -1)),
 			"telemetry_b": int(terms.get("telemetry_b", -1))})
+		# FUT-49 Stufe 5 (AL-105) — Stufen 1/2 sind ein EINMALIGER Schnappschuss und fallen genau hier
+		# an. ⚠ Zweiter Schreiber in game_session.gd; nur einen zu aendern tarnt die Aenderung als
+		# wirkungslos (dieselbe Bauform wie #167, in dieser Stufe zum fuenften Mal).
+		_apply_telemetry_snapshot(pa, pb, terms)
 		# Phase 4 — reveal all stations to both new allies
 		for station in stations:
 			if station["owner_id"] == pa and pb not in station["discovered_by"]:

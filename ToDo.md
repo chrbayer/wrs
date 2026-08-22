@@ -2049,7 +2049,7 @@
   Ablationsmuster (`WRS_ABLATE`) liegt für jede Zeile bereit. Zusammen mit #111 zu planen, das denselben
   Aufbau braucht.
 
-- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 4 von 5 gebaut** (FUT-49 §7.11/§7.6,
+- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 5 von 5 gebaut** (FUT-49 §7.11/§7.6,
   Stufe 5; begonnen 2026-08-22).
   - **Gebaut (AL-101):** der Term existiert und die Sicht liest ihn. `telemetry_a`/`telemetry_b`, 0–4,
     **einseitig** (§7.6 E2-i); `flip_terms` tauscht sie wie die Zahlungen. Live-Sicht ab Stufe 3.
@@ -2136,7 +2136,26 @@
     Vorgabewerte, sonst bestünde es auch bei verworfenen Stufen. Ungeprüft zählt als FEHLSCHLAG, nicht
     als stilles Bestehen. Zurückgedrehter Server ⇒ FAIL, wie gewollt.
   - **⚠ `PROTOCOL_VERSION` 13 → 14** — die Stufen reisen in den `terms`.
-  - **Offen:** Stufen 1/2/4 (bisher wirkt nur
+  - **Gebaut (AL-105): jede Sprosse tut etwas anderes.** Nach §7.6s eigener Tabelle, alles auf
+    vorhandene Mechanik abgebildet: 1 = einmaliger Schnappschuss (Besitzer, keine Stärken), 2 = plus
+    genaue Werte, 3 = laufende Einsicht, 4 = zusätzlich das Gedächtnis des Partners über DRITTE.
+    Die Schnappschüsse altern (`seen_turn` bleibt stehen) — derselbe Zustand, den E2-iii nach Paktende
+    ohnehin vorsieht.
+  - ⚠ **Stufe 4 darf nie schlechter informieren als keine:** nur STRIKT NEUERE Einträge überschreiben.
+    Ohne den `seen_turn`-Vergleich überschreibt der alte Partnerstand frische eigene Aufklärung — die
+    höchste Stufe machte den Empfänger blinder, und beim Spielen fiele das fast nicht auf. Gegenprobe
+    vorhanden.
+  - ⚠ **Der Riegel prüft ALLE FÜNF Sprossen gegeneinander**, nicht 0 gegen 3. Er fand dabei sofort
+    einen Fehler in sich selbst: ohne einen DRITTEN Spieler im Szenario sind 3 und 4 nicht
+    unterscheidbar, weil Stufe 4 genau aus dem Wissen über Dritte besteht.
+  - ⚠ **Reihenfolge-Entscheidung, benannt statt versteckt:** der Merge hängt am Ende der
+    Pro-Spieler-Aktualisierung (sechs Aufrufstellen, kein gemeinsamer Durchgang). Folge ist eine
+    Asymmetrie von einer Runde — ich bekomme, was mein Verbündeter beim LETZTEN Blick wusste.
+  - **Simulation (25 Partien, Seed 8000):** Pakte 5,44 → 4,52 je Partie (p = 0,21, Mann-Whitney),
+    Auflösungen unverändert (42 → 41). ⚠ Kein Befund: ab der ersten Divergenz sind die Läufe trotz
+    gleichem Seed **nicht gepaart**, und n = 25 trägt diesen Unterschied nicht. Festgehalten als
+    „keine auffällige Verschiebung", nicht als Effekt.
+  - **Offen:** (5a) Vorgabe auf 0 · `blank_terms` auf `TELEMETRY_MIN` · Speicherformat · 5c/5d
     die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
     UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
     `PROTOCOL_VERSION` hoch).
