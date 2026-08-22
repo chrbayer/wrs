@@ -13147,10 +13147,10 @@ func _rebuild_negotiation_row(neg: Dictionary) -> void:
 		row.add_child(edit_btn)
 		# ⚠ Richtung wie bei den Zahlungen: `telemetry_a` ist, was A dem B gewährt. Wer als B liest,
 		# zeigt mit `telemetry_b` und sieht über `telemetry_a`.
-		var my_tel: int = terms.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT) if i_am_a \
-			else terms.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT)
-		var pt_tel: int = terms.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT) if i_am_a \
-			else terms.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)
+		var my_tel: int = terms.get("telemetry_a", ShipTypes.TELEMETRY_LEGACY) if i_am_a \
+			else terms.get("telemetry_b", ShipTypes.TELEMETRY_LEGACY)
+		var pt_tel: int = terms.get("telemetry_b", ShipTypes.TELEMETRY_LEGACY) if i_am_a \
+			else terms.get("telemetry_a", ShipTypes.TELEMETRY_LEGACY)
 		_build_terms_edit_form(edit_form, neg_id, partner_id,
 			terms.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID),
 			terms.get("term_rounds", 0), my_f, my_b, pt_f, pt_b,
@@ -13788,6 +13788,15 @@ func _normalize_alliances(arr: Array) -> Array:
 				"terminated_by", "termination_turn"]:
 			if a.has(k):
 				a[k] = int(a[k])
+		# ⚠ FUT-49 Stufe 5 — auch die TERME zurueck auf int. Nach einem JSON-Round-Trip sind sie Floats;
+		# heute liest jede Stelle sie durch `int()`, aber genau darauf zu bauen ist die Bauform von
+		# SV-25/SV-27. An der GRENZE koerzieren kostet nichts und haelt auch die naechste Lesestelle.
+		if a.get("terms") is Dictionary:
+			var tt: Dictionary = a["terms"]
+			for tk in ["notice_rounds", "term_rounds", "pay_a_fighters", "pay_a_bombers",
+					"pay_b_fighters", "pay_b_bombers", "telemetry_a", "telemetry_b"]:
+				if tt.has(tk):
+					tt[tk] = int(tt[tk])
 		out.append(a)
 	return out
 
@@ -13914,8 +13923,8 @@ func _get_vision_ally_ids(player_id: int) -> Array:
 ## Das ist derselbe Zustand, den E2-iii nach Paktende ohnehin vorsieht — der letzte Stand bleibt.
 func _apply_telemetry_snapshot(pa: int, pb: int, terms: Dictionary) -> void:
 	# ⚠ Richtung: `telemetry_a` ist, was A dem B GEWAEHRT — Empfaenger ist also pb.
-	_snapshot_one_way(pb, pa, int(terms.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)))
-	_snapshot_one_way(pa, pb, int(terms.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT)))
+	_snapshot_one_way(pb, pa, int(terms.get("telemetry_a", ShipTypes.TELEMETRY_LEGACY)))
+	_snapshot_one_way(pa, pb, int(terms.get("telemetry_b", ShipTypes.TELEMETRY_LEGACY)))
 
 
 ## Ein Schnappschuss von `grantor`s Systemen in `recipient`s Gedaechtnis.
@@ -13970,7 +13979,11 @@ func _merge_ally_memory(player_id: int) -> void:
 func _telemetry_granted_to(al: Dictionary, player_id: int) -> int:
 	var t: Dictionary = al.get("terms", {})
 	var is_a: bool = int(al.get("player_a", -1)) == player_id
-	return int(t.get("telemetry_a" if not is_a else "telemetry_b", ShipTypes.TELEMETRY_DEFAULT))
+	# ⚠ LEGACY, nicht DEFAULT: hier wird ein VORHANDENER Pakt gelesen. Fehlt das Feld, stammt der
+	# Datensatz von vor Stufe 5 und hatte volle Sicht aus dem blossen Bestehen (AL-48/49) — die darf ein
+	# Update ihm nicht nachtraeglich wegnehmen. DEFAULT ist die andere Frage: was ein NEUES Angebot
+	# bedeutet, in dem nichts steht. Seit 5a sind das zwei verschiedene Zahlen.
+	return int(t.get("telemetry_a" if not is_a else "telemetry_b", ShipTypes.TELEMETRY_LEGACY))
 
 
 ## AL-23a exception: true only while the alliance is INTACT — `active`, never under notice.

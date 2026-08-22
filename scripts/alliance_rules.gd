@@ -310,9 +310,19 @@ static func make_terms(notice: int, term: int, a_f: int, a_b: int, b_f: int, b_b
 		"pay_a_fighters": maxi(0, a_f), "pay_a_bombers": maxi(0, a_b),
 		"pay_b_fighters": maxi(0, b_f), "pay_b_bombers": maxi(0, b_b),
 		# FUT-49 Stufe 5: was A dem B gewaehrt und umgekehrt — EINSEITIG (§7.6 E2-i).
-		"telemetry_a": clamp_telemetry(default_telemetry() if tel_a == ShipTypes.TELEMETRY_UNSET else tel_a),
-		"telemetry_b": clamp_telemetry(default_telemetry() if tel_b == ShipTypes.TELEMETRY_UNSET else tel_b),
+		# ⚠ `fat_pact` ueberschreibt AUCH genannte Stufen — sonst misst der Arm nichts. Gemessen: mit dem
+		# Schalter nur auf der Vorgabe waren beide Arme bis auf die letzte Stelle identisch, weil AL-102
+		# die Heuristik IMMER beide Stufen nennen laesst und `default_telemetry()` damit nie befragt wird.
+		# Der Arm soll die alte WELT herstellen (jeder Pakt gibt volle Sicht), nicht nur die alte Vorgabe.
+		"telemetry_a": _forced_or(tel_a), "telemetry_b": _forced_or(tel_b),
 	}
+
+
+## Eine Stufe, wie sie in den Vertrag geht — oder die alte Welt, wenn der Ablationsarm sie erzwingt.
+static func _forced_or(v: int) -> int:
+	if OS.get_environment("WRS_ABLATE").split(",").has("fat_pact"):
+		return ShipTypes.TELEMETRY_LEGACY
+	return clamp_telemetry(default_telemetry() if v == ShipTypes.TELEMETRY_UNSET else v)
 
 
 static func clamp_telemetry(v: int) -> int:
@@ -328,8 +338,21 @@ static func clamp_telemetry(v: int) -> int:
 ## Wert eines Buendnisses bei?" —, und eine Frage misst man mit einem Schalter.
 ##
 ##     WRS_ABLATE=thin_pact
+## FUT-49 Stufe 5a — der duenne Basis-Pakt ist jetzt der AUSGELIEFERTE Zustand, nicht mehr die Ablation.
+##
+## ⚠ Der Schalter ist damit UMGEDREHT: `WRS_ABLATE=fat_pact` stellt das alte Verhalten her (Sicht aus dem
+## blossen Bestehen des Pakts), damit beide Arme weiter aus EINER Binary kommen (#174-Muster). Der alte
+## Name `thin_pact` bleibt als Synonym stehen — er steht in den archivierten Laufskripten, und ein still
+## wirkungsloser Ablationsschalter ist die Bauform, die hier schon einmal eine Aenderung als Nullbefund
+## getarnt hat (#167).
+##
+## ⚠ Und die 200-Partien-Messung von damals traegt hier NICHT mehr: sie verglich Sicht gegen Blindheit.
+## Jetzt gibt es einen Ersatz — Heuristik und LLM handeln die Stufe aus —, also ist es eine andere Frage.
 static func default_telemetry() -> int:
-	if OS.get_environment("WRS_ABLATE").split(",").has("thin_pact"):
+	var abl: PackedStringArray = OS.get_environment("WRS_ABLATE").split(",")
+	if abl.has("fat_pact"):
+		return ShipTypes.TELEMETRY_LEGACY
+	if abl.has("thin_pact"):
 		return ShipTypes.TELEMETRY_MIN
 	return ShipTypes.TELEMETRY_DEFAULT
 
@@ -343,14 +366,18 @@ static func flip_terms(t: Dictionary) -> Dictionary:
 		int(t.get("term_rounds", 0)),
 		int(t.get("pay_b_fighters", 0)), int(t.get("pay_b_bombers", 0)),
 		int(t.get("pay_a_fighters", 0)), int(t.get("pay_a_bombers", 0)),
-		int(t.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT)),
-		int(t.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)))
+		int(t.get("telemetry_b", ShipTypes.TELEMETRY_LEGACY)),
+		int(t.get("telemetry_a", ShipTypes.TELEMETRY_LEGACY)))
 
 
 ## What the OTHER pairs of an admission start from (Stufe 3′a): the bloc's two contract numbers, no
 ## payment — the proposer may not dictate what two other players pay each other.
 static func blank_terms(notice: int, term: int) -> Dictionary:
-	return make_terms(notice, term, 0, 0, 0, 0)
+	# FUT-49 Stufe 5a — ⚠ und fuer die Telemetrie AUSDRUECKLICH die Mindeststufe. Diese Funktion setzte
+	# fuer Zahlungen 0 und sagte zur Sicht NICHTS, landete damit auf der Vorgabe und diktierte den beiden
+	# anderen ausgerechnet die grosszuegigste Stufe — das Gegenteil ihrer eigenen Begruendung. Gemessen
+	# waren das 5,1 % aller Pakte.
+	return make_terms(notice, term, 0, 0, 0, 0, ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MIN)
 
 
 

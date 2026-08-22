@@ -2049,7 +2049,7 @@
   Ablationsmuster (`WRS_ABLATE`) liegt für jede Zeile bereit. Zusammen mit #111 zu planen, das denselben
   Aufbau braucht.
 
-- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 5 von 5 gebaut** (FUT-49 §7.11/§7.6,
+- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — **Stufe 5 VOLLSTAENDIG gebaut** (FUT-49 §7.11/§7.6,
   Stufe 5; begonnen 2026-08-22).
   - **Gebaut (AL-101):** der Term existiert und die Sicht liest ihn. `telemetry_a`/`telemetry_b`, 0–4,
     **einseitig** (§7.6 E2-i); `flip_terms` tauscht sie wie die Zahlungen. Live-Sicht ab Stufe 3.
@@ -2155,7 +2155,34 @@
     Auflösungen unverändert (42 → 41). ⚠ Kein Befund: ab der ersten Divergenz sind die Läufe trotz
     gleichem Seed **nicht gepaart**, und n = 25 trägt diesen Unterschied nicht. Festgehalten als
     „keine auffällige Verschiebung", nicht als Effekt.
-  - **Offen:** (5a) Vorgabe auf 0 · `blank_terms` auf `TELEMETRY_MIN` · Speicherformat · 5c/5d
+  - **Gebaut (AL-106): 5a — der Pakt allein gibt nichts mehr.** `TELEMETRY_DEFAULT` = 0, `blank_terms`
+    ausdrücklich auf `TELEMETRY_MIN`. ⚠ **Eine Konstante war zwei Fragen:** „im Angebot nicht genannt"
+    und „im Datensatz nicht vorhanden" waren dieselbe Zahl, weil beide 3 waren. Jetzt getrennt —
+    `TELEMETRY_LEGACY` = 3 hält die Sicht eines Bündnisses aus einem ALTEN Spielstand, das sie aus dem
+    bloßen Bestehen hatte. Beide Hälften einzeln gegengeprüft; als Paar geprüft, weil jede allein
+    trivial erfüllbar wäre (überall 0 = alte Stände verlieren lautlos Sicht; überall 3 = 5a wirkungslos).
+  - **Speicherformat:** der Round-Trip-Test handelt 1/4 aus (weder Vorgabe noch Legacy) und prüft sie
+    nach dem Laden; Terme werden an der Ladegrenze auf `int` koerziert (SV-25-Lehre). Gegenprobe schlägt an.
+  - ⚠ **Der erste Messversuch hat NICHTS gemessen — und das ist der Fund.** Beide Arme lieferten bis auf
+    die letzte Stelle identische Zahlen bei identischer Stufenverteilung. Ursache ist kein Fehler,
+    sondern eine Folge von AL-102: **die Heuristik nennt IMMER beide Stufen**, also wird
+    `default_telemetry()` nie befragt und ein Schalter auf der VORGABE ist im Heuristik-Zweig
+    wirkungslos. Ich hatte den Schalter vorher verifiziert — aber am Aufruf, den die Sim nie macht.
+    - **Folge, festzuhalten:** 5a wirkt nur dort, wo niemand eine Stufe nennt — **LLM-Zweig** (drei
+      Viertel der Verhandlungen) und **menschliches Spiel**. Im Heuristik-Zweig ist die Vorgabe toter Code.
+    - Der Arm stellt jetzt die alte WELT her statt der alten Vorgabe (`fat_pact` überschreibt auch
+      genannte Stufen); verifiziert an beiden Fällen, mit und ohne Nennung.
+  - **Messung 5a (2 × 200 Partien, Seed 5000, vorregistriert, Bonferroni p < 0,0125):**
+    - **Auflösungen 2,09 → 1,57 je Partie (−25 %), p = 0,0007 — hält.** Das ausgehandelte Regime löst
+      seltener auf als die alte Welt mit immer voller Sicht. Dieselbe Richtung wie #159/#160, aber
+      **nicht mehr über Blindheit**: die Stufen werden ja verhandelt.
+    - Pakte 4,33 → 4,92 (p = 0,037) — **hält der Korrektur NICHT stand**, kein Befund.
+    - Geteilte Siege 44 → 59 von 200 (p = 0,19), Alleinsiege 80 → 64 (p = 0,17), Zeitabläufe unverändert
+      — nichts davon trägt.
+    - ⚠ Erste Auswertung las `winners`/`winner_ids`; das Feld heißt `winner_shared`. Ergebnis war
+      **0,00 mit SD 0 in beiden Armen** — eine Kennzahl exakt auf einer Konstante ist verdächtig, nicht
+      bestätigend.
+  - **Offen:** 5c (empfangenes Wissen bleibt nach Paktende) · 5d (Heuristik bewertet den Term beim ANNEHMEN)
     die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
     UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
     `PROTOCOL_VERSION` hoch).

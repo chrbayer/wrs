@@ -22,6 +22,7 @@ func _init() -> void:
 	_test_grammar_with_state_offers_it()
 	_test_option_line_names_the_levels()
 	_test_every_rung_differs()
+	_test_default_is_dark_but_legacy_is_not()
 	_test_level4_never_downgrades()
 	if _fails.is_empty():
 		print("[telemetry] RESULT PASS — Sicht folgt der Stufe, und die Richtung stimmt")
@@ -396,3 +397,39 @@ func _mk_sys(game: Node, id: int, owner: int, f: int, b: int, bat: int) -> StarS
 	sy.battery_count = bat
 	sy.position = Vector2(120 * id, 100)
 	return sy
+
+
+## FUT-49 Stufe 5a (AL-106) — der Pakt allein gibt NICHTS mehr, ein ALTER Pakt aber schon.
+##
+## ⚠ Das ist ein PAAR, und nur als Paar taugt es. Die eine Haelfte allein liesse sich erfuellen, indem
+## man ueberall 0 einsetzt (dann verlieren alte Spielstaende lautlos ihre Sicht); die andere allein,
+## indem man ueberall 3 laesst (dann ist 5a wirkungslos und der Schalter tut nichts — die Bauform, die
+## in diesem Projekt schon einmal eine Aenderung als Nullbefund getarnt hat).
+func _test_default_is_dark_but_legacy_is_not() -> void:
+	# (a) NEUER Vertrag ohne genannte Stufen: das Basis-Buendnis ist Nichtangriff, sonst nichts.
+	var bare: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0)
+	if int(bare["telemetry_a"]) != ShipTypes.TELEMETRY_MIN \
+			or int(bare["telemetry_b"]) != ShipTypes.TELEMETRY_MIN:
+		_fails.append("5a wirkungslos: ein Vertrag ohne genannte Stufe gibt weiter Sicht (%s)" % str(bare))
+
+	# ... und auch die uebrigen Paare einer Blockaufnahme, die vorher die GROSSZUEGIGSTE Stufe bekamen.
+	var blank: Dictionary = AllianceRules.blank_terms(ShipTypes.ALLIANCE_NOTICE_MID, 20)
+	if int(blank["telemetry_a"]) != ShipTypes.TELEMETRY_MIN \
+			or int(blank["telemetry_b"]) != ShipTypes.TELEMETRY_MIN:
+		_fails.append("blank_terms diktiert zwei Dritten weiter eine Sichtstufe: %s" % str(blank))
+
+	var game: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.alliances = [{"id": "al_bare", "player_a": 0, "player_b": 1, "status": "active",
+		"terms": bare}]
+	if not game._get_vision_ally_ids(0).is_empty() or not game._get_vision_ally_ids(1).is_empty():
+		_fails.append("ein Pakt ohne vereinbarte Stufe gewaehrt trotzdem Sicht — 5a ist wirkungslos")
+
+	# (b) ALTER Datensatz, ganz ohne `terms`: der stammt von vor Stufe 5 und hatte Sicht aus dem blossen
+	# Bestehen des Pakts. Ein Update darf sie ihm nicht nachtraeglich wegnehmen.
+	game.alliances = [{"id": "al_old", "player_a": 0, "player_b": 1, "status": "active"}]
+	if not (1 in game._get_vision_ally_ids(0)) or not (0 in game._get_vision_ally_ids(1)):
+		_fails.append("ein Buendnis aus einem ALTEN Spielstand hat beim Laden seine Sicht verloren — "
+			+ "der Spieler sieht ohne Zutun weniger als vor dem Update")
+	root.remove_child(game)
+	game.free()

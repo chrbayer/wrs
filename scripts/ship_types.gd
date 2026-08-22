@@ -58,7 +58,11 @@ const TELEMETRY_SNAP_COARSE: int = 1     # Schnappschuss, grob: Besitzer ja, Sta
 const TELEMETRY_SNAP_EXACT: int = 2      # Schnappschuss, exakt: plus genaue Werte
 const TELEMETRY_LIVE: int = 3            # ab hier laufende Einsicht statt Schnappschuss
 const TELEMETRY_MEMORY: int = 4          # live PLUS das Gedaechtnis des Partners ueber DRITTE
-const TELEMETRY_DEFAULT: int = 3
+const TELEMETRY_DEFAULT: int = 0         # FUT-49 Stufe 5a: ein Pakt OHNE genannte Stufe gibt keine Sicht
+## ⚠ NICHT dasselbe wie TELEMETRY_DEFAULT, seit 5a: das hier ist, was ein Datensatz OHNE das Feld
+## bedeutet — ein Spielstand oder ein Bündnis von vor Stufe 5. Der bekam volle Sicht aus dem blossen
+## Bestehen des Pakts (AL-48/49), und die darf ihm ein Update nicht nachträglich wegnehmen.
+const TELEMETRY_LEGACY: int = 3
 # ⚠ Platzhalter fuer "nicht angegeben" in `make_terms`. Muss AUSSERHALB des gueltigen Bereichs liegen
 # und darf sich nicht mit einer ungueltigen Eingabe ueberschneiden, die geklemmt werden soll: -1 tat
 # genau das und liess den Klemmtest (-7) in den Vorgabezweig laufen.

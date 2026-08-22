@@ -714,10 +714,10 @@ static func diplomacy_options(state: Dictionary) -> String:
 		# ⚠ Die RICHTUNG haengt an `is_a`: `telemetry_a` ist, was A dem B gewaehrt. Wer als B liest,
 		# bekommt telemetry_a als "sie zeigen dir" — vertauscht sieht die Zeile voellig normal aus.
 		if not _ablated("telemetry"):
-			var they_show: int = int(t.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT)) if is_a \
-				else int(t.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT))
-			var you_show: int = int(t.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)) if is_a \
-				else int(t.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT))
+			var they_show: int = int(t.get("telemetry_b", ShipTypes.TELEMETRY_LEGACY)) if is_a \
+				else int(t.get("telemetry_a", ShipTypes.TELEMETRY_LEGACY))
+			var you_show: int = int(t.get("telemetry_a", ShipTypes.TELEMETRY_LEGACY)) if is_a \
+				else int(t.get("telemetry_b", ShipTypes.TELEMETRY_LEGACY))
 			terms_s += " [sight: they show you %d, you show them %d, of %d]" % [
 				they_show, you_show, ShipTypes.TELEMETRY_MAX]
 		# Deciding whether to ACCEPT is the same question as whether to propose, seen from the other side —
@@ -823,8 +823,8 @@ static func diplomacy_options(state: Dictionary) -> String:
 					# uns zeigt. Ohne diese Haelfte wiederholt das Gegenangebot die vorliegende Stufe.
 					if not _ablated("telemetry"):
 						on_table += ", sight %d to you / %d to them" % [
-							int(ct.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)),
-							int(ct.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT))]
+							int(ct.get("telemetry_a", ShipTypes.TELEMETRY_LEGACY)),
+							int(ct.get("telemetry_b", ShipTypes.TELEMETRY_LEGACY))]
 					break
 			verb = "negotiate to COUNTER their standing offer%s (your numbers replace theirs)" % on_table
 		lines.append("- player %d — %s%s%s%s%s" % [

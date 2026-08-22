@@ -41,6 +41,12 @@ func _init() -> void:
 					  {"is_ai": true, "tactic": Player.AiTactic.RUSH, "name": ""}])
 	var saved: Dictionary = game.game_ruleset.to_dict()
 	print("[save] ruleset at save time: ", saved)
+	# FUT-49 Stufe 5 (AL-106) — ein Pakt mit einer AUSGEHANDELTEN Sichtstufe muss den Round-Trip
+	# ueberstehen. ⚠ Bewusst 1 und 4: keiner der beiden ist die Vorgabe UND keiner ist der
+	# Alt-Datensatz-Wert 3. Faellt `terms` beim Speichern weg, springt jeder Pakt beim Laden auf 3 —
+	# also volle Sicht, lautlos, und ein Vertrag mit voller Sicht sieht voellig normal aus.
+	game.alliances = [{"id": "al_sv", "player_a": 0, "player_b": 1, "status": "active",
+		"terms": AllianceRules.make_terms(5, 20, 0, 0, 0, 0, 1, ShipTypes.TELEMETRY_MAX)}]
 	game.save_game(SLOT)
 
 	# The real failure mode: the setup screen now holds a different configuration.
@@ -64,12 +70,21 @@ func _init() -> void:
 	for k in saved:
 		if saved[k] != loaded.get(k, null):
 			mismatches.append("%s saved=%s loaded=%s" % [k, saved[k], loaded.get(k, null)])
-	var ok: bool = loaded_ok and mismatches.is_empty()
+	var tel_ok := false
+	if not game.alliances.is_empty():
+		var lt: Dictionary = (game.alliances[0] as Dictionary).get("terms", {})
+		tel_ok = int(lt.get("telemetry_a", -1)) == 1 \
+			and int(lt.get("telemetry_b", -1)) == ShipTypes.TELEMETRY_MAX
+		if not tel_ok:
+			print("[save]   MISMATCH telemetry levels did not survive: ", lt)
+	else:
+		print("[save]   MISMATCH no alliance after load — the telemetry check ran on NOTHING")
+	var ok: bool = loaded_ok and mismatches.is_empty() and tel_ok
 	if not loaded_ok:
 		print("[save] load_game returned false")
 	for m in mismatches:
 		print("[save]   MISMATCH ", m)
-	print("[save] RESULT %s — %d/%d module toggles survived the round trip" % [
+	print("[save] RESULT %s — %d/%d module toggles + negotiated telemetry survived the round trip" % [
 		"PASS" if ok else "FAIL", saved.size() - mismatches.size(), saved.size()])
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/%s.json" % SLOT))
