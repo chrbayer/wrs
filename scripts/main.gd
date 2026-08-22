@@ -13812,9 +13812,23 @@ func _get_vision_ally_ids(player_id: int) -> Array:
 		if _alliance_terminated_by(al, player_id):
 			continue
 		var partner := _alliance_partner(al, player_id)
-		if partner >= 0:
+		if partner < 0:
+			continue
+		# FUT-49 Stufe 5 (§7.6) — Sicht kommt aus dem TERM, nicht mehr aus dem blossen Bestehen des
+		# Pakts. Massgeblich ist, was der PARTNER MIR gewaehrt, nicht was ich ihm: die Stufe ist
+		# einseitig (E2-i), und wer sie verwechselt, dreht die Richtung lautlos um.
+		if _telemetry_granted_to(al, player_id) >= ShipTypes.TELEMETRY_LIVE:
 			ids.append(partner)
 	return ids
+
+
+## Welche Telemetriestufe gewaehrt der Partner DIESEM Spieler? (Nicht umgekehrt.)
+##
+## ⚠ `telemetry_a` ist, was A dem B gewaehrt. Wer also als B fragt, liest `telemetry_a`.
+func _telemetry_granted_to(al: Dictionary, player_id: int) -> int:
+	var t: Dictionary = al.get("terms", {})
+	var is_a: bool = int(al.get("player_a", -1)) == player_id
+	return int(t.get("telemetry_a" if not is_a else "telemetry_b", ShipTypes.TELEMETRY_DEFAULT))
 
 
 ## AL-23a exception: true only while the alliance is INTACT — `active`, never under notice.

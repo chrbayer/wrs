@@ -2049,7 +2049,23 @@
   Ablationsmuster (`WRS_ABLATE`) liegt für jede Zeile bereit. Zusammen mit #111 zu planen, das denselben
   Aufbau braucht.
 
-- **#102** **Gegenseitige Sichtbarkeit verhandelbar machen** (FUT-49 §7.11). Heute ist geteilte Sicht
+- **#102 ⚙ Gegenseitige Sichtbarkeit verhandelbar machen — Schritt 1 von 5 gebaut** (FUT-49 §7.11/§7.6,
+  Stufe 5; begonnen 2026-08-22).
+  - **Gebaut (AL-101):** der Term existiert und die Sicht liest ihn. `telemetry_a`/`telemetry_b`, 0–4,
+    **einseitig** (§7.6 E2-i); `flip_terms` tauscht sie wie die Zahlungen. Live-Sicht ab Stufe 3.
+    Prüfschritt `run_checks.sh tele`, gegengeprüft — er fängt auch eine **vertauschte Richtung**, die
+    sonst lautlos bliebe.
+  - ⚠ **Vorgabe 3, mit Absicht:** das ist genau, was ein Pakt heute automatisch gibt (AL-53). Der
+    Schritt ist damit verhaltenserhaltend — alle 33 Prüfschritte grün, ohne dass sich etwas ändert.
+  - ⚠ **Reihenfolge gegenüber §8 getauscht, mit Begründung:** der Plan nennt 5a (Sicht wegnehmen)
+    zuerst. Das erzeugt einen Zwischenstand, in dem Bündnisse schlechter sind und es keinen Ersatz
+    gibt — nicht sinnvoll messbar. Erst den Term mit verhaltenserhaltender Vorgabe, dann die Vorgabe
+    kippen, folgt §8s eigenem Prinzip „erst was nichts an den Regeln ändert".
+  - **Offen:** 5a Vorgabe auf 0 (⚠ Balance-Eingriff, Messung Pflicht) · Stufen 1/2/4 (bisher wirkt nur
+    die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
+    UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
+    `PROTOCOL_VERSION` hoch).
+  - Ursprünglich: Heute ist geteilte Sicht
   automatisch (AL-48/AL-49) und nicht Teil der Bedingungen. Als zweiseitige Bedingung wäre sie ein echter
   Preis — „ich sehe dich, du mich nicht" kann man verlangen oder zahlen. Berührt `_get_vision_ally_ids`,
   `serialize_for_player` und AL-23b, ist also **keine Beigabe zum Cliquen-Umbau**, sondern eine eigene

@@ -44,6 +44,18 @@ const MIN_PRODUCTION_RATE: int = 1
 const MAX_PRODUCTION_RATE: int = 8
 
 # Alliance constants (FUT-29)
+# FUT-49 Stufe 5 (§7.6) — Telemetrie als EINE geordnete, EINSEITIGE Stufe. Zwei Zahlen je Pakt: was ich
+# dir gewaehre, und was du mir gewaehrst. Monoton in Wert und Preis, damit ein Modell "Stufe 3 kostet mehr
+# als Stufe 2" bewerten kann statt einer Flag-Kombination.
+#   0 keine (Basis-Bündnis: nur Nichtangriff)   1 Schnappschuss grob   2 Schnappschuss exakt
+#   3 live exakt (laufende Einsicht)            4 live + mein Gedaechtnis ueber Dritte
+# ⚠ VORGABE 3, und das ist Absicht: Stufe 3 ist genau das, was ein Pakt HEUTE automatisch gibt (AL-53).
+# Der Term wird damit zunaechst verhaltenserhaltend eingefuehrt; die Vorgabe auf 0 zu senken ist der
+# Balance-Eingriff (§8 Stufe 5a) und gehoert in einen eigenen, eigens gemessenen Schritt.
+const TELEMETRY_MIN: int = 0
+const TELEMETRY_MAX: int = 4
+const TELEMETRY_LIVE: int = 3            # ab hier laufende Einsicht statt Schnappschuss
+const TELEMETRY_DEFAULT: int = 3
 const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation expires
 # FUT-37: opening gate on NEW alliances (LLM players). A round-1 alliance is blind — no scouting intel and
 # no identified shared threat. Proposing/approving a NEW alliance is allowed only from this turn on AND once

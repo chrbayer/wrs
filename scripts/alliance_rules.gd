@@ -298,21 +298,36 @@ static func clamp_notice(notice: int) -> int:
 
 ## An offer stated from A's side. The only builder of a full term set; `blank_terms` and `flip_terms`
 ## work on what it produces.
-static func make_terms(notice: int, term: int, a_f: int, a_b: int, b_f: int, b_b: int) -> Dictionary:
+## ⚠ `tel_a`/`tel_b` sind OPTIONAL, obwohl Vorgabewerte in diesem Projekt schon einmal eine vergessene
+## Aufrufstelle versteckt haben (#155). Hier waeren es 23 Aufrufer in 7 Dateien, die meisten Tests, in
+## denen Telemetrie keine Rolle spielt — der Riegel sitzt deshalb auf dem PFAD statt auf der Signatur:
+## `pact_term_test` faehrt die echte Kette Angebot → Pakt und prueft, dass die Stufe ankommt.
+static func make_terms(notice: int, term: int, a_f: int, a_b: int, b_f: int, b_b: int,
+		tel_a: int = ShipTypes.TELEMETRY_DEFAULT, tel_b: int = ShipTypes.TELEMETRY_DEFAULT) -> Dictionary:
 	return {
 		"notice_rounds": clamp_notice(notice), "term_rounds": clamp_term(term),
 		"pay_a_fighters": maxi(0, a_f), "pay_a_bombers": maxi(0, a_b),
 		"pay_b_fighters": maxi(0, b_f), "pay_b_bombers": maxi(0, b_b),
+		# FUT-49 Stufe 5: was A dem B gewaehrt und umgekehrt — EINSEITIG (§7.6 E2-i).
+		"telemetry_a": clamp_telemetry(tel_a), "telemetry_b": clamp_telemetry(tel_b),
 	}
+
+
+static func clamp_telemetry(v: int) -> int:
+	return clampi(v, ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX)
 
 
 ## The same contract seen from the other side: payments swap, the two contract numbers do not — they
 ## bind both parties equally and have no direction.
 static func flip_terms(t: Dictionary) -> Dictionary:
+	# ⚠ Die Telemetriestufen tauschen MIT — sie sind einseitig wie die Zahlungen. Vergisst man sie hier,
+	# gewaehrt die gespiegelte Sicht des Vertrags plötzlich die falsche Richtung, und zwar lautlos.
 	return make_terms(int(t.get("notice_rounds", ShipTypes.ALLIANCE_NOTICE_MID)),
 		int(t.get("term_rounds", 0)),
 		int(t.get("pay_b_fighters", 0)), int(t.get("pay_b_bombers", 0)),
-		int(t.get("pay_a_fighters", 0)), int(t.get("pay_a_bombers", 0)))
+		int(t.get("pay_a_fighters", 0)), int(t.get("pay_a_bombers", 0)),
+		int(t.get("telemetry_b", ShipTypes.TELEMETRY_DEFAULT)),
+		int(t.get("telemetry_a", ShipTypes.TELEMETRY_DEFAULT)))
 
 
 ## What the OTHER pairs of an admission start from (Stufe 3′a): the bloc's two contract numbers, no

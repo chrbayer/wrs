@@ -31,7 +31,7 @@
 #  20. hotseat two humans + an AI play three rounds; the handover screen stays leavable (UI-43)
 #  21. mp      MP integration: FUT-45 toggles, FUT-46 ordering, protocol, AI diplomacy, two humans
 #
-# Usage: ./run_checks.sh [step ...]  (parse sim snap state save al69 alhaz blip raid notice term stats
+# Usage: ./run_checks.sh [step ...]  (parse sim snap state tele save al69 alhaz blip raid notice term stats
 # defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit
 # hotseat mp)
 # Exits non-zero if any step fails. Each step prints one PASS/FAIL line.
@@ -45,7 +45,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim snap state save al69 alhaz blip raid notice term stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
+    STEPS=(parse sim snap state tele save al69 alhaz blip raid notice term stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -127,6 +127,18 @@ run_state() {
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL" | sed 's/^/   /'
     verdict "$rc" "state" "_build_state survives an ai_state loaded from JSON"
+}
+
+run_telemetry() {
+    step_header "tele"
+    local out rc
+    # FUT-49 Stufe 5: Sicht kommt aus dem TERM, nicht aus dem Bestehen des Pakts — und die Stufe ist
+    # EINSEITIG. Die Richtung ist die Fehlerquelle: sie dreht sich lautlos um, und ein Pakt, der Sicht
+    # falschherum gibt, sieht von aussen normal aus.
+    out=$("$GODOT" --headless --script res://tools/telemetry_test.gd 2>&1 | grep -E "^\[telemetry\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL" | sed 's/^/   /'
+    verdict "$rc" "tele" "vision follows the negotiated telemetry level, in the right direction"
 }
 
 run_save() {
@@ -418,6 +430,7 @@ for step in "${STEPS[@]}"; do
         sim)   run_sim ;;
         snap)  run_snap ;;
         state) run_state ;;
+        tele)  run_telemetry ;;
         save)  run_save ;;
         al69)  run_al69 ;;
         alhaz) run_alhaz ;;
