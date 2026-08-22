@@ -2574,8 +2574,33 @@
     können jetzt gar nicht mehr entstehen. Er muss wiederholt werden, sobald llama wieder geladen ist,
     sonst vergleicht man zwei Regelwerke.
 
-- **#181 ⚙ Entscheidungsqualität dreier Modelle vergleichen — ohne eine einzige Partie** (Wunsch des
-  Nutzers, 2026-08-18: qwen-moe gegen qwen3.8-27B gegen llama3.3-70B).
+- **#181 ✅ Entscheidungsqualität ohne eine einzige Partie — aus drei Modellen wurden SIEBEN** (Wunsch des
+  Nutzers, 2026-08-18: qwen-moe gegen qwen3.8-27B gegen llama3.3-70B; abgeschlossen 2026-08-22).
+  - **Endstand: sieben Modelle auf zwei Strängen**, alle unter derselben Grammatik (LM-99 + LM-100):
+    gemma-4-31B dicht, gemma-4-26B-A4B, qwen-moe 35B-A3B, qwen3.8-27B, Muse-Glimmer-30B, Magnum v4 72B,
+    llama3.3-70B. Auswertungen in `docs/sim-runs/snapshot-ab/ANALYSIS.md` (§6–§10) und
+    `docs/sim-runs/decision-ab-181/ANALYSIS.md`.
+  - **Was trägt:** Stufe 1 trennt die Modelle deutlich (Zitatquote 1/40 bis 28/40, 8 von 21 Paaren
+    überstehen Bonferroni); llama schlägt am wenigsten vor (p = 0,0013); Muse dupliziert am meisten
+    (p = 0,0121); qwen-moe schlägt mehr vor als drei andere (p = 0,0063).
+  - ⚠ **Was NICHT trägt — und das ist der Hauptbefund:** die **Annahmequoten trennen die Modelle nicht**
+    (nach Korrektur kein Paar signifikant), und nach EINER Runde ist der Gebietsstand bei allen sieben
+    in **64 %** der Entscheidungen identisch. Die Modelle denken verschieden und tun kurzfristig meist
+    dasselbe.
+  - ⚠ **Frage (3) hat sich als Kennzahl selbst widerlegt.** Der Ablationstest (`VORAB-lm115-test.md`)
+    zeigt: qwen-moe zitiert am häufigsten und reagiert am wenigsten, llama zitiert nie und reagiert als
+    einziges nachweisbar. **Zitieren misst Rhetorik, nicht Verwendung** — künftige Prompt-Änderungen
+    brauchen eine Ablation, kein Auszählen von Erwähnungen. Das betrifft rückwirkend die Begründung von
+    AL-97 (#175).
+  - **Nebenertrag, der den Aufwand allein gerechtfertigt hätte:** drei Fehler in unserem Code bzw.
+    unserer Konfiguration (LM-99, LM-100, LM-101) und ein Spielfehler (SV-27), alle nur sichtbar
+    geworden, weil neue Modelle als Prüfsteine dienten. Kein einziger Modellfehler.
+  - **Stufe 2 des Strangs ist eingestellt** (Nutzerentscheidung): ihr eingefrorener Satz kann LM-100
+    nicht tragen, gemma setzt dort jede ID auf `-1`. Der Schnappschuss-Strang übernimmt die Zugqualität.
+  - ⚠ **Lehre zur Kostenschätzung:** Latenzen sind zwischen den Strängen NICHT umrechenbar — 12
+    wiederkehrende Bretter (Cache greift) gegen 40 verschiedene ergaben beim selben Modell 34 s gegen
+    104 s. Eine Schätzung lag dadurch um den Faktor 3 daneben.
+  - Ursprüngliche Fassung:
   - **Der Hebel ist die Messform, nicht die Rechenzeit.** Bisher kostete jeder LLM-Vergleich einen
     Achtpartien-Lauf (5–28 h), war **ungepaart** (#173) und darum nur bei krassen Unterschieden lesbar.
     Statt dessen bekommt jedes Modell **denselben festen Satz archivierter Stage-1-Anfragen** vorgelegt:
