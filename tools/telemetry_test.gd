@@ -611,6 +611,12 @@ func _test_prompt_matches_the_shipped_rule() -> void:
 	# Und die Vorgabe muss aus der Konstante kommen, nicht aus einer getippten Zahl.
 	if not tel.contains("signs %d / %d" % [ShipTypes.TELEMETRY_DEFAULT, ShipTypes.TELEMETRY_DEFAULT]):
 		_fails.append("der Prompt nennt eine andere Vorgabe als TELEMETRY_DEFAULT")
+	# ⚠ Und die zweite Haelfte der Regel: das Modell muss seine EIGENE Verwundbarkeit kennen, sonst kann
+	# es die Gewaehren-Seite gar nicht anwenden. Sie stand im Prompt vorher ueberhaupt nicht.
+	if not LlmPromptBuilder.system_prompt().contains("YOUR EXPOSURE") \
+			and not _state_block_has_exposure():
+		_fails.append("das Modell erfährt seine eigene Verwundbarkeit nicht — die Gewähren-Seite der "
+			+ "Regel ist für den LLM-Zweig damit unanwendbar")
 
 	# ⚠ Und die Zahl gehört AN DIE OPTION, sonst ist die Anweisung im Regelblock ohne Datengrundlage.
 	var players: Array = []
@@ -627,6 +633,28 @@ func _test_prompt_matches_the_shipped_rule() -> void:
 		"battery_count": 0, "seen_turn": 6}}}
 	var st: Dictionary = AiController._build_state(0, Player.AiTactic.LLM, sl, [], mem,
 		[], [], [], {}, [], 9, [], [], players)
-	if not LlmPromptBuilder.partner_situation(st, 1).contains("unseen="):
+	var sit: String = LlmPromptBuilder.partner_situation(st, 1)
+	if not sit.contains("unseen="):
 		_fails.append("die Optionszeile nennt die Unkenntnis nicht — das Modell kann sie nicht selbst "
 			+ "ausrechnen, `size>=Xx` sagt nur DASS beschnitten wurde, nicht um wie viel")
+	# ⚠ ToDo #190: die Punktschaetzung (AI-82) muss NEBEN der Schranke stehen — beide, nicht eine.
+	# Nur die Schranke liess die Korrektur beim Modell liegen; nur die Schaetzung verlöre, was sicher ist.
+	if not sit.contains("size>=") or not sit.contains("size~"):
+		_fails.append("die Optionszeile trägt nicht BEIDE Größenangaben (Schranke und Schätzung): %s" % sit)
+
+
+## Steht die eigene Verwundbarkeit im Zustandsblock? (Sie gehoert dorthin, nicht in die festen Regeln.)
+func _state_block_has_exposure() -> bool:
+	var players: Array = []
+	for i in range(3):
+		players.append(Player.new(i, "p%d" % i, true, Player.AiTactic.LLM))
+	var sl: Array[StarSystem] = []
+	for i in range(6):
+		var sy := StarSystem.new()
+		sy.system_id = i
+		sy.owner_id = 0 if i < 2 else 1
+		sy.position = Vector2(90 * i, 80)
+		sl.append(sy)
+	var st: Dictionary = AiController._build_state(0, Player.AiTactic.LLM, sl, [], {},
+		[], [], [], {}, [], 9, [], [], players)
+	return LlmPromptBuilder.world_state(st).contains("YOUR EXPOSURE")

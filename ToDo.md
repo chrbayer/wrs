@@ -2340,10 +2340,21 @@
     das Modell kann es nicht ausrechnen (#175-Lehre).
   - **Riegel:** prüft, dass der Absatz „IGNORANCE" nennt, die Sprossen unterscheidbar erklärt, die
     Vorgabe aus `TELEMETRY_DEFAULT` formatiert und `unseen=` in der Optionszeile steht.
-  - **Offen:** der **AI-82-Schätzer** erreicht den LLM weiterhin nicht — er bekommt die Schranke
-    `size>=Xx` (AL-98). Das ist eine bewusste Entscheidung von AL-98 („eine einseitig beschnittene Zahl
-    als BOUND"), aber inzwischen gibt es eine gemessen bessere Punktschätzung (Treffer 62 % → 70 %).
-    ⚠ Eine Messung wert, aber eine Revision von AL-98 — nicht nebenbei zu machen.
+  - **✅ Nachgezogen in #190** (siehe unten).
+
+- **#190 ✅ Der LLM bekommt dieselben Zahlen wie die Heuristik** (AL-98/AL-103 erweitert, 2026-08-23).
+  - **Punktschätzung NEBEN der Schranke:** `size>=Xx` (was sicher ist) plus `size~Xx` (AI-82s
+    Erwartungswert) plus `unseen=NN%`. ⚠ Nicht statt der Schranke — AL-98s Begründung bleibt gültig,
+    aber die Korrektur beim Modell liegen zu lassen war willkürlich, seit die Heuristik eine gemessen
+    bessere Schätzung hat (Treffer 62 % → 70 %). Beide Zweige entscheiden jetzt aus denselben Zahlen.
+  - **Eigene Verwundbarkeit:** `YOUR EXPOSURE` im Zustandsblock, aus `buildup_mode`. Sie kam im Prompt
+    ÜBERHAUPT nicht vor — seit AL-102 hängt daran, wie viel Sicht gewährt wird, der LLM-Zweig konnte
+    die halbe Regel also gar nicht anwenden.
+  - Beide Zusätze mit Gegenprobe verriegelt: fehlt eine, schlägt der Riegel an.
+  - ⚠ **Das ist eine Struktur-Aussage, keine Wirkungs-Aussage.** Ob das Modell die Zahlen NUTZT, ist
+    damit nicht gezeigt; die letzte Messung dazu war ernüchternd (4 von 16 Verhandlungen nannten eine
+    Stufe, 3 davon die Vorgabe). Ausdrücklich so vom Nutzer abgegrenzt: „was daraus gemacht wird, steht
+    auf einem anderen Papier."
 
 # Offene Tests
 

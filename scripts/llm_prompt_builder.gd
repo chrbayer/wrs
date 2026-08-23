@@ -1883,6 +1883,12 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 			if _est > 0:
 				var _dark: float = clampf(1.0 - float(theirs.size()) / float(_est), 0.0, 1.0)
 				tok.append("unseen=%d%%" % int(round(_dark * 100.0)))
+				# ToDo #190 — und die PUNKTSCHAETZUNG daneben (AI-82), dieselbe Zahl, mit der die
+				# Heuristik rechnet. ⚠ NEBEN die Schranke, nicht statt ihrer: `size>=` bleibt das, was
+				# sicher ist, `size~` ist der Erwartungswert. Die Schranke allein liess die Korrektur
+				# beim Modell liegen; gemessen hat der Schaetzer die Trefferquote der Heuristik von
+				# 62 % auf 70 % gehoben, und diese Rechnung dem LLM vorzuenthalten waere willkuerlich.
+				tok.append("size~%.1fx" % (float(_est) / float(owned.size())))
 
 	# ⚠ THE VERDICT, in the position CAN-TAKE occupies. A pact that leaves no growth room is a trap
 	# whatever else it offers: it buys security at the price of every remaining option.
@@ -2308,6 +2314,15 @@ static func world_state(state: Dictionary) -> String:
 		obj += " SCORING: a SOLO win scores %d, anything else %d." % [
 			ShipTypes.SCORE_SOLO_WIN, ShipTypes.SCORE_NO_WIN]
 	lines.append(obj)
+	# ToDo #190 — die eigene VERWUNDBARKEIT. Seit AL-102 haengt daran, wie viel Sicht die Heuristik
+	# gewaehrt; im Prompt kam sie gar nicht vor, das Modell konnte die halbe Regel also nicht anwenden.
+	if _rs(state.get("ruleset")).diplomacy:
+		if bool(state.get("buildup_mode", false)):
+			lines.append("YOUR EXPOSURE: you are massing forces for a strike — letting anyone see your "
+				+ "space is EXPENSIVE right now, because it shows them the blow before it lands.")
+		else:
+			lines.append("YOUR EXPOSURE: you are not massing for a strike, so showing your space costs "
+				+ "you little — which makes it cheap currency in a negotiation.")
 	var ally_ids: Array = AiController._get_ally_ids(pid, state.get("alliances", []))
 	var contested: Array = state.get("contested_ids", [])
 	var threatened: Dictionary = state.get("recently_attacked", {})
