@@ -725,9 +725,27 @@
     jetzt an **3–4 %** der Züge statt 77 %, und `seek_ally` fällt NICHT mit — 11,7 % gegen 6,0 % im
     Vorlauf. Vor allem **bewegt er die Antwort jetzt**: ja bei Druck **60 %** gegen **10 %** ohne
     (Fisher einseitig **p = 2,3·10⁻⁴**), vorher 6 % gegen 5 %, also nichts.
-  - ⚠ **Was der Aufbau nicht trennt:** der Druck feuert genau dann, wenn ein Pakt ohnehin naheliegt.
-    Ob die ZEILE wirkt oder nur mit der Lage zusammenfällt, entscheidet ein Arm mit leerem
-    `alliance_pressure` bei sonst gleichem Brett. Ein Lauf.
+  - ⛔ **GEMESSEN 2026-08-23 — und die Wirkung der ZEILE ist widerlegt.** Der offene Arm wurde gefahren
+    (`WRS_ABLATE=ally_pressure`, qwen-moe, 4 Partien je Arm, 453 bzw. 480 Züge, Seed 9100).
+    | | mit Druck | ohne Druck |
+    |---|---|---|
+    | ON (Zeile im Prompt) | 9/22 = **41 %** | 41/431 = 10 % |
+    | OFF (Zeile ENTFERNT) | 15/33 = **45 %** | 71/447 = 16 % |
+    - **Primär** (vorregistriert): 41 % gegen 45 %, p = 0,73 — die Zeile hebt die Ja-Quote nicht.
+    - ⚠ **Kontrolle verletzt:** ohne Druck 10 % gegen 16 % (p = 0,006), obwohl die Arme dort gleich sein
+      sollten. Die Arme sind auseinandergelaufen — bei LLM-Läufen unvermeidlich, sobald eine
+      Entscheidung abweicht, auch bei gleichem Seed. Der Zwischen-Arm-Vergleich trägt deshalb nicht.
+    - **Entscheidend ist der Kontrast INNERHALB jedes Arms:** ON 41 % gegen 10 % (p = 0,0002), **OFF
+      45 % gegen 16 % (p = 0,0001)**. Der Effekt ist dort, wo die Zeile GAR NICHT EXISTIERT, genauso
+      stark. Eine Zeile kann keinen Kontrast verursachen, der ohne sie in gleicher Höhe auftritt.
+    - **Damit ist der Befund von #120 konfundiert:** gemessen wurde die LAGE, nicht die Zeile. Die alten
+      „60 % gegen 10 %" stammten zudem aus **einer Partie je Arm** — nach heutigen Maßstäben kein Beleg.
+    - ⚠ **Was das NICHT heißt:** dass die Information fehlt. Die Gründe stehen ohnehin in den
+      Optionszeilen (`partner_situation`, `frees`/`keeps`, `size~`, `unseen=`); die PRESSURE-Zeile
+      fasst nur zusammen, was das Modell dort schon liest. Das ist die plausibelste Erklärung dafür,
+      dass ihr Entfernen nichts ändert — geprüft ist sie nicht.
+    - **Folge:** die Zeile ist unbelegt, aber nachweislich harmlos. Entfernen würde den Prompt kürzen;
+      das ist eine Entscheidung, keine Fehlerbehebung. `WRS_ABLATE=ally_pressure` bleibt.
 
 - **#149/#150 ✅ Die Fluktuationsursache ist gefunden — durch MESSEN, nicht durch Raten** (Prüfschritt
   `hdip`). #147 und #149 richteten Eintritt und Austritt auf **Sterne** aus und bewegten die Fluktuation
