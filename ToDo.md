@@ -373,7 +373,9 @@
   nächste Regel, die `free_near` oder `border` liest. Ein Feld hinzufügen, dann prüfen, ob eine Zusicherung
   ihre Bedeutung ändert.
 
-- **#99 ⚙ FUT-49: Stufen 1–3′ stehen, offen sind nur noch Stufe 4 und 5** (Stand 2026-08-13).
+- **#99 ✅ FUT-49: ALLE Stufen stehen** (Stufe 4 = #174, Stufe 5 = #102, beide abgeschlossen 2026-08-23).
+  Der Eintrag unten ist der Stand von 2026-08-13 und nur noch Historie.
+  Ursprünglich: **Stufen 1–3′ stehen, offen sind nur noch Stufe 4 und 5** (Stand 2026-08-13).
   **Stufe 1 abgenommen** (`perception-quantified-lm95`, Korrekturblock unten), **Stufe 2** (Punktewertung)
   und **Stufe 3/3′** (Blöcke, Clique, blockweite Rebellion) gebaut und gemessen. **Offen: Stufe 4**
   (Laufzeit als verhandelter Term, ungebaut) und **Stufe 5** = **#102**. Damit deckt sich #99 inhaltlich
@@ -2386,7 +2388,13 @@
   selbst, und nach §17a erzeugt eine feste Taktikreihenfolge ±6 pp allein aus der Slot-Zuordnung. 1,4 pp
   liegen darunter. Wer Fortress anfassen will, braucht vorher einen slot-rotierten Lauf (4 zyklische
   Reihenfolgen × N Spiele, gepaart über (Rotation, Seed)).
-- **#96** **FUT-49 Bündnisökonomie** (`FUT-49-BUENDNISOEKONOMIE-PLANUNG.md`, Entwurf 2026-07-30) — großer
+- **#96 ✅ FUT-49 Bündnisökonomie — inhaltlich abgeschlossen** (2026-08-23). Alle drei Säulen gebaut und
+  gemessen: **Punktewertung 3/1/0** (Stufe 2), **Laufzeit als Verhandlungsachse** (Stufe 4, #174),
+  **Telemetrie als Währung** samt dünnem Basis-Bündnis (Stufe 5, #102 — AL-101 bis AL-107). Dazu aus der
+  Serie: der Größenschätzer (#186/AI-82) und die Entkopplung der beiden Verhandlungsachsen (#188).
+  **Nicht Teil davon und weiter offen:** #97 (Rangliste über Partien, braucht Konten) und die
+  Konfundierungsprüfung aus #120.
+  Ursprünglich: **FUT-49 Bündnisökonomie** (`FUT-49-BUENDNISOEKONOMIE-PLANUNG.md`, Entwurf 2026-07-30) — großer
   Punkt, aus der Diskussion nach #45/#95. Kern: **Punktewertung 3/1/0** (Alleinsieg 3, geteilter Sieg 1)
   macht denselben Ausgang für Starke und Schwache verschieden wertvoll und erzeugt das Korrektiv aus
   BALANCE §15 ohne Sonderregel; **Laufzeit** wird die Verhandlungsachse mit gegenläufigem Interesse
