@@ -2351,10 +2351,16 @@
     ÜBERHAUPT nicht vor — seit AL-102 hängt daran, wie viel Sicht gewährt wird, der LLM-Zweig konnte
     die halbe Regel also gar nicht anwenden.
   - Beide Zusätze mit Gegenprobe verriegelt: fehlt eine, schlägt der Riegel an.
-  - ⚠ **Das ist eine Struktur-Aussage, keine Wirkungs-Aussage.** Ob das Modell die Zahlen NUTZT, ist
-    damit nicht gezeigt; die letzte Messung dazu war ernüchternd (4 von 16 Verhandlungen nannten eine
-    Stufe, 3 davon die Vorgabe). Ausdrücklich so vom Nutzer abgegrenzt: „was daraus gemacht wird, steht
-    auf einem anderen Papier."
+  - ⚠ **Das ist eine Struktur-Aussage, keine Wirkungs-Aussage.** Ausdrücklich so vom Nutzer abgegrenzt:
+    „was daraus gemacht wird, steht auf einem anderen Papier."
+  - **Verifikationslauf (qwen-moe, 3 Partien, 348 Züge, Seed 9100):** **0 % Heuristik-Rückfall** — die
+    Prompt- und Grammatikänderungen brechen nichts. Das war der Zweck des Laufs.
+  - Nebenbefund, **nicht als Wirkung geführt:** 20 von 23 Verhandlungen (87 %) nennen eine Stufe, über
+    6 verschiedene Kombinationen; 10 Pakte auf 5 verschiedenen Paaren. Vorher 0 von 14 bzw. 4 von 16.
+    ⚠ **Der Vergleich ist nicht sauber:** zwischen den Messungen hat sich die VORGABE geändert
+    (3/3 → 0/0), „Stufe genannt" bedeutet also nicht dasselbe — heute ist jede Nennung eine echte
+    Entscheidung, damals war 3/3 die Ruheposition. Dazu 23 Verhandlungen als Basis und nicht paarbare
+    LLM-Läufe. Ein belastbarer Vergleich bräuchte beide Prompt-Fassungen unter derselben Vorgabe.
 
 # Offene Tests
 
