@@ -1189,7 +1189,12 @@ func _try_form_group(group_id: String) -> void:
 		formed_ids.append(alliance_id)
 		_game._game_logger.log_alliance_event(_game.current_turn, "formed", pa, pb, "", alliance_id, "",
 			{"telemetry_a": int(terms.get("telemetry_a", -1)),
-			"telemetry_b": int(terms.get("telemetry_b", -1))})
+			"telemetry_b": int(terms.get("telemetry_b", -1)),
+			# ToDo #187 — auch die VERTRAGSZAHLEN ins Log. Ohne sie liess sich nicht unterscheiden, ob
+			# ein Arm mehr Pakte KUENDIGT oder nur weniger regulaer ABLAUFEN laesst; genau daran ist die
+			# Ursachensuche zu 5d haengengeblieben.
+			"term_rounds": int(terms.get("term_rounds", -1)),
+			"notice_rounds": int(terms.get("notice_rounds", -1))})
 		# FUT-49 Stufe 5 (AL-105) — der Schnappschuss, zweiter Schreiber. Siehe main.gd.
 		_game._apply_telemetry_snapshot(pa, pb, terms)
 		# Phase 4 — reveal all stations to both new allies

@@ -2195,10 +2195,27 @@
     - *Auf der KORRIGIERTEN Grundlage (#186) wiederholt* — die Hoffnung war, dass der Prior die
       einseitigen Angebote ohnehin dämpft und 5d sich erübrigt. Halb richtig: die Grundlinie fiel 57 % →
       51 %, der Auflösungsanstieg blieb unverändert.
-    - **Entschieden:** nicht ausliefern. Die Regel verschiebt Terme und bewegt von den Ergebnissen genau
-      eine Kennzahl, in die falsche Richtung. ⚠ Der Anstieg ist **unerklärt** — nach höchster Stufe
-      aufgeschlüsselt gibt es keinen monotonen Zusammenhang, „mehr Sicht ⇒ mehr Ausstiege" trägt nicht.
-      Wer es neu versucht, braucht zuerst dafür eine Erklärung.
+    - **✅ Ursache geklärt (2026-08-23, #187) — und mein Befund war zweimal falsch beschrieben.**
+      - ⚠ **Es waren nie „mehr Auflösungen".** Gleich viele Pakte enden (798 gegen 745), die
+        Lebensdauer steigt sogar leicht (Median 8 → 9): Abläufe −32 %, Kündigungen +30 %. Eine
+        **Umschichtung** von „regulär abgelaufen" zu „gekündigt". Die Kennzahl „Auflösungen je Partie"
+        war schon falsch gewählt — sie mischt das NORMALE Ende (AL-94, kostet nichts) mit dem Verrat.
+      - ⚠ Meine Fristen-Hypothese (kürzere Frist ⇒ Kündigungen werden häufiger fertig) ist **widerlegt**:
+        Abstand `terminate_initiated`→`dissolved` ist in beiden Armen Median 5.
+      - **Der Mechanismus, gemessen** (`WRS_ABLATE=counter_offer`, 2 × 200 Partien): Gegenangebote
+        ERZEUGEN Pakte, 698 → 913, und **praktisch alle Zusatzpakte sind KURZE** (8 Runden: 233 → 449;
+        20er und 40er unverändert). Kurze Pakte laufen schnell AB — daher die vielen regulären Enden.
+      - **Warum 5d das Gegenteil tat:** 3,6-mal so viele Gegenangebote (1497 gegen 417) und trotzdem
+        WENIGER Pakte (855 gegen 913). Entscheidend ist die SEITE der Entscheidung: `term_too_long`
+        feuert auf ein Angebot, das sonst ABGELEHNT würde — das Gegenangebot rettet eine verlorene
+        Verhandlung. 5d feuerte auf ein Angebot, das sonst ANGENOMMEN würde (die Telemetrieprüfung lief
+        erst nach Preis und Laufzeit, also nur auf sonst akzeptablen Angeboten) — es unterbrach eine
+        funktionierende Verhandlung.
+      - **Regel zum Mitnehmen:** *ein Gegenangebot zahlt sich aus, wenn es eine ABSAGE ersetzt, und
+        kostet, wenn es eine ZUSAGE ersetzt.* 5d saß auf der falschen Seite; das erklärt beide Fassungen.
+    - **Entschieden:** in dieser Form nicht ausliefern. Ein neuer Anlauf müsste die Stufe als PREIS
+      verhandeln (§4: Telemetrie erkauft Laufzeit), nicht als Bedingung prüfen — und dürfte eine
+      Zusage nicht unterbrechen.
     - Inhaltlicher Grund gegen die strenge Fassung, unabhängig von den Zahlen: §7.6 nennt den beidseitig
       dunklen Pakt ausdrücklich ein gültiges Nichtangriffsbündnis. Die Stufe ist ein **Preis**, kein
       Zutrittskriterium.
@@ -2243,6 +2260,12 @@
     der Kündigungsgrund über `dissolved` statt `terminate_initiated` — `dissolved` trägt **kein**
     `terminated_by`, der Fallback nahm blind `player_a`. Die korrigierte Zahl kehrte die Aussage um
     (23 % vs 26 % → 68 % vs 82 %).
+
+- **#187 ✅ `formed` trägt Laufzeit und Frist** (Diagnose-Lücke, 2026-08-23). An genau dieser Lücke ist
+  die Ursachensuche zu 5d hängengeblieben: ohne die Vertragszahlen im Log liess sich nicht
+  unterscheiden, ob ein Arm mehr Pakte KÜNDIGT oder nur weniger regulär ABLAUFEN lässt. Dieselbe
+  Begründung wie bei den Telemetriestufen — was das Log nicht trägt, lässt sich nicht diagnostizieren.
+  Beide Schreiber (`main.gd`, `game_session.gd`).
 
 # Offene Tests
 
