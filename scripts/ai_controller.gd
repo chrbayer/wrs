@@ -3266,10 +3266,10 @@ static func _offer_refusal_reason(state: Dictionary, tactic: int, partner_id: in
 		#
 		# ⚠ Dieselbe Einseitigkeit wie bei AL-96 direkt darueber, und aus demselben Grund: ein Pakt,
 		# der KUERZER ist als gewuenscht, bleibt besser als keiner.
-		var sight_to_me: int = int(terms.get("telemetry_a" if not is_a else "telemetry_b",
-			ShipTypes.TELEMETRY_LEGACY))
-		if not _ablated("telemetry_price") and sight_to_me >= ShipTypes.TELEMETRY_LIVE:
-			too_long_bar = ShipTypes.ALLIANCE_TERM_MAX   # die Sicht hat die Laufzeit bezahlt
+		# ⚠ Die Schranke BLEIBT. Sie ganz aufzuheben hiess, der Schwache setzt "Sicht gegen lange Dauer"
+		# 1:1 durch — gemessen: Pakte 4,62 -> 3,85 und geteilte Siege 0,33 -> 0,24. Wer wenig Macht hat,
+		# bekommt seine Forderung nicht in voller Hoehe; er muss Kompromisse eingehen. Die Sicht wirkt
+		# darum im GEGENANGEBOT (eine Sprosse mehr Laufzeit), nicht als Freibrief hier.
 		if not _ablated("varied_terms") and offered_term > 0 \
 				and int(want["term_rounds"]) == ShipTypes.ALLIANCE_TERM_SHORT \
 				and offered_term > too_long_bar:
@@ -3969,11 +3969,27 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			# (`proposed_contract`) — kein neuer Regelsatz, keine zweite Wahrheit ueber die eigene Lage.
 			var counter: Dictionary = AllianceRules.proposed_contract(
 				state.get("owned_systems", []).size(), _estimated_systems_of(state, partner_id))
+			# FUT-49 §4 (AL-107) — hier zahlt sich die Sicht aus, und zwar in EINER Sprosse. Wer mir
+			# laufende Einsicht bietet, bekommt von mir statt der kuerzesten die mittlere Laufzeit
+			# angeboten. Das ist der Preis als WECHSELKURS statt als Freibrief: der Schwache setzt seine
+			# 40 Runden nicht durch, bekommt aber mehr als ohne Gegenleistung.
+			#
+			# ⚠ Bewusst im Gegenangebot und nicht in der Annahme: ein Gegenangebot ersetzt hier eine
+			# ABSAGE und erzeugt damit Pakte (#187: 698 -> 913); die Annahme aufzuweichen ersetzte eine
+			# Zusage und kostete sie.
+			var cterms: Dictionary = neg.get("terms", {})
+			var c_is_a: bool = int(neg.get("player_a", -1)) == pid
+			var c_sight: int = int(cterms.get("telemetry_a" if not c_is_a else "telemetry_b",
+				ShipTypes.TELEMETRY_LEGACY))
+			var c_term: int = int(counter["term_rounds"])
+			if not _ablated("telemetry_price") and c_sight >= ShipTypes.TELEMETRY_LIVE \
+					and c_term == ShipTypes.ALLIANCE_TERM_SHORT:
+				c_term = ShipTypes.ALLIANCE_TERM_MID
 			var ctel: Dictionary = AllianceRules.proposed_telemetry(
 				state.get("owned_systems", []).size(), _estimated_systems_of(state, partner_id))
 			actions.append({"type": "negotiate", "partner_id": partner_id,
 				"notice_rounds": int(counter["notice_rounds"]),
-				"term_rounds": int(counter["term_rounds"]),
+				"term_rounds": c_term,
 				"telemetry_grant": int(ctel["grant"]),
 				"telemetry_demand": int(ctel["demand"])})
 			_mark_countered(state, neg_id)

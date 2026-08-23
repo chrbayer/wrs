@@ -2231,10 +2231,22 @@
       8 Runden 49 % → 27 %, Lebensdauer Median 8 → 11. Pakte 4,57 → 3,85 (p = 0,0039), **Kündigungen
       unverändert** (1,65 → 1,72, p = 0,56) — die längere Bindung erzeugt keinen zusätzlichen Verrat.
       Abläufe 2,35 → 1,67 (p = 0,0007), Kehrseite der Laufzeit.
-    - ⚠ **Offener Vorbehalt:** geteilte Siege 0,34 → 0,24 (−29 %, p = 0,069) — hält der Korrektur NICHT
-      stand, ist aber ausgerechnet die Kennzahl, für die FUT-49 existiert (§2). **Nicht als Befund
-      geführt, aber zu beobachten**: bestätigt sich das in einem größeren Lauf, ist AL-107 (b) der erste
-      Kandidat zum Zurücknehmen. Der Nutzer hat das Ausliefern in Kenntnis dieses Trends entschieden.
+    - ⚠ **Erste Fassung (Freibrief) war falsch — Einwand des Nutzers, dann gemessen bestätigt.**
+      „Als schwacher Spieler kann man Sicht gegen lange Dauer nicht 1:1 durchsetzen, er muss mehr
+      Kompromisse eingehen." Die Schranke ganz aufzuheben kostete Pakte (4,57 → 3,85, p = 0,0039) und
+      geteilte Siege (0,34 → 0,24, p = 0,069).
+    - **Ausgeliefert ist der WECHSELKURS:** die Schranke bleibt, ein langes Angebot wird weiter
+      abgelehnt — aber das GEGENANGEBOT wird eine Sprosse großzügiger (kurz → mittel), wenn mir
+      laufende Einsicht geboten wird.
+      - Sitzt damit auf der Seite, die #187 als tragfähig ausgewiesen hat: das Gegenangebot ersetzt eine
+        ABSAGE und erzeugt Pakte; die Annahme aufzuweichen ersetzte eine ZUSAGE und kostete welche.
+      - Nutzt die Skala, statt sie zu überspringen — §7.6s „man kann sich in der Mitte treffen".
+    - **Messung (2 × 400 Partien, Bonferroni p < 0,010):** Laufzeit 20 Runden 43 % → 65 %, 8 Runden
+      49 % → 27 %, **40 Runden unverändert 8 %** (der Schwache setzt sich eben NICHT durch),
+      Lebensdauer 8 → 10. Pakte 4,14 gegen 4,46 (p = 0,16), Kündigungen unverändert (p = 0,24),
+      **geteilte Siege 0,34 gegen 0,34 (p = 0,95)** — der Rückgang der ersten Fassung ist vollständig weg.
+      Gegen den Zustand VOR dem ganzen Umbau: geteilte Siege 0,34 gegen 0,34 (p = 0,84), Pakte
+      p = 0,090, Kündigungen p = 0,87 — die Bilanz bleibt, die Bündnisse werden tiefer.
     - Inhaltlicher Grund gegen die strenge Fassung, unabhängig von den Zahlen: §7.6 nennt den beidseitig
       dunklen Pakt ausdrücklich ein gültiges Nichtangriffsbündnis. Die Stufe ist ein **Preis**, kein
       Zutrittskriterium.

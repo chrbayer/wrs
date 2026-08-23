@@ -24,6 +24,7 @@ func _init() -> void:
 	_test_every_rung_differs()
 	_test_default_is_dark_but_legacy_is_not()
 	_test_sight_buys_duration()
+	_test_sight_moves_the_counter_one_rung()
 	_test_knowledge_outlives_the_pact()
 	_test_level4_never_downgrades()
 	if _fails.is_empty():
@@ -493,9 +494,13 @@ func _test_sight_buys_duration() -> void:
 	if _term_refusal(long_term, ShipTypes.TELEMETRY_MIN) != "term_too_long":
 		_fails.append("lange Laufzeit ohne Sicht wird nicht mehr abgelehnt — die Regel wirkt in die "
 			+ "falsche Richtung und verschenkt die Laufzeit")
-	# (b) dieselbe Laufzeit MIT laufender Einsicht: die Sicht hat sie bezahlt.
-	if _term_refusal(long_term, ShipTypes.TELEMETRY_LIVE) == "term_too_long":
-		_fails.append("laufende Einsicht erkauft die lange Laufzeit NICHT — §4s Preisrelation fehlt")
+	# (b) ⚠ Dieselbe Laufzeit MIT Einsicht bleibt ABGELEHNT — und das ist Absicht. Der Schwache setzt
+	# "Sicht gegen lange Dauer" nicht 1:1 durch; gemessen kostete der Freibrief Pakte (4,62 → 3,85) und
+	# geteilte Siege (0,33 → 0,24). Die Sicht wirkt statt dessen als WECHSELKURS im Gegenangebot: eine
+	# Sprosse mehr Laufzeit. Das prüft `_test_sight_moves_the_counter_one_rung`.
+	if _term_refusal(long_term, ShipTypes.TELEMETRY_LIVE) != "term_too_long":
+		_fails.append("laufende Einsicht hebt die Laufzeitschranke ganz auf — der Schwache setzt seine "
+			+ "Forderung 1:1 durch, statt Kompromisse eingehen zu müssen")
 	# (c) ⚠ Kurze Laufzeit bei wenig Sicht darf NICHT wegen der Laufzeit abgelehnt werden. Sonst
 	# ersetzte die Regel eine Zusage durch ein Gegenangebot, was gemessen Pakte kostet.
 	#
@@ -527,3 +532,42 @@ func _term_refusal(term: int, sight: int) -> String:
 	var state: Dictionary = AiController._build_state(0, Player.AiTactic.BALANCED, systems, [], mem,
 		[], [], [], {}, [], 9, [], [neg], [])
 	return AiController._offer_refusal_reason(state, Player.AiTactic.BALANCED, 1, neg)
+
+
+## FUT-49 §4 (AL-107) — die Sicht bewegt das GEGENANGEBOT um eine Sprosse.
+##
+## ⚠ Der Riegel prueft den WECHSELKURS, nicht bloss "irgendetwas passiert": ohne Sicht bietet der
+## Grosse die kuerzeste Laufzeit, mit Sicht die mittlere — und eben NICHT die lange. Faellt der
+## Unterschied weg, ist die Sicht wieder wertlos; faellt die Obergrenze weg, setzt der Schwache seine
+## Forderung 1:1 durch. Beide Fehler hat diese Stufe schon einmal gemacht.
+func _test_sight_moves_the_counter_one_rung() -> void:
+	var dark: int = _countered_term(ShipTypes.TELEMETRY_MIN)
+	var lit: int = _countered_term(ShipTypes.TELEMETRY_LIVE)
+	if dark != ShipTypes.ALLIANCE_TERM_SHORT:
+		_fails.append("ohne Sicht bietet der Grosse nicht die kuerzeste Laufzeit gegen: %d" % dark)
+	if lit != ShipTypes.ALLIANCE_TERM_MID:
+		_fails.append("mit laufender Einsicht bietet der Grosse %d statt der mittleren Laufzeit (%d) "
+			% [lit, ShipTypes.ALLIANCE_TERM_MID] + "— der Wechselkurs stimmt nicht")
+
+
+## Welche Laufzeit bietet der Grosse gegen, wenn ihm `sight` gewaehrt wird?
+func _countered_term(sight: int) -> int:
+	var neg := {"negotiation_id": "neg_c", "player_a": 1, "player_b": 0, "last_modified_by": 1,
+		"approved_by": [1], "created_turn": 5, "expires_turn": 20,
+		"terms": AllianceRules.make_terms(ShipTypes.ALLIANCE_NOTICE_MID,
+			ShipTypes.ALLIANCE_TERM_LONG, 0, 0, 0, 0, sight, ShipTypes.TELEMETRY_MIN)}
+	var systems: Array = []
+	for i in range(9):
+		var sy := StarSystem.new()
+		sy.system_id = i
+		sy.owner_id = 0 if i < 8 else 1
+		sy.position = Vector2(150 * i, 100)
+		systems.append(sy)
+	var mem: Dictionary = {0: {8: {"owner_id": 1, "fighter_count": 2, "bomber_count": 0,
+		"battery_count": 0, "seen_turn": 6}}}
+	var state: Dictionary = AiController._build_state(0, Player.AiTactic.BALANCED, systems, [], mem,
+		[], [], [], {}, [], 9, [], [neg], [])
+	for a in AiController._compute_diplomacy_actions(state, Player.AiTactic.BALANCED):
+		if str(a.get("type", "")) == "negotiate":
+			return int(a.get("term_rounds", -1))
+	return -1
