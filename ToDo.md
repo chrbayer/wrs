@@ -2192,6 +2192,39 @@
   `serialize_for_player` und AL-23b, ist also **keine Beigabe zum Cliquen-Umbau**, sondern eine eigene
   Stufe. Vom Nutzer als wichtig eingestuft und ausdrücklich nachzuholen.
 
+- **#186 ✅ Größe unbeobachteter Gegner wird geschätzt statt gezählt** (AI-82; Frage vom Nutzer,
+  2026-08-23). Wer seine eigene Dominanz kennt, weiß etwas über Gegner, die er nie gesehen hat — das ging
+  bisher **nicht** in die Rechnung ein.
+  - ⚠ **Die Verzerrung ist einseitig, und das ist der Punkt.** `_seen_systems_of` zählt nur Gesehenes,
+    der Nenner der Quote ist die EXAKTE eigene Zahl. Gemessen an 939 Pakten: 527 mal „ich bin der
+    Größere" geglaubt, 376 mal wahr; sich zu überschätzen war **elfmal** häufiger als umgekehrt; „ich bin
+    der Kleinere" 30 mal geglaubt, 157 mal wahr. Nur 62 % richtig. Gleiche Bauform wie #158 — die
+    Kennzahl driftet im NENNER.
+  - Das erklärt einen Befund aus #102 nachträglich: dass 44 % aller Pakte auf „einer klar größer"
+    landeten, war kein Spielzustand, sondern der Messfehler.
+  - **Schätzer:** unerklärte Masse (Gesamt − eigene − erinnerte) × beobachteter Rivalenanteil, verteilt
+    nach **Unkenntnis** `1/(1+gesehen)`. Der Anteil kommt aus dem Gesehenen statt aus einer Konstante,
+    korrigiert sich also im Spielverlauf selbst — Neutrale werden dadurch nicht den Rivalen zugeschlagen.
+  - ⚠ **Nur legitimes Wissen:** Kartengröße ja, `all_systems[i].owner_id` ist Grundwahrheit und tabu.
+    Der Riegel fährt dieselbe Karte zweimal mit UMGEDREHTER Grundwahrheit; ändert sich das Ergebnis,
+    schummelt der Schätzer. Neuer Prüfschritt `prior` (34 Schritte).
+  - **Zwei Fehlversuche, beide gemessen statt geraten:**
+    - *v1, gleichverteilt:* Auflösungen 1,57 → 2,94. Ursache: Verbündete sind gut sichtbar, bekamen aber
+      trotzdem geschätzte Masse.
+    - *v2, gewichtet, überall:* 2,52 — nur ein Siebtel des Weges zurück. **Meine Erklärung trug also
+      nicht**, und der Rest kam von der Aufrufstelle, nicht von der Formel.
+  - **v3 (ausgeliefert): Schätzung nur am EINGANG**, `outgrows_me` benutzt weiter das Gesehene. Passt zu
+    Stufe 5: wer keine Sicht gekauft hat, kann seinen Partner nicht beurteilen — die Unsicherheit ist der
+    Preis, kein Rechenfehler.
+  - **Messung (2 × 200 Partien, Seed 5000, 5d in beiden Armen aus):** Treffer 62 % → 70 %
+    (p = 0,0007 je Partie), Verzerrungsfaktor 11,2 → 2,2. Pakte 4,92 → 4,57 (p = 0,26), Auflösungen
+    1,57 → 1,65 (p = 0,58), geteilte Siege (p = 0,39) — **keine Nebenwirkung**.
+  - ⚠ **Zwei eigene Auswertungsfehler in einer Sitzung, beide „Feld angenommen statt nachgesehen":**
+    geteilte Siege über `winners` statt `winner_shared` (Ergebnis: 0,00 mit SD 0 in beiden Armen), und
+    der Kündigungsgrund über `dissolved` statt `terminate_initiated` — `dissolved` trägt **kein**
+    `terminated_by`, der Fallback nahm blind `player_a`. Die korrigierte Zahl kehrte die Aussage um
+    (23 % vs 26 % → 68 % vs 82 %).
+
 # Offene Tests
 
 > Stand 2026-07-29: **keine offenen.** Alles über die Leitung oder headless Erreichbare deckt

@@ -45,7 +45,7 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"
 STEPS=("$@")
 if [ ${#STEPS[@]} -eq 0 ]; then
-    STEPS=(parse sim snap state tele save al69 alhaz blip raid notice term stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
+    STEPS=(parse sim snap state tele prior save al69 alhaz blip raid notice term stats defer overlay fow draw situ score bloc tbloc hdip cons nledger join bchat motion cool alli llmc exit hotseat mp)
 fi
 
 WORK="$(mktemp -d)"
@@ -139,6 +139,18 @@ run_telemetry() {
     rc=${PIPESTATUS[0]}
     echo "$out" | grep -E "RESULT|FAIL" | sed 's/^/   /'
     verdict "$rc" "tele" "vision follows the negotiated telemetry level, in the right direction"
+}
+
+run_size_prior() {
+    step_header "prior"
+    local out rc
+    # ToDo #186: `_seen_systems_of` zaehlt nur Gesehenes, der Nenner der Groessenquote ist aber die
+    # EXAKTE eigene Zahl — also hielt sich jeder fuer den Groesseren (527 geglaubt gegen 376 wahr).
+    # Der Schaetzer gleicht das aus und darf dabei die Grundwahrheit in `all_systems` NICHT lesen.
+    out=$("$GODOT" --headless --script res://tools/size_prior_test.gd 2>&1 | grep -E "^\[prior\]")
+    rc=${PIPESTATUS[0]}
+    echo "$out" | grep -E "RESULT|FAIL" | sed 's/^/   /'
+    verdict "$rc" "prior" "unseen rivals are estimated from the map, not read from ground truth"
 }
 
 run_save() {
@@ -431,6 +443,7 @@ for step in "${STEPS[@]}"; do
         snap)  run_snap ;;
         state) run_state ;;
         tele)  run_telemetry ;;
+        prior) run_size_prior ;;
         save)  run_save ;;
         al69)  run_al69 ;;
         alhaz) run_alhaz ;;

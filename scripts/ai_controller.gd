@@ -3250,7 +3250,7 @@ static func _offer_refusal_reason(state: Dictionary, tactic: int, partner_id: in
 		# be tied in for the LONG term while holding the board is. `WRS_ABLATE=strict_term_refusal`
 		# restores the strict reading so the two can be compared out of one binary.
 		var want: Dictionary = AllianceRules.proposed_contract(
-			state.get("owned_systems", []).size(), _seen_systems_of(state, partner_id))
+			state.get("owned_systems", []).size(), _estimated_systems_of(state, partner_id))
 		var offered_term: int = int(terms.get("term_rounds", 0))
 		var too_long_bar: int = ShipTypes.ALLIANCE_TERM_SHORT if _ablated("strict_term_refusal") \
 			else ShipTypes.ALLIANCE_TERM_LONG - 1
@@ -3258,6 +3258,26 @@ static func _offer_refusal_reason(state: Dictionary, tactic: int, partner_id: in
 				and int(want["term_rounds"]) == ShipTypes.ALLIANCE_TERM_SHORT \
 				and offered_term > too_long_bar:
 			return "term_too_long"
+		# FUT-49 Stufe 5d (AL-107) — die ANNAHME-Seite der Telemetrie. Bis hierher konnte die Heuristik
+		# Stufen fordern und gewaehren, pruefte beim eingehenden Angebot aber nicht, was ihr geboten wird:
+		# sie stimmte jedem Vertrag zu, auch einem, der ihr nichts zeigt und alles abverlangt.
+		#
+		# ⚠ Bewusst ENG. Eine Fairnessregel ("gib mir so viel, wie ich dir gebe") wuerde die eigenen
+		# Angebote der Heuristik ablehnen — die sind nach AL-102 mit Absicht unsymmetrisch. Ein zu
+		# STRENGER Eingang verletzt nie eine Eigenschaft, kostet aber lautlos alles. Abgelehnt wird darum
+		# nur der eindeutig einseitige Fall: mir wird die MINDESTSTUFE geboten, waehrend von mir mehr
+		# verlangt wird. Wer selbst nichts zeigt, kann nicht Sicht verlangen.
+		# ⚠ `telemetry_a` ist, was A dem B GEWAEHRT — wer also als B liest, bekommt telemetry_a. Der erste
+		# Anlauf hatte die Ternaer-Bedingung vertauscht: die Regel las, was ich GEBE, als das, was ich
+		# BEKOMME, und liess damit genau die einseitigen Angebote durch, die sie abweisen soll. Von aussen
+		# sah das aus wie eine Regel, die nie greift. `is_a` steht oben schon.
+		var to_me: int = int(terms.get("telemetry_a" if not is_a else "telemetry_b",
+			ShipTypes.TELEMETRY_LEGACY))
+		var from_me: int = int(terms.get("telemetry_b" if not is_a else "telemetry_a",
+			ShipTypes.TELEMETRY_LEGACY))
+		if not _ablated("telemetry_refusal") \
+				and to_me <= ShipTypes.TELEMETRY_MIN and from_me > ShipTypes.TELEMETRY_MIN:
+			return "telemetry_too_low"
 	var pid: int = state["player_id"]
 	# Reject if on cooldown with this partner
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
@@ -3334,6 +3354,73 @@ static func _evaluate_terminate_alliance(state: Dictionary, partner_id: int) -> 
 ## ⚠ Shared between the termination rule and Stufe 4's contract choice on purpose — "how big is this
 ## player next to me" must give the same answer in both, or the AI would propose a long pact to a partner
 ## its own exit rule already counts as outgrowing it.
+## ToDo #186 — wie gross ist dieser Rivale WIRKLICH? `_seen_systems_of` zaehlt nur, was ich GESEHEN
+## habe, und ging bis hierher roh in `proposed_contract`/`proposed_telemetry`. Der Nenner der Quote
+## (`owned_systems.size()`) ist dabei meine EXAKTE Zahl. Eine Quote aus einer Wahrheit und einer
+## systematisch zu kleinen Schaetzung ist einseitig verzerrt — und zwar so, dass sich jeder fuer den
+## Groesseren haelt.
+##
+## ⚠ GEMESSEN (939 Pakte): die KI hielt sich 527 mal fuer den Groesseren und war es 376 mal. Sich zu
+## ueberschaetzen war ELFMAL haeufiger als sich zu unterschaetzen (191 gegen 17); "ich bin der Kleinere"
+## wurde 30 mal geglaubt und war 157 mal wahr. Nur 62 % der Einschaetzungen stimmten. Das ist dieselbe
+## Bauform wie #158: die Kennzahl driftet im NENNER, nicht in der Zahl.
+##
+## Der Ausgleich benutzt NUR legitimes Wissen: die Kartengroesse (`all_systems.size()` — die Karte ist
+## sichtbar), meine eigene Zahl, und was ich mir gemerkt habe. ⚠ `all_systems[i].owner_id` waere
+## Grundwahrheit und ist hier ausdruecklich TABU.
+##
+## ⚠ Unbeobachtete Systeme sind nicht automatisch gegnerisch — viele sind neutral, und ihr Anteil
+## faellt im Spielverlauf. Sie den Rivalen zuzuschreiben waere eine Ueberkorrektur. Der Anteil wird
+## darum aus dem GESEHENEN Teil geschaetzt und nicht als Konstante gesetzt; damit korrigiert sich der
+## Schaetzer im Spielverlauf von selbst.
+static func _estimated_systems_of(state: Dictionary, player_id: int) -> int:
+	var seen: int = _seen_systems_of(state, player_id)
+	if _ablated("no_size_prior"):
+		return seen
+	var total: int = (state.get("all_systems", []) as Array).size()
+	var mine: int = (state.get("owned_systems", []) as Array).size()
+	var known: Array = state.get("known_systems", [])
+	var seen_others: int = known.size()
+	var unseen: int = total - mine - seen_others
+	if unseen <= 0 or seen_others <= 0:
+		return seen   # frueh im Spiel gibt es nichts, woraus sich ein Anteil schaetzen liesse
+	var me: int = int(state.get("player_id", -1))
+	var rival_seen: int = 0
+	for k in known:
+		var o: int = int(k.get("owner_id", -1)) if k is Dictionary else int(k.owner_id)
+		if o >= 0 and o != me:
+			rival_seen += 1
+	var rivals: int = 0
+	for pl in state.get("players_info", []):
+		var elim: bool = bool(pl.get("is_eliminated", false)) if pl is Dictionary else bool(pl.is_eliminated)
+		var pid_i: int = int(pl.get("id", -1)) if pl is Dictionary else int(pl.id)
+		if not elim and pid_i != me:
+			rivals += 1
+	if rivals <= 0:
+		return seen
+	var share: float = float(rival_seen) / float(seen_others)
+	# ⚠ NICHT gleichmaessig auf alle Rivalen. Der erste Anlauf tat das und verdoppelte die Aufloesungen
+	# (1,57 -> 2,94, p < 0,00001): dieselbe Funktion traegt `outgrows_me`, und ein VERBUENDETER ist gut
+	# sichtbar (er gewaehrt ja Telemetrie). Fuer ihn war `gesehen` schon richtig — die Korrektur machte
+	# ihn kuenstlich groesser und liess "mein Partner ueberfluegelt mich" staendig feuern.
+	#
+	# Die Schlussfolgerung gilt fuer einen Gegner, ueber den man NICHTS weiss. Also bekommt die
+	# unbeobachtete Masse, wer wenig gesehen wurde; bei gut ausgeleuchteten Spielern geht sie gegen null.
+	var w_sum: float = 0.0
+	for pl2 in state.get("players_info", []):
+		var el2: bool = bool(pl2.get("is_eliminated", false)) if pl2 is Dictionary else bool(pl2.is_eliminated)
+		var id2: int = int(pl2.get("id", -1)) if pl2 is Dictionary else int(pl2.id)
+		if el2 or id2 == me:
+			continue
+		w_sum += 1.0 / (1.0 + float(_seen_systems_of(state, id2)))
+	if w_sum <= 0.0:
+		return seen
+	var w_mine: float = 1.0 / (1.0 + float(seen))
+	var extra: int = int(round(float(unseen) * share * (w_mine / w_sum)))
+	# Nie mehr als ueberhaupt uebrig ist, und nie weniger als ich schon gesehen habe.
+	return mini(seen + maxi(0, extra), maxi(seen, total - mine))
+
+
 static func _seen_systems_of(state: Dictionary, player_id: int) -> int:
 	var n: int = 0
 	for k in state.get("known_systems", []):
@@ -3373,6 +3460,17 @@ static func _terminate_reason(state: Dictionary, partner_id: int, hypothetical: 
 	# duplicate.
 	var sit_t: Dictionary = AllianceRules.front_situation(state)
 	var mine_t: int = state.get("owned_systems", []).size()
+	# ⚠ HIER bewusst das GESEHENE, nicht die Schaetzung (ToDo #186). Gemessen: mit der Schaetzung stieg
+	# `outgrows_me` von 302 auf 521 Kuendigungen, und der Anteil der WIRKLICH ueberfluegelten fiel von
+	# 82 % auf 68 % — die zusaetzlichen Kuendigungen waren etwa ein Muenzwurf.
+	#
+	# Der Grund ist die Lage, nicht die Formel: der Prior hilft, wo ich WENIG weiss (Terme mit einem
+	# Fremden), und schadet, wo ich VIEL weiss. Ein Verbuendeter ist der bestbeobachtete Spieler
+	# ueberhaupt — er gewaehrt mir ja Telemetrie —, dort ist `gesehen` bereits die bessere Zahl, und
+	# geschaetzte Masse draufzulegen schiebt Paare grundlos ueber die Schwelle.
+	#
+	# ⚠ Und das ist mit Stufe 5 konsequent: wer keine Sicht gekauft hat, kann seinen Partner auch nicht
+	# beurteilen. Die Unsicherheit ist dann der Preis, nicht ein Rechenfehler.
 	var theirs_t: int = _seen_systems_of(state, partner_id)
 	# ⚠ ...but FIRST the reason to STAY. Since #132 a shared win needs the bloc to have stood
 	# SHARED_WIN_MIN_HOLD_TURNS, so a pact two turns from paying out is worth more than anything below.
@@ -3860,8 +3958,8 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 		var refusal: String = _offer_refusal_reason(state, tactic, partner_id, neg)
 		if refusal.is_empty():
 			actions.append({"type": "approve", "negotiation_id": neg_id})
-		elif refusal == "term_too_long" and not _ablated("counter_offer") \
-				and not _has_countered(state, neg_id):
+		elif (refusal == "term_too_long" or refusal == "telemetry_too_low") \
+				and not _ablated("counter_offer") and not _has_countered(state, neg_id):
 			# ToDo #178 / AL-100 — GEGENANGEBOT statt Abbruch. Bis hierher konnte die Heuristik auf ein
 			# Angebot nur mit `approve` oder `cancel` antworten; ein Gegenvorschlag existierte nicht, und
 			# damit war "verhandeln" das Ausfuellen von Feldern durch EINE Seite. Gemessen: 585 Updates
@@ -3874,15 +3972,29 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			# ⚠ Die Zahl, die wir gegenbieten, ist DIESELBE, die wir selbst vorgeschlagen haetten
 			# (`proposed_contract`) — kein neuer Regelsatz, keine zweite Wahrheit ueber die eigene Lage.
 			var counter: Dictionary = AllianceRules.proposed_contract(
-				state.get("owned_systems", []).size(), _seen_systems_of(state, partner_id))
+				state.get("owned_systems", []).size(), _estimated_systems_of(state, partner_id))
 			var ctel: Dictionary = AllianceRules.proposed_telemetry(
-				state.get("owned_systems", []).size(), _seen_systems_of(state, partner_id))
+				state.get("owned_systems", []).size(), _estimated_systems_of(state, partner_id))
 			actions.append({"type": "negotiate", "partner_id": partner_id,
 				"notice_rounds": int(counter["notice_rounds"]),
 				"term_rounds": int(counter["term_rounds"]),
 				"telemetry_grant": int(ctel["grant"]),
 				"telemetry_demand": int(ctel["demand"])})
 			_mark_countered(state, neg_id)
+		elif refusal == "telemetry_too_low":
+			# ⚠ GEMESSEN und daraufhin geaendert: als echte Absage kostete diese Regel 25 % aller Pakte
+			# (984 -> 741, p = 0,00001) und brachte NICHTS — Aufloesungen, geteilte Siege, Alleinsiege,
+			# Zeitablaeufe alle unbewegt (2 x 200 Partien).
+			#
+			# Der Grund ist inhaltlich, nicht statistisch: §7.6 nennt den beidseitig dunklen Pakt
+			# ausdruecklich ein gueltiges Nichtangriffsbuendnis. Ein Angebot abzulehnen, WEIL es mir
+			# nichts zeigt, wirft also den Nichtangriff weg und gewinnt nichts dafuer. Die Stufe ist ein
+			# Preis, kein Zutrittskriterium.
+			#
+			# Also: EINMAL widersprechen (Zweig darueber), dann annehmen. Wer schon gegengeboten hat und
+			# wieder dasselbe hoert, nimmt den Vertrag — sonst waere das Gegenangebot nur ein
+			# umstaendlicher Weg zur Absage.
+			actions.append({"type": "approve", "negotiation_id": neg_id})
 		else:
 			actions.append({"type": "cancel", "negotiation_id": neg_id, "reason": refusal})
 
@@ -3935,7 +4047,7 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			# negotiation: a value one side never varies cannot be haggled over.
 			# `WRS_ABLATE=varied_terms` sends the middle rung for both, isolating this half from AL-94's.
 			var contract: Dictionary = AllianceRules.proposed_contract(
-				state.get("owned_systems", []).size(), _seen_systems_of(state, target_id)) \
+				state.get("owned_systems", []).size(), _estimated_systems_of(state, target_id)) \
 				if not _ablated("varied_terms") else {
 					"notice_rounds": ShipTypes.ALLIANCE_NOTICE_MID,
 					"term_rounds": ShipTypes.ALLIANCE_TERM_MID}
@@ -3943,7 +4055,7 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			# Folgeschritt, boete die Heuristik einen Pakt an, dessen Sichtbedingungen erst jemand
 			# anders setzt — und §9s Sorge waere wahr, Diplomatie wuerde ein LLM-only-Feature.
 			var tel: Dictionary = AllianceRules.proposed_telemetry(
-				state.get("owned_systems", []).size(), _seen_systems_of(state, target_id))
+				state.get("owned_systems", []).size(), _estimated_systems_of(state, target_id))
 			actions.append({"type": "negotiate", "partner_id": target_id,
 				"notice_rounds": int(contract["notice_rounds"]),
 				"term_rounds": int(contract["term_rounds"]),

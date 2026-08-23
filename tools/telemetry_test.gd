@@ -23,6 +23,8 @@ func _init() -> void:
 	_test_option_line_names_the_levels()
 	_test_every_rung_differs()
 	_test_default_is_dark_but_legacy_is_not()
+	_test_knowledge_outlives_the_pact()
+	_test_refuses_a_one_sided_offer()
 	_test_level4_never_downgrades()
 	if _fails.is_empty():
 		print("[telemetry] RESULT PASS — Sicht folgt der Stufe, und die Richtung stimmt")
@@ -433,3 +435,79 @@ func _test_default_is_dark_but_legacy_is_not() -> void:
 			+ "der Spieler sieht ohne Zutun weniger als vor dem Update")
 	root.remove_child(game)
 	game.free()
+
+
+## FUT-49 Stufe 5c (E2-iii) — der letzte Stand BLEIBT. Live-Zugang endet mit dem Pakt, das empfangene
+## Wissen bleibt im Gedaechtnis des Empfaengers stehen und altert dort.
+##
+## ⚠ Das gilt hier durch die BAUART, nicht durch Code: `update_system_memory_for_player` schreibt nur
+## fuer SICHTBARE Systeme, und nichts loescht Eintraege. Genau deshalb braucht es den Riegel — eine
+## Eigenschaft, die niemand hergestellt hat, kann jederzeit von jemandem entfernt werden, der gar nicht
+## weiss, dass sie eine Zusage ist.
+func _test_knowledge_outlives_the_pact() -> void:
+	var game: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.current_turn = 10
+	var sl: Array[StarSystem] = [_mk_sys(game, 0, 0, 3, 0, 0), _mk_sys(game, 1, 1, 8, 2, 1)]
+	game.systems = sl
+	game.system_memory = {0: {}, 1: {}}
+	game.alliances = [{"id": "al_c", "player_a": 0, "player_b": 1, "status": "active",
+		"terms": AllianceRules.make_terms(5, 20, 0, 0, 0, 0, 0, ShipTypes.TELEMETRY_LIVE)}]
+	game.update_system_memory_for_player(0)
+	var during: Dictionary = (game.system_memory[0] as Dictionary).get(1, {})
+	if int(during.get("fighter_count", -1)) != 8:
+		_fails.append("waehrend des Pakts kam die Live-Sicht gar nicht an: %s" % str(during))
+		root.remove_child(game); game.free(); return
+
+	# Pakt endet, die Lage aendert sich, mehrere Runden vergehen.
+	game.alliances = []
+	game.systems[1].fighter_count = 99
+	game.current_turn = 14
+	game.update_system_memory_for_player(0)
+	var after: Dictionary = (game.system_memory[0] as Dictionary).get(1, {})
+	if after.is_empty():
+		_fails.append("nach dem Paktende wurde das empfangene Wissen GELOESCHT — E2-iii sagt, der "
+			+ "letzte Stand bleibt")
+	elif int(after.get("fighter_count", -1)) != 8 or int(after.get("seen_turn", -1)) != 10:
+		_fails.append("nach dem Paktende wurde weiter aktualisiert — der Live-Zugang endet nicht: %s"
+			% str(after))
+	root.remove_child(game)
+	game.free()
+
+
+## FUT-49 Stufe 5d (AL-107) — die Heuristik lehnt ein EINSEITIGES Angebot ab und bietet gegen.
+##
+## ⚠ Der zweite Teil ist der wichtigere: die Regel darf die EIGENEN Angebote der Heuristik nicht
+## treffen. Die sind nach AL-102 mit Absicht unsymmetrisch (der Kleine fordert 4 und gibt 1); eine
+## Fairnessregel wuerde sie alle ablehnen und die Diplomatie lautlos abwuergen.
+func _test_refuses_a_one_sided_offer() -> void:
+	var one_sided: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0,
+		ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_LIVE)   # A zeigt nichts, verlangt aber Stufe 3
+	var typical: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0, 1, ShipTypes.TELEMETRY_MAX)
+	var both_dark: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0,
+		ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MIN)
+	# Wir sind B; A hat angeboten. `telemetry_a` ist, was A UNS gewaehrt.
+	for row in [[one_sided, true, "einseitig (0 an mich, 3 von mir)"],
+				[typical, false, "das typische Heuristik-Angebot (1 an mich, 4 von mir)"],
+				[both_dark, false, "beide dunkel — ein blankes Nichtangriffsbuendnis"]]:
+		var neg := {"player_a": 1, "player_b": 0, "terms": row[0]}
+		var got: bool = _refusal_for(neg) == "telemetry_too_low"
+		if got != bool(row[1]):
+			_fails.append("5d: %s wurde %s" % [row[2], "abgelehnt" if got else "angenommen"])
+
+
+func _refusal_for(neg: Dictionary) -> String:
+	var systems: Array = [_bare_sys(0, 0), _bare_sys(1, 1)]
+	var mem: Dictionary = {0: {1: {"owner_id": 1, "fighter_count": 3, "bomber_count": 0,
+		"battery_count": 0, "seen_turn": 6}}}
+	var state: Dictionary = AiController._build_state(0, Player.AiTactic.BALANCED, systems, [], mem,
+		[], [], [], {}, [], 9, [], [neg], [])
+	return AiController._offer_refusal_reason(state, Player.AiTactic.BALANCED, 1, neg)
+
+
+func _bare_sys(id: int, owner: int) -> StarSystem:
+	var sy := StarSystem.new()
+	sy.system_id = id
+	sy.owner_id = owner
+	sy.position = Vector2(150 * id, 100)
+	return sy
