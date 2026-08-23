@@ -2213,9 +2213,28 @@
         funktionierende Verhandlung.
       - **Regel zum Mitnehmen:** *ein Gegenangebot zahlt sich aus, wenn es eine ABSAGE ersetzt, und
         kostet, wenn es eine ZUSAGE ersetzt.* 5d saß auf der falschen Seite; das erklärt beide Fassungen.
-    - **Entschieden:** in dieser Form nicht ausliefern. Ein neuer Anlauf müsste die Stufe als PREIS
-      verhandeln (§4: Telemetrie erkauft Laufzeit), nicht als Bedingung prüfen — und dürfte eine
-      Zusage nicht unterbrechen.
+    - **Entschieden:** in dieser Form nicht ausliefern.
+  - **✅ Ersetzt durch AL-107: Sicht erkauft LAUFZEIT** (2026-08-23, auf Wunsch des Nutzers umgebaut
+    statt weggelassen). Die Stufe wird als PREIS verhandelt, nicht als Bedingung geprüft.
+    - ⚠ **Erster Anlauf war WIRKUNGSLOS — beide Arme byte-identisch** (p = 1,00000 durchgehend). Nur die
+      Annahmeregel zu ändern konnte nichts bewirken: `proposed_telemetry` gewährte höchstens Stufe 2,
+      und weil BEIDE Achsen aus derselben Größenquote kommen, verlangte ausgerechnet der Kleine die
+      lange Laufzeit und gab am wenigsten. **Die Kombination „lang gebunden gegen Sicht" kam in 913
+      Pakten kein einziges Mal vor.**
+    - ⚠ **Damit ist eine Annahme aus §7.6 gemessen widerlegt:** dort heißt es, Laufzeit und Preisgabe
+      seien „wirklich verschieden: Zeit gegen Exposition". Als Funktion DERSELBEN Quote waren sie
+      dieselbe Variable zweimal — die zweite Achse war eine Umbenennung der ersten, kein Handelsraum.
+    - **Umbau in zwei Hälften:** (a) der Kleine GEWÄHRT jetzt Stufe 3 statt 1 — er zahlt für die lange
+      Bindung mit Einsicht in sich; (b) ein Angebot, das mir Stufe ≥ 3 gewährt, hebt die
+      `term_too_long`-Schranke auf `ALLIANCE_TERM_MAX`. ⚠ Nur nach OBEN, nach der #187-Regel.
+    - **Messung (alt gegen neu, je 200 Partien, Bonferroni p < 0,010):** Laufzeit 40 Runden 9 % → 23 %,
+      8 Runden 49 % → 27 %, Lebensdauer Median 8 → 11. Pakte 4,57 → 3,85 (p = 0,0039), **Kündigungen
+      unverändert** (1,65 → 1,72, p = 0,56) — die längere Bindung erzeugt keinen zusätzlichen Verrat.
+      Abläufe 2,35 → 1,67 (p = 0,0007), Kehrseite der Laufzeit.
+    - ⚠ **Offener Vorbehalt:** geteilte Siege 0,34 → 0,24 (−29 %, p = 0,069) — hält der Korrektur NICHT
+      stand, ist aber ausgerechnet die Kennzahl, für die FUT-49 existiert (§2). **Nicht als Befund
+      geführt, aber zu beobachten**: bestätigt sich das in einem größeren Lauf, ist AL-107 (b) der erste
+      Kandidat zum Zurücknehmen. Der Nutzer hat das Ausliefern in Kenntnis dieses Trends entschieden.
     - Inhaltlicher Grund gegen die strenge Fassung, unabhängig von den Zahlen: §7.6 nennt den beidseitig
       dunklen Pakt ausdrücklich ein gültiges Nichtangriffsbündnis. Die Stufe ist ein **Preis**, kein
       Zutrittskriterium.

@@ -3254,6 +3254,22 @@ static func _offer_refusal_reason(state: Dictionary, tactic: int, partner_id: in
 		var offered_term: int = int(terms.get("term_rounds", 0))
 		var too_long_bar: int = ShipTypes.ALLIANCE_TERM_SHORT if _ablated("strict_term_refusal") \
 			else ShipTypes.ALLIANCE_TERM_LONG - 1
+		# FUT-49 §4 (AL-107) — Telemetrie ist ein PREIS, kein Zutrittskriterium: "Telemetrie ist teurer
+		# als Schiffe und sollte entsprechend mehr Laufzeit erkaufen; 40 Runden gegen vollstaendige
+		# Telemetrie hat die richtige Groessenordnung." Wer mir also laufende Einsicht gewaehrt, darf
+		# mich laenger binden.
+		#
+		# ⚠ NUR nach oben. Die Schranke zu SENKEN, weil zu wenig Sicht geboten wird, waere ein
+		# Gegenangebot anstelle einer ZUSAGE — und genau daran ist der erste 5d-Versuch gescheitert:
+		# gemessen erzeugt ein Gegenangebot Pakte, wenn es eine ABSAGE ersetzt (698 -> 913), und kostet
+		# sie, wenn es eine Zusage unterbricht (855 gegen 913 bei 3,6-mal so vielen Gegenangeboten).
+		#
+		# ⚠ Dieselbe Einseitigkeit wie bei AL-96 direkt darueber, und aus demselben Grund: ein Pakt,
+		# der KUERZER ist als gewuenscht, bleibt besser als keiner.
+		var sight_to_me: int = int(terms.get("telemetry_a" if not is_a else "telemetry_b",
+			ShipTypes.TELEMETRY_LEGACY))
+		if not _ablated("telemetry_price") and sight_to_me >= ShipTypes.TELEMETRY_LIVE:
+			too_long_bar = ShipTypes.ALLIANCE_TERM_MAX   # die Sicht hat die Laufzeit bezahlt
 		if not _ablated("varied_terms") and offered_term > 0 \
 				and int(want["term_rounds"]) == ShipTypes.ALLIANCE_TERM_SHORT \
 				and offered_term > too_long_bar:

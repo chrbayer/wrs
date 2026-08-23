@@ -23,6 +23,7 @@ func _init() -> void:
 	_test_option_line_names_the_levels()
 	_test_every_rung_differs()
 	_test_default_is_dark_but_legacy_is_not()
+	_test_sight_buys_duration()
 	_test_knowledge_outlives_the_pact()
 	_test_level4_never_downgrades()
 	if _fails.is_empty():
@@ -149,6 +150,13 @@ func _test_heuristic_sets_a_level() -> void:
 	if int(weak["grant"]) >= int(weak["demand"]):
 		_fails.append("der Kleine gewährt mindestens so viel, wie er fordert — das ist kein Handel: %s"
 			% weak)
+	# ⚠ FUT-49 §4 (AL-107): der Kleine ZAHLT mit Einsicht in sich — er will die lange Bindung. Ohne
+	# diese Prüfung fiele der Handel lautlos auf "fordern ohne zahlen" zurück, und AL-107 wäre wieder
+	# wirkungslos (gemessen: beide Arme byte-identisch, weil nie jemand Stufe 3 GEWÄHRTE).
+	if int(weak["grant"]) < ShipTypes.TELEMETRY_LIVE:
+		_fails.append("der Kleine bietet keine laufende Einsicht an — dann kann Sicht nie Laufzeit "
+			+ "erkaufen und die zweite Achse ist bloß eine Kopie der ersten: %s" % weak)
+
 	# Umgekehrte Lage: ich bin groß, brauche keine Warnung und will nicht durchschaubar sein.
 	var strong: Dictionary = AllianceRules.proposed_telemetry(6, 2)
 	if int(strong["grant"]) != ShipTypes.TELEMETRY_MIN:
@@ -472,3 +480,50 @@ func _test_knowledge_outlives_the_pact() -> void:
 			% str(after))
 	root.remove_child(game)
 	game.free()
+
+
+## FUT-49 §4 (AL-107) — Sicht erkauft LAUFZEIT. Der Ersatz fuer den verworfenen 5d-Versuch.
+##
+## ⚠ Drei Faelle, und der dritte ist der eigentliche Riegel: die Schranke darf sich nur NACH OBEN
+## bewegen. Senkte sie sich bei wenig Sicht, entstuende ein Gegenangebot anstelle einer ZUSAGE — und
+## genau daran ist 5d gescheitert (3,6-mal so viele Gegenangebote, trotzdem WENIGER Pakte).
+func _test_sight_buys_duration() -> void:
+	var long_term: int = ShipTypes.ALLIANCE_TERM_LONG
+	# (a) lange Laufzeit OHNE Sicht: bleibt eine Ablehnung, wie vor AL-107.
+	if _term_refusal(long_term, ShipTypes.TELEMETRY_MIN) != "term_too_long":
+		_fails.append("lange Laufzeit ohne Sicht wird nicht mehr abgelehnt — die Regel wirkt in die "
+			+ "falsche Richtung und verschenkt die Laufzeit")
+	# (b) dieselbe Laufzeit MIT laufender Einsicht: die Sicht hat sie bezahlt.
+	if _term_refusal(long_term, ShipTypes.TELEMETRY_LIVE) == "term_too_long":
+		_fails.append("laufende Einsicht erkauft die lange Laufzeit NICHT — §4s Preisrelation fehlt")
+	# (c) ⚠ Kurze Laufzeit bei wenig Sicht darf NICHT wegen der Laufzeit abgelehnt werden. Sonst
+	# ersetzte die Regel eine Zusage durch ein Gegenangebot, was gemessen Pakte kostet.
+	#
+	# ⚠ Geprueft wird gezielt `term_too_long`, NICHT "gar keine Ablehnung": es gibt weitere Gruende
+	# (`would_leave:*` wird dynamisch zusammengesetzt), die dieser Kunstzustand ausloest und die mit
+	# AL-107 nichts zu tun haben. Auf Leerheit zu pruefen hiesse, fremde Regeln mitzumessen.
+	if _term_refusal(ShipTypes.ALLIANCE_TERM_SHORT, ShipTypes.TELEMETRY_MIN) == "term_too_long":
+		_fails.append("eine KURZE Laufzeit wurde wegen fehlender Sicht abgelehnt — die Schranke bewegt "
+			+ "sich nach unten, und das unterbricht eine Zusage")
+
+
+## Ein Angebot von p1 an uns (p0): Laufzeit `term`, und p1 gewaehrt uns `sight`.
+## Wir sind hier B, also ist `telemetry_a` das, was UNS gewaehrt wird.
+func _term_refusal(term: int, sight: int) -> String:
+	var neg := {"player_a": 1, "player_b": 0,
+		"terms": AllianceRules.make_terms(ShipTypes.ALLIANCE_NOTICE_MID, term, 0, 0, 0, 0,
+			sight, ShipTypes.TELEMETRY_MIN)}
+	# ⚠ Die Lage muss "ich bin gross" ergeben, sonst greift die term_too_long-Regel gar nicht und der
+	# Test bestuende, ohne etwas zu pruefen: sie verlangt proposed_contract == SHORT.
+	var systems: Array = []
+	for i in range(9):
+		var sy := StarSystem.new()
+		sy.system_id = i
+		sy.owner_id = 0 if i < 8 else 1
+		sy.position = Vector2(150 * i, 100)
+		systems.append(sy)
+	var mem: Dictionary = {0: {8: {"owner_id": 1, "fighter_count": 2, "bomber_count": 0,
+		"battery_count": 0, "seen_turn": 6}}}
+	var state: Dictionary = AiController._build_state(0, Player.AiTactic.BALANCED, systems, [], mem,
+		[], [], [], {}, [], 9, [], [neg], [])
+	return AiController._offer_refusal_reason(state, Player.AiTactic.BALANCED, 1, neg)

@@ -695,8 +695,19 @@ static func proposed_telemetry(mine: int, theirs: int) -> Dictionary:
 	var bar: float = ShipTypes.ALLY_LEAD_BAR_ECONOMY
 	if mine > 0 and theirs > 0:
 		var ratio: float = float(theirs) / float(mine)
-		if ratio >= bar:        # sie ueberragen mich: ich will sehen, und gebe ungern zurueck
-			return {"demand": ShipTypes.TELEMETRY_MAX, "grant": ShipTypes.TELEMETRY_MIN + 1}
+		# FUT-49 §4 (AL-107) — hier wird BEZAHLT, nicht nur gefordert. Der Kleine will die lange,
+		# schwer kuendbare Bindung (AL-95 gibt ihm dafuer TERM_LONG); was er dem Grossen dafuer bieten
+		# kann, ist Einsicht in sich selbst — fuer ihn billig, denn er ist nicht die Bedrohung, und fuer
+		# den Grossen wertvoll als Fruehwarnung ueber einen kuenftigen Rivalen.
+		#
+		# ⚠ GEMESSEN und daraufhin geaendert: vorher gewaehrte er 1, und `proposed_telemetry` gab damit
+		# NIE Stufe 3 oder mehr aus. Da beide Achsen aus derselben Groessenquote kommen, verlangte
+		# ausgerechnet der Kleine die lange Laufzeit UND gab am wenigsten — die Kombination "lang gebunden
+		# gegen Sicht" existierte in 913 Pakten kein einziges Mal, und AL-107 war dadurch wirkungslos
+		# (beide Arme byte-identisch). §7.6 nennt Laufzeit und Preisgabe "wirklich verschieden: Zeit gegen
+		# Exposition"; als Funktion DERSELBEN Quote waren sie dieselbe Variable zweimal.
+		if ratio >= bar:        # sie ueberragen mich: ich will sehen und ZAHLE mit Einsicht in mich
+			return {"demand": ShipTypes.TELEMETRY_MAX, "grant": ShipTypes.TELEMETRY_LIVE}
 		if ratio <= 1.0 / bar:  # ich ueberrage sie: ich brauche keine Warnung und will nicht durchschaubar sein
 			return {"demand": ShipTypes.TELEMETRY_MIN + 1, "grant": ShipTypes.TELEMETRY_MIN}
 	return {"demand": ShipTypes.TELEMETRY_LIVE, "grant": ShipTypes.TELEMETRY_LIVE - 1}
