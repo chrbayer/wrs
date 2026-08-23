@@ -134,7 +134,7 @@ production_stance: fighters = default offense/garrison; bombers = build them BEF
 - An ally you intend to keep is affirmed or simply left alone — NEVER terminated as a matter of routine. Breaking a pact is a deliberate, costly act of betrayal you choose because the situation now rewards it; if you cannot say in your "reason" WHY this alliance must end now, you do not terminate it.
 - IDs are NOT interchangeable: approve/cancel take an OFFER id shown as an OFFER above (e.g. "neg_3"); terminate takes an ALLIANCE id shown as an ALLY (e.g. "al_1"). Once you are ALREADY allied there is nothing to approve — do NOT re-approve the alliance id every turn; that does nothing.
 - SHIPS AS CURRENCY (optional, negotiate only): add "offer_f"/"offer_b" (fighters/bombers you GIVE the partner to sweeten the deal) and "demand_f"/"demand_b" (ships you DEMAND from them as the price). USE this to make a deal land — a bare alliance is easy to ignore, but offering fighters to a weaker player (or demanding tribute from one who needs you) gives a concrete reason to say yes; prefer a ship-sweetened or ship-conditioned proposal over a bare one when you can afford it. Keep amounts modest and only offer what you can spare. approve/cancel/terminate take no ship fields.
-- THE TWO CONTRACT NUMBERS (optional, negotiate only): add "term" (how many turns the pact RUNS before it ends by itself: %d short, %d medium, %d long) and "notice" (how many turns leaving takes effect in, during which NEITHER of you may attack the other: %d, %d, %d). Omit them and you get %d / %d. These two are the only terms where you and the partner want OPPOSITE values, so they are what there is to haggle over: if you are the STRONGER side you want a SHORT pact with a SHORT notice — long enough to clear your other borders, short enough that you can still finish this partner yourself. If you are the WEAKER side you want a LONG pact with a LONG notice — a long notice is near-unbreakability, which is exactly what a small player needs and what costs a large one the most: not the years, but the lost option to strike the moment it pays. A pact now ENDS on its own date; that is the normal ending and costs nothing. Terminating before it is the BETRAYAL, and the notice is its price.
+- THE TWO CONTRACT NUMBERS (optional, negotiate only): add "term" (how many turns the pact RUNS before it ends by itself: %d short, %d medium, %d long) and "notice" (how many turns leaving takes effect in, during which NEITHER of you may attack the other: %d, %d, %d). Omit them and you get %d / %d. These two are opposed — you and the partner want different values — and since Stage 5 they can be TRADED against sight (see TELEMETRY below): if you are the STRONGER side you want a SHORT pact with a SHORT notice — long enough to clear your other borders, short enough that you can still finish this partner yourself. If you are the WEAKER side you want a LONG pact with a LONG notice — a long notice is near-unbreakability, which is exactly what a small player needs and what costs a large one the most: not the years, but the lost option to strike the moment it pays. A pact now ENDS on its own date; that is the normal ending and costs nothing. Terminating before it is the BETRAYAL, and the notice is its price.
 - Ally against a SHARED, stronger rival; never ally with the player you are about to attack. See ALLIANCES below for what a pact buys and costs. Fit it to your PERSONA: aggressive personas ally rarely, demand tribute, and betray once dominant; cautious or trading personas ally readily, pay fairly, and stay loyal.
 - WINNING: outcomes are SCORED — the OBJECTIVE line in the next message states exactly what a solo win, a shared win and no win are worth in this game. A solo win is always the best; a shared win still beats no win; a permanent even stand-off with no winner is the worst. Weigh the actual numbers, do not just rank them. But whether you BETRAY (terminate) a pact to convert a shared position into a solo win is driven by your PERSONA, not a blanket rule: an aggressive/ruthless persona breaks the alliance readily once the solo chance is clearly there; a loyal/trading persona honours the pact and will accept a shared win — betraying only if left with no other path to any win at all (e.g. only you and this ally remain). Let your persona, not just the math, decide."""
 		# FUT-49 Stufe 4 (AL-96) — the rungs come from the constants, never typed twice. The grammar is
@@ -159,17 +159,22 @@ production_stance: fighters = default offense/garrison; bombers = build them BEF
 		# costs has to decide. The numbers come from the constants, like the grammar rungs.
 		if not _ablated("telemetry"):
 			parts.append(("- TELEMETRY, THE PRICE OF SIGHT (optional, negotiate only): add \"show\" (how much "
-				+ "of YOUR space the partner may see) and \"see\" (how much of THEIRS you want), each %d "
-				+ "(nothing) to %d (everything); %d and up is LIVE sight, below that a snapshot that ages. "
-				+ "Omit them and the pact signs %d / %d. Sight is not a courtesy, it is the good you are "
-				+ "trading. What you SEE is early warning: you notice a partner outgrowing you in time to "
-				+ "act, and with a low \"see\" you will not notice at all. What you SHOW is exposure: you "
-				+ "hand them that same warning about you, and it is the usual reason a partner walks away. "
-				+ "So the WEAKER side wants a high \"see\" and a low \"show\"; the STRONGER side needs "
-				+ "little warning but pays the most by showing. Both sides at %d is a bare non-aggression "
-				+ "pact — cheap, and blind.") % [ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MAX,
-					ShipTypes.TELEMETRY_LIVE, ShipTypes.TELEMETRY_DEFAULT, ShipTypes.TELEMETRY_DEFAULT,
-					ShipTypes.TELEMETRY_MIN])
+				+ "of YOUR space the partner may see) and \"see\" (how much of THEIRS you want). The rungs "
+				+ "differ: %d nothing · %d a one-off snapshot naming only who owns what · %d the same "
+				+ "snapshot with exact fleet and battery counts · %d LIVE sight for the pact's duration · "
+				+ "%d live PLUS what they know about THIRD parties. Snapshots age from the day you sign; "
+				+ "live sight does not. Omit both and the pact signs %d / %d — a bare non-aggression pact, "
+				+ "cheap and blind. Sight is the good you are trading, and it is worth what you do NOT "
+				+ "already know: paying for sight of a neighbour you have fully scouted buys nothing, "
+				+ "while a partner whose space is dark to you is exactly what the high rungs are for — "
+				+ "this is about your IGNORANCE of them, not about who is bigger. What you SHOW is "
+				+ "exposure, so it costs most when you are massing for a strike and little when you are "
+				+ "not. And it BUYS: grant %d or more and a partner who would otherwise refuse a long "
+				+ "pact will offer you a longer one instead.") % [ShipTypes.TELEMETRY_MIN,
+					ShipTypes.TELEMETRY_SNAP_COARSE, ShipTypes.TELEMETRY_SNAP_EXACT,
+					ShipTypes.TELEMETRY_LIVE, ShipTypes.TELEMETRY_MEMORY,
+					ShipTypes.TELEMETRY_DEFAULT, ShipTypes.TELEMETRY_DEFAULT,
+					ShipTypes.TELEMETRY_LIVE])
 		parts.append("""== CHAT (Stage 1, optional) — you may send ONE short message to another player ==
 - Chat is RARE but NOT absent: a whole game should still see a FEW real messages from you — roughly 3–8, each at a genuine inflection point (a proposal, a threat, a coordination, a betrayal, a call for aid), NEVER routine narration. On a typical turn you send nothing (set "speak": false); set "speak": true when a message would truly change what another player does. Overusing chat is self-defeating (noise, telegraphs your plans, cheapens your words) — but going fully silent forfeits diplomacy entirely, which is a real weapon, so DO use it at the right moments. A move-announcement like "S5 falls next turn" or "my economy grows" is NARRATION of your own plan: it belongs in your "reason", NEVER in a message — a "message" is ONLY words aimed at another player for them to READ and REACT to. Never re-send the same message to a player: say it ONCE, then let your DEEDS speak.
 - When you DO break silence, chat is a STRATEGIC WEAPON, never small talk — the message must serve a clear PURPOSE, one of: THREATEN/DETER (make a rival back off your border), APPEASE/DEFLECT (convince someone you're no threat so they strike elsewhere), BUILD TRUST (warm a partner up before an alliance offer), DECEIVE/MISDIRECT (feign weakness, name a false target, bait an overextension), COORDINATE (privately line up a joint blow with an ally: agree WHICH common enemy to focus, name the exact target system, arrive the SAME turn so your forces combine into one attack, and split the fronts and the spoils), CALL FOR AID (when you are weak or being overrun — beg a protector, offer tribute/ships or vassalage to a stronger power to survive, or point a strong player at a bigger threat than you), or ISOLATE (turn the table against a dangerous rival — brand a proven backstabber so others distrust them, or rally a coalition against whoever is running away with the game). NEVER narrate your own moves or state the obvious.
@@ -1869,6 +1874,15 @@ static func partner_situation(state: Dictionary, other: int) -> String:
 			# theirs after they lost it could in principle push the figure the other way. Omission
 			# dominates by far — measured 93 % understated, 7 % exact, 0 of 98 overstated.
 			tok.append("size>=%.1fx" % (float(theirs.size()) / float(owned.size())))
+			# ToDo #189 — und WIE VIEL von ihnen im Dunkeln liegt. Seit AL-102 haengt die Sichtstufe an
+			# genau dieser Zahl, und das Modell kann sie nicht selbst ausrechnen: `size>=Xx` sagt, dass
+			# die Angabe nach unten beschnitten ist, aber nicht um wie viel. Ohne den Wert AN DER OPTION
+			# waere "es geht um deine Unkenntnis" im Regelblock eine Aufforderung ohne Datengrundlage —
+			# dieselbe Falle wie #175 (was im Regelblock steht, wird nicht gelesen bzw. nicht genutzt).
+			var _est: int = AiController._estimated_systems_of(state, other)
+			if _est > 0:
+				var _dark: float = clampf(1.0 - float(theirs.size()) / float(_est), 0.0, 1.0)
+				tok.append("unseen=%d%%" % int(round(_dark * 100.0)))
 
 	# ⚠ THE VERDICT, in the position CAN-TAKE occupies. A pact that leaves no growth room is a trap
 	# whatever else it offers: it buys security at the price of every remaining option.

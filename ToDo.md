@@ -2325,6 +2325,26 @@
     friedlich, einmal allwissend und angriffsbereit. Kommt dasselbe heraus, hängt sie wieder an der
     Größe; die Ablation `size_telemetry` fällt genau dort durch.
 
+- **#189 ✅ Der LLM-Prompt lehrte eine überholte Regel** (AL-103 erweitert; Nutzerfrage, 2026-08-23:
+  „profitiert der LLM-Pfad schon von all den neuen Rechnungen?").
+  - **Antwort war nein — und teilweise schlimmer als nein.** Stand vor dem Fix: Vorgabe 0 ✅ (aus der
+    Konstante formatiert) · Sprossen 1/2/4 ⚠ nur halb erklärt · AL-107 (Sicht erkauft Laufzeit) ❌ gar
+    nicht erwähnt · AL-102 ❌ **der Prompt erklärte die alte, größengesteuerte Fassung** („the WEAKER
+    side wants a high see, the STRONGER side needs little warning") · AI-82-Schätzer ❌ nicht benutzt.
+  - ⚠ **Ein Prompt, der eine überholte Regel erklärt, ist schlimmer als einer, der schweigt** — das
+    Modell befolgt sie. Dazu behauptete der Vertragsabsatz noch, Laufzeit und Frist seien „the only
+    terms where you and the partner want OPPOSITE values"; seit Stufe 5 falsch.
+  - **Behoben:** Sprossen einzeln benannt (Schnappschuss / exakt / live / plus Dritte), Maßstab auf
+    UNKENNTNIS umgestellt, AL-107s Preis genannt, Alleinstellungssatz korrigiert. Die Zahl selbst reist
+    als `unseen=NN%` AN DER OPTION — `size>=Xx` sagt nur DASS beschnitten wurde, nicht um wie viel, und
+    das Modell kann es nicht ausrechnen (#175-Lehre).
+  - **Riegel:** prüft, dass der Absatz „IGNORANCE" nennt, die Sprossen unterscheidbar erklärt, die
+    Vorgabe aus `TELEMETRY_DEFAULT` formatiert und `unseen=` in der Optionszeile steht.
+  - **Offen:** der **AI-82-Schätzer** erreicht den LLM weiterhin nicht — er bekommt die Schranke
+    `size>=Xx` (AL-98). Das ist eine bewusste Entscheidung von AL-98 („eine einseitig beschnittene Zahl
+    als BOUND"), aber inzwischen gibt es eine gemessen bessere Punktschätzung (Treffer 62 % → 70 %).
+    ⚠ Eine Messung wert, aber eine Revision von AL-98 — nicht nebenbei zu machen.
+
 # Offene Tests
 
 > Stand 2026-07-29: **keine offenen.** Alles über die Leitung oder headless Erreichbare deckt

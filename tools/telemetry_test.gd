@@ -21,6 +21,7 @@ func _init() -> void:
 	_test_grammar_offers_every_rung()
 	_test_grammar_with_state_offers_it()
 	_test_option_line_names_the_levels()
+	_test_prompt_matches_the_shipped_rule()
 	_test_every_rung_differs()
 	_test_default_is_dark_but_legacy_is_not()
 	_test_sight_buys_duration()
@@ -583,3 +584,49 @@ func _countered_term(sight: int) -> int:
 		if str(a.get("type", "")) == "negotiate":
 			return int(a.get("term_rounds", -1))
 	return -1
+
+
+## ToDo #189 — der Prompt muss die AUSGELIEFERTE Regel lehren, nicht eine frühere.
+##
+## ⚠ Gefunden, weil er es nicht tat: nach AL-102 hängt die Sichtstufe an der UNKENNTNIS, im Prompt
+## stand weiter die größengesteuerte Fassung ("the WEAKER side wants a high see"). Ein Prompt, der eine
+## überholte Regel erklärt, ist schlimmer als einer, der schweigt — das Modell befolgt sie.
+func _test_prompt_matches_the_shipped_rule() -> void:
+	var p: String = LlmPromptBuilder.system_prompt()
+	var tel := ""
+	for line in p.split("\n"):
+		if line.contains("TELEMETRY, THE PRICE OF SIGHT"):
+			tel = line
+			break
+	if tel.is_empty():
+		_fails.append("der Telemetrie-Absatz fehlt ganz")
+		return
+	if not tel.contains("IGNORANCE"):
+		_fails.append("der Prompt nennt die Unkenntnis nicht als Maßstab — er lehrt dann eine andere "
+			+ "Regel als die Heuristik befolgt")
+	# ⚠ Die Sprossen muessen UNTERSCHEIDBAR erklaert sein. "0 bis 4" allein macht 1 und 2 gleich.
+	for word in ["snapshot", "exact", "THIRD parties"]:
+		if not tel.contains(word):
+			_fails.append("der Prompt erklärt die Sprossen nicht unterscheidbar — `%s` fehlt" % word)
+	# Und die Vorgabe muss aus der Konstante kommen, nicht aus einer getippten Zahl.
+	if not tel.contains("signs %d / %d" % [ShipTypes.TELEMETRY_DEFAULT, ShipTypes.TELEMETRY_DEFAULT]):
+		_fails.append("der Prompt nennt eine andere Vorgabe als TELEMETRY_DEFAULT")
+
+	# ⚠ Und die Zahl gehört AN DIE OPTION, sonst ist die Anweisung im Regelblock ohne Datengrundlage.
+	var players: Array = []
+	for i in range(3):
+		players.append(Player.new(i, "p%d" % i, true, Player.AiTactic.LLM))
+	var sl: Array[StarSystem] = []
+	for i in range(12):
+		var sy := StarSystem.new()
+		sy.system_id = i
+		sy.owner_id = 0 if i < 3 else (1 if i < 7 else 2)
+		sy.position = Vector2(90 * i, 80)
+		sl.append(sy)
+	var mem: Dictionary = {0: {3: {"owner_id": 1, "fighter_count": 4, "bomber_count": 0,
+		"battery_count": 0, "seen_turn": 6}}}
+	var st: Dictionary = AiController._build_state(0, Player.AiTactic.LLM, sl, [], mem,
+		[], [], [], {}, [], 9, [], [], players)
+	if not LlmPromptBuilder.partner_situation(st, 1).contains("unseen="):
+		_fails.append("die Optionszeile nennt die Unkenntnis nicht — das Modell kann sie nicht selbst "
+			+ "ausrechnen, `size>=Xx` sagt nur DASS beschnitten wurde, nicht um wie viel")
