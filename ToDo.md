@@ -2182,7 +2182,26 @@
     - ⚠ Erste Auswertung las `winners`/`winner_ids`; das Feld heißt `winner_shared`. Ergebnis war
       **0,00 mit SD 0 in beiden Armen** — eine Kennzahl exakt auf einer Konstante ist verdächtig, nicht
       bestätigend.
-  - **Offen:** 5c (empfangenes Wissen bleibt nach Paktende) · 5d (Heuristik bewertet den Term beim ANNEHMEN)
+  - **5c ✅ gilt — durch die BAUART, nicht durch neuen Code.** `update_system_memory_for_player` schreibt
+    nur für SICHTBARE Systeme und nichts löscht Einträge, also bleibt nach Paktende der letzte Stand
+    stehen und altert (E2-iii). ⚠ Trotzdem verriegelt: eine Eigenschaft, die niemand HERGESTELLT hat,
+    kann jederzeit von jemandem entfernt werden, der nicht weiß, dass sie eine Zusage ist.
+  - **5d ⛔ gebaut, gemessen, VERWORFEN.** Eine `telemetry_too_low`-Ablehnung für den eindeutig
+    einseitigen Fall (mir die Mindeststufe, von mir mehr).
+    - *Als echte Absage:* Pakte 4,92 → 3,71 (p = 0,00001), **alle** Ergebniskennzahlen unbewegt. Reine
+      Kosten — die Bauform „ein zu strenger Eingang verletzt nie eine Eigenschaft und kostet alles".
+    - *Als Gegenangebot ohne Absage* (widerspricht einmal, nimmt dann an): Pakte kommen zurück, einseitige
+      Pakte 51 % → 38 % — aber Auflösungen 1,65 → 2,13 (p = 0,011), und geteilte Siege rühren sich nicht.
+    - *Auf der KORRIGIERTEN Grundlage (#186) wiederholt* — die Hoffnung war, dass der Prior die
+      einseitigen Angebote ohnehin dämpft und 5d sich erübrigt. Halb richtig: die Grundlinie fiel 57 % →
+      51 %, der Auflösungsanstieg blieb unverändert.
+    - **Entschieden:** nicht ausliefern. Die Regel verschiebt Terme und bewegt von den Ergebnissen genau
+      eine Kennzahl, in die falsche Richtung. ⚠ Der Anstieg ist **unerklärt** — nach höchster Stufe
+      aufgeschlüsselt gibt es keinen monotonen Zusammenhang, „mehr Sicht ⇒ mehr Ausstiege" trägt nicht.
+      Wer es neu versucht, braucht zuerst dafür eine Erklärung.
+    - Inhaltlicher Grund gegen die strenge Fassung, unabhängig von den Zahlen: §7.6 nennt den beidseitig
+      dunklen Pakt ausdrücklich ein gültiges Nichtangriffsbündnis. Die Stufe ist ein **Preis**, kein
+      Zutrittskriterium.
     die Schwelle bei 3) · 5c empfangenes Wissen bleibt nach Paktende · 5d Heuristik bewertet den Term ·
     UI-Schieber · GBNF-Enum · Speicherformat · ⚠ **MP-Protokoll** (Terme gehen über die Leitung, also
     `PROTOCOL_VERSION` hoch).

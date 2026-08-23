@@ -24,7 +24,6 @@ func _init() -> void:
 	_test_every_rung_differs()
 	_test_default_is_dark_but_legacy_is_not()
 	_test_knowledge_outlives_the_pact()
-	_test_refuses_a_one_sided_offer()
 	_test_level4_never_downgrades()
 	if _fails.is_empty():
 		print("[telemetry] RESULT PASS — Sicht folgt der Stufe, und die Richtung stimmt")
@@ -473,41 +472,3 @@ func _test_knowledge_outlives_the_pact() -> void:
 			% str(after))
 	root.remove_child(game)
 	game.free()
-
-
-## FUT-49 Stufe 5d (AL-107) — die Heuristik lehnt ein EINSEITIGES Angebot ab und bietet gegen.
-##
-## ⚠ Der zweite Teil ist der wichtigere: die Regel darf die EIGENEN Angebote der Heuristik nicht
-## treffen. Die sind nach AL-102 mit Absicht unsymmetrisch (der Kleine fordert 4 und gibt 1); eine
-## Fairnessregel wuerde sie alle ablehnen und die Diplomatie lautlos abwuergen.
-func _test_refuses_a_one_sided_offer() -> void:
-	var one_sided: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0,
-		ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_LIVE)   # A zeigt nichts, verlangt aber Stufe 3
-	var typical: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0, 1, ShipTypes.TELEMETRY_MAX)
-	var both_dark: Dictionary = AllianceRules.make_terms(5, 20, 0, 0, 0, 0,
-		ShipTypes.TELEMETRY_MIN, ShipTypes.TELEMETRY_MIN)
-	# Wir sind B; A hat angeboten. `telemetry_a` ist, was A UNS gewaehrt.
-	for row in [[one_sided, true, "einseitig (0 an mich, 3 von mir)"],
-				[typical, false, "das typische Heuristik-Angebot (1 an mich, 4 von mir)"],
-				[both_dark, false, "beide dunkel — ein blankes Nichtangriffsbuendnis"]]:
-		var neg := {"player_a": 1, "player_b": 0, "terms": row[0]}
-		var got: bool = _refusal_for(neg) == "telemetry_too_low"
-		if got != bool(row[1]):
-			_fails.append("5d: %s wurde %s" % [row[2], "abgelehnt" if got else "angenommen"])
-
-
-func _refusal_for(neg: Dictionary) -> String:
-	var systems: Array = [_bare_sys(0, 0), _bare_sys(1, 1)]
-	var mem: Dictionary = {0: {1: {"owner_id": 1, "fighter_count": 3, "bomber_count": 0,
-		"battery_count": 0, "seen_turn": 6}}}
-	var state: Dictionary = AiController._build_state(0, Player.AiTactic.BALANCED, systems, [], mem,
-		[], [], [], {}, [], 9, [], [neg], [])
-	return AiController._offer_refusal_reason(state, Player.AiTactic.BALANCED, 1, neg)
-
-
-func _bare_sys(id: int, owner: int) -> StarSystem:
-	var sy := StarSystem.new()
-	sy.system_id = id
-	sy.owner_id = owner
-	sy.position = Vector2(150 * id, 100)
-	return sy

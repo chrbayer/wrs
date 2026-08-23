@@ -3258,26 +3258,6 @@ static func _offer_refusal_reason(state: Dictionary, tactic: int, partner_id: in
 				and int(want["term_rounds"]) == ShipTypes.ALLIANCE_TERM_SHORT \
 				and offered_term > too_long_bar:
 			return "term_too_long"
-		# FUT-49 Stufe 5d (AL-107) — die ANNAHME-Seite der Telemetrie. Bis hierher konnte die Heuristik
-		# Stufen fordern und gewaehren, pruefte beim eingehenden Angebot aber nicht, was ihr geboten wird:
-		# sie stimmte jedem Vertrag zu, auch einem, der ihr nichts zeigt und alles abverlangt.
-		#
-		# ⚠ Bewusst ENG. Eine Fairnessregel ("gib mir so viel, wie ich dir gebe") wuerde die eigenen
-		# Angebote der Heuristik ablehnen — die sind nach AL-102 mit Absicht unsymmetrisch. Ein zu
-		# STRENGER Eingang verletzt nie eine Eigenschaft, kostet aber lautlos alles. Abgelehnt wird darum
-		# nur der eindeutig einseitige Fall: mir wird die MINDESTSTUFE geboten, waehrend von mir mehr
-		# verlangt wird. Wer selbst nichts zeigt, kann nicht Sicht verlangen.
-		# ⚠ `telemetry_a` ist, was A dem B GEWAEHRT — wer also als B liest, bekommt telemetry_a. Der erste
-		# Anlauf hatte die Ternaer-Bedingung vertauscht: die Regel las, was ich GEBE, als das, was ich
-		# BEKOMME, und liess damit genau die einseitigen Angebote durch, die sie abweisen soll. Von aussen
-		# sah das aus wie eine Regel, die nie greift. `is_a` steht oben schon.
-		var to_me: int = int(terms.get("telemetry_a" if not is_a else "telemetry_b",
-			ShipTypes.TELEMETRY_LEGACY))
-		var from_me: int = int(terms.get("telemetry_b" if not is_a else "telemetry_a",
-			ShipTypes.TELEMETRY_LEGACY))
-		if not _ablated("telemetry_refusal") \
-				and to_me <= ShipTypes.TELEMETRY_MIN and from_me > ShipTypes.TELEMETRY_MIN:
-			return "telemetry_too_low"
 	var pid: int = state["player_id"]
 	# Reject if on cooldown with this partner
 	var cooldowns: Dictionary = state["new_ai_state"].get("alliance_cooldowns", {})
@@ -3958,8 +3938,8 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 		var refusal: String = _offer_refusal_reason(state, tactic, partner_id, neg)
 		if refusal.is_empty():
 			actions.append({"type": "approve", "negotiation_id": neg_id})
-		elif (refusal == "term_too_long" or refusal == "telemetry_too_low") \
-				and not _ablated("counter_offer") and not _has_countered(state, neg_id):
+		elif refusal == "term_too_long" and not _ablated("counter_offer") \
+				and not _has_countered(state, neg_id):
 			# ToDo #178 / AL-100 — GEGENANGEBOT statt Abbruch. Bis hierher konnte die Heuristik auf ein
 			# Angebot nur mit `approve` oder `cancel` antworten; ein Gegenvorschlag existierte nicht, und
 			# damit war "verhandeln" das Ausfuellen von Feldern durch EINE Seite. Gemessen: 585 Updates
@@ -3981,20 +3961,6 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 				"telemetry_grant": int(ctel["grant"]),
 				"telemetry_demand": int(ctel["demand"])})
 			_mark_countered(state, neg_id)
-		elif refusal == "telemetry_too_low":
-			# ⚠ GEMESSEN und daraufhin geaendert: als echte Absage kostete diese Regel 25 % aller Pakte
-			# (984 -> 741, p = 0,00001) und brachte NICHTS — Aufloesungen, geteilte Siege, Alleinsiege,
-			# Zeitablaeufe alle unbewegt (2 x 200 Partien).
-			#
-			# Der Grund ist inhaltlich, nicht statistisch: §7.6 nennt den beidseitig dunklen Pakt
-			# ausdruecklich ein gueltiges Nichtangriffsbuendnis. Ein Angebot abzulehnen, WEIL es mir
-			# nichts zeigt, wirft also den Nichtangriff weg und gewinnt nichts dafuer. Die Stufe ist ein
-			# Preis, kein Zutrittskriterium.
-			#
-			# Also: EINMAL widersprechen (Zweig darueber), dann annehmen. Wer schon gegengeboten hat und
-			# wieder dasselbe hoert, nimmt den Vertrag — sonst waere das Gegenangebot nur ein
-			# umstaendlicher Weg zur Absage.
-			actions.append({"type": "approve", "negotiation_id": neg_id})
 		else:
 			actions.append({"type": "cancel", "negotiation_id": neg_id, "reason": refusal})
 
