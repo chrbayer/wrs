@@ -144,13 +144,24 @@ func _test_the_real_producer_carries_it() -> void:
 ## zeigen. Kämen `demand` und `grant` vertauscht an, gäbe der Schwache dem Starken Einblick und stünde
 ## selbst im Dunkeln — ein Pakt, der von außen völlig normal aussieht.
 func _test_heuristic_sets_a_level() -> void:
-	# Ich bin klein (2 Systeme), der Partner groß (6 gesehene): ich will Höchststufe, gebe fast nichts.
-	var weak: Dictionary = AllianceRules.proposed_telemetry(2, 6)
+	# ⚠ FUT-49 §7.6, NEUE Fassung: die Stufen haengen nicht mehr an der Groesse, sondern an UNKENNTNIS
+	# (fordern) und eigener Verwundbarkeit (gewaehren). Die Groessenargumente bleiben nur fuer den
+	# Ablationsarm `size_telemetry` in der Signatur.
+	#
+	# Blind gegenueber dem Partner, selbst nicht angriffsbereit: Hoechststufe fordern, offen gewaehren.
+	var weak: Dictionary = AllianceRules.proposed_telemetry(2, 6, 0.9, false)
 	if int(weak["demand"]) != ShipTypes.TELEMETRY_MAX:
-		_fails.append("der Kleine fordert nicht die Höchststufe: %s" % weak)
+		_fails.append("wer blind ist, fordert nicht die Höchststufe: %s" % weak)
 	if int(weak["grant"]) >= int(weak["demand"]):
-		_fails.append("der Kleine gewährt mindestens so viel, wie er fordert — das ist kein Handel: %s"
-			% weak)
+		_fails.append("es wird mindestens so viel gewährt wie gefordert — das ist kein Handel: %s" % weak)
+	# ⚠ DER Riegel gegen einen Rueckfall in die alte Fassung: die beiden Richtungen muessen auf
+	# VERSCHIEDENE Eingaenge reagieren. Haengen sie wieder an derselben Zahl, ist die Telemetrie nur
+	# eine Umbenennung der Laufzeit-Achse (gemessen: nur DREI moegliche Kombinationen der vier Zahlen).
+	var same_size_other_facts: Dictionary = AllianceRules.proposed_telemetry(2, 6, 0.0, true)
+	if int(same_size_other_facts["demand"]) == int(weak["demand"]) \
+			and int(same_size_other_facts["grant"]) == int(weak["grant"]):
+		_fails.append("bei gleicher Größenlage, aber voller Kenntnis und eigener Angriffsvorbereitung "
+			+ "kommt dasselbe heraus — die Achse haengt weiter allein an der Größe")
 	# ⚠ FUT-49 §4 (AL-107): der Kleine ZAHLT mit Einsicht in sich — er will die lange Bindung. Ohne
 	# diese Prüfung fiele der Handel lautlos auf "fordern ohne zahlen" zurück, und AL-107 wäre wieder
 	# wirkungslos (gemessen: beide Arme byte-identisch, weil nie jemand Stufe 3 GEWÄHRTE).
@@ -158,12 +169,13 @@ func _test_heuristic_sets_a_level() -> void:
 		_fails.append("der Kleine bietet keine laufende Einsicht an — dann kann Sicht nie Laufzeit "
 			+ "erkaufen und die zweite Achse ist bloß eine Kopie der ersten: %s" % weak)
 
-	# Umgekehrte Lage: ich bin groß, brauche keine Warnung und will nicht durchschaubar sein.
-	var strong: Dictionary = AllianceRules.proposed_telemetry(6, 2)
+	# Umgekehrte Lage: ich sehe den Partner vollstaendig und sammle selbst Kraefte — ich brauche keine
+	# Sicht mehr und darf mich nicht zeigen.
+	var strong: Dictionary = AllianceRules.proposed_telemetry(6, 2, 0.0, true)
 	if int(strong["grant"]) != ShipTypes.TELEMETRY_MIN:
-		_fails.append("der Große macht sich trotzdem durchschaubar: %s" % strong)
+		_fails.append("wer Kräfte sammelt, macht sich trotzdem durchschaubar: %s" % strong)
 	if int(strong["demand"]) >= int(weak["demand"]):
-		_fails.append("der Große fordert so viel wie der Kleine — die Achse trennt die Lagen nicht")
+		_fails.append("wer alles sieht, fordert so viel wie der Blinde — die Achse trennt nicht")
 
 	# ⚠ Und jetzt die KETTE: die Aktion der Heuristik muss als Verhandlungsterm ankommen, richtigherum.
 	var game: Node = load("res://scenes/main.tscn").instantiate()

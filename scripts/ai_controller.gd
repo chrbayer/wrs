@@ -3417,6 +3417,24 @@ static func _estimated_systems_of(state: Dictionary, player_id: int) -> int:
 	return mini(seen + maxi(0, extra), maxi(seen, total - mine))
 
 
+## FUT-49 §7.6 — die beiden Eingaenge der Telemetrie-Regel, und beide sind NICHT die Groesse.
+##
+## `ignorance` = Anteil der geschaetzten Masse dieses Partners, den ich nie gesehen habe. Gemessen
+## streut er innerhalb JEDES Groessenzweigs ueber den vollen Bereich (Quartile 0,00-0,67 / 0,00-0,50 /
+## 0,00-0,33) — zu wissen, ob ich der Groessere bin, sagt also fast nichts darueber, wie blind ich bin.
+##
+## ⚠ Nicht `buildup_mode` mit Bedrohung verwechseln: "hat mich angegriffen" und "defensiv" sind an
+## dieser Entscheidungsstelle bei 0 % der Faelle aktiv, weil die KI Angreifern gar keinen Pakt anbietet.
+## Der naheliegende Kandidat Bedrohungslage existiert hier schlicht nicht.
+static func _telemetry_inputs(state: Dictionary, partner_id: int) -> Dictionary:
+	var seen: int = _seen_systems_of(state, partner_id)
+	var est: int = _estimated_systems_of(state, partner_id)
+	var ign: float = 1.0
+	if est > 0:
+		ign = clampf(1.0 - float(seen) / float(est), 0.0, 1.0)
+	return {"ignorance": ign, "exposed": bool(state.get("buildup_mode", false))}
+
+
 static func _seen_systems_of(state: Dictionary, player_id: int) -> int:
 	var n: int = 0
 	for k in state.get("known_systems", []):
@@ -3985,8 +4003,10 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			if not _ablated("telemetry_price") and c_sight >= ShipTypes.TELEMETRY_LIVE \
 					and c_term == ShipTypes.ALLIANCE_TERM_SHORT:
 				c_term = ShipTypes.ALLIANCE_TERM_MID
+			var cin: Dictionary = _telemetry_inputs(state, partner_id)
 			var ctel: Dictionary = AllianceRules.proposed_telemetry(
-				state.get("owned_systems", []).size(), _estimated_systems_of(state, partner_id))
+				state.get("owned_systems", []).size(), _estimated_systems_of(state, partner_id),
+				float(cin["ignorance"]), bool(cin["exposed"]))
 			actions.append({"type": "negotiate", "partner_id": partner_id,
 				"notice_rounds": int(counter["notice_rounds"]),
 				"term_rounds": c_term,
@@ -4052,8 +4072,10 @@ static func _compute_diplomacy_actions(state: Dictionary, tactic: int) -> Array:
 			# FUT-49 Stufe 5 — die Telemetriestufen gehoeren an DASSELBE Angebot. Waeren sie ein
 			# Folgeschritt, boete die Heuristik einen Pakt an, dessen Sichtbedingungen erst jemand
 			# anders setzt — und §9s Sorge waere wahr, Diplomatie wuerde ein LLM-only-Feature.
+			var tin: Dictionary = _telemetry_inputs(state, target_id)
 			var tel: Dictionary = AllianceRules.proposed_telemetry(
-				state.get("owned_systems", []).size(), _estimated_systems_of(state, target_id))
+				state.get("owned_systems", []).size(), _estimated_systems_of(state, target_id),
+				float(tin["ignorance"]), bool(tin["exposed"]))
 			actions.append({"type": "negotiate", "partner_id": target_id,
 				"notice_rounds": int(contract["notice_rounds"]),
 				"term_rounds": int(contract["term_rounds"]),

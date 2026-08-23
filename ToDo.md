@@ -2298,6 +2298,33 @@
   Begründung wie bei den Telemetriestufen — was das Log nicht trägt, lässt sich nicht diagnostizieren.
   Beide Schreiber (`main.gd`, `game_session.gd`).
 
+- **#188 ✅ Telemetrie hat einen EIGENEN Eingang — die zweite Achse ist real** (AL-102 revidiert;
+  Nutzerfrage, 2026-08-23).
+  - ⚠ **Der Befund zuerst:** `proposed_contract` und `proposed_telemetry` hingen an DERSELBEN
+    Größenquote. Die vier verhandelten Zahlen hatten damit nur **drei** mögliche Kombinationen — die
+    Telemetrie war keine zweite Achse, sondern eine Umbenennung der ersten. §7.6 begründet sie
+    ausdrücklich damit, Laufzeit und Preisgabe seien „wirklich verschieden: Zeit gegen Exposition";
+    das traf auf die gebaute Fassung nicht zu.
+  - **Kandidaten gemessen (198 Entscheidungen, instrumentierter Lauf):** *Unkenntnis über den Partner*
+    streut INNERHALB jedes Größenzweigs über den vollen Bereich (Quartile 0,00-0,67 / 0,00-0,50 /
+    0,00-0,33) — echte zweite Dimension. *„Sammle Kräfte"* ist flach über die Zweige (9/19/11 %,
+    r = −0,02). ⚠ **Bedrohung fällt aus:** „hat mich angegriffen" und „defensiv" sind bei **0 %** der
+    Bündnisentscheidungen aktiv, weil die KI Angreifern gar keinen Pakt anbietet — mein erster
+    Kandidat existierte nur in meinem Kopf.
+  - **Neue Regel:** fordern ← Unkenntnis (≥0,5 → Stufe 4, ≥0,15 → 3, sonst 1); gewähren ← eigene
+    Verwundbarkeit (Angriffsvorbereitung → 0, sonst 3). Telemetrie ist ihrem Wesen nach die
+    Information, die FEHLT.
+  - **Messung (2 × 400 Partien, Bonferroni p < 0,0125):** Stufenkombinationen 7 → 12, **Laufzeit­
+    verteilung unverändert** (8/20/40 Rd: 27/65/8 % → 30/63/7 %) — genau das beweist die Entkopplung.
+    Pakte 4,14 → 3,87 (p = 0,082), geteilte Siege 0,34 → 0,32 (p = 0,76) — beides unbewegt.
+  - ⚠ **Kündigungen 1,61 → 1,91 (p = 0,0057)** — das vorab benannte Risiko trat ein. Aber sie sind
+    **genauso gut begründet**: `outgrows_me` zu 78 % gegen 77 % wirklich überflügelt, und von den 135
+    ZUSÄTZLICHEN Kündigungen sind 113 berechtigt (84 %, über der Grundrate). Die KI kündigt nicht
+    wahllos häufiger, sie merkt häufiger zu Recht, dass sie überflügelt wird.
+  - Riegel gegen Rückfall: die Regel wird zweimal mit DERSELBEN Größenlage aufgerufen, einmal blind und
+    friedlich, einmal allwissend und angriffsbereit. Kommt dasselbe heraus, hängt sie wieder an der
+    Größe; die Ablation `size_telemetry` fällt genau dort durch.
+
 # Offene Tests
 
 > Stand 2026-07-29: **keine offenen.** Alles über die Leitung oder headless Erreichbare deckt

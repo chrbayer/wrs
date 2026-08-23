@@ -66,6 +66,13 @@ const TELEMETRY_LEGACY: int = 3
 # ⚠ Platzhalter fuer "nicht angegeben" in `make_terms`. Muss AUSSERHALB des gueltigen Bereichs liegen
 # und darf sich nicht mit einer ungueltigen Eingabe ueberschneiden, die geklemmt werden soll: -1 tat
 # genau das und liess den Klemmtest (-7) in den Vorgabezweig laufen.
+## FUT-49 §7.6 — Schwellen der UNKENNTNIS ueber einen Partner (Anteil seiner geschaetzten Masse, den
+## ich nie gesehen habe). Sie steuern, wie viel Sicht ich FORDERE: Telemetrie ist ihrem Wesen nach die
+## Information, die mir fehlt — fuer Sicht auf einen ohnehin ausgeleuchteten Partner zu zahlen ist
+## sinnlos. Gemessen streut die Unkenntnis INNERHALB jedes Groessenzweigs ueber den vollen Bereich
+## (Quartile 0,00-0,67 / 0,00-0,50 / 0,00-0,33), ist also eine echte zweite Achse.
+const TELEMETRY_BLIND_BAR: float = 0.5   # ab hier bin ich weitgehend blind: Hoechststufe fordern
+const TELEMETRY_PARTIAL_BAR: float = 0.15  # darunter sehe ich ihn gut genug, Sicht ist wenig wert
 const TELEMETRY_UNSET: int = -999
 const ALLIANCE_NEGOTIATION_TURNS: int = 10  # Turns until an open negotiation expires
 # FUT-37: opening gate on NEW alliances (LLM players). A round-1 alliance is blind — no scouting intel and
