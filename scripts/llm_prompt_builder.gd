@@ -1690,6 +1690,24 @@ static func ally_situation(state: Dictionary) -> Dictionary:
 ## So each reason now fires on the TURN IT BECOMES TRUE, not for as long as it stays true, and the whole
 ## block is suppressed when it points nowhere (no partner may be proposed to). Which parts fired is logged
 ## per turn (`ally_pressure_parts`), because the old boolean could not tell an inert reason from a rare one.
+##
+## ⚠ AND THE EFFECT ONCE CLAIMED FOR THE EVENT VERSION IS REFUTED (2026-08-23, ToDo #120). The arm the
+## entry itself asked for was finally run — `WRS_ABLATE=ally_pressure`, qwen-moe, 4 games per arm:
+##
+##                        | seek_ally with pressure | without
+##   line in the prompt   |  9/22 = 41 %            | 41/431 = 10 %
+##   line REMOVED         | 15/33 = 45 %            | 71/447 = 16 %
+##
+## The contrast is just as strong in the arm where this text DOES NOT EXIST (p = 0.0001 against
+## p = 0.0002). A line cannot cause a contrast that appears without it at the same size, so what the old
+## "60 % vs 10 %, p = 2.3e-4" measured is the SITUATION, not the line — and it came from one game per arm.
+##
+## ⚠ Do not cite this block as a working feature. It is kept because it costs nothing (event-gated: it
+## appears in ~5 % of prompts) and because a single model on 22/33 firing turns does not settle it — not
+## because it is known to work. The likely reason removing it changes nothing: the same facts already sit
+## at the OPTION (`partner_situation`: frees/keeps, size~, unseen=), which is where #115 showed the model
+## actually reads. If a second model shows the same, delete it. It is also first on the list if prompt
+## length ever becomes a constraint, being the one block with a measured zero.
 static func alliance_pressure_parts(state: Dictionary) -> Array:
 	# 0 — an argument for a pact nobody may sign is noise. The opening gate and the queue of Stufe 3′b both
 	# bar proposals for good reasons; arguing anyway trains the model to ignore the line.

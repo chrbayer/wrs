@@ -692,61 +692,6 @@
     von etwas anderem handelte. Eine **eigene Begründung für die Bündnisentscheidung** würde beides
     verbessern: die Entscheidung und ihre Messbarkeit.
 
-- **#120 ⚠ Die Druckanzeige ZUM Bündnis hin wirkt nicht — derselbe Defekt, den #106 auf der
-  Gegenseite behoben hat.** Gemessen in `docs/sim-runs/arms2-pressure-reasons`, in **beiden Armen
-  gleich**: `ally_pressure` verschiebt `seek_ally` nicht.
-
-  | | ja bei Druck | ja ohne Druck |
-  |---|---|---|
-  | shared-off, ohne Pakt | 5/80 = **6 %** | 2/42 = **5 %** |
-  | shared-off, schon verbündet | 6/102 = **6 %** | 1/11 = 9 % |
-
-  - Der Grund steht daneben: der Druck liegt an **182 von 235 Zügen (77 %)** an. Was drei von vier
-    Runden feuert, ist kein Ereignis, sondern Hintergrundrauschen — **exakt die Diagnose aus #106**
-    („ein anhaltender Zustand ist kein Gate, sondern eine Dauereinladung"), nur auf der Eingangsseite.
-  - ℹ Der shared-on-Arm hat für diese Frage zu kleine Zellen (3/28/16/1) und ist nicht gewertet.
-  - ✅ **Gebaut** (Prüfschritt `alli`, Anforderung LM-97): jeder Grund feuert **in der Runde, in der er
-    wahr wird**, nicht solange er wahr bleibt — neue Front geöffnet, letzter freier Stern in Reichweite
-    weg, Dominanz gefallen (Schwellenübertritt **oder** Absacken um ≥ 0,10, die Erweiterung gegenüber
-    #106). Ohne Vorrunde (-1) feuert nichts, was auf Zug 1 richtig ist.
-  - ✅ **Und unterdrückt, wo er ins Leere zeigt:** kein Druck, wenn `alliance_proposals_allowed()` sperrt
-    oder `partner_ids` leer ist. Für einen Pakt zu argumentieren, den niemand schließen darf, trainiert
-    das Modell darauf, die Zeile zu überlesen.
-  - ✅ **Durchgereicht wie bei #106** — `llm_prev_fronts`/`llm_prev_free_near` in `ai_state`, **und in
-    `AiController.new_ai_state` zurückgeseedet**. Genau die Auslassung, die #105 und #106 waren.
-  - ✅ **Messbar gemacht:** `ally_pressure_parts` (welche Gründe) und `seek_ally` als **eigenes** Feld im
-    Eval-Log. Aus den Diplomatie-Aktionen rekonstruiert ließ sich „ja, aber nichts vorgeschlagen" nicht
-    von „nein" trennen — und genau diese Quote ist die Messung.
-  - ⚠ **Gegengeprüft:** mit der alten, zustandsbasierten Logik fallen alle vier neuen Zusicherungen um.
-    Der Test ist bewusst ein **Paar** — dasselbe Brett, einmal verändert, einmal unverändert; eine
-    Ein-Brett-Prüfung besteht auch die wirkungslose Fassung, und genau daran ist der Defekt vier Läufe
-    lang vorbeigekommen.
-  - ✅ **Risiko ausgeräumt, Wirkung belegt** (`docs/sim-runs/arms3-event-pressure`): der Druck feuert
-    jetzt an **3–4 %** der Züge statt 77 %, und `seek_ally` fällt NICHT mit — 11,7 % gegen 6,0 % im
-    Vorlauf. Vor allem **bewegt er die Antwort jetzt**: ja bei Druck **60 %** gegen **10 %** ohne
-    (Fisher einseitig **p = 2,3·10⁻⁴**), vorher 6 % gegen 5 %, also nichts.
-  - ⛔ **GEMESSEN 2026-08-23 — und die Wirkung der ZEILE ist widerlegt.** Der offene Arm wurde gefahren
-    (`WRS_ABLATE=ally_pressure`, qwen-moe, 4 Partien je Arm, 453 bzw. 480 Züge, Seed 9100).
-    | | mit Druck | ohne Druck |
-    |---|---|---|
-    | ON (Zeile im Prompt) | 9/22 = **41 %** | 41/431 = 10 % |
-    | OFF (Zeile ENTFERNT) | 15/33 = **45 %** | 71/447 = 16 % |
-    - **Primär** (vorregistriert): 41 % gegen 45 %, p = 0,73 — die Zeile hebt die Ja-Quote nicht.
-    - ⚠ **Kontrolle verletzt:** ohne Druck 10 % gegen 16 % (p = 0,006), obwohl die Arme dort gleich sein
-      sollten. Die Arme sind auseinandergelaufen — bei LLM-Läufen unvermeidlich, sobald eine
-      Entscheidung abweicht, auch bei gleichem Seed. Der Zwischen-Arm-Vergleich trägt deshalb nicht.
-    - **Entscheidend ist der Kontrast INNERHALB jedes Arms:** ON 41 % gegen 10 % (p = 0,0002), **OFF
-      45 % gegen 16 % (p = 0,0001)**. Der Effekt ist dort, wo die Zeile GAR NICHT EXISTIERT, genauso
-      stark. Eine Zeile kann keinen Kontrast verursachen, der ohne sie in gleicher Höhe auftritt.
-    - **Damit ist der Befund von #120 konfundiert:** gemessen wurde die LAGE, nicht die Zeile. Die alten
-      „60 % gegen 10 %" stammten zudem aus **einer Partie je Arm** — nach heutigen Maßstäben kein Beleg.
-    - ⚠ **Was das NICHT heißt:** dass die Information fehlt. Die Gründe stehen ohnehin in den
-      Optionszeilen (`partner_situation`, `frees`/`keeps`, `size~`, `unseen=`); die PRESSURE-Zeile
-      fasst nur zusammen, was das Modell dort schon liest. Das ist die plausibelste Erklärung dafür,
-      dass ihr Entfernen nichts ändert — geprüft ist sie nicht.
-    - **Folge:** die Zeile ist unbelegt, aber nachweislich harmlos. Entfernen würde den Prompt kürzen;
-      das ist eine Entscheidung, keine Fehlerbehebung. `WRS_ABLATE=ally_pressure` bleibt.
-
 - **#149/#150 ✅ Die Fluktuationsursache ist gefunden — durch MESSEN, nicht durch Raten** (Prüfschritt
   `hdip`). #147 und #149 richteten Eintritt und Austritt auf **Sterne** aus und bewegten die Fluktuation
   **nicht** (56 % → 55 % → 56 % binnen einer Runde gekündigt). Eine Sonde über 60 Spiele zeigte warum:
@@ -2410,8 +2355,9 @@
   gemessen: **Punktewertung 3/1/0** (Stufe 2), **Laufzeit als Verhandlungsachse** (Stufe 4, #174),
   **Telemetrie als Währung** samt dünnem Basis-Bündnis (Stufe 5, #102 — AL-101 bis AL-107). Dazu aus der
   Serie: der Größenschätzer (#186/AI-82) und die Entkopplung der beiden Verhandlungsachsen (#188).
-  **Nicht Teil davon und weiter offen:** #97 (Rangliste über Partien, braucht Konten) und die
-  Konfundierungsprüfung aus #120.
+  **Nicht Teil davon und weiter offen:** nur noch #97 (Rangliste über Partien hinweg, braucht Konten
+  und Authentifizierung). Die Konfundierungsprüfung aus #120 ist am 2026-08-23 gefahren und
+  abgeschlossen — Ergebnis: die Druckzeile wirkt nicht, der frühere Beleg war konfundiert.
   Ursprünglich: **FUT-49 Bündnisökonomie** (`FUT-49-BUENDNISOEKONOMIE-PLANUNG.md`, Entwurf 2026-07-30) — großer
   Punkt, aus der Diskussion nach #45/#95. Kern: **Punktewertung 3/1/0** (Alleinsieg 3, geteilter Sieg 1)
   macht denselben Ausgang für Starke und Schwache verschieden wertvoll und erzeugt das Korrektiv aus
@@ -3179,6 +3125,64 @@
 ---
 
 # Erledigt
+
+- **#120 ✅ GESCHLOSSEN 2026-08-23 — die Zeile wirkt NICHT, der frühere Beleg war konfundiert.**
+  Der Eintrag beginnt mit dem Stand von 2026-08-02; die abschließende Messung steht am Ende.
+  Ursprünglich: **Die Druckanzeige ZUM Bündnis hin wirkt nicht — derselbe Defekt, den #106 auf der
+  Gegenseite behoben hat.** Gemessen in `docs/sim-runs/arms2-pressure-reasons`, in **beiden Armen
+  gleich**: `ally_pressure` verschiebt `seek_ally` nicht.
+
+  | | ja bei Druck | ja ohne Druck |
+  |---|---|---|
+  | shared-off, ohne Pakt | 5/80 = **6 %** | 2/42 = **5 %** |
+  | shared-off, schon verbündet | 6/102 = **6 %** | 1/11 = 9 % |
+
+  - Der Grund steht daneben: der Druck liegt an **182 von 235 Zügen (77 %)** an. Was drei von vier
+    Runden feuert, ist kein Ereignis, sondern Hintergrundrauschen — **exakt die Diagnose aus #106**
+    („ein anhaltender Zustand ist kein Gate, sondern eine Dauereinladung"), nur auf der Eingangsseite.
+  - ℹ Der shared-on-Arm hat für diese Frage zu kleine Zellen (3/28/16/1) und ist nicht gewertet.
+  - ✅ **Gebaut** (Prüfschritt `alli`, Anforderung LM-97): jeder Grund feuert **in der Runde, in der er
+    wahr wird**, nicht solange er wahr bleibt — neue Front geöffnet, letzter freier Stern in Reichweite
+    weg, Dominanz gefallen (Schwellenübertritt **oder** Absacken um ≥ 0,10, die Erweiterung gegenüber
+    #106). Ohne Vorrunde (-1) feuert nichts, was auf Zug 1 richtig ist.
+  - ✅ **Und unterdrückt, wo er ins Leere zeigt:** kein Druck, wenn `alliance_proposals_allowed()` sperrt
+    oder `partner_ids` leer ist. Für einen Pakt zu argumentieren, den niemand schließen darf, trainiert
+    das Modell darauf, die Zeile zu überlesen.
+  - ✅ **Durchgereicht wie bei #106** — `llm_prev_fronts`/`llm_prev_free_near` in `ai_state`, **und in
+    `AiController.new_ai_state` zurückgeseedet**. Genau die Auslassung, die #105 und #106 waren.
+  - ✅ **Messbar gemacht:** `ally_pressure_parts` (welche Gründe) und `seek_ally` als **eigenes** Feld im
+    Eval-Log. Aus den Diplomatie-Aktionen rekonstruiert ließ sich „ja, aber nichts vorgeschlagen" nicht
+    von „nein" trennen — und genau diese Quote ist die Messung.
+  - ⚠ **Gegengeprüft:** mit der alten, zustandsbasierten Logik fallen alle vier neuen Zusicherungen um.
+    Der Test ist bewusst ein **Paar** — dasselbe Brett, einmal verändert, einmal unverändert; eine
+    Ein-Brett-Prüfung besteht auch die wirkungslose Fassung, und genau daran ist der Defekt vier Läufe
+    lang vorbeigekommen.
+  - ✅ **Risiko ausgeräumt, Wirkung belegt** (`docs/sim-runs/arms3-event-pressure`): der Druck feuert
+    jetzt an **3–4 %** der Züge statt 77 %, und `seek_ally` fällt NICHT mit — 11,7 % gegen 6,0 % im
+    Vorlauf. Vor allem **bewegt er die Antwort jetzt**: ja bei Druck **60 %** gegen **10 %** ohne
+    (Fisher einseitig **p = 2,3·10⁻⁴**), vorher 6 % gegen 5 %, also nichts.
+  - ⛔ **GEMESSEN 2026-08-23 — und die Wirkung der ZEILE ist widerlegt.** Der offene Arm wurde gefahren
+    (`WRS_ABLATE=ally_pressure`, qwen-moe, 4 Partien je Arm, 453 bzw. 480 Züge, Seed 9100).
+    | | mit Druck | ohne Druck |
+    |---|---|---|
+    | ON (Zeile im Prompt) | 9/22 = **41 %** | 41/431 = 10 % |
+    | OFF (Zeile ENTFERNT) | 15/33 = **45 %** | 71/447 = 16 % |
+    - **Primär** (vorregistriert): 41 % gegen 45 %, p = 0,73 — die Zeile hebt die Ja-Quote nicht.
+    - ⚠ **Kontrolle verletzt:** ohne Druck 10 % gegen 16 % (p = 0,006), obwohl die Arme dort gleich sein
+      sollten. Die Arme sind auseinandergelaufen — bei LLM-Läufen unvermeidlich, sobald eine
+      Entscheidung abweicht, auch bei gleichem Seed. Der Zwischen-Arm-Vergleich trägt deshalb nicht.
+    - **Entscheidend ist der Kontrast INNERHALB jedes Arms:** ON 41 % gegen 10 % (p = 0,0002), **OFF
+      45 % gegen 16 % (p = 0,0001)**. Der Effekt ist dort, wo die Zeile GAR NICHT EXISTIERT, genauso
+      stark. Eine Zeile kann keinen Kontrast verursachen, der ohne sie in gleicher Höhe auftritt.
+    - **Damit ist der Befund von #120 konfundiert:** gemessen wurde die LAGE, nicht die Zeile. Die alten
+      „60 % gegen 10 %" stammten zudem aus **einer Partie je Arm** — nach heutigen Maßstäben kein Beleg.
+    - ⚠ **Was das NICHT heißt:** dass die Information fehlt. Die Gründe stehen ohnehin in den
+      Optionszeilen (`partner_situation`, `frees`/`keeps`, `size~`, `unseen=`); die PRESSURE-Zeile
+      fasst nur zusammen, was das Modell dort schon liest. Das ist die plausibelste Erklärung dafür,
+      dass ihr Entfernen nichts ändert — geprüft ist sie nicht.
+    - **Folge:** die Zeile ist unbelegt, aber nachweislich harmlos. Entfernen würde den Prompt kürzen;
+      das ist eine Entscheidung, keine Fehlerbehebung. `WRS_ABLATE=ally_pressure` bleibt.
+
 
 - **#107 ✅ BEANTWORTET durch #132/#135** (2026-08-04) — **dürfen die letzten Spieler noch ein Bündnis
   schließen?** Die Frage stand offen, weil AL-01b sie mit „nein" beantwortete und ein beobachteter Fall
