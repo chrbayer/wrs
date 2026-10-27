@@ -273,25 +273,29 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY exports/wrs_server /app/wrs_server
-RUN chmod +x /app/wrs_server
+RUN chmod 755 /app/wrs_server
+RUN useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin wrs
 # Godot 4 schreibt user:// nach $XDG_DATA_HOME/godot/app_userdata/<projekt>/
 # Mit XDG_DATA_HOME=/data und Volume /data bleiben Saves außerhalb des Containers —
 # Container-Updates (Neubauen des Images) zerstören keine laufenden Spielsessions.
-ENV XDG_DATA_HOME=/data
+ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/tmp/config XDG_CACHE_HOME=/tmp/cache
 VOLUME /data
 EXPOSE 7778
-ENTRYPOINT ["/app/wrs_server", "--headless"]
+USER 10001:10001
+ENTRYPOINT ["/app/wrs_server", "--headless", "--"]
+CMD ["--log-level=full"]
 ```
 
 **Beispiel-Run:**
 ```bash
 docker run -d \
-  -v /opt/wrs/saves:/data \
-  -v /etc/letsencrypt/live/wrs.criby.de:/certs:ro \
+  --read-only --tmpfs /tmp --cap-drop=ALL --security-opt no-new-privileges --pids-limit 256 \
+  -v /var/lib/wrs/saves:/data \
+  -v /var/lib/wrs/certs:/certs:ro \
   -p 7778:7778 \
   wrs-server \
-  -- --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem \
-     --token-expiry=604800 --max-sessions=20
+  --log-level=full --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem \
+  --token-expiry=604800 --max-sessions=20
 ```
 
 Build-Skript: `./build_docker.sh [TAG]` — ruft `build_server.sh` auf, dann `docker build`.

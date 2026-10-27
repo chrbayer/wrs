@@ -104,14 +104,20 @@ Via Docker:
 
 ```bash
 docker run -d --name wrs-server \
-  -v /opt/wrs/saves:/data \
-  -v /opt/wrs/certs:/certs:ro \
+  --read-only --tmpfs /tmp --cap-drop=ALL --security-opt no-new-privileges --pids-limit 256 \
+  -v /var/lib/wrs/saves:/data \
+  -v /var/lib/wrs/certs:/certs:ro \
   -p 7778:7778 \
   chrbayer/wrs-server:latest \
-  -- --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem \
-     --token-expiry=604800 --max-sessions=20 \
-     --llm-endpoint=http://192.168.1.50:8001/v1/chat/completions
+  --log-level=full --tls-cert=/certs/fullchain.pem --tls-key=/certs/privkey.pem \
+  --token-expiry=604800 --max-sessions=20 \
+  --llm-endpoint=http://192.168.1.50:8001/v1/chat/completions
 ```
+
+Der Container läuft als UID/GID **10001** (nicht root): beide Host-Verzeichnisse müssen `10001:10001`
+gehören (`privkey.pem` 600). Geschrieben wird nur nach `/data` (Saves, Logs) und `/tmp`, daher funktioniert
+`--read-only`. Argumente hinter dem Image **ersetzen** das Standard-`CMD` (`--log-level=full`) — ohne
+erneutes `--log-level=full` ist das MP-Spiel-Logging aus. Kein führendes `--` nötig, das steht im Entrypoint.
 
 Der Server lauscht standardmäßig auf Port **7778**. Im LAN ist keine weitere TLS-Konfiguration nötig.
 
