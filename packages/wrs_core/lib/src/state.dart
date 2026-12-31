@@ -1,3 +1,4 @@
+import 'pact.dart';
 import 'rng.dart';
 import 'rules.dart';
 
@@ -11,6 +12,7 @@ class GameConfig {
     this.fog = true,
     this.balance = Balance.standard,
     this.uprisings = true,
+    this.pacts = true,
   });
 
   GameConfig.fromJson(Map<String, dynamic> j)
@@ -20,7 +22,8 @@ class GameConfig {
       victory = Victory.values.byName(j['victory'] as String),
       fog = j['fog'] as bool,
       balance = Balance.values.byName(j['balance'] as String),
-      uprisings = j['uprisings'] as bool;
+      uprisings = j['uprisings'] as bool,
+      pacts = j['pacts'] as bool;
 
   final int seed;
   final int players;
@@ -29,6 +32,7 @@ class GameConfig {
   final bool fog;
   final Balance balance;
   final bool uprisings;
+  final bool pacts;
 
   Map<String, dynamic> toJson() => {
     'seed': seed,
@@ -38,6 +42,7 @@ class GameConfig {
     'fog': fog,
     'balance': balance.name,
     'uprisings': uprisings,
+    'pacts': pacts,
   };
 }
 
@@ -345,6 +350,8 @@ class GameState {
     required this.alive,
     required this.history,
     required this.rng,
+    this.pacts = const [],
+    this.offers = const [],
     this.winner,
   });
 
@@ -377,12 +384,20 @@ class GameState {
           [for (final t in round as List) Tally.fromJson(t as List)],
       ],
       rng: Rng.fromJson(j['rng'] as List),
+      pacts: [
+        for (final p in j['pacts'] as List)
+          Pact.fromJson(p as Map<String, dynamic>),
+      ],
+      offers: [
+        for (final o in j['offers'] as List)
+          Offer.fromJson(o as Map<String, dynamic>),
+      ],
       winner: j['winner'] as int?,
     );
   }
 
   /// Of the saved form.
-  static const version = 3;
+  static const version = 4;
 
   final GameConfig config;
 
@@ -400,7 +415,12 @@ class GameState {
 
   /// Must be cloned before it is used.
   final Rng rng;
+  final List<Pact> pacts;
+  final List<Offer> offers;
   final int? winner;
+
+  Pact? pactOf(int player) =>
+      pacts.where((p) => p.partnerOf(player) != null).firstOrNull;
 
   int get players => config.players;
 
@@ -425,6 +445,8 @@ class GameState {
       for (final round in history) [for (final t in round) t.toJson()],
     ],
     'rng': rng.toJson(),
+    'pacts': [for (final p in pacts) p.toJson()],
+    'offers': [for (final o in offers) o.toJson()],
     'winner': winner,
   };
 }

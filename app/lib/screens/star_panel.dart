@@ -145,7 +145,16 @@ class StarTitle extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(child: Text(star.name, style: text.titleMedium)),
             const SizedBox(width: 8),
-            Text(l.player(star.owner, players), style: text.bodySmall),
+            Flexible(
+              child: Text(
+                [
+                  l.player(star.owner, players),
+                  if (star.owner != null && star.owner == view.partner)
+                    l.partner,
+                ].join(' · '),
+                style: text.bodySmall,
+              ),
+            ),
           ],
         ),
         Text(
@@ -296,9 +305,12 @@ class _SendFormState extends State<SendForm> {
   late final Force _most = widget.from.force!;
   late Force _ships = _most;
 
+  bool get _isGift =>
+      widget.to.owner != null && widget.to.owner == widget.view.partner;
+
   String? _chance(AppLocalizations l, int morale) {
     final to = widget.to;
-    if (to.owner == widget.view.player) return null;
+    if (to.owner == widget.view.player || _isGift) return null;
     int against(Force defenders) => winChance(
       _ships,
       defenders,
@@ -325,7 +337,9 @@ class _SendFormState extends State<SendForm> {
     final rounds = widget.from.travelTo(widget.to, _ships);
     final own = widget.to.owner == widget.view.player;
     final keep = _most.fighters - _ships.fighters;
-    final morale = _ships.fighters > 0 && !own ? moraleAfter(rounds) : 100;
+    final morale = _ships.fighters > 0 && !own && !_isGift
+        ? moraleAfter(rounds)
+        : 100;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -369,8 +383,10 @@ class _SendFormState extends State<SendForm> {
           children: [
             FilledButton.icon(
               onPressed: _ships.isEmpty ? null : () => widget.onSend(_ships),
-              icon: const Icon(Icons.send),
-              label: Text('${l.send}: ${shipsShort(_ships)}'),
+              icon: Icon(_isGift ? Icons.card_giftcard : Icons.send),
+              label: Text(
+                '${_isGift ? l.give : l.send}: ${shipsShort(_ships)}',
+              ),
             ),
             OutlinedButton(
               onPressed: () {

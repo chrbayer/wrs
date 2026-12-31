@@ -6,6 +6,7 @@ export 'src/command.dart';
 export 'src/engine.dart';
 export 'src/event.dart';
 export 'src/new_game.dart';
+export 'src/pact.dart';
 export 'src/rng.dart';
 export 'src/rules.dart';
 export 'src/state.dart';

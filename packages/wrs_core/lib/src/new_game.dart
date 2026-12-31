@@ -49,7 +49,7 @@ GameState newGame(GameConfig config) {
   ];
   final memory = [for (var p = 0; p < players; p++) <int, Sighting>{}];
   for (final (player, known) in memory.indexed) {
-    look(stars, player, 1, known);
+    look(stars, {player}, player, 1, known);
   }
   return GameState(
     config: config,

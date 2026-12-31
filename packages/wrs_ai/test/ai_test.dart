@@ -44,6 +44,17 @@ void main() {
     expect(decided, greaterThanOrEqualTo(18));
   });
 
+  test('games come to an end even if everybody sees everything', () {
+    var decided = 0;
+    for (var seed = 0; seed < 20; seed++) {
+      final end = playMatch(
+        GameConfig(seed: seed, players: 2, size: GalaxySize.large, fog: false),
+      );
+      if (end.winner != null) decided++;
+    }
+    expect(decided, greaterThanOrEqualTo(18));
+  });
+
   test('beats somebody who does nothing', () {
     for (var seed = 0; seed < 12; seed++) {
       final tactic = Character.values[seed % Character.values.length].tactic;

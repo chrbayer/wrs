@@ -814,6 +814,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Game over'**
   String get gameOver;
+
+  /// No description provided for @pacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliances'**
+  String get pacts;
+
+  /// No description provided for @pactsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Two players can form an alliance and then do not attack each other.'**
+  String get pactsHint;
+
+  /// No description provided for @pactsExplained.
+  ///
+  /// In en, this message translates to:
+  /// **'Allies do not attack each other, fight together and can give each other ships. After notice, the alliance holds for {n} more rounds. Only one can win.'**
+  String pactsExplained(int n);
+
+  /// No description provided for @shareSight.
+  ///
+  /// In en, this message translates to:
+  /// **'Share sight'**
+  String get shareSight;
+
+  /// No description provided for @shareSightHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only if both want it.'**
+  String get shareSightHint;
+
+  /// No description provided for @partner.
+  ///
+  /// In en, this message translates to:
+  /// **'Ally'**
+  String get partner;
+
+  /// No description provided for @give.
+  ///
+  /// In en, this message translates to:
+  /// **'Give'**
+  String get give;
+
+  /// No description provided for @isOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of the game'**
+  String get isOut;
+
+  /// No description provided for @offerPact.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer alliance'**
+  String get offerPact;
+
+  /// No description provided for @offerGoesOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Your offer goes out at the end of the round.'**
+  String get offerGoesOut;
+
+  /// No description provided for @offerAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted, holds from the next round on.'**
+  String get offerAccepted;
+
+  /// No description provided for @offerRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'The offer is off the table.'**
+  String get offerRevoked;
+
+  /// No description provided for @offerUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Your offer stands until round {n}.'**
+  String offerUntil(int n);
+
+  /// No description provided for @offersWithSight.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers an alliance with shared sight.'**
+  String get offersWithSight;
+
+  /// No description provided for @offersWithoutSight.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers an alliance without shared sight.'**
+  String get offersWithoutSight;
+
+  /// No description provided for @onePactOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have an alliance, more than one is not possible.'**
+  String get onePactOnly;
+
+  /// No description provided for @pactWithSight.
+  ///
+  /// In en, this message translates to:
+  /// **'Allied, with shared sight'**
+  String get pactWithSight;
+
+  /// No description provided for @pactWithoutSight.
+  ///
+  /// In en, this message translates to:
+  /// **'Allied, without shared sight'**
+  String get pactWithoutSight;
+
+  /// No description provided for @pactEndsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'The alliance ends with round {n}.'**
+  String pactEndsIn(int n);
+
+  /// No description provided for @endPact.
+  ///
+  /// In en, this message translates to:
+  /// **'Give notice'**
+  String get endPact;
+
+  /// No description provided for @accept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get accept;
+
+  /// No description provided for @turnDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn down'**
+  String get turnDown;
+
+  /// No description provided for @revoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get revoke;
+
+  /// No description provided for @pactOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} offers you an alliance.'**
+  String pactOffered(String name);
+
+  /// No description provided for @pactTurnedDown.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} does not want an alliance with you.'**
+  String pactTurnedDown(String name);
+
+  /// No description provided for @pactMade.
+  ///
+  /// In en, this message translates to:
+  /// **'You are now allied with {name}.'**
+  String pactMade(String name);
+
+  /// No description provided for @pactEnding.
+  ///
+  /// In en, this message translates to:
+  /// **'Your alliance with {name} ends with round {n}.'**
+  String pactEnding(String name, int n);
+
+  /// No description provided for @pactOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Your alliance with {name} is over.'**
+  String pactOver(String name);
+
+  /// No description provided for @giftFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gives you {ships}, on the way to {star}.'**
+  String giftFrom(String name, String ships, String star);
+
+  /// No description provided for @turnedBack.
+  ///
+  /// In en, this message translates to:
+  /// **'{ships} return from {name}.'**
+  String turnedBack(String ships, String name);
 }
 
 class _AppLocalizationsDelegate

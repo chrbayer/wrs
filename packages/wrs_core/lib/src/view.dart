@@ -1,4 +1,5 @@
 import 'command.dart';
+import 'pact.dart';
 import 'rules.dart';
 import 'state.dart';
 import 'uprising.dart';
@@ -174,6 +175,8 @@ class PlayerView {
     required this.blips,
     required this.alive,
     required this.totalRate,
+    this.pact,
+    this.offers = const [],
     this.winner,
   });
 
@@ -195,6 +198,14 @@ class PlayerView {
       ],
       alive = (j['alive'] as List).cast<bool>(),
       totalRate = j['totalRate'] as int,
+      pact = switch (j['pact']) {
+        final Map<String, dynamic> p => Pact.fromJson(p),
+        _ => null,
+      },
+      offers = [
+        for (final o in j['offers'] as List)
+          Offer.fromJson(o as Map<String, dynamic>),
+      ],
       winner = j['winner'] as int?;
 
   final int player;
@@ -206,16 +217,33 @@ class PlayerView {
   /// The stars the player has ever seen, by number.
   final Map<int, StarView> stars;
 
-  /// Own fleets; without fog those of the others as well.
+  /// Own fleets and those of a partner who shares their sight; without fog
+  /// those of all.
   final List<Fleet> fleets;
 
-  /// Fleets of others that an own star has noticed.
+  /// Fleets of others that a star has noticed.
   final List<Blip> blips;
   final List<bool> alive;
 
   /// Of the whole map. Known to everybody, as it decides about dominance.
   final int totalRate;
+
+  /// Only the own one; what others agree on is their secret.
+  final Pact? pact;
+
+  /// From and to the player.
+  final List<Offer> offers;
   final int? winner;
+
+  int? get partner => pact?.partnerOf(player);
+
+  /// Stars that show what is around them: the own ones, and those of a
+  /// partner who shares their sight.
+  Iterable<StarView> get lookouts => stars.values.where(
+    (s) =>
+        s.owner == player ||
+        s.owner != null && s.owner == partner && pact!.shows(player),
+  );
 
   Iterable<StarView> get ownStars =>
       stars.values.where((s) => s.owner == player);
@@ -255,6 +283,23 @@ class PlayerView {
         if (transfer == null) return null;
         if (transfer.to == star) return Violation.sameStar;
         if (stars[transfer.to]?.owner != player) return Violation.notYourStar;
+      case OfferPact(:final to):
+        if (!config.pacts ||
+            to == player ||
+            to < 0 ||
+            to >= alive.length ||
+            !alive[to] ||
+            pact != null ||
+            // It would never end.
+            alive.where((a) => a).length < 3) {
+          return Violation.noPact;
+        }
+      case RevokeOffer(:final other):
+        if (!offers.any((o) => o.from == other || o.to == other)) {
+          return Violation.noPact;
+        }
+      case EndPact():
+        if (pact == null || pact!.ends != null) return Violation.noPact;
     }
     return null;
   }
@@ -268,7 +313,8 @@ class PlayerView {
         return _with(
           source._planned(force: source.force! - force),
           Fleet(
-            owner: player,
+            // A present belongs to the partner from the start.
+            owner: stars[to]!.owner == partner ? partner ?? player : player,
             from: from,
             to: to,
             force: force,
@@ -282,6 +328,30 @@ class PlayerView {
         return _with(own._planned(production: production, progress: 0));
       case SetTransfer(:final star, :final transfer):
         return _with(stars[star]!._planned(transfer: () => transfer));
+      case OfferPact(:final to, :final vision):
+        return _talked(
+          offers: [
+            for (final o in offers)
+              if (o.to != to) o,
+            Offer(
+              player,
+              to,
+              vision: vision,
+              until: round + 1 + Rules.offerRounds,
+            ),
+          ],
+        );
+      case RevokeOffer(:final other):
+        return _talked(
+          offers: [
+            for (final o in offers)
+              if (o.from != other && o.to != other) o,
+          ],
+        );
+      case EndPact():
+        return _talked(
+          pact: pact!.ending(round + 1 + Rules.noticeRounds, player),
+        );
     }
   }
 
@@ -307,6 +377,22 @@ class PlayerView {
     blips: blips,
     alive: alive,
     totalRate: totalRate,
+    pact: pact,
+    offers: offers,
+    winner: winner,
+  );
+
+  PlayerView _talked({Pact? pact, List<Offer>? offers}) => PlayerView(
+    player: player,
+    config: config,
+    round: round,
+    stars: stars,
+    fleets: fleets,
+    blips: blips,
+    alive: alive,
+    totalRate: totalRate,
+    pact: pact ?? this.pact,
+    offers: offers ?? this.offers,
     winner: winner,
   );
 
@@ -319,6 +405,8 @@ class PlayerView {
     'blips': [for (final b in blips) b.toJson()],
     'alive': alive,
     'totalRate': totalRate,
+    'pact': pact?.toJson(),
+    'offers': [for (final o in offers) o.toJson()],
     'winner': winner,
   };
 }
@@ -332,10 +420,19 @@ class ViewConfig {
     this.fog,
     this.balance,
     this.uprisings,
+    this.pacts,
   );
 
   ViewConfig.of(GameConfig c)
-    : this(c.players, c.size, c.victory, c.fog, c.balance, c.uprisings);
+    : this(
+        c.players,
+        c.size,
+        c.victory,
+        c.fog,
+        c.balance,
+        c.uprisings,
+        c.pacts,
+      );
 
   ViewConfig.fromJson(Map<String, dynamic> j)
     : players = j['players'] as int,
@@ -343,7 +440,8 @@ class ViewConfig {
       victory = Victory.values.byName(j['victory'] as String),
       fog = j['fog'] as bool,
       balance = Balance.values.byName(j['balance'] as String),
-      uprisings = j['uprisings'] as bool;
+      uprisings = j['uprisings'] as bool,
+      pacts = j['pacts'] as bool;
 
   final int players;
   final GalaxySize size;
@@ -351,6 +449,7 @@ class ViewConfig {
   final bool fog;
   final Balance balance;
   final bool uprisings;
+  final bool pacts;
 
   Map<String, dynamic> toJson() => {
     'players': players,
@@ -359,12 +458,15 @@ class ViewConfig {
     'fog': fog,
     'balance': balance.name,
     'uprisings': uprisings,
+    'pacts': pacts,
   };
 }
 
 /// What [player] knows at the beginning of the round.
 PlayerView viewFor(GameState state, int player) {
   final open = !state.config.fog || state.winner != null;
+  final pact = state.pactOf(player);
+  final friends = friendsOf(player, pact);
   final stars = <int, StarView>{};
   final restless = state.config.uprisings && state.winner == null
       ? unrest(state.stars, state.fleets, state.alive, state.round, player)
@@ -372,7 +474,7 @@ PlayerView viewFor(GameState state, int player) {
   for (final s in state.stars) {
     final own = s.owner == player;
     final known = state.memory[player][s.id];
-    if (own || open) {
+    if (open || friends.contains(s.owner)) {
       stars[s.id] = StarView(
         id: s.id,
         name: s.name,
@@ -410,24 +512,35 @@ PlayerView viewFor(GameState state, int player) {
     stars: stars,
     fleets: [
       for (final f in state.fleets)
-        if (open || f.owner == player) f,
+        if (open || friends.contains(f.owner)) f,
     ],
-    blips: open ? const [] : _blips(state, player),
+    blips: open ? const [] : _blips(state, friends),
     alive: state.alive,
     totalRate: state.totalRate,
+    pact: pact,
+    offers: [
+      for (final o in state.offers)
+        if (o.from == player || o.to == player) o,
+    ],
     winner: state.winner,
   );
 }
 
-/// Fleets that came close enough to a star of [player] in the last round.
-List<Blip> _blips(GameState state, int player) {
+/// Whose stars and fleets [player] sees as if they were their own.
+Set<int> friendsOf(int player, Pact? pact) => {
+  player,
+  if (pact != null && pact.shows(player)) pact.partnerOf(player)!,
+};
+
+/// Fleets that came close enough to a star of [friends] in the last round.
+List<Blip> _blips(GameState state, Set<int> friends) {
   final own = [
     for (final s in state.stars)
-      if (s.owner == player) s,
+      if (friends.contains(s.owner)) s,
   ];
   final blips = <Blip>[];
   for (final fleet in state.fleets) {
-    if (fleet.owner == player) continue;
+    if (friends.contains(fleet.owner)) continue;
     final from = state.stars[fleet.from], to = state.stars[fleet.to];
     final size = BlipSize.of(fleet.force.total);
     final before = fleet.placeIn(state.round - 1, from, to);

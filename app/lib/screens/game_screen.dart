@@ -12,6 +12,7 @@ import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
 import '../theme.dart';
+import 'pact_sheet.dart';
 import 'report_sheet.dart';
 import 'star_panel.dart';
 
@@ -191,6 +192,16 @@ class _GameScreenState extends State<GameScreen> {
     _camera.show(place.x, place.y);
   }
 
+  Future<void> _showPacts() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    constraints: BoxConstraints(
+      maxWidth: 640,
+      maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+    ),
+    builder: (_) => PactSheet(session: _session),
+  );
+
   Future<void> _showEnd() async {
     final l = AppLocalizations.of(context);
     final view = _session.view;
@@ -296,13 +307,27 @@ class _GameScreenState extends State<GameScreen> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
-            title: Text(
-              _session.players.isMe(view.player)
-                  ? l.roundN(view.round)
-                  : '${l.roundN(view.round)} · '
-                        '${l.player(view.player, _session.players)}',
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.roundN(view.round)),
+                if (!_session.players.isMe(view.player))
+                  Text(
+                    l.player(view.player, _session.players),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
             ),
             actions: [
+              if (view.config.pacts && view.config.players > 2)
+                IconButton(
+                  tooltip: l.pacts,
+                  onPressed: _session.isOver ? null : _showPacts,
+                  icon: Badge(
+                    isLabelVisible: view.offers.any((o) => o.to == view.player),
+                    child: const Icon(Icons.handshake_outlined),
+                  ),
+                ),
               IconButton(
                 tooltip: l.report,
                 onPressed: _showReport,

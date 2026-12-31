@@ -525,5 +525,117 @@
   },
   "passOn": "Pass the device on. Everybody else please looks away.",
   "continueTurn": "Go",
-  "gameOver": "Game over"
+  "gameOver": "Game over",
+  "pacts": "Alliances",
+  "pactsHint": "Two players can form an alliance and then do not attack each other.",
+  "pactsExplained": "Allies do not attack each other, fight together and can give each other ships. After notice, the alliance holds for {n} more rounds. Only one can win.",
+  "@pactsExplained": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shareSight": "Share sight",
+  "shareSightHint": "Only if both want it.",
+  "partner": "Ally",
+  "give": "Give",
+  "isOut": "Out of the game",
+  "offerPact": "Offer alliance",
+  "offerGoesOut": "Your offer goes out at the end of the round.",
+  "offerAccepted": "Accepted, holds from the next round on.",
+  "offerRevoked": "The offer is off the table.",
+  "offerUntil": "Your offer stands until round {n}.",
+  "@offerUntil": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "offersWithSight": "Offers an alliance with shared sight.",
+  "offersWithoutSight": "Offers an alliance without shared sight.",
+  "onePactOnly": "You already have an alliance, more than one is not possible.",
+  "pactWithSight": "Allied, with shared sight",
+  "pactWithoutSight": "Allied, without shared sight",
+  "pactEndsIn": "The alliance ends with round {n}.",
+  "@pactEndsIn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "endPact": "Give notice",
+  "accept": "Accept",
+  "turnDown": "Turn down",
+  "revoke": "Withdraw",
+  "pactOffered": "{name} offers you an alliance.",
+  "@pactOffered": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pactTurnedDown": "{name} does not want an alliance with you.",
+  "@pactTurnedDown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pactMade": "You are now allied with {name}.",
+  "@pactMade": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pactEnding": "Your alliance with {name} ends with round {n}.",
+  "@pactEnding": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pactOver": "Your alliance with {name} is over.",
+  "@pactOver": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "giftFrom": "{name} gives you {ships}, on the way to {star}.",
+  "@giftFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "ships": {
+        "type": "String"
+      },
+      "star": {
+        "type": "String"
+      }
+    }
+  },
+  "turnedBack": "{ships} return from {name}.",
+  "@turnedBack": {
+    "placeholders": {
+      "ships": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

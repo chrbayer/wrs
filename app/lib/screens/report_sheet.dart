@@ -55,7 +55,11 @@ class ReportSheet extends StatelessWidget {
                     [
                       for (final s in stages) ...[
                         l.stage(
-                          l.player(s.attacker, players),
+                          [
+                            l.player(s.attacker, players),
+                            if (s.helper case final helper?)
+                              l.player(helper, players),
+                          ].join(' + '),
                           l.forceText(s.attackers),
                           l.player(s.defender, players),
                           l.forceText(s.defenders),
@@ -106,6 +110,28 @@ class ReportSheet extends StatelessWidget {
                   ),
                   onTap: () => Navigator.pop(context, star),
                 ),
+              PactNews(:final change, :final player, :final round) => ListTile(
+                leading: Icon(Icons.handshake, color: colorOf(player)),
+                title: Text(
+                  l.pactNews(change, l.player(player, players), round),
+                ),
+              ),
+              Gift(:final star, :final from, :final force) => ListTile(
+                leading: Icon(Icons.card_giftcard, color: colorOf(from)),
+                title: Text(
+                  l.giftFrom(
+                    l.player(from, players),
+                    l.forceText(force),
+                    name(star),
+                  ),
+                ),
+                onTap: () => Navigator.pop(context, star),
+              ),
+              TurnedBack(:final star, :final force) => ListTile(
+                leading: const Icon(Icons.u_turn_left),
+                title: Text(l.turnedBack(l.forceText(force), name(star))),
+                onTap: () => Navigator.pop(context, star),
+              ),
               PlayerOut(:final player) => ListTile(
                 leading: Icon(Icons.flag, color: colorOf(player)),
                 title: Text(

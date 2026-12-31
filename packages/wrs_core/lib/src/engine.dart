@@ -1,6 +1,7 @@
 import 'battle.dart';
 import 'command.dart';
 import 'event.dart';
+import 'pact.dart';
 import 'rng.dart';
 import 'rules.dart';
 import 'state.dart';
@@ -30,6 +31,7 @@ RoundResult resolveRound(GameState state, List<List<Command>> orders) {
   final round = _Round(state);
   round
     .._takeOrders(orders)
+    .._talk()
     .._produce()
     .._rise()
     .._land()
@@ -46,6 +48,8 @@ class _Round {
         for (final m in before.memory) {...m},
       ],
       alive = [...before.alive],
+      pacts = [...before.pacts],
+      offers = [...before.offers],
       rng = before.rng.clone(),
       events = [for (var i = 0; i < before.players; i++) []];
 
@@ -55,6 +59,11 @@ class _Round {
   List<Fleet> fleets;
   final List<Map<int, Sighting>> memory;
   final List<bool> alive;
+  final List<Pact> pacts;
+  final List<Offer> offers;
+
+  /// What the players say to each other, with who says it.
+  final said = <(int, Command)>[];
   final Rng rng;
   final List<List<GameEvent>> events;
   int? winner;
@@ -65,7 +74,13 @@ class _Round {
       final start = viewFor(before, player);
       var plan = start;
       for (final command in commands) {
-        if (plan.check(command) == null) plan = plan.after(command);
+        if (plan.check(command) != null) continue;
+        plan = plan.after(command);
+        if (command is OfferPact ||
+            command is RevokeOffer ||
+            command is EndPact) {
+          said.add((player, command));
+        }
       }
       for (final transfer in plan.transfers) {
         plan = plan.after(transfer);
@@ -78,7 +93,80 @@ class _Round {
           transfer: () => star.transfer,
         );
       }
-      fleets.addAll(plan.fleets.skip(start.fleets.length));
+      for (final fleet in plan.fleets.skip(start.fleets.length)) {
+        fleets.add(fleet);
+        if (fleet.owner != player) {
+          events[fleet.owner].add(Gift(fleet.to, player, fleet.force));
+        }
+      }
+    }
+  }
+
+  Pact? _pactOf(int? player) => player == null
+      ? null
+      : pacts.where((p) => p.partnerOf(player) != null).firstOrNull;
+
+  bool _allied(int player, int? other) =>
+      other != null && _pactOf(player)?.partnerOf(player) == other;
+
+  /// Offers and pacts. Those of all players count at the same time.
+  void _talk() {
+    void news(int to, PactChange change, int about, [int? round]) =>
+        events[to].add(PactNews(change, about, round: round));
+    for (final (player, command) in said) {
+      if (command case RevokeOffer(:final other)) {
+        final had = offers.any((o) => o.from == other && o.to == player);
+        offers.removeWhere(
+          (o) =>
+              o.from == player && o.to == other ||
+              o.from == other && o.to == player,
+        );
+        if (had) news(other, PactChange.turnedDown, player);
+      } else if (command is EndPact) {
+        final i = pacts.indexWhere((p) => p.partnerOf(player) != null);
+        if (pacts[i].ends != null) continue;
+        final round = number + 1 + Rules.noticeRounds;
+        pacts[i] = pacts[i].ending(round, player);
+        news(pacts[i].partnerOf(player)!, PactChange.ending, player, round);
+      }
+    }
+    final fresh = <Offer>[];
+    for (final (player, command) in said) {
+      if (command case OfferPact(:final to, :final vision)) {
+        final offer = Offer(
+          player,
+          to,
+          vision: vision,
+          until: number + 1 + Rules.offerRounds,
+        );
+        offers
+          ..removeWhere((o) => o.from == player && o.to == to)
+          ..add(offer);
+        fresh.add(offer);
+      }
+    }
+    for (final offer in fresh) {
+      final back = offers
+          .where((o) => o.from == offer.to && o.to == offer.from)
+          .firstOrNull;
+      // Any of the two may have found somebody else in the meantime.
+      if (back == null ||
+          _pactOf(offer.from) != null ||
+          _pactOf(offer.to) != null) {
+        continue;
+      }
+      pacts.add(
+        Pact(offer.from, offer.to, vision: offer.vision && back.vision),
+      );
+      news(offer.from, PactChange.made, offer.to);
+      news(offer.to, PactChange.made, offer.from);
+    }
+    // Whoever has a pact is no longer looking for one.
+    offers.removeWhere((o) => _pactOf(o.from) != null);
+    for (final offer in fresh) {
+      if (offers.contains(offer)) {
+        news(offer.to, PactChange.offered, offer.from);
+      }
     }
   }
 
@@ -192,6 +280,10 @@ class _Round {
     final forces = <int, Force>{};
     final tired = <int, int>{};
     for (final fleet in arriving) {
+      if (_allied(fleet.owner, star.owner)) {
+        _sendBack(fleet, fleet.force);
+        continue;
+      }
       forces[fleet.owner] = (forces[fleet.owner] ?? Force.none) + fleet.force;
       tired[fleet.owner] =
           (tired[fleet.owner] ?? 0) + fleet.force.fighters * fleet.morale;
@@ -199,10 +291,28 @@ class _Round {
     // Help arrives before the attackers do.
     var force = star.force + (forces.remove(star.owner) ?? Force.none);
     var holder = star.owner;
-    final attackers = [
-      for (final player in forces.keys.toList()..sort())
-        _Attack(player, forces[player]!, tired[player]!),
-    ];
+    final attackers = <_Attack>[];
+    for (final player in forces.keys.toList()..sort()) {
+      final own = forces[player]!;
+      final other = _pactOf(player)?.partnerOf(player);
+      final help = forces[other];
+      if (help == null) {
+        attackers.add(_Attack(player, own, tired[player]!));
+        continue;
+      }
+      // Partners fight as one, and the stronger one of them leads.
+      final mine = own.attack(), theirs = help.attack();
+      if (mine < theirs || mine == theirs && player > other!) continue;
+      attackers.add(
+        _Attack(
+          player,
+          own + help,
+          tired[player]! + tired[other]!,
+          helper: other,
+          help: help,
+        ),
+      );
+    }
     // Chance decides between equals, so nobody has an advantage from their
     // place in the list.
     rng.shuffle(attackers);
@@ -244,10 +354,34 @@ class _Round {
         shotDown: a.sent - a.left,
         batteriesLost: a.batteriesLost,
         morale: a.morale,
+        helper: a.helper,
       );
       stages.add(stage);
       holder = stage.winner;
       force = stage.attackerWon ? result.attackers : result.defenders;
+    }
+
+    // The leader has the star, and what is left of the helper flies home.
+    final homeward = <(Fleet, Force)>[];
+    for (final a in attackers) {
+      final helper = a.helper;
+      if (helper == null || a.player != holder || holder == star.owner) {
+        continue;
+      }
+      int share(int left, int help, int all) =>
+          all == 0 ? 0 : left * help ~/ all;
+      final home = Force(
+        fighters: share(force.fighters, a.help.fighters, a.sent.fighters),
+        bombers: share(force.bombers, a.help.bombers, a.sent.bombers),
+      );
+      if (home.isEmpty) continue;
+      force -= home;
+      homeward.add((
+        arriving
+            .where((f) => f.owner == helper)
+            .reduce((x, y) => y.force.total > x.force.total ? y : x),
+        home,
+      ));
     }
 
     var now = star.copyWith(force: force, batteries: batteries);
@@ -269,7 +403,8 @@ class _Round {
     // Everybody hears about the battle from the moment they are part of it.
     for (var player = 0; player < before.players; player++) {
       final first = stages.indexWhere(
-        (s) => s.attacker == player || s.defender == player,
+        (s) =>
+            s.attacker == player || s.defender == player || s.helper == player,
       );
       if (first < 0) continue;
       events[player].add(
@@ -284,6 +419,25 @@ class _Round {
         counted: number + 1,
       );
     }
+    // After the battle in the report as well.
+    for (final (fleet, home) in homeward) {
+      _sendBack(fleet, home);
+    }
+  }
+
+  /// [force] of a fleet that has just arrived goes back where it came from.
+  void _sendBack(Fleet fleet, Force force) {
+    fleets.add(
+      Fleet(
+        owner: fleet.owner,
+        from: fleet.to,
+        to: fleet.from,
+        force: force,
+        departed: number + 1,
+        arrives: number + 1 + fleet.arrives - fleet.departed,
+      ),
+    );
+    events[fleet.owner].add(TurnedBack(fleet.to, force));
   }
 
   /// Opens the next round: who is still there, who has won, who sees what.
@@ -299,10 +453,38 @@ class _Round {
         list.add(PlayerOut(player));
       }
     }
+    _endPacts();
     tallies = tally(stars, fleets, before.players);
     winner = _findWinner();
     for (final (player, known) in memory.indexed) {
-      look(stars, player, number, known);
+      look(stars, friendsOf(player, _pactOf(player)), player, number, known);
+    }
+  }
+
+  void _endPacts() {
+    offers.removeWhere(
+      (o) => o.until <= number || !alive[o.from] || !alive[o.to],
+    );
+    final left = alive.where((a) => a).length;
+    for (final pact in [...pacts]) {
+      final both = [pact.a, pact.b];
+      if (!both.every((p) => alive[p])) {
+        pacts.remove(pact);
+      } else if (pact.ends case final ends? when ends <= number) {
+        pacts.remove(pact);
+        for (final p in both) {
+          events[p].add(PactNews(PactChange.over, pact.partnerOf(p)!));
+        }
+      } else if (pact.ends == null && left == 2) {
+        // Nobody else is left, and only one can win.
+        final round = number + Rules.noticeRounds;
+        pacts[pacts.indexOf(pact)] = pact.ending(round, null);
+        for (final p in both) {
+          events[p].add(
+            PactNews(PactChange.ending, pact.partnerOf(p)!, round: round),
+          );
+        }
+      }
     }
   }
 
@@ -325,18 +507,29 @@ class _Round {
     alive: alive,
     history: [...before.history, tallies],
     rng: rng,
+    pacts: pacts,
+    offers: offers,
     winner: winner,
   );
 }
 
-/// What one player brings to a star.
+/// What one player brings to a star, or two partners together.
 class _Attack {
-  _Attack(this.player, this.sent, int tired)
-    : left = sent,
-      morale = sent.fighters == 0 ? 100 : tired ~/ sent.fighters;
+  _Attack(
+    this.player,
+    this.sent,
+    int tired, {
+    this.helper,
+    this.help = Force.none,
+  }) : left = sent,
+       morale = sent.fighters == 0 ? 100 : tired ~/ sent.fighters;
 
   final int player;
   final Force sent;
+
+  /// The partner and their part of [sent].
+  final int? helper;
+  final Force help;
 
   /// The average of all fighters, in percent.
   final int morale;
@@ -367,13 +560,19 @@ List<Tally> tally(List<Star> stars, List<Fleet> fleets, int players) => [
 ];
 
 /// Updates what [player] has [known] of other stars with all that are in
-/// sight. Ships there stay unknown, and of batteries only whether there are
+/// sight of [friends]. Ships there stay unknown, and of batteries only whether there are
 /// any; what was counted in a battle is remembered as long as the star does
 /// not change hands.
-void look(List<Star> stars, int player, int round, Map<int, Sighting> known) {
+void look(
+  List<Star> stars,
+  Set<int> friends,
+  int player,
+  int round,
+  Map<int, Sighting> known,
+) {
   final own = [
     for (final s in stars)
-      if (s.owner == player) s,
+      if (friends.contains(s.owner)) s,
   ];
   for (final star in stars) {
     if (star.owner == player) {

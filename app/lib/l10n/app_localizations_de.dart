@@ -506,4 +506,116 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gameOver => 'Spiel beendet';
+
+  @override
+  String get pacts => 'Bündnisse';
+
+  @override
+  String get pactsHint =>
+      'Zwei Spieler können sich verbünden und greifen sich dann nicht an.';
+
+  @override
+  String pactsExplained(int n) {
+    return 'Verbündete greifen sich nicht an, kämpfen gemeinsam und können sich Schiffe schenken. Nach einer Kündigung gilt das Bündnis noch $n Runden. Gewinnen kann nur einer.';
+  }
+
+  @override
+  String get shareSight => 'Sicht teilen';
+
+  @override
+  String get shareSightHint => 'Gilt nur, wenn beide es wollen.';
+
+  @override
+  String get partner => 'Verbündet';
+
+  @override
+  String get give => 'Schenken';
+
+  @override
+  String get isOut => 'Ausgeschieden';
+
+  @override
+  String get offerPact => 'Bündnis anbieten';
+
+  @override
+  String get offerGoesOut => 'Dein Angebot geht am Ende der Runde raus.';
+
+  @override
+  String get offerAccepted => 'Angenommen, gilt ab der nächsten Runde.';
+
+  @override
+  String get offerRevoked => 'Das Angebot ist vom Tisch.';
+
+  @override
+  String offerUntil(int n) {
+    return 'Dein Angebot gilt bis Runde $n.';
+  }
+
+  @override
+  String get offersWithSight => 'Bietet ein Bündnis mit geteilter Sicht an.';
+
+  @override
+  String get offersWithoutSight => 'Bietet ein Bündnis ohne geteilte Sicht an.';
+
+  @override
+  String get onePactOnly =>
+      'Du hast schon ein Bündnis, mehr als eines geht nicht.';
+
+  @override
+  String get pactWithSight => 'Verbündet, mit geteilter Sicht';
+
+  @override
+  String get pactWithoutSight => 'Verbündet, ohne geteilte Sicht';
+
+  @override
+  String pactEndsIn(int n) {
+    return 'Das Bündnis endet mit Runde $n.';
+  }
+
+  @override
+  String get endPact => 'Kündigen';
+
+  @override
+  String get accept => 'Annehmen';
+
+  @override
+  String get turnDown => 'Ablehnen';
+
+  @override
+  String get revoke => 'Zurückziehen';
+
+  @override
+  String pactOffered(String name) {
+    return '$name bietet dir ein Bündnis an.';
+  }
+
+  @override
+  String pactTurnedDown(String name) {
+    return '$name will kein Bündnis mit dir.';
+  }
+
+  @override
+  String pactMade(String name) {
+    return 'Du bist jetzt mit $name verbündet.';
+  }
+
+  @override
+  String pactEnding(String name, int n) {
+    return 'Dein Bündnis mit $name endet mit Runde $n.';
+  }
+
+  @override
+  String pactOver(String name) {
+    return 'Dein Bündnis mit $name ist zu Ende.';
+  }
+
+  @override
+  String giftFrom(String name, String ships, String star) {
+    return '$name schenkt dir $ships, unterwegs nach $star.';
+  }
+
+  @override
+  String turnedBack(String ships, String name) {
+    return '$ships kehren von $name zurück.';
+  }
 }

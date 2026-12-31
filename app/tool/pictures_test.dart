@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_app/session/save_store.dart';
 
+import 'package:wrs_core/wrs_core.dart';
+
 import '../test/helpers.dart';
 
 /// Not a test: draws the most important screens for looking at them.
@@ -126,6 +128,30 @@ void main() {
       await tester.tap(find.text('Neues Spiel'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-neues-spiel');
+    });
+
+    testWidgets('$name, pacts', (tester) async {
+      final store = SaveStore(MemoryStorage());
+      final all = newSession(players: 4, humans: 2)
+        ..takeOver()
+        ..give(const OfferPact(1, vision: true));
+      await all.endRound();
+      all.takeOver();
+      await all.endRound();
+      all.takeOver();
+      await all.endRound();
+      await store.save(all);
+      await openApp(tester, store, size: size);
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-angebot');
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.handshake_outlined));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-buendnis');
     });
 
     testWidgets('$name, transfers', (tester) async {

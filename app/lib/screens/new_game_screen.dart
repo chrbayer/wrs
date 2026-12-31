@@ -25,7 +25,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
   GalaxySize _size = GalaxySize.medium;
   Victory _victory = Victory.dominance75;
   Balance _balance = Balance.standard;
-  bool _fog = true, _uprisings = true;
+  bool _fog = true, _uprisings = true, _pacts = true;
 
   void _start() {
     final random = Random();
@@ -39,6 +39,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
         fog: _fog,
         balance: _balance,
         uprisings: _uprisings,
+        pacts: _pacts,
       ),
     );
     Navigator.pop(
@@ -129,6 +130,14 @@ class _NewGameScreenState extends State<NewGameScreen> {
                   value: _uprisings,
                   onChanged: (on) => setState(() => _uprisings = on),
                 ),
+                if (_players > 2)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l.pacts),
+                    subtitle: Text(l.pactsHint),
+                    value: _pacts,
+                    onChanged: (on) => setState(() => _pacts = on),
+                  ),
                 const SizedBox(height: 16),
                 FilledButton(onPressed: _start, child: Text(l.start)),
               ],

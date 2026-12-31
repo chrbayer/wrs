@@ -41,6 +41,19 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 - Wer an einem Kampf teilnimmt, kennt danach Besatzung und Batterien, bis der Stern den Besitzer wechselt.
 - *Radar:* Eigene Sterne bemerken fremde Flotten, die in der letzten Runde nahe genug vorbeigeflogen sind: unter 10 Schiffe bis 90 Entfernung, 10 bis 29 bis 150, 30 bis 59 bis 210, ab 60 bis 250. Man erfährt Besitzer, Größenklasse und Ort, dazu den Ort der Vorrunde, wenn er auch in Reichweite war. Herkunft, Ziel und genaue Zahl bleiben unbekannt.
 
+## Bündnisse
+Abschaltbar beim Anlegen des Spiels, nur ab drei Spielern.
+- Jeder kann höchstens ein Bündnis haben. Es entsteht, wenn beide es dem anderen anbieten; Annehmen ist ein Angebot zurück. Ein Angebot gilt 5 Runden und kann abgelehnt oder zurückgezogen werden.
+- Verbündete können sich nicht angreifen. Flotten, die beim Partner ankommen, aber vorher losgeflogen sind oder dort auf einen Stern treffen, den er inzwischen erobert hat, kehren um.
+- *Schenken:* Schiffe, die zu einem Stern des Partners geschickt werden, gehören ihm ab dem Start (AL-16).
+- *Gemeinsam angreifen:* Kommen beide in derselben Runde an, kämpfen sie als eine Flotte (AL-57). Der Stern geht an den mit der größeren Angriffskraft, der Anteil des anderen an den Überlebenden fliegt zurück.
+- *Gemeinsam verteidigen:* geht über geschenkte Schiffe, sie kommen vor den Angreifern an.
+- *Geteilte Sicht:* nur wenn beide sie wollen. Dann sieht man Sterne, Flotten, Umgebung und Radar des Partners wie die eigenen (AL-48, AL-49).
+- *Kündigen:* Das Bündnis gilt noch 5 Runden. Wer kündigt, verliert die geteilte Sicht sofort (AL-23b).
+- Sind nur noch die beiden übrig, endet das Bündnis von selbst nach 5 Runden. Gewinnen kann nur einer, auch Dominanz zählt jeder für sich (AL-05).
+- Wer mit wem verbündet ist, erfahren nur die beiden.
+- Computer verbünden sich auch, außer dem Angreifer: mit jemandem, der nach ihrem Wissen nicht viel stärker ist, gegen einen Stärkeren.
+
 ## Aufstände
 Abschaltbar beim Anlegen des Spiels.
 - Die Stärke eines Spielers ist 40 je Stern, 1 je Jäger (Bomber nach ihrem Angriffswert) und 5 je Produktion. Wer mehr als 130 % des Durchschnitts hat, muss mit Aufständen rechnen (RB-01a).
@@ -68,5 +81,6 @@ Sie halten sich an dieselben Regeln und wissen nur, was ein Mensch an ihrer Stel
 - Der Ausbau dauert immer genau so viele Runden wie die Produktion. In Godot können Rundungsfehler eine Runde kosten.
 - Weniger als 4 Bomber schaden der Produktion nicht. In Godot senkt sie jeder einzelne geopferte Bomber.
 - Daueraufträge gehen nur zu eigenen Sternen, und Bomber fliegen immer mit. In Godot ist jedes Ziel erlaubt, und für Bomber gibt es eine eigene Untergrenze (UI-34).
+- Bündnisse in einfacher Fassung: höchstens zwei Spieler, feste Frist, keine Zahlungen und keine fremde Besatzung auf eigenen Sternen; Hilfe zur Verteidigung ist ein Geschenk (AL-01a, AL-07, AL-49).
 - Keine Kampfwellen ab 40 Schiffen, siehe `NEUBAU-MECHANIKEN.md`.
 - Bei gleich starken Angreifern entscheidet das Los.

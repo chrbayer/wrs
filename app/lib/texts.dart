@@ -41,6 +41,15 @@ extension GameTexts on AppLocalizations {
     GalaxySize.large => sizeLarge,
   };
 
+  String pactNews(PactChange change, String name, int? round) =>
+      switch (change) {
+        PactChange.offered => pactOffered(name),
+        PactChange.turnedDown => pactTurnedDown(name),
+        PactChange.made => pactMade(name),
+        PactChange.ending => pactEnding(name, round!),
+        PactChange.over => pactOver(name),
+      };
+
   String goalName(Victory victory) => switch (victory.sharePercent) {
     null => goalConquest,
     final share => goalDominance(share),

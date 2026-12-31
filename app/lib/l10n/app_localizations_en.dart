@@ -523,4 +523,116 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gameOver => 'Game over';
+
+  @override
+  String get pacts => 'Alliances';
+
+  @override
+  String get pactsHint =>
+      'Two players can form an alliance and then do not attack each other.';
+
+  @override
+  String pactsExplained(int n) {
+    return 'Allies do not attack each other, fight together and can give each other ships. After notice, the alliance holds for $n more rounds. Only one can win.';
+  }
+
+  @override
+  String get shareSight => 'Share sight';
+
+  @override
+  String get shareSightHint => 'Only if both want it.';
+
+  @override
+  String get partner => 'Ally';
+
+  @override
+  String get give => 'Give';
+
+  @override
+  String get isOut => 'Out of the game';
+
+  @override
+  String get offerPact => 'Offer alliance';
+
+  @override
+  String get offerGoesOut => 'Your offer goes out at the end of the round.';
+
+  @override
+  String get offerAccepted => 'Accepted, holds from the next round on.';
+
+  @override
+  String get offerRevoked => 'The offer is off the table.';
+
+  @override
+  String offerUntil(int n) {
+    return 'Your offer stands until round $n.';
+  }
+
+  @override
+  String get offersWithSight => 'Offers an alliance with shared sight.';
+
+  @override
+  String get offersWithoutSight => 'Offers an alliance without shared sight.';
+
+  @override
+  String get onePactOnly =>
+      'You already have an alliance, more than one is not possible.';
+
+  @override
+  String get pactWithSight => 'Allied, with shared sight';
+
+  @override
+  String get pactWithoutSight => 'Allied, without shared sight';
+
+  @override
+  String pactEndsIn(int n) {
+    return 'The alliance ends with round $n.';
+  }
+
+  @override
+  String get endPact => 'Give notice';
+
+  @override
+  String get accept => 'Accept';
+
+  @override
+  String get turnDown => 'Turn down';
+
+  @override
+  String get revoke => 'Withdraw';
+
+  @override
+  String pactOffered(String name) {
+    return '$name offers you an alliance.';
+  }
+
+  @override
+  String pactTurnedDown(String name) {
+    return '$name does not want an alliance with you.';
+  }
+
+  @override
+  String pactMade(String name) {
+    return 'You are now allied with $name.';
+  }
+
+  @override
+  String pactEnding(String name, int n) {
+    return 'Your alliance with $name ends with round $n.';
+  }
+
+  @override
+  String pactOver(String name) {
+    return 'Your alliance with $name is over.';
+  }
+
+  @override
+  String giftFrom(String name, String ships, String star) {
+    return '$name gives you $ships, on the way to $star.';
+  }
+
+  @override
+  String turnedBack(String ships, String name) {
+    return '$ships return from $name.';
+  }
 }

@@ -174,6 +174,7 @@ class LocalSession extends GameSession {
       (c) => switch ((c, command)) {
         (SetProduction(star: final a), SetProduction(star: final b)) => a == b,
         (SetTransfer(star: final a), SetTransfer(star: final b)) => a == b,
+        (OfferPact(to: final a), OfferPact(to: final b)) => a == b,
         _ => false,
       },
     );

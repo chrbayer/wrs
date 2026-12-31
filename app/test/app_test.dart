@@ -161,6 +161,8 @@ void main() {
       await tester.pumpAndSettle();
     }
     await tester.scrollUntilVisible(find.text('Spiel starten'), 100);
+    await tester.ensureVisible(find.text('Spiel starten'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Spiel starten'));
     await tester.pumpAndSettle();
     final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
@@ -218,6 +220,70 @@ void main() {
       expect(all.isOver, isFalse);
       all.takeOver();
     }
+  });
+
+  testWidgets('an alliance is offered, made, used and ended', (tester) async {
+    begin();
+    await store.save(newSession(humans: 2));
+    await openApp(tester, store);
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pumpAndSettle();
+    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    Future<void> press(Finder what) async {
+      await tester.ensureVisible(what);
+      await tester.tap(what);
+      await tester.pumpAndSettle();
+    }
+
+    final close = find.byIcon(Icons.close);
+    Future<void> next() async {
+      await press(find.text('Runde beenden'));
+      await press(find.text('Los geht’s'));
+      if (close.evaluate().isNotEmpty) await press(close);
+    }
+
+    final pacts = find.byIcon(Icons.handshake_outlined);
+    await press(find.text('Los geht’s'));
+    await press(pacts);
+    await press(find.text('Bündnis anbieten').first);
+    expect(find.textContaining('Dein Angebot geht'), findsOneWidget);
+    await press(find.text('Zurücknehmen'));
+    expect(session.commands, isEmpty);
+    await press(find.text('Bündnis anbieten').first);
+    await press(close);
+    await next();
+    await next();
+    await next();
+    // The second player has got the offer.
+    expect(session.view.player, 1);
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+    await press(pacts);
+    await press(find.text('Annehmen'));
+    await press(close);
+    await next();
+    expect(session.view.player, 0);
+    expect(session.view.partner, 1);
+    await press(pacts);
+    expect(find.textContaining('mit geteilter Sicht'), findsOneWidget);
+    await press(close);
+    final from = session.view.ownStars.first;
+    final to = session.view.stars.values.firstWhere((s) => s.owner == 1);
+    await tapStar(tester, from.id);
+    await tapStar(tester, to.id);
+    expect(find.textContaining('Verbündet'), findsOneWidget);
+    expect(find.textContaining('Chance'), findsNothing);
+    await press(find.textContaining('Schenken: '));
+    await press(pacts);
+    await press(find.text('Kündigen'));
+    expect(find.textContaining('endet mit Runde'), findsOneWidget);
+    await press(close);
+    for (var i = 0; i < 3; i++) {
+      await next();
+    }
+    expect(session.report.whereType<Gift>(), hasLength(1));
+    expect(session.report.whereType<PactNews>(), hasLength(1));
+    await next();
+    expect(session.view.pact!.ends, isNotNull);
   });
 
   testWidgets('bombers are sent apart from fighters', (tester) async {

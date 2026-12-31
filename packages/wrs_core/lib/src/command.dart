@@ -19,6 +19,9 @@ sealed class Command {
       final Map<String, dynamic> t => Transfer.fromJson(t),
       _ => null,
     }),
+    'offer' => OfferPact(j['to'] as int, vision: j['vision'] as bool),
+    'revoke' => RevokeOffer(j['other'] as int),
+    'end' => const EndPact(),
     final type => throw FormatException('Unknown command $type'),
   };
 
@@ -69,6 +72,42 @@ class SetTransfer extends Command {
   };
 }
 
+/// Offers a pact to another player. If both do so, they have one; accepting
+/// is offering back.
+class OfferPact extends Command {
+  const OfferPact(this.to, {required this.vision});
+
+  final int to;
+
+  /// Only if both want it, they share what they see.
+  final bool vision;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'offer',
+    'to': to,
+    'vision': vision,
+  };
+}
+
+/// Takes back the own offer to another player or turns theirs down.
+class RevokeOffer extends Command {
+  const RevokeOffer(this.other);
+
+  final int other;
+
+  @override
+  Map<String, dynamic> toJson() => {'type': 'revoke', 'other': other};
+}
+
+/// Gives notice.
+class EndPact extends Command {
+  const EndPact();
+
+  @override
+  Map<String, dynamic> toJson() => {'type': 'end'};
+}
+
 /// Why a command is not possible.
 enum Violation {
   gameOver,
@@ -79,4 +118,5 @@ enum Violation {
   notEnoughShips,
   fullyUpgraded,
   fullyFortified,
+  noPact,
 }

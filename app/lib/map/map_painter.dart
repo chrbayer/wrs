@@ -192,7 +192,7 @@ class MapPainter extends CustomPainter {
   void _paintSight(Canvas canvas) {
     if (!view.config.fog || view.winner != null) return;
     var area = Path();
-    for (final s in view.ownStars) {
+    for (final s in view.lookouts) {
       final circle = Path()
         ..addOval(
           Rect.fromCircle(center: _at(s), radius: Rules.sight * camera.scale),

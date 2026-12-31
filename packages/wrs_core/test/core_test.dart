@@ -31,7 +31,7 @@ GameState row(
   ];
   final memory = [for (var p = 0; p < players; p++) <int, Sighting>{}];
   for (final (p, m) in memory.indexed) {
-    look(list, p, 1, m);
+    look(list, {p}, p, 1, m);
   }
   return GameState(
     config: GameConfig(
@@ -281,6 +281,174 @@ void main() {
         'config': {...chain().config.toJson(), 'fog': false},
       });
       expect(viewFor(open, 1).stars[0]!.transfer, isNull);
+    });
+  });
+
+  group('pacts', () {
+    /// Three players; both offer, so 0 and 1 are partners in round 2.
+    GameState allied(List<(int?, int)> stars, {bool vision = true}) {
+      final state = resolveRound(row(stars, players: 3), [
+        [OfferPact(1, vision: vision)],
+        [const OfferPact(0, vision: true)],
+        [],
+      ]).state;
+      expect(state.pacts, hasLength(1));
+      expect(state.offers, isEmpty);
+      return state;
+    }
+
+    GameState withFleets(GameState state, List<Fleet> fleets) =>
+        GameState.fromJson({
+          ...state.toJson(),
+          'fleets': [for (final f in fleets) f.toJson()],
+        });
+
+    Fleet arriving(int owner, int from, int to, int ships) => Fleet(
+      owner: owner,
+      from: from,
+      to: to,
+      force: Force(fighters: ships),
+      departed: 1,
+      arrives: 3,
+    );
+
+    const line = [(0, 10), (1, 10), (2, 10), (0, 10)];
+
+    test('need the wish of both, who learn about it', () {
+      final first = resolveRound(row(line, players: 3), [
+        [const OfferPact(1, vision: true)],
+        [],
+        [],
+      ]);
+      expect(first.state.pacts, isEmpty);
+      expect((first.events[1].single as PactNews).change, PactChange.offered);
+      expect(first.events[2], isEmpty);
+      expect(viewFor(first.state, 2).offers, isEmpty);
+      final second = resolveRound(first.state, [
+        [],
+        [const OfferPact(0, vision: false)],
+        [],
+      ]);
+      expect(second.state.pacts.single.vision, isFalse);
+      expect((second.events[0].single as PactNews).change, PactChange.made);
+      expect(viewFor(second.state, 0).partner, 1);
+      expect(viewFor(second.state, 2).pact, isNull);
+    });
+
+    test('are turned down or run out', () {
+      final offered = play(row(line, players: 3), [
+        const OfferPact(1, vision: true),
+      ]);
+      final no = resolveRound(offered, [
+        [],
+        [const RevokeOffer(0)],
+        [],
+      ]);
+      expect(no.state.offers, isEmpty);
+      expect((no.events[0].single as PactNews).change, PactChange.turnedDown);
+      var state = offered;
+      for (var i = 0; i < Rules.offerRounds; i++) {
+        expect(state.offers, hasLength(1));
+        state = play(state);
+      }
+      expect(state.offers, isEmpty);
+    });
+
+    test('are not possible for two, twice or if switched off', () {
+      Violation? offer(GameState s, [int to = 1]) =>
+          viewFor(s, 0).check(OfferPact(to, vision: true));
+      expect(offer(row(line, players: 3)), isNull);
+      expect(offer(row(line, players: 3), 0), Violation.noPact);
+      expect(offer(row([(0, 5), (1, 5)])), Violation.noPact);
+      expect(offer(allied(line), 2), Violation.noPact);
+      final off = row(line, players: 3).toJson();
+      off['config'] = {
+        ...off['config'] as Map<String, dynamic>,
+        'pacts': false,
+      };
+      expect(offer(GameState.fromJson(off)), Violation.noPact);
+    });
+
+    test('share the sight only if both want it', () {
+      final view = viewFor(allied(line), 0);
+      expect(view.stars[1]!.force, const Force(fighters: 13));
+      expect(view.stars[1]!.production, isNull);
+      expect(viewFor(allied(line, vision: false), 0).stars[1]!.force, isNull);
+      // Star 2 is next to that of the partner only.
+      final far = [(0, 10), (1, 10), (2, 10), (null, 5)];
+      expect(viewFor(allied(far), 0).stars.keys, contains(2));
+      expect(
+        viewFor(allied(far, vision: false), 0).stars.keys,
+        isNot(contains(2)),
+      );
+    });
+
+    test('ships sent to the partner are a present', () {
+      final result = resolveRound(allied(line), [
+        [send(0, 1, 5)],
+        [],
+        [],
+      ]);
+      expect(result.state.fleets.single.owner, 1);
+      expect((result.events[1].single as Gift).force.fighters, 5);
+      final state = play(play(result.state));
+      expect(state.stars[1].owner, 1);
+      expect(state.stars[1].force.fighters, 10 + 4 * 3 + 5);
+    });
+
+    test('ships that wanted to attack turn back', () {
+      final result = resolveRound(
+        withFleets(allied(line), [arriving(0, 0, 1, 40)]),
+        [[], [], []],
+      );
+      expect(result.state.stars[1].owner, 1);
+      final back = result.state.fleets.single;
+      expect((back.from, back.to, back.arrives), (1, 0, 5));
+      expect(result.events[0].single, isA<TurnedBack>());
+      expect(result.events[1], isEmpty);
+    });
+
+    test('partners attack together, the stronger one gets the star', () {
+      final result = resolveRound(
+        withFleets(allied(line), [
+          arriving(0, 3, 2, 30),
+          arriving(1, 1, 2, 60),
+        ]),
+        [[], [], []],
+      );
+      expect(result.state.stars[2].owner, 1);
+      final stage = result.events[0].whereType<Battle>().single.stages.single;
+      expect((stage.attacker, stage.helper), (1, 0));
+      expect(stage.attackers.fighters, 90);
+      final left = stage.attackersLeft.fighters;
+      final back = result.state.fleets.single;
+      expect((back.owner, back.to), (0, 3));
+      expect(back.force.fighters, left ~/ 3);
+      expect(result.state.stars[2].force.fighters, left - left ~/ 3);
+    });
+
+    test('end some rounds after notice, but the sight ends at once', () {
+      var state = play(allied(line), [const EndPact()]);
+      expect(viewFor(state, 0).stars[1]!.force, isNull);
+      expect(viewFor(state, 1).stars[0]!.force, isNotNull);
+      expect(viewFor(state, 0).check(const EndPact()), Violation.noPact);
+      for (var i = 0; i < Rules.noticeRounds; i++) {
+        expect(viewFor(state, 0).partner, 1);
+        state = play(state);
+      }
+      expect(state.pacts, isEmpty);
+    });
+
+    test('do not outlive the last other player', () {
+      final state = allied([(0, 10), (1, 10), (2, 1), (0, 10)]);
+      final result = resolveRound(withFleets(state, [arriving(0, 3, 2, 90)]), [
+        [],
+        [],
+        [],
+      ]);
+      expect(result.state.alive[2], isFalse);
+      expect(result.state.pacts.single.ends, 3 + Rules.noticeRounds);
+      expect(result.state.winner, isNull);
     });
   });
 

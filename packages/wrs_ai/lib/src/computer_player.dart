@@ -18,6 +18,8 @@ class Tactic {
     this.bombers = 8,
     this.siegeFrom = 3,
     this.caution = 0,
+    this.trust = 1.3,
+    this.most = 4,
   });
 
   static const balanced = Tactic();
@@ -47,6 +49,15 @@ class Tactic {
   /// How much of the size of a fleet on the radar stays at home against it.
   final double caution;
 
+  /// How much more another player may produce to be wanted as a partner, as
+  /// far as is known. 0 means no pacts at all.
+  final double trust;
+
+  /// How many times the needed ships an attack has at most. The others stay
+  /// and can attack elsewhere, or two huge fleets would chase each other's
+  /// empty stars forever.
+  final double most;
+
   /// The same with one other number, for measuring.
   Tactic change(String name, num value) {
     final numbers = _toMap();
@@ -66,6 +77,8 @@ class Tactic {
       bombers: whole('bombers'),
       siegeFrom: whole('siegeFrom'),
       caution: numbers['caution']!.toDouble(),
+      trust: numbers['trust']!.toDouble(),
+      most: numbers['most']!.toDouble(),
     );
   }
 
@@ -82,6 +95,8 @@ class Tactic {
     'bombers': bombers,
     'siegeFrom': siegeFrom,
     'caution': caution,
+    'trust': trust,
+    'most': most,
   };
 }
 
@@ -90,7 +105,7 @@ enum Character {
   balanced(Tactic.balanced),
 
   /// Attacks early and rarely upgrades.
-  rush(Tactic(attackOdds: 1.2, upgradeTo: 2, batteries: 0)),
+  rush(Tactic(attackOdds: 1.2, upgradeTo: 2, batteries: 0, trust: 0)),
 
   /// Fortifies its border and attacks only when it is sure to win.
   fortress(Tactic(batteries: 4, batteryStock: 25)),
@@ -122,6 +137,7 @@ class _Turn {
 
   List<Command> _run() {
     if (view.winner != null || !view.alive[view.player]) return commands;
+    _talk();
     _attack();
     _expand();
     _moveUp();
@@ -135,7 +151,57 @@ class _Turn {
     commands.add(command);
   }
 
-  bool _isEnemy(StarView s) => s.owner != null && s.owner != view.player;
+  bool _isEnemy(StarView s) => s.owner != null && !_isFriend(s);
+  bool _isFriend(StarView s) =>
+      s.owner != null && (s.owner == view.player || s.owner == view.partner);
+
+  /// Looks for a partner against somebody stronger, and leaves one who has
+  /// become too strong or is the only neighbour.
+  void _talk() {
+    if (!view.config.pacts || view.alive.length < 3) return;
+    final rates = List.filled(view.alive.length, 0);
+    for (final s in view.stars.values) {
+      if (s.owner case final owner?) rates[owner] += s.rate;
+    }
+    final own = rates[view.player];
+    int strongestBut(int partner) => [
+      for (final (p, rate) in rates.indexed)
+        if (p != view.player && p != partner) rate,
+    ].reduce(max);
+
+    if (view.partner case final partner?) {
+      final other = strongestBut(partner);
+      if (other == 0 || rates[partner] > own * tactic.trust * 1.4) {
+        _give(const EndPact());
+      }
+      return;
+    }
+    bool suits(int p) =>
+        rates[p] <= own * tactic.trust &&
+        strongestBut(p) > 0 &&
+        strongestBut(p) >= rates[p];
+    for (final offer in view.offers) {
+      if (offer.to != view.player) continue;
+      final p = offer.from;
+      _give(suits(p) ? OfferPact(p, vision: offer.vision) : RevokeOffer(p));
+    }
+    // Asks only now and then, so that nobody is pestered.
+    if (tactic.trust == 0 ||
+        view.round < 10 ||
+        (view.round + view.player * 3) % 12 != 0 ||
+        view.offers.isNotEmpty) {
+      return;
+    }
+    for (final (p, rate) in rates.indexed) {
+      if (p != view.player &&
+          rate > 0 &&
+          suits(p) &&
+          strongestBut(p) > own * 1.2) {
+        _give(OfferPact(p, vision: true));
+        return;
+      }
+    }
+  }
 
   static bool _near(StarView a, StarView b) =>
       a.distanceSquared(b) <= Rules.sight * Rules.sight;
@@ -144,7 +210,7 @@ class _Turn {
       .any((o) => o.id != star.id && _near(star, o) && what(o));
 
   bool _atFront(StarView star) => _sees(star, _isEnemy);
-  bool _atBorder(StarView star) => _sees(star, (o) => o.owner != view.player);
+  bool _atBorder(StarView star) => _sees(star, (o) => !_isFriend(o));
 
   /// Compared with the standard, for which the odds were measured.
   double get _defense => view.config.balance.defense / Balance.standard.defense;
@@ -234,13 +300,26 @@ class _Turn {
           if (ships == 0 || ships < needed) continue;
           final value = target.rate / (needed + 5) / rounds;
           if (best == null || value > best.value) {
-            best = _Plan(target, from, value);
+            best = _Plan(
+              target,
+              from,
+              value,
+              min(1, (needed * tactic.most + 10) / ships),
+            );
           }
         }
       }
       if (best == null) return;
       for (final s in best.from) {
-        _send(s, best.target, _spare(s));
+        final all = _spare(s);
+        _send(
+          s,
+          best.target,
+          Force(
+            fighters: (all.fighters * best.part).ceil(),
+            bombers: (all.bombers * best.part).ceil(),
+          ),
+        );
       }
     }
   }
@@ -344,9 +423,12 @@ class _Turn {
 }
 
 class _Plan {
-  _Plan(this.target, this.from, this.value);
+  _Plan(this.target, this.from, this.value, this.part);
 
   final StarView target;
   final List<StarView> from;
   final double value;
+
+  /// Of the ships that could go.
+  final double part;
 }

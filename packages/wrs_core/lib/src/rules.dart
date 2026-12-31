@@ -73,6 +73,11 @@ abstract final class Rules {
   /// Rounds without another one at the same star.
   static const calmRounds = 100;
 
+  // Pacts
+  /// Rounds in which an offer can be accepted, and in which a pact still
+  /// holds after notice.
+  static const offerRounds = 5, noticeRounds = 5;
+
   // Battle
   static const hitPercent = 30;
 }

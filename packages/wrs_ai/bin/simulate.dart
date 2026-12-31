@@ -25,6 +25,7 @@ Future<void> main(List<String> args) async {
     'fog': 'true',
     'balance': 'standard',
     'uprisings': 'true',
+    'pacts': 'true',
     'vary': '',
     'as': 'balanced',
   };
@@ -45,6 +46,7 @@ Future<void> main(List<String> args) async {
   final victory = Victory.values.byName(options['victory']!);
   final fog = bool.parse(options['fog']!);
   final uprisings = bool.parse(options['uprisings']!);
+  final pacts = bool.parse(options['pacts']!);
   final balance = Balance.values.byName(options['balance']!);
   final names = options['as']!.split(',');
   final tactics = [
@@ -72,6 +74,7 @@ Future<void> main(List<String> args) async {
                 fog: fog,
                 balance: balance,
                 uprisings: uprisings,
+                pacts: pacts,
               ),
               g % players,
               tactics,

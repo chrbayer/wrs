@@ -18,6 +18,20 @@ sealed class GameEvent {
       left: Force.fromJson(j['left'] as Map<String, dynamic>),
       free: j['free'] as bool,
     ),
+    'pact' => PactNews(
+      PactChange.values.byName(j['change'] as String),
+      j['player'] as int,
+      round: j['round'] as int?,
+    ),
+    'gift' => Gift(
+      j['star'] as int,
+      j['from'] as int,
+      Force.fromJson(j['force'] as Map<String, dynamic>),
+    ),
+    'return' => TurnedBack(
+      j['star'] as int,
+      Force.fromJson(j['force'] as Map<String, dynamic>),
+    ),
     'out' => PlayerOut(j['player'] as int),
     final type => throw FormatException('Unknown event $type'),
   };
@@ -61,6 +75,7 @@ class Stage {
     this.shotDown = Force.none,
     this.batteriesLost = 0,
     this.morale = 100,
+    this.helper,
   });
 
   Stage.fromJson(Map<String, dynamic> j)
@@ -76,7 +91,8 @@ class Stage {
       ),
       shotDown = Force.fromJson(j['shotDown'] as Map<String, dynamic>),
       batteriesLost = j['batteriesLost'] as int,
-      morale = j['morale'] as int;
+      morale = j['morale'] as int,
+      helper = j['helper'] as int?;
 
   final int attacker;
   final int? defender;
@@ -90,6 +106,9 @@ class Stage {
 
   /// Of the attacking fighters, in percent.
   final int morale;
+
+  /// The partner of the attacker who fought along.
+  final int? helper;
 
   /// If nobody is left, the star stays with the defender.
   bool get attackerWon => !attackersLeft.isEmpty;
@@ -105,6 +124,7 @@ class Stage {
     'shotDown': shotDown.toJson(),
     'batteriesLost': batteriesLost,
     'morale': morale,
+    'helper': helper,
   };
 }
 
@@ -162,6 +182,58 @@ class Uprising extends GameEvent {
     'garrison': garrison.toJson(),
     'left': left.toJson(),
     'free': free,
+  };
+}
+
+enum PactChange { offered, turnedDown, made, ending, over }
+
+/// Something between the player and [player] has changed.
+class PactNews extends GameEvent {
+  const PactNews(this.change, this.player, {this.round});
+
+  final PactChange change;
+  final int player;
+
+  /// The first round without the pact, if it is [PactChange.ending].
+  final int? round;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'pact',
+    'change': change.name,
+    'player': player,
+    'round': round,
+  };
+}
+
+/// The partner has given ships, which are now on their way.
+class Gift extends GameEvent {
+  const Gift(this.star, this.from, this.force);
+
+  final int star, from;
+  final Force force;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'gift',
+    'star': star,
+    'from': from,
+    'force': force.toJson(),
+  };
+}
+
+/// Ships fly back, as the star belongs to the partner.
+class TurnedBack extends GameEvent {
+  const TurnedBack(this.star, this.force);
+
+  final int star;
+  final Force force;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'return',
+    'star': star,
+    'force': force.toJson(),
   };
 }
 
