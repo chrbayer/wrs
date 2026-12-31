@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_core/wrs_core.dart';
@@ -27,6 +28,14 @@ class _GameScreenState extends State<GameScreen> {
   final _camera = MapCamera();
   int? _selected, _target;
 
+  /// What the player used last; the hints depend on it.
+  bool _mouse = switch (defaultTargetPlatform) {
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.fuchsia => false,
+    _ => true,
+  };
+
   LocalSession get _session => widget.session;
 
   @override
@@ -35,6 +44,7 @@ class _GameScreenState extends State<GameScreen> {
     _camera.frame(_session.view.stars.values);
     _session.addListener(_changed);
     unawaited(_save());
+    unawaited(_loadOverview());
   }
 
   @override
@@ -62,26 +72,71 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  /// With an own star selected, another one becomes the target.
-  void _tap(int? star) {
-    final from = _session.view.stars[_selected];
-    final sends =
-        from != null &&
-        from.owner == _session.view.player &&
-        !from.force!.isEmpty &&
-        !_session.isOver;
+  /// The selected star, if ships can be sent from there.
+  StarView? get _source {
+    final star = _session.view.stars[_selected];
+    return star != null &&
+            star.owner == _session.view.player &&
+            !star.force!.isEmpty &&
+            !_session.isOver
+        ? star
+        : null;
+  }
+
+  /// The left mouse button only selects and the right one only sends. A finger
+  /// does both: with an own star selected, another one becomes the target.
+  void _tap(int? star, MapButton button) {
+    if (star == null) {
+      if (_target != null || button != MapButton.right) _giveUp();
+    } else if (button == MapButton.left) {
+      _select(star == _selected ? null : star);
+    } else if (_source != null && star != _selected) {
+      setState(() => _target = star == _target ? null : star);
+    } else if (button == MapButton.touch) {
+      _select(star == _selected ? null : star);
+    }
+  }
+
+  /// The first tap has already been handled by [_tap].
+  void _doubleTap(int? star, MapButton button) {
+    if (star == null) {
+      if (button != MapButton.right) _showAll();
+      return;
+    }
+    final from = _source;
+    if (button != MapButton.left && from != null && star != from.id) {
+      _session.give(SendFleet(from.id, star, from.force!));
+      setState(() => _target = null);
+    } else if (button != MapButton.right) {
+      _select(star);
+    }
+  }
+
+  /// Gives up the target first and then the selection. Returns false if there
+  /// was neither.
+  bool _giveUp() {
+    if (_target == null && _selected == null) return false;
     setState(() {
-      if (star == null) {
-        // The first tap beside gives up only the target.
-        if (_target == null) _selected = null;
-        _target = null;
-      } else if (star == _selected || !sends) {
-        _selected = star;
-        _target = null;
-      } else {
-        _target = star;
-      }
+      if (_target == null) _selected = null;
+      _target = null;
     });
+    return true;
+  }
+
+  void _showAll() => _camera.frame(_session.view.stars.values);
+
+  void _pointer({required bool mouse}) {
+    if (mouse != _mouse) setState(() => _mouse = mouse);
+  }
+
+  Future<void> _loadOverview() async {
+    final on = await widget.store.showsOverview();
+    if (mounted && on != _camera.overview) _camera.overview = on;
+  }
+
+  void _toggleOverview() {
+    _camera.overview = !_camera.overview;
+    unawaited(widget.store.setShowsOverview(on: _camera.overview));
   }
 
   void _select(int? star) => setState(() {
@@ -159,6 +214,7 @@ class _GameScreenState extends State<GameScreen> {
       session: _session,
       selected: _selected,
       target: _target,
+      mouse: _mouse,
       onSelect: _select,
       onCancel: () => setState(() => _target = null),
       onSent: () => setState(() => _target = null),
@@ -173,7 +229,13 @@ class _GameScreenState extends State<GameScreen> {
           if (e is Battle) e.star,
       },
       onTap: _tap,
+      onDoubleTap: _doubleTap,
       onHold: _select,
+      onPointer: _pointer,
+      // The panel already tells everything about these two.
+      hint: (star) => star.id == _selected || star.id == _target
+          ? null
+          : StarHint(star: star, view: view, from: view.stars[_selected]),
     );
     final end = _session.isOver
         ? FilledButton(
@@ -187,8 +249,15 @@ class _GameScreenState extends State<GameScreen> {
           );
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () => _tap(null),
-        const SingleActivator(LogicalKeyboardKey.keyE): _endRound,
+        // Not repeated, or holding a key would leave or play on and on.
+        const SingleActivator(
+          LogicalKeyboardKey.escape,
+          includeRepeats: false,
+        ): () {
+          if (!_giveUp()) unawaited(Navigator.maybePop(context));
+        },
+        const SingleActivator(LogicalKeyboardKey.keyE, includeRepeats: false):
+            _endRound,
       },
       child: Focus(
         autofocus: true,
@@ -203,8 +272,17 @@ class _GameScreenState extends State<GameScreen> {
               ),
               IconButton(
                 tooltip: l.showAll,
-                onPressed: () => _camera.frame(view.stars.values),
+                onPressed: _showAll,
                 icon: const Icon(Icons.zoom_out_map),
+              ),
+              PopupMenuButton<void>(
+                itemBuilder: (_) => [
+                  CheckedPopupMenuItem(
+                    checked: _camera.overview,
+                    onTap: _toggleOverview,
+                    child: Text(l.overview),
+                  ),
+                ],
               ),
             ],
           ),

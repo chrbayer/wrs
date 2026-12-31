@@ -69,6 +69,25 @@ class SaveStore {
   // Saves run one after another, so an older one never replaces a newer one.
   Future<void> _last = Future.value();
 
+  static const _overview = 'setting.overview';
+
+  /// Whether the player wants the small map in the corner.
+  Future<bool> showsOverview() async {
+    try {
+      return await _storage.read(_overview) != 'off';
+    } on Object {
+      return true;
+    }
+  }
+
+  Future<void> setShowsOverview({required bool on}) async {
+    try {
+      await _storage.write(_overview, on ? 'on' : 'off');
+    } on Object {
+      // Then it is only forgotten.
+    }
+  }
+
   /// Newest first. Unreadable entries are left out.
   Future<List<SaveInfo>> list() async {
     await _last;

@@ -78,8 +78,8 @@
   "endRound": "End round",
   "report": "Report",
   "nothingHappened": "Nothing special happened.",
-  "tapStar": "Tap one of your stars.",
-  "tapTarget": "Tap another star to send ships there.",
+  "tapStar": "Select one of your stars.",
+  "tapTarget": "Tap another star to send ships there. Tap twice to send all.",
   "perRound": "{n} per round",
   "@perRound": {
     "placeholders": {
@@ -327,5 +327,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "clickTarget": "Right-click another star to send ships there. Double-click to send all.",
+  "overview": "Overview map"
 }

@@ -37,6 +37,21 @@ Stand 2026-12-31, mittlere Karte, je 2000 Partien: praktisch alle entschieden. M
 - `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. Eine Online-Partie wird eine weitere Umsetzung, die Bildschirme bleiben gleich.
 - Befehle einer Runde bleiben bis zum Rundenende zurücknehmbar.
 - Gespeichert wird nach jedem Befehl und jeder Runde, samt geplanter Befehle.
+- Maus und Touch werden bei jeder Eingabe einzeln erkannt, nicht je Gerät. `MapView` meldet Taste oder Finger, `GameScreen` entscheidet. Alles, was die Maus kann, geht auch mit dem Finger:
+
+  | Aktion | Maus | Touch |
+  |---|---|---|
+  | Stern auswählen, Auswahl aufheben | links, nochmal links | tippen, nochmal tippen |
+  | Ziel wählen, aufheben | rechts, nochmal rechts | zweiten Stern antippen, nochmal tippen |
+  | Alle Schiffe schicken | rechts doppelt | doppelt tippen |
+  | Direkt einen anderen eigenen Stern auswählen | links | lange drücken |
+  | Infos zu einem Stern | überfahren | antippen, steht im Sternfeld |
+  | Alle Sterne zeigen | links doppelt ins Leere | doppelt ins Leere tippen |
+  | Karte schieben, zoomen | links oder Mitte ziehen, Mausrad | ziehen, zwei Finger |
+
+  Esc hebt erst das Ziel, dann die Auswahl auf und verlässt danach die Partie. `E` beendet die Runde.
+- Ein Tipp wirkt sofort, der zweite macht daraus einen Doppeltipp. Es gibt also keine Wartezeit.
+- Die Übersichtskarte (`map/overview.dart`, nach Fogfront) erscheint, sobald nicht die ganze Karte zu sehen ist. Anders als dort wechselt sie nie die Ecke: Die große Karte lässt sich um ihre Größe weiter schieben, damit jeder Stern darunter hervorkommt.
 - Auf hochkant gehaltenen Bildschirmen zeichnet `MapCamera` die Karte gedreht.
 
 ## Netzwerk (Stufe 2, noch nicht gebaut)

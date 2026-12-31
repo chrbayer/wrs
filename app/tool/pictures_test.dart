@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +75,12 @@ void main() {
           ]..sort(
             (a, b) => own.distanceSquared(a).compareTo(own.distanceSquared(b)),
           );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: placeOf(tester, others[2].id));
+      await mouse.moveBy(const Offset(1, 0));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-maus');
+      await mouse.removePointer();
       await tapStar(tester, others.first.id);
       await picture(tester, '$name-schicken');
       await tester.tap(find.byIcon(Icons.article_outlined));

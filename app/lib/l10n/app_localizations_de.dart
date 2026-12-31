@@ -131,11 +131,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nothingHappened => 'Nichts Besonderes geschehen.';
 
   @override
-  String get tapStar => 'Tippe einen deiner Sterne an.';
+  String get tapStar => 'Wähle einen deiner Sterne aus.';
 
   @override
   String get tapTarget =>
-      'Tippe einen anderen Stern an, um Schiffe dorthin zu schicken.';
+      'Tippe einen anderen Stern an, um Schiffe dorthin zu schicken. Doppelt tippen schickt alle.';
 
   @override
   String perRound(int n) {
@@ -323,4 +323,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String shareOfGoal(int n, int goal) {
     return 'Karte: $n % von $goal %';
   }
+
+  @override
+  String get clickTarget =>
+      'Klicke rechts auf einen anderen Stern, um Schiffe dorthin zu schicken. Doppelt klicken schickt alle.';
+
+  @override
+  String get overview => 'Übersichtskarte';
 }

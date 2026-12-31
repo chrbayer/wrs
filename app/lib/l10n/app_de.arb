@@ -36,8 +36,8 @@
   "endRound": "Runde beenden",
   "report": "Bericht",
   "nothingHappened": "Nichts Besonderes geschehen.",
-  "tapStar": "Tippe einen deiner Sterne an.",
-  "tapTarget": "Tippe einen anderen Stern an, um Schiffe dorthin zu schicken.",
+  "tapStar": "Wähle einen deiner Sterne aus.",
+  "tapTarget": "Tippe einen anderen Stern an, um Schiffe dorthin zu schicken. Doppelt tippen schickt alle.",
   "perRound": "{n} pro Runde",
   "buildShips": "Schiffe bauen",
   "upgrade": "Ausbauen",
@@ -76,5 +76,7 @@
   "showAll": "Ganze Karte",
   "close": "Schließen",
   "chanceRange": "{low} bis {high} % Chance",
-  "shareOfGoal": "Karte: {n} % von {goal} %"
+  "shareOfGoal": "Karte: {n} % von {goal} %",
+  "clickTarget": "Klicke rechts auf einen anderen Stern, um Schiffe dorthin zu schicken. Doppelt klicken schickt alle.",
+  "overview": "Übersichtskarte"
 }

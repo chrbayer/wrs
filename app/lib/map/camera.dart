@@ -24,15 +24,65 @@ class MapCamera extends ChangeNotifier {
   List<(int, int)> _framed = const [];
 
   double get scale => _scale;
+
+  /// Room between the overview and the edge of the screen.
+  static const overviewGap = 8.0;
+
+  bool _overview = true;
+
+  /// Whether the player wants the small map in the corner.
+  bool get overview => _overview;
+  set overview(bool on) {
+    _overview = on;
+    if (_showsAll) {
+      _fit();
+    } else {
+      _center = _within(_center);
+    }
+    notifyListeners();
+  }
+
+  /// Zero if it is not wanted or the whole map is on screen anyway.
+  Size get overviewSize {
+    if (!_overview ||
+        _size.isEmpty ||
+        (_size.width >= map.width * _scale &&
+            _size.height >= map.height * _scale)) {
+      return Size.zero;
+    }
+    // Along its longer side the map may take more of the screen.
+    final most = _upright
+        ? Size(_size.width * 0.3, math.min(_size.height * 0.45, 260))
+        : Size(math.min(_size.width * 0.36, 260), _size.height * 0.3);
+    return map * math.min(most.width / map.width, most.height / map.height);
+  }
+
+  /// How much further the map can be moved, so that every star can be brought
+  /// out from under the overview: to the side or up, whichever takes less.
+  Offset get _covered {
+    final size = overviewSize;
+    if (size.isEmpty) return Offset.zero;
+    return _upright
+        ? Offset(size.width + overviewGap, 0)
+        : Offset(0, size.height + overviewGap);
+  }
+
+  /// The part of the map on screen, possibly beyond its edges.
+  Rect get visible => Rect.fromCenter(
+    center: _center,
+    width: _size.width / _scale,
+    height: _size.height / _scale,
+  );
   Size get size => _size;
 
-  Size get _map => _upright
+  /// The size of the map, as [turn] turns it.
+  Size get map => _upright
       ? Size(Rules.mapHeight.toDouble(), Rules.mapWidth.toDouble())
       : Size(Rules.mapWidth.toDouble(), Rules.mapHeight.toDouble());
 
   double get _minScale => math.min(
-    _size.width / (_map.width + 2 * _margin),
-    _size.height / (_map.height + 2 * _margin),
+    _size.width / (map.width + 2 * _margin),
+    _size.height / (map.height + 2 * _margin),
   );
 
   /// Called during layout, so it must not notify.
@@ -64,46 +114,78 @@ class MapCamera extends ChangeNotifier {
     if (_size.isEmpty) return;
     if (_framed.isEmpty) {
       _scale = _minScale;
-      _center = _map.center(Offset.zero);
+      _center = map.center(Offset.zero);
       return;
     }
-    var area = _turn(_framed.first.$1, _framed.first.$2) & Size.zero;
+    var area = turn(_framed.first.$1, _framed.first.$2) & Size.zero;
     for (final (x, y) in _framed) {
-      area = area.expandToInclude(_turn(x, y) & Size.zero);
+      area = area.expandToInclude(turn(x, y) & Size.zero);
     }
     area = area.inflate(_margin);
-    _scale = math
-        .min(_size.width / area.width, _size.height / area.height)
-        .clamp(_minScale, math.max(_minScale, _maxFit));
-    _center = _within(area.center);
+    void into(Size room) {
+      _scale = math
+          .min(room.width / area.width, room.height / area.height)
+          .clamp(_minScale, math.max(_minScale, _maxFit));
+      _center = _within(
+        area.center +
+            Offset(_size.width - room.width, _size.height - room.height) /
+                2 /
+                _scale,
+      );
+    }
+
+    into(_size);
+    final small = overviewSize;
+    final corner = Rect.fromLTRB(
+      _size.width - small.width - overviewGap,
+      _size.height - small.height - overviewGap,
+      _size.width,
+      _size.height,
+    ).inflate(20);
+    if (!small.isEmpty &&
+        _framed.any((s) => corner.contains(toScreen(s.$1, s.$2)))) {
+      final covered = _covered;
+      into(Size(_size.width - covered.dx, _size.height - covered.dy));
+    }
   }
 
-  Offset _turn(num x, num y) => _upright
+  /// A place on the map as it lies on this screen.
+  Offset turn(num x, num y) => _upright
       ? Offset(y.toDouble(), x.toDouble())
       : Offset(x.toDouble(), y.toDouble());
 
   Offset toScreen(num x, num y) =>
-      (_turn(x, y) - _center) * _scale + _size.center(Offset.zero);
+      (turn(x, y) - _center) * _scale + _size.center(Offset.zero);
 
   Offset _toMap(Offset screen) =>
       (screen - _size.center(Offset.zero)) / _scale + _center;
 
   Offset _within(Offset center) {
-    double along(double c, double map, double screen) {
+    double along(double c, double map, double screen, double covered) {
       final half = screen / 2 / _scale;
-      final low = half - _margin, high = map + _margin - half;
-      return low >= high ? map / 2 : c.clamp(low, high);
+      final low = half - _margin;
+      final high = map + _margin + covered / _scale - half;
+      if (low < high) return c.clamp(low, high);
+      return covered == 0 ? map / 2 : (map / 2).clamp(high, low);
     }
 
+    final covered = _covered;
     return Offset(
-      along(center.dx, _map.width, _size.width),
-      along(center.dy, _map.height, _size.height),
+      along(center.dx, map.width, _size.width, covered.dx),
+      along(center.dy, map.height, _size.height, covered.dy),
     );
   }
 
   void pan(Offset delta) {
     _showsAll = false;
     _center = _within(_center - delta / _scale);
+    notifyListeners();
+  }
+
+  /// Brings a place, already turned, to the middle of the screen.
+  void moveTo(Offset place) {
+    _showsAll = false;
+    _center = _within(place);
     notifyListeners();
   }
 
@@ -123,7 +205,7 @@ class MapCamera extends ChangeNotifier {
     );
     if (inner.contains(toScreen(x, y))) return;
     _showsAll = false;
-    _center = _within(_turn(x, y));
+    _center = _within(turn(x, y));
     notifyListeners();
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wrs_app/main.dart';
@@ -44,13 +45,40 @@ Future<void> openApp(
 
 MapView mapOf(WidgetTester tester) => tester.widget(find.byType(MapView));
 
-Future<void> tapStar(WidgetTester tester, int id) async {
+/// Where a star is on the screen.
+Offset placeOf(WidgetTester tester, int id) {
   final map = mapOf(tester);
   final star = map.view.stars[id]!;
-  await tester.tapAt(
-    tester.getTopLeft(find.byType(MapView)) +
-        map.camera.toScreen(star.x, star.y),
-  );
-  // The map waits a moment in case the tap becomes something else.
-  await tester.pumpAndSettle(const Duration(milliseconds: 400));
+  return tester.getTopLeft(find.byType(MapView)) +
+      map.camera.toScreen(star.x, star.y);
+}
+
+/// Long enough that the next tap does not make it a double tap.
+Future<void> settle(WidgetTester tester) =>
+    tester.pumpAndSettle(const Duration(milliseconds: 400));
+
+Future<void> tapStar(WidgetTester tester, int id, {int times = 1}) async {
+  final at = placeOf(tester, id);
+  for (var i = 0; i < times; i++) {
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 80));
+  }
+  await settle(tester);
+}
+
+Future<void> clickAt(
+  WidgetTester tester,
+  Offset at, {
+  bool right = false,
+  int times = 1,
+}) async {
+  for (var i = 0; i < times; i++) {
+    await tester.tapAt(
+      at,
+      kind: PointerDeviceKind.mouse,
+      buttons: right ? kSecondaryButton : kPrimaryButton,
+    );
+    await tester.pump(const Duration(milliseconds: 80));
+  }
+  await settle(tester);
 }

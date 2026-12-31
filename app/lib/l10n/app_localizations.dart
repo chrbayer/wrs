@@ -314,13 +314,13 @@ abstract class AppLocalizations {
   /// No description provided for @tapStar.
   ///
   /// In en, this message translates to:
-  /// **'Tap one of your stars.'**
+  /// **'Select one of your stars.'**
   String get tapStar;
 
   /// No description provided for @tapTarget.
   ///
   /// In en, this message translates to:
-  /// **'Tap another star to send ships there.'**
+  /// **'Tap another star to send ships there. Tap twice to send all.'**
   String get tapTarget;
 
   /// No description provided for @perRound.
@@ -556,6 +556,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Map: {n} % of {goal} %'**
   String shareOfGoal(int n, int goal);
+
+  /// No description provided for @clickTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Right-click another star to send ships there. Double-click to send all.'**
+  String get clickTarget;
+
+  /// No description provided for @overview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview map'**
+  String get overview;
 }
 
 class _AppLocalizationsDelegate

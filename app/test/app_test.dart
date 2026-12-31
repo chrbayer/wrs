@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wrs_app/map/overview.dart';
 import 'package:wrs_app/screens/game_screen.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
@@ -183,6 +184,192 @@ void main() {
     await tester.tap(find.byIcon(Icons.zoom_out_map));
     await tester.pumpAndSettle();
     expect(camera.scale, start);
+  });
+
+  /// A place on the map without a star.
+  Offset emptyPlace(WidgetTester tester) {
+    final area = tester.getRect(find.byWidget(mapOf(tester))).deflate(20);
+    final stars = [
+      for (final id in mapOf(tester).view.stars.keys) placeOf(tester, id),
+    ];
+    for (var y = area.top; y < area.bottom; y += 10) {
+      for (var x = area.left; x < area.right; x += 10) {
+        final at = Offset(x, y);
+        if (stars.every((s) => (s - at).distance > 60)) return at;
+      }
+    }
+    throw StateError('no empty place');
+  }
+
+  testWidgets('a finger selects, aims and sends all', (tester) async {
+    final session = await openSaved(tester);
+    final (home, other) = pair(session);
+    await tapStar(tester, home);
+    expect(mapOf(tester).selected, home);
+    await tapStar(tester, home);
+    expect(mapOf(tester).selected, isNull);
+    await tapStar(tester, home, times: 2);
+    expect(mapOf(tester).selected, home);
+    await tapStar(tester, other);
+    expect(mapOf(tester).target, other);
+    await tapStar(tester, other);
+    expect(mapOf(tester).target, isNull);
+    expect(mapOf(tester).selected, home);
+    // The target may already be chosen or not.
+    for (final chosen in [false, true]) {
+      if (chosen) await tapStar(tester, other);
+      await tapStar(tester, other, times: 2);
+      expect(session.view.stars[home]!.force!.isEmpty, isTrue);
+      expect(session.commands, hasLength(1));
+      expect(mapOf(tester).target, isNull);
+      session.takeBack(session.commands.single);
+      await tester.pumpAndSettle();
+    }
+    await tester.longPressAt(placeOf(tester, other));
+    await settle(tester);
+    expect(mapOf(tester).selected, other);
+    await tester.tapAt(emptyPlace(tester));
+    await settle(tester);
+    expect(mapOf(tester).selected, isNull);
+  });
+
+  testWidgets('the mouse selects left and sends right', (tester) async {
+    final session = await openSaved(tester, size: const Size(1280, 720));
+    final (home, other) = pair(session);
+    Future<void> click(int star, {bool right = false, int times = 1}) =>
+        clickAt(tester, placeOf(tester, star), right: right, times: times);
+    // Without a selection there is nowhere to send from.
+    await click(other, right: true, times: 2);
+    expect(mapOf(tester).selected, isNull);
+    await click(home);
+    expect(find.textContaining('Klicke rechts'), findsOneWidget);
+    await click(other);
+    expect(mapOf(tester).selected, other);
+    expect(mapOf(tester).target, isNull);
+    await click(other);
+    expect(mapOf(tester).selected, isNull);
+    await click(home, times: 2);
+    expect(mapOf(tester).selected, home);
+    await click(other, right: true);
+    expect(mapOf(tester).target, other);
+    await click(other, right: true);
+    expect(mapOf(tester).target, isNull);
+    await click(other, right: true);
+    final empty = emptyPlace(tester);
+    await clickAt(tester, empty, right: true);
+    expect(mapOf(tester).target, isNull);
+    await clickAt(tester, empty, right: true);
+    expect(mapOf(tester).selected, home);
+    expect(session.commands, isEmpty);
+    await click(other, right: true, times: 2);
+    expect(session.view.stars[home]!.force!.isEmpty, isTrue);
+    expect(session.view.ownFleets.single.to, other);
+  });
+
+  testWidgets('escape steps back and leaves at last', (tester) async {
+    final session = await openSaved(tester);
+    final (home, other) = pair(session);
+    Future<void> escape() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+
+    await tapStar(tester, home);
+    await tapStar(tester, other);
+    // A button that had the focus and is gone must not swallow the key.
+    await tester.ensureVisible(find.byIcon(Icons.send));
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    await tapStar(tester, other);
+    expect(mapOf(tester).selected, other);
+    await escape();
+    expect(mapOf(tester).selected, isNull);
+    expect(find.byType(GameScreen), findsOneWidget);
+    await escape();
+    expect(find.byType(GameScreen), findsNothing);
+  });
+
+  testWidgets('the mouse shows a star without a click', (tester) async {
+    final session = await openSaved(tester, size: const Size(1280, 720));
+    final (home, other) = pair(session);
+    await tapStar(tester, home);
+    final name = session.view.stars[other]!.name;
+    expect(find.text(name), findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: emptyPlace(tester));
+    await mouse.moveTo(placeOf(tester, other));
+    await tester.pumpAndSettle();
+    expect(find.text(name), findsOneWidget);
+    expect(find.textContaining('unterwegs'), findsOneWidget);
+    await mouse.moveTo(emptyPlace(tester));
+    await tester.pumpAndSettle();
+    expect(find.text(name), findsNothing);
+    await mouse.removePointer();
+    // The middle button moves the map and does nothing else.
+    final before = placeOf(tester, home);
+    final drag = await tester.startGesture(
+      emptyPlace(tester),
+      kind: PointerDeviceKind.mouse,
+      buttons: kMiddleMouseButton,
+    );
+    await drag.moveBy(const Offset(40, 0));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(placeOf(tester, home), isNot(before));
+    expect(mapOf(tester).selected, home);
+  });
+
+  testWidgets('the overview moves the map and can be hidden', (tester) async {
+    for (final size in [
+      const Size(360, 640),
+      const Size(400, 800),
+      const Size(800, 360),
+      const Size(1280, 720),
+    ]) {
+      final session = await openSaved(tester, size: size);
+      final camera = mapOf(tester).camera;
+      final overview = find.byType(Overview);
+      expect(camera.overviewSize.isEmpty, isFalse, reason: '$size');
+      // Every star can be brought out from under it, however near it is.
+      for (final factor in [1.0, 1.5, 3.0]) {
+        camera.zoom(factor, Offset.zero);
+        await tester.pumpAndSettle();
+        if (camera.overviewSize.isEmpty) continue;
+        for (final s in session.view.stars.values) {
+          camera.moveTo(camera.map.bottomRight(Offset.zero));
+          await tester.pump();
+          final at = placeOf(tester, s.id);
+          expect(tester.getRect(overview).contains(at), isFalse);
+        }
+      }
+      final area = tester.getRect(overview);
+      await tester.tapAt(area.topLeft + const Offset(3, 3));
+      await settle(tester);
+      final before = camera.visible.center;
+      await tester.dragFrom(area.center, const Offset(10, 20));
+      await tester.pumpAndSettle();
+      expect(camera.visible.center, isNot(before));
+      expect(mapOf(tester).selected, isNull);
+      // Twice on empty space shows all stars again.
+      final scale = (camera..zoom(2, Offset.zero)).scale;
+      await tester.pumpAndSettle();
+      final empty = emptyPlace(tester);
+      await tester.tapAt(empty);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(empty);
+      await settle(tester);
+      expect(camera.scale, isNot(scale));
+      for (final s in session.view.stars.values) {
+        expect(tester.getRect(overview).contains(placeOf(tester, s.id)), false);
+      }
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckedPopupMenuItem<void>));
+      await tester.pumpAndSettle();
+      expect(camera.overviewSize.isEmpty, isTrue);
+      expect(await store.showsOverview(), isFalse);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('a damaged game is no reason to crash', (tester) async {

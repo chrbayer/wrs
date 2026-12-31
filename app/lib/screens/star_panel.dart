@@ -15,6 +15,7 @@ class StarPanel extends StatelessWidget {
     required this.session,
     required this.selected,
     required this.target,
+    required this.mouse,
     required this.onSelect,
     required this.onCancel,
     required this.onSent,
@@ -22,6 +23,9 @@ class StarPanel extends StatelessWidget {
 
   final GameSession session;
   final int? selected, target;
+
+  /// Whether to explain the mouse instead of touch.
+  final bool mouse;
   final void Function(int star) onSelect;
 
   /// Gives up the target.
@@ -84,7 +88,10 @@ class StarPanel extends StatelessWidget {
               ],
             ),
           if (!star.force!.isEmpty)
-            Text(l.tapTarget, style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              mouse ? l.clickTarget : l.tapTarget,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
         ],
       ],
     );
@@ -121,6 +128,49 @@ class StarTitle extends StatelessWidget {
           ].join(' · '),
         ),
       ],
+    );
+  }
+}
+
+/// What the mouse shows about a star without a click. With a finger the same
+/// is in the panel after a tap.
+class StarHint extends StatelessWidget {
+  const StarHint({
+    super.key,
+    required this.star,
+    required this.view,
+    this.from,
+  });
+
+  final StarView star;
+  final PlayerView view;
+
+  /// The selected star.
+  final StarView? from;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final from = this.from;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StarTitle(star: star, view: view),
+            if (star.production == Production.upgrade)
+              Text(l.upgradeLeft(star.rate + 1, star.rate - star.progress)),
+            if (from != null && from.owner == view.player)
+              Text(
+                '${l.fromTo(from.name, star.name)} · '
+                '${l.travel(from.travelTo(star))}',
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_localizations.dart';
@@ -7,6 +11,8 @@ import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // The right mouse button sends ships.
+  if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
   runApp(WrsApp(store: SaveStore(PreferencesStorage())));
 }
 
