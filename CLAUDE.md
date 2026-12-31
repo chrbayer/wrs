@@ -17,8 +17,8 @@ app/lib/
   main.dart, theme.dart, texts.dart   Start, Farben, zusammengesetzte Texte
   l10n/*.arb                          Texte Deutsch/Englisch (app_localizations*.dart sind erzeugt)
   map/                                Kamera, Gesten, Zeichnen der Karte
-  screens/                            Start, neues Spiel, Partie, Sternfeld, Bericht
-  session/                            GameSession (Schnittstelle), LocalSession, SaveStore
+  screens/                            Start, neues Spiel, Partie, Sternfeld, Bericht, Bündnisse, Handbuch
+  session/                            GameSession (Schnittstelle), LocalSession, SaveStore, Advisor (Sprachmodell)
 app/test/                             App-Tests
 app/tool/pictures_test.dart           Bilder der Bildschirme nach build/agent/bilder
 packages/wrs_core/lib/src/
@@ -26,10 +26,13 @@ packages/wrs_core/lib/src/
   state.dart, new_game.dart           Zustand, Kartengenerator
   view.dart                           Spielersicht; prüft und plant Befehle
   engine.dart, battle.dart            Rundenauflösung in Phasen, Kampf
+  uprising.dart, pact.dart            Aufstände, Bündnisse
   command.dart, event.dart, rng.dart  Befehle, Ereignisse, Zufall
 packages/wrs_ai/
   lib/src/computer_player.dart        Computergegner; eine Taktik ist ein Satz Zahlen
+  lib/src/advised_turn.dart           Frage an ein Sprachmodell und seine Antwort
   bin/simulate.dart                   Simulator, nutzt mehrere Kerne
+  bin/ask_model.dart                  Sprachmodell gegen Computer
 check.sh                              alle Prüfungen
 ```
 
@@ -65,9 +68,13 @@ dart run wrs_ai:simulate games=2000 vary=attackOdds:1.6   # eine geänderte Zahl
 | `docs/regeln.md` | **geltende Regeln** und bewusste Abweichungen vom Godot-Spiel |
 | `docs/architektur.md` | Aufbau, Gründe, Netzwerkplan |
 | `NEUBAU-MECHANIKEN.md` | alle Mechaniken nach Stufe 1, Stufe 2, Option |
-| `REQUIREMENTS.md`, `BALANCE-ANALYSE.md`, `FUT-*.md`, `ToDo.md` | Godot-Spiel, nur Vorlage; nicht weiterpflegen |
+| `REQUIREMENTS.md` | Anforderungen des Godot-Spiels als Vorlage; Abweichungen des Neubaus in der betroffenen Zeile hinter „➜ Neubau:“ |
+| `BALANCE-ANALYSE.md`, `FUT-*.md`, `ToDo.md` | Godot-Spiel, nur Vorlage; nicht weiterpflegen |
 
-Nach Regeländerungen `docs/regeln.md` anpassen, nach Änderungen am Aufbau `docs/architektur.md`, beides im selben Commit.
+Die Dokumente dürfen sich nie widersprechen. Im selben Commit anpassen:
+- nach Regeländerungen `docs/regeln.md`, die Zeile in `REQUIREMENTS.md` und den Handbuchtext in beiden `.arb`-Dateien
+- nach fertigen Mechaniken `NEUBAU-MECHANIKEN.md`
+- nach Änderungen am Aufbau `docs/architektur.md`
 
 ## Workflow
 

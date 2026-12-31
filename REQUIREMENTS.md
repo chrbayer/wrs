@@ -1,4 +1,4 @@
-> **Zweig `flutter`:** Dieses Dokument beschreibt das Godot-Spiel (Zweig `master`) und ist die Vorlage für den Neubau. Wo der Neubau bewusst abweicht, steht es in der Zeile selbst hinter **➜ Neubau:**. Die geltenden Regeln stehen vollständig in [docs/regeln.md](docs/regeln.md), was schon gebaut ist in [NEUBAU-MECHANIKEN.md](NEUBAU-MECHANIKEN.md).
+> **Zweig `flutter`:** Dieses Dokument beschreibt das Godot-Spiel (Zweig `master`) und ist die Vorlage für den Neubau. **➜ Neubau:** in einer Zeile oder unter einer Überschrift nennt, was im Neubau anders oder nicht gebaut ist; ohne Hinweis gilt die Anforderung sinngemäß. Spalte „Status“, Code- und Dateinamen beziehen sich immer auf Godot. Die geltenden Regeln stehen vollständig in [docs/regeln.md](docs/regeln.md), was schon gebaut ist in [NEUBAU-MECHANIKEN.md](NEUBAU-MECHANIKEN.md).
 
 # Requirements for Space Battle (Weltraumschlacht)
 
@@ -62,7 +62,7 @@
 | F-03 | Fleet travel time shall depend on the distance between systems           | ✅ Done |
 | F-03a | Mixed fleet speed shall be determined by the slowest ship type (`BOMBER_SPEED`) | ✅ Done |
 | ~~F-04~~ | ~~Fleets in transit shall not be visible to any player~~             | ~~Done~~ |
-| F-04a | Own fleets in transit shall be displayed as arrows on the map (interpolated position, color by remaining travel time) | ✅ Done |
+| F-04a | Own fleets in transit shall be displayed as arrows on the map (interpolated position, color by remaining travel time) **➜ Neubau:** In the colour of the owner. The number of rounds left stands beside the arrow. | ✅ Done |
 | F-05 | Fleets in transit cannot be redirected until they arrive                 | ✅ Done |
 | F-06 | Arriving fleets shall reinforce friendly systems or attack enemy/neutral | ✅ Done |
 | F-07 | Fleets shall require a minimum of 1 turn travel time                 | ✅ Done |
@@ -160,7 +160,7 @@
 | ~~C-06~~ | ~~When multiple fleets arrive simultaneously, they attack in order of size (largest first)~~ | ~~Done~~ |
 | C-06a | When multiple fleets arrive simultaneously, they attack in order of summed attack value (`fighters × FIGHTER_ATTACK + bombers × BOMBER_ATTACK`, largest first) **➜ Neubau:** A draw decides between equally strong attackers. | ✅ Done |
 | C-07 | Reinforcements shall be processed before any combat occurs                   | ✅ Done |
-| C-08 | If both sides are eliminated in combat, the system shall become neutral      | ✅ Done |
+| C-08 | If both sides are eliminated in combat, the system shall become neutral **➜ Neubau:** The defender keeps the empty star, see RB-22. | ✅ Done |
 | C-09 | Combat shall apply attack/defense multipliers based on ship type            | ✅ Done |
 | ~~C-10~~ | ~~Defense batteries shall engage attackers before ship-to-ship combat~~         | ~~Done~~ |
 | C-10a | Defense batteries shall engage each enemy fleet (largest summed attack value first) in a pre-combat phase before attack order is determined. Each fleet receives full battery damage. Batteries do not fire again during individual ship-to-ship combat. | ✅ Done |
@@ -174,19 +174,20 @@
 | C-15a | Combat reports shall show fighter morale when below 100% | ✅ Done |
 | C-16 | Combat shall apply fighter morale penalty to attacker's attack power based on fleet travel time | ✅ Done |
 | ~~C-17~~ | ~~When multiple attackers engage the same system, each engagement shall produce a separate combat report (per-stage reports)~~ | ~~Done~~ |
-| C-17a | When multiple attackers engage the same system, each engagement shall produce a separate combat report. All players involved in any prior stage receive subsequent stage reports (information continuity: original defender sees all stages, not just their own) | ✅ Done |
-| C-18 | Attacker losses in combat reports shall be the total ship count (battery kills + combat losses combined) | ✅ Done |
+| C-17a | When multiple attackers engage the same system, each engagement shall produce a separate combat report. All players involved in any prior stage receive subsequent stage reports (information continuity: original defender sees all stages, not just their own) **➜ Neubau:** One report per battle with all stages, for each player from the stage on in which they take part. | ✅ Done |
+| C-18 | Attacker losses in combat reports shall be the total ship count (battery kills + combat losses combined) **➜ Neubau:** Losses to batteries and in battle are shown apart. | ✅ Done |
 | C-19 | Combat reports shall omit zero fighter/bomber counts (no "0 F" or "0 B") | ✅ Done |
 | C-20 | Merged fleets exceeding `MAX_FLEET_SIZE` shall be split into waves. Each wave faces batteries independently and fights as a separate combat stage. Waves from the same owner reinforce if a prior wave already holds the system. **➜ Neubau:** No waves and no `MAX_FLEET_SIZE`. All fleets of a player fight together. | ✅ Done |
 | C-20a | Waves shall be built from each attacker's per-fleet morale rather than one global average: the arriving fleets' individual morales are preserved (`merge_fleets_by_owner` → `morale_segments`) and packed HIGHEST-morale-first (`Combat.build_attack_waves`), so the leading (largest, first-fighting) waves are the freshest ships. Within each morale segment BOMBERS lead and fighters top the wave up to `MAX_FLEET_SIZE` — the bombers deliver the production/battery strike in the earliest wave they can fill, shielded by the fighters in that same wave (C-21), and trailing waves are pure fighters. Each wave's reported `fighter_morale` is the fighter-weighted average of the ships actually in it. Callers without per-fleet segments (raids) fall back to the flat ratio split. **➜ Neubau:** No waves; the morale is the average of all fighters that arrive together. | ✅ Done |
 | C-21 | During the battery pre-combat phase, surviving bombers in each attacking wave shall destroy batteries via precision strike: `floor(surviving_bombers / BOMBER_BATTERY_KILL_THRESHOLD)` batteries are removed per wave. Destroyed batteries are deducted immediately — subsequent waves in the same pre-combat phase see the reduced battery count. Battery destruction persists on the system regardless of the overall combat outcome (even if the attacker loses). Fighter escort sent with bombers is damaged first by battery fire (`BATTERY_VS_FIGHTER = 1.0`), shielding surviving bombers. | ✅ Done |
-| C-22 | Combat reports shall show a "BOMBER STRIKE" section listing the number of batteries destroyed when `battery_losses > 0`. The `batteries_after` field in each combat stage shall reflect actual battery count after precision strike. | ✅ Done |
+| C-22 | Combat reports shall show a "BOMBER STRIKE" section listing the number of batteries destroyed when `battery_losses > 0`. The `batteries_after` field in each combat stage shall reflect actual battery count after precision strike. **➜ Neubau:** A row "Batteries destroyed" in the details of the report. | ✅ Done |
 | C-23 | Battery saturation: during the battery pre-combat phase, battery damage decays against each successive attack wave in the same turn. Wave _i_ (0-indexed, largest summed-attack-value first) faces effectiveness `max(BATTERY_WAVE_MIN, (1 − BATTERY_WAVE_DECAY)^i)`, applied as a multiplier to `BATTERY_DAMAGE_PER_ROUND`. The effect resets every turn (scoped to a single `resolve_system_combat`). Single-fleet combat (one wave) and the direct `resolve_combat` path are unaffected (effectiveness defaults to 1.0). Rewards massed multi-wave assaults as a turtle-breaker without requiring bombers. **➜ Neubau:** No waves, so batteries hit every attacker with full force. | ✅ Done |
 | C-24 | Combat-report suspense (SP, hotseat AND MP): while the player pages through their combat reports, each involved star shall keep rendering its PRE-combat snapshot (owner + garrison, `StarSystem.apply_display_snapshot`, display-only) and reveal its real post-combat state only when the player reaches that system's report, so the map does not spoil which battles were won before they are read. Pre-combat state is snapshotted inline in the combat loop (SP/hotseat) or from the client's current star state just before the post-combat server snapshot is applied (MP, `_on_network_state_updated`). All overrides are cleared when the last report is closed (and on new round / new game). Only the headless server is exempt (no display). **➜ Neubau:** Not built. The map shows the result at once. | ✅ Done |
 
 ---
 
 ## Raid (FUT-42)
+> **➜ Neubau:** Option, not built. Bombers damage production and batteries in every attack.
 
 | ID   | Requirement                                                              | Status |
 |------|--------------------------------------------------------------------------|--------|
@@ -203,6 +204,7 @@
 ---
 
 ## Carrier / Träger (FUT-38)
+> **➜ Neubau:** Option, not built.
 
 | ID   | Requirement                                                              | Status |
 |------|--------------------------------------------------------------------------|--------|
@@ -229,9 +231,9 @@
 | ~~RB-01~~ | ~~Systems of dominant players may rebel (dominance = owns > avg × `REBELLION_DOMINANCE_FACTOR`)~~ | ~~Done~~ |
 | RB-01a | Systems of dominant players may rebel (dominance = power score > avg power × `REBELLION_DOMINANCE_FACTOR`). Power score = weighted sum of system count, combat power (fighter equivalents), and total production rate | ✅ Done |
 | ~~RB-02~~ | ~~Rebellion chance per system = (own_systems - average) × `REBELLION_CHANCE_PER_EXCESS`~~ | ~~Done~~ |
-| RB-02a | Rebellion chance per system = (power_ratio - `REBELLION_DOMINANCE_FACTOR`) × `REBELLION_CHANCE_PER_DOMINANCE` × size_factor × (1 − battery_reduction), where power_ratio = player power / avg power and size_factor = system production_rate / avg production_rate of that player's systems (larger systems rebel more easily) **➜ Neubau:** 0.3 % per round for each percent above 130 % of the average strength. | ✅ Done |
+| RB-02a | Rebellion chance per system = (power_ratio - `REBELLION_DOMINANCE_FACTOR`) × `REBELLION_CHANCE_PER_DOMINANCE` × size_factor × (1 − battery_reduction), where power_ratio = player power / avg power and size_factor = system production_rate / avg production_rate of that player's systems (larger systems rebel more easily) | ✅ Done |
 | RB-03 | Rebels spawn `production_rate` × `REBELLION_STRENGTH_FACTOR` neutral fighters | ✅ Done |
-| RB-04 | Rebels attack garrison using standard combat (garrison gets `DEFENDER_BONUS`) | ✅ Done |
+| RB-04 | Rebels attack garrison using standard combat (garrison gets `DEFENDER_BONUS`) **➜ Neubau:** Without the defender bonus, see RB-16. | ✅ Done |
 | RB-05 | Home systems are immune to rebellion | ✅ Done |
 | RB-06 | Batteries reduce rebellion chance proportionally (1/MAX per level), only max batteries = immune | ✅ Done |
 | RB-07 | Rebel-won systems become neutral (`is_rebel = true`, `rebel_production_decay = 0`) and start producing fighters each turn **➜ Neubau:** The star becomes an ordinary neutral star, keeps half of its batteries and builds nothing. | ✅ Done |
@@ -254,6 +256,7 @@
 ---
 
 ## Shield Lines (FUT-19)
+> **➜ Neubau:** Option, not built.
 
 | ID    | Requirement                                                              | Status |
 |-------|--------------------------------------------------------------------------|--------|
@@ -309,6 +312,7 @@
 ---
 
 ## Space Stations (FUT-20)
+> **➜ Neubau:** Option, not built.
 
 | ID    | Requirement                                                              | Status |
 |-------|--------------------------------------------------------------------------|--------|
@@ -389,9 +393,9 @@
 | ~~V-02a~~ | ~~A player is eliminated when they control no systems, have no stations, and have no fleets~~ | ~~Done~~ |
 | V-02b | A player is eliminated when they control no systems and have no fleets in transit. Stations do not prevent elimination (they cannot produce ships without a home system) | ✅ Done |
 | V-03 | The game shall display a victory screen when a player wins                   | ✅ Done |
-| V-04 | Human players shall see all pending combat reports before the victory screen is shown | ✅ Done |
+| V-04 | Human players shall see all pending combat reports before the victory screen is shown **➜ Neubau:** The end is shown first; the last report can be opened afterwards. | ✅ Done |
 | V-05 | **Allied Victory (FUT-44):** when the `allied_victory` game option is enabled, a **solo win is always checked first** (it ranks structurally higher). Only if no single player has won, an **active alliance** may win jointly: (a) in conquest mode, when the last two surviving players are allied; (b) in dominance mode, when the alliance's **combined** production rate reaches the dominance threshold. The victory screen names both partners (`allied_wins`). When the option is off (default) only a single player can ever win. **➜ Neubau:** Option, not built. Only one can win. | ✅ FUT-44 |
-| V-06 | The "solo win is worth more than a shared win" ranking is not a scoring system — it is realised structurally (solo checked first) and communicated to the LLM AI as a valuation principle in the prompt (a solo win is the best outcome; a shared win beats a stalemate; a permanent stand-off is the worst result). | ✅ FUT-44 |
+| V-06 | The "solo win is worth more than a shared win" ranking is not a scoring system — it is realised structurally (solo checked first) and communicated to the LLM AI as a valuation principle in the prompt (a solo win is the best outcome; a shared win beats a stalemate; a permanent stand-off is the worst result). **➜ Neubau:** There is no shared win. | ✅ FUT-44 |
 
 ## Game Settings (FUT-06)
 
@@ -439,20 +443,20 @@
 
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
-| EF-07 | Detected fleet positions shall be stored in `_fleet_blip_memory` (fleet_key → pos, turn, size_hint, owner_id); entries older than the previous turn shall be purged | ✅ Phase 1 done |
-| EF-08 | Current-turn blips shall be drawn in the owner's player color with a pulsing alpha (0.5–1.0 sine wave) at radius `FLEET_BLIP_RADIUS = 5.0` | ✅ Phase 1 done |
-| EF-09 | Previous-turn blips shall be drawn in the owner's player color at alpha 0.45 and radius `FLEET_BLIP_RADIUS × 0.8` (position is the last known detection point, not updated) | ✅ Phase 1 done |
-| EF-10 | Hovering over a blip shall show a tooltip with the detected size category, or "unbekannte Flotte" if no size hint is available | ✅ Phase 1 done |
-| EF-11 | When FoW is disabled, all enemy transit fleets shall appear as blips at their current end-of-segment position, without sensor radius check | ✅ Phase 1 done |
-| EF-11a | When FoW is disabled, a fleet in transit for more than one turn shall also produce a dim blip (alpha 0.45, radius × 0.8) at its previous turn's interpolated position, creating a one-turn trail | ✅ Done |
-| EF-11b | When FoW is disabled, a fleet that arrives at its destination shall leave a dim blip at its last transit position for one turn, then vanish completely | ✅ Done |
+| EF-07 | Detected fleet positions shall be stored in `_fleet_blip_memory` (fleet_key → pos, turn, size_hint, owner_id); entries older than the previous turn shall be purged **➜ Neubau:** Nothing is stored; the points follow from the fleets in each round. | ✅ Phase 1 done |
+| EF-08 | Current-turn blips shall be drawn in the owner's player color with a pulsing alpha (0.5–1.0 sine wave) at radius `FLEET_BLIP_RADIUS = 5.0` **➜ Neubau:** A diamond in the owner's colour that grows with the size class, without pulsing. | ✅ Phase 1 done |
+| EF-09 | Previous-turn blips shall be drawn in the owner's player color at alpha 0.45 and radius `FLEET_BLIP_RADIUS × 0.8` (position is the last known detection point, not updated) **➜ Neubau:** A dotted trail from the place of the round before, if that was in reach as well. | ✅ Phase 1 done |
+| EF-10 | Hovering over a blip shall show a tooltip with the detected size category, or "unbekannte Flotte" if no size hint is available **➜ Neubau:** The size class is always written beside it, as there is no hovering with a finger. | ✅ Phase 1 done |
+| EF-11 | When FoW is disabled, all enemy transit fleets shall appear as blips at their current end-of-segment position, without sensor radius check **➜ Neubau:** Without fog, all fleets are shown as arrows with exact numbers. | ✅ Phase 1 done |
+| EF-11a | When FoW is disabled, a fleet in transit for more than one turn shall also produce a dim blip (alpha 0.45, radius × 0.8) at its previous turn's interpolated position, creating a one-turn trail **➜ Neubau:** See EF-11. | ✅ Done |
+| EF-11b | When FoW is disabled, a fleet that arrives at its destination shall leave a dim blip at its last transit position for one turn, then vanish completely **➜ Neubau:** See EF-11. | ✅ Done |
 | EF-12 | In hotseat mode, blip detection shall be evaluated independently per active player (same rules as single-player) | ✅ Phase 1 done |
 
 ### Save / Load (Phase 2)
 
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
-| EF-13 | `_fleet_blip_memory` shall be serialized to the save file; entries older than the previous turn shall be discarded on load | ✅ Phase 2 done |
+| EF-13 | `_fleet_blip_memory` shall be serialized to the save file; entries older than the previous turn shall be discarded on load **➜ Neubau:** See EF-07. | ✅ Phase 2 done |
 
 ### Multiplayer (Phase 3)
 
@@ -465,6 +469,7 @@
 | EF-15c | In FoW-On MP, the server shall write arrival blips into `_mp_blip_memory` only when: (a) the fleet is a 1-step flight (never visible in transit — blip is always warranted), or (b) the player already has a detection entry for that fleet (multi-step fleet was seen in transit). Multi-step fleets that were never in sensor range shall not receive an arrival blip. | ✅ Done |
 
 ### Patrol (Phase 4) and Interception (Phase 5)
+> **➜ Neubau:** Option, not built.
 
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
@@ -493,67 +498,68 @@
 | UI-01 | Players shall select systems by clicking on them                   | ✅ Done |
 | UI-01a | On desktop, a **left-click** on a star only ever selects it (shows info); dispatching a fleet from the selected source (system or station) is triggered by a **right-click** on the target system. Touch mode has no right button, so it keeps tap-on-target dispatch. Modal target-selection flows (order/gift/shield/carrier/patrol/intercept/station placement) are unaffected and keep their left-click/tap handling | ✅ Done |
 | UI-01b | On desktop, a **right double-click** on a target system sends the maximum fleet in one gesture (equivalent to Send Max), from the selected source. Detected in `_input()` (before GUI/physics picking, so it works even when the send dialog overlaps the target star) using a manual timer (`RIGHT_DOUBLE_CLICK_MS`, ~500 ms) rather than the OS/physics `double_click` flag. Touch keeps double-tap/long-press for this (UI-08c/AN-09) | ✅ Done |
-| UI-01c | On desktop, a **right-click** while the send fleet dialog is open on empty space, or on its CURRENT target star, cancels it (equivalent to ESC / the Cancel button). A right-click on a DIFFERENT star re-targets the dialog there instead of cancelling — except park/reload sends, which have fixed target semantics (carrier hold point / reload source) and always just cancel | ✅ Done |
-| UI-01d | On desktop, a **left-click** while the send fleet dialog is open closes it; if the click landed on a star, it is then processed as a normal selection click on that star (equivalent to closing the dialog, then clicking normally) — whether on empty space or on a star | ✅ Done |
+| UI-01c | On desktop, a **right-click** while the send fleet dialog is open on empty space, or on its CURRENT target star, cancels it (equivalent to ESC / the Cancel button). A right-click on a DIFFERENT star re-targets the dialog there instead of cancelling — except park/reload sends, which have fixed target semantics (carrier hold point / reload source) and always just cancel **➜ Neubau:** On another star it chooses that one as the target; on empty space or the same target it gives the target up. | ✅ Done |
+| UI-01d | On desktop, a **left-click** while the send fleet dialog is open closes it; if the click landed on a star, it is then processed as a normal selection click on that star (equivalent to closing the dialog, then clicking normally) — whether on empty space or on a star **➜ Neubau:** The form is part of the panel below or beside the map; a left click selects the clicked star. | ✅ Done |
 | UI-02 | A slider shall allow players to choose how many fighters to send   | ✅ Done |
-| UI-03 | The travel time to a target system shall be displayed before sending and visualized by arrow color (cyan=1, green=2, yellow=3, orange=4, red=5+ turns) | ✅ Done |
+| UI-03 | The travel time to a target system shall be displayed before sending and visualized by arrow color (cyan=1, green=2, yellow=3, orange=4, red=5+ turns) **➜ Neubau:** The rounds are shown as a number, without colours. | ✅ Done |
 | UI-04 | The current turn number shall be visible                           | ✅ Done |
 | UI-05 | The current player's total ship count shall be visible             | ✅ Done |
 | UI-06 | An "End Turn" button shall advance the game                        | ✅ Done |
-| UI-07 | A "Play Again" option shall be available after game over           | ✅ Done |
+| UI-07 | A "Play Again" option shall be available after game over **➜ Neubau:** Back to the main menu instead. | ✅ Done |
 | ~~UI-08~~ | ~~A "Send All" button shall allow sending all fighters at once~~ | ~~Done~~ |
 | ~~UI-08a~~ | ~~A "Send Max" button shall allow sending all available ships at once~~  | ~~Done~~ |
 | UI-08b | A "Send Max" button shall send up to `MAX_FLEET_SIZE` ships (preserving fighter/bomber ratio) **➜ Neubau:** Sends everything, as there is no `MAX_FLEET_SIZE`. | ✅ Done |
-| UI-08c | Double-clicking a target system while source is selected shall auto-send max fleet (equivalent to Send Max). Desktop uses the **right** double-click (UI-01b); touch uses double-tap/long-press | ✅ Done |
+| UI-08c | Double-clicking a target system while source is selected shall auto-send max fleet (equivalent to Send Max). Desktop uses the **right** double-click (UI-01b); touch uses double-tap/long-press **➜ Neubau:** Touch uses a double tap only. | ✅ Done |
 | UI-09 | The current player's owned star count shall be visible             | ✅ Done |
 | UI-10 | The current player's total production rate shall be visible        | ✅ Done |
-| UI-11 | The number of fleets in transit shall be visible                   | ✅ Done |
+| UI-11 | The number of fleets in transit shall be visible **➜ Neubau:** Only on the map, there is no total. | ✅ Done |
 | UI-12 | A setup screen shall allow player count selection before game start | ✅ Done |
 | UI-13 | A cancel button shall allow aborting the fleet sending dialog      | ✅ Done |
 | ~~UI-14~~ | ~~Hovering over any visible system shows its name, owner, production rate, and travel time from selected system~~ | ~~Done~~ |
 | ~~UI-14a~~ | ~~Hovering over systems shows name, owner, production rate; owned systems also show production mode~~ | ~~Done~~ |
-| UI-14b | Hovering over systems shows name and owner. Owned systems show ship counts, production rate, and production mode. Rebel neutral systems show effective production rate and decay rate. Normal neutral systems show name only (no production rate — they do not produce) | ✅ Done |
+| UI-14b | Hovering over systems shows name and owner. Owned systems show ship counts, production rate, and production mode. Rebel neutral systems show effective production rate and decay rate. Normal neutral systems show name only (no production rate — they do not produce) **➜ Neubau:** Neutral stars also show their production and what is known of the garrison. With a finger, the panel shows the same. | ✅ Done |
 | ~~UI-15~~ | ~~Send fleet dialog shall be positioned near the source system without obscuring stars or the fleet arrow~~ | ~~Done~~ |
-| UI-15a | Send fleet dialog shall be positioned near the source system, dynamically avoiding overlap with target star, route arrow, and viewport edges | ✅ Done |
-| UI-16 | Combat report dialog shall be positioned near the relevant system  | ✅ Done |
-| UI-17 | During combat report display, only the close button shall be interactive | ✅ Done |
+| UI-15a | Send fleet dialog shall be positioned near the source system, dynamically avoiding overlap with target star, route arrow, and viewport edges **➜ Neubau:** A fixed panel below or beside the map, so nothing is covered. | ✅ Done |
+| UI-16 | Combat report dialog shall be positioned near the relevant system **➜ Neubau:** All reports are in one list that covers the lower part of the map. | ✅ Done |
+| UI-17 | During combat report display, only the close button shall be interactive **➜ Neubau:** A tap on an entry shows its star. | ✅ Done |
 | UI-18 | Send fleet dialog shall have separate sliders for fighters and bombers   | ✅ Done |
 | UI-19 | Bomber slider shall only be visible when bombers are available           | ✅ Done |
 | ~~UI-20~~ | ~~An action panel shall allow setting production mode for owned systems~~    | ~~Done~~ |
 | UI-20a | An action panel shall allow setting production mode for owned systems, opened by double-clicking the system (single click selects only) **➜ Neubau:** Production is chosen in the panel of the selected star, without a double click. | ✅ Done |
-| UI-20b | The action panel shall close immediately after a production mode is selected | ✅ Done |
+| UI-20b | The action panel shall close immediately after a production mode is selected **➜ Neubau:** The panel stays open. | ✅ Done |
 | UI-21 | Action panel buttons shall be disabled when not applicable (e.g., max batteries reached) | ✅ Done |
-| UI-22 | Star labels shall show fighter/bomber counts (e.g., "10/5")              | ✅ Done |
-| UI-23 | Star labels shall show battery indicator (e.g., "[2]")                   | ✅ Done |
+| UI-22 | Star labels shall show fighter/bomber counts (e.g., "10/5") **➜ Neubau:** As "10+5". | ✅ Done |
+| UI-23 | Star labels shall show battery indicator (e.g., "[2]") **➜ Neubau:** A yellow dot on the rim for each battery. | ✅ Done |
 | ~~UI-24~~ | ~~Non-owners shall see "[?]" for battery presence (not count)~~              | ~~Done~~ |
-| UI-24a | Non-owners shall see "[?]" for battery presence; after combat, known battery count is shown as "[(N)]" | ✅ Done |
-| UI-25 | Hover info shall show both fighter-only and mixed fleet travel times     | ✅ Done |
-| UI-26 | Fleet info shall show total fighters and bombers in transit              | ✅ Done |
+| UI-24a | Non-owners shall see "[?]" for battery presence; after combat, known battery count is shown as "[(N)]" **➜ Neubau:** One empty dot if only their presence is known, one dot for each if the number is known. | ✅ Done |
+| UI-25 | Hover info shall show both fighter-only and mixed fleet travel times **➜ Neubau:** Hovering shows the time of fighters, the form that of the chosen ships. | ✅ Done |
+| UI-26 | Fleet info shall show total fighters and bombers in transit **➜ Neubau:** Only the total of all own ships. | ✅ Done |
 | ~~UI-27~~ | ~~System info shall show current production mode and progress~~              | ~~Done~~ |
-| UI-27a | System info shall show current production mode with progress as completed/total turns (e.g., "2/5") | ✅ Done |
+| UI-27a | System info shall show current production mode with progress as completed/total turns (e.g., "2/5") **➜ Neubau:** The rounds that are left. | ✅ Done |
 | UI-28 | Visibility range of owned systems shall be subtly indicated on the map   | ✅ Done |
 | ~~UI-29~~ | ~~ESC key shall close the topmost open dialog (combat report, send fleet, or action panel)~~ | ~~Done~~ |
-| UI-29a | ESC key shall close the topmost open dialog, or deselect the current star/station if no dialog is open | ✅ Done |
+| UI-29a | ESC key shall close the topmost open dialog, or deselect the current star/station if no dialog is open **➜ Neubau:** Gives up the target first, then the selection, and then leaves the game. | ✅ Done |
 | UI-30 | Send fleet dialog shall display fighter morale when below 100% | ✅ Done |
 | UI-31 | Setup screen allows per-player Human/AI selection with tactic choice **➜ Neubau:** The first place is always a human. | ✅ Done |
-| UI-32 | In all-AI spectator mode, Space key toggles pause/resume with "PAUSED" indicator | ✅ Done |
+| UI-32 | In all-AI spectator mode, Space key toggles pause/resume with "PAUSED" indicator **➜ Neubau:** At least one place is a human; computers alone play only in the simulator. | ✅ Done |
 | UI-33 | Setup screen shall restore previous game's settings (player count, human/AI, tactics) on in-session restart and across app sessions (persisted in `user://settings.cfg [sp]`) **➜ Neubau:** Not built yet. | ✅ Done |
 | UI-34 | An "Orders" button toggles order mode; clicking source then target opens a config panel for recurring fleet transfers with garrison thresholds. Each source can have only one order. Fighters/bombers are sent separately by default. Double-click target for instant order. **➜ Neubau:** No order mode. With a star selected and an own star as target, "Every round" sends all but the chosen number of fighters from now on. Only to own stars; bombers always go along, in a fleet of their own. | ✅ Done |
 | UI-35 | Standing orders are shown as arrows on the map (only visible in order mode) with hover info, click to select (glow effect), and double-click to edit **➜ Neubau:** Always shown as a dotted line. Shown and ended in the panel of the source star. | ✅ Done |
-| UI-36 | Fleet arrow and standing order arrow labels shall be positioned beside the arrow, not on it. The horizontal text anchor is adjusted based on the arrow angle: labels to the right of the arrow are left-aligned; labels to the left are right-aligned; labels above/below (nearly horizontal arrows) are centered | ✅ Done |
-| UI-37 | Button colour scheme (all interactive buttons): active/selected = cyan `Color(0,1,1)`; available/selectable = white `Color(1,1,1)`; not available = dimmed `Color(0.45,0.45,0.45)` + `disabled=true` | ✅ Done |
-| UI-38 | All user-visible text (buttons, labels, tooltips, status texts, combat reports, panel titles) shall be localized via `UiStrings.t(key)` / `_t(key)`. No hardcoded English or German strings may appear in the UI. New UI text must be added to both language dictionaries in `ui_strings.gd` before use. | ✅ Done |
-| UI-39 | Leaving a running game shall be governed by **one** shared exit dialog (`_show_exit_dialog`), reached from two mutually exclusive contexts that determine which rows it offers. Context A ("leave the game" — `for_quit=false`, the default): the HUD "X", the transition screen "X", and `ESC` on the bare map (no panel or mode open). Context B ("quit the app" — `for_quit=true`): the OS window close button. The dialog's row set is `*Save & main menu*, *Main menu*, *Save & quit*, *Quit*, *Cancel*`, but a single call only ever shows the subset matching its context (see UI-39a) | ✅ Done |
-| UI-39a | The exit dialog shall filter its rows by context, not by platform. Context A (leave the game) shows only *Save & main menu* (local SP/hotseat game only) and *Main menu* (labelled *Leave game* in multiplayer, since the server owns the state) — never the *Quit* rows, on ANY platform, so desktop behaves identically to web (where the app cannot close its own tab and the main menu is the only sensible destination anyway). Context B (quit the app) shows only *Save & quit* (local game only) and *Quit* — never the menu rows, so closing the window always ends up quitting, with or without saving, never silently back at the main menu with the app still running. Context B is desktop-only by construction: the window-close signal that triggers it is never sent by a browser | ✅ Done |
-| UI-39b | A *Save &* row shall defer its transition until the save actually completes (`_exit_pending_action`); cancelling the save panel shall cancel the pending exit and return to the game | ✅ Done |
-| UI-39c | Outside a running game, leaving shall require no confirmation — nothing can be lost: the main menu offers a *Quit* button (hidden on web), the game-over screen offers *Play Again* (main menu) and *Quit* (hidden on web), and the window close button quits immediately | ✅ Done |
-| UI-39d | Every return to the main menu shall run the shared teardown (`_abort_game_to_setup`): cancel/free LLM controllers, stop an active multiplayer backend, and clear the star map. This includes the game-over screen's *Play Again*, which previously only swapped screens and left an MP connection alive | ✅ Done |
+| UI-36 | Fleet arrow and standing order arrow labels shall be positioned beside the arrow, not on it. The horizontal text anchor is adjusted based on the arrow angle: labels to the right of the arrow are left-aligned; labels to the left are right-aligned; labels above/below (nearly horizontal arrows) are centered **➜ Neubau:** Labels look for a free place on or beside the line, see [docs/architektur.md](docs/architektur.md). | ✅ Done |
+| UI-37 | Button colour scheme (all interactive buttons): active/selected = cyan `Color(0,1,1)`; available/selectable = white `Color(1,1,1)`; not available = dimmed `Color(0.45,0.45,0.45)` + `disabled=true` **➜ Neubau:** Colours of the Material theme in `theme.dart`. | ✅ Done |
+| UI-38 | All user-visible text (buttons, labels, tooltips, status texts, combat reports, panel titles) shall be localized via `UiStrings.t(key)` / `_t(key)`. No hardcoded English or German strings may appear in the UI. New UI text must be added to both language dictionaries in `ui_strings.gd` before use. **➜ Neubau:** Texts are in `app/lib/l10n/*.arb`. | ✅ Done |
+| UI-39 | Leaving a running game shall be governed by **one** shared exit dialog (`_show_exit_dialog`), reached from two mutually exclusive contexts that determine which rows it offers. Context A ("leave the game" — `for_quit=false`, the default): the HUD "X", the transition screen "X", and `ESC` on the bare map (no panel or mode open). Context B ("quit the app" — `for_quit=true`): the OS window close button. The dialog's row set is `*Save & main menu*, *Main menu*, *Save & quit*, *Quit*, *Cancel*`, but a single call only ever shows the subset matching its context (see UI-39a) **➜ Neubau:** No dialog, as the game is always saved. The back button or Esc leaves at once. | ✅ Done |
+| UI-39a | The exit dialog shall filter its rows by context, not by platform. Context A (leave the game) shows only *Save & main menu* (local SP/hotseat game only) and *Main menu* (labelled *Leave game* in multiplayer, since the server owns the state) — never the *Quit* rows, on ANY platform, so desktop behaves identically to web (where the app cannot close its own tab and the main menu is the only sensible destination anyway). Context B (quit the app) shows only *Save & quit* (local game only) and *Quit* — never the menu rows, so closing the window always ends up quitting, with or without saving, never silently back at the main menu with the app still running. Context B is desktop-only by construction: the window-close signal that triggers it is never sent by a browser **➜ Neubau:** See UI-39. | ✅ Done |
+| UI-39b | A *Save &* row shall defer its transition until the save actually completes (`_exit_pending_action`); cancelling the save panel shall cancel the pending exit and return to the game **➜ Neubau:** See UI-39. | ✅ Done |
+| UI-39c | Outside a running game, leaving shall require no confirmation — nothing can be lost: the main menu offers a *Quit* button (hidden on web), the game-over screen offers *Play Again* (main menu) and *Quit* (hidden on web), and the window close button quits immediately **➜ Neubau:** The start screen has no quit button. | ✅ Done |
+| UI-39d | Every return to the main menu shall run the shared teardown (`_abort_game_to_setup`): cancel/free LLM controllers, stop an active multiplayer backend, and clear the star map. This includes the game-over screen's *Play Again*, which previously only swapped screens and left an MP connection alive **➜ Neubau:** Leaving ends open questions to a language model. | ✅ Done |
 | UI-40 | Overlay layering shall not depend on **construction order**, and no in-game overlay shall outlive its game. Panels built in `_ready()` sit below anything added to the HUD later, and the statistics screen is built lazily on first open — so it drew on top of the save/load panel, and "quit and save" put the save dialog behind an unrelated screen. A modal therefore claims the top spot when it is SHOWN (`_show_save_load_panel` → `move_to_front()`), which holds whatever is created later. The exit dialog needs no such treatment and must keep the property that makes it exempt: it lives on `TransitionLayer`, a whole CanvasLayer above the HUD. Symmetrically, `_show_setup_screen()` shall hide EVERY in-game overlay — the statistics screen and the diplomacy panel were missing from that list, so leaving a game with either open left it floating over the main menu. Covered by `tools/overlay_layer_test.gd` (`run_checks.sh` step `overlay`), which instantiates the REAL scene headlessly, because layering is a property of the node tree and a hand-built stand-in would prove nothing about it. | ✅ Done |
 | PERF-01 | The fog-of-war overlay shall be filled **by row spans**, not per pixel. A scan circle meets a scanline in exactly one interval (`|dy| <= r` → `dx = sqrt(r² - dy²)`), so each row is a handful of `fill_rect` calls; the enemy-scan overlay is the intersection of two such interval lists and is merged, not tested pixel against pixel. The per-pixel version ran `width × height × sources` distance tests — over 30 million on a 1080p viewport — and measured **5.3 s per fog update** on a real save (35 stars, turn 20), against 29 ms for the span fill on the same data, with a **pixel-identical** result (678 895 and 135 927 lit pixels, 0 differences). That cost was the unexplained freeze after "end turn": a fog update runs on every player switch, including the AI slots whose overlay nobody ever sees. Covered by `tools/fow_texture_test.gd` (`run_checks.sh` step `fow`), which checks both halves — exactness against a brute-force per-pixel reference on randomised circle sets, and a loose timing guard that fails if per-pixel work returns. | ✅ Done |
 
 ---
 
 ## Statistics Screen (FUT-48)
+> **➜ Neubau:** Option, not built. The size of all players is recorded in every round.
 
 > Concept: `FUT-48-STATISTIK-PLANUNG.md`. Stages 1 (current standing) and 2 (history + charts) are
 > implemented, as is the losses/kills accumulation from §4.4 and stage 3 (server-side reveal).
@@ -600,6 +606,7 @@
 ---
 
 ## Multiplayer / Networking (FUT-22)
+> **➜ Neubau:** Taken over from Fogfront instead of the protocol below; being built. See [docs/architektur.md](docs/architektur.md).
 
 > Architecture: Godot Headless server + Godot clients; WebSocket + JSON; authoritative server.
 > Full concept: `FUT-22-KONZEPT.md`
@@ -778,6 +785,7 @@
 ---
 
 ## Save / Load (SV, FUT-01)
+> **➜ Neubau:** Only the principle remains. Every game has its own entry in the list on the start screen and is saved after every command and round. There are no slots, no save dialog and no migration: a game from another version cannot be read (`GameState.version`). Planned commands are saved as well. After loading, the hand-over screen appears only with several humans.
 
 > Phase 1: single-player. Phase 2: multiplayer server-side. Full concept: `FUT-01-KONZEPT.md`
 >
@@ -851,6 +859,7 @@
 ---
 
 ## Slow Mode / Play-by-Mail (FUT-28)
+> **➜ Neubau:** Option, not built.
 
 > Extension of FUT-22 multiplayer: turns resolve at a fixed daily UTC time instead of when all players submit.
 > Players may adjust orders freely until the deadline and retract a prior submission at any time.
@@ -931,11 +940,11 @@
 | AN-03 | Tap on empty space deselects the current selection | ✅ Phase 1 |
 | AN-04 | Pinch gesture zooms the map in/out | ✅ Phase 3 |
 | AN-05 | Two-finger drag pans the map | ✅ Phase 3 |
-| AN-06 | Single-finger drag on empty space also pans the map (no selection active) | ✅ Phase 4 |
+| AN-06 | Single-finger drag on empty space also pans the map (no selection active) **➜ Neubau:** Always, also with a selection. | ✅ Phase 4 |
 | AN-07 | Long-press on a star system shows a context tooltip with system details **➜ Neubau:** A long press selects the star, also while another one is the source. | ✅ Phase 2 |
 | AN-08 | All existing mouse/keyboard interactions remain functional (desktop unchanged) | ✅ Phase 1 |
 | AN-09 | Long-press replaces double-click in touch mode (e.g. open send-fleet dialog, order patrol return); double-tap remains as fallback **➜ Neubau:** A double tap sends all ships, a long press selects. | ✅ Phase 2 |
-| AN-31 | A dashed border shall be drawn around the whole universe for orientation, on every platform (desktop, touch, web). It shall span the FULL universe regardless of Fog of War — computed from the deterministic generation bounds (`UniverseGenerator.generation_bounds()`: ProjectSettings viewport size + `MAP_EDGE_MARGIN`, identical to the bounds `_generate_universe()` actually placed systems within), not from the client's currently-known `systems` array, which under MP+FoW only holds visible/remembered systems and would otherwise shrink the border to the scouted area | ✅ Done |
+| AN-31 | A dashed border shall be drawn around the whole universe for orientation, on every platform (desktop, touch, web). It shall span the FULL universe regardless of Fog of War — computed from the deterministic generation bounds (`UniverseGenerator.generation_bounds()`: ProjectSettings viewport size + `MAP_EDGE_MARGIN`, identical to the bounds `_generate_universe()` actually placed systems within), not from the client's currently-known `systems` array, which under MP+FoW only holds visible/remembered systems and would otherwise shrink the border to the scouted area **➜ Neubau:** No border. The overview map and "Whole map" show the full size. | ✅ Done |
 
 ### UI Scaling & Layout
 
@@ -945,10 +954,11 @@
 | AN-11 | Font sizes scale with screen DPI so text is legible on small screens | ✅ Phase 5 |
 | AN-12 | HUD panels (top bar, bottom bar, send panel) reflow or resize for narrow screens (< 600 dp width) | ✅ Phase 5 |
 | AN-13 | Combat report screen and setup screen are fully operable with touch only | ✅ Phase 5 |
-| AN-14 | Multiplayer lobby (join/create panels) is fully operable with the on-screen keyboard | ✅ Phase 5 |
-| AN-15 | The game detects touch capability at runtime (`DisplayServer.is_touchscreen_available()`) and activates touch mode accordingly; desktop layout unchanged | ✅ Phase 1 |
+| AN-14 | Multiplayer lobby (join/create panels) is fully operable with the on-screen keyboard **➜ Neubau:** Comes with the network. | ✅ Phase 5 |
+| AN-15 | The game detects touch capability at runtime (`DisplayServer.is_touchscreen_available()`) and activates touch mode accordingly; desktop layout unchanged **➜ Neubau:** Finger and mouse are told apart at every input, not by device. | ✅ Phase 1 |
 
 ### Build & Export
+> **➜ Neubau:** Built by Flutter (`flutter build web`, `linux`, `apk`). The app may use the network (AN-24). A signed release for Android is not set up yet.
 
 | ID | Requirement | Status |
 |----|-------------|--------|
@@ -963,15 +973,16 @@
 | ID | Requirement | Status |
 |----|-------------|--------|
 | AN-25 | The Fog of War and enemy-scan overlay textures stay correctly aligned with the star systems after any pan or zoom gesture, without being regenerated each frame | ✅ Phase 7 |
-| AN-26 | The map cannot be panned completely off-screen; at least 80 px of the system bounding box always remains visible | ✅ Phase 8 |
+| AN-26 | The map cannot be panned completely off-screen; at least 80 px of the system bounding box always remains visible **➜ Neubau:** The map ends at its edge plus a margin. | ✅ Phase 8 |
 | AN-27 | Double-tap on empty map space zooms to fit all systems in the viewport; the game also auto-fits on start and load in touch mode | ✅ Phase 8 |
 | AN-28 | All touch hit-tests (tap, double-tap, long-press, drag-begin) use world-space coordinates and are correct at every zoom level | ✅ Phase 8 |
-| AN-29 | Station placement mode can be confirmed by tap in touch mode (equivalent to mouse-click) | ✅ Phase 8 |
+| AN-29 | Station placement mode can be confirmed by tap in touch mode (equivalent to mouse-click) **➜ Neubau:** Not needed, there are no stations. | ✅ Phase 8 |
 | AN-30 | The Android APK is locked to landscape orientation; portrait mode is not supported as the UI layout assumes a wide (1920×1080) viewport **➜ Neubau:** Portrait and landscape are both supported. | ✅ Done |
 
 ---
 
 ## In-Game Chat (FUT-27)
+> **➜ Neubau:** Option, not built.
 
 > Concept document: `FUT-27-KONZEPT.md`
 > Implementation phases: 1 = Hotseat 1:1 (done), 2 = MP Global, 3 = MP 1:1, 4 = Lobby, 5 = Mobile input.
@@ -1213,6 +1224,7 @@
 ---
 
 ## Marauders (FUT-34)
+> **➜ Neubau:** Option, not built.
 
 | ID    | Requirement                                                                                                                      | Status |
 |-------|----------------------------------------------------------------------------------------------------------------------------------|--------|
@@ -1236,6 +1248,7 @@
 ---
 
 ## Contested Systems (FUT-35)
+> **➜ Neubau:** Option, not built.
 
 | ID    | Requirement                                                                                                                      | Status |
 |-------|----------------------------------------------------------------------------------------------------------------------------------|--------|
@@ -1266,6 +1279,7 @@
 ---
 
 ## Heuristic AI Opponent
+> **➜ Neubau:** A new, much smaller program that keeps no memory between rounds; the rows describe the old one. What applies is in [docs/regeln.md](docs/regeln.md) and [docs/architektur.md](docs/architektur.md).
 
 > `scripts/ai_controller.gd` — the rule-based AI that plays every non-LLM AI slot, and the fallback for an
 > LLM player whose turn fails (LM-35) and for a disconnected human in MP. It is a **static, stateless**
@@ -1366,6 +1380,7 @@
 ---
 
 ## Ruleset — Optional Modules (FUT-45)
+> **➜ Neubau:** No ruleset or presets. Fog, uprisings and alliances can be switched off one by one for a new game.
 
 > Which optional mechanics are active is one game-wide setting, not a scatter of flags. `Ruleset`
 > (`scripts/ruleset.gd`) is the canonical config; it is built once per game, normalised against a dependency
@@ -1452,6 +1467,7 @@
 ---
 
 ## LLM AI Player (FUT-37 / FUT-40 D / FUT-47)
+> **➜ Neubau:** A first version without personas, notes, diplomacy, chat or a second model; those are options. The rows describe the old one, except where a note says otherwise.
 
 > An AI player whose decisions come from a local language model instead of the heuristic `AiController`.
 > Governing principle: **the LLM decides, the engine executes** — the model only SELECTS among
@@ -1646,14 +1662,15 @@
 | ID | Requirement | Status |
 |----|-------------|--------|
 | HLP-01 | The game shall ship an in-game manual, opened from the `?` button in the TopBar's right-hand button group, with a chapter list on the left and the selected chapter's text on the right. Its window geometry and type sizes are the statistics screen's (UI-41). **➜ Neubau:** Opened from the start screen or the menu of a game, as a list of chapters that unfold. | ✅ Done |
-| HLP-02 | The manual shall be **fully bilingual**: `HelpTexts.CHAPTERS_DE` and `CHAPTERS_EN` carry the same chapters, and the in-game language switch re-renders it immediately. Neither dictionary may lag behind the other — a chapter that exists in only one language is a missing chapter for half the players. | ✅ Done |
+| HLP-02 | The manual shall be **fully bilingual**: `HelpTexts.CHAPTERS_DE` and `CHAPTERS_EN` carry the same chapters, and the in-game language switch re-renders it immediately. Neither dictionary may lag behind the other — a chapter that exists in only one language is a missing chapter for half the players. **➜ Neubau:** Texts are in the `.arb` files; the language follows the device. | ✅ Done |
 | HLP-03 | A chapter's dictionary KEY is its visible title, and the selection is remembered **by key** across a language switch (`_help_selected_chapter`, falling back to the first chapter when the key does not exist in the other language). Renaming a chapter therefore renames it in both dictionaries or the selection silently jumps. **➜ Neubau:** Chapters have fixed keys in the `.arb` files. | ✅ Done |
-| HLP-04 | **Maintenance rule:** after every feature that changes what a player must know to play — a new mechanic, a changed rule, a new screen, a changed control — both chapter dictionaries shall be updated **in the same commit**. The feature is not done while the manual still describes the old game. This is the counterpart to UI-38 (all UI text localized) and to the Parameters-table rule, and it is stated here because a rule that only lives in a maintainer's head cannot be followed by anyone else. | ✅ Done |
+| HLP-04 | **Maintenance rule:** after every feature that changes what a player must know to play — a new mechanic, a changed rule, a new screen, a changed control — both chapter dictionaries shall be updated **in the same commit**. The feature is not done while the manual still describes the old game. This is the counterpart to UI-38 (all UI text localized) and to the Parameters-table rule, and it is stated here because a rule that only lives in a maintainer's head cannot be followed by anyone else. **➜ Neubau:** Applies unchanged, for the texts in both `.arb` files. | ✅ Done |
 | HLP-05 | The manual describes the RULES, not the implementation: what a mechanic does, what it costs, what the player should watch out for. Requirement IDs, function names and file paths belong in this document, not in the manual. | ✅ Done |
 
 ---
 
 ## Simulation Harness (SIM)
+> **➜ Neubau:** A new simulator, `dart run wrs_ai:simulate`, see [docs/architektur.md](docs/architektur.md). SIM-06 still holds: places always rotate.
 
 > `simulation_runner.gd` (CLI `--sim`), `run_sim.sh`, `run_sim_parallel.sh`, `build_sim.sh`,
 > `tools/analyze_sim.py`. Every balance statement in `BALANCE-ANALYSE.md` rests on these flags, and
