@@ -5,6 +5,7 @@ import 'package:wrs_core/wrs_core.dart';
 
 import '../theme.dart';
 import 'camera.dart';
+import 'labels.dart';
 
 /// Radius of a star in map units.
 double starRadius(int rate) => 10 + rate * 2.5;
@@ -64,6 +65,101 @@ class MapPainter extends CustomPainter {
     for (final star in view.stars.values) {
       _paintStar(canvas, star);
     }
+    // On top of everything, so that nothing runs through a text.
+    for (final label in placeLabels()) {
+      label
+        ..paint(canvas, space)
+        ..dispose();
+    }
+  }
+
+  /// How far a star reaches with the rings around it.
+  double _reach(StarView s) =>
+      _radius(s) +
+      (battles.contains(s.id)
+          ? 9
+          : s.id == selected || s.id == target
+          ? 7
+          : s.production == Production.upgrade
+          ? 5.5
+          : 0);
+
+  /// All texts on the map. Whoever calls this has to dispose them.
+  List<MapLabel> placeLabels() {
+    final stars = view.stars.values;
+    final ways = [for (final f in view.fleets) ?_wayOf(f)];
+    final placer = LabelPlacer(
+      stars: [
+        for (final s in stars)
+          Rect.fromCircle(center: _at(s), radius: _radius(s)),
+      ],
+      lines: [
+        for (final w in ways) (w.start, w.end),
+        if (view.stars[selected] case final from?)
+          if (view.stars[target] case final to?) (_at(from), _at(to)),
+      ],
+    );
+    for (final s in stars) {
+      placer.addShips(_shipsText(s), _at(s), _reach(s));
+    }
+    void name(StarView s, {required bool chosen}) => placer.addName(
+      _text(s.name, _inkOf(s), 11),
+      _at(s),
+      _reach(s),
+      chosen: chosen,
+    );
+    bool isChosen(StarView s) => s.id == selected || s.id == target;
+    for (final s in stars.where(isChosen)) {
+      name(s, chosen: true);
+    }
+    for (final w in ways) {
+      placer.addFleet(
+        _text('${w.fleet.force.total} · ', Colors.white, 12),
+        _text('${w.fleet.arrives - view.round}', Colors.white, 12),
+        w.here,
+        w.end,
+        w.planned ? 0.5 : 0.25,
+        colorOf(w.fleet.owner),
+      );
+    }
+    // Small maps would be full of names.
+    if (camera.scale > 0.45) {
+      for (final s in stars.where((s) => !isChosen(s))) {
+        name(s, chosen: false);
+      }
+    }
+    return placer.labels;
+  }
+
+  Color _inkOf(StarView s) => s.inSight ? Colors.white : Colors.white54;
+
+  TextPainter _shipsText(StarView star) {
+    final counted = star.counted;
+    final exact = counted == null || star.owner == null;
+    final ships = switch (star.force?.total) {
+      null => '?',
+      final n when exact => '$n',
+      final n => '($n)',
+    };
+    return _text(ships, _inkOf(star), 14, bold: true);
+  }
+
+  /// Where a fleet is and goes on the screen, or null if a star is unknown.
+  ({Fleet fleet, Offset start, Offset here, Offset end, bool planned})? _wayOf(
+    Fleet fleet,
+  ) {
+    final from = view.stars[fleet.from], to = view.stars[fleet.to];
+    if (from == null || to == null) return null;
+    final start = _at(from), end = _at(to);
+    final way =
+        (view.round - fleet.departed) / (fleet.arrives - fleet.departed);
+    return (
+      fleet: fleet,
+      start: start,
+      here: Offset.lerp(start, end, way)!,
+      end: end,
+      planned: fleet.departed == view.round,
+    );
   }
 
   void _paintSight(Canvas canvas) {
@@ -143,57 +239,20 @@ class MapPainter extends CustomPainter {
               : Colors.white,
       );
     }
-    final ink = star.inSight ? Colors.white : Colors.white54;
-    final counted = star.counted;
-    final exact = counted == null || star.owner == null;
-    final ships = switch (star.force?.total) {
-      null => '?',
-      final n when exact => '$n',
-      final n => '($n)',
-    };
-    _text(canvas, ships, at - Offset(0, radius + 11), ink, 14, bold: true);
-    // Names would only overlap when the map is small.
-    if (camera.scale > 0.45) {
-      _text(canvas, star.name, at + Offset(0, radius + 11), ink, 11);
-    }
   }
 
   void _paintFleet(Canvas canvas, Fleet fleet) {
-    final from = view.stars[fleet.from], to = view.stars[fleet.to];
-    if (from == null || to == null) return;
+    final way = _wayOf(fleet);
+    if (way == null) return;
     final color = colorOf(fleet.owner);
-    final a = _at(from), b = _at(to);
-    final planned = fleet.departed == view.round;
-    final way =
-        (view.round - fleet.departed) / (fleet.arrives - fleet.departed);
     canvas.drawLine(
-      a,
-      b,
+      way.start,
+      way.end,
       Paint()
         ..strokeWidth = 1
         ..color = color.withValues(alpha: 0.35),
     );
-    final here = Offset.lerp(a, b, planned ? 0 : way)!;
-    _arrow(canvas, here, b, color, planned ? 2.5 : 2);
-    final at = Offset.lerp(here, b, planned ? 0.5 : 0.25)!;
-    final label = '${fleet.force.total} · ${fleet.arrives - view.round}';
-    final box = Rect.fromCenter(
-      center: at,
-      width: 14 + label.length * 7,
-      height: 18,
-    );
-    canvas
-      ..drawRRect(
-        RRect.fromRectAndRadius(box, const Radius.circular(9)),
-        Paint()..color = space.withValues(alpha: 0.85),
-      )
-      ..drawRRect(
-        RRect.fromRectAndRadius(box, const Radius.circular(9)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = color,
-      );
-    _text(canvas, label, at, Colors.white, 12);
+    _arrow(canvas, way.here, way.end, color, way.planned ? 2.5 : 2);
   }
 
   void _arrow(
@@ -224,31 +283,24 @@ class MapPainter extends CustomPainter {
       );
   }
 
-  void _text(
-    Canvas canvas,
+  static TextPainter _text(
     String text,
-    Offset center,
     Color color,
     double size, {
     bool bold = false,
-  }) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: color,
-          fontSize: size,
-          fontFamily: 'Roboto',
-          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-          shadows: const [Shadow(blurRadius: 3)],
-        ),
+  }) => TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        color: color,
+        fontSize: size,
+        fontFamily: 'Roboto',
+        fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+        shadows: const [Shadow(blurRadius: 3)],
       ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter
-      ..paint(canvas, center - painter.size.center(Offset.zero))
-      ..dispose();
-  }
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
 
   @override
   bool shouldRepaint(MapPainter old) =>

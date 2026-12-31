@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_ai/wrs_ai.dart';
@@ -17,24 +16,10 @@ import '../test/helpers.dart';
 ///
 /// The pictures are written to build/agent/bilder in the main folder.
 void main() {
-  final fonts = Directory(
-    '${File(Platform.resolvedExecutable).parent.parent.parent.path}'
-    '/material_fonts',
-  );
   final target = Directory('../build/agent/bilder')
     ..createSync(recursive: true);
 
-  setUpAll(() async {
-    for (final (family, file) in [
-      ('Roboto', 'Roboto-Regular.ttf'),
-      ('MaterialIcons', 'MaterialIcons-Regular.otf'),
-    ]) {
-      final bytes = File('${fonts.path}/$file').readAsBytesSync();
-      await (FontLoader(
-        family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
-    }
-  });
+  setUpAll(loadFonts);
 
   Future<void> picture(WidgetTester tester, String name) async {
     final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
@@ -89,6 +74,15 @@ void main() {
       await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
       await picture(tester, '$name-bericht');
+    });
+
+    testWidgets('$name, many fleets', (tester) async {
+      final store = SaveStore(MemoryStorage());
+      await store.save(busySession(3));
+      await openApp(tester, store, size: size);
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-flotten');
     });
   }
 }

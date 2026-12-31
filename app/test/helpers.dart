@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_app/main.dart';
 import 'package:wrs_app/map/map_view.dart';
 import 'package:wrs_app/session/game_session.dart';
@@ -20,6 +25,20 @@ class MemoryStorage implements TextStorage {
   Future<void> remove(String key) async => values.remove(key);
 }
 
+/// The real fonts, as those of the tests are much wider.
+Future<void> loadFonts() async {
+  final cache = File(Platform.resolvedExecutable).parent.parent.parent.path;
+  for (final (family, file) in [
+    ('Roboto', 'Roboto-Regular.ttf'),
+    ('MaterialIcons', 'MaterialIcons-Regular.otf'),
+  ]) {
+    final bytes = File('$cache/material_fonts/$file').readAsBytesSync();
+    final loader = FontLoader(family)
+      ..addFont(Future.value(ByteData.sublistView(bytes)));
+    await loader.load();
+  }
+}
+
 LocalSession newSession({
   int seed = 5,
   int players = 3,
@@ -28,6 +47,24 @@ LocalSession newSession({
   id: 'test',
   state: newGame(GameConfig(seed: seed, players: players, victory: victory)),
 );
+
+/// A game in which nearly every own star has just sent its ships somewhere.
+LocalSession busySession(int seed) {
+  final session = newSession(seed: seed);
+  for (var i = 0; i < 16; i++) {
+    computerCommands(session.view).forEach(session.give);
+    unawaited(session.endRound());
+  }
+  for (final own in session.view.ownStars.toList()) {
+    if (own.force!.isEmpty) continue;
+    final others = [
+      for (final o in session.view.stars.values)
+        if (o.id != own.id) o,
+    ]..sort((a, b) => own.distanceSquared(a).compareTo(own.distanceSquared(b)));
+    session.give(SendFleet(own.id, others[own.id % 3].id, own.force!));
+  }
+  return session;
+}
 
 Future<void> openApp(
   WidgetTester tester,

@@ -6,7 +6,8 @@ import 'package:wrs_core/wrs_core.dart';
 /// Which part of the map is on screen. On an upright screen the map is turned
 /// over its diagonal, so it always uses the space well.
 class MapCamera extends ChangeNotifier {
-  static const _margin = 70.0;
+  /// Around the map, with room for the texts at the outermost stars.
+  static const _margin = 110.0;
   static const _maxScale = 2.5;
 
   /// A few stars alone would look lost if they were any larger.
