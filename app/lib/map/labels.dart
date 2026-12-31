@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 /// What is more important gets its place first.
-enum LabelKind { ships, chosenName, fleet, name }
+enum LabelKind { ships, chosenName, fleet, blip, name }
 
 /// A text on the map in its final place.
 class MapLabel {
@@ -112,7 +112,7 @@ class MapLabel {
 class LabelPlacer {
   LabelPlacer({required this.stars, required this.lines});
 
-  /// The room the stars themselves take.
+  /// The room the stars and other things to see take.
   final List<Rect> stars;
   final List<(Offset, Offset)> lines;
 
@@ -126,21 +126,37 @@ class LabelPlacer {
 
   bool _isCrossed(Rect area) => lines.any((l) => _crosses(l.$1, l.$2, area));
 
-  /// The number of ships, above the star or below it. It is never left out.
+  /// The number of ships, best above the star. It is never left out.
   void addShips(TextPainter text, Offset star, double reach) {
-    final places = _around(text.size, star, reach).take(2).toList();
+    final places = _around(text.size, star, reach);
     final free = places.where(_isFree).firstOrNull;
-    final area = free ?? places.first;
-    labels.add(
-      MapLabel(
-        kind: LabelKind.ships,
-        area: area,
-        text: text,
-        crossed: _isCrossed(area),
-        crowded: free == null,
-      ),
-    );
+    _add(LabelKind.ships, text, free ?? places.first, crowded: free == null);
   }
+
+  /// The size of a fleet on the radar. Without room it is left out.
+  void addBlip(TextPainter text, Offset place, double reach) {
+    final free = _around(text.size, place, reach).where(_isFree).firstOrNull;
+    if (free == null) {
+      text.dispose();
+    } else {
+      _add(LabelKind.blip, text, free);
+    }
+  }
+
+  void _add(
+    LabelKind kind,
+    TextPainter text,
+    Rect area, {
+    bool crowded = false,
+  }) => labels.add(
+    MapLabel(
+      kind: kind,
+      area: area,
+      text: text,
+      crossed: _isCrossed(area),
+      crowded: crowded,
+    ),
+  );
 
   /// The name of a star, best where no line runs. Without room it is left out,
   /// unless the star is chosen.
@@ -161,14 +177,11 @@ class LabelPlacer {
         free.where((a) => !_isCrossed(a)).firstOrNull ??
         free.firstOrNull ??
         below;
-    labels.add(
-      MapLabel(
-        kind: chosen ? LabelKind.chosenName : LabelKind.name,
-        area: area,
-        text: text,
-        crossed: _isCrossed(area),
-        crowded: free.isEmpty,
-      ),
+    _add(
+      chosen ? LabelKind.chosenName : LabelKind.name,
+      text,
+      area,
+      crowded: free.isEmpty,
     );
   }
 

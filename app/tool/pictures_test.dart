@@ -80,7 +80,7 @@ void main() {
       final store = SaveStore(MemoryStorage());
       await store.save(
         changed(
-          busySession(3),
+          busySession(8),
           (s) => s['owner'] == null
               ? null
               : {
@@ -107,7 +107,7 @@ void main() {
 
     testWidgets('$name, many fleets', (tester) async {
       final store = SaveStore(MemoryStorage());
-      await store.save(busySession(3));
+      await store.save(busySession(8));
       await openApp(tester, store, size: size);
       await tester.tap(find.byIcon(Icons.play_arrow));
       await tester.pumpAndSettle();

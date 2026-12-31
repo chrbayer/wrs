@@ -16,6 +16,7 @@ class Tactic {
     this.batteryStock = 20,
     this.bombers = 8,
     this.siegeFrom = 3,
+    this.caution = 0,
   });
 
   static const balanced = Tactic();
@@ -39,6 +40,9 @@ class Tactic {
   /// Bombers wanted at a star next to an enemy with [siegeFrom] batteries.
   final int bombers, siegeFrom;
 
+  /// How much of the size of a fleet on the radar stays at home against it.
+  final double caution;
+
   /// The same with one other number, for measuring.
   Tactic change(String name, num value) {
     final numbers = _toMap();
@@ -56,6 +60,7 @@ class Tactic {
       batteryStock: whole('batteryStock'),
       bombers: whole('bombers'),
       siegeFrom: whole('siegeFrom'),
+      caution: numbers['caution']!.toDouble(),
     );
   }
 
@@ -70,6 +75,7 @@ class Tactic {
     'batteryStock': batteryStock,
     'bombers': bombers,
     'siegeFrom': siegeFrom,
+    'caution': caution,
   };
 }
 
@@ -137,12 +143,34 @@ class _Turn {
     return counted + star.rate * (min(age, 4) + rounds).toDouble();
   }
 
+  /// Ships on the radar that may be on their way to a star.
+  int _threat(StarView star) {
+    int distance(int x, int y) {
+      final dx = star.x - x, dy = star.y - y;
+      return dx * dx + dy * dy;
+    }
+
+    var ships = 0;
+    for (final b in view.blips) {
+      final now = distance(b.x, b.y);
+      final comes = switch (b.before) {
+        (:final x, :final y) => now < distance(x, y),
+        null => true,
+      };
+      if (comes && now <= Rules.fighterSpeed * Rules.fighterSpeed) {
+        ships += b.size.from * 3 ~/ 2;
+      }
+    }
+    return ships;
+  }
+
   /// What can leave a star.
   Force _spare(StarView star) => Force(
     fighters: max(
       0,
       star.force!.fighters -
-          (_atFront(star) ? tactic.reserve : tactic.outpostReserve),
+          (_atFront(star) ? tactic.reserve : tactic.outpostReserve) -
+          (_threat(star) * tactic.caution).round(),
     ),
     bombers: star.force!.bombers,
   );

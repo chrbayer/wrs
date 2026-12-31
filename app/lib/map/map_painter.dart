@@ -58,6 +58,9 @@ class MapPainter extends CustomPainter {
     for (final fleet in view.fleets) {
       _paintFleet(canvas, fleet);
     }
+    for (final blip in view.blips) {
+      _paintBlip(canvas, blip);
+    }
     if (view.stars[selected] case final from?) {
       if (view.stars[target] case final to?) {
         _arrow(canvas, _at(from), _at(to), Colors.white, 3);
@@ -100,6 +103,11 @@ class MapPainter extends CustomPainter {
       stars: [
         for (final s in stars)
           Rect.fromCircle(center: at(s), radius: _radius(s)),
+        for (final b in view.blips)
+          Rect.fromCircle(
+            center: camera.toSheet(b.x, b.y),
+            radius: _blipRadius(b),
+          ),
       ],
       lines: [
         for (final w in ways) (w.start, w.end),
@@ -128,6 +136,13 @@ class MapPainter extends CustomPainter {
         w.end,
         w.planned ? 0.5 : 0.25,
         colorOf(w.fleet.owner),
+      );
+    }
+    for (final b in view.blips) {
+      placer.addBlip(
+        _text(blipShips(b.size), colorOf(b.owner), 12, bold: true),
+        camera.toSheet(b.x, b.y),
+        _blipRadius(b),
       );
     }
     // Small maps would be full of names.
@@ -267,6 +282,41 @@ class MapPainter extends CustomPainter {
             ..color = const Color(0xFFFFD54F),
         );
     }
+  }
+
+  static double _blipRadius(Blip blip) => 5 + blip.size.index * 1.5;
+
+  /// A diamond, and a trail from where it was seen before.
+  void _paintBlip(Canvas canvas, Blip blip) {
+    final color = colorOf(blip.owner);
+    final at = camera.toScreen(blip.x, blip.y);
+    if (blip.before case (:final x, :final y)) {
+      final from = camera.toScreen(x, y);
+      for (var i = 1; i < 7; i++) {
+        canvas.drawCircle(
+          Offset.lerp(from, at, i / 7)!,
+          1.6,
+          Paint()..color = color.withValues(alpha: 0.25 + i * 0.08),
+        );
+      }
+    }
+    final radius = _blipRadius(blip);
+    final shape = Path()
+      ..addPolygon([
+        at - Offset(0, radius),
+        at + Offset(radius, 0),
+        at + Offset(0, radius),
+        at - Offset(radius, 0),
+      ], true);
+    canvas
+      ..drawPath(shape, Paint()..color = color)
+      ..drawPath(
+        shape,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = Colors.white,
+      );
   }
 
   void _paintFleet(Canvas canvas, Fleet fleet) {

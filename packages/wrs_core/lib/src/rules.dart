@@ -96,6 +96,21 @@ enum Balance {
   final int defense;
 }
 
+/// How large a fleet looks on the radar. Larger ones are seen from further away.
+enum BlipSize {
+  small(1, 90),
+  medium(10, 150),
+  large(30, 210),
+  huge(60, 250);
+
+  const BlipSize(this.from, this.range);
+
+  /// The smallest number of ships and the distance to a star.
+  final int from, range;
+
+  static BlipSize of(int ships) => values.lastWhere((s) => ships >= s.from);
+}
+
 /// What is left of the attack of fighters after a journey, in percent.
 int moraleAfter(int rounds) {
   final left = 100 - (rounds - Rules.freshRounds) * Rules.tiredness;

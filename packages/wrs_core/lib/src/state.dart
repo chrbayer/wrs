@@ -200,6 +200,15 @@ class Fleet {
   /// Of its fighters when it arrives, in percent.
   int get morale => moraleAfter(arrives - departed);
 
+  /// Where the fleet is in [round], with the stars it flies between.
+  ({int x, int y}) placeIn(int round, Star from, Star to) {
+    final done = round - departed, whole = arrives - departed;
+    return (
+      x: from.x + (to.x - from.x) * done ~/ whole,
+      y: from.y + (to.y - from.y) * done ~/ whole,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'owner': owner,
     'from': from,

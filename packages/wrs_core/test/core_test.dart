@@ -470,7 +470,43 @@ void main() {
       expect(view.stars.keys, [0, 1]);
       expect(view.stars[1]!.force, isNull);
       expect(view.fleets, isEmpty);
+      expect(view.blips, isEmpty);
       expect(jsonEncode(view.toJson()), isNot(contains('seed')));
+    });
+
+    test('radar shows fleets that come close, but not their way', () {
+      Fleet flying(int ships) => Fleet(
+        owner: 1,
+        from: 3,
+        to: 0,
+        force: Force(fighters: ships),
+        departed: 0,
+        arrives: 4,
+      );
+      // Starts 600 away and does 150 a round.
+      List<List<Blip>> seen(int ships) {
+        var state = row(
+          [(0, 500), (null, 5), (null, 5), (1, 5)],
+          fleets: [flying(ships)],
+        );
+        final blips = [viewFor(state, 0).blips];
+        for (var i = 0; i < 2; i++) {
+          state = play(state);
+          blips.add(viewFor(state, 0).blips);
+        }
+        return blips;
+      }
+
+      final large = seen(40);
+      expect(large[0], isEmpty);
+      expect(large[1], isEmpty);
+      final blip = large[2].single;
+      expect((blip.owner, blip.size, blip.x), (1, BlipSize.large, 150));
+      expect(blip.before, isNull);
+      expect(blip.toJson().keys, ['owner', 'size', 'x', 'y', 'before']);
+      // Only just out of reach.
+      expect(seen(5)[2], isEmpty);
+      expect(seen(10)[2].single.size, BlipSize.medium);
     });
 
     test('what was counted in a battle is remembered', () {

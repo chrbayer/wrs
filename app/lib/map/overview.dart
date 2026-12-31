@@ -75,6 +75,15 @@ class _StarsPainter extends CustomPainter {
         Paint()..color = s.inSight ? color : Color.lerp(color, space, 0.4)!,
       );
     }
+    for (final b in view.blips) {
+      canvas.drawRect(
+        Rect.fromCircle(
+          center: camera.toOverview(camera.turn(b.x, b.y)),
+          radius: 1.8,
+        ),
+        Paint()..color = Color.lerp(colorOf(b.owner), Colors.white, 0.4)!,
+      );
+    }
   }
 
   @override

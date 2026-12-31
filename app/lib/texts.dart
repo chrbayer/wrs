@@ -7,6 +7,14 @@ String shipsShort(Force force) => force.bombers == 0
     ? '${force.fighters}'
     : '${force.fighters}+${force.bombers}';
 
+/// How many ships a fleet on the radar has at least.
+String blipShips(BlipSize size) => switch (BlipSize.values
+    .where((s) => s.index == size.index + 1)
+    .firstOrNull) {
+  final next? => '${size.from}–${next.from - 1}',
+  null => '${size.from}+',
+};
+
 extension GameTexts on AppLocalizations {
   /// [me] is called "you".
   String player(int? player, int me) => player == null

@@ -37,13 +37,14 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 ## Sicht
 - Eigene Sterne sehen 250 weit: Besitzer, Produktion und ob es Batterien gibt, aber nicht die Besatzung und die Zahl der Batterien. Außer Sicht bleibt die Erinnerung.
 - Wer an einem Kampf teilnimmt, kennt danach Besatzung und Batterien, bis der Stern den Besitzer wechselt.
-- Fremde Flotten sieht man nicht. Radarpunkte kommen in Stufe 2.
+- *Radar:* Eigene Sterne bemerken fremde Flotten, die in der letzten Runde nahe genug vorbeigeflogen sind: unter 10 Schiffe bis 90 Entfernung, 10 bis 29 bis 150, 30 bis 59 bis 210, ab 60 bis 250. Man erfährt Besitzer, Größenklasse und Ort, dazu den Ort der Vorrunde, wenn er auch in Reichweite war. Herkunft, Ziel und genaue Zahl bleiben unbekannt.
 
 ## Ende
 - Wer weder Sterne noch Flotten hat, scheidet aus.
 - *Eroberung:* der letzte übrige Spieler. *Dominanz:* 60 % oder 75 % der Produktion der ganzen Karte.
 
 ## Bewusste Abweichungen vom Godot-Spiel
+- Das Radar hängt nur von der Größenklasse ab, und die Klasse ist immer bekannt. In Godot wächst die Reichweite stufenlos und die Größe zeigt sich erst näher am Stern (EF-02, EF-05).
 - Der letzte übrige Spieler gewinnt immer, auch bei Dominanz.
 - Der Ausbau dauert immer genau so viele Runden wie die Produktion. In Godot können Rundungsfehler eine Runde kosten.
 - Weniger als 4 Bomber schaden der Produktion nicht. In Godot senkt sie jeder einzelne geopferte Bomber.

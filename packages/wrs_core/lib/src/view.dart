@@ -100,6 +100,46 @@ class StarView {
   };
 }
 
+/// A fleet of somebody else on the radar. Nobody knows where it comes from or
+/// goes to.
+class Blip {
+  const Blip({
+    required this.owner,
+    required this.size,
+    required this.x,
+    required this.y,
+    this.before,
+  });
+
+  Blip.fromJson(Map<String, dynamic> j)
+    : owner = j['owner'] as int,
+      size = BlipSize.values.byName(j['size'] as String),
+      x = j['x'] as int,
+      y = j['y'] as int,
+      before = switch (j['before']) {
+        [final int x, final int y] => (x: x, y: y),
+        _ => null,
+      };
+
+  final int owner;
+  final BlipSize size;
+  final int x, y;
+
+  /// Where it was a round ago, if that was in reach of the radar as well.
+  final ({int x, int y})? before;
+
+  Map<String, dynamic> toJson() => {
+    'owner': owner,
+    'size': size.name,
+    'x': x,
+    'y': y,
+    'before': switch (before) {
+      (:final x, :final y) => [x, y],
+      null => null,
+    },
+  };
+}
+
 /// Everything one player may know, and nothing else. The app and the computer
 /// players work only with this.
 class PlayerView {
@@ -109,6 +149,7 @@ class PlayerView {
     required this.round,
     required this.stars,
     required this.fleets,
+    required this.blips,
     required this.alive,
     required this.totalRate,
     this.winner,
@@ -126,6 +167,10 @@ class PlayerView {
         for (final f in j['fleets'] as List)
           Fleet.fromJson(f as Map<String, dynamic>),
       ],
+      blips = [
+        for (final b in j['blips'] as List)
+          Blip.fromJson(b as Map<String, dynamic>),
+      ],
       alive = (j['alive'] as List).cast<bool>(),
       totalRate = j['totalRate'] as int,
       winner = j['winner'] as int?;
@@ -141,6 +186,9 @@ class PlayerView {
 
   /// Own fleets; without fog those of the others as well.
   final List<Fleet> fleets;
+
+  /// Fleets of others that an own star has noticed.
+  final List<Blip> blips;
   final List<bool> alive;
 
   /// Of the whole map. Known to everybody, as it decides about dominance.
@@ -214,6 +262,7 @@ class PlayerView {
     round: round,
     stars: {...stars, star.id: star},
     fleets: [...fleets, ?fleet],
+    blips: blips,
     alive: alive,
     totalRate: totalRate,
     winner: winner,
@@ -225,6 +274,7 @@ class PlayerView {
     'round': round,
     'stars': [for (final s in stars.values) s.toJson()],
     'fleets': [for (final f in fleets) f.toJson()],
+    'blips': [for (final b in blips) b.toJson()],
     'alive': alive,
     'totalRate': totalRate,
     'winner': winner,
@@ -311,8 +361,55 @@ PlayerView viewFor(GameState state, int player) {
       for (final f in state.fleets)
         if (open || f.owner == player) f,
     ],
+    blips: open ? const [] : _blips(state, player),
     alive: state.alive,
     totalRate: state.totalRate,
     winner: state.winner,
   );
+}
+
+/// Fleets that came close enough to a star of [player] in the last round.
+List<Blip> _blips(GameState state, int player) {
+  final own = [
+    for (final s in state.stars)
+      if (s.owner == player) s,
+  ];
+  final blips = <Blip>[];
+  for (final fleet in state.fleets) {
+    if (fleet.owner == player) continue;
+    final from = state.stars[fleet.from], to = state.stars[fleet.to];
+    final size = BlipSize.of(fleet.force.total);
+    final before = fleet.placeIn(state.round - 1, from, to);
+    final now = fleet.placeIn(state.round, from, to);
+    if (!own.any((s) => _passes(s, before, now, size.range))) continue;
+    blips.add(
+      Blip(
+        owner: fleet.owner,
+        size: size,
+        x: now.x,
+        y: now.y,
+        before: own.any((s) => _passes(s, before, before, size.range))
+            ? before
+            : null,
+      ),
+    );
+  }
+  // The order must not tell which fleet left first.
+  return blips
+    ..sort((a, b) => a.x != b.x ? a.x.compareTo(b.x) : a.y.compareTo(b.y));
+}
+
+/// Whether the way from [a] to [b] comes within [range] of a star. Only with
+/// whole numbers.
+bool _passes(Star star, ({int x, int y}) a, ({int x, int y}) b, int range) {
+  final dx = b.x - a.x, dy = b.y - a.y;
+  final sx = star.x - a.x, sy = star.y - a.y;
+  final length = dx * dx + dy * dy, along = sx * dx + sy * dy;
+  if (along <= 0) return sx * sx + sy * sy <= range * range;
+  if (along >= length) {
+    final ex = star.x - b.x, ey = star.y - b.y;
+    return ex * ex + ey * ey <= range * range;
+  }
+  final beside = sx * dy - sy * dx;
+  return beside * beside <= range * range * length;
 }

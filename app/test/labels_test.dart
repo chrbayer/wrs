@@ -11,8 +11,8 @@ void main() {
 
   testWidgets('labels stay readable with many fleets', (tester) async {
     for (final size in [const Size(400, 420), const Size(940, 630)]) {
-      var clocks = 0, fleets = 0, crowded = 0;
-      for (var seed = 1; seed <= 12; seed++) {
+      var clocks = 0, fleets = 0, crowded = 0, blips = 0;
+      for (var seed = 1; seed <= 30; seed++) {
         final session = busySession(seed);
         final view = session.view;
         // Lost already.
@@ -33,10 +33,15 @@ void main() {
         expect(of(LabelKind.ships), hasLength(view.stars.length));
         expect(of(LabelKind.chosenName), hasLength(1));
         expect(of(LabelKind.fleet), hasLength(view.fleets.length));
+        expect(
+          of(LabelKind.blip),
+          hasLength(lessThanOrEqualTo(view.blips.length)),
+        );
+        blips += of(LabelKind.blip).length;
         for (final (i, a) in labels.indexed) {
           if (a.crowded) {
-            // Only a fleet may ever be without a free place.
-            expect(a.kind, LabelKind.fleet);
+            // The number of ships always has a free place.
+            expect(a.kind, isNot(LabelKind.ships));
             crowded++;
           }
           for (final b in labels.skip(i + 1)) {
@@ -54,13 +59,14 @@ void main() {
       }
       expect(crowded, lessThanOrEqualTo(size.width > 900 ? 0 : fleets ~/ 25));
       expect(fleets, greaterThan(60));
+      expect(blips, greaterThan(0));
       // On a small screen most ways are too short for it.
       if (size.width > 900) expect(clocks, greaterThan(fleets ~/ 2));
     }
   });
 
   testWidgets('labels do not jump while the map is moved', (tester) async {
-    for (var seed = 1; seed <= 12; seed++) {
+    for (var seed = 1; seed <= 30; seed++) {
       final session = busySession(seed);
       final view = session.view;
       for (final zoom in [1.0, 1.17, 1.4, 1.73, 2.1]) {
