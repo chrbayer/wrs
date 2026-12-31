@@ -24,3 +24,7 @@ android/
 # Personal notes
 exports/web/
 sim-scratch/
+
+# Agent memory and work folder (local only)
+/MEMORY.md
+/build/agent/
