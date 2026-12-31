@@ -748,5 +748,251 @@
   "modelAnswers": "The server answers.",
   "modelSilent": "No language model answers there.",
   "modelThinks": "The language model is thinking",
-  "modelFailed": "The language model gave no usable answer. The normal computer has decided."
+  "modelFailed": "The language model gave no usable answer. The normal computer has decided.",
+  "online": "Online",
+  "createOnline": "Create an online game",
+  "joinOnline": "Join with a code",
+  "openGames": "Open games",
+  "openGamesHint": "Anybody can join these games.",
+  "openGamesNone": "No game is waiting for players at the moment.",
+  "server": "Server",
+  "serverHint": "e.g. games.example.org or 192.168.1.10:8080",
+  "serverChange": "Change",
+  "serverInvalid": "Please enter the address of a server.",
+  "serverPassword": "Password of the server",
+  "legal": "Legal notice and privacy",
+  "legalNone": "This server does not name an operator.",
+  "legalServer": "As stated by {host}",
+  "@legalServer": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "yourName": "Your name",
+  "nameMissing": "Please enter a name.",
+  "seatOpen": "Player",
+  "seatFree": "Free",
+  "seatFreeForAll": "Free for everybody",
+  "seatFreeInvited": "Free for invited players",
+  "visibleToAll": "Visible to everybody",
+  "visibleToAllHint": "Anybody on this server can join. Nobody sees names or the code.",
+  "timeForRound": "Time per round",
+  "limitNone": "No limit",
+  "limitDays": "{n} days",
+  "@limitDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "limitHours": "{n, plural, =1{1 hour} other{{n} hours}}",
+  "@limitHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "limitMinutes": "{n} minutes",
+  "@limitMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "limitHint": "Once all have finished, the game goes on at once. If the time runs out before, what has been planned so far counts. The computer plays for those who miss the limit three times in a row, until they return.",
+  "visibleNeedsLimit": "A limit is advisable with strangers.",
+  "createGame": "Create game",
+  "join": "Join",
+  "codeOrLink": "Code or link",
+  "codeInvalid": "This is neither a code nor a link to a game.",
+  "waitingForPlayers": "Waiting for players",
+  "gameCode": "Code for joining",
+  "copyLink": "Copy link",
+  "copied": "Copied",
+  "inviteHint": "Send the code or the link to the other players. They need the same server. The game starts by itself once everybody is there.",
+  "listedHint": "The game is also in the list of open games.",
+  "startNow": "Start now",
+  "startNowHint": "The computer takes the free places.",
+  "leaveGame": "Leave game",
+  "leaveQuestion": "Leave the game? Your place becomes free again.",
+  "leaveCreatorQuestion": "Leave the game? It will be deleted for everybody.",
+  "connecting": "Connecting …",
+  "unreachable": "The server cannot be reached.",
+  "retry": "Try again",
+  "reconnect": "Continue here",
+  "refresh": "Refresh",
+  "srvVersion": "App and server do not fit together. Please update both.",
+  "srvPassword": "The password is wrong.",
+  "srvUnknownCode": "No waiting game has this code.",
+  "srvUnknownTicket": "This access is no longer valid, or the game has been deleted.",
+  "srvTooLate": "Too late: the game has started already or is full.",
+  "srvFull": "The server is full.",
+  "srvTooMany": "Too many attempts. Please try again later.",
+  "srvReplaced": "The game is open on another device.",
+  "srvOther": "The server refused the request.",
+  "statusGone": "No longer on the server",
+  "statusLobby": "Waiting for players",
+  "statusYourTurn": "Your turn",
+  "statusWaiting": "Waiting for the others",
+  "leftDays": "{n} days left",
+  "@leftDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "leftHours": "{n, plural, =1{1 hour left} other{{n} hours left}}",
+  "@leftHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "leftMinutes": "{n, plural, =1{1 minute left} other{{n} minutes left}}",
+  "@leftMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "leftSeconds": "{n} s left",
+  "@leftSeconds": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "removeGameQuestion": "Take the game off the list? Without the link to your place, you cannot return.",
+  "remove": "Remove",
+  "waitingFor": "Waiting for {names}",
+  "@waitingFor": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "othersReady": "Finished: {names}",
+  "@othersReady": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "noConnection": "No connection, trying again",
+  "computerForYou": "The computer plays for you",
+  "takeOver": "Play again yourself",
+  "reopen": "Change it after all",
+  "handOver": "Leave it to the computer",
+  "handOverQuestion": "The computer plays for you until you return. The others no longer have to wait for you.",
+  "otherDevice": "Play on another device",
+  "ticketWarning": "Whoever has this link plays this place. Only give it to the person it belongs to.",
+  "newTicket": "New access",
+  "newTicketQuestion": "Create a new link for {name}? The old one will no longer work. All players will be told.",
+  "@newTicketQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "seatConnected": "connected",
+  "seatOffline": "not connected",
+  "seatReady": "finished",
+  "seatPlanning": "still planning",
+  "seatAway": "replaced by the computer",
+  "missedN": "{n, plural, =1{missed 1 limit} other{missed {n} limits}}",
+  "@missedN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "noticeNewTicket": "{name} was given a new access.",
+  "@noticeNewTicket": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeMissed": "{name} did not finish in time.",
+  "@noticeMissed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeMissedYou": "You did not finish in time.",
+  "noticeAway": "The computer now plays for {name}.",
+  "@noticeAway": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeReturned": "{name} is playing again.",
+  "@noticeReturned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeReturnedYou": "You are playing again.",
+  "manualOnline": "Playing online",
+  "manualOnlineText": "One player creates the game and sends the code or the link to the others. Nobody needs an account: the access to your place is kept on your device.\n\nAll plan at the same time. With \"End round\" you have finished. While others are still planning, you can open your plan again and change it. Once all have finished, the round is played at once. If the time runs out before, your plan counts as it is.\n\nThe computer plays for those who miss the limit {missed} times in a row, until they return. You can also take a break: tap the line below the title bar. It also shows who is still planning, and lets you continue on another device.",
+  "@manualOnlineText": {
+    "placeholders": {
+      "missed": {
+        "type": "int"
+      }
+    }
+  },
+  "humansN": "{n, plural, =1{1 human} other{{n} humans}}",
+  "@humansN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "freeN": "{n} free",
+  "@freeN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "invitedN": "{n} for invited players",
+  "@invitedN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "computersN": "{n, plural, =1{1 computer} other{{n} computers}}",
+  "@computersN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "computer": "Computer"
 }

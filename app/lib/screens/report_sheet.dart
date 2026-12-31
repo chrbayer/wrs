@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_core/wrs_core.dart';
+import 'package:wrs_protocol/wrs_protocol.dart' show Notice;
 
 import '../l10n/app_localizations.dart';
 import '../session/game_session.dart';
@@ -13,11 +14,19 @@ class ReportSheet extends StatelessWidget {
     required this.view,
     required this.players,
     required this.events,
+    this.notices = const [],
+    this.round,
   });
 
   final PlayerView view;
   final Players players;
   final List<GameEvent> events;
+
+  /// About the players of an online game.
+  final List<Notice> notices;
+
+  /// Null if the report may be about several rounds.
+  final int? round;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +39,7 @@ class ReportSheet extends StatelessWidget {
         children: [
           ListTile(
             title: Text(
-              '${l.report} · ${l.roundN(view.round - 1)}',
+              [l.report, if (round case final r?) l.roundN(r)].join(' · '),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             trailing: IconButton(
@@ -39,7 +48,13 @@ class ReportSheet extends StatelessWidget {
               icon: const Icon(Icons.close),
             ),
           ),
-          if (events.isEmpty) ListTile(title: Text(l.nothingHappened)),
+          if (events.isEmpty && notices.isEmpty)
+            ListTile(title: Text(l.nothingHappened)),
+          for (final notice in notices)
+            ListTile(
+              leading: Icon(Icons.person_outline, color: colorOf(notice.seat)),
+              title: Text(l.notice(notice, players)),
+            ),
           for (final event in events)
             switch (event) {
               final Battle battle => _BattleTile(

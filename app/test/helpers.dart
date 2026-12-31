@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_app/main.dart';
 import 'package:wrs_app/map/map_view.dart';
+import 'package:wrs_app/screens/game_screen.dart';
 import 'package:wrs_app/session/advisor.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
@@ -116,6 +117,9 @@ Future<void> openApp(
   await tester.pumpWidget(WrsApp(store: store, locale: Locale(language)));
   await tester.pumpAndSettle();
 }
+
+LocalSession localSession(WidgetTester tester) =>
+    tester.widget<GameScreen>(find.byType(GameScreen)).session as LocalSession;
 
 MapView mapOf(WidgetTester tester) => tester.widget(find.byType(MapView));
 

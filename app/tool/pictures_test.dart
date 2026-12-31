@@ -6,10 +6,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_ai/wrs_ai.dart';
+import 'package:wrs_app/online/online_store.dart';
 import 'package:wrs_app/session/save_store.dart';
 
 import 'package:wrs_core/wrs_core.dart';
+import 'package:wrs_protocol/client.dart';
 
+import '../test/fake_server.dart';
 import '../test/helpers.dart';
 
 /// Not a test: draws the most important screens for looking at them.
@@ -139,12 +142,12 @@ void main() {
     testWidgets('$name, pacts', (tester) async {
       final store = SaveStore(MemoryStorage());
       final all = newSession(players: 4, humans: 2)
-        ..takeOver()
+        ..takeOverDevice()
         ..give(const OfferPact(1, vision: true));
       await all.endRound();
-      all.takeOver();
+      all.takeOverDevice();
       await all.endRound();
-      all.takeOver();
+      all.takeOverDevice();
       await all.endRound();
       await store.save(all);
       await openApp(tester, store, size: size);
@@ -181,6 +184,50 @@ void main() {
       await picture(tester, '$name-dauerauftrag');
       await tapStar(tester, own.first.id);
       await picture(tester, '$name-dauerauftrag-anlegen');
+    });
+
+    testWidgets('$name, online', (tester) async {
+      final server = FakeServer()..remaining = 7300;
+      final store = SaveStore(MemoryStorage());
+      final online = OnlineStore(store);
+      await online.remember(testServer, 'Anna');
+      await online.add(
+        OnlineTicket(testServer, 'ticket', names: const ['Anna', 'Ben']),
+      );
+      server.games.add(
+        const OpenGame(
+          id: 'x',
+          seats: [SeatKind.human, SeatKind.forAll, SeatKind.computer],
+          config: FakeServer.config,
+          limitSeconds: 86400,
+        ),
+      );
+      await openApp(tester, store, size: size);
+      await picture(tester, '$name-online-start');
+      await tester.tap(find.text('Online-Spiel erstellen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('3'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-online-erstellen');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Offene Spiele'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-online-offen');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Anna, Ben'), 100);
+      await tester.tap(find.text('Anna, Ben'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-online-warten');
+      server.start();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Runde beenden'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-online-fertig');
+      await tester.tap(find.text('Warten auf Ben'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-online-spieler');
     });
   }
 }

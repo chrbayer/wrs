@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_core/wrs_core.dart';
+import 'package:wrs_protocol/wrs_protocol.dart' show maxMissed;
 
 import '../l10n/app_localizations.dart';
 
@@ -56,6 +57,7 @@ class ManualScreen extends StatelessWidget {
     ),
     (l.manualPacts, l.manualPactsText(Rules.noticeRounds)),
     (l.manualOpponents, l.manualOpponentsText),
+    (l.manualOnline, l.manualOnlineText(maxMissed)),
   ];
 
   @override

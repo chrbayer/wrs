@@ -8,6 +8,9 @@ import 'package:wrs_core/wrs_core.dart';
 import '../l10n/app_localizations.dart';
 import '../map/camera.dart';
 import '../map/map_view.dart';
+import '../online/online_bar.dart';
+import '../online/online_session.dart';
+import '../online/players_sheet.dart';
 import '../session/advisor.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
@@ -21,7 +24,7 @@ import 'star_panel.dart';
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.session, required this.store});
 
-  final LocalSession session;
+  final GameSession session;
   final SaveStore store;
 
   @override
@@ -35,6 +38,17 @@ class _GameScreenState extends State<GameScreen> {
   /// Once is enough.
   bool _toldFailure = false;
 
+  /// The round on the screen. That of an online game changes by itself.
+  late int _round = _session.view.round;
+
+  /// Pages and sheets over the map, and whether there is something to tell
+  /// once they are closed.
+  int _covers = 0;
+  bool _news = false;
+
+  /// How the game stood when the player was told about its end.
+  Object? _toldEnd;
+
   /// What the player used last; the hints depend on it.
   bool _mouse = switch (defaultTargetPlatform) {
     TargetPlatform.android ||
@@ -43,7 +57,13 @@ class _GameScreenState extends State<GameScreen> {
     _ => true,
   };
 
-  LocalSession get _session => widget.session;
+  GameSession get _session => widget.session;
+
+  /// Null for games on this device.
+  OnlineSession? get _online => switch (_session) {
+    final OnlineSession s => s,
+    _ => null,
+  };
 
   @override
   void initState() {
@@ -52,14 +72,20 @@ class _GameScreenState extends State<GameScreen> {
     _session.addListener(_changed);
     unawaited(_save());
     unawaited(_loadOverview());
-    if (_session.seats.contains(Seat.model)) unawaited(_findAdvisor());
+    if (_session case final LocalSession s when s.seats.contains(Seat.model)) {
+      unawaited(_findAdvisor(s));
+    }
+    // What has happened while the player was not there.
+    if (_online case final online? when !online.isReady) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tellNews());
+    }
   }
 
   @override
   void dispose() {
-    _session
-      ..removeListener(_changed)
-      ..dispose();
+    _session.removeListener(_changed);
+    // The other one also belongs to the page before the start.
+    if (_online == null) _session.dispose();
     _camera.dispose();
     super.dispose();
   }
@@ -67,11 +93,47 @@ class _GameScreenState extends State<GameScreen> {
   void _changed() {
     setState(() {});
     unawaited(_save());
+    if (_online == null || _session.view.round == _round) return;
+    _round = _session.view.round;
+    _target = null;
+    if (!_session.view.stars.containsKey(_selected)) _selected = null;
+    _tellNews();
+  }
+
+  /// Shows what a new round has brought, but never over something the player
+  /// is just reading.
+  void _tellNews() {
+    if (!mounted) return;
+    _news = _covers > 0;
+    if (_news) return;
+    if (_session.isOver) {
+      final end = (
+        _session.view.winner,
+        _session.view.alive[_session.view.player],
+      );
+      if (_toldEnd == end) return;
+      _toldEnd = end;
+      unawaited(_showEnd());
+    } else if (_session.report.isNotEmpty ||
+        (_online?.notices.isNotEmpty ?? false)) {
+      unawaited(_showReport());
+    }
+  }
+
+  /// Waits until a page or sheet over the map has been closed.
+  Future<T?> _over<T>(Future<T?> page) async {
+    _covers++;
+    final result = await page;
+    _covers--;
+    if (_news) _tellNews();
+    return result;
   }
 
   Future<void> _save() async {
+    final session = _session;
+    if (session is! LocalSession) return;
     try {
-      await widget.store.save(_session);
+      await widget.store.save(session);
     } on Object {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -86,7 +148,7 @@ class _GameScreenState extends State<GameScreen> {
     return star != null &&
             star.owner == _session.view.player &&
             !star.force!.isEmpty &&
-            !_session.isOver
+            _session.canPlan
         ? star
         : null;
   }
@@ -137,9 +199,9 @@ class _GameScreenState extends State<GameScreen> {
     if (mouse != _mouse) setState(() => _mouse = mouse);
   }
 
-  Future<void> _findAdvisor() async {
+  Future<void> _findAdvisor(LocalSession session) async {
     final server = await widget.store.modelServer();
-    if (mounted) _session.useAdvisor(advisorFor(server));
+    if (mounted) session.useAdvisor(advisorFor(server));
   }
 
   Future<void> _loadOverview() async {
@@ -158,11 +220,13 @@ class _GameScreenState extends State<GameScreen> {
   });
 
   Future<void> _endRound() async {
-    if (_session.isOver || _session.isBusy) return;
+    if (!_session.canPlan) return;
     _target = null;
     await _session.endRound();
-    if (!mounted) return;
-    if (_session.modelFailed && !_toldFailure) {
+    final session = _session;
+    // Online, the round goes on when the others have finished.
+    if (!mounted || session is! LocalSession) return;
+    if (session.modelFailed && !_toldFailure) {
       _toldFailure = true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).modelFailed)),
@@ -174,32 +238,32 @@ class _GameScreenState extends State<GameScreen> {
     }
     // The star may be lost.
     if (!_session.view.stars.containsKey(_selected)) _select(null);
-    if (_session.isOver) {
-      await _showEnd();
-    } else if (_session.report.isNotEmpty) {
-      await _showReport();
-    }
+    _tellNews();
   }
 
   /// The next player has taken the device.
   Future<void> _takeOver() async {
-    _session.takeOver();
+    _session.takeOverDevice();
     _camera.frame(_session.view.stars.values);
-    if (_session.report.isNotEmpty) await _showReport();
+    _tellNews();
   }
 
   Future<void> _showReport() async {
-    final star = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: 640,
-        maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-      ),
-      builder: (_) => ReportSheet(
-        view: _session.view,
-        players: _session.players,
-        events: _session.report,
+    final star = await _over(
+      showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        constraints: BoxConstraints(
+          maxWidth: 640,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+        ),
+        builder: (_) => ReportSheet(
+          view: _session.view,
+          players: _session.players,
+          events: _session.report,
+          notices: _online?.notices ?? const [],
+          round: _online == null ? _session.view.round - 1 : null,
+        ),
       ),
     );
     if (star == null || !mounted) return;
@@ -209,15 +273,19 @@ class _GameScreenState extends State<GameScreen> {
     _camera.show(place.x, place.y);
   }
 
-  Future<void> _showPacts() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    constraints: BoxConstraints(
-      maxWidth: 640,
-      maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+  Future<void> _showSheet(Widget sheet) => _over(
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxWidth: 640,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
+      builder: (_) => sheet,
     ),
-    builder: (_) => PactSheet(session: _session),
   );
+
+  Future<void> _showPacts() => _showSheet(PactSheet(session: _session));
 
   Future<void> _showEnd() async {
     final l = AppLocalizations.of(context);
@@ -226,34 +294,36 @@ class _GameScreenState extends State<GameScreen> {
     final won = view.winner == view.player && players.isMe(view.player);
     // With several humans it is nobody's defeat alone.
     final shared = !players.isMe(view.player);
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(won ? Icons.emoji_events : Icons.flag, size: 40),
-        title: Text(
-          won
-              ? l.victory
-              : shared
-              ? l.gameOver
-              : l.defeat,
-        ),
-        content: Text(
-          won
-              ? l.youWon(view.round)
-              : view.winner == null
-              ? l.lostIn(view.round)
-              : l.wonBy(l.player(view.winner, players), view.round),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.viewMap),
+    final leave = await _over(
+      showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: Icon(won ? Icons.emoji_events : Icons.flag, size: 40),
+          title: Text(
+            won
+                ? l.victory
+                : shared
+                ? l.gameOver
+                : l.defeat,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.backToMenu),
+          content: Text(
+            won
+                ? l.youWon(view.round)
+                : view.winner == null
+                ? l.lostIn(view.round)
+                : l.wonBy(l.player(view.winner, players), view.round),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.viewMap),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.backToMenu),
+            ),
+          ],
+        ),
       ),
     );
     if ((leave ?? false) && mounted) Navigator.pop(context);
@@ -265,7 +335,7 @@ class _GameScreenState extends State<GameScreen> {
     if (_session.waits) {
       return _Handover(session: _session, onReady: _takeOver);
     }
-    final view = _session.view;
+    final view = _session.view, online = _online;
     final panel = StarPanel(
       session: _session,
       selected: _selected,
@@ -303,6 +373,17 @@ class _GameScreenState extends State<GameScreen> {
             onPressed: () => Navigator.pop(context),
             child: Text(l.backToMenu),
           )
+        : online != null && online.isReady
+        ? online.me.away
+              ? FilledButton(
+                  onPressed: online.online ? online.takeOver : null,
+                  child: Text(l.takeOver),
+                )
+              : OutlinedButton.icon(
+                  onPressed: online.reopen,
+                  icon: const Icon(Icons.undo),
+                  label: Text(l.reopen),
+                )
         : FilledButton.icon(
             onPressed: _session.isBusy ? null : _endRound,
             icon: _session.isBusy
@@ -368,7 +449,7 @@ class _GameScreenState extends State<GameScreen> {
                     child: Text(l.overview),
                   ),
                   PopupMenuItem(
-                    onTap: () => ManualScreen.open(context),
+                    onTap: () => _over(ManualScreen.open(context)),
                     child: Text(l.manual),
                   ),
                 ],
@@ -379,6 +460,11 @@ class _GameScreenState extends State<GameScreen> {
             child: Column(
               children: [
                 _Overview(view: view),
+                if (online != null)
+                  OnlineBar(
+                    session: online,
+                    onTap: () => _showSheet(PlayersSheet(session: online)),
+                  ),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {

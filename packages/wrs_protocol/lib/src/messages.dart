@@ -8,6 +8,9 @@ const protocolVersion = 1;
 const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codeLength = 6;
 
+/// Missed rounds in a row after which the computer takes over.
+const maxMissed = 3;
+
 /// Reasons a server gives for refusing something.
 enum ServerError {
   badRequest,

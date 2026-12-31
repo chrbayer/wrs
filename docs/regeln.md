@@ -63,6 +63,12 @@ Abschaltbar beim Anlegen des Spiels.
 - Gewinnen sie, wird der Stern neutral und behält die Hälfte seiner Batterien. Er verhält sich danach wie jeder neutrale Stern.
 - Nach jedem Aufstand ist an diesem Stern 100 Runden Ruhe.
 
+## Online spielen
+- Alle planen gleichzeitig, jeder an seinem Gerät. Sind alle fertig, wird die Runde sofort gerechnet. Bis dahin lässt sich der eigene Plan wieder öffnen.
+- Je Partie gilt eine Zeit je Runde: keine, 5 Minuten, 1 Stunde, 24 Stunden, 3 oder 7 Tage. Endet sie, gilt der Plan, wie er ist.
+- Wer dreimal nacheinander die Frist versäumt, wird vom ausgewogenen Computer vertreten, bis er zurückkommt. Man kann den Platz auch selbst abgeben und wieder übernehmen. Der Computer ändert dabei keine Bündnisse.
+- Freie Plätze übernimmt beim Start der Computer. Welche Art ein Computer spielt, erfährt niemand.
+
 ## Ende
 - Wer weder Sterne noch Flotten hat, scheidet aus.
 - *Eroberung:* der letzte übrige Spieler. *Dominanz:* 60 % oder 75 % der Produktion der ganzen Karte.
@@ -77,6 +83,7 @@ Sie halten sich an dieselben Regeln und wissen nur, was ein Mensch an ihrer Stel
 Dazu das *Sprachmodell* (LM): Es wählt aus Angriffen mit mindestens 50 % Chance, die der Computer ausgerechnet hat, und eine der vier Arten für alles Übrige. Bündnisse, Produktion und Nachschub macht der normale Computer. Antwortet das Modell nicht oder unbrauchbar, entscheidet er auch den Rest.
 
 ## Bewusste Abweichungen vom Godot-Spiel
+- Online übernimmt der Computer erst nach drei versäumten Fristen, nicht schon bei einem Verbindungsabbruch, und man kann immer zurückkehren (MP-27, MP-35, MP-39).
 - Das Radar hängt nur von der Größenklasse ab, und die Klasse ist immer bekannt. In Godot wächst die Reichweite stufenlos und die Größe zeigt sich erst näher am Stern (EF-02, EF-05).
 - Aufstände in einfacher Fassung: Befreite Sterne bauen keine Schiffe (RB-07, RB-12), kosten beim Zurückerobern nicht mehr als andere neutrale Sterne (RB-14), und niemand läuft über (RB-15). Die Ruhe gilt auch nach einem verlorenen Stern, nicht erst nach dem Zurückerobern (RB-20).
 - Der letzte übrige Spieler gewinnt immer, auch bei Dominanz.

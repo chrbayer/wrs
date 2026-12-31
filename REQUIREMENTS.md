@@ -606,7 +606,7 @@
 ---
 
 ## Multiplayer / Networking (FUT-22)
-> **➜ Neubau:** Taken over from Fogfront instead of the protocol below; being built. See [docs/architektur.md](docs/architektur.md).
+> **➜ Neubau:** Built after Fogfront instead of the protocol below: Dart server, HTTP and WebSocket, tickets instead of session tokens. Rows that differ are marked; rows about stations, shields, patrols, interception, carriers and chat are options. See [docs/architektur.md](docs/architektur.md) and [docs/server.md](docs/server.md).
 
 > Architecture: Godot Headless server + Godot clients; WebSocket + JSON; authoritative server.
 > Full concept: `FUT-22-KONZEPT.md`
@@ -616,31 +616,31 @@
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
 | MP-01  | Game logic (production, combat, rebellion, shields, stations) shall run exclusively on the server     | ✅ Done |
-| MP-02  | The server shall be a Godot headless process (same codebase, `server_mode = true`)                   | ✅ Done |
-| MP-03  | Communication shall use WebSocket + JSON over port 7778 (LAN-first, internet-upgradable)              | ✅ Done |
+| MP-02  | The server shall be a Godot headless process (same codebase, `server_mode = true`) **➜ Neubau:** A small Dart program with the same rule package as the app. | ✅ Done |
+| MP-03  | Communication shall use WebSocket + JSON over port 7778 (LAN-first, internet-upgradable) **➜ Neubau:** HTTP for creating and joining, WebSocket for playing, both on one port (8080). | ✅ Done |
 | MP-04  | Single-player shall remain fully playable without any network overhead (separate code path)           | ✅ Done |
-| MP-05  | Game logic shall not be duplicated: the same `.gd` files run on server and client                    | ✅ Done |
-| MP-06  | The `IGameBackend` abstraction shall allow the UI to switch between local and network play transparently | ✅ Done |
+| MP-05  | Game logic shall not be duplicated: the same `.gd` files run on server and client **➜ Neubau:** The rules are the package `wrs_core`. | ✅ Done |
+| MP-06  | The `IGameBackend` abstraction shall allow the UI to switch between local and network play transparently **➜ Neubau:** `GameSession` with `LocalSession` and `OnlineSession`. | ✅ Done |
 
 ### Lobby & Session
 
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
-| MP-07  | The host shall create a game and receive a unique 4-letter game code                                  | ✅ Done |
+| MP-07  | The host shall create a game and receive a unique 4-letter game code **➜ Neubau:** Six characters without ones that look alike, also as link and QR code. | ✅ Done |
 | MP-08  | Other players shall join by entering the game code and server IP                                      | ✅ Done |
 | MP-09  | The lobby shall show a live player list visible to all participants                                   | ✅ Done |
-| MP-10  | Only the host (player 0) shall be able to start the game                                              | ✅ Done |
-| MP-11  | Empty player slots shall be filled with AI opponents (tactic configurable, default: Balanced)         | ✅ Done |
-| MP-12  | Each player receives a session token at join time for reconnect authentication                        | ✅ Done |
+| MP-10  | Only the host (player 0) shall be able to start the game **➜ Neubau:** The game starts by itself once everybody is there; the creator can start earlier. | ✅ Done |
+| MP-11  | Empty player slots shall be filled with AI opponents (tactic configurable, default: Balanced) **➜ Neubau:** Computers can also be chosen for a place; free places become computers at the start. | ✅ Done |
+| MP-12  | Each player receives a session token at join time for reconnect authentication **➜ Neubau:** A ticket per place, made up by the app; the server only knows its hash. | ✅ Done |
 
 ### Turn Flow (simultaneous)
 
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
 | MP-13  | All human players shall plan their turn simultaneously; no player waits for others to finish deciding | ✅ Done |
-| MP-14  | The server shall accept `set_production` and `send_fleet` orders from each player during planning     | ✅ Done |
+| MP-14  | The server shall accept `set_production` and `send_fleet` orders from each player during planning **➜ Neubau:** The app always sends the whole plan of the round. | ✅ Done |
 | MP-15  | Each `send_fleet`/`set_production` order shall be validated server-side before acceptance             | ✅ Done |
-| MP-16  | Players shall submit their turn with an `end_turn` message; the server broadcasts a waiting indicator | ✅ Done |
+| MP-16  | Players shall submit their turn with an `end_turn` message; the server broadcasts a waiting indicator **➜ Neubau:** `OrdersMessage` with `done`, which can be taken back. | ✅ Done |
 | MP-17  | Once all players have submitted, the server shall resolve the turn (production → rebellion → fleets → combat) | ✅ Done |
 | MP-18  | After resolution, the server shall send each player their FoW-filtered state and combat reports       | ✅ Done |
 
@@ -662,28 +662,28 @@
 | MP-25  | AI orders shall be computed and applied automatically before each turn resolution                     | ✅ Done |
 | MP-77  | AI/LLM decision gathering (MP-25) shall start as soon as a round begins — first turn, a resumed session, or right after the previous round resolves — rather than only once every human has submitted. `GameSession._start_ai_gathering()`/`_run_ai_gathering()` run this in the background (sequentially among AI/LLM slots, matching the single-slot LLM server); `_resolve_turn()` awaits the result, which is often already computed by the time all humans are done. Mirrors the SP-side prefetch principle (P-04a) for MP. The game state is frozen at start-of-round until orders are applied, so gathering earlier in wall-clock time reads the identical state — only the LLM HTTP latency now overlaps the human(s)' own decision time instead of being added after it | ✅ Done |
 | MP-77a | The round-start gathering (MP-77) shall only run while **at least one human is connected** to the session. With nobody connected it is *deferred* — remembered (`_gathering_deferred`) and started on the first reconnect (`reconnect_player`) instead. This matters at server startup: `_restore_sessions()` resumes **every** saved game at once, and each restored session with an LLM slot would otherwise immediately fire one model call per player — for games nobody is playing, possibly before the model server is even up. Deferring is always safe: no round can resolve without a human anyway, `_resolve_turn()`'s fallback gathers inline should it ever happen, and the world stays frozen at the round boundary, so the later gather reads the identical state | ✅ Done |
-| MP-26  | A disconnected human player's slot shall be taken over by a BALANCED AI until reconnect              | ✅ Done |
+| MP-26  | A disconnected human player's slot shall be taken over by a BALANCED AI until reconnect **➜ Neubau:** Only after three missed limits in a row, or on request. | ✅ Done |
 
 ### Disconnect & Reconnect
 
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
-| MP-27  | A disconnected player shall be replaced by a BALANCED AI immediately so the game can continue        | ✅ Done |
+| MP-27  | A disconnected player shall be replaced by a BALANCED AI immediately so the game can continue **➜ Neubau:** A lost connection alone changes nothing; the round waits until its limit. | ✅ Done |
 | MP-28  | A reconnecting player shall authenticate with their session token and receive the current game state  | ✅ Done |
 | MP-29  | All connected players shall be notified of disconnect and reconnect events                            | ✅ Done |
-| MP-33  | If all human players are disconnected (and no reconnect window is active), the server shall keep the session alive for `ABANDON_TIMEOUT_SEC` seconds, then tear it down automatically | ✅ Done |
-| MP-34  | The abandon timeout shall be configurable via the `--abandon-timeout=<seconds>` CLI argument (default: 300 s) | ✅ Done |
-| MP-35  | Each disconnected human player shall be given a per-player reconnect window (default 60 s) during which AI plays their turns temporarily; after expiry AI permanently takes over the slot | ✅ Done |
-| MP-36  | The per-player reconnect timeout shall be configurable via `--reconnect-timeout=<seconds>` (default: 60 s) | ✅ Done |
-| MP-37  | The `player_disconnected` message shall include `reconnect_timeout` so clients can display the countdown | ✅ Done |
-| MP-38  | When the reconnect window expires the server broadcasts `player_ai_takeover`; the waiting screen on connected clients updates accordingly | ✅ Done |
-| MP-39  | A player whose reconnect window has expired (AI permanently in control) shall be rejected on reconnect attempt | ✅ Done |
-| MP-40  | The abandon timer starts as soon as no human player is currently connected (disconnected players waiting for their reconnect window do not count); when a player reconnects the timer is cancelled | ✅ Done |
-| MP-41  | The waiting screen shall display a live countdown for each player still in their reconnect window   | ✅ Done |
-| MP-42  | The server shall support an `--inactivity-timeout=<s>` parameter (default 0 = disabled). If a connected human player does not submit their turn within this time they are kicked and AI takes over permanently | ✅ Done |
-| MP-43  | On inactivity kick the server sends `{"type":"error","message":"kicked for inactivity"}` to the kicked peer, then broadcasts `player_disconnected` (reconnect_timeout=0) and `player_ai_takeover` to all remaining players | ✅ Done |
-| MP-44  | Inactivity timers reset at game start and after each resolved turn; submitting end_turn cancels the timer | ✅ Done |
-| MP-45  | Reconnecting mid-game (re)starts the inactivity timer for the reconnected player if they have not yet submitted | ✅ Done |
+| MP-33  | If all human players are disconnected (and no reconnect window is active), the server shall keep the session alive for `ABANDON_TIMEOUT_SEC` seconds, then tear it down automatically **➜ Neubau:** The game rests and is deleted after 7 (waiting), 30 (finished) or 90 days (running). | ✅ Done |
+| MP-34  | The abandon timeout shall be configurable via the `--abandon-timeout=<seconds>` CLI argument (default: 300 s) **➜ Neubau:** Not built, see MP-33. | ✅ Done |
+| MP-35  | Each disconnected human player shall be given a per-player reconnect window (default 60 s) during which AI plays their turns temporarily; after expiry AI permanently takes over the slot **➜ Neubau:** No separate window; three missed limits in a row count. | ✅ Done |
+| MP-36  | The per-player reconnect timeout shall be configurable via `--reconnect-timeout=<seconds>` (default: 60 s) **➜ Neubau:** Not built, see MP-35. | ✅ Done |
+| MP-37  | The `player_disconnected` message shall include `reconnect_timeout` so clients can display the countdown **➜ Neubau:** Not built; the list of places shows who is connected. | ✅ Done |
+| MP-38  | When the reconnect window expires the server broadcasts `player_ai_takeover`; the waiting screen on connected clients updates accordingly **➜ Neubau:** All are told about it in the next report. | ✅ Done |
+| MP-39  | A player whose reconnect window has expired (AI permanently in control) shall be rejected on reconnect attempt **➜ Neubau:** The player can always return. | ✅ Done |
+| MP-40  | The abandon timer starts as soon as no human player is currently connected (disconnected players waiting for their reconnect window do not count); when a player reconnects the timer is cancelled **➜ Neubau:** Not built, see MP-33. | ✅ Done |
+| MP-41  | The waiting screen shall display a live countdown for each player still in their reconnect window **➜ Neubau:** Shows the time left for the round instead. | ✅ Done |
+| MP-42  | The server shall support an `--inactivity-timeout=<s>` parameter (default 0 = disabled). If a connected human player does not submit their turn within this time they are kicked and AI takes over permanently **➜ Neubau:** The time per round is chosen for each game: none, 5 minutes to 7 days. | ✅ Done |
+| MP-43  | On inactivity kick the server sends `{"type":"error","message":"kicked for inactivity"}` to the kicked peer, then broadcasts `player_disconnected` (reconnect_timeout=0) and `player_ai_takeover` to all remaining players **➜ Neubau:** Nobody is removed. | ✅ Done |
+| MP-44  | Inactivity timers reset at game start and after each resolved turn; submitting end_turn cancels the timer **➜ Neubau:** The time starts anew with each round. | ✅ Done |
+| MP-45  | Reconnecting mid-game (re)starts the inactivity timer for the reconnected player if they have not yet submitted **➜ Neubau:** Returning does not extend the round. | ✅ Done |
 
 ### Order Validation
 
@@ -691,36 +691,36 @@
 |--------|-------------------------------------------------------------------------------------------------------|--------|
 | MP-30  | The server shall reject orders that target systems not owned by the sending player                    | ✅ Done |
 | MP-31  | The server shall reject `send_fleet` orders with more ships than available (including queued orders)  | ✅ Done |
-| MP-32  | Rejected orders shall be reported to the client with a descriptive reason                             | ✅ Done |
+| MP-32  | Rejected orders shall be reported to the client with a descriptive reason **➜ Neubau:** The app checks with the same rules before sending; what is not possible all the same is left out when the round is played. | ✅ Done |
 
 ### Security (Phase 2)
 
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
-| MP-46  | The server shall support TLS via `--tls-cert=<path>` and `--tls-key=<path>` CLI arguments; if both are provided it listens on `wss://`; otherwise plain `ws://` (LAN-compatible, backward-compatible) | ✅ Done |
-| MP-47  | The host may set an optional game password at create time (`settings.password`); joining players must supply the matching password; wrong-password attempts are rejected with `{"type":"error","message":"wrong password"}`; reconnect via session token requires no password | ✅ Done |
-| MP-48  | The server shall rate-limit per source IP: after `MAX_FAILED_ATTEMPTS` (10) failed credential attempts (wrong password or invalid token) within `ATTEMPT_WINDOW_SEC` (60 s), further connections from that IP are immediately rejected with `{"type":"error","message":"rate limited"}` and closed | ✅ Done |
-| MP-49  | The server shall support a `--token-expiry=<seconds>` CLI argument (default 0 = disabled); when set, reconnect tokens from sessions resumed from save are rejected with `{"type":"error","message":"token expired"}` if the save timestamp is older than the configured duration | ✅ Done |
+| MP-46  | The server shall support TLS via `--tls-cert=<path>` and `--tls-key=<path>` CLI arguments; if both are provided it listens on `wss://`; otherwise plain `ws://` (LAN-compatible, backward-compatible) **➜ Neubau:** `WRS_TLS_CERT` and `WRS_TLS_KEY`, or a web server in front. | ✅ Done |
+| MP-47  | The host may set an optional game password at create time (`settings.password`); joining players must supply the matching password; wrong-password attempts are rejected with `{"type":"error","message":"wrong password"}`; reconnect via session token requires no password **➜ Neubau:** A password of the server for creating games; the code is enough for joining. | ✅ Done |
+| MP-48  | The server shall rate-limit per source IP: after `MAX_FAILED_ATTEMPTS` (10) failed credential attempts (wrong password or invalid token) within `ATTEMPT_WINDOW_SEC` (60 s), further connections from that IP are immediately rejected with `{"type":"error","message":"rate limited"}` and closed **➜ Neubau:** 10 failed attempts in 10 minutes. | ✅ Done |
+| MP-49  | The server shall support a `--token-expiry=<seconds>` CLI argument (default 0 = disabled); when set, reconnect tokens from sessions resumed from save are rejected with `{"type":"error","message":"token expired"}` if the save timestamp is older than the configured duration **➜ Neubau:** Tickets do not expire; the creator can replace those of others. | ✅ Done |
 
 ### Lobby UX & Token Management (Phase 3)
 
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
-| MP-50  | The lobby shall provide a "Secure (wss://)" checkbox next to the server address field; toggling it rewrites the scheme prefix in the URL field; typing `wss://` or `ws://` directly syncs the checkbox; the checkbox defaults to enabled when the client was launched with `--tls-cert` | ✅ Done |
-| MP-51  | Each saved session token shall store the server URL it was issued from; the saved-games list shall only display entries whose stored server URL matches the currently configured server address; the list shall update live when the URL or Secure checkbox changes | ✅ Done |
-| MP-52  | When the server is reachable and responds with `"no saved game with code …"` during a resume or reconnect attempt, the client shall automatically remove the corresponding token entry from its local store so stale entries do not persist in the saved-games list | ✅ Done |
-| MP-53  | The "game already started" reconnect fallback during a join attempt shall only activate if the client received a `game_joined` response in the current session, and shall only use that session's own player token; this prevents multiple clients running from the same directory from accidentally claiming each other's player slots via the shared token file | ✅ Done |
-| MP-54  | A new player may join a running game (`IN_PROGRESS`) if a human-configured slot was started as an AI placeholder (no human joined before game start); the server converts that slot from AI to human, issues a token, and sends `game_joined` + (deferred) `game_started` to the new client | ✅ Done |
-| MP-55  | When all human players disconnect simultaneously, AI takeover is suspended (reconnect timers are cleared) and the abandon timer starts immediately; no turns are resolved while no human is connected; on reconnect the abandon timer is cancelled and reconnect timers are re-armed for any remaining disconnected players | ✅ Done |
-| MP-56  | The lobby Join button auto-detects whether reconnect or a fresh join is needed: if a stored token exists for the entered game code the reconnect/load flow is used; otherwise a fresh `join_game` is sent; when the reconnect flow exhausts all tokens it falls through to a fresh `join_game` automatically; the separate "Resume Saved Game" button and code field are removed | ✅ Done |
+| MP-50  | The lobby shall provide a "Secure (wss://)" checkbox next to the server address field; toggling it rewrites the scheme prefix in the URL field; typing `wss://` or `ws://` directly syncs the checkbox; the checkbox defaults to enabled when the client was launched with `--tls-cert` **➜ Neubau:** The scheme can be typed with the address; without encryption, it is shown. | ✅ Done |
+| MP-51  | Each saved session token shall store the server URL it was issued from; the saved-games list shall only display entries whose stored server URL matches the currently configured server address; the list shall update live when the URL or Secure checkbox changes **➜ Neubau:** The list shows the games of all servers. | ✅ Done |
+| MP-52  | When the server is reachable and responds with `"no saved game with code …"` during a resume or reconnect attempt, the client shall automatically remove the corresponding token entry from its local store so stale entries do not persist in the saved-games list **➜ Neubau:** They are shown as gone, the player removes them. | ✅ Done |
+| MP-53  | The "game already started" reconnect fallback during a join attempt shall only activate if the client received a `game_joined` response in the current session, and shall only use that session's own player token; this prevents multiple clients running from the same directory from accidentally claiming each other's player slots via the shared token file **➜ Neubau:** Not needed: the app repeats with the same ticket. | ✅ Done |
+| MP-54  | A new player may join a running game (`IN_PROGRESS`) if a human-configured slot was started as an AI placeholder (no human joined before game start); the server converts that slot from AI to human, issues a token, and sends `game_joined` + (deferred) `game_started` to the new client **➜ Neubau:** Not built; joining ends with the start. | ✅ Done |
+| MP-55  | When all human players disconnect simultaneously, AI takeover is suspended (reconnect timers are cleared) and the abandon timer starts immediately; no turns are resolved while no human is connected; on reconnect the abandon timer is cancelled and reconnect timers are re-armed for any remaining disconnected players **➜ Neubau:** Rests in the same way. | ✅ Done |
+| MP-56  | The lobby Join button auto-detects whether reconnect or a fresh join is needed: if a stored token exists for the entered game code the reconnect/load flow is used; otherwise a fresh `join_game` is sent; when the reconnect flow exhausts all tokens it falls through to a fresh `join_game` automatically; the separate "Resume Saved Game" button and code field are removed **➜ Neubau:** Joining and own games are separate; the list opens own ones. | ✅ Done |
 
 ### Cloud-Hosting (Phase 3)
 
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
-| MP-57  | The lobby shall display a "Use Public Server" button that auto-fills the server address field with `ServerConfig.PUBLIC_SERVER_HOST:PORT` and sets the Secure checkbox to `ServerConfig.PUBLIC_SERVER_TLS`; the button is hidden when `PUBLIC_SERVER_HOST` is empty | ✅ Done |
+| MP-57  | The lobby shall display a "Use Public Server" button that auto-fills the server address field with `ServerConfig.PUBLIC_SERVER_HOST:PORT` and sets the Secure checkbox to `ServerConfig.PUBLIC_SERVER_TLS`; the button is hidden when `PUBLIC_SERVER_HOST` is empty **➜ Neubau:** No public server yet; the web version suggests its own. | ✅ Done |
 | MP-58  | At startup the server shall scan `user://mp_saves/` and restore any saved sessions found there; restored sessions immediately start their abandon timer so disconnected slots are taken over by AI; clients can reconnect via their stored token | ✅ Done |
-| MP-59  | The server shall support a `--max-sessions=<n>` CLI argument (default 0 = unlimited); when the limit is reached, `create_game` requests are rejected with `{"type":"error","message":"server full"}` | ✅ Done |
+| MP-59  | The server shall support a `--max-sessions=<n>` CLI argument (default 0 = unlimited); when the limit is reached, `create_game` requests are rejected with `{"type":"error","message":"server full"}` **➜ Neubau:** `WRS_MAX_GAMES`, 200 by default. | ✅ Done |
 
 ### Combat Report Delivery (FUT-22 / FUT-28)
 
@@ -729,14 +729,14 @@
 | MP-60 | The server shall accumulate combat reports for disconnected players across all turns until the player reconnects and acknowledges receipt; reports are never discarded due to a new turn resolution | ✅ Done |
 | MP-61 | After the client has dismissed all combat reports, it shall send a `reports_acked` message; the server clears the stored reports for that player upon receipt                          | ✅ Done |
 | MP-62 | When AI permanently takes over a player's slot (reconnect timeout), the server shall discard any accumulated combat reports for that player                                             | ✅ Done |
-| MP-63 | When a new human player joins a running game (mid-game join, MP-54), only the most recent turn's combat reports shall be delivered; reports from earlier turns (played by AI) are discarded after acknowledgement | ✅ Done |
+| MP-63 | When a new human player joins a running game (mid-game join, MP-54), only the most recent turn's combat reports shall be delivered; reports from earlier turns (played by AI) are discarded after acknowledgement **➜ Neubau:** Not built, see MP-54. | ✅ Done |
 | MP-64 | Human players shall be able to activate shield lines in multiplayer: `activate_shield` order sent via `NetworkClient` → validated in `game_session._validate_order` → applied via `_game._try_activate_shield` in `_apply_human_orders` | ✅ Done |
 | MP-65 | Human players shall be able to place station build sites in multiplayer: `build_station` order (world position) sent via `NetworkClient` → validated at apply time → `_game._place_station_for_player` | ✅ Done |
 | MP-66 | Human players shall be able to start battery construction on own operative stations in multiplayer: `build_station_battery` order (station id) sent via `NetworkClient` → validated at apply time | ✅ Done |
 | MP-67 | AI patrol orders (I1) and intercept orders (J1) shall be applied in `game_session._apply_ai_orders`, mirroring the main.gd single-player handling | ✅ Done |
 | MP-68 | `game_session._apply_ai_orders` shall pass `current_turn` to `AiController.execute_turn` to enable staggered coordinated attacks (K3) | ✅ Done |
 | MP-69 | Fleet distance calculation in `game_session` shall use world-space positions (`source.position`, `_get_entity_world_pos`) instead of screen-space `global_position` | ✅ Done |
-| MP-70 | A human player shall be able to reclaim a slot that was permanently taken over by AI (`ai_permanent = true`) via a fresh `join_game` (`reconnect_player()` itself flatly refuses an `ai_permanent` slot — its token is dead by then). `join_player` in `IN_PROGRESS` state considers such slots as available, **including slot 0 (the host)**: the slot search otherwise starts at slot 1 to stop a stranger grabbing the host identity while the host is still genuinely reconnectable, but once `ai_permanent` is true there is no more "still reconnectable" left to protect, and reconnect being flatly refused means slot 0 would otherwise have no way back in at all short of a full server restart (found live 2026-07-24: the host was locked out of their own game until the server was restarted, which silently drops `ai_permanent` since `resume_from_save()` doesn't persist it). The existing `_players` entry is updated in place (new `peer_id`, new `token`, `ai_permanent` cleared, `orders_submitted` preserved if AI already submitted for the current turn). **[#59]** The name-uniquing on this path shall EXCLUDE the slot being reclaimed (`_unique_player_name(name, target_slot)`): the slot still carries its old name at that moment, so rejoining under the name you already had collided with yourself and returned a suffixed name ("Player 2" → "Player 2 2"), compounding over repeated takeover/reclaim cycles. The game state is converted back to human (`is_ai = false`) and a `game_started` snapshot is sent to the rejoining player. | ✅ Done |
+| MP-70 | A human player shall be able to reclaim a slot that was permanently taken over by AI (`ai_permanent = true`) via a fresh `join_game` (`reconnect_player()` itself flatly refuses an `ai_permanent` slot — its token is dead by then). `join_player` in `IN_PROGRESS` state considers such slots as available, **including slot 0 (the host)**: the slot search otherwise starts at slot 1 to stop a stranger grabbing the host identity while the host is still genuinely reconnectable, but once `ai_permanent` is true there is no more "still reconnectable" left to protect, and reconnect being flatly refused means slot 0 would otherwise have no way back in at all short of a full server restart (found live 2026-07-24: the host was locked out of their own game until the server was restarted, which silently drops `ai_permanent` since `resume_from_save()` doesn't persist it). The existing `_players` entry is updated in place (new `peer_id`, new `token`, `ai_permanent` cleared, `orders_submitted` preserved if AI already submitted for the current turn). **[#59]** The name-uniquing on this path shall EXCLUDE the slot being reclaimed (`_unique_player_name(name, target_slot)`): the slot still carries its old name at that moment, so rejoining under the name you already had collided with yourself and returned a suffixed name ("Player 2" → "Player 2 2"), compounding over repeated takeover/reclaim cycles. The game state is converted back to human (`is_ai = false`) and a `game_started` snapshot is sent to the rejoining player. **➜ Neubau:** The player returns with the own ticket (MP-39). | ✅ Done |
 | MP-71 | `send_fleet` orders shall support **stations** as source and/or target (entity IDs ≥ `STATION_ID_OFFSET`), not only systems: `game_session._validate_send_fleet` / `_apply_send_fleet` resolve the source as a system or an own operative station (debiting that garrison incl. carriers), accept any system/station target (`_get_entity_world_pos != ZERO`), and the shared main.gd arrival loop routes station-targeted fleets. This enables launching carriers and reinforcing/attacking stations in multiplayer. | ✅ Done |
 | MP-72 | The per-turn order queue (`game_session.handle_message`) shall enqueue `build_station`, `build_station_battery`, `build_station_carrier` and `activate_shield` (previously these had apply+validate handlers but were missing from the queue match and were silently dropped, leaving MP-64/MP-65/MP-66 non-functional). | ✅ Done |
 | MP-73 | Human players shall be able to dispatch **patrol** and **intercept** fleets in multiplayer: `patrol`/`intercept` orders sent via `NetworkClient` (`send_patrol`/`send_intercept`, source system + free-space point + ship counts) → enqueued in `handle_message` → validated (`_validate_patrol_intercept`: own system, non-empty) → applied via `_apply_patrol` / `_apply_intercept` (counts clamped to garrison; intercept uses the EF-20a boosted travel time). The client fleet is optimistic and reconciled by the next server state. | ✅ Done |
@@ -748,15 +748,15 @@
 
 | ID    | Requirement                                                                                                                                                                             | Status  |
 |-------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
-| GB-01 | The server shall respond to an unauthenticated `list_games` request with a `game_list` message containing all sessions that are explicitly public (`_public == true`) and in LOBBY state; IN_PROGRESS and FINISHED sessions are never included | ✅ Done |
-| GB-02 | Each entry in `game_list` shall contain: `game_code`, `state`, `password_protected`, `open_human_slots`, `total_human_slots`, `players` (names) and the game settings (`galaxy_size`, `combat_balance`, `fow`, `victory`, `slow_mode`) | ✅ Done |
-| GB-03 | The server shall enforce an IP-based cooldown of 2 seconds between `list_games` requests; excess requests shall receive an `error` response (`"list_games rate limited"`) and shall not count as auth errors | ✅ Done |
-| GB-04 | The lobby shall contain a "Browse Open Games" toggle that reveals a collapsible panel; on open the game list is fetched from the configured server immediately | ✅ Done |
-| GB-05 | Each row in the browse view shall display all relevant parameters in full before joining: game code, password indicator, slow-mode indicator, state, player count (current/total), player names, galaxy size, combat balance, fog of war (on/off), and victory condition; the Join button is only active when `open_human_slots > 0` | ✅ Done |
-| GB-06 | Clicking "Join" in a browse row shall fill in the game code field and start the standard join flow; for password-protected games the password field shall receive focus | ✅ Done |
-| GB-07 | A "Refresh" button in the browse panel shall reload the game list; a client-side debounce of 1 second prevents rapid consecutive requests | ✅ Done |
-| GB-08 | The CreatePanel shall contain a "Public game" checkbox; only when checked is the game included in the game browser list; default is unchecked (private) | ✅ Done |
-| GB-09 | The server shall close a public lobby automatically if the game has not started within a configurable timeout: 30 minutes for real-time games (default), 7 days for slow-mode games (default); private lobbies have no timeout; the timer starts at creation and is cancelled only when the game starts; it is unaffected by players joining or leaving | ✅ Done |
+| GB-01 | The server shall respond to an unauthenticated `list_games` request with a `game_list` message containing all sessions that are explicitly public (`_public == true`) and in LOBBY state; IN_PROGRESS and FINISHED sessions are never included **➜ Neubau:** Games with a place for everybody that wait for players. | ✅ Done |
+| GB-02 | Each entry in `game_list` shall contain: `game_code`, `state`, `password_protected`, `open_human_slots`, `total_human_slots`, `players` (names) and the game settings (`galaxy_size`, `combat_balance`, `fow`, `victory`, `slow_mode`) **➜ Neubau:** Without names and code. | ✅ Done |
+| GB-03 | The server shall enforce an IP-based cooldown of 2 seconds between `list_games` requests; excess requests shall receive an `error` response (`"list_games rate limited"`) and shall not count as auth errors **➜ Neubau:** The general limits per address count. | ✅ Done |
+| GB-04 | The lobby shall contain a "Browse Open Games" toggle that reveals a collapsible panel; on open the game list is fetched from the configured server immediately **➜ Neubau:** A page of its own. | ✅ Done |
+| GB-05 | Each row in the browse view shall display all relevant parameters in full before joining: game code, password indicator, slow-mode indicator, state, player count (current/total), player names, galaxy size, combat balance, fog of war (on/off), and victory condition; the Join button is only active when `open_human_slots > 0` **➜ Neubau:** Without code, names and password. | ✅ Done |
+| GB-06 | Clicking "Join" in a browse row shall fill in the game code field and start the standard join flow; for password-protected games the password field shall receive focus **➜ Neubau:** Joins at once with the name from the same page. | ✅ Done |
+| GB-07 | A "Refresh" button in the browse panel shall reload the game list; a client-side debounce of 1 second prevents rapid consecutive requests **➜ Neubau:** Without a pause between requests. | ✅ Done |
+| GB-08 | The CreatePanel shall contain a "Public game" checkbox; only when checked is the game included in the game browser list; default is unchecked (private) **➜ Neubau:** "Visible to everybody", with places that can be kept for invited players. | ✅ Done |
+| GB-09 | The server shall close a public lobby automatically if the game has not started within a configurable timeout: 30 minutes for real-time games (default), 7 days for slow-mode games (default); private lobbies have no timeout; the timer starts at creation and is cancelled only when the game starts; it is unaffected by players joining or leaving **➜ Neubau:** Every waiting game is deleted after 7 days without change. | ✅ Done |
 
 ### Wire Protocol — Message Catalogue
 
@@ -766,9 +766,9 @@
 
 | ID     | Requirement | Status |
 |--------|-------------|--------|
-| NET-01 | Every message shall be a JSON object with a `type` field, sent as a WebSocket text frame. An unknown type is ignored with a server-side warning, never a disconnect. | ✅ Done |
+| NET-01 | Every message shall be a JSON object with a `type` field, sent as a WebSocket text frame. An unknown type is ignored with a server-side warning, never a disconnect. **➜ Neubau:** An unknown or broken message is answered with an error. | ✅ Done |
 | NET-02 | The server shall route by connection state: `list_games`, `create_game`, `join_game`, `reconnect` and `load_game` are handled by the server process itself; every other message is forwarded to the `GameSession` of the game the peer belongs to. A peer that belongs to no game receives `{"type":"error","message":"not in a game"}`. | ✅ Done |
-| NET-03 | **Client → server, session layer** (each carries the `protocol` handshake field, NET-13): `list_games`; `create_game` {player_name, settings}; `join_game` {game_code, player_name, password}; `reconnect` {token}; `load_game` {game_code}; `start_game` (host only). | ✅ Done |
+| NET-03 | **Client → server, session layer** (each carries the `protocol` handshake field, NET-13): `list_games`; `create_game` {player_name, settings}; `join_game` {game_code, player_name, password}; `reconnect` {token}; `load_game` {game_code}; `start_game` (host only). **➜ Neubau:** See `packages/wrs_protocol`; the same goes for NET-04 to NET-10. | ✅ Done |
 | NET-04 | **Client → server, per-turn orders** — all validated and queued identically, applied at resolution: `set_production` {system_id, mode}; `send_fleet` {source, target, fighters, bombers, raid, …}; `patrol` {source, waypoint, fighters, bombers, cyclic}; `intercept` {source, point, fighters, bombers}; `park_carrier` {source, point, fighters, bombers, carriers}; `reload_carrier` {source, point, fighters}; `carrier_dispatch` {point, target, mode}; `carrier_repark` {point, new_point}; `activate_shield` {system_a, system_b}; `build_station` {position}; `build_station_battery` {station_id}; `build_station_carrier` {station_id}. Adding an order type requires all three of client send, queue match and apply/validate — a type missing from the queue match is silently dropped (MP-71/MP-72). | ✅ Done |
 | NET-05 | **Client → server, turn and session control:** `set_standing_orders` {orders} (persistent config, replaces the server's list — not a per-turn order); `end_turn`; `retract_turn` (slow mode); `reports_acked` (clears the stored combat reports for that player). | ✅ Done |
 | NET-06 | **Client → server, chat and diplomacy:** `chat_send` {text, recipient_id, anonymous}; `alliance_negotiate` {partner_id, notice_rounds, terms}; `alliance_set_logistics` {negotiation_id, sources, target}; `alliance_approve` {negotiation_id}; `alliance_cancel_negotiation` {negotiation_id}; `alliance_terminate` {alliance_id}. | ✅ Done |
@@ -778,9 +778,9 @@
 | NET-10 | **Server → client, chat and diplomacy:** `chat_message` {sender_id, sender_name, recipient_id, text, turn, ts, anonymous, seq, read}; `chat_history` {messages} (already filtered to what this player may see); `alliance_event` {event, …ids}, where `event` is one of `negotiation_changed`, `negotiation_approved`, `negotiation_expired`, `negotiation_failed`, `negotiation_cancelled`, `formed`, `termination_notice`, `dissolved` (AL-27). | ✅ Done |
 | NET-11 | Every state message shall be **personalised**: `game_state_update` and `turn_resolved` carry the recipient's fog-of-war-filtered state, `chat_history` only messages that player may see, and alliance events their own `partner_id` perspective. The server never broadcasts an unfiltered state. | ✅ Done |
 | NET-12 | The client shall expose each server message as a typed signal rather than requiring consumers to parse `type` themselves; the raw `message_received` signal remains available for the untyped path. | ✅ Done |
-| NET-13 | Every session-layer message (`list_games`, `create_game`, `join_game`, `reconnect`, `load_game`) shall carry `protocol: PROTOCOL_VERSION`, and the server shall reject any mismatch **before routing** with `{"type":"error","message":"protocol version mismatch: server N, client M"}` — no "update the X" verdict from the server, since it can't know from a version number alone whether the client or the server itself is the outdated side. The client localizes the message and adds the correct direction (`_localize_server_error()`: client outdated if `client < server`, server outdated if `client > server`). A missing field counts as version 0, so a build predating the handshake is rejected too. Checking these five types covers every entry path: an in-session message can only arrive after one of them was accepted. | ✅ Done |
-| NET-14 | `PROTOCOL_VERSION` **must be incremented on any change to the message catalogue** — a new, renamed or removed message type, a new required field, or a changed field meaning. There is deliberately **no backward compatibility** and no per-feature negotiation: an outdated client is rejected at connect time, which is the honest outcome and keeps the catalogue (NET-03 – NET-10) a single-version contract. | ✅ Done |
-| NET-15 | **Heartbeat:** the server sends every connected peer `{"type":"ping"}` (server → client) every `--heartbeat-interval` seconds (default `HEARTBEAT_INTERVAL_SEC_DEFAULT`); the client replies `{"type":"pong"}` (client → server) immediately on receipt. A peer with no pong for `--heartbeat-timeout` seconds (default `HEARTBEAT_TIMEOUT_SEC_DEFAULT`) is closed and treated exactly as a normal disconnect (`on_player_disconnected`), so the existing reconnect-window / AI-takeover / abandon-timer machinery (MP-26 – MP-34) engages the same way it would for a clean close. Without this, a connection that never reaches `WebSocketPeer.STATE_CLOSED` on its own — a backgrounded or killed browser tab, or a network path that silently drops packets without a clean close frame or TCP reset — leaves its game slot "connected" forever, since none of those timers ever start. Added in `PROTOCOL_VERSION` 2 (NET-14): an older client would never reply to a ping it doesn't recognise and would be silently timed out instead of cleanly rejected at connect. | ✅ Done |
+| NET-13 | Every session-layer message (`list_games`, `create_game`, `join_game`, `reconnect`, `load_game`) shall carry `protocol: PROTOCOL_VERSION`, and the server shall reject any mismatch **before routing** with `{"type":"error","message":"protocol version mismatch: server N, client M"}` — no "update the X" verdict from the server, since it can't know from a version number alone whether the client or the server itself is the outdated side. The client localizes the message and adds the correct direction (`_localize_server_error()`: client outdated if `client < server`, server outdated if `client > server`). A missing field counts as version 0, so a build predating the handshake is rejected too. Checking these five types covers every entry path: an in-session message can only arrive after one of them was accepted. **➜ Neubau:** `protocolVersion` in every request and in `Hello`. | ✅ Done |
+| NET-14 | `PROTOCOL_VERSION` **must be incremented on any change to the message catalogue** — a new, renamed or removed message type, a new required field, or a changed field meaning. There is deliberately **no backward compatibility** and no per-feature negotiation: an outdated client is rejected at connect time, which is the honest outcome and keeps the catalogue (NET-03 – NET-10) a single-version contract. **➜ Neubau:** `protocolVersion`. | ✅ Done |
+| NET-15 | **Heartbeat:** the server sends every connected peer `{"type":"ping"}` (server → client) every `--heartbeat-interval` seconds (default `HEARTBEAT_INTERVAL_SEC_DEFAULT`); the client replies `{"type":"pong"}` (client → server) immediately on receipt. A peer with no pong for `--heartbeat-timeout` seconds (default `HEARTBEAT_TIMEOUT_SEC_DEFAULT`) is closed and treated exactly as a normal disconnect (`on_player_disconnected`), so the existing reconnect-window / AI-takeover / abandon-timer machinery (MP-26 – MP-34) engages the same way it would for a clean close. Without this, a connection that never reaches `WebSocketPeer.STATE_CLOSED` on its own — a backgrounded or killed browser tab, or a network path that silently drops packets without a clean close frame or TCP reset — leaves its game slot "connected" forever, since none of those timers ever start. Added in `PROTOCOL_VERSION` 2 (NET-14): an older client would never reply to a ping it doesn't recognise and would be silently timed out instead of cleanly rejected at connect. **➜ Neubau:** The app sends the ping. | ✅ Done |
 
 ---
 
@@ -834,6 +834,7 @@
 | SV-14 | After loading, the player-transition screen shall appear for the restored current player, as if the turn were just starting | ✅ Done |
 
 ### Multiplayer Server-Side Save (Phase 2)
+> **➜ Neubau:** Every change is written to one SQLite file at once, tickets only as a hash. The app keeps its tickets.
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
@@ -843,6 +844,7 @@
 | SV-18 | The client shall persist the session token and player_id for each game to `user://mp_tokens.json` when the game is joined, so sessions can later be resumed | ✅ Done |
 
 ### Multiplayer Session Resumption (Phase 2)
+> **➜ Neubau:** Not needed: games survive a restart of the server, and the ticket opens them again.
 
 | ID    | Requirement                                                                                                   | Status |
 |-------|---------------------------------------------------------------------------------------------------------------|--------|
@@ -859,7 +861,7 @@
 ---
 
 ## Slow Mode / Play-by-Mail (FUT-28)
-> **➜ Neubau:** Option, not built.
+> **➜ Neubau:** Not built as a mode of its own. A time per round of up to 7 days covers most of it; the round is played early once all have finished, and there is no fixed hour (SM-01 to SM-06). Finishing can be taken back in every game (SM-12).
 
 > Extension of FUT-22 multiplayer: turns resolve at a fixed daily UTC time instead of when all players submit.
 > Players may adjust orders freely until the deadline and retract a prior submission at any time.
@@ -954,7 +956,7 @@
 | AN-11 | Font sizes scale with screen DPI so text is legible on small screens | ✅ Phase 5 |
 | AN-12 | HUD panels (top bar, bottom bar, send panel) reflow or resize for narrow screens (< 600 dp width) | ✅ Phase 5 |
 | AN-13 | Combat report screen and setup screen are fully operable with touch only | ✅ Phase 5 |
-| AN-14 | Multiplayer lobby (join/create panels) is fully operable with the on-screen keyboard **➜ Neubau:** Comes with the network. | ✅ Phase 5 |
+| AN-14 | Multiplayer lobby (join/create panels) is fully operable with the on-screen keyboard **➜ Neubau:** Forms scroll the field into view; not tried on a phone yet. | ✅ Phase 5 |
 | AN-15 | The game detects touch capability at runtime (`DisplayServer.is_touchscreen_available()`) and activates touch mode accordingly; desktop layout unchanged **➜ Neubau:** Finger and mouse are told apart at every input, not by device. | ✅ Phase 1 |
 
 ### Build & Export

@@ -39,7 +39,7 @@ class _PactSheetState extends State<PactSheet> {
     final theirs = offer(mine: false), ours = offer(mine: true);
     final said = _said(other), pact = view.pact;
     Widget button(String text, Command command) => OutlinedButton(
-      onPressed: () => session.give(command),
+      onPressed: session.canPlan ? () => session.give(command) : null,
       child: Text(text),
     );
 
@@ -53,7 +53,7 @@ class _PactSheetState extends State<PactSheet> {
         },
         [
           OutlinedButton(
-            onPressed: () => session.takeBack(said),
+            onPressed: session.canPlan ? () => session.takeBack(said) : null,
             child: Text(l.takeBack),
           ),
         ],

@@ -63,9 +63,9 @@ class SaveInfo {
 }
 
 class SaveStore {
-  SaveStore(this._storage);
+  SaveStore(this.storage);
 
-  final TextStorage _storage;
+  final TextStorage storage;
 
   // Saves run one after another, so an older one never replaces a newer one.
   Future<void> _last = Future.value();
@@ -75,7 +75,7 @@ class SaveStore {
   /// Whether the player wants the small map in the corner.
   Future<bool> showsOverview() async {
     try {
-      return await _storage.read(_overview) != 'off';
+      return await storage.read(_overview) != 'off';
     } on Object {
       return true;
     }
@@ -83,7 +83,7 @@ class SaveStore {
 
   Future<void> setShowsOverview({required bool on}) async {
     try {
-      await _storage.write(_overview, on ? 'on' : 'off');
+      await storage.write(_overview, on ? 'on' : 'off');
     } on Object {
       // Then it is only forgotten.
     }
@@ -93,7 +93,7 @@ class SaveStore {
 
   Future<ModelServer> modelServer() async {
     try {
-      if (jsonDecode(await _storage.read(_model) ?? '') case [
+      if (jsonDecode(await storage.read(_model) ?? '') case [
         final String address,
         final String model,
       ]) {
@@ -107,7 +107,7 @@ class SaveStore {
 
   Future<void> setModelServer(ModelServer server) async {
     try {
-      await _storage.write(_model, jsonEncode([server.address, server.model]));
+      await storage.write(_model, jsonEncode([server.address, server.model]));
     } on Object {
       // Then it is only forgotten.
     }
@@ -117,12 +117,12 @@ class SaveStore {
   Future<List<SaveInfo>> list() async {
     await _last;
     final infos = <SaveInfo>[];
-    for (final key in await _storage.keys()) {
+    for (final key in await storage.keys()) {
       if (!key.startsWith('info.')) continue;
       try {
         infos.add(
           SaveInfo.fromJson(
-            jsonDecode((await _storage.read(key))!) as Map<String, dynamic>,
+            jsonDecode((await storage.read(key))!) as Map<String, dynamic>,
           ),
         );
       } on Object {
@@ -135,7 +135,7 @@ class SaveStore {
   /// Null if the game is missing, damaged or from another version.
   Future<LocalSession?> load(String id) async {
     try {
-      final text = await _storage.read('game.$id');
+      final text = await storage.read('game.$id');
       return text == null
           ? null
           : LocalSession.fromJson(jsonDecode(text) as Map<String, dynamic>);
@@ -156,8 +156,8 @@ class SaveStore {
       isOver: session.isOver,
     );
     final done = _last.then((_) async {
-      await _storage.write('game.${info.id}', game);
-      await _storage.write('info.${info.id}', jsonEncode(info.toJson()));
+      await storage.write('game.${info.id}', game);
+      await storage.write('info.${info.id}', jsonEncode(info.toJson()));
     });
     _last = done.catchError((_) {});
     return done;
@@ -165,7 +165,7 @@ class SaveStore {
 
   Future<void> delete(String id) async {
     await _last;
-    await _storage.remove('info.$id');
-    await _storage.remove('game.$id');
+    await storage.remove('info.$id');
+    await storage.remove('game.$id');
   }
 }

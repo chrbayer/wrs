@@ -32,7 +32,7 @@ void main() {
     await openApp(tester, store, size: size, language: language);
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
-    return tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    return localSession(tester);
   }
 
   /// The own star and the closest other one.
@@ -70,7 +70,9 @@ void main() {
     await tester.tap(find.text('Neues Spiel'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('4'));
+    await tester.pump();
     await tester.tap(find.text('Klein'));
+    await tester.pump();
     await tester.tap(find.text('Eroberung'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Spiel starten'), 100);
@@ -128,7 +130,7 @@ void main() {
     await openApp(tester, store);
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
-    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final session = localSession(tester);
     final ships = session.view.stars[home]!.force!.fighters;
     await tapStar(tester, home);
     await tapStar(tester, other);
@@ -168,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Spiel starten'));
     await tester.pumpAndSettle();
-    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final session = localSession(tester);
     expect(session.seats, [Seat.human, Seat.human, Seat.fortress]);
     expect(find.text('Spieler 1 ist an der Reihe'), findsOneWidget);
   });
@@ -179,7 +181,7 @@ void main() {
     await openApp(tester, store);
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
-    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final session = localSession(tester);
     expect(find.text('Spieler 1 ist an der Reihe'), findsOneWidget);
     expect(find.byType(Slider), findsNothing);
     expect(find.text('Runde beenden'), findsNothing);
@@ -215,13 +217,13 @@ void main() {
       newSession(humans: 3),
       (s) => s['owner'] == 1 ? {'owner': 0} : null,
     );
-    all.takeOver();
+    all.takeOverDevice();
     for (final next in [1, 2, 0, 2, 0]) {
       await all.endRound();
       expect(all.view.player, next);
       expect(all.waits, isTrue);
       expect(all.isOver, isFalse);
-      all.takeOver();
+      all.takeOverDevice();
     }
   });
 
@@ -231,7 +233,7 @@ void main() {
     await openApp(tester, store);
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
-    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final session = localSession(tester);
     Future<void> press(Finder what) async {
       await tester.ensureVisible(what);
       await tester.tap(what);
@@ -337,7 +339,7 @@ void main() {
     );
     // It has been asked while the human thinks.
     expect(advisor.open, hasLength(1));
-    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final session = localSession(tester);
     await tester.tap(find.text('Runde beenden'));
     await tester.pump();
     expect(find.text('Das Sprachmodell überlegt'), findsOneWidget);
@@ -380,7 +382,7 @@ void main() {
     await openApp(tester, store);
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
-    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final session = localSession(tester);
     final (home, other) = pair(session);
     await tapStar(tester, home);
     expect(find.textContaining('20 Jäger, 6 Bomber'), findsOneWidget);
@@ -495,7 +497,7 @@ void main() {
     await openApp(tester, store);
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
-    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final session = localSession(tester);
     expect(find.text('Aufstandsgefahr'), findsOneWidget);
     final star = session.view.ownStars.firstWhere((s) => s.unrest > 0);
     await tapStar(tester, star.id);

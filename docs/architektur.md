@@ -1,12 +1,14 @@
 # Architektur (Neubau)
 
 ```
-app/                 Flutter-App
-packages/wrs_core/   Regeln, Spielzustand, Kartengenerator
-packages/wrs_ai/     Computergegner, Simulator
+app/                     Flutter-App, Online-Teil in app/lib/online/
+server/                  Server für Online-Spiele
+packages/wrs_core/       Regeln, Spielzustand, Kartengenerator
+packages/wrs_ai/         Computergegner, Simulator
+packages/wrs_protocol/   Nachrichten zwischen App und Server, dazu der Client
 ```
 
-`wrs_core` hängt von nichts ab, `wrs_ai` nur davon. Der Aufbau folgt Fogfront (`~/Empire`).
+`wrs_core` hängt von nichts ab, `wrs_ai` und `wrs_protocol` nur davon. Der Aufbau folgt Fogfront (`~/Empire`).
 
 ## Regelkern
 
@@ -42,7 +44,7 @@ Stand 2026-12-31, mittlere Karte, je 2000 Partien: praktisch alle entschieden. M
 - Android braucht dafür das Internet-Recht und erlaubt unverschlüsselte Verbindungen, weil Server im eigenen Netz meist kein https haben.
 
 ## App
-- `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. Eine Online-Partie wird eine weitere Umsetzung, die Bildschirme bleiben gleich.
+- `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. `OnlineSession` die für ein Spiel auf einem Server. Die Bildschirme sind dieselben. Planen und Zurücknehmen steht in `GameSession`.
 - `Seat` sagt, wer einen Platz spielt: ein Mensch oder eine Art Computer. Spielen mehrere Menschen an einem Gerät, sammelt `LocalSession` ihre Befehle nacheinander. Dazwischen und nach dem Laden (`waits`) zeigt der Bildschirm nur, wer an der Reihe ist.
 - Das Handbuch (`manual_screen.dart`, Texte in den `.arb`-Dateien) nimmt alle Zahlen aus `Rules`. Ändert sich eine Regel, gehört sein Text in denselben Commit (HLP-04).
 - Befehle einer Runde bleiben bis zum Rundenende zurücknehmbar.
@@ -65,13 +67,20 @@ Stand 2026-12-31, mittlere Karte, je 2000 Partien: praktisch alle entschieden. M
 - Beschriftungen kommen über Linien und Sterne und suchen sich freie Plätze (`map/labels.dart`). Vorrang: Schiffszahl, Name von Auswahl und Ziel, Flotte, übrige Namen. Nur die übrigen Namen dürfen wegfallen. Die Plätze hängen nur vom Zoom ab, nie vom Verschieben, sonst springen sie. Flotten zeigen „Schiffe · Runden“, mit kleiner Uhr, wenn die Linie lang genug ist.
 - Auf hochkant gehaltenen Bildschirmen zeichnet `MapCamera` die Karte gedreht.
 
-## Netzwerk (Stufe 2, noch nicht gebaut)
-Übernommen wird das System aus Fogfront in seinem dann aktuellen Stand; vor Beginn dort nachsehen (`docs/architektur.md`, `server/`, `packages/empire_protocol/`). Stand 0.50.0:
+## Netzwerk
+Aus Fogfront 0.55.0 übernommen und an gleichzeitige Runden angepasst. Betrieb: [server.md](server.md).
 
-- **Tickets statt Konten:** Ein sechsstelliger Code führt in eine wartende Partie, ein geheimes Ticket gehört zu einem Platz. Der Server kennt nur den Hash. In Links steht beides hinter dem `#`.
+- **Tickets statt Konten:** Ein sechsstelliger Code führt in eine wartende Partie, ein geheimes Ticket gehört zu einem Platz. Der Server kennt nur den Hash. In Links steht beides hinter dem `#`, kommt also in keinem Protokoll eines Webservers an.
 - Die App denkt sich das Ticket selbst aus. Geht die Antwort verloren, fragt sie mit demselben noch einmal und belegt keinen zweiten Platz.
-- HTTP zum Erstellen, Beitreten und für die Übersicht, WebSocket für die Partie. Befehle tragen eine Kennung und werden nur einmal ausgeführt.
+- HTTP (`/api/…`) zum Erstellen, Beitreten und für die Übersicht, WebSocket (`/api/play`) für die Partie.
+- **Die App schickt immer den ganzen Rundenplan** (`OrdersMessage`: Runde, Befehle, fertig oder nicht), nicht einzelne Befehle. Wiederholen ist damit gefahrlos, „fertig“ lässt sich zurücknehmen, und bei Fristende gilt der letzte Plan.
+- Die Runde wird gerechnet, sobald alle anwesenden Menschen fertig sind, die noch im Spiel sind, oder die Frist endet. Nach `maxMissed` versäumten Runden oder auf Wunsch spielt der Computer den Platz. Ist kein Mensch mehr anwesend, ruht die Partie.
+- Der Server prüft jeden Befehl mit demselben `check` wie die App und schickt jedem nur seine `PlayerView`, seine Ereignisse und die Liste der Plätze. Die Art eines Computers bleibt geheim.
+- Berichte sammeln sich, bis die App sie abgeholt hat.
 - Ein Prozess, eine SQLite-Datei; je Partie läuft alles nacheinander (`Room`). Fristen und Partien überstehen Neustarts.
-- Begrenzer gegen Raten und Überlastung, offene Partien für alle, Benachrichtigungen ohne Firebase.
+- Begrenzer gegen Raten und Überlastung, offene Partien für alle.
+- Jede Änderung an den Nachrichten hebt `protocolVersion` an; alte Apps werden abgewiesen.
 
-**Anzupassen ist vor allem eines:** In Fogfront wird nacheinander gezogen, hier gleichzeitig. Statt eines aktuellen Spielers gibt es je Platz „Befehle abgegeben oder nicht". Die Runde wird ausgerechnet, sobald alle abgegeben haben oder die Frist endet.
+Ein neuer Rundenbericht öffnet sich nie über einem Blatt, das gerade gelesen wird (`GameScreen._tellNews`).
+
+Nicht übernommen, als Option: Benachrichtigungen, QR-Scanner (angezeigt wird der Code), Kurznachrichten, Rückblick, Links direkt in die Android-App.

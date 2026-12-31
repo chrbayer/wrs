@@ -3,17 +3,21 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../online/online_games.dart';
+import '../online/online_store.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
+import 'dialogs.dart';
 import 'game_screen.dart';
 import 'manual_screen.dart';
 import 'new_game_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.store});
+  const HomeScreen({super.key, required this.store, required this.online});
 
   final SaveStore store;
+  final OnlineStore online;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -57,30 +61,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final session = await widget.store.load(id);
     if (!mounted) return;
     if (session != null) return _play(session);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context).loadFailed)),
-    );
+    showMessage(context, AppLocalizations.of(context).loadFailed);
   }
 
   Future<void> _delete(String id) async {
     final l = AppLocalizations.of(context);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: Text(l.deleteQuestion),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.delete),
-          ),
-        ],
-      ),
+    final sure = await confirm(
+      context,
+      text: l.deleteQuestion,
+      action: l.delete,
     );
-    if (!(sure ?? false)) return;
+    if (!sure) return;
     await widget.store.delete(id);
     await _refresh();
   }
@@ -118,6 +109,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 latest == null
                     ? FilledButton(onPressed: _new, child: Text(l.newGame))
                     : OutlinedButton(onPressed: _new, child: Text(l.newGame)),
+                const SizedBox(height: 8),
+                OnlineGames(store: widget.online),
                 TextButton.icon(
                   onPressed: () => ManualScreen.open(context),
                   icon: const Icon(Icons.menu_book),

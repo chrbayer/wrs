@@ -58,7 +58,7 @@ class StarPanel extends StatelessWidget {
         },
       );
     }
-    final own = star.owner == view.player && !session.isOver;
+    final own = star.owner == view.player && session.canPlan;
     final sent = [
       for (final c in session.commands)
         if (c is SendFleet && c.from == star.id) c,

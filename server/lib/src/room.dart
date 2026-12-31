@@ -22,9 +22,6 @@ class Room {
   Room(this._store, this._game)
     : _clients = List.filled(_game.seats.length, null);
 
-  /// Missed rounds in a row after which the computer takes over.
-  static const maxMissed = 3;
-
   final Store _store;
   final GameRecord _game;
   final List<Client?> _clients;

@@ -1,4 +1,6 @@
 import 'package:wrs_core/wrs_core.dart';
+import 'package:wrs_protocol/wrs_protocol.dart'
+    show Notice, NoticeKind, ServerError;
 
 import 'l10n/app_localizations.dart';
 import 'session/game_session.dart';
@@ -22,7 +24,7 @@ extension GameTexts on AppLocalizations {
       : all.isMe(player)
       ? you
       : all.seats[player] == Seat.human
-      ? playerN(all.numberOf(player))
+      ? (all.names?[player]) ?? playerN(all.numberOf(player))
       : computerN(all.numberOf(player));
 
   /// Null means a computer of any kind.
@@ -35,6 +37,57 @@ extension GameTexts on AppLocalizations {
     Seat.economy => economy,
     Seat.model => languageModel,
   };
+
+  String serverError(ServerError error) => switch (error) {
+    ServerError.version => srvVersion,
+    ServerError.wrongPassword => srvPassword,
+    ServerError.unknownCode => srvUnknownCode,
+    ServerError.unknownTicket => srvUnknownTicket,
+    ServerError.tooLate => srvTooLate,
+    ServerError.serverFull => srvFull,
+    ServerError.tooManyAttempts => srvTooMany,
+    ServerError.replaced => srvReplaced,
+    ServerError.badRequest ||
+    ServerError.notAllowed ||
+    ServerError.internal => srvOther,
+  };
+
+  /// How long a round may take.
+  String limit(int? seconds) => switch (seconds) {
+    null => limitNone,
+    final s when s >= 2 * 86400 => limitDays(s ~/ 86400),
+    final s when s >= 3600 => limitHours(s ~/ 3600),
+    final s => limitMinutes(s ~/ 60),
+  };
+
+  /// Time left, as short as possible.
+  String timeLeft(Duration left) => left.inHours >= 48
+      ? leftDays(left.inDays)
+      : left.inMinutes >= 60
+      ? leftHours(left.inHours)
+      : left.inSeconds >= 60
+      ? leftMinutes(left.inMinutes)
+      : leftSeconds(left.inSeconds);
+
+  String notice(Notice notice, Players all) {
+    final me = all.isMe(notice.seat), name = player(notice.seat, all);
+    return switch (notice.kind) {
+      NoticeKind.newTicket => noticeNewTicket(name),
+      NoticeKind.missedRound => me ? noticeMissedYou : noticeMissed(name),
+      NoticeKind.away => me ? computerForYou : noticeAway(name),
+      NoticeKind.returned => me ? noticeReturnedYou : noticeReturned(name),
+    };
+  }
+
+  /// The settings of a game in one line.
+  String settings(ViewConfig config) => [
+    size(config.size),
+    goalName(config.victory),
+    '$balance: ${balanceName(config.balance)}',
+    if (config.fog) fog,
+    if (config.uprisings) uprisings,
+    if (config.pacts && config.players > 2) pacts,
+  ].join(' · ');
 
   String size(GalaxySize size) => switch (size) {
     GalaxySize.small => sizeSmall,

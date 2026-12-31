@@ -9,7 +9,7 @@ import '../session/advisor.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
-import '../theme.dart';
+import 'game_options.dart';
 
 /// Returns the new game, or nothing.
 class NewGameScreen extends StatefulWidget {
@@ -22,15 +22,12 @@ class NewGameScreen extends StatefulWidget {
 }
 
 class _NewGameScreenState extends State<NewGameScreen> {
-  int _players = 2;
+  ViewConfig _config = standardOptions;
+  int get _players => _config.players;
 
   /// The places after the first one, which is always a human. Null is a
   /// computer of any kind.
   final List<Seat?> _others = [null, null, null];
-  GalaxySize _size = GalaxySize.medium;
-  Victory _victory = Victory.dominance75;
-  Balance _balance = Balance.standard;
-  bool _fog = true, _uprisings = true, _pacts = true;
 
   final _address = TextEditingController(), _model = TextEditingController();
 
@@ -69,18 +66,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
     if (_needsModel) unawaited(widget.store.setModelServer(_server));
     final random = Random();
     final computers = Seat.values.where((s) => s.character != null).toList();
-    final state = newGame(
-      GameConfig(
-        seed: random.nextInt(1 << 32),
-        players: _players,
-        size: _size,
-        victory: _victory,
-        fog: _fog,
-        balance: _balance,
-        uprisings: _uprisings,
-        pacts: _pacts,
-      ),
-    );
+    final state = newGame(_config.withSeed(random.nextInt(1 << 32)));
     Navigator.pop(
       context,
       LocalSession(
@@ -107,16 +93,17 @@ class _NewGameScreenState extends State<NewGameScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _Choice(
+                Choice(
                   title: l.players,
                   values: const [2, 3, 4],
                   selected: _players,
                   name: (n) => '$n',
-                  onChanged: (n) => setState(() => _players = n),
+                  onChanged: (n) =>
+                      setState(() => _config = _config.copyWith(players: n)),
                 ),
-                _Place(player: 0, child: Text(l.seatName(Seat.human))),
+                Place(player: 0, child: Text(l.seatName(Seat.human))),
                 for (var i = 0; i < _players - 1; i++)
-                  _Place(
+                  Place(
                     player: i + 1,
                     child: DropdownButton<Seat?>(
                       isExpanded: true,
@@ -158,51 +145,10 @@ class _NewGameScreenState extends State<NewGameScreen> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                _Choice(
-                  title: l.galaxy,
-                  values: GalaxySize.values,
-                  selected: _size,
-                  name: l.size,
-                  onChanged: (s) => setState(() => _size = s),
+                GameOptions(
+                  config: _config,
+                  onChanged: (c) => setState(() => _config = c),
                 ),
-                _Choice(
-                  title: l.goal,
-                  values: Victory.values,
-                  selected: _victory,
-                  name: l.goalName,
-                  hint: l.goalHint(_victory),
-                  onChanged: (v) => setState(() => _victory = v),
-                ),
-                _Choice(
-                  title: l.balance,
-                  values: Balance.values,
-                  selected: _balance,
-                  name: l.balanceName,
-                  hint: l.balanceHint(_balance.defense),
-                  onChanged: (b) => setState(() => _balance = b),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l.fog),
-                  subtitle: Text(l.fogHint),
-                  value: _fog,
-                  onChanged: (on) => setState(() => _fog = on),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l.uprisings),
-                  subtitle: Text(l.uprisingsHint),
-                  value: _uprisings,
-                  onChanged: (on) => setState(() => _uprisings = on),
-                ),
-                if (_players > 2)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l.pacts),
-                    subtitle: Text(l.pactsHint),
-                    value: _pacts,
-                    onChanged: (on) => setState(() => _pacts = on),
-                  ),
                 const SizedBox(height: 16),
                 FilledButton(onPressed: _start, child: Text(l.start)),
               ],
@@ -212,71 +158,4 @@ class _NewGameScreenState extends State<NewGameScreen> {
       ),
     );
   }
-}
-
-/// Who plays with which colour.
-class _Place extends StatelessWidget {
-  const _Place({required this.player, required this.child});
-
-  final int player;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: Row(
-      children: [
-        Icon(Icons.circle, size: 14, color: colorOf(player)),
-        const SizedBox(width: 12),
-        Expanded(child: child),
-      ],
-    ),
-  );
-}
-
-class _Choice<T> extends StatelessWidget {
-  const _Choice({
-    required this.title,
-    required this.values,
-    required this.selected,
-    required this.name,
-    required this.onChanged,
-    this.hint,
-  });
-
-  final String title;
-  final List<T> values;
-  final T selected;
-  final String Function(T) name;
-  final void Function(T) onChanged;
-  final String? hint;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (final v in values)
-              ChoiceChip(
-                label: Text(name(v)),
-                selected: v == selected,
-                onSelected: (_) => onChanged(v),
-              ),
-          ],
-        ),
-        if (hint case final hint?)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(hint, style: Theme.of(context).textTheme.bodySmall),
-          ),
-      ],
-    ),
-  );
 }

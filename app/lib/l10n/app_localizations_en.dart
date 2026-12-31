@@ -788,4 +788,388 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get modelFailed =>
       'The language model gave no usable answer. The normal computer has decided.';
+
+  @override
+  String get online => 'Online';
+
+  @override
+  String get createOnline => 'Create an online game';
+
+  @override
+  String get joinOnline => 'Join with a code';
+
+  @override
+  String get openGames => 'Open games';
+
+  @override
+  String get openGamesHint => 'Anybody can join these games.';
+
+  @override
+  String get openGamesNone => 'No game is waiting for players at the moment.';
+
+  @override
+  String get server => 'Server';
+
+  @override
+  String get serverHint => 'e.g. games.example.org or 192.168.1.10:8080';
+
+  @override
+  String get serverChange => 'Change';
+
+  @override
+  String get serverInvalid => 'Please enter the address of a server.';
+
+  @override
+  String get serverPassword => 'Password of the server';
+
+  @override
+  String get legal => 'Legal notice and privacy';
+
+  @override
+  String get legalNone => 'This server does not name an operator.';
+
+  @override
+  String legalServer(String host) {
+    return 'As stated by $host';
+  }
+
+  @override
+  String get yourName => 'Your name';
+
+  @override
+  String get nameMissing => 'Please enter a name.';
+
+  @override
+  String get seatOpen => 'Player';
+
+  @override
+  String get seatFree => 'Free';
+
+  @override
+  String get seatFreeForAll => 'Free for everybody';
+
+  @override
+  String get seatFreeInvited => 'Free for invited players';
+
+  @override
+  String get visibleToAll => 'Visible to everybody';
+
+  @override
+  String get visibleToAllHint =>
+      'Anybody on this server can join. Nobody sees names or the code.';
+
+  @override
+  String get timeForRound => 'Time per round';
+
+  @override
+  String get limitNone => 'No limit';
+
+  @override
+  String limitDays(int n) {
+    return '$n days';
+  }
+
+  @override
+  String limitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String limitMinutes(int n) {
+    return '$n minutes';
+  }
+
+  @override
+  String get limitHint =>
+      'Once all have finished, the game goes on at once. If the time runs out before, what has been planned so far counts. The computer plays for those who miss the limit three times in a row, until they return.';
+
+  @override
+  String get visibleNeedsLimit => 'A limit is advisable with strangers.';
+
+  @override
+  String get createGame => 'Create game';
+
+  @override
+  String get join => 'Join';
+
+  @override
+  String get codeOrLink => 'Code or link';
+
+  @override
+  String get codeInvalid => 'This is neither a code nor a link to a game.';
+
+  @override
+  String get waitingForPlayers => 'Waiting for players';
+
+  @override
+  String get gameCode => 'Code for joining';
+
+  @override
+  String get copyLink => 'Copy link';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get inviteHint =>
+      'Send the code or the link to the other players. They need the same server. The game starts by itself once everybody is there.';
+
+  @override
+  String get listedHint => 'The game is also in the list of open games.';
+
+  @override
+  String get startNow => 'Start now';
+
+  @override
+  String get startNowHint => 'The computer takes the free places.';
+
+  @override
+  String get leaveGame => 'Leave game';
+
+  @override
+  String get leaveQuestion => 'Leave the game? Your place becomes free again.';
+
+  @override
+  String get leaveCreatorQuestion =>
+      'Leave the game? It will be deleted for everybody.';
+
+  @override
+  String get connecting => 'Connecting …';
+
+  @override
+  String get unreachable => 'The server cannot be reached.';
+
+  @override
+  String get retry => 'Try again';
+
+  @override
+  String get reconnect => 'Continue here';
+
+  @override
+  String get refresh => 'Refresh';
+
+  @override
+  String get srvVersion =>
+      'App and server do not fit together. Please update both.';
+
+  @override
+  String get srvPassword => 'The password is wrong.';
+
+  @override
+  String get srvUnknownCode => 'No waiting game has this code.';
+
+  @override
+  String get srvUnknownTicket =>
+      'This access is no longer valid, or the game has been deleted.';
+
+  @override
+  String get srvTooLate => 'Too late: the game has started already or is full.';
+
+  @override
+  String get srvFull => 'The server is full.';
+
+  @override
+  String get srvTooMany => 'Too many attempts. Please try again later.';
+
+  @override
+  String get srvReplaced => 'The game is open on another device.';
+
+  @override
+  String get srvOther => 'The server refused the request.';
+
+  @override
+  String get statusGone => 'No longer on the server';
+
+  @override
+  String get statusLobby => 'Waiting for players';
+
+  @override
+  String get statusYourTurn => 'Your turn';
+
+  @override
+  String get statusWaiting => 'Waiting for the others';
+
+  @override
+  String leftDays(int n) {
+    return '$n days left';
+  }
+
+  @override
+  String leftHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n hours left',
+      one: '1 hour left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String leftMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes left',
+      one: '1 minute left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String leftSeconds(int n) {
+    return '$n s left';
+  }
+
+  @override
+  String get removeGameQuestion =>
+      'Take the game off the list? Without the link to your place, you cannot return.';
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String waitingFor(String names) {
+    return 'Waiting for $names';
+  }
+
+  @override
+  String othersReady(String names) {
+    return 'Finished: $names';
+  }
+
+  @override
+  String get noConnection => 'No connection, trying again';
+
+  @override
+  String get computerForYou => 'The computer plays for you';
+
+  @override
+  String get takeOver => 'Play again yourself';
+
+  @override
+  String get reopen => 'Change it after all';
+
+  @override
+  String get handOver => 'Leave it to the computer';
+
+  @override
+  String get handOverQuestion =>
+      'The computer plays for you until you return. The others no longer have to wait for you.';
+
+  @override
+  String get otherDevice => 'Play on another device';
+
+  @override
+  String get ticketWarning =>
+      'Whoever has this link plays this place. Only give it to the person it belongs to.';
+
+  @override
+  String get newTicket => 'New access';
+
+  @override
+  String newTicketQuestion(String name) {
+    return 'Create a new link for $name? The old one will no longer work. All players will be told.';
+  }
+
+  @override
+  String get seatConnected => 'connected';
+
+  @override
+  String get seatOffline => 'not connected';
+
+  @override
+  String get seatReady => 'finished';
+
+  @override
+  String get seatPlanning => 'still planning';
+
+  @override
+  String get seatAway => 'replaced by the computer';
+
+  @override
+  String missedN(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'missed $n limits',
+      one: 'missed 1 limit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String noticeNewTicket(String name) {
+    return '$name was given a new access.';
+  }
+
+  @override
+  String noticeMissed(String name) {
+    return '$name did not finish in time.';
+  }
+
+  @override
+  String get noticeMissedYou => 'You did not finish in time.';
+
+  @override
+  String noticeAway(String name) {
+    return 'The computer now plays for $name.';
+  }
+
+  @override
+  String noticeReturned(String name) {
+    return '$name is playing again.';
+  }
+
+  @override
+  String get noticeReturnedYou => 'You are playing again.';
+
+  @override
+  String get manualOnline => 'Playing online';
+
+  @override
+  String manualOnlineText(int missed) {
+    return 'One player creates the game and sends the code or the link to the others. Nobody needs an account: the access to your place is kept on your device.\n\nAll plan at the same time. With \"End round\" you have finished. While others are still planning, you can open your plan again and change it. Once all have finished, the round is played at once. If the time runs out before, your plan counts as it is.\n\nThe computer plays for those who miss the limit $missed times in a row, until they return. You can also take a break: tap the line below the title bar. It also shows who is still planning, and lets you continue on another device.';
+  }
+
+  @override
+  String humansN(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n humans',
+      one: '1 human',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String freeN(int n) {
+    return '$n free';
+  }
+
+  @override
+  String invitedN(int n) {
+    return '$n for invited players';
+  }
+
+  @override
+  String computersN(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n computers',
+      one: '1 computer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get computer => 'Computer';
 }

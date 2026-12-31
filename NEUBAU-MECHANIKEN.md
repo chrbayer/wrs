@@ -1,7 +1,7 @@
 # Neubau: Liste aller Spielmechaniken
 
 > Stand 2026-12-31. Christoph hat die Einstufung an diesem Tag bestätigt: am Anfang möglichst einfach, dann erweitern. Die Spalte „Entscheidung" ist für spätere Änderungen.
-> Quelle der Regeln ist `REQUIREMENTS.md` (Kennungen in Klammern). **Stufe 1 ist gebaut.** Aus Stufe 2 sind fertig: Bomber, Batterien, gezielte Zerstörung, Jägermoral, Kampfbalance, Radarpunkte, Aufstände (einfache Fassung), Daueraufträge, Taktiken, Hotseat, Bündnisse zu zweit, Handbuch, ausführliche Kampfberichte, Sprachmodell in Grundfassung. Von Stufe 2 fehlt damit nur noch das Netzwerk. Die geltenden Regeln stehen in [docs/regeln.md](docs/regeln.md).
+> Quelle der Regeln ist `REQUIREMENTS.md` (Kennungen in Klammern). **Stufe 1 ist gebaut.** Aus Stufe 2 sind fertig: Bomber, Batterien, gezielte Zerstörung, Jägermoral, Kampfbalance, Radarpunkte, Aufstände (einfache Fassung), Daueraufträge, Taktiken, Hotseat, Bündnisse zu zweit, Handbuch, ausführliche Kampfberichte, Sprachmodell in Grundfassung, Netzwerk. **Damit ist Stufe 2 vollständig**, alles Weitere sind Optionen. Die geltenden Regeln stehen in [docs/regeln.md](docs/regeln.md).
 
 ## Grundsatz
 
@@ -106,11 +106,11 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Kampfberichte | ausführlich, einzeln | **1**, schlicht | ausführliche Fassung in Stufe 2 | |
 | Deutsch und Englisch | ja | **1** | nachträglich mühsam | |
 | Hotseat | ja | **2** | mit gemeinsamem Regelkern wenig Aufwand | |
-| Netzwerk-Mehrspieler (FUT-22) | eigener Server | **2** | Server und Tickets aus Fogfront übernehmen, siehe [docs/architektur.md](docs/architektur.md) | |
-| Spielsuche, Wiederverbinden, KI-Übernahme | ja | **2** | gehört zum Netzwerkspiel | |
+| Netzwerk-Mehrspieler (FUT-22) | eigener Server | **2** | fertig: Server und Tickets aus Fogfront, siehe [docs/architektur.md](docs/architektur.md) | |
+| Spielsuche, Wiederverbinden, KI-Übernahme | ja | **2** | fertig, gehört zum Netzwerkspiel | |
 | Handbuch im Spiel | zweisprachig | **2** | wächst mit den Mechaniken | |
-| Spieler-Chat (FUT-27) | global, privat, Lobby | **Option** | erst mit Netzwerk und Bündnissen sinnvoll | |
-| Langsames Spiel, eine Runde am Tag (FUT-28) | ja | **Option** | passt gut zum Handy, braucht aber Benachrichtigungen | |
+| Spieler-Chat (FUT-27) | global, privat, Lobby | **Option** | sinnvoll, seit es Netzwerk und Bündnisse gibt | |
+| Langsames Spiel, eine Runde am Tag (FUT-28) | ja | **Option** | weitgehend abgedeckt durch die Zeit je Runde bis 7 Tage; es fehlen feste Uhrzeit und Benachrichtigungen | |
 | Statistik-Bildschirm (FUT-48) | Verlauf, Bilanz | **Option** | Rundendaten trotzdem ab Stufe 1 mitschreiben | |
 | Ton (FUT-03) | fehlt | **Option** | neu | |
 | Benutzerkonten und Rangliste (FUT-26, #97) | fehlt | **Option** | neu, braucht Serverbetrieb | |
