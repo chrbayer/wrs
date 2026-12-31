@@ -18,7 +18,7 @@ class Overview extends StatelessWidget {
     builder: (context, _) {
       final size = camera.overviewSize;
       if (size.isEmpty) return const SizedBox.shrink();
-      void go(Offset at) => camera.moveTo(at * (camera.map.width / size.width));
+      void go(Offset at) => camera.moveTo(camera.fromOverview(at));
       return Semantics(
         label: AppLocalizations.of(context).overview,
         // At once, as a gesture would first wait for a long enough move.
@@ -54,20 +54,23 @@ class _StarsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = size.width / _map.width;
     canvas
       ..clipRect(Offset.zero & size)
       ..drawColor(const Color(0xFF05080F), BlendMode.src);
     if (view.config.fog && view.winner == null) {
       final sight = Paint()..color = const Color(0xFF1A2949);
       for (final s in view.ownStars) {
-        canvas.drawCircle(camera.turn(s.x, s.y) * t, Rules.sight * t, sight);
+        canvas.drawCircle(
+          camera.toOverview(camera.turn(s.x, s.y)),
+          Rules.sight * camera.overviewScale,
+          sight,
+        );
       }
     }
     for (final s in view.stars.values) {
       final color = colorOf(s.owner);
       canvas.drawCircle(
-        camera.turn(s.x, s.y) * t,
+        camera.toOverview(camera.turn(s.x, s.y)),
         s.owner == null ? 1.8 : 2.8,
         Paint()..color = s.inSight ? color : Color.lerp(color, space, 0.4)!,
       );
@@ -87,25 +90,16 @@ class _FramePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = size.width / camera.map.width;
-    final all = Offset.zero & size;
-    final v = camera.visible;
-    final frame = Rect.fromLTRB(
-      v.left * t,
-      v.top * t,
-      v.right * t,
-      v.bottom * t,
-    ).intersect(all.deflate(1));
     final paint = Paint()..style = PaintingStyle.stroke;
     canvas
       ..drawRect(
-        all,
+        Offset.zero & size,
         paint
           ..strokeWidth = 1.5
           ..color = const Color(0xFF5A6B8C),
       )
       ..drawRect(
-        frame,
+        camera.overviewFrame.deflate(0.75),
         paint
           ..strokeWidth = 1.5
           ..color = const Color(0xFFFFC107),

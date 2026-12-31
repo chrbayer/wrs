@@ -54,7 +54,38 @@ class MapCamera extends ChangeNotifier {
     final most = _upright
         ? Size(_size.width * 0.3, math.min(_size.height * 0.45, 260))
         : Size(math.min(_size.width * 0.36, 260), _size.height * 0.3);
-    return map * math.min(most.width / map.width, most.height / map.height);
+    final all = _reach.size;
+    return all * math.min(most.width / all.width, most.height / all.height);
+  }
+
+  /// What the overview shows: the map and the space around it that can be
+  /// brought on screen as well.
+  Rect get _reach => (Offset.zero & map).inflate(_margin);
+
+  /// How large the overview draws what is one unit long on the map.
+  double get overviewScale => overviewSize.width / _reach.width;
+
+  /// Where a place, already turned, is on the overview.
+  Offset toOverview(Offset place) => (place - _reach.topLeft) * overviewScale;
+
+  /// The reverse of [toOverview].
+  Offset fromOverview(Offset at) => at / overviewScale + _reach.topLeft;
+
+  /// What is on screen, as it lies on the overview. Its size depends only on
+  /// the zoom: where the map can be moved even further to get stars out from
+  /// under the overview, it stays at the edge.
+  Rect get overviewFrame {
+    final all = overviewSize, part = visible.size * overviewScale;
+    final size = Size(
+      math.min(part.width, all.width),
+      math.min(part.height, all.height),
+    );
+    final at = toOverview(visible.center) - size.center(Offset.zero);
+    return Offset(
+          at.dx.clamp(0, all.width - size.width),
+          at.dy.clamp(0, all.height - size.height),
+        ) &
+        size;
   }
 
   /// How much further the map can be moved, so that every star can be brought
@@ -108,6 +139,9 @@ class MapCamera extends ChangeNotifier {
     _fit();
     notifyListeners();
   }
+
+  /// Shows the whole map, with all that is still unknown.
+  void showMap() => frame(const []);
 
   void _fit() {
     _showsAll = true;

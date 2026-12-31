@@ -46,12 +46,12 @@ Stand 2026-12-31, mittlere Karte, je 2000 Partien: praktisch alle entschieden. M
   | Alle Schiffe schicken | rechts doppelt | doppelt tippen |
   | Direkt einen anderen eigenen Stern auswählen | links | lange drücken |
   | Infos zu einem Stern | überfahren | antippen, steht im Sternfeld |
-  | Alle Sterne zeigen | links doppelt ins Leere | doppelt ins Leere tippen |
+  | Alle bekannten Sterne zeigen | links doppelt ins Leere | doppelt ins Leere tippen |
   | Karte schieben, zoomen | links oder Mitte ziehen, Mausrad | ziehen, zwei Finger |
 
-  Esc hebt erst das Ziel, dann die Auswahl auf und verlässt danach die Partie. `E` beendet die Runde.
+  Der Knopf „Ganze Karte“ zeigt auch alles Unerforschte. Esc hebt erst das Ziel, dann die Auswahl auf und verlässt danach die Partie. `E` beendet die Runde.
 - Ein Tipp wirkt sofort, der zweite macht daraus einen Doppeltipp. Es gibt also keine Wartezeit.
-- Die Übersichtskarte (`map/overview.dart`, nach Fogfront) erscheint, sobald nicht die ganze Karte zu sehen ist. Anders als dort wechselt sie nie die Ecke: Die große Karte lässt sich um ihre Größe weiter schieben, damit jeder Stern darunter hervorkommt.
+- Die Übersichtskarte (`map/overview.dart`, nach Fogfront) erscheint, sobald nicht die ganze Karte zu sehen ist. Anders als dort wechselt sie nie die Ecke: Die große Karte lässt sich um ihre Größe weiter schieben, damit jeder Stern darunter hervorkommt. Ihr Rahmen ändert seine Größe nur beim Zoomen.
 - Auf hochkant gehaltenen Bildschirmen zeichnet `MapCamera` die Karte gedreht.
 
 ## Netzwerk (Stufe 2, noch nicht gebaut)

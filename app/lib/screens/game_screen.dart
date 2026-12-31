@@ -100,7 +100,9 @@ class _GameScreenState extends State<GameScreen> {
   /// The first tap has already been handled by [_tap].
   void _doubleTap(int? star, MapButton button) {
     if (star == null) {
-      if (button != MapButton.right) _showAll();
+      if (button != MapButton.right) {
+        _camera.frame(_session.view.stars.values);
+      }
       return;
     }
     final from = _source;
@@ -122,8 +124,6 @@ class _GameScreenState extends State<GameScreen> {
     });
     return true;
   }
-
-  void _showAll() => _camera.frame(_session.view.stars.values);
 
   void _pointer({required bool mouse}) {
     if (mouse != _mouse) setState(() => _mouse = mouse);
@@ -272,7 +272,7 @@ class _GameScreenState extends State<GameScreen> {
               ),
               IconButton(
                 tooltip: l.showAll,
-                onPressed: _showAll,
+                onPressed: _camera.showMap,
                 icon: const Icon(Icons.zoom_out_map),
               ),
               PopupMenuButton<void>(

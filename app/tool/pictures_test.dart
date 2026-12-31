@@ -83,6 +83,9 @@ void main() {
       await mouse.removePointer();
       await tapStar(tester, others.first.id);
       await picture(tester, '$name-schicken');
+      await tester.tap(find.byIcon(Icons.zoom_out_map));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-karte');
       await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
       await picture(tester, '$name-bericht');

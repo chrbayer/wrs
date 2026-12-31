@@ -45,6 +45,21 @@ void main() {
     return (home.id, others.first.id);
   }
 
+  /// A place on the map without a star.
+  Offset emptyPlace(WidgetTester tester) {
+    final area = tester.getRect(find.byWidget(mapOf(tester))).deflate(20);
+    final stars = [
+      for (final id in mapOf(tester).view.stars.keys) placeOf(tester, id),
+    ];
+    for (var y = area.top; y < area.bottom; y += 10) {
+      for (var x = area.left; x < area.right; x += 10) {
+        final at = Offset(x, y);
+        if (stars.every((s) => (s - at).distance > 60)) return at;
+      }
+    }
+    throw StateError('no empty place');
+  }
+
   testWidgets('a new game starts and is kept', (tester) async {
     begin();
     await openApp(tester, store);
@@ -181,25 +196,25 @@ void main() {
     await tester.dragFrom(middle, const Offset(0, 80));
     await tester.pumpAndSettle();
     expect(camera.toScreen(star.x, star.y), isNot(before));
+    // The button shows the whole map, so there is nothing left to move.
     await tester.tap(find.byIcon(Icons.zoom_out_map));
     await tester.pumpAndSettle();
+    expect(camera.scale, lessThan(start));
+    expect(camera.overviewSize.isEmpty, isTrue);
+    final whole = camera.visible;
+    expect(whole.contains(Offset.zero), isTrue);
+    expect(whole.contains(camera.map.bottomRight(Offset.zero)), isTrue);
+    await tester.dragFrom(middle, const Offset(60, 80));
+    await tester.pumpAndSettle();
+    expect(camera.visible, whole);
+    // Twice on empty space shows the known stars as large as at the start.
+    final empty = emptyPlace(tester);
+    await tester.tapAt(empty);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tapAt(empty);
+    await settle(tester);
     expect(camera.scale, start);
   });
-
-  /// A place on the map without a star.
-  Offset emptyPlace(WidgetTester tester) {
-    final area = tester.getRect(find.byWidget(mapOf(tester))).deflate(20);
-    final stars = [
-      for (final id in mapOf(tester).view.stars.keys) placeOf(tester, id),
-    ];
-    for (var y = area.top; y < area.bottom; y += 10) {
-      for (var x = area.left; x < area.right; x += 10) {
-        final at = Offset(x, y);
-        if (stars.every((s) => (s - at).distance > 60)) return at;
-      }
-    }
-    throw StateError('no empty place');
-  }
 
   testWidgets('a finger selects, aims and sends all', (tester) async {
     final session = await openSaved(tester);
@@ -335,6 +350,22 @@ void main() {
         camera.zoom(factor, Offset.zero);
         await tester.pumpAndSettle();
         if (camera.overviewSize.isEmpty) continue;
+        // The frame keeps its size up to all four edges.
+        final frame = camera.overviewFrame.size;
+        for (final to in const [
+          Offset(-9999, 0),
+          Offset(9999, 0),
+          Offset(0, -9999),
+          Offset(0, 9999),
+        ]) {
+          camera.moveTo(to);
+          final now = camera.overviewFrame;
+          expect(now.width, moreOrLessEquals(frame.width));
+          expect(now.height, moreOrLessEquals(frame.height));
+          final all = (Offset.zero & camera.overviewSize).inflate(0.01);
+          expect(all.contains(now.topLeft), isTrue);
+          expect(all.contains(now.bottomRight), isTrue);
+        }
         for (final s in session.view.stars.values) {
           camera.moveTo(camera.map.bottomRight(Offset.zero));
           await tester.pump();
