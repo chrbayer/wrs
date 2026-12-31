@@ -465,4 +465,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String uprisingLost(String left) {
     return 'The star is lost and neutral now, still there: $left.';
   }
+
+  @override
+  String get everyRound => 'Every round';
+
+  @override
+  String everyRoundHint(String ships) {
+    return '\"Every round\" sends everything but $ships from now on.';
+  }
+
+  @override
+  String transferTo(String name, String ships) {
+    return 'Every round to $name, staying here: $ships';
+  }
+
+  @override
+  String transferPaused(String name) {
+    return 'The transfer to $name pauses, as the star is not yours.';
+  }
+
+  @override
+  String get stop => 'Stop';
 }

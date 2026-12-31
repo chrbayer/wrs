@@ -113,5 +113,28 @@ void main() {
       await tester.pumpAndSettle();
       await picture(tester, '$name-flotten');
     });
+
+    testWidgets('$name, transfers', (tester) async {
+      final store = SaveStore(MemoryStorage());
+      final own = busySession(8).view.ownStars.toList();
+      await store.save(
+        changed(
+          busySession(8),
+          (s) => s['owner'] == 0 && s['id'] != own.first.id
+              ? {
+                  'transfer': {'to': own.first.id, 'keep': 5},
+                  'force': {'fighters': 14, 'bombers': 0},
+                }
+              : null,
+        ),
+      );
+      await openApp(tester, store, size: size);
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pumpAndSettle();
+      await tapStar(tester, own[1].id);
+      await picture(tester, '$name-dauerauftrag');
+      await tapStar(tester, own.first.id);
+      await picture(tester, '$name-dauerauftrag-anlegen');
+    });
   }
 }

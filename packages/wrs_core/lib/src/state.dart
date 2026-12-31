@@ -97,6 +97,20 @@ class Force {
 /// What a star works on.
 enum Production { fighters, bombers, upgrade, battery }
 
+/// The ships of a star go to another own one in every round, all but [keep]
+/// fighters.
+class Transfer {
+  const Transfer(this.to, {this.keep = 0});
+
+  Transfer.fromJson(Map<String, dynamic> j)
+    : to = j['to'] as int,
+      keep = j['keep'] as int;
+
+  final int to, keep;
+
+  Map<String, dynamic> toJson() => {'to': to, 'keep': keep};
+}
+
 class Star {
   const Star({
     required this.id,
@@ -111,6 +125,7 @@ class Star {
     this.progress = 0,
     this.home = false,
     this.calmUntil = 0,
+    this.transfer,
   });
 
   Star.fromJson(Map<String, dynamic> j)
@@ -125,7 +140,11 @@ class Star {
       production = Production.values.byName(j['production'] as String),
       progress = j['progress'] as int,
       home = j['home'] as bool,
-      calmUntil = j['calmUntil'] as int;
+      calmUntil = j['calmUntil'] as int,
+      transfer = switch (j['transfer']) {
+        final Map<String, dynamic> t => Transfer.fromJson(t),
+        _ => null,
+      };
 
   /// Also the place in the list of stars.
   final int id;
@@ -151,6 +170,8 @@ class Star {
   /// The first round in which there may be another uprising.
   final int calmUntil;
 
+  final Transfer? transfer;
+
   /// The same star without an owner.
   Star freed(Force force) => Star(
     id: id,
@@ -172,6 +193,7 @@ class Star {
     Production? production,
     int? progress,
     int? calmUntil,
+    Transfer? Function()? transfer,
   }) => Star(
     id: id,
     name: name,
@@ -185,6 +207,7 @@ class Star {
     progress: progress ?? this.progress,
     home: home,
     calmUntil: calmUntil ?? this.calmUntil,
+    transfer: transfer == null ? this.transfer : transfer(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -200,6 +223,7 @@ class Star {
     'progress': progress,
     'home': home,
     'calmUntil': calmUntil,
+    'transfer': transfer?.toJson(),
   };
 }
 

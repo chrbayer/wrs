@@ -471,5 +471,34 @@
         "type": "String"
       }
     }
-  }
+  },
+  "everyRound": "Every round",
+  "everyRoundHint": "\"Every round\" sends everything but {ships} from now on.",
+  "@everyRoundHint": {
+    "placeholders": {
+      "ships": {
+        "type": "String"
+      }
+    }
+  },
+  "transferTo": "Every round to {name}, staying here: {ships}",
+  "@transferTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "ships": {
+        "type": "String"
+      }
+    }
+  },
+  "transferPaused": "The transfer to {name} pauses, as the star is not yours.",
+  "@transferPaused": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "stop": "Stop"
 }

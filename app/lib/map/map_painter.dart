@@ -55,6 +55,9 @@ class MapPainter extends CustomPainter {
         Paint()..color = Colors.white.withValues(alpha: d.light),
       );
     }
+    for (final star in view.ownStars) {
+      _paintTransfer(canvas, star);
+    }
     for (final fleet in view.fleets) {
       _paintFleet(canvas, fleet);
     }
@@ -317,6 +320,20 @@ class MapPainter extends CustomPainter {
           ..strokeWidth = 1.2
           ..color = Colors.white,
       );
+  }
+
+  /// A dotted line, brighter while it is in use, that thickens to its target.
+  void _paintTransfer(Canvas canvas, StarView star) {
+    final to = view.stars[star.transfer?.to];
+    if (to == null) return;
+    final start = _at(star), way = _at(to) - start;
+    final paint = Paint()
+      ..color = colorOf(star.owner)
+          .withValues(alpha: to.owner == star.owner ? 0.9 : 0.35);
+    final dots = way.distance ~/ 9;
+    for (var i = 1; i < dots; i++) {
+      canvas.drawCircle(start + way * (i / dots), 1 + 1.6 * i / dots, paint);
+    }
   }
 
   void _paintFleet(Canvas canvas, Fleet fleet) {

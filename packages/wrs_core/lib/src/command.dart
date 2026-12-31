@@ -15,6 +15,10 @@ sealed class Command {
       j['star'] as int,
       Production.values.byName(j['production'] as String),
     ),
+    'transfer' => SetTransfer(j['star'] as int, switch (j['transfer']) {
+      final Map<String, dynamic> t => Transfer.fromJson(t),
+      _ => null,
+    }),
     final type => throw FormatException('Unknown command $type'),
   };
 
@@ -47,6 +51,21 @@ class SetProduction extends Command {
     'type': 'produce',
     'star': star,
     'production': production.name,
+  };
+}
+
+/// Sends the ships of a star to another one from now on, or no longer.
+class SetTransfer extends Command {
+  const SetTransfer(this.star, this.transfer);
+
+  final int star;
+  final Transfer? transfer;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'transfer',
+    'star': star,
+    'transfer': transfer?.toJson(),
   };
 }
 

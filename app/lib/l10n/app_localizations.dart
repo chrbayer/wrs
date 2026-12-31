@@ -718,6 +718,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The star is lost and neutral now, still there: {left}.'**
   String uprisingLost(String left);
+
+  /// No description provided for @everyRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Every round'**
+  String get everyRound;
+
+  /// No description provided for @everyRoundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'\"Every round\" sends everything but {ships} from now on.'**
+  String everyRoundHint(String ships);
+
+  /// No description provided for @transferTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Every round to {name}, staying here: {ships}'**
+  String transferTo(String name, String ships);
+
+  /// No description provided for @transferPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer to {name} pauses, as the star is not yours.'**
+  String transferPaused(String name);
+
+  /// No description provided for @stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stop;
 }
 
 class _AppLocalizationsDelegate

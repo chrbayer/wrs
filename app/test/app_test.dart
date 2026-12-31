@@ -107,6 +107,46 @@ void main() {
     expect(session.commands, isEmpty);
   });
 
+  testWidgets('a star sends its ships in every round', (tester) async {
+    begin();
+    final fresh = newSession();
+    final (home, other) = pair(fresh);
+    await store.save(
+      changed(
+        fresh,
+        (s) => s['id'] == other
+            ? {
+                'owner': 0,
+                'force': {'fighters': 0, 'bombers': 0},
+              }
+            : null,
+      ),
+    );
+    await openApp(tester, store);
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pumpAndSettle();
+    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final ships = session.view.stars[home]!.force!.fighters;
+    await tapStar(tester, home);
+    await tapStar(tester, other);
+    await tester.ensureVisible(find.text('Hälfte'));
+    await tester.tap(find.text('Hälfte'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Jede Runde'));
+    await tester.tap(find.text('Jede Runde'));
+    await tester.pumpAndSettle();
+    final keep = ships - ships ~/ 2;
+    expect(session.view.stars[home]!.transfer!.keep, keep);
+    expect(find.textContaining('hier bleiben: $keep Jäger'), findsOneWidget);
+    await session.endRound();
+    await tester.pumpAndSettle();
+    expect(session.view.ownFleets.first.force.fighters, ships ~/ 2);
+    await tester.ensureVisible(find.text('Beenden'));
+    await tester.tap(find.text('Beenden'));
+    await tester.pumpAndSettle();
+    expect(session.view.stars[home]!.transfer, isNull);
+  });
+
   testWidgets('bombers are sent apart from fighters', (tester) async {
     begin();
     await store.save(

@@ -51,6 +51,10 @@ class StarPanel extends StatelessWidget {
           session.give(SendFleet(star.id, to.id, force));
           onSent();
         },
+        onTransfer: (keep) {
+          session.give(SetTransfer(star.id, Transfer(to.id, keep: keep)));
+          onSent();
+        },
       );
     }
     final own = star.owner == view.player && !session.isOver;
@@ -67,6 +71,25 @@ class StarPanel extends StatelessWidget {
           const SizedBox(height: 8),
           _ProductionChoice(session: session, star: star),
           const SizedBox(height: 8),
+          if (star.transfer case final t?)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    view.stars[t.to]!.owner == view.player
+                        ? l.transferTo(
+                            view.stars[t.to]!.name,
+                            l.fightersN(t.keep),
+                          )
+                        : l.transferPaused(view.stars[t.to]!.name),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => session.give(SetTransfer(star.id, null)),
+                  child: Text(l.stop),
+                ),
+              ],
+            ),
           for (final c in sent)
             Row(
               children: [
@@ -243,12 +266,16 @@ class SendForm extends StatefulWidget {
     required this.onSelect,
     required this.onCancel,
     required this.onSend,
+    required this.onTransfer,
   });
 
   final PlayerView view;
   final StarView from, to;
   final VoidCallback onSelect, onCancel;
   final void Function(Force force) onSend;
+
+  /// Sends all but [keep] fighters in every round.
+  final void Function(int keep) onTransfer;
 
   @override
   State<SendForm> createState() => _SendFormState();
@@ -285,9 +312,9 @@ class _SendFormState extends State<SendForm> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final rounds = widget.from.travelTo(widget.to, _ships);
-    final morale = _ships.fighters > 0 && widget.to.owner != widget.view.player
-        ? moraleAfter(rounds)
-        : 100;
+    final own = widget.to.owner == widget.view.player;
+    final keep = _most.fighters - _ships.fighters;
+    final morale = _ships.fighters > 0 && !own ? moraleAfter(rounds) : 100;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,6 +368,12 @@ class _SendFormState extends State<SendForm> {
               child: Text(l.half),
             ),
             OutlinedButton(onPressed: () => _choose(_most), child: Text(l.all)),
+            if (own)
+              OutlinedButton.icon(
+                onPressed: () => widget.onTransfer(keep),
+                icon: const Icon(Icons.repeat),
+                label: Text(l.everyRound),
+              ),
           ],
         ),
         if (_most.fighters > 0)
@@ -358,6 +391,11 @@ class _SendFormState extends State<SendForm> {
             chosen: _ships.bombers,
             onChanged: (n) =>
                 _choose(Force(fighters: _ships.fighters, bombers: n)),
+          ),
+        if (own)
+          Text(
+            l.everyRoundHint(l.fightersN(keep)),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
       ],
     );

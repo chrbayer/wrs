@@ -200,6 +200,90 @@ void main() {
     });
   });
 
+  group('transfers', () {
+    GameState chain({int keep = 0, int target = 1}) => play(
+      row([(0, 10), (0, 0), (null, 90), (1, 5)]),
+      [SetTransfer(0, Transfer(target, keep: keep))],
+    );
+
+    test('send everything above the garrison in every round', () {
+      var state = chain(keep: 4);
+      expect(state.stars[0].force.fighters, 4 + 3);
+      expect(state.fleets.single.force, const Force(fighters: 6));
+      state = play(state);
+      expect(state.stars[0].force.fighters, 4 + 3);
+      expect(state.fleets.single.force, const Force(fighters: 3));
+      expect(state.stars[1].force.fighters, 6 + 2 * 3);
+    });
+
+    test('come after all other commands', () {
+      final state = play(chain(), [
+        send(0, 2, 2),
+        const SetTransfer(0, Transfer(1)),
+      ]);
+      expect(state.fleets.map((f) => (f.to, f.force.fighters)), [
+        (2, 2),
+        (1, 1),
+      ]);
+    });
+
+    test('send bombers apart, so that fighters are not slowed down', () {
+      final state = row([(0, 10), (0, 0), (1, 5)]);
+      state.stars[0] = state.stars[0].copyWith(
+        force: const Force(fighters: 10, bombers: 4),
+      );
+      final after = play(state, [const SetTransfer(0, Transfer(1, keep: 10))]);
+      expect(after.fleets.single.force, const Force(bombers: 4));
+    });
+
+    test('go only to own stars and end on command', () {
+      final view = viewFor(chain(), 0);
+      expect(view.stars[0]!.transfer!.to, 1);
+      expect(
+        view.check(const SetTransfer(0, Transfer(2))),
+        Violation.notYourStar,
+      );
+      expect(view.check(const SetTransfer(0, Transfer(0))), Violation.sameStar);
+      final state = play(chain(), [const SetTransfer(0, null)]);
+      expect(state.stars[0].transfer, isNull);
+      expect(state.stars[0].force.fighters, 6);
+    });
+
+    test('pause while the target is lost and end with the star itself', () {
+      final list = chain().toJson();
+      GameState lose(int star) => GameState.fromJson({
+        ...list,
+        'fleets': [
+          Fleet(
+            owner: 1,
+            from: 3,
+            to: star,
+            force: const Force(fighters: 90),
+            departed: 1,
+            arrives: 3,
+          ).toJson(),
+        ],
+      });
+      var state = play(lose(1));
+      expect(state.stars[1].owner, 1);
+      final before = state.fleets.length;
+      state = play(state);
+      expect(state.stars[0].transfer, isNotNull);
+      expect(state.fleets.length, lessThanOrEqualTo(before));
+      state = play(lose(0));
+      expect(state.stars[0].owner, 1);
+      expect(state.stars[0].transfer, isNull);
+    });
+
+    test('are a secret, even without fog', () {
+      final open = GameState.fromJson({
+        ...chain().toJson(),
+        'config': {...chain().config.toJson(), 'fog': false},
+      });
+      expect(viewFor(open, 1).stars[0]!.transfer, isNull);
+    });
+  });
+
   group('battle', () {
     test('a much stronger attacker takes the star, which suffers', () {
       final state = row([(0, 5), (1, 3), (1, 5)], fleets: [landing(0, 1, 100)]);

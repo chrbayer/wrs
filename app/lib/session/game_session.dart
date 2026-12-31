@@ -71,16 +71,24 @@ class LocalSession extends GameSession {
   Violation? give(Command command) {
     final violation = _view.check(command);
     if (violation != null) return violation;
-    if (command is SetProduction) {
-      // Only the last choice for a star counts.
-      _plan([
-        for (final c in _commands)
-          if (c is! SetProduction || c.star != command.star) c,
-        command,
-      ]);
-    } else {
+    // Only the last choice for a star counts.
+    final replaced = _commands.where(
+      (c) => switch ((c, command)) {
+        (SetProduction(star: final a), SetProduction(star: final b)) => a == b,
+        (SetTransfer(star: final a), SetTransfer(star: final b)) => a == b,
+        _ => false,
+      },
+    );
+    if (replaced.isEmpty) {
       _commands.add(command);
       _view = _view.after(command);
+    } else {
+      final old = replaced.toSet();
+      _plan([
+        for (final c in _commands)
+          if (!old.contains(c)) c,
+        command,
+      ]);
     }
     notifyListeners();
     return null;

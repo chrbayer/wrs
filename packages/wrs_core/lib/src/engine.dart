@@ -67,11 +67,15 @@ class _Round {
       for (final command in commands) {
         if (plan.check(command) == null) plan = plan.after(command);
       }
+      for (final transfer in plan.transfers) {
+        plan = plan.after(transfer);
+      }
       for (final star in plan.ownStars) {
         stars[star.id] = stars[star.id].copyWith(
           force: star.force,
           production: star.production,
           progress: star.progress,
+          transfer: () => star.transfer,
         );
       }
       fleets.addAll(plan.fleets.skip(start.fleets.length));
@@ -254,6 +258,7 @@ class _Round {
         batteries: batteries ~/ 2,
         production: Production.fighters,
         progress: 0,
+        transfer: () => null,
       );
     }
     final rate = star.rate - loss;

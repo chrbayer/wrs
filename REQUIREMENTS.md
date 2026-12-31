@@ -538,8 +538,8 @@
 | UI-31 | Setup screen allows per-player Human/AI selection with tactic choice | ✅ Done |
 | UI-32 | In all-AI spectator mode, Space key toggles pause/resume with "PAUSED" indicator | ✅ Done |
 | UI-33 | Setup screen shall restore previous game's settings (player count, human/AI, tactics) on in-session restart and across app sessions (persisted in `user://settings.cfg [sp]`) | ✅ Done |
-| UI-34 | An "Orders" button toggles order mode; clicking source then target opens a config panel for recurring fleet transfers with garrison thresholds. Each source can have only one order. Fighters/bombers are sent separately by default. Double-click target for instant order. | ✅ Done |
-| UI-35 | Standing orders are shown as arrows on the map (only visible in order mode) with hover info, click to select (glow effect), and double-click to edit | ✅ Done |
+| UI-34 | An "Orders" button toggles order mode; clicking source then target opens a config panel for recurring fleet transfers with garrison thresholds. Each source can have only one order. Fighters/bombers are sent separately by default. Double-click target for instant order. **➜ Neubau:** No order mode. With a star selected and an own star as target, "Every round" sends all but the chosen number of fighters from now on. Only to own stars; bombers always go along, in a fleet of their own. | ✅ Done |
+| UI-35 | Standing orders are shown as arrows on the map (only visible in order mode) with hover info, click to select (glow effect), and double-click to edit **➜ Neubau:** Always shown as a dotted line. Shown and ended in the panel of the source star. | ✅ Done |
 | UI-36 | Fleet arrow and standing order arrow labels shall be positioned beside the arrow, not on it. The horizontal text anchor is adjusted based on the arrow angle: labels to the right of the arrow are left-aligned; labels to the left are right-aligned; labels above/below (nearly horizontal arrows) are centered | ✅ Done |
 | UI-37 | Button colour scheme (all interactive buttons): active/selected = cyan `Color(0,1,1)`; available/selectable = white `Color(1,1,1)`; not available = dimmed `Color(0.45,0.45,0.45)` + `disabled=true` | ✅ Done |
 | UI-38 | All user-visible text (buttons, labels, tooltips, status texts, combat reports, panel titles) shall be localized via `UiStrings.t(key)` / `_t(key)`. No hardcoded English or German strings may appear in the UI. New UI text must be added to both language dictionaries in `ui_strings.gd` before use. | ✅ Done |
@@ -1702,7 +1702,7 @@
 | FUT-18 | Rebellion mechanic (anti-snowball)                                                                 | ✅ Done |
 | FUT-19 | Defensive shield lines. See `FUT-19-20-PLANUNG.md`                                                 | ✅ Done |
 | FUT-20 | Space stations with graduated visibility. See `FUT-19-20-PLANUNG.md`                               | ✅ Done |
-| FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds                    | ✅ Done |
+| FUT-21 | Standing orders: recurring fleet transfers with configurable garrison thresholds **➜ Neubau:** See UI-34. | ✅ Done |
 | FUT-22 | Client-server architecture: networked multiplayer with authoritative server. See `FUT-22-KONZEPT.md` | ✅ Done |
 | FUT-23 | Android port: touch controls, responsive UI scaling, APK export pipeline                           | ✅ Done (Phase 1–8) |
 | FUT-24 | DE/EN localization: all in-game UI strings, buttons, status texts, tooltips switchable between German and English; language preference persisted across sessions | ✅ Done |

@@ -24,6 +24,7 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 ## Flotten
 - 150 Entfernung je Runde, mit Bombern 100, mindestens eine Runde. Ziel darf jeder bekannte Stern sein. Unterwegs ist keine Umkehr möglich.
 
+- *Dauerauftrag:* Ein Stern schickt in jeder Runde alles bis auf eine gewählte Zahl Jäger zu einem anderen eigenen Stern, nach allen anderen Befehlen (TR-06). Jäger und Bomber fliegen getrennt. Je Stern gibt es einen Dauerauftrag. Er ruht, solange das Ziel jemand anderem gehört, und endet, wenn der Stern selbst verloren geht.
 - *Müde Jäger:* Ab der dritten Reiserunde verlieren Jäger je Runde 20 % ihrer Kampfkraft im Angriff, höchstens die Hälfte. Bomber werden nicht müde. Kommen mehrere Flotten eines Spielers zusammen an, gilt der Durchschnitt aller Jäger.
 
 ## Kampf
@@ -59,5 +60,6 @@ Abschaltbar beim Anlegen des Spiels.
 - Der letzte übrige Spieler gewinnt immer, auch bei Dominanz.
 - Der Ausbau dauert immer genau so viele Runden wie die Produktion. In Godot können Rundungsfehler eine Runde kosten.
 - Weniger als 4 Bomber schaden der Produktion nicht. In Godot senkt sie jeder einzelne geopferte Bomber.
+- Daueraufträge gehen nur zu eigenen Sternen, und Bomber fliegen immer mit. In Godot ist jedes Ziel erlaubt, und für Bomber gibt es eine eigene Untergrenze (UI-34).
 - Keine Kampfwellen ab 40 Schiffen, siehe `NEUBAU-MECHANIKEN.md`.
 - Bei gleich starken Angreifern entscheidet das Los.

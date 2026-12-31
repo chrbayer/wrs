@@ -19,6 +19,7 @@ class StarView {
     this.production,
     this.progress = 0,
     this.unrest = 0,
+    this.transfer,
   });
 
   StarView.fromJson(Map<String, dynamic> j)
@@ -38,7 +39,11 @@ class StarView {
           ? null
           : Production.values.byName(j['production'] as String),
       progress = j['progress'] as int,
-      unrest = j['unrest'] as int;
+      unrest = j['unrest'] as int,
+      transfer = switch (j['transfer']) {
+        final Map<String, dynamic> t => Transfer.fromJson(t),
+        _ => null,
+      };
 
   final int id;
   final String name;
@@ -65,6 +70,9 @@ class StarView {
   /// The chance of an uprising in this round, in thousandths.
   final int unrest;
 
+  /// Only known of own stars.
+  final Transfer? transfer;
+
   int distanceSquared(StarView other) {
     final dx = x - other.x, dy = y - other.y;
     return dx * dx + dy * dy;
@@ -74,22 +82,27 @@ class StarView {
   int travelTo(StarView other, [Force force = Force.none]) =>
       travelTime(x - other.x, y - other.y, force.speed);
 
-  StarView _planned({Force? force, Production? production, int? progress}) =>
-      StarView(
-        id: id,
-        name: name,
-        x: x,
-        y: y,
-        owner: owner,
-        rate: rate,
-        inSight: inSight,
-        batteries: batteries,
-        force: force ?? this.force,
-        counted: counted,
-        production: production ?? this.production,
-        progress: progress ?? this.progress,
-        unrest: unrest,
-      );
+  StarView _planned({
+    Force? force,
+    Production? production,
+    int? progress,
+    Transfer? Function()? transfer,
+  }) => StarView(
+    id: id,
+    name: name,
+    x: x,
+    y: y,
+    owner: owner,
+    rate: rate,
+    inSight: inSight,
+    batteries: batteries,
+    force: force ?? this.force,
+    counted: counted,
+    production: production ?? this.production,
+    progress: progress ?? this.progress,
+    unrest: unrest,
+    transfer: transfer == null ? this.transfer : transfer(),
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -105,6 +118,7 @@ class StarView {
     'production': production?.name,
     'progress': progress,
     'unrest': unrest,
+    'transfer': transfer?.toJson(),
   };
 }
 
@@ -236,6 +250,11 @@ class PlayerView {
             own.batteries! >= Rules.maxBatteries) {
           return Violation.fullyFortified;
         }
+      case SetTransfer(:final star, :final transfer):
+        if (stars[star]?.owner != player) return Violation.notYourStar;
+        if (transfer == null) return null;
+        if (transfer.to == star) return Violation.sameStar;
+        if (stars[transfer.to]?.owner != player) return Violation.notYourStar;
     }
     return null;
   }
@@ -261,8 +280,23 @@ class PlayerView {
         final own = stars[star]!;
         if (own.production == production) return this;
         return _with(own._planned(production: production, progress: 0));
+      case SetTransfer(:final star, :final transfer):
+        return _with(stars[star]!._planned(transfer: () => transfer));
     }
   }
+
+  /// What the transfers send at the end of the round, after all other
+  /// commands. They pause while their target belongs to somebody else.
+  List<SendFleet> get transfers => [
+    for (final s in ownStars)
+      if (s.transfer case final t? when stars[t.to]?.owner == player) ...[
+        // Apart, as bombers would slow the fighters down.
+        if (s.force!.fighters > t.keep)
+          SendFleet(s.id, t.to, Force(fighters: s.force!.fighters - t.keep)),
+        if (s.force!.bombers > 0)
+          SendFleet(s.id, t.to, Force(bombers: s.force!.bombers)),
+      ],
+  ];
 
   PlayerView _with(StarView star, [Fleet? fleet]) => PlayerView(
     player: player,
@@ -352,6 +386,7 @@ PlayerView viewFor(GameState state, int player) {
         production: own ? s.production : null,
         progress: own ? s.progress : 0,
         unrest: restless[s.id] ?? 0,
+        transfer: own ? s.transfer : null,
       );
     } else if (known != null) {
       stars[s.id] = StarView(

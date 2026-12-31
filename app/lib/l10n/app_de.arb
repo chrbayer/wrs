@@ -103,5 +103,10 @@
   "unrestSomewhere": "Aufstandsgefahr",
   "uprisingAt": "Aufstand auf {name}",
   "uprisingForces": "{rebels} gegen deine Besatzung ({garrison})",
-  "uprisingLost": "Der Stern ist verloren und jetzt neutral, dort sind noch: {left}."
+  "uprisingLost": "Der Stern ist verloren und jetzt neutral, dort sind noch: {left}.",
+  "everyRound": "Jede Runde",
+  "everyRoundHint": "„Jede Runde“ schickt von jetzt an alles bis auf {ships} hier weg.",
+  "transferTo": "Jede Runde nach {name}, hier bleiben: {ships}",
+  "transferPaused": "Der Dauerauftrag nach {name} ruht, weil der Stern nicht dir gehört.",
+  "stop": "Beenden"
 }
