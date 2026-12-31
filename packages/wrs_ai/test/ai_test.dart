@@ -13,9 +13,13 @@ void main() {
         final all = <List<Command>>[];
         for (var p = 0; p < config.players; p++) {
           var view = viewFor(state, p);
-          final commands = computerCommands(view);
+          final tactic =
+              Character.values[(seed + p) % Character.values.length].tactic;
+          final commands = computerCommands(view, tactic);
           expect(
-            jsonEncode([for (final c in computerCommands(view)) c.toJson()]),
+            jsonEncode([
+              for (final c in computerCommands(view, tactic)) c.toJson(),
+            ]),
             jsonEncode([for (final c in commands) c.toJson()]),
           );
           for (final c in commands) {
@@ -41,12 +45,13 @@ void main() {
   });
 
   test('beats somebody who does nothing', () {
-    for (var seed = 0; seed < 10; seed++) {
+    for (var seed = 0; seed < 12; seed++) {
+      final tactic = Character.values[seed % Character.values.length].tactic;
       var state = newGame(GameConfig(seed: seed));
       while (state.winner == null && state.round < 300) {
         state = resolveRound(state, [
           const [],
-          computerCommands(viewFor(state, 1)),
+          computerCommands(viewFor(state, 1), tactic),
         ]).state;
       }
       expect(state.winner, 1, reason: 'seed $seed');

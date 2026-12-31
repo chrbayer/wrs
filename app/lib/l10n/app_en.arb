@@ -27,7 +27,6 @@
   "deleteQuestion": "Delete this game for good?",
   "loadFailed": "This game cannot be read.",
   "saveFailed": "The game could not be saved.",
-  "opponents": "Computer opponents",
   "galaxy": "Galaxy",
   "sizeSmall": "Small",
   "sizeMedium": "Medium",
@@ -500,5 +499,31 @@
       }
     }
   },
-  "stop": "Stop"
+  "stop": "Stop",
+  "playerN": "Player {n}",
+  "@playerN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "players": "Players",
+  "human": "Human",
+  "mixed": "Computer: surprise",
+  "balanced": "Computer: Balanced",
+  "rush": "Computer: Rusher",
+  "fortress": "Computer: Fortress",
+  "economy": "Computer: Economy",
+  "turnOf": "It is the turn of {name}",
+  "@turnOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "passOn": "Pass the device on. Everybody else please looks away.",
+  "continueTurn": "Go",
+  "gameOver": "Game over"
 }

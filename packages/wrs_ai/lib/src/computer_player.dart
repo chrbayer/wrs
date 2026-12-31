@@ -11,6 +11,7 @@ class Tactic {
     this.neutralOdds = 1.9,
     this.attackOdds = 1.3,
     this.stockForUpgrade = 40,
+    this.upgradeTo = 4,
     this.attackReach = 3,
     this.batteries = 1,
     this.batteryStock = 20,
@@ -30,6 +31,9 @@ class Tactic {
 
   /// A star at the border upgrades only with this many ships.
   final int stockForUpgrade;
+
+  /// The rate up to which quiet stars are upgraded.
+  final int upgradeTo;
 
   /// The furthest attack on a player, in rounds.
   final int attackReach;
@@ -55,6 +59,7 @@ class Tactic {
       neutralOdds: numbers['neutralOdds']!.toDouble(),
       attackOdds: numbers['attackOdds']!.toDouble(),
       stockForUpgrade: whole('stockForUpgrade'),
+      upgradeTo: whole('upgradeTo'),
       attackReach: whole('attackReach'),
       batteries: whole('batteries'),
       batteryStock: whole('batteryStock'),
@@ -70,6 +75,7 @@ class Tactic {
     'neutralOdds': neutralOdds,
     'attackOdds': attackOdds,
     'stockForUpgrade': stockForUpgrade,
+    'upgradeTo': upgradeTo,
     'attackReach': attackReach,
     'batteries': batteries,
     'batteryStock': batteryStock,
@@ -77,6 +83,24 @@ class Tactic {
     'siegeFrom': siegeFrom,
     'caution': caution,
   };
+}
+
+/// The computer players to choose from. The names are part of saved games.
+enum Character {
+  balanced(Tactic.balanced),
+
+  /// Attacks early and rarely upgrades.
+  rush(Tactic(attackOdds: 1.2, upgradeTo: 2, batteries: 0)),
+
+  /// Fortifies its border and attacks only when it is sure to win.
+  fortress(Tactic(batteries: 4, batteryStock: 25)),
+
+  /// Upgrades first and lives on its production later.
+  economy(Tactic(attackOdds: 1.2, upgradeTo: 5));
+
+  const Character(this.tactic);
+
+  final Tactic tactic;
 }
 
 /// The commands of a computer player for this round. Remembers nothing, so it
@@ -310,7 +334,7 @@ class _Turn {
         }
         continue;
       }
-      if (star.rate >= Rules.maxRate) continue;
+      if (star.rate >= tactic.upgradeTo) continue;
       final quiet = !_atBorder(star);
       if (quiet || star.force!.total >= tactic.stockForUpgrade) {
         _give(SetProduction(star.id, Production.upgrade));

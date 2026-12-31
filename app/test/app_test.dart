@@ -66,7 +66,7 @@ void main() {
     expect(find.text('Noch keine Spiele.'), findsOneWidget);
     await tester.tap(find.text('Neues Spiel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('3'));
+    await tester.tap(find.text('4'));
     await tester.tap(find.text('Klein'));
     await tester.tap(find.text('Eroberung'));
     await tester.pumpAndSettle();
@@ -145,6 +145,79 @@ void main() {
     await tester.tap(find.text('Beenden'));
     await tester.pumpAndSettle();
     expect(session.view.stars[home]!.transfer, isNull);
+  });
+
+  testWidgets('places are given to humans and computers', (tester) async {
+    begin();
+    await openApp(tester, store);
+    await tester.tap(find.text('Neues Spiel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3'));
+    await tester.pumpAndSettle();
+    for (final (place, name) in [(0, 'Mensch'), (1, 'Computer: Festung')]) {
+      await tester.tap(find.byType(DropdownButton<Seat?>).at(place));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+    await tester.scrollUntilVisible(find.text('Spiel starten'), 100);
+    await tester.tap(find.text('Spiel starten'));
+    await tester.pumpAndSettle();
+    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    expect(session.seats, [Seat.human, Seat.human, Seat.fortress]);
+    expect(find.text('Spieler 1 ist an der Reihe'), findsOneWidget);
+  });
+
+  testWidgets('two humans pass the device on', (tester) async {
+    begin();
+    await store.save(newSession(humans: 2));
+    await openApp(tester, store);
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pumpAndSettle();
+    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    expect(find.text('Spieler 1 ist an der Reihe'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('Runde beenden'), findsNothing);
+    await tester.tap(find.text('Los geht’s'));
+    await tester.pumpAndSettle();
+    final (home, other) = pair(session);
+    await tapStar(tester, home);
+    await tapStar(tester, other, times: 2);
+    expect(session.commands, hasLength(1));
+    await tester.tap(find.text('Runde beenden'));
+    await tester.pumpAndSettle();
+    expect(find.text('Spieler 2 ist an der Reihe'), findsOneWidget);
+    expect(session.view.round, 1);
+    expect(session.view.ownFleets, isEmpty);
+
+    // What the first one has ordered survives a restart.
+    final loaded = (await store.load('test'))!;
+    expect(loaded.waits, isTrue);
+    expect(jsonEncode(loaded.toJson()), jsonEncode(session.toJson()));
+
+    await tester.tap(find.text('Los geht’s'));
+    await tester.pumpAndSettle();
+    expect(mapOf(tester).selected, isNull);
+    await tester.tap(find.text('Runde beenden'));
+    await tester.pumpAndSettle();
+    expect(find.text('Spieler 1 ist an der Reihe'), findsOneWidget);
+    expect(session.view.round, 2);
+    expect(session.view.ownFleets, hasLength(1));
+  });
+
+  testWidgets('a beaten human is left out, the others go on', (tester) async {
+    final all = changed(
+      newSession(humans: 3),
+      (s) => s['owner'] == 1 ? {'owner': 0} : null,
+    );
+    all.takeOver();
+    for (final next in [1, 2, 0, 2, 0]) {
+      await all.endRound();
+      expect(all.view.player, next);
+      expect(all.waits, isTrue);
+      expect(all.isOver, isFalse);
+      all.takeOver();
+    }
   });
 
   testWidgets('bombers are sent apart from fighters', (tester) async {

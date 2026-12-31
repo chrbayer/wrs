@@ -53,9 +53,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveFailed => 'The game could not be saved.';
 
   @override
-  String get opponents => 'Computer opponents';
-
-  @override
   String get galaxy => 'Galaxy';
 
   @override
@@ -486,4 +483,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stop => 'Stop';
+
+  @override
+  String playerN(int n) {
+    return 'Player $n';
+  }
+
+  @override
+  String get players => 'Players';
+
+  @override
+  String get human => 'Human';
+
+  @override
+  String get mixed => 'Computer: surprise';
+
+  @override
+  String get balanced => 'Computer: Balanced';
+
+  @override
+  String get rush => 'Computer: Rusher';
+
+  @override
+  String get fortress => 'Computer: Fortress';
+
+  @override
+  String get economy => 'Computer: Economy';
+
+  @override
+  String turnOf(String name) {
+    return 'It is the turn of $name';
+  }
+
+  @override
+  String get passOn => 'Pass the device on. Everybody else please looks away.';
+
+  @override
+  String get continueTurn => 'Go';
+
+  @override
+  String get gameOver => 'Game over';
 }

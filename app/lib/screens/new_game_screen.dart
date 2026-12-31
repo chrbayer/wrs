@@ -6,6 +6,7 @@ import 'package:wrs_core/wrs_core.dart';
 import '../l10n/app_localizations.dart';
 import '../session/game_session.dart';
 import '../texts.dart';
+import '../theme.dart';
 
 /// Returns the new game, or nothing.
 class NewGameScreen extends StatefulWidget {
@@ -16,17 +17,23 @@ class NewGameScreen extends StatefulWidget {
 }
 
 class _NewGameScreenState extends State<NewGameScreen> {
-  int _opponents = 1;
+  int _players = 2;
+
+  /// The places after the first one, which is always a human. Null is a
+  /// computer of any kind.
+  final List<Seat?> _others = [null, null, null];
   GalaxySize _size = GalaxySize.medium;
   Victory _victory = Victory.dominance75;
   Balance _balance = Balance.standard;
   bool _fog = true, _uprisings = true;
 
   void _start() {
+    final random = Random();
+    final computers = Seat.values.where((s) => s.character != null).toList();
     final state = newGame(
       GameConfig(
-        seed: Random().nextInt(1 << 32),
-        players: _opponents + 1,
+        seed: random.nextInt(1 << 32),
+        players: _players,
         size: _size,
         victory: _victory,
         fog: _fog,
@@ -39,6 +46,11 @@ class _NewGameScreenState extends State<NewGameScreen> {
       LocalSession(
         id: DateTime.now().microsecondsSinceEpoch.toRadixString(36),
         state: state,
+        seats: [
+          Seat.human,
+          for (final s in _others.take(_players - 1))
+            s ?? computers[random.nextInt(computers.length)],
+        ],
       ),
     );
   }
@@ -56,12 +68,30 @@ class _NewGameScreenState extends State<NewGameScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 _Choice(
-                  title: l.opponents,
-                  values: const [1, 2, 3],
-                  selected: _opponents,
+                  title: l.players,
+                  values: const [2, 3, 4],
+                  selected: _players,
                   name: (n) => '$n',
-                  onChanged: (n) => setState(() => _opponents = n),
+                  onChanged: (n) => setState(() => _players = n),
                 ),
+                _Place(player: 0, child: Text(l.seatName(Seat.human))),
+                for (var i = 0; i < _players - 1; i++)
+                  _Place(
+                    player: i + 1,
+                    child: DropdownButton<Seat?>(
+                      isExpanded: true,
+                      value: _others[i],
+                      items: [
+                        for (final s in [null, ...Seat.values])
+                          DropdownMenuItem(
+                            value: s,
+                            child: Text(l.seatName(s)),
+                          ),
+                      ],
+                      onChanged: (s) => setState(() => _others[i] = s),
+                    ),
+                  ),
+                const SizedBox(height: 16),
                 _Choice(
                   title: l.galaxy,
                   values: GalaxySize.values,
@@ -108,6 +138,26 @@ class _NewGameScreenState extends State<NewGameScreen> {
       ),
     );
   }
+}
+
+/// Who plays with which colour.
+class _Place extends StatelessWidget {
+  const _Place({required this.player, required this.child});
+
+  final int player;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: Row(
+      children: [
+        Icon(Icons.circle, size: 14, color: colorOf(player)),
+        const SizedBox(width: 12),
+        Expanded(child: child),
+      ],
+    ),
+  );
 }
 
 class _Choice<T> extends StatelessWidget {

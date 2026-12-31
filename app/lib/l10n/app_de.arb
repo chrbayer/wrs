@@ -13,7 +13,6 @@
   "deleteQuestion": "Dieses Spiel endgültig löschen?",
   "loadFailed": "Dieser Spielstand ist nicht lesbar.",
   "saveFailed": "Das Spiel konnte nicht gespeichert werden.",
-  "opponents": "Computergegner",
   "galaxy": "Galaxie",
   "sizeSmall": "Klein",
   "sizeMedium": "Mittel",
@@ -108,5 +107,17 @@
   "everyRoundHint": "„Jede Runde“ schickt von jetzt an alles bis auf {ships} hier weg.",
   "transferTo": "Jede Runde nach {name}, hier bleiben: {ships}",
   "transferPaused": "Der Dauerauftrag nach {name} ruht, weil der Stern nicht dir gehört.",
-  "stop": "Beenden"
+  "stop": "Beenden",
+  "playerN": "Spieler {n}",
+  "players": "Spieler",
+  "human": "Mensch",
+  "mixed": "Computer: Überraschung",
+  "balanced": "Computer: Ausgewogen",
+  "rush": "Computer: Angreifer",
+  "fortress": "Computer: Festung",
+  "economy": "Computer: Wirtschaft",
+  "turnOf": "{name} ist an der Reihe",
+  "passOn": "Gib das Gerät weiter. Die anderen schauen bitte weg.",
+  "continueTurn": "Los geht’s",
+  "gameOver": "Spiel beendet"
 }

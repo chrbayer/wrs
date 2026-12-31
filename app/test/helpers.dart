@@ -44,8 +44,12 @@ LocalSession newSession({
   int seed = 5,
   int players = 3,
   Victory victory = Victory.dominance75,
+  int humans = 1,
 }) => LocalSession(
   id: 'test',
+  seats: [
+    for (var p = 0; p < players; p++) p < humans ? Seat.human : Seat.balanced,
+  ],
   state: newGame(GameConfig(seed: seed, players: players, victory: victory)),
 );
 

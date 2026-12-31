@@ -114,6 +114,20 @@ void main() {
       await picture(tester, '$name-flotten');
     });
 
+    testWidgets('$name, places', (tester) async {
+      final store = SaveStore(MemoryStorage());
+      await store.save(newSession(humans: 2));
+      await openApp(tester, store, size: size);
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-weitergeben');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Neues Spiel'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-neues-spiel');
+    });
+
     testWidgets('$name, transfers', (tester) async {
       final store = SaveStore(MemoryStorage());
       final own = busySession(8).view.ownStars.toList();

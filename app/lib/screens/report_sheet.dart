@@ -2,20 +2,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
+import '../session/game_session.dart';
 import '../texts.dart';
 import '../theme.dart';
 
 /// What happened in the last round. A tap on an entry returns its star.
 class ReportSheet extends StatelessWidget {
-  const ReportSheet({super.key, required this.view, required this.events});
+  const ReportSheet({
+    super.key,
+    required this.view,
+    required this.players,
+    required this.events,
+  });
 
   final PlayerView view;
+  final Players players;
   final List<GameEvent> events;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final me = view.player;
     String name(int star) => view.stars[star]?.name ?? '?';
     return SafeArea(
       child: ListView(
@@ -49,9 +55,9 @@ class ReportSheet extends StatelessWidget {
                     [
                       for (final s in stages) ...[
                         l.stage(
-                          l.player(s.attacker, me),
+                          l.player(s.attacker, players),
                           l.forceText(s.attackers),
-                          l.player(s.defender, me),
+                          l.player(s.defender, players),
                           l.forceText(s.defenders),
                         ),
                         if (!s.shotDown.isEmpty)
@@ -59,7 +65,7 @@ class ReportSheet extends StatelessWidget {
                         if (s.batteriesLost > 0)
                           l.batteriesLost(l.batteriesN(s.batteriesLost)),
                         if (s.morale < 100) l.tired(s.morale),
-                        l.stageResult(s, me),
+                        l.stageResult(s, players),
                       ],
                       if (rateLost > 0) l.rateLost(rateLost),
                     ].join('\n'),
@@ -103,7 +109,9 @@ class ReportSheet extends StatelessWidget {
               PlayerOut(:final player) => ListTile(
                 leading: Icon(Icons.flag, color: colorOf(player)),
                 title: Text(
-                  player == me ? l.youOut : l.playerOut(l.player(player, me)),
+                  players.isMe(player)
+                      ? l.youOut
+                      : l.playerOut(l.player(player, players)),
                 ),
               ),
             },

@@ -53,9 +53,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get saveFailed => 'Das Spiel konnte nicht gespeichert werden.';
 
   @override
-  String get opponents => 'Computergegner';
-
-  @override
   String get galaxy => 'Galaxie';
 
   @override
@@ -469,4 +466,44 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get stop => 'Beenden';
+
+  @override
+  String playerN(int n) {
+    return 'Spieler $n';
+  }
+
+  @override
+  String get players => 'Spieler';
+
+  @override
+  String get human => 'Mensch';
+
+  @override
+  String get mixed => 'Computer: Überraschung';
+
+  @override
+  String get balanced => 'Computer: Ausgewogen';
+
+  @override
+  String get rush => 'Computer: Angreifer';
+
+  @override
+  String get fortress => 'Computer: Festung';
+
+  @override
+  String get economy => 'Computer: Wirtschaft';
+
+  @override
+  String turnOf(String name) {
+    return '$name ist an der Reihe';
+  }
+
+  @override
+  String get passOn => 'Gib das Gerät weiter. Die anderen schauen bitte weg.';
+
+  @override
+  String get continueTurn => 'Los geht’s';
+
+  @override
+  String get gameOver => 'Spiel beendet';
 }

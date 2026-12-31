@@ -3,13 +3,13 @@
 Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`. Die Regeln des Godot-Spiels stehen in `REQUIREMENTS.md` (Kennungen in Klammern) und dienen als Vorlage.
 
 ## Karte
-- 2 bis 4 Spieler. Sterne: klein 8 + 3 je Spieler, mittel 15 + 5, groß 22 + 7. Ist kein Platz mehr, werden es weniger (U-08).
+- 2 bis 4 Spieler. Der erste Platz ist immer ein Mensch, die anderen sind Menschen am selben Gerät oder Computer (P-01a). Sterne: klein 8 + 3 je Spieler, mittel 15 + 5, groß 22 + 7. Ist kein Platz mehr, werden es weniger (U-08).
 - Sterne liegen mindestens 120 auseinander, jeder hat einen Nachbarn in höchstens 250.
 - Heimatsterne liegen so weit auseinander wie möglich und werden ausgelost (S-03b). Sie produzieren 3. Zusammen gibt es 30 Schiffe je Spieler, mehr für den mit den schlechteren Nachbarn (20 bis 40, S-04b).
 - Neutrale Sterne produzieren 1 bis 5 und haben das 2- bis 5-Fache davon als Besatzung. Sie bauen nichts.
 
 ## Ablauf einer Runde
-1. Befehle aller Spieler, alle bezogen auf den Rundenanfang. Unmögliche entfallen.
+1. Befehle aller Spieler, alle bezogen auf den Rundenanfang. Mehrere Menschen an einem Gerät geben ihre Befehle nacheinander ein, erst danach läuft die Runde. Unmögliche entfallen.
 2. Produktion.
 3. Aufstände.
 4. Ankunft und Kampf.
@@ -53,6 +53,13 @@ Abschaltbar beim Anlegen des Spiels.
 ## Ende
 - Wer weder Sterne noch Flotten hat, scheidet aus.
 - *Eroberung:* der letzte übrige Spieler. *Dominanz:* 60 % oder 75 % der Produktion der ganzen Karte.
+
+## Computergegner
+Sie halten sich an dieselben Regeln und wissen nur, was ein Mensch an ihrer Stelle wüsste. Vier Arten zur Wahl, oder zufällig:
+- *Ausgewogen.*
+- *Angreifer:* greift früher an und baut kaum aus.
+- *Festung:* baut viele Batterien an der Grenze.
+- *Wirtschaft:* baut länger aus. Zu viert gleichwertig, zu zweit die schwächste.
 
 ## Bewusste Abweichungen vom Godot-Spiel
 - Das Radar hängt nur von der Größenklasse ab, und die Klasse ist immer bekannt. In Godot wächst die Reichweite stufenlos und die Größe zeigt sich erst näher am Stern (EF-02, EF-05).

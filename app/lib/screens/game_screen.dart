@@ -150,6 +150,10 @@ class _GameScreenState extends State<GameScreen> {
     _target = null;
     await _session.endRound();
     if (!mounted) return;
+    if (_session.waits) {
+      _select(null);
+      return;
+    }
     // The star may be lost.
     if (!_session.view.stars.containsKey(_selected)) _select(null);
     if (_session.isOver) {
@@ -157,6 +161,13 @@ class _GameScreenState extends State<GameScreen> {
     } else if (_session.report.isNotEmpty) {
       await _showReport();
     }
+  }
+
+  /// The next player has taken the device.
+  Future<void> _takeOver() async {
+    _session.takeOver();
+    _camera.frame(_session.view.stars.values);
+    if (_session.report.isNotEmpty) await _showReport();
   }
 
   Future<void> _showReport() async {
@@ -167,7 +178,11 @@ class _GameScreenState extends State<GameScreen> {
         maxWidth: 640,
         maxHeight: MediaQuery.sizeOf(context).height * 0.6,
       ),
-      builder: (_) => ReportSheet(view: _session.view, events: _session.report),
+      builder: (_) => ReportSheet(
+        view: _session.view,
+        players: _session.players,
+        events: _session.report,
+      ),
     );
     if (star == null || !mounted) return;
     final place = _session.view.stars[star];
@@ -179,18 +194,27 @@ class _GameScreenState extends State<GameScreen> {
   Future<void> _showEnd() async {
     final l = AppLocalizations.of(context);
     final view = _session.view;
-    final won = view.winner == view.player;
+    final players = _session.players;
+    final won = view.winner == view.player && players.isMe(view.player);
+    // With several humans it is nobody's defeat alone.
+    final shared = !players.isMe(view.player);
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         icon: Icon(won ? Icons.emoji_events : Icons.flag, size: 40),
-        title: Text(won ? l.victory : l.defeat),
+        title: Text(
+          won
+              ? l.victory
+              : shared
+              ? l.gameOver
+              : l.defeat,
+        ),
         content: Text(
           won
               ? l.youWon(view.round)
               : view.winner == null
               ? l.lostIn(view.round)
-              : l.wonBy(l.player(view.winner, view.player), view.round),
+              : l.wonBy(l.player(view.winner, players), view.round),
         ),
         actions: [
           TextButton(
@@ -210,6 +234,9 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    if (_session.waits) {
+      return _Handover(session: _session, onReady: _takeOver);
+    }
     final view = _session.view;
     final panel = StarPanel(
       session: _session,
@@ -236,7 +263,12 @@ class _GameScreenState extends State<GameScreen> {
       // The panel already tells everything about these two.
       hint: (star) => star.id == _selected || star.id == _target
           ? null
-          : StarHint(star: star, view: view, from: view.stars[_selected]),
+          : StarHint(
+              star: star,
+              view: view,
+              players: _session.players,
+              from: view.stars[_selected],
+            ),
     );
     final end = _session.isOver
         ? FilledButton(
@@ -264,7 +296,12 @@ class _GameScreenState extends State<GameScreen> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
-            title: Text(l.roundN(view.round)),
+            title: Text(
+              _session.players.isMe(view.player)
+                  ? l.roundN(view.round)
+                  : '${l.roundN(view.round)} · '
+                        '${l.player(view.player, _session.players)}',
+            ),
             actions: [
               IconButton(
                 tooltip: l.report,
@@ -333,6 +370,51 @@ class _GameScreenState extends State<GameScreen> {
                             );
                     },
                   ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hides everything while the device is passed on.
+class _Handover extends StatelessWidget {
+  const _Handover({required this.session, required this.onReady});
+
+  final GameSession session;
+  final VoidCallback onReady;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final player = session.view.player;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.roundN(session.view.round))),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.person, size: 64, color: colorOf(player)),
+                const SizedBox(height: 16),
+                Text(
+                  l.turnOf(l.player(player, session.players)),
+                  style: text.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(l.passOn, textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                FilledButton(
+                  autofocus: true,
+                  onPressed: onReady,
+                  child: Text(l.continueTurn),
                 ),
               ],
             ),

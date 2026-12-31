@@ -173,12 +173,6 @@ abstract class AppLocalizations {
   /// **'The game could not be saved.'**
   String get saveFailed;
 
-  /// No description provided for @opponents.
-  ///
-  /// In en, this message translates to:
-  /// **'Computer opponents'**
-  String get opponents;
-
   /// No description provided for @galaxy.
   ///
   /// In en, this message translates to:
@@ -748,6 +742,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop'**
   String get stop;
+
+  /// No description provided for @playerN.
+  ///
+  /// In en, this message translates to:
+  /// **'Player {n}'**
+  String playerN(int n);
+
+  /// No description provided for @players.
+  ///
+  /// In en, this message translates to:
+  /// **'Players'**
+  String get players;
+
+  /// No description provided for @human.
+  ///
+  /// In en, this message translates to:
+  /// **'Human'**
+  String get human;
+
+  /// No description provided for @mixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer: surprise'**
+  String get mixed;
+
+  /// No description provided for @balanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer: Balanced'**
+  String get balanced;
+
+  /// No description provided for @rush.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer: Rusher'**
+  String get rush;
+
+  /// No description provided for @fortress.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer: Fortress'**
+  String get fortress;
+
+  /// No description provided for @economy.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer: Economy'**
+  String get economy;
+
+  /// No description provided for @turnOf.
+  ///
+  /// In en, this message translates to:
+  /// **'It is the turn of {name}'**
+  String turnOf(String name);
+
+  /// No description provided for @passOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass the device on. Everybody else please looks away.'**
+  String get passOn;
+
+  /// No description provided for @continueTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Go'**
+  String get continueTurn;
+
+  /// No description provided for @gameOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Game over'**
+  String get gameOver;
 }
 
 class _AppLocalizationsDelegate

@@ -1,6 +1,7 @@
 import 'package:wrs_core/wrs_core.dart';
 
 import 'l10n/app_localizations.dart';
+import 'session/game_session.dart';
 
 /// As on the map: fighters, and bombers behind a plus.
 String shipsShort(Force force) => force.bombers == 0
@@ -16,12 +17,23 @@ String blipShips(BlipSize size) => switch (BlipSize.values
 };
 
 extension GameTexts on AppLocalizations {
-  /// [me] is called "you".
-  String player(int? player, int me) => player == null
+  String player(int? player, Players all) => player == null
       ? neutral
-      : player == me
+      : all.isMe(player)
       ? you
-      : computerN(player);
+      : all.seats[player] == Seat.human
+      ? playerN(all.numberOf(player))
+      : computerN(all.numberOf(player));
+
+  /// Null means a computer of any kind.
+  String seatName(Seat? seat) => switch (seat) {
+    null => mixed,
+    Seat.human => human,
+    Seat.balanced => balanced,
+    Seat.rush => rush,
+    Seat.fortress => fortress,
+    Seat.economy => economy,
+  };
 
   String size(GalaxySize size) => switch (size) {
     GalaxySize.small => sizeSmall,
@@ -89,11 +101,11 @@ extension GameTexts on AppLocalizations {
         : shipsCounted(forceText(force), counted);
   }
 
-  String stageResult(Stage s, int me) => s.attackerWon
-      ? s.attacker == me
+  String stageResult(Stage s, Players all) => s.attackerWon
+      ? all.isMe(s.attacker)
             ? youTake(forceText(s.attackersLeft))
-            : stageWon(player(s.attacker, me), forceText(s.attackersLeft))
-      : s.defender == me
+            : stageWon(player(s.attacker, all), forceText(s.attackersLeft))
+      : s.defender != null && all.isMe(s.defender!)
       ? youHold(forceText(s.defendersLeft))
-      : stageLost(player(s.defender, me), forceText(s.defendersLeft));
+      : stageLost(player(s.defender, all), forceText(s.defendersLeft));
 }

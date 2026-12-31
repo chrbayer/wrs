@@ -10,8 +10,10 @@ import 'package:wrs_core/wrs_core.dart';
 ///     dart run wrs_ai:simulate games=400 players=4 size=medium
 ///         victory=conquest rounds=300 seed=1 vary=attackOdds:1.3
 ///
-/// With `vary`, one player has the changed number, or several after commas. The place moves on from
-/// game to game over the same map, so no place has an advantage.
+/// With `vary`, one player has the changed number, or several after commas.
+/// With `as=rush,economy`, the players have these characters in turn, and
+/// `vary` then changes the first of them. The places move on from game to game
+/// over the same map, so no place has an advantage.
 Future<void> main(List<String> args) async {
   final options = {
     'games': '400',
@@ -24,6 +26,7 @@ Future<void> main(List<String> args) async {
     'balance': 'standard',
     'uprisings': 'true',
     'vary': '',
+    'as': 'balanced',
   };
   for (final arg in args) {
     final [name, ...value] = arg.split('=');
@@ -43,7 +46,15 @@ Future<void> main(List<String> args) async {
   final fog = bool.parse(options['fog']!);
   final uprisings = bool.parse(options['uprisings']!);
   final balance = Balance.values.byName(options['balance']!);
-  final varied = options['vary']!.isEmpty ? null : _varied(options['vary']!);
+  final names = options['as']!.split(',');
+  final tactics = [
+    for (var p = 0; p < players; p++)
+      Character.values.byName(names[p % names.length]).tactic,
+  ];
+  if (options['vary']! case final vary when vary.isNotEmpty) {
+    tactics[0] = _varied(tactics[0], vary);
+  }
+  final compares = names.length > 1 || options['vary']!.isNotEmpty;
 
   final workers = max(1, Platform.numberOfProcessors ~/ 2);
   final watch = Stopwatch()..start();
@@ -54,7 +65,7 @@ Future<void> main(List<String> args) async {
           for (var g = w; g < games; g += workers)
             _play(
               GameConfig(
-                seed: seed + (varied == null ? g : g ~/ players),
+                seed: seed + (compares ? g ~/ players : g),
                 players: players,
                 size: size,
                 victory: victory,
@@ -63,7 +74,7 @@ Future<void> main(List<String> args) async {
                 uprisings: uprisings,
               ),
               g % players,
-              varied,
+              tactics,
               maxRounds,
             ),
         ],
@@ -88,28 +99,39 @@ Future<void> main(List<String> args) async {
     final wins = won.where((r) => r.winner == p).length;
     print('place ${p + 1}: ${share(wins, won.length)}');
   }
-  if (varied != null) {
-    final wins = won.where((r) => r.winner == r.varied).length;
-    print('${options['vary']}: ${share(wins, won.length)}');
+  if (!compares) return;
+  int wins(int i) =>
+      won.where((r) => (r.winner! - r.shift) % players == i).length;
+  if (names.length > 1) {
+    for (var i = 0; i < players; i++) {
+      print('${names[i % names.length]}: ${share(wins(i), won.length)}');
+    }
+  }
+  if (options['vary']!.isNotEmpty) {
+    print('${options['vary']}: ${share(wins(0), won.length)}');
   }
 }
 
-typedef _Result = ({int? winner, int rounds, int varied});
+typedef _Result = ({int? winner, int rounds, int shift});
 
-_Result _play(GameConfig config, int place, Tactic? varied, int maxRounds) {
+_Result _play(
+  GameConfig config,
+  int shift,
+  List<Tactic> tactics,
+  int maxRounds,
+) {
   final end = playMatch(
     config,
     maxRounds: maxRounds,
     tactics: [
       for (var p = 0; p < config.players; p++)
-        varied != null && p == place ? varied : Tactic.balanced,
+        tactics[(p - shift) % tactics.length],
     ],
   );
-  return (winner: end.winner, rounds: end.round, varied: place);
+  return (winner: end.winner, rounds: end.round, shift: shift);
 }
 
-Tactic _varied(String text) {
-  var tactic = Tactic.balanced;
+Tactic _varied(Tactic tactic, String text) {
   for (final part in text.split(',')) {
     final [name, value] = part.split(':');
     tactic = tactic.change(name, num.parse(value));

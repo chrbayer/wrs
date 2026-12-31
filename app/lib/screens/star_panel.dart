@@ -33,7 +33,7 @@ class StarPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final view = session.view;
+    final view = session.view, players = session.players;
     final star = view.stars[selected], to = view.stars[target];
     if (star == null) {
       return session.isOver ? const SizedBox.shrink() : Text(l.tapStar);
@@ -43,6 +43,7 @@ class StarPanel extends StatelessWidget {
         // A new form for every way, and if ships were taken back.
         key: ValueKey((star.id, to.id, star.force!)),
         view: view,
+        players: players,
         from: star,
         to: to,
         onSelect: () => onSelect(to.id),
@@ -66,7 +67,7 @@ class StarPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        StarTitle(star: star, view: view),
+        StarTitle(star: star, view: view, players: players),
         if (own) ...[
           const SizedBox(height: 8),
           _ProductionChoice(session: session, star: star),
@@ -120,10 +121,16 @@ class StarPanel extends StatelessWidget {
 }
 
 class StarTitle extends StatelessWidget {
-  const StarTitle({super.key, required this.star, required this.view});
+  const StarTitle({
+    super.key,
+    required this.star,
+    required this.view,
+    required this.players,
+  });
 
   final StarView star;
   final PlayerView view;
+  final Players players;
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +145,7 @@ class StarTitle extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(child: Text(star.name, style: text.titleMedium)),
             const SizedBox(width: 8),
-            Text(l.player(star.owner, view.player), style: text.bodySmall),
+            Text(l.player(star.owner, players), style: text.bodySmall),
           ],
         ),
         Text(
@@ -167,11 +174,13 @@ class StarHint extends StatelessWidget {
     super.key,
     required this.star,
     required this.view,
+    required this.players,
     this.from,
   });
 
   final StarView star;
   final PlayerView view;
+  final Players players;
 
   /// The selected star.
   final StarView? from;
@@ -188,7 +197,7 @@ class StarHint extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            StarTitle(star: star, view: view),
+            StarTitle(star: star, view: view, players: players),
             if (star.production != null) Text(l.workOf(star)),
             if (from != null && from.owner == view.player)
               Text(
@@ -261,6 +270,7 @@ class SendForm extends StatefulWidget {
   const SendForm({
     super.key,
     required this.view,
+    required this.players,
     required this.from,
     required this.to,
     required this.onSelect,
@@ -270,6 +280,7 @@ class SendForm extends StatefulWidget {
   });
 
   final PlayerView view;
+  final Players players;
   final StarView from, to;
   final VoidCallback onSelect, onCancel;
   final void Function(Force force) onSend;
@@ -323,7 +334,11 @@ class _SendFormState extends State<SendForm> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: StarTitle(star: widget.to, view: widget.view),
+              child: StarTitle(
+                star: widget.to,
+                view: widget.view,
+                players: widget.players,
+              ),
             ),
             IconButton(
               tooltip: l.showStar(widget.to.name),
