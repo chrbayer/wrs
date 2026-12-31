@@ -676,6 +676,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Defenders have {n} % of the firepower of attackers.'**
   String balanceHint(int n);
+
+  /// No description provided for @uprisings.
+  ///
+  /// In en, this message translates to:
+  /// **'Uprisings'**
+  String get uprisings;
+
+  /// No description provided for @uprisingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever is much stronger than the average has to expect uprisings on their stars.'**
+  String get uprisingsHint;
+
+  /// No description provided for @unrest.
+  ///
+  /// In en, this message translates to:
+  /// **'Risk of an uprising: {n} % per round'**
+  String unrest(int n);
+
+  /// No description provided for @unrestSomewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Risk of uprisings'**
+  String get unrestSomewhere;
+
+  /// No description provided for @uprisingAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Uprising on {name}'**
+  String uprisingAt(String name);
+
+  /// No description provided for @uprisingForces.
+  ///
+  /// In en, this message translates to:
+  /// **'{rebels} against your garrison ({garrison})'**
+  String uprisingForces(String rebels, String garrison);
+
+  /// No description provided for @uprisingLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The star is lost and neutral now, still there: {left}.'**
+  String uprisingLost(String left);
 }
 
 class _AppLocalizationsDelegate

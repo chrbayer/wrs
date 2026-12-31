@@ -11,8 +11,9 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 ## Ablauf einer Runde
 1. Befehle aller Spieler, alle bezogen auf den Rundenanfang. Unmögliche entfallen.
 2. Produktion.
-3. Ankunft und Kampf.
-4. Ausscheiden, Sieg, Sicht.
+3. Aufstände.
+4. Ankunft und Kampf.
+5. Ausscheiden, Sieg, Sicht.
 
 ## Produktion
 - *Schiffe bauen:* je Runde so viele Jäger wie die Produktion.
@@ -39,12 +40,22 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 - Wer an einem Kampf teilnimmt, kennt danach Besatzung und Batterien, bis der Stern den Besitzer wechselt.
 - *Radar:* Eigene Sterne bemerken fremde Flotten, die in der letzten Runde nahe genug vorbeigeflogen sind: unter 10 Schiffe bis 90 Entfernung, 10 bis 29 bis 150, 30 bis 59 bis 210, ab 60 bis 250. Man erfährt Besitzer, Größenklasse und Ort, dazu den Ort der Vorrunde, wenn er auch in Reichweite war. Herkunft, Ziel und genaue Zahl bleiben unbekannt.
 
+## Aufstände
+Abschaltbar beim Anlegen des Spiels.
+- Die Stärke eines Spielers ist 40 je Stern, 1 je Jäger (Bomber nach ihrem Angriffswert) und 5 je Produktion. Wer mehr als 130 % des Durchschnitts hat, muss mit Aufständen rechnen (RB-01a).
+- Die Gefahr je Stern und Runde beträgt 0,3 % für jedes Prozent über 130. Sterne mit viel Produktion sind stärker gefährdet, jede Batterie senkt die Gefahr um ein Fünftel, bei 5 Batterien gibt es keine (RB-02a, RB-06). Die App zeigt die Gefahr an jedem eigenen Stern und in der Kopfzeile.
+- Sicher sind alle Heimatsterne, auch eroberte, und der letzte Stern eines Spielers (RB-05, RB-10).
+- Aufständische sind Jäger, dreimal so viele wie die Produktion. Die Besatzung kämpft ohne Verteidigerbonus (RB-03, RB-16). Bleibt niemand übrig, behält der Besitzer den Stern (RB-22).
+- Gewinnen sie, wird der Stern neutral und behält die Hälfte seiner Batterien. Er verhält sich danach wie jeder neutrale Stern.
+- Nach jedem Aufstand ist an diesem Stern 100 Runden Ruhe.
+
 ## Ende
 - Wer weder Sterne noch Flotten hat, scheidet aus.
 - *Eroberung:* der letzte übrige Spieler. *Dominanz:* 60 % oder 75 % der Produktion der ganzen Karte.
 
 ## Bewusste Abweichungen vom Godot-Spiel
 - Das Radar hängt nur von der Größenklasse ab, und die Klasse ist immer bekannt. In Godot wächst die Reichweite stufenlos und die Größe zeigt sich erst näher am Stern (EF-02, EF-05).
+- Aufstände in einfacher Fassung: Befreite Sterne bauen keine Schiffe (RB-07, RB-12), kosten beim Zurückerobern nicht mehr als andere neutrale Sterne (RB-14), und niemand läuft über (RB-15). Die Ruhe gilt auch nach einem verlorenen Stern, nicht erst nach dem Zurückerobern (RB-20).
 - Der letzte übrige Spieler gewinnt immer, auch bei Dominanz.
 - Der Ausbau dauert immer genau so viele Runden wie die Produktion. In Godot können Rundungsfehler eine Runde kosten.
 - Weniger als 4 Bomber schaden der Produktion nicht. In Godot senkt sie jeder einzelne geopferte Bomber.

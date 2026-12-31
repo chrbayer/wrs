@@ -11,6 +11,13 @@ sealed class GameEvent {
     ], rateLost: j['rateLost'] as int),
     'upgraded' => Upgraded(j['star'] as int, j['rate'] as int),
     'fortified' => Fortified(j['star'] as int, j['batteries'] as int),
+    'uprising' => Uprising(
+      j['star'] as int,
+      rebels: Force.fromJson(j['rebels'] as Map<String, dynamic>),
+      garrison: Force.fromJson(j['garrison'] as Map<String, dynamic>),
+      left: Force.fromJson(j['left'] as Map<String, dynamic>),
+      free: j['free'] as bool,
+    ),
     'out' => PlayerOut(j['player'] as int),
     final type => throw FormatException('Unknown event $type'),
   };
@@ -125,6 +132,36 @@ class Fortified extends GameEvent {
     'type': 'fortified',
     'star': star,
     'batteries': batteries,
+  };
+}
+
+/// The people of a star have risen against its owner.
+class Uprising extends GameEvent {
+  const Uprising(
+    this.star, {
+    required this.rebels,
+    required this.garrison,
+    required this.left,
+    required this.free,
+  });
+
+  final int star;
+  final Force rebels, garrison;
+
+  /// Of those who have won.
+  final Force left;
+
+  /// Whether the star is lost.
+  final bool free;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'uprising',
+    'star': star,
+    'rebels': rebels.toJson(),
+    'garrison': garrison.toJson(),
+    'left': left.toJson(),
+    'free': free,
   };
 }
 

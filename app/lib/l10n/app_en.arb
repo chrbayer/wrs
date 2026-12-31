@@ -433,5 +433,43 @@
         "type": "int"
       }
     }
+  },
+  "uprisings": "Uprisings",
+  "uprisingsHint": "Whoever is much stronger than the average has to expect uprisings on their stars.",
+  "unrest": "Risk of an uprising: {n} % per round",
+  "@unrest": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "unrestSomewhere": "Risk of uprisings",
+  "uprisingAt": "Uprising on {name}",
+  "@uprisingAt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uprisingForces": "{rebels} against your garrison ({garrison})",
+  "@uprisingForces": {
+    "placeholders": {
+      "rebels": {
+        "type": "String"
+      },
+      "garrison": {
+        "type": "String"
+      }
+    }
+  },
+  "uprisingLost": "The star is lost and neutral now, still there: {left}.",
+  "@uprisingLost": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
   }
 }

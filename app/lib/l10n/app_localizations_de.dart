@@ -418,4 +418,34 @@ class AppLocalizationsDe extends AppLocalizations {
   String balanceHint(int n) {
     return 'Verteidiger haben $n % der Feuerkraft von Angreifern.';
   }
+
+  @override
+  String get uprisings => 'Aufstände';
+
+  @override
+  String get uprisingsHint =>
+      'Wer viel stärker ist als der Durchschnitt, muss mit Aufständen auf seinen Sternen rechnen.';
+
+  @override
+  String unrest(int n) {
+    return 'Aufstandsgefahr: $n % je Runde';
+  }
+
+  @override
+  String get unrestSomewhere => 'Aufstandsgefahr';
+
+  @override
+  String uprisingAt(String name) {
+    return 'Aufstand auf $name';
+  }
+
+  @override
+  String uprisingForces(String rebels, String garrison) {
+    return '$rebels gegen deine Besatzung ($garrison)';
+  }
+
+  @override
+  String uprisingLost(String left) {
+    return 'Der Stern ist verloren und jetzt neutral, dort sind noch: $left.';
+  }
 }

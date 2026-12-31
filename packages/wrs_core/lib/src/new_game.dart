@@ -34,6 +34,7 @@ GameState newGame(GameConfig config) {
         y: place.y,
         rate: rates[i],
         owner: homes.contains(i) ? homes.indexOf(i) : null,
+        home: homes.contains(i),
         force: Force(
           fighters: homes.contains(i)
               ? startShips[homes.indexOf(i)]

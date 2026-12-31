@@ -22,6 +22,7 @@ Future<void> main(List<String> args) async {
     'seed': '1',
     'fog': 'true',
     'balance': 'standard',
+    'uprisings': 'true',
     'vary': '',
   };
   for (final arg in args) {
@@ -40,6 +41,7 @@ Future<void> main(List<String> args) async {
   final size = GalaxySize.values.byName(options['size']!);
   final victory = Victory.values.byName(options['victory']!);
   final fog = bool.parse(options['fog']!);
+  final uprisings = bool.parse(options['uprisings']!);
   final balance = Balance.values.byName(options['balance']!);
   final varied = options['vary']!.isEmpty ? null : _varied(options['vary']!);
 
@@ -58,6 +60,7 @@ Future<void> main(List<String> args) async {
                 victory: victory,
                 fog: fog,
                 balance: balance,
+                uprisings: uprisings,
               ),
               g % players,
               varied,

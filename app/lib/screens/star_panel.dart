@@ -126,6 +126,12 @@ class StarTitle extends StatelessWidget {
             if (!star.inSight) l.lastSeen,
           ].join(' · '),
         ),
+        if (star.unrest > 0)
+          Text(
+            // Never shown as nothing.
+            l.unrest(((star.unrest + 9) ~/ 10).clamp(1, 100)),
+            style: const TextStyle(color: warning),
+          ),
       ],
     );
   }

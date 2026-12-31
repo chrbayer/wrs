@@ -11,6 +11,7 @@ import '../map/map_view.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
+import '../theme.dart';
 import 'report_sheet.dart';
 import 'star_panel.dart';
 
@@ -362,6 +363,8 @@ class _Overview extends StatelessWidget {
           Text('${l.ships}: ${view.ownShips}'),
           Text('${l.production}: ${view.ownRate}'),
           Text(goal == null ? l.shareOfMap(share) : l.shareOfGoal(share, goal)),
+          if (view.ownStars.any((s) => s.unrest > 0))
+            Text(l.unrestSomewhere, style: const TextStyle(color: warning)),
         ],
       ),
     );

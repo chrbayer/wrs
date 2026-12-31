@@ -1,4 +1,4 @@
-> **Zweig `flutter`:** Dieses Dokument beschreibt das Godot-Spiel (Zweig `master`) und dient hier als Vorlage. Für den Neubau gelten [docs/regeln.md](docs/regeln.md) und [NEUBAU-MECHANIKEN.md](NEUBAU-MECHANIKEN.md).
+> **Zweig `flutter`:** Dieses Dokument beschreibt das Godot-Spiel (Zweig `master`) und ist die Vorlage für den Neubau. Wo der Neubau bewusst abweicht, steht es in der Zeile selbst hinter **➜ Neubau:**. Die geltenden Regeln stehen vollständig in [docs/regeln.md](docs/regeln.md), was schon gebaut ist in [NEUBAU-MECHANIKEN.md](NEUBAU-MECHANIKEN.md).
 
 # Requirements for Space Battle (Weltraumschlacht)
 
@@ -86,7 +86,7 @@
 | ~~ST-08a~~ | ~~Bombers are delivered every 1/`BOMBER_PRODUCTION_RATE` turns (batch size: production_rate, half overall rate)~~ | ~~Done~~ |
 | ST-08b | Bombers are delivered in full batches (`production_rate`) every 2 turns | ✅ Done |
 | ST-09 | Bombers participating in attacks shall cause production damage to the target system | ✅ Done |
-| ST-10 | Production damage from bombers shall scale with attacker/defender ratio (max 3) | ✅ Done |
+| ST-10 | Production damage from bombers shall scale with attacker/defender ratio (max 3) **➜ Neubau:** At least 4 bombers are needed to do any damage. | ✅ Done |
 | ST-11 | Fighter morale decreases on long travel (>`FIGHTER_MORALE_THRESHOLD` turns), reducing attack power by `FIGHTER_MORALE_PENALTY` per turn (min `FIGHTER_MORALE_MIN`) | ✅ Done |
 | ST-12 | Bomber morale is unaffected by travel distance | ✅ Done |
 
@@ -122,14 +122,14 @@
 | PR-01 | Each owned system shall have a selectable production mode               | ✅ Done |
 | ~~PR-02~~ | ~~Production modes shall be: Fighters, Bombers, Upgrade, Build Battery, Maintain Batteries~~ | ~~Done~~ |
 | ~~PR-02a~~ | ~~Production modes shall be: Fighters, Bombers, Upgrade, Build Battery~~ | ~~Done~~ |
-| PR-02b | Production modes shall be: Fighters, Bombers, Upgrade, Build Battery, Shield Activate | ✅ Done |
+| PR-02b | Production modes shall be: Fighters, Bombers, Upgrade, Build Battery, Shield Activate **➜ Neubau:** No shields yet, they are an option. | ✅ Done |
 | ~~PR-03~~ | ~~Fighter production mode shall produce fighters at full rate~~     | ~~Done~~ |
 | ~~PR-03a~~ | ~~Fighter production uses batch delivery per ST-04a~~ | ~~Done~~ |
 | PR-03b | Fighter production delivers `production_rate` fighters per turn | ✅ Done |
 | ~~PR-04~~ | ~~Bomber production mode shall produce bombers at `BOMBER_PRODUCTION_RATE`~~ | ~~Done~~ |
 | ~~PR-04a~~ | ~~Bomber production uses batch delivery per ST-08a~~ | ~~Done~~ |
 | PR-04b | Bomber production delivers `production_rate` bombers every 2 turns (batch, half rate per FUT-07) | ✅ Done |
-| PR-05 | Upgrade mode shall gradually increase production rate (slower at higher rates) | ✅ Done |
+| PR-05 | Upgrade mode shall gradually increase production rate (slower at higher rates) **➜ Neubau:** An upgrade takes exactly as many rounds as the production rate, without rounding errors. | ✅ Done |
 | PR-05a | Upgrade mode shall continue until production rate reaches at least 3 before auto-switching to Fighters | ✅ Done |
 | PR-06 | Production rate shall have a maximum of `MAX_PRODUCTION_RATE`           | ✅ Done |
 | PR-07 | Production rate shall have a minimum of `MIN_PRODUCTION_RATE`           | ✅ Done |
@@ -158,7 +158,7 @@
 | C-04 | Surviving fighters shall remain at the system after combat                   | ✅ Done |
 | C-05 | Combat reports shall be shown to involved players, one at a time, with the relevant system highlighted | ✅ Done |
 | ~~C-06~~ | ~~When multiple fleets arrive simultaneously, they attack in order of size (largest first)~~ | ~~Done~~ |
-| C-06a | When multiple fleets arrive simultaneously, they attack in order of summed attack value (`fighters × FIGHTER_ATTACK + bombers × BOMBER_ATTACK`, largest first) | ✅ Done |
+| C-06a | When multiple fleets arrive simultaneously, they attack in order of summed attack value (`fighters × FIGHTER_ATTACK + bombers × BOMBER_ATTACK`, largest first) **➜ Neubau:** A draw decides between equally strong attackers. | ✅ Done |
 | C-07 | Reinforcements shall be processed before any combat occurs                   | ✅ Done |
 | C-08 | If both sides are eliminated in combat, the system shall become neutral      | ✅ Done |
 | C-09 | Combat shall apply attack/defense multipliers based on ship type            | ✅ Done |
@@ -177,11 +177,11 @@
 | C-17a | When multiple attackers engage the same system, each engagement shall produce a separate combat report. All players involved in any prior stage receive subsequent stage reports (information continuity: original defender sees all stages, not just their own) | ✅ Done |
 | C-18 | Attacker losses in combat reports shall be the total ship count (battery kills + combat losses combined) | ✅ Done |
 | C-19 | Combat reports shall omit zero fighter/bomber counts (no "0 F" or "0 B") | ✅ Done |
-| C-20 | Merged fleets exceeding `MAX_FLEET_SIZE` shall be split into waves. Each wave faces batteries independently and fights as a separate combat stage. Waves from the same owner reinforce if a prior wave already holds the system. | ✅ Done |
-| C-20a | Waves shall be built from each attacker's per-fleet morale rather than one global average: the arriving fleets' individual morales are preserved (`merge_fleets_by_owner` → `morale_segments`) and packed HIGHEST-morale-first (`Combat.build_attack_waves`), so the leading (largest, first-fighting) waves are the freshest ships. Within each morale segment BOMBERS lead and fighters top the wave up to `MAX_FLEET_SIZE` — the bombers deliver the production/battery strike in the earliest wave they can fill, shielded by the fighters in that same wave (C-21), and trailing waves are pure fighters. Each wave's reported `fighter_morale` is the fighter-weighted average of the ships actually in it. Callers without per-fleet segments (raids) fall back to the flat ratio split. | ✅ Done |
+| C-20 | Merged fleets exceeding `MAX_FLEET_SIZE` shall be split into waves. Each wave faces batteries independently and fights as a separate combat stage. Waves from the same owner reinforce if a prior wave already holds the system. **➜ Neubau:** No waves and no `MAX_FLEET_SIZE`. All fleets of a player fight together. | ✅ Done |
+| C-20a | Waves shall be built from each attacker's per-fleet morale rather than one global average: the arriving fleets' individual morales are preserved (`merge_fleets_by_owner` → `morale_segments`) and packed HIGHEST-morale-first (`Combat.build_attack_waves`), so the leading (largest, first-fighting) waves are the freshest ships. Within each morale segment BOMBERS lead and fighters top the wave up to `MAX_FLEET_SIZE` — the bombers deliver the production/battery strike in the earliest wave they can fill, shielded by the fighters in that same wave (C-21), and trailing waves are pure fighters. Each wave's reported `fighter_morale` is the fighter-weighted average of the ships actually in it. Callers without per-fleet segments (raids) fall back to the flat ratio split. **➜ Neubau:** No waves; the morale is the average of all fighters that arrive together. | ✅ Done |
 | C-21 | During the battery pre-combat phase, surviving bombers in each attacking wave shall destroy batteries via precision strike: `floor(surviving_bombers / BOMBER_BATTERY_KILL_THRESHOLD)` batteries are removed per wave. Destroyed batteries are deducted immediately — subsequent waves in the same pre-combat phase see the reduced battery count. Battery destruction persists on the system regardless of the overall combat outcome (even if the attacker loses). Fighter escort sent with bombers is damaged first by battery fire (`BATTERY_VS_FIGHTER = 1.0`), shielding surviving bombers. | ✅ Done |
 | C-22 | Combat reports shall show a "BOMBER STRIKE" section listing the number of batteries destroyed when `battery_losses > 0`. The `batteries_after` field in each combat stage shall reflect actual battery count after precision strike. | ✅ Done |
-| C-23 | Battery saturation: during the battery pre-combat phase, battery damage decays against each successive attack wave in the same turn. Wave _i_ (0-indexed, largest summed-attack-value first) faces effectiveness `max(BATTERY_WAVE_MIN, (1 − BATTERY_WAVE_DECAY)^i)`, applied as a multiplier to `BATTERY_DAMAGE_PER_ROUND`. The effect resets every turn (scoped to a single `resolve_system_combat`). Single-fleet combat (one wave) and the direct `resolve_combat` path are unaffected (effectiveness defaults to 1.0). Rewards massed multi-wave assaults as a turtle-breaker without requiring bombers. | ✅ Done |
+| C-23 | Battery saturation: during the battery pre-combat phase, battery damage decays against each successive attack wave in the same turn. Wave _i_ (0-indexed, largest summed-attack-value first) faces effectiveness `max(BATTERY_WAVE_MIN, (1 − BATTERY_WAVE_DECAY)^i)`, applied as a multiplier to `BATTERY_DAMAGE_PER_ROUND`. The effect resets every turn (scoped to a single `resolve_system_combat`). Single-fleet combat (one wave) and the direct `resolve_combat` path are unaffected (effectiveness defaults to 1.0). Rewards massed multi-wave assaults as a turtle-breaker without requiring bombers. **➜ Neubau:** No waves, so batteries hit every attacker with full force. | ✅ Done |
 | C-24 | Combat-report suspense (SP, hotseat AND MP): while the player pages through their combat reports, each involved star shall keep rendering its PRE-combat snapshot (owner + garrison, `StarSystem.apply_display_snapshot`, display-only) and reveal its real post-combat state only when the player reaches that system's report, so the map does not spoil which battles were won before they are read. Pre-combat state is snapshotted inline in the combat loop (SP/hotseat) or from the client's current star state just before the post-combat server snapshot is applied (MP, `_on_network_state_updated`). All overrides are cleared when the last report is closed (and on new round / new game). Only the headless server is exempt (no display). | ✅ Done |
 
 ---
@@ -229,25 +229,25 @@
 | ~~RB-01~~ | ~~Systems of dominant players may rebel (dominance = owns > avg × `REBELLION_DOMINANCE_FACTOR`)~~ | ~~Done~~ |
 | RB-01a | Systems of dominant players may rebel (dominance = power score > avg power × `REBELLION_DOMINANCE_FACTOR`). Power score = weighted sum of system count, combat power (fighter equivalents), and total production rate | ✅ Done |
 | ~~RB-02~~ | ~~Rebellion chance per system = (own_systems - average) × `REBELLION_CHANCE_PER_EXCESS`~~ | ~~Done~~ |
-| RB-02a | Rebellion chance per system = (power_ratio - `REBELLION_DOMINANCE_FACTOR`) × `REBELLION_CHANCE_PER_DOMINANCE` × size_factor × (1 − battery_reduction), where power_ratio = player power / avg power and size_factor = system production_rate / avg production_rate of that player's systems (larger systems rebel more easily) | ✅ Done |
+| RB-02a | Rebellion chance per system = (power_ratio - `REBELLION_DOMINANCE_FACTOR`) × `REBELLION_CHANCE_PER_DOMINANCE` × size_factor × (1 − battery_reduction), where power_ratio = player power / avg power and size_factor = system production_rate / avg production_rate of that player's systems (larger systems rebel more easily) **➜ Neubau:** 0.3 % per round for each percent above 130 % of the average strength. | ✅ Done |
 | RB-03 | Rebels spawn `production_rate` × `REBELLION_STRENGTH_FACTOR` neutral fighters | ✅ Done |
 | RB-04 | Rebels attack garrison using standard combat (garrison gets `DEFENDER_BONUS`) | ✅ Done |
 | RB-05 | Home systems are immune to rebellion | ✅ Done |
 | RB-06 | Batteries reduce rebellion chance proportionally (1/MAX per level), only max batteries = immune | ✅ Done |
-| RB-07 | Rebel-won systems become neutral (`is_rebel = true`, `rebel_production_decay = 0`) and start producing fighters each turn | ✅ Done |
+| RB-07 | Rebel-won systems become neutral (`is_rebel = true`, `rebel_production_decay = 0`) and start producing fighters each turn **➜ Neubau:** The star becomes an ordinary neutral star, keeps half of its batteries and builds nothing. | ✅ Done |
 | RB-08 | Rebellion reports shown to system owner with dedicated format | ✅ Done |
 | RB-09 | Rebellions are processed after production, before fleet arrival | ✅ Done |
 | RB-10 | A player's last remaining system is immune to rebellion | ✅ Done |
 | RB-11 | After a rebellion, the affected player's FoW memory is updated with the known garrison strength (remaining fighters/bombers shown in parentheses) | ✅ Done |
-| RB-12 | Rebel systems (`is_rebel = true`) produce fighters each turn: `max(MIN_PRODUCTION_RATE, production_rate - rebel_production_decay)`. `rebel_production_decay` increases by `REBELLION_PRODUCTION_DECAY` per turn while rebel | ✅ Done |
+| RB-12 | Rebel systems (`is_rebel = true`) produce fighters each turn: `max(MIN_PRODUCTION_RATE, production_rate - rebel_production_decay)`. `rebel_production_decay` increases by `REBELLION_PRODUCTION_DECAY` per turn while rebel **➜ Neubau:** Option, not built. Freed stars build nothing. | ✅ Done |
 | RB-13 | Normal neutral systems (`is_rebel = false`, never owned) do not produce ships | ✅ Done |
-| RB-14 | Reconquering a rebel system applies an additional -1 production penalty on top of the standard `CONQUEST_PRODUCTION_LOSS` (total = -2). Rebel state and `rebel_production_decay` reset to 0 on reconquest | ✅ Done |
-| RB-15 | When a rebellion triggers, a fraction of garrison fighters defect to the rebel side: `floor(garrison_fighters × clamp((power_ratio - REBELLION_DOMINANCE_FACTOR) × REBELLION_DEFECTION_FACTOR, 0, REBELLION_DEFECTION_MAX))`. Bombers remain loyal (do not defect) | ✅ Done |
+| RB-14 | Reconquering a rebel system applies an additional -1 production penalty on top of the standard `CONQUEST_PRODUCTION_LOSS` (total = -2). Rebel state and `rebel_production_decay` reset to 0 on reconquest **➜ Neubau:** Option, not built. Reconquering costs no more than any neutral star. | ✅ Done |
+| RB-15 | When a rebellion triggers, a fraction of garrison fighters defect to the rebel side: `floor(garrison_fighters × clamp((power_ratio - REBELLION_DOMINANCE_FACTOR) × REBELLION_DEFECTION_FACTOR, 0, REBELLION_DEFECTION_MAX))`. Bombers remain loyal (do not defect) **➜ Neubau:** Option, not built. Nobody defects. | ✅ Done |
 | RB-16 | Rebellion combat uses no defender bonus (defender_bonus = 1.0 instead of DEFENDER_BONUS). Rebels are the locals — the garrison has no home-field advantage | ✅ Done |
-| RB-17 | Rebel systems shall be identified in the status bar and hover info. Status bar shows: `"<name> - Rebel (+<eff_rate>/turn, -<decay>/turn)"`. Hover additionally shows the reconquest cost: `"(reconquer costs -2 prod)"`. Normal neutral systems show no production rate (they do not produce) | ✅ Done |
-| RB-18 | The top status bar shall display the current player's dominance ratio (player power / avg active player power × 100 %). Default colour when below 100 %; orange when ≥ 100 %; red when ≥ `REBELLION_DOMINANCE_FACTOR` (rebellion risk). Shows "–" when only one active player remains | ✅ Done |
-| RB-19 | Rebel systems are visually distinct from neutral (never-owned) systems: rebel stars render in orange (`REBEL_COLOR = Color(1.0, 0.5, 0.1)`), neutral stars in gray (`NEUTRAL_COLOR`). `REBELLION_PRODUCTION_DECAY = 1` (reduced from 2) to slow production collapse and give players time to recapture | ✅ Done |
-| RB-20 | After a revolt is put down — the garrison repels it, or the rebel system is reconquered — that system is immune to rebellion for `REBELLION_PROTECTION_TURNS` turns (`rebellion_protected_until_turn = current_turn + REBELLION_PROTECTION_TURNS`), so the same star cannot revolt repeatedly. A disciplined dominant player can thus ride out the rebellion wave and win by dominance; a system conquered by a new owner does not inherit the previous owner's protection (reset to -1) | ✅ Done |
+| RB-17 | Rebel systems shall be identified in the status bar and hover info. Status bar shows: `"<name> - Rebel (+<eff_rate>/turn, -<decay>/turn)"`. Hover additionally shows the reconquest cost: `"(reconquer costs -2 prod)"`. Normal neutral systems show no production rate (they do not produce) **➜ Neubau:** Not needed, as freed stars are ordinary neutral stars. | ✅ Done |
+| RB-18 | The top status bar shall display the current player's dominance ratio (player power / avg active player power × 100 %). Default colour when below 100 %; orange when ≥ 100 %; red when ≥ `REBELLION_DOMINANCE_FACTOR` (rebellion risk). Shows "–" when only one active player remains **➜ Neubau:** Instead the risk of an uprising is shown at each own star and in the top line. | ✅ Done |
+| RB-19 | Rebel systems are visually distinct from neutral (never-owned) systems: rebel stars render in orange (`REBEL_COLOR = Color(1.0, 0.5, 0.1)`), neutral stars in gray (`NEUTRAL_COLOR`). `REBELLION_PRODUCTION_DECAY = 1` (reduced from 2) to slow production collapse and give players time to recapture **➜ Neubau:** Not needed, as freed stars are ordinary neutral stars. | ✅ Done |
+| RB-20 | After a revolt is put down — the garrison repels it, or the rebel system is reconquered — that system is immune to rebellion for `REBELLION_PROTECTION_TURNS` turns (`rebellion_protected_until_turn = current_turn + REBELLION_PROTECTION_TURNS`), so the same star cannot revolt repeatedly. A disciplined dominant player can thus ride out the rebellion wave and win by dominance; a system conquered by a new owner does not inherit the previous owner's protection (reset to -1) **➜ Neubau:** The 100 rounds of quiet follow every uprising, also a successful one. | ✅ Done |
 | RB-21  | ~~Mutual annihilation in a revolt is a draw, and the star becomes neutral instead of rebel~~ — superseded by **RB-22**, which keeps the star with its owner altogether. The half that stands: a drawn revolt must never turn the star REBEL (decaying rebel production plus the RB-14 reconquest penalty, for a revolt nobody won). | ↪ RB-22 |
 | RB-22  | **Mutual annihilation leaves the target with its DEFENDER, empty — one rule for battles and revolts alike.** `resolve_combat` returns the defender id for a draw, which makes every case fall out correctly: a player defender keeps the emptied star, a NEUTRAL defender is `-1` so an unowned star stays unowned, and a revolt returns the garrison owner, i.e. the revolt counts as put down (RB-20 protection window included). Rationale is **consistency, not balance**: nowhere else in this game does ownership depend on having ships — a star stripped of its garrison stays yours and keeps producing — and only this branch let ownership evaporate because the ships were gone, which also handed the attacker's next wave a free star with no conquest penalty (PR-11). Measured before deciding: mutual annihilation is **0.07 % of all battles** and **~0.2 % of revolts** (96 games, 13 945 turns, 38 984 battles), i.e. ~0.3 occurrences per game — far below the ±6 pp of noise a slot-rotated A/B carries, so no simulation could have decided this and none was run. The control run over the same 96 seeds confirms it: the win distribution is **identical** (25/33/8/27). The outcome line says what happened rather than announcing a winner with nothing left: `cr_battle_draw_holds` (defender keeps it), `cr_battle_draw_neutral` (unowned star), `cr_rebellion_draw` (revolt put down, garrison lost), all via the pure `_build_battle_outcome_text()` / `_build_rebellion_outcome_text()`. The draw wording requires that BOTH sides brought ships: an attacker wiped out by batteries over an empty neutral star is not a mutual annihilation. | ✅ Done |
 
@@ -373,7 +373,7 @@
 | ~~P-01~~ | ~~The game shall support 2 to 4 human players~~                   | ~~Done~~ |
 | P-01a | The game shall support 2-4 players, any combination of human and AI | ✅ Done |
 | ~~P-02~~ | ~~There shall be no computer-controlled players~~                 | ~~Done~~ |
-| P-03 | The game shall be turn-based with each player taking turns sequentially | ✅ Done |
+| P-03 | The game shall be turn-based with each player taking turns sequentially **➜ Neubau:** All players play at the same time (FUT-46). | ✅ Done |
 | P-04 | A transition screen shall show whose turn it is                       | ✅ Done |
 | P-04a | SP turn order is humans-first (`_compute_round_order`), and every AI player's decisions are prefetched at round start (`_prefetch_llm_round`) so LLM inference runs IN PARALLEL with the human turn(s). During an AI turn the transition screen shall name the acting AI ("«name» (AI) is deciding…") — consistently in single-player AND hotseat-with-AI (not a bare "please wait", and not a blank map). The wait/transition screen must be forced to actually repaint before the following synchronous work (LLM prefetch state-build, fog refresh) blocks the main thread, so stale "please wait" pixels never linger after the AIs have finished (`_on_continue_pressed` two-frame yield; `_run_llm_prefetch` yields a frame before its heavy build). | ✅ Done |
 | P-05 | Each player shall have a unique color                                 | ✅ Done |
@@ -384,7 +384,7 @@
 
 | ID   | Requirement                                                                  | Status |
 |------|------------------------------------------------------------------------------|--------|
-| V-01 | A player wins by controlling all star systems (conquest mode)                | ✅ Done |
+| V-01 | A player wins by controlling all star systems (conquest mode) **➜ Neubau:** The last player left always wins, also with dominance as the goal. | ✅ Done |
 | ~~V-02~~ | ~~A player is eliminated when they control no systems and have no fleets~~ | ~~Done~~ |
 | ~~V-02a~~ | ~~A player is eliminated when they control no systems, have no stations, and have no fleets~~ | ~~Done~~ |
 | V-02b | A player is eliminated when they control no systems and have no fleets in transit. Stations do not prevent elimination (they cannot produce ships without a home system) | ✅ Done |
@@ -400,7 +400,7 @@
 | GS-01 | The setup screen shall offer a Galaxy Size option: Small (`8+n×3`), Medium (`15+n×5`, default), Large (`22+n×7`) — where n = player count | ✅ Done |
 | GS-02 | The setup screen shall offer a Combat Balance option: Aggressive (`defender_bonus=1.0`), Standard (default, `1.5`), Defensive (`2.0`) | ✅ Done |
 | GS-03 | The setup screen shall offer a Fog of War toggle: On (default) / Off. In multiplayer, FoW-Off sends the full unfiltered game state to all players | ✅ Done |
-| GS-04 | The setup screen shall offer a Victory Condition option: Conquest (default), Dominance 75 %, Dominance 60 % | ✅ Done |
+| GS-04 | The setup screen shall offer a Victory Condition option: Conquest (default), Dominance 75 %, Dominance 60 % **➜ Neubau:** Dominance 75 % is the default. | ✅ Done |
 | GS-05 | Dominance victory is triggered when one player controls ≥ the threshold of the total map production rate (all systems including neutral and rebel). Basis = full map, not only owned systems | ✅ Done |
 | GS-06 | All game settings shall be transmitted to the server in the `create_game` settings dict and stored in `GameSession` | ✅ Done |
 | GS-07 | Game settings shall be included in the `lobby_state` broadcast so joining players can see the settings before the game starts | ✅ Done |
@@ -429,10 +429,10 @@
 | ID    | Requirement                                                                 | Status |
 |-------|-----------------------------------------------------------------------------|--------|
 | EF-01 | Enemy fleets in transit shall be detectable as radar blips by the current player's stars and stations using a segment-based sensor sweep (minimum distance from sensor to the fleet's travel segment this turn ≤ sensor radius) | ✅ Phase 1 done |
-| EF-02 | Sensor radius: `min(BASE + PER_SHIP × signature, SENSOR_MAX_RADIUS)` where signature = `fighter_count + bomber_count × 1.5` | ✅ Phase 1 done |
-| EF-03 | Star sensor parameters: `SENSOR_BASE_STAR = 50`, `SENSOR_PER_SHIP_STAR = 1.5`, `SENSOR_SIZE_RATIO_STAR = 0.50`, `SENSOR_MAX_RADIUS = 220` | ✅ Phase 1 done |
+| EF-02 | Sensor radius: `min(BASE + PER_SHIP × signature, SENSOR_MAX_RADIUS)` where signature = `fighter_count + bomber_count × 1.5` **➜ Neubau:** The range depends only on the size class: below 10 ships 90, 10–29 150, 30–59 210, from 60 on 250. | ✅ Phase 1 done |
+| EF-03 | Star sensor parameters: `SENSOR_BASE_STAR = 50`, `SENSOR_PER_SHIP_STAR = 1.5`, `SENSOR_SIZE_RATIO_STAR = 0.50`, `SENSOR_MAX_RADIUS = 220` **➜ Neubau:** See EF-02. | ✅ Phase 1 done |
 | EF-04 | Station sensor parameters: `SENSOR_BASE_STATION = 90`, `SENSOR_PER_SHIP_STATION = 2.5`, `SENSOR_SIZE_RATIO_STATION = 0.65` | ✅ Phase 1 done |
-| EF-05 | A size hint (klein / mittel / groß / massiv) shall be determined when the fleet's closest approach distance is within `sensor_radius × SIZE_RATIO` of the sensor | ✅ Phase 1 done |
+| EF-05 | A size hint (klein / mittel / groß / massiv) shall be determined when the fleet's closest approach distance is within `sensor_radius × SIZE_RATIO` of the sensor **➜ Neubau:** The size class is always known. | ✅ Phase 1 done |
 | EF-06 | Patrol sensor parameters: `SENSOR_BASE_PATROL = 40`, `SENSOR_PER_SHIP_PATROL = 1.2`, `SENSOR_SIZE_RATIO_PATROL = 0.45`, `PATROL_DETAIL_RATIO = 0.4` | ✅ Done |
 
 ### Blip memory and display
@@ -503,7 +503,7 @@
 | UI-07 | A "Play Again" option shall be available after game over           | ✅ Done |
 | ~~UI-08~~ | ~~A "Send All" button shall allow sending all fighters at once~~ | ~~Done~~ |
 | ~~UI-08a~~ | ~~A "Send Max" button shall allow sending all available ships at once~~  | ~~Done~~ |
-| UI-08b | A "Send Max" button shall send up to `MAX_FLEET_SIZE` ships (preserving fighter/bomber ratio) | ✅ Done |
+| UI-08b | A "Send Max" button shall send up to `MAX_FLEET_SIZE` ships (preserving fighter/bomber ratio) **➜ Neubau:** Sends everything, as there is no `MAX_FLEET_SIZE`. | ✅ Done |
 | UI-08c | Double-clicking a target system while source is selected shall auto-send max fleet (equivalent to Send Max). Desktop uses the **right** double-click (UI-01b); touch uses double-tap/long-press | ✅ Done |
 | UI-09 | The current player's owned star count shall be visible             | ✅ Done |
 | UI-10 | The current player's total production rate shall be visible        | ✅ Done |
@@ -520,7 +520,7 @@
 | UI-18 | Send fleet dialog shall have separate sliders for fighters and bombers   | ✅ Done |
 | UI-19 | Bomber slider shall only be visible when bombers are available           | ✅ Done |
 | ~~UI-20~~ | ~~An action panel shall allow setting production mode for owned systems~~    | ~~Done~~ |
-| UI-20a | An action panel shall allow setting production mode for owned systems, opened by double-clicking the system (single click selects only) | ✅ Done |
+| UI-20a | An action panel shall allow setting production mode for owned systems, opened by double-clicking the system (single click selects only) **➜ Neubau:** Production is chosen in the panel of the selected star, without a double click. | ✅ Done |
 | UI-20b | The action panel shall close immediately after a production mode is selected | ✅ Done |
 | UI-21 | Action panel buttons shall be disabled when not applicable (e.g., max batteries reached) | ✅ Done |
 | UI-22 | Star labels shall show fighter/bomber counts (e.g., "10/5")              | ✅ Done |
@@ -927,14 +927,14 @@
 | ID | Requirement | Status |
 |----|-------------|--------|
 | AN-01 | Tap on a star system selects it (equivalent to mouse click) | ✅ Phase 1 |
-| AN-02 | Double-tap on a star system opens the send-fleet dialog (equivalent to double-click) | ✅ Phase 2 |
+| AN-02 | Double-tap on a star system opens the send-fleet dialog (equivalent to double-click) **➜ Neubau:** A double tap on another star sends all ships, a single tap opens the form. | ✅ Phase 2 |
 | AN-03 | Tap on empty space deselects the current selection | ✅ Phase 1 |
 | AN-04 | Pinch gesture zooms the map in/out | ✅ Phase 3 |
 | AN-05 | Two-finger drag pans the map | ✅ Phase 3 |
 | AN-06 | Single-finger drag on empty space also pans the map (no selection active) | ✅ Phase 4 |
-| AN-07 | Long-press on a star system shows a context tooltip with system details | ✅ Phase 2 |
+| AN-07 | Long-press on a star system shows a context tooltip with system details **➜ Neubau:** A long press selects the star, also while another one is the source. | ✅ Phase 2 |
 | AN-08 | All existing mouse/keyboard interactions remain functional (desktop unchanged) | ✅ Phase 1 |
-| AN-09 | Long-press replaces double-click in touch mode (e.g. open send-fleet dialog, order patrol return); double-tap remains as fallback | ✅ Phase 2 |
+| AN-09 | Long-press replaces double-click in touch mode (e.g. open send-fleet dialog, order patrol return); double-tap remains as fallback **➜ Neubau:** A double tap sends all ships, a long press selects. | ✅ Phase 2 |
 | AN-31 | A dashed border shall be drawn around the whole universe for orientation, on every platform (desktop, touch, web). It shall span the FULL universe regardless of Fog of War — computed from the deterministic generation bounds (`UniverseGenerator.generation_bounds()`: ProjectSettings viewport size + `MAP_EDGE_MARGIN`, identical to the bounds `_generate_universe()` actually placed systems within), not from the client's currently-known `systems` array, which under MP+FoW only holds visible/remembered systems and would otherwise shrink the border to the scouted area | ✅ Done |
 
 ### UI Scaling & Layout
@@ -967,7 +967,7 @@
 | AN-27 | Double-tap on empty map space zooms to fit all systems in the viewport; the game also auto-fits on start and load in touch mode | ✅ Phase 8 |
 | AN-28 | All touch hit-tests (tap, double-tap, long-press, drag-begin) use world-space coordinates and are correct at every zoom level | ✅ Phase 8 |
 | AN-29 | Station placement mode can be confirmed by tap in touch mode (equivalent to mouse-click) | ✅ Phase 8 |
-| AN-30 | The Android APK is locked to landscape orientation; portrait mode is not supported as the UI layout assumes a wide (1920×1080) viewport | ✅ Done |
+| AN-30 | The Android APK is locked to landscape orientation; portrait mode is not supported as the UI layout assumes a wide (1920×1080) viewport **➜ Neubau:** Portrait and landscape are both supported. | ✅ Done |
 
 ---
 

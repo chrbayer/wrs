@@ -76,6 +76,30 @@ class ReportSheet extends StatelessWidget {
                 title: Text(l.fortifiedTo(name(star), l.batteriesN(batteries))),
                 onTap: () => Navigator.pop(context, star),
               ),
+              Uprising(
+                :final star,
+                :final rebels,
+                :final garrison,
+                :final left,
+                :final free,
+              ) =>
+                ListTile(
+                  leading: const Icon(Icons.campaign, color: warning),
+                  title: Text(l.uprisingAt(name(star))),
+                  subtitle: Text(
+                    [
+                      l.uprisingForces(
+                        l.forceText(rebels),
+                        l.forceText(garrison),
+                      ),
+                      if (free)
+                        l.uprisingLost(l.forceText(left))
+                      else
+                        l.youHold(l.forceText(left)),
+                    ].join('\n'),
+                  ),
+                  onTap: () => Navigator.pop(context, star),
+                ),
               PlayerOut(:final player) => ListTile(
                 leading: Icon(Icons.flag, color: colorOf(player)),
                 title: Text(

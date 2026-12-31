@@ -57,6 +57,22 @@ abstract final class Rules {
   /// costs and what is left at least, in percent of their attack.
   static const freshRounds = 2, tiredness = 20, minMorale = 50;
 
+  // Uprisings
+  /// The strength of a player: what a star, ten ships and a rate of ten count.
+  static const strengthStar = 40, strengthShips = 10, strengthRate = 50;
+
+  /// Stars rise against players above this strength, in percent of the average.
+  static const calmStrength = 130;
+
+  /// Chance per round for an average star, in thousandths for each percent more.
+  static const unrest = 3;
+
+  /// Times the rate.
+  static const rebels = 3;
+
+  /// Rounds without another one at the same star.
+  static const calmRounds = 100;
+
   // Battle
   static const hitPercent = 30;
 }

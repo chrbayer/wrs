@@ -10,6 +10,7 @@ class GameConfig {
     this.victory = Victory.conquest,
     this.fog = true,
     this.balance = Balance.standard,
+    this.uprisings = true,
   });
 
   GameConfig.fromJson(Map<String, dynamic> j)
@@ -18,7 +19,8 @@ class GameConfig {
       size = GalaxySize.values.byName(j['size'] as String),
       victory = Victory.values.byName(j['victory'] as String),
       fog = j['fog'] as bool,
-      balance = Balance.values.byName(j['balance'] as String);
+      balance = Balance.values.byName(j['balance'] as String),
+      uprisings = j['uprisings'] as bool;
 
   final int seed;
   final int players;
@@ -26,6 +28,7 @@ class GameConfig {
   final Victory victory;
   final bool fog;
   final Balance balance;
+  final bool uprisings;
 
   Map<String, dynamic> toJson() => {
     'seed': seed,
@@ -34,6 +37,7 @@ class GameConfig {
     'victory': victory.name,
     'fog': fog,
     'balance': balance.name,
+    'uprisings': uprisings,
   };
 }
 
@@ -105,6 +109,8 @@ class Star {
     this.batteries = 0,
     this.production = Production.fighters,
     this.progress = 0,
+    this.home = false,
+    this.calmUntil = 0,
   });
 
   Star.fromJson(Map<String, dynamic> j)
@@ -117,7 +123,9 @@ class Star {
       owner = j['owner'] as int?,
       batteries = j['batteries'] as int,
       production = Production.values.byName(j['production'] as String),
-      progress = j['progress'] as int;
+      progress = j['progress'] as int,
+      home = j['home'] as bool,
+      calmUntil = j['calmUntil'] as int;
 
   /// Also the place in the list of stars.
   final int id;
@@ -137,6 +145,25 @@ class Star {
   /// the next battery.
   final int progress;
 
+  /// Somebody started here. Such a star never rises against anybody.
+  final bool home;
+
+  /// The first round in which there may be another uprising.
+  final int calmUntil;
+
+  /// The same star without an owner.
+  Star freed(Force force) => Star(
+    id: id,
+    name: name,
+    x: x,
+    y: y,
+    rate: rate,
+    force: force,
+    batteries: batteries ~/ 2,
+    home: home,
+    calmUntil: calmUntil,
+  );
+
   Star copyWith({
     int? rate,
     Force? force,
@@ -144,6 +171,7 @@ class Star {
     int? batteries,
     Production? production,
     int? progress,
+    int? calmUntil,
   }) => Star(
     id: id,
     name: name,
@@ -155,6 +183,8 @@ class Star {
     batteries: batteries ?? this.batteries,
     production: production ?? this.production,
     progress: progress ?? this.progress,
+    home: home,
+    calmUntil: calmUntil ?? this.calmUntil,
   );
 
   Map<String, dynamic> toJson() => {
@@ -168,6 +198,8 @@ class Star {
     'batteries': batteries,
     'production': production.name,
     'progress': progress,
+    'home': home,
+    'calmUntil': calmUntil,
   };
 }
 
@@ -326,7 +358,7 @@ class GameState {
   }
 
   /// Of the saved form.
-  static const version = 2;
+  static const version = 3;
 
   final GameConfig config;
 

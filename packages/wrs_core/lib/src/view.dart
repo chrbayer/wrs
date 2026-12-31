@@ -1,6 +1,7 @@
 import 'command.dart';
 import 'rules.dart';
 import 'state.dart';
+import 'uprising.dart';
 
 /// A star as one player knows it.
 class StarView {
@@ -17,6 +18,7 @@ class StarView {
     this.counted,
     this.production,
     this.progress = 0,
+    this.unrest = 0,
   });
 
   StarView.fromJson(Map<String, dynamic> j)
@@ -35,7 +37,8 @@ class StarView {
       production = j['production'] == null
           ? null
           : Production.values.byName(j['production'] as String),
-      progress = j['progress'] as int;
+      progress = j['progress'] as int,
+      unrest = j['unrest'] as int;
 
   final int id;
   final String name;
@@ -58,6 +61,9 @@ class StarView {
   /// Only for own stars.
   final Production? production;
   final int progress;
+
+  /// The chance of an uprising in this round, in thousandths.
+  final int unrest;
 
   int distanceSquared(StarView other) {
     final dx = x - other.x, dy = y - other.y;
@@ -82,6 +88,7 @@ class StarView {
         counted: counted,
         production: production ?? this.production,
         progress: progress ?? this.progress,
+        unrest: unrest,
       );
 
   Map<String, dynamic> toJson() => {
@@ -97,6 +104,7 @@ class StarView {
     'counted': counted,
     'production': production?.name,
     'progress': progress,
+    'unrest': unrest,
   };
 }
 
@@ -289,23 +297,26 @@ class ViewConfig {
     this.victory,
     this.fog,
     this.balance,
+    this.uprisings,
   );
 
   ViewConfig.of(GameConfig c)
-    : this(c.players, c.size, c.victory, c.fog, c.balance);
+    : this(c.players, c.size, c.victory, c.fog, c.balance, c.uprisings);
 
   ViewConfig.fromJson(Map<String, dynamic> j)
     : players = j['players'] as int,
       size = GalaxySize.values.byName(j['size'] as String),
       victory = Victory.values.byName(j['victory'] as String),
       fog = j['fog'] as bool,
-      balance = Balance.values.byName(j['balance'] as String);
+      balance = Balance.values.byName(j['balance'] as String),
+      uprisings = j['uprisings'] as bool;
 
   final int players;
   final GalaxySize size;
   final Victory victory;
   final bool fog;
   final Balance balance;
+  final bool uprisings;
 
   Map<String, dynamic> toJson() => {
     'players': players,
@@ -313,6 +324,7 @@ class ViewConfig {
     'victory': victory.name,
     'fog': fog,
     'balance': balance.name,
+    'uprisings': uprisings,
   };
 }
 
@@ -320,6 +332,9 @@ class ViewConfig {
 PlayerView viewFor(GameState state, int player) {
   final open = !state.config.fog || state.winner != null;
   final stars = <int, StarView>{};
+  final restless = state.config.uprisings && state.winner == null
+      ? unrest(state.stars, state.fleets, state.alive, state.round, player)
+      : const <int, int>{};
   for (final s in state.stars) {
     final own = s.owner == player;
     final known = state.memory[player][s.id];
@@ -336,6 +351,7 @@ PlayerView viewFor(GameState state, int player) {
         force: s.force,
         production: own ? s.production : null,
         progress: own ? s.progress : 0,
+        unrest: restless[s.id] ?? 0,
       );
     } else if (known != null) {
       stars[s.id] = StarView(

@@ -224,6 +224,43 @@ void main() {
     expect(mapOf(tester).selected, other);
   });
 
+  testWidgets('an uprising is announced and reported', (tester) async {
+    begin();
+    await store.save(
+      changed(newSession(), (s) => s['owner'] == null ? {'owner': 0} : null),
+    );
+    await openApp(tester, store);
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pumpAndSettle();
+    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    expect(find.text('Aufstandsgefahr'), findsOneWidget);
+    final star = session.view.ownStars.firstWhere((s) => s.unrest > 0);
+    await tapStar(tester, star.id);
+    expect(
+      find.textContaining(RegExp(r'Aufstandsgefahr: \d+ % je Runde')),
+      findsOneWidget,
+    );
+    while (!session.report.any((e) => e is Uprising)) {
+      expect(session.isOver, isFalse);
+      await session.endRound();
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.article_outlined));
+    await tester.pumpAndSettle();
+    final event = session.report.whereType<Uprising>().first;
+    final entry = find.text(
+      'Aufstand auf ${session.view.stars[event.star]!.name}',
+    );
+    await tester.scrollUntilVisible(
+      entry,
+      60,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(mapOf(tester).selected, event.star);
+  });
+
   testWidgets('the map zooms, moves and shows everything again', (
     tester,
   ) async {

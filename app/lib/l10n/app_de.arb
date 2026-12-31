@@ -96,5 +96,12 @@
   "balanceAggressive": "Gleich stark",
   "balanceStandard": "Stark",
   "balanceDefensive": "Sehr stark",
-  "balanceHint": "Verteidiger haben {n} % der Feuerkraft von Angreifern."
+  "balanceHint": "Verteidiger haben {n} % der Feuerkraft von Angreifern.",
+  "uprisings": "Aufstände",
+  "uprisingsHint": "Wer viel stärker ist als der Durchschnitt, muss mit Aufständen auf seinen Sternen rechnen.",
+  "unrest": "Aufstandsgefahr: {n} % je Runde",
+  "unrestSomewhere": "Aufstandsgefahr",
+  "uprisingAt": "Aufstand auf {name}",
+  "uprisingForces": "{rebels} gegen deine Besatzung ({garrison})",
+  "uprisingLost": "Der Stern ist verloren und jetzt neutral, dort sind noch: {left}."
 }

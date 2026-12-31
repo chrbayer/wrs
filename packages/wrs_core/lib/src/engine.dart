@@ -4,6 +4,7 @@ import 'event.dart';
 import 'rng.dart';
 import 'rules.dart';
 import 'state.dart';
+import 'uprising.dart';
 import 'view.dart';
 
 /// The next round and what each player is told about the last one.
@@ -30,6 +31,7 @@ RoundResult resolveRound(GameState state, List<List<Command>> orders) {
   round
     .._takeOrders(orders)
     .._produce()
+    .._rise()
     .._land()
     .._begin();
   return RoundResult(round._result(), round.events);
@@ -118,6 +120,49 @@ class _Round {
                 : null,
           );
           events[owner].add(Fortified(i, batteries));
+      }
+    }
+  }
+
+  /// Stars of players who have become too strong try to get free.
+  void _rise() {
+    if (!before.config.uprisings) return;
+    final chances = [
+      for (var p = 0; p < before.players; p++)
+        unrest(stars, fleets, alive, number, p),
+    ];
+    for (final (owner, own) in chances.indexed) {
+      for (final MapEntry(key: id, value: chance) in own.entries) {
+        if (rng.nextInt(1000) >= chance) continue;
+        final star = stars[id];
+        // The people know their star as well as the garrison does.
+        final rebels = Force(fighters: star.rate * Rules.rebels);
+        final end = fight(rebels, star.force, rng, defense: 100);
+        final free = !end.attackers.isEmpty;
+        stars[id] =
+            (free
+                    ? star.freed(end.attackers)
+                    : star.copyWith(force: end.defenders))
+                .copyWith(calmUntil: number + Rules.calmRounds);
+        events[owner].add(
+          Uprising(
+            id,
+            rebels: rebels,
+            garrison: star.force,
+            left: free ? end.attackers : end.defenders,
+            free: free,
+          ),
+        );
+        if (free) {
+          memory[owner][id] = Sighting(
+            owner: null,
+            rate: star.rate,
+            seen: number + 1,
+            batteries: stars[id].batteries,
+            force: end.attackers,
+            counted: number + 1,
+          );
+        }
       }
     }
   }

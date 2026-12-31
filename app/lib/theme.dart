@@ -8,6 +8,9 @@ const _playerColors = [
 ];
 
 const neutralColor = Color(0xFF8A93A3);
+
+/// For what the player had better look after.
+const warning = Color(0xFFFFA64D);
 const space = Color(0xFF070B14);
 
 Color colorOf(int? player) =>

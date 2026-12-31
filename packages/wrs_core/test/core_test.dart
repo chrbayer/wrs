@@ -397,6 +397,85 @@ void main() {
     });
   });
 
+  group('uprisings', () {
+    /// Player 0 holds almost everything; star 1 is not a home.
+    GameState strong(int seed, {int ships = 5, int batteries = 0}) => row(
+      [(0, 50), (0, ships), (0, ships), (0, ships), (1, 5)],
+      seed: seed,
+      batteries: {1: batteries, 2: batteries, 3: batteries},
+    );
+
+    test('hit only strong players and never the last star', () {
+      final view = viewFor(strong(1), 0);
+      expect(view.ownStars.map((s) => s.unrest), everyElement(greaterThan(0)));
+      expect(viewFor(strong(1), 1).ownStars.single.unrest, 0);
+      expect(viewFor(row([(0, 90), (1, 5)]), 0).stars[0]!.unrest, 0);
+      expect(viewFor(row([(0, 5), (1, 5)]), 0).stars[0]!.unrest, 0);
+    });
+
+    test('never happen where somebody started', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final state = newGame(GameConfig(seed: seed, players: 3));
+        expect(state.stars.where((s) => s.home).map((s) => s.owner).toSet(), {
+          0,
+          1,
+          2,
+        });
+        final rich = GameState.fromJson({
+          ...state.toJson(),
+          'stars': [
+            for (final s in state.stars)
+              s.copyWith(owner: s.owner ?? 0, batteries: 0).toJson(),
+          ],
+        });
+        for (final s in viewFor(rich, 0).ownStars) {
+          expect(s.unrest, rich.stars[s.id].home ? 0 : greaterThan(0));
+        }
+      }
+    });
+
+    test('are prevented by batteries', () {
+      int of(int batteries) =>
+          viewFor(strong(1, batteries: batteries), 0).stars[1]!.unrest;
+      expect(of(2), lessThan(of(0)));
+      expect(of(5), 0);
+    });
+
+    test('free a star or are put down, and then it is quiet', () {
+      var freed = 0, put = 0;
+      for (var seed = 0; seed < 150; seed++) {
+        final state = strong(seed, ships: 4);
+        final result = resolveRound(state, [[], []]);
+        for (final e in result.events[0].whereType<Uprising>()) {
+          final star = result.state.stars[e.star];
+          expect(star.calmUntil, 101);
+          expect(star.owner, e.free ? isNull : 0);
+          expect(star.force, e.left);
+          expect(e.rebels.total, 9);
+          final view = viewFor(result.state, 0).stars[e.star]!;
+          expect(view.force, e.left);
+          expect(view.unrest, 0);
+          e.free ? freed++ : put++;
+        }
+        expect(result.events[1].whereType<Uprising>(), isEmpty);
+      }
+      expect(freed, greaterThan(5));
+      expect(put, greaterThan(5));
+    });
+
+    test('can be switched off', () {
+      final json = strong(1).toJson();
+      final state = GameState.fromJson({
+        ...json,
+        'config': {
+          ...json['config'] as Map<String, dynamic>,
+          'uprisings': false,
+        },
+      });
+      expect(viewFor(state, 0).stars[1]!.unrest, 0);
+    });
+  });
+
   test('fighters get tired on long ways', () {
     expect(
       [for (var r = 1; r < 8; r++) moraleAfter(r)],
