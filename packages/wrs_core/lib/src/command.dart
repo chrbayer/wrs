@@ -59,4 +59,5 @@ enum Violation {
   noShips,
   notEnoughShips,
   fullyUpgraded,
+  fullyFortified,
 }

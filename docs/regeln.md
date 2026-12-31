@@ -1,4 +1,4 @@
-# Regeln (Neubau, Stufe 1)
+# Regeln (Neubau)
 
 Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`. Die Regeln des Godot-Spiels stehen in `REQUIREMENTS.md` (Kennungen in Klammern) und dienen als Vorlage.
 
@@ -17,19 +17,26 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 ## Produktion
 - *Schiffe bauen:* je Runde so viele Jäger wie die Produktion.
 - *Ausbauen:* dauert so viele Runden, wie die Produktion beträgt, und erhöht sie um 1, höchstens auf 8. Unter 3 geht der Ausbau von selbst weiter, danach werden wieder Schiffe gebaut. Umschalten verwirft den Fortschritt.
+- *Bomber:* alle zwei Runden so viele wie die Produktion, also halb so viele wie Jäger.
+- *Batterie:* Die erste kostet 3 Schiffe Produktion, jede weitere 3 mehr. Höchstens 5 je Stern. Unter 2 wird von selbst weitergebaut, danach werden wieder Jäger gebaut.
 
 ## Flotten
-- 150 Entfernung je Runde, mindestens eine Runde. Ziel darf jeder bekannte Stern sein. Unterwegs ist keine Umkehr möglich.
+- 150 Entfernung je Runde, mit Bombern 100, mindestens eine Runde. Ziel darf jeder bekannte Stern sein. Unterwegs ist keine Umkehr möglich.
+
+- *Müde Jäger:* Ab der dritten Reiserunde verlieren Jäger je Runde 20 % ihrer Kampfkraft im Angriff, höchstens die Hälfte. Bomber werden nicht müde. Kommen mehrere Flotten eines Spielers zusammen an, gilt der Durchschnitt aller Jäger.
 
 ## Kampf
 - Verstärkung kommt vor den Angreifern an. Flotten eines Spielers kämpfen gemeinsam.
 - Mehrere Angreifer kämpfen nacheinander gegen den jeweiligen Besitzer, der stärkste zuerst; bei Gleichstand entscheidet das Los.
-- Je Durchgang trifft jedes Schiff mit 30 %, der Verteidiger hat 1,5-mal so viele Schüsse (abgerundet). Beide schießen gleichzeitig, bis eine Seite weg ist. Ist niemand übrig, behält der Verteidiger den Stern (RB-22).
-- Eroberung eines Spielersterns kostet 1 Produktion, neutrale Sterne verlieren nichts (PR-10, PR-11).
+- *Batterien schießen zuerst,* auf jeden Angreifer mit voller Stärke: je Batterie 3 Jäger. Sind alle Jäger weg, trifft der Rest halb so viele Bomber.
+- *Bomber zerstören Batterien:* Je 4 Bomber, die durchkommen, eine Batterie, auch wenn der Angriff scheitert.
+- Dann kämpfen die Schiffe. Je Durchgang hat jeder Jäger einen Schuss, ein Bomber im Angriff 1,5 und in der Verteidigung 0,8. Der Verteidiger hat 1,5-mal so viele Schüsse (Einstellung: 1, 1,5 oder 2). Jeder Schuss trifft mit 30 %, Bomber werden zuerst getroffen. Beide schießen gleichzeitig, bis eine Seite weg ist. Ist niemand übrig, behält der Verteidiger den Stern (RB-22).
+- Eroberung eines Spielersterns kostet 1 Produktion, neutrale Sterne verlieren nichts (PR-10, PR-11). Von den Batterien bleibt die Hälfte (DB-12).
+- *Bomber schaden der Produktion* eines Spielersterns, auch wenn der Angriff scheitert: ab 4 Bombern um 1, bei mehr Bombern als Verteidigern um 2 und bei mehr als doppelt so vielen um 3.
 
 ## Sicht
-- Eigene Sterne sehen 250 weit: Besitzer und Produktion, nicht die Besatzung. Außer Sicht bleibt die Erinnerung.
-- Wer an einem Kampf teilnimmt, kennt danach die Besatzung, bis der Stern den Besitzer wechselt.
+- Eigene Sterne sehen 250 weit: Besitzer, Produktion und ob es Batterien gibt, aber nicht die Besatzung und die Zahl der Batterien. Außer Sicht bleibt die Erinnerung.
+- Wer an einem Kampf teilnimmt, kennt danach Besatzung und Batterien, bis der Stern den Besitzer wechselt.
 - Fremde Flotten sieht man nicht. Radarpunkte kommen in Stufe 2.
 
 ## Ende
@@ -39,5 +46,6 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 ## Bewusste Abweichungen vom Godot-Spiel
 - Der letzte übrige Spieler gewinnt immer, auch bei Dominanz.
 - Der Ausbau dauert immer genau so viele Runden wie die Produktion. In Godot können Rundungsfehler eine Runde kosten.
-- Keine Kampfwellen ab 40 Schiffen und keine Jägermoral, siehe `NEUBAU-MECHANIKEN.md`.
+- Weniger als 4 Bomber schaden der Produktion nicht. In Godot senkt sie jeder einzelne geopferte Bomber.
+- Keine Kampfwellen ab 40 Schiffen, siehe `NEUBAU-MECHANIKEN.md`.
 - Bei gleich starken Angreifern entscheidet das Los.

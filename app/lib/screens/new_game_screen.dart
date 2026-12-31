@@ -19,6 +19,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
   int _opponents = 1;
   GalaxySize _size = GalaxySize.medium;
   Victory _victory = Victory.dominance75;
+  Balance _balance = Balance.standard;
   bool _fog = true;
 
   void _start() {
@@ -29,6 +30,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
         size: _size,
         victory: _victory,
         fog: _fog,
+        balance: _balance,
       ),
     );
     Navigator.pop(
@@ -73,6 +75,14 @@ class _NewGameScreenState extends State<NewGameScreen> {
                   name: l.goalName,
                   hint: l.goalHint(_victory),
                   onChanged: (v) => setState(() => _victory = v),
+                ),
+                _Choice(
+                  title: l.balance,
+                  values: Balance.values,
+                  selected: _balance,
+                  name: l.balanceName,
+                  hint: l.balanceHint(_balance.defense),
+                  onChanged: (b) => setState(() => _balance = b),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

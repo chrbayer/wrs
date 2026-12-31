@@ -143,10 +143,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get buildShips => 'Schiffe bauen';
-
-  @override
-  String get upgrade => 'Ausbauen';
+  String get upgrade => 'Ausbau';
 
   @override
   String upgradeLeft(int to, int n) {
@@ -163,27 +160,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fullyUpgraded => 'Voll ausgebaut';
 
   @override
-  String shipsN(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n Schiffe',
-      one: '1 Schiff',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get shipsUnknown => 'Schiffe unbekannt';
 
   @override
   String shipsGuess(int low, int high) {
-    return 'Vermutlich $low bis $high Schiffe';
+    return 'Vermutlich $low bis $high Jäger';
   }
 
   @override
-  String shipsCounted(int n, int round) {
-    return '$n Schiffe in Runde $round';
+  String shipsCounted(String ships, int round) {
+    return '$ships in Runde $round';
   }
 
   @override
@@ -244,28 +230,28 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String stage(String attacker, int a, String defender, int d) {
+  String stage(String attacker, String a, String defender, String d) {
     return '$attacker ($a) gegen $defender ($d)';
   }
 
   @override
-  String stageWon(String attacker, int n) {
-    return '$attacker erobert den Stern, $n übrig.';
+  String stageWon(String attacker, String left) {
+    return '$attacker erobert den Stern, übrig: $left.';
   }
 
   @override
-  String stageLost(String defender, int n) {
-    return '$defender hält den Stern, $n übrig.';
+  String stageLost(String defender, String left) {
+    return '$defender hält den Stern, übrig: $left.';
   }
 
   @override
-  String youTake(int n) {
-    return 'Du eroberst den Stern, $n übrig.';
+  String youTake(String left) {
+    return 'Du eroberst den Stern, übrig: $left.';
   }
 
   @override
-  String youHold(int n) {
-    return 'Du hältst den Stern, $n übrig.';
+  String youHold(String left) {
+    return 'Du hältst den Stern, übrig: $left.';
   }
 
   @override
@@ -330,4 +316,106 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get overview => 'Übersichtskarte';
+
+  @override
+  String fightersN(int n) {
+    return '$n Jäger';
+  }
+
+  @override
+  String bombersN(int n) {
+    return '$n Bomber';
+  }
+
+  @override
+  String batteriesN(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Batterien',
+      one: '1 Batterie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get batteriesSome => 'Batterien';
+
+  @override
+  String get fighters => 'Jäger';
+
+  @override
+  String get bombers => 'Bomber';
+
+  @override
+  String get battery => 'Batterie';
+
+  @override
+  String bombersIn(int n, int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds Runden',
+      one: '1 Runde',
+    );
+    return '$n Bomber in $_temp0';
+  }
+
+  @override
+  String batteryIn(int n, int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds Runden',
+      one: '1 Runde',
+    );
+    return 'Batterie $n in $_temp0';
+  }
+
+  @override
+  String fightersEach(int n) {
+    return '$n Jäger in jeder Runde';
+  }
+
+  @override
+  String tired(int n) {
+    return 'Müde Jäger: $n % Kampfkraft';
+  }
+
+  @override
+  String shotDown(String ships) {
+    return 'Batterien schießen ab: $ships.';
+  }
+
+  @override
+  String batteriesLost(String batteries) {
+    return 'Bomber zerstören $batteries.';
+  }
+
+  @override
+  String rateLost(int n) {
+    return 'Die Produktion sinkt um $n.';
+  }
+
+  @override
+  String fortifiedTo(String name, String batteries) {
+    return '$name hat jetzt $batteries.';
+  }
+
+  @override
+  String get balance => 'Verteidiger';
+
+  @override
+  String get balanceAggressive => 'Gleich stark';
+
+  @override
+  String get balanceStandard => 'Stark';
+
+  @override
+  String get balanceDefensive => 'Sehr stark';
+
+  @override
+  String balanceHint(int n) {
+    return 'Verteidiger haben $n % der Feuerkraft von Angreifern.';
+  }
 }

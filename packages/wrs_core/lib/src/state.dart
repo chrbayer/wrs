@@ -9,6 +9,7 @@ class GameConfig {
     this.size = GalaxySize.medium,
     this.victory = Victory.conquest,
     this.fog = true,
+    this.balance = Balance.standard,
   });
 
   GameConfig.fromJson(Map<String, dynamic> j)
@@ -16,13 +17,15 @@ class GameConfig {
       players = j['players'] as int,
       size = GalaxySize.values.byName(j['size'] as String),
       victory = Victory.values.byName(j['victory'] as String),
-      fog = j['fog'] as bool;
+      fog = j['fog'] as bool,
+      balance = Balance.values.byName(j['balance'] as String);
 
   final int seed;
   final int players;
   final GalaxySize size;
   final Victory victory;
   final bool fog;
+  final Balance balance;
 
   Map<String, dynamic> toJson() => {
     'seed': seed,
@@ -30,42 +33,65 @@ class GameConfig {
     'size': size.name,
     'victory': victory.name,
     'fog': fog,
+    'balance': balance.name,
   };
 }
 
 /// A number of ships. Further kinds of ships become further fields here.
 class Force {
-  const Force({this.fighters = 0});
+  const Force({this.fighters = 0, this.bombers = 0});
 
-  Force.fromJson(Map<String, dynamic> j) : fighters = j['fighters'] as int;
+  Force.fromJson(Map<String, dynamic> j)
+    : fighters = j['fighters'] as int,
+      bombers = j['bombers'] as int;
 
   static const none = Force();
 
-  final int fighters;
+  final int fighters, bombers;
 
-  int get total => fighters;
+  int get total => fighters + bombers;
   bool get isEmpty => total == 0;
+
+  /// The slowest ship decides.
+  int get speed => bombers > 0 ? Rules.bomberSpeed : Rules.fighterSpeed;
+
+  /// Shots per round of battle. [morale] in percent, only for fighters.
+  int attack([int morale = 100]) =>
+      (fighters * morale + bombers * Rules.bomberAttack) ~/ 100;
+
+  /// The same as defender, who shoots better by [percent].
+  int defense(int percent) =>
+      (fighters * 100 + bombers * Rules.bomberDefense) * percent ~/ 10000;
 
   /// Whether a part of the force can be taken away.
   bool contains(Force other) =>
-      other.fighters >= 0 && other.fighters <= fighters;
+      other.fighters >= 0 &&
+      other.fighters <= fighters &&
+      other.bombers >= 0 &&
+      other.bombers <= bombers;
 
-  Force operator +(Force other) => Force(fighters: fighters + other.fighters);
-  Force operator -(Force other) => Force(fighters: fighters - other.fighters);
+  Force operator +(Force other) => Force(
+    fighters: fighters + other.fighters,
+    bombers: bombers + other.bombers,
+  );
+  Force operator -(Force other) => Force(
+    fighters: fighters - other.fighters,
+    bombers: bombers - other.bombers,
+  );
 
   @override
   bool operator ==(Object other) =>
-      other is Force && other.fighters == fighters;
+      other is Force && other.fighters == fighters && other.bombers == bombers;
   @override
-  int get hashCode => fighters.hashCode;
+  int get hashCode => Object.hash(fighters, bombers);
   @override
-  String toString() => 'Force($fighters)';
+  String toString() => 'Force($fighters, $bombers)';
 
-  Map<String, dynamic> toJson() => {'fighters': fighters};
+  Map<String, dynamic> toJson() => {'fighters': fighters, 'bombers': bombers};
 }
 
 /// What a star works on.
-enum Production { fighters, upgrade }
+enum Production { fighters, bombers, upgrade, battery }
 
 class Star {
   const Star({
@@ -76,6 +102,7 @@ class Star {
     required this.rate,
     required this.force,
     this.owner,
+    this.batteries = 0,
     this.production = Production.fighters,
     this.progress = 0,
   });
@@ -88,6 +115,7 @@ class Star {
       rate = j['rate'] as int,
       force = Force.fromJson(j['force'] as Map<String, dynamic>),
       owner = j['owner'] as int?,
+      batteries = j['batteries'] as int,
       production = Production.values.byName(j['production'] as String),
       progress = j['progress'] as int;
 
@@ -102,15 +130,18 @@ class Star {
 
   /// Null for a neutral star.
   final int? owner;
+  final int batteries;
   final Production production;
 
-  /// Rounds spent on the upgrade so far.
+  /// Rounds spent on the upgrade or the next bombers so far, or ships spent on
+  /// the next battery.
   final int progress;
 
   Star copyWith({
     int? rate,
     Force? force,
     int? owner,
+    int? batteries,
     Production? production,
     int? progress,
   }) => Star(
@@ -121,6 +152,7 @@ class Star {
     rate: rate ?? this.rate,
     force: force ?? this.force,
     owner: owner ?? this.owner,
+    batteries: batteries ?? this.batteries,
     production: production ?? this.production,
     progress: progress ?? this.progress,
   );
@@ -133,6 +165,7 @@ class Star {
     'rate': rate,
     'force': force.toJson(),
     'owner': owner,
+    'batteries': batteries,
     'production': production.name,
     'progress': progress,
   };
@@ -164,6 +197,9 @@ class Fleet {
   /// Rounds in which the fleet left and will be there.
   final int departed, arrives;
 
+  /// Of its fighters when it arrives, in percent.
+  int get morale => moraleAfter(arrives - departed);
+
   Map<String, dynamic> toJson() => {
     'owner': owner,
     'from': from,
@@ -180,6 +216,7 @@ class Sighting {
     required this.owner,
     required this.rate,
     required this.seen,
+    this.batteries,
     this.force,
     this.counted,
   });
@@ -188,6 +225,7 @@ class Sighting {
     : owner = j['owner'] as int?,
       rate = j['rate'] as int,
       seen = j['seen'] as int,
+      batteries = j['batteries'] as int?,
       force = j['force'] == null
           ? null
           : Force.fromJson(j['force'] as Map<String, dynamic>),
@@ -199,6 +237,9 @@ class Sighting {
   /// The last round in which the star was in sight.
   final int seen;
 
+  /// Null if there are some, but nobody knows how many.
+  final int? batteries;
+
   /// Ships there after the last battle the player took part in, and the round
   /// of that battle. Null if they are unknown.
   final Force? force;
@@ -208,6 +249,7 @@ class Sighting {
     'owner': owner,
     'rate': rate,
     'seen': seen,
+    'batteries': batteries,
     'force': force?.toJson(),
     'counted': counted,
   };
@@ -275,7 +317,7 @@ class GameState {
   }
 
   /// Of the saved form.
-  static const version = 1;
+  static const version = 2;
 
   final GameConfig config;
 

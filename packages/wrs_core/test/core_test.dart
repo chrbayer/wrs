@@ -13,6 +13,8 @@ GameState row(
   bool fog = true,
   List<Fleet> fleets = const [],
   int seed = 1,
+  Map<int, int> batteries = const {},
+  Balance balance = Balance.standard,
 }) {
   final list = [
     for (final (i, (owner, ships)) in stars.indexed)
@@ -23,6 +25,7 @@ GameState row(
         y: 0,
         rate: rate,
         owner: owner,
+        batteries: batteries[i] ?? 0,
         force: Force(fighters: ships),
       ),
   ];
@@ -36,6 +39,7 @@ GameState row(
       players: players,
       victory: victory,
       fog: fog,
+      balance: balance,
     ),
     round: 1,
     stars: list,
@@ -47,12 +51,18 @@ GameState row(
   );
 }
 
-Fleet landing(int owner, int to, int ships) => Fleet(
+Fleet landing(
+  int owner,
+  int to,
+  int ships, {
+  int bombers = 0,
+  int rounds = 2,
+}) => Fleet(
   owner: owner,
   from: 0,
   to: to,
-  force: Force(fighters: ships),
-  departed: 0,
+  force: Force(fighters: ships, bombers: bombers),
+  departed: 2 - rounds,
   arrives: 2,
 );
 
@@ -267,6 +277,168 @@ void main() {
       }
       fail('Never happened');
     });
+  });
+
+  group('bombers', () {
+    test('come in batches every second round', () {
+      var state = play(row([(0, 5), (1, 5)]), [
+        const SetProduction(0, Production.bombers),
+      ]);
+      expect(state.stars[0].force, const Force(fighters: 5));
+      state = play(state);
+      expect(state.stars[0].force, const Force(fighters: 5, bombers: 3));
+      state = play(play(state));
+      expect(state.stars[0].force.bombers, 6);
+    });
+
+    test('slow a fleet down', () {
+      final state = row([(0, 5), (0, 5), (1, 5)]);
+      final view = viewFor(state, 0);
+      final [a, b, ...] = view.stars.values.toList();
+      expect(a.travelTo(b), 2);
+      expect(a.travelTo(b, const Force(fighters: 5, bombers: 1)), 2);
+      expect(travelTime(300, 0), 2);
+      expect(travelTime(300, 0, Rules.bomberSpeed), 3);
+    });
+
+    test('are hit first and shoot harder', () {
+      const mixed = Force(fighters: 10, bombers: 10);
+      expect(mixed.attack(), 25);
+      expect(mixed.attack(50), 20);
+      expect(mixed.defense(150), 27);
+      final end = fight(mixed, const Force(fighters: 5), Rng(1)).attackers;
+      expect(end.fighters, 10);
+      expect(end.bombers, lessThan(10));
+    });
+
+    test('harm the production even if they lose, but not only a few', () {
+      GameState raid(int bombers, {int? owner = 1}) => play(
+        row(
+          [(0, 5), (owner, 57), (1, 5)],
+          rate: 5,
+          fleets: [landing(0, 1, 0, bombers: bombers)],
+        ),
+      );
+      expect(raid(3).stars[1].rate, 5);
+      expect(raid(4).stars[1].rate, 4);
+      expect(raid(4).stars[1].owner, 1);
+      // Three times as many, and the conquest.
+      expect(raid(400).stars[1].rate, 1);
+      expect(raid(400, owner: null).stars[1].rate, 5);
+    });
+  });
+
+  group('batteries', () {
+    test('cost more and more and stop at two', () {
+      var state = play(row([(0, 5), (1, 5)]), [
+        const SetProduction(0, Production.battery),
+      ]);
+      expect(state.stars[0].batteries, 1);
+      state = play(play(state));
+      expect(state.stars[0].batteries, 2);
+      expect(state.stars[0].production, Production.fighters);
+      expect(state.stars[0].force.total, 5);
+    });
+
+    test('there are five at most', () {
+      expect(
+        viewFor(
+          row([(0, 5), (1, 5)], batteries: {0: 5}),
+          0,
+        ).check(const SetProduction(0, Production.battery)),
+        Violation.fullyFortified,
+      );
+    });
+
+    test('shoot at fighters first and only half as well at bombers', () {
+      Force left(int fighters, int bombers) =>
+          bombard(Force(fighters: fighters, bombers: bombers), 4).left;
+      expect(left(20, 5), const Force(fighters: 8, bombers: 5));
+      expect(left(6, 5), const Force(bombers: 2));
+      expect(left(0, 5), Force.none);
+    });
+
+    test('are destroyed by the bombers that come through', () {
+      expect(bombard(const Force(fighters: 6, bombers: 8), 2).batteries, 0);
+      expect(bombard(const Force(bombers: 8), 2).batteries, 1);
+      expect(bombard(const Force(fighters: 50), 2).batteries, 2);
+    });
+
+    test('shoot at every attacker, and half of them change hands', () {
+      final result = resolveRound(
+        row(
+          [(0, 5), (1, 0), (2, 5)],
+          players: 3,
+          batteries: {1: 5},
+          fleets: [landing(0, 1, 15), landing(2, 1, 90)],
+        ),
+        [[], [], []],
+      );
+      final stages = result.events[1].whereType<Battle>().single.stages;
+      // Shot down before the other one could take the star.
+      expect(stages[0].attacker, 0);
+      expect(stages[0].defender, 1);
+      expect(stages[0].attackersLeft.isEmpty, isTrue);
+      expect(stages[1].shotDown.total, 15);
+      final star = result.state.stars[1];
+      expect((star.owner, star.batteries), (2, 2));
+    });
+
+    test('are seen from afar, but not how many', () {
+      var state = row(
+        [(0, 5), (1, 90), (1, 5)],
+        batteries: {1: 3},
+        fleets: [landing(0, 1, 9)],
+      );
+      expect(viewFor(state, 0).stars[1]!.batteries, isNull);
+      state = play(state);
+      expect(viewFor(state, 0).stars[1]!.batteries, 3);
+      expect(viewFor(play(state), 0).stars[1]!.batteries, 3);
+    });
+  });
+
+  test('fighters get tired on long ways', () {
+    expect(
+      [for (var r = 1; r < 8; r++) moraleAfter(r)],
+      [
+        100, 100, 80, 60, 50, 50, 50, //
+      ],
+    );
+    final result = resolveRound(
+      row(
+        [(0, 5), (1, 40), (1, 5)],
+        fleets: [landing(0, 1, 20), landing(0, 1, 20, rounds: 4)],
+      ),
+      [[], []],
+    );
+    expect((result.events[0].single as Battle).stages.single.morale, 80);
+    const twenty = Force(fighters: 20), thirty = Force(fighters: 30);
+    expect(
+      winChance(thirty, twenty, morale: 60),
+      lessThan(winChance(thirty, twenty)),
+    );
+  });
+
+  test('the balance decides how good defenders are', () {
+    const twenty = Force(fighters: 20), thirty = Force(fighters: 30);
+    final chances = [
+      for (final b in Balance.values)
+        winChance(thirty, twenty, defense: b.defense),
+    ];
+    expect(chances[0], greaterThan(chances[1]));
+    expect(chances[1], greaterThan(chances[2]));
+    int losses(Balance balance) {
+      final next = play(
+        row(
+          [(0, 5), (1, 57), (1, 5)],
+          balance: balance,
+          fleets: [landing(0, 1, 400)],
+        ),
+      );
+      return 400 - next.stars[1].force.total;
+    }
+
+    expect(losses(Balance.defensive), greaterThan(losses(Balance.aggressive)));
   });
 
   test('the chance grows with the attackers', () {

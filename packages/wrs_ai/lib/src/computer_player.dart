@@ -12,6 +12,10 @@ class Tactic {
     this.attackOdds = 1.3,
     this.stockForUpgrade = 40,
     this.attackReach = 3,
+    this.batteries = 1,
+    this.batteryStock = 20,
+    this.bombers = 8,
+    this.siegeFrom = 3,
   });
 
   static const balanced = Tactic();
@@ -28,6 +32,45 @@ class Tactic {
 
   /// The furthest attack on a player, in rounds.
   final int attackReach;
+
+  /// Batteries at stars next to an enemy, once as many ships are there.
+  final int batteries, batteryStock;
+
+  /// Bombers wanted at a star next to an enemy with [siegeFrom] batteries.
+  final int bombers, siegeFrom;
+
+  /// The same with one other number, for measuring.
+  Tactic change(String name, num value) {
+    final numbers = _toMap();
+    if (!numbers.containsKey(name)) throw ArgumentError.value(name, 'name');
+    numbers[name] = value;
+    int whole(String name) => numbers[name]!.toInt();
+    return Tactic(
+      reserve: whole('reserve'),
+      outpostReserve: whole('outpostReserve'),
+      neutralOdds: numbers['neutralOdds']!.toDouble(),
+      attackOdds: numbers['attackOdds']!.toDouble(),
+      stockForUpgrade: whole('stockForUpgrade'),
+      attackReach: whole('attackReach'),
+      batteries: whole('batteries'),
+      batteryStock: whole('batteryStock'),
+      bombers: whole('bombers'),
+      siegeFrom: whole('siegeFrom'),
+    );
+  }
+
+  Map<String, num> _toMap() => {
+    'reserve': reserve,
+    'outpostReserve': outpostReserve,
+    'neutralOdds': neutralOdds,
+    'attackOdds': attackOdds,
+    'stockForUpgrade': stockForUpgrade,
+    'attackReach': attackReach,
+    'batteries': batteries,
+    'batteryStock': batteryStock,
+    'bombers': bombers,
+    'siegeFrom': siegeFrom,
+  };
 }
 
 /// The commands of a computer player for this round. Remembers nothing, so it
@@ -73,6 +116,9 @@ class _Turn {
   bool _atFront(StarView star) => _sees(star, _isEnemy);
   bool _atBorder(StarView star) => _sees(star, (o) => o.owner != view.player);
 
+  /// Compared with the standard, for which the odds were measured.
+  double get _defense => view.config.balance.defense / Balance.standard.defense;
+
   /// Ships already on their way to a star.
   int _coming(int star) => view.ownFleets.fold(
     0,
@@ -91,14 +137,24 @@ class _Turn {
     return counted + star.rate * (min(age, 4) + rounds).toDouble();
   }
 
-  int _spare(StarView star) => max(
-    0,
-    star.force!.total -
-        (_atFront(star) ? tactic.reserve : tactic.outpostReserve),
+  /// What can leave a star.
+  Force _spare(StarView star) => Force(
+    fighters: max(
+      0,
+      star.force!.fighters -
+          (_atFront(star) ? tactic.reserve : tactic.outpostReserve),
+    ),
+    bombers: star.force!.bombers,
   );
 
-  void _send(StarView from, StarView to, int ships) {
-    _give(SendFleet(from.id, to.id, Force(fighters: ships)));
+  /// How many batteries to expect at the star of somebody else.
+  int _batteries(StarView star) => star.batteries ?? 1;
+
+  /// Fighters lost to them, no matter how many come.
+  int _tollOf(StarView star) => _batteries(star) * Rules.batteryKills;
+
+  void _send(StarView from, StarView to, Force ships) {
+    _give(SendFleet(from.id, to.id, ships));
     _busy.add(from.id);
   }
 
@@ -112,12 +168,17 @@ class _Turn {
           final from = [
             for (final s in view.ownStars)
               if (!_busy.contains(s.id) &&
-                  _spare(s) > 0 &&
-                  s.travelTo(target) == rounds)
+                  !_spare(s).isEmpty &&
+                  s.travelTo(target, _spare(s)) == rounds)
                 s,
           ];
-          final ships = from.fold(0, (sum, s) => sum + _spare(s));
-          final needed = _strength(target, rounds) * tactic.attackOdds;
+          final ships = from.fold(
+            0,
+            (sum, s) => sum + _spare(s).attack(moraleAfter(rounds)),
+          );
+          final needed =
+              _strength(target, rounds) * _defense * tactic.attackOdds +
+              _tollOf(target);
           if (ships == 0 || ships < needed) continue;
           final value = target.rate / (needed + 5) / rounds;
           if (best == null || value > best.value) {
@@ -143,8 +204,14 @@ class _Turn {
         for (final star in view.ownStars) {
           if (_busy.contains(star.id)) continue;
           final rounds = star.travelTo(target);
-          final needed = _strength(target, rounds) * tactic.neutralOdds;
-          if (_spare(star) < needed) continue;
+          final needed =
+              _strength(target, rounds) *
+                  _defense *
+                  tactic.neutralOdds *
+                  100 /
+                  moraleAfter(rounds) +
+              _tollOf(target);
+          if (_spare(star).fighters < needed) continue;
           var value = target.rate / rounds / rounds;
           // What lies next to an enemy is hard to hold.
           if (enemies.any((e) => _near(e, target))) value *= 0.7;
@@ -156,7 +223,7 @@ class _Turn {
         }
       }
       if (from == null || to == null) return;
-      _send(from, to, _spare(from));
+      _send(from, to, Force(fighters: _spare(from).fighters));
     }
   }
 
@@ -173,7 +240,7 @@ class _Turn {
       // At the border, ships wait until they are enough for a neutral star.
       if (_atBorder(star) && star.force!.total < 25) continue;
       final spare = _spare(star);
-      if (spare < 6) continue;
+      if (spare.total < 6) continue;
       goals.sort((a, b) {
         final closer = star
             .distanceSquared(a)
@@ -184,10 +251,32 @@ class _Turn {
     }
   }
 
-  /// Quiet stars are upgraded, as that pays off only after a while.
+  /// Bombers wear down a fortress next door, batteries protect against attacks
+  /// from there. Quiet stars are upgraded, as that pays off only after a while.
   void _produce() {
     for (final star in view.ownStars.toList()) {
-      if (star.production == Production.upgrade) {
+      if (_atFront(star)) {
+        final fortress = _sees(
+          star,
+          (o) => _isEnemy(o) && _batteries(o) >= tactic.siegeFrom,
+        );
+        final wanted = star.force!.bombers < tactic.bombers && fortress
+            ? Production.bombers
+            : star.batteries! < tactic.batteries &&
+                  star.force!.total >= tactic.batteryStock
+            ? Production.battery
+            : null;
+        if (wanted != null) {
+          if (star.production != wanted) _give(SetProduction(star.id, wanted));
+          continue;
+        }
+        if (star.production == Production.bombers ||
+            star.production == Production.battery) {
+          _give(SetProduction(star.id, Production.fighters));
+          continue;
+        }
+      }
+      if (star.production != Production.fighters) {
         if (_atFront(star) && star.force!.total < tactic.reserve) {
           _give(SetProduction(star.id, Production.fighters));
         }

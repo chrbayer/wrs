@@ -76,6 +76,35 @@ void main() {
       await picture(tester, '$name-bericht');
     });
 
+    testWidgets('$name, bombers', (tester) async {
+      final store = SaveStore(MemoryStorage());
+      await store.save(
+        changed(
+          busySession(3),
+          (s) => s['owner'] == null
+              ? null
+              : {
+                  'force': {'fighters': 14, 'bombers': 6},
+                  'batteries': (s['id'] as int) % 6,
+                },
+        ),
+      );
+      await openApp(tester, store, size: size);
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pumpAndSettle();
+      final view = mapOf(tester).view;
+      final own = view.ownStars.first;
+      await tapStar(tester, own.id);
+      await picture(tester, '$name-bomber');
+      await tapStar(
+        tester,
+        view.stars.values
+            .firstWhere((s) => s.owner != 0 && own.travelTo(s) < 4)
+            .id,
+      );
+      await picture(tester, '$name-bomber-schicken');
+    });
+
     testWidgets('$name, many fleets', (tester) async {
       final store = SaveStore(MemoryStorage());
       await store.save(busySession(3));

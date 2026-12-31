@@ -70,6 +70,8 @@ void main() {
     await tester.tap(find.text('Klein'));
     await tester.tap(find.text('Eroberung'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Spiel starten'), 100);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Spiel starten'));
     await tester.pumpAndSettle();
     final view = mapOf(tester).view;
@@ -86,7 +88,7 @@ void main() {
     final (home, other) = pair(session);
     final ships = session.view.stars[home]!.force!.total;
     await tapStar(tester, home);
-    expect(find.text('Schiffe bauen'), findsOneWidget);
+    expect(find.text('Jäger'), findsOneWidget);
     await tapStar(tester, other);
     expect(find.text('Schicken: $ships'), findsOneWidget);
     expect(find.textContaining('% Chance'), findsOneWidget);
@@ -103,6 +105,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.view.stars[home]!.force!.total, ships);
     expect(session.commands, isEmpty);
+  });
+
+  testWidgets('bombers are sent apart from fighters', (tester) async {
+    begin();
+    await store.save(
+      changed(
+        newSession(),
+        (s) => s['owner'] == 0
+            ? {
+                'force': {'fighters': 20, 'bombers': 6},
+                'batteries': 3,
+              }
+            : null,
+      ),
+    );
+    await openApp(tester, store);
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pumpAndSettle();
+    final session = tester.widget<GameScreen>(find.byType(GameScreen)).session;
+    final (home, other) = pair(session);
+    await tapStar(tester, home);
+    expect(find.textContaining('20 Jäger, 6 Bomber'), findsOneWidget);
+    expect(find.textContaining('3 Batterien'), findsOneWidget);
+    await tester.tap(find.text('Batterie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Batterie 4 in 4 Runden'), findsOneWidget);
+    await tester.tap(find.text('Bomber'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 Bomber in 2 Runden'), findsOneWidget);
+    await tapStar(tester, other);
+    expect(find.text('Schicken: 20+6'), findsOneWidget);
+    // No bombers: drag their slider all the way to the left.
+    final sliders = find.byType(Slider);
+    expect(sliders, findsNWidgets(2));
+    await tester.ensureVisible(sliders.last);
+    await tester.drag(sliders.last, const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Schicken: 20'));
+    await tester.tap(find.text('Schicken: 20'));
+    await tester.pumpAndSettle();
+    expect(session.view.ownFleets.single.force, const Force(fighters: 20));
+    expect(session.view.stars[home]!.force, const Force(bombers: 6));
   });
 
   testWidgets('a round is played and what is planned survives a restart', (

@@ -10,7 +10,7 @@ import 'package:wrs_core/wrs_core.dart';
 ///     dart run wrs_ai:simulate games=400 players=4 size=medium
 ///         victory=conquest rounds=300 seed=1 vary=attackOdds:1.3
 ///
-/// With `vary`, one player has the changed number. The place moves on from
+/// With `vary`, one player has the changed number, or several after commas. The place moves on from
 /// game to game over the same map, so no place has an advantage.
 Future<void> main(List<String> args) async {
   final options = {
@@ -21,6 +21,7 @@ Future<void> main(List<String> args) async {
     'rounds': '300',
     'seed': '1',
     'fog': 'true',
+    'balance': 'standard',
     'vary': '',
   };
   for (final arg in args) {
@@ -39,6 +40,7 @@ Future<void> main(List<String> args) async {
   final size = GalaxySize.values.byName(options['size']!);
   final victory = Victory.values.byName(options['victory']!);
   final fog = bool.parse(options['fog']!);
+  final balance = Balance.values.byName(options['balance']!);
   final varied = options['vary']!.isEmpty ? null : _varied(options['vary']!);
 
   final workers = max(1, Platform.numberOfProcessors ~/ 2);
@@ -55,6 +57,7 @@ Future<void> main(List<String> args) async {
                 size: size,
                 victory: victory,
                 fog: fog,
+                balance: balance,
               ),
               g % players,
               varied,
@@ -103,15 +106,10 @@ _Result _play(GameConfig config, int place, Tactic? varied, int maxRounds) {
 }
 
 Tactic _varied(String text) {
-  final [name, value] = text.split(':');
-  int whole() => int.parse(value);
-  return switch (name) {
-    'reserve' => Tactic(reserve: whole()),
-    'outpostReserve' => Tactic(outpostReserve: whole()),
-    'neutralOdds' => Tactic(neutralOdds: double.parse(value)),
-    'attackOdds' => Tactic(attackOdds: double.parse(value)),
-    'stockForUpgrade' => Tactic(stockForUpgrade: whole()),
-    'attackReach' => Tactic(attackReach: whole()),
-    _ => throw ArgumentError.value(name, 'vary'),
-  };
+  var tactic = Tactic.balanced;
+  for (final part in text.split(',')) {
+    final [name, value] = part.split(':');
+    tactic = tactic.change(name, num.parse(value));
+  }
+  return tactic;
 }

@@ -88,7 +88,6 @@
       }
     }
   },
-  "buildShips": "Build ships",
   "upgrade": "Upgrade",
   "upgradeLeft": "Production {to} in {n, plural, =1{1 round} other{{n} rounds}}",
   "@upgradeLeft": {
@@ -102,37 +101,9 @@
     }
   },
   "fullyUpgraded": "Fully upgraded",
-  "shipsN": "{n, plural, =1{1 ship} other{{n} ships}}",
-  "@shipsN": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "shipsUnknown": "Ships unknown",
-  "shipsGuess": "Probably {low} to {high} ships",
-  "@shipsGuess": {
-    "placeholders": {
-      "low": {
-        "type": "int"
-      },
-      "high": {
-        "type": "int"
-      }
-    }
-  },
-  "shipsCounted": "{n} ships in round {round}",
-  "@shipsCounted": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "round": {
-        "type": "int"
-      }
-    }
-  },
+  "shipsGuess": "Probably {low} to {high} fighters",
+  "shipsCounted": "{ships} in round {round}",
   "lastSeen": "Out of sight",
   "fromTo": "{from} to {to}",
   "@fromTo": {
@@ -199,60 +170,10 @@
     }
   },
   "stage": "{attacker} ({a}) against {defender} ({d})",
-  "@stage": {
-    "placeholders": {
-      "attacker": {
-        "type": "String"
-      },
-      "a": {
-        "type": "int"
-      },
-      "defender": {
-        "type": "String"
-      },
-      "d": {
-        "type": "int"
-      }
-    }
-  },
-  "stageWon": "{attacker} takes the star with {n} left.",
-  "@stageWon": {
-    "placeholders": {
-      "attacker": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "stageLost": "{defender} holds the star with {n} left.",
-  "@stageLost": {
-    "placeholders": {
-      "defender": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "youTake": "You take the star with {n} left.",
-  "@youTake": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "youHold": "You hold the star with {n} left.",
-  "@youHold": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "stageWon": "{attacker} takes the star, {left} left.",
+  "stageLost": "{defender} holds the star, {left} left.",
+  "youTake": "You take the star, {left} left.",
+  "youHold": "You hold the star, {left} left.",
   "upgradedTo": "{name} now produces {n} per round.",
   "@upgradedTo": {
     "placeholders": {
@@ -329,5 +250,188 @@
     }
   },
   "clickTarget": "Right-click another star to send ships there. Double-click to send all.",
-  "overview": "Overview map"
+  "overview": "Overview map",
+  "fightersN": "{n, plural, =1{1 fighter} other{{n} fighters}}",
+  "@fightersN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bombersN": "{n, plural, =1{1 bomber} other{{n} bombers}}",
+  "@bombersN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "batteriesN": "{n, plural, =1{1 battery} other{{n} batteries}}",
+  "@batteriesN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "batteriesSome": "Batteries",
+  "@shipsCounted": {
+    "placeholders": {
+      "ships": {
+        "type": "String"
+      },
+      "round": {
+        "type": "int"
+      }
+    }
+  },
+  "@shipsGuess": {
+    "placeholders": {
+      "low": {
+        "type": "int"
+      },
+      "high": {
+        "type": "int"
+      }
+    }
+  },
+  "@stage": {
+    "placeholders": {
+      "attacker": {
+        "type": "String"
+      },
+      "a": {
+        "type": "String"
+      },
+      "defender": {
+        "type": "String"
+      },
+      "d": {
+        "type": "String"
+      }
+    }
+  },
+  "@stageWon": {
+    "placeholders": {
+      "attacker": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "@stageLost": {
+    "placeholders": {
+      "defender": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "@youTake": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "@youHold": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "fighters": "Fighters",
+  "bombers": "Bombers",
+  "battery": "Battery",
+  "bombersIn": "{n} bombers in {rounds, plural, =1{1 round} other{{rounds} rounds}}",
+  "@bombersIn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "batteryIn": "Battery {n} in {rounds, plural, =1{1 round} other{{rounds} rounds}}",
+  "@batteryIn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "fightersEach": "{n, plural, =1{1 fighter} other{{n} fighters}} every round",
+  "@fightersEach": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "tired": "Tired fighters: {n} % attack",
+  "@tired": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shotDown": "Batteries shoot down {ships}.",
+  "@shotDown": {
+    "placeholders": {
+      "ships": {
+        "type": "String"
+      }
+    }
+  },
+  "batteriesLost": "Bombers destroy {batteries}.",
+  "@batteriesLost": {
+    "placeholders": {
+      "batteries": {
+        "type": "String"
+      }
+    }
+  },
+  "rateLost": "Production drops by {n}.",
+  "@rateLost": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fortifiedTo": "{name} now has {batteries}.",
+  "@fortifiedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "batteries": {
+        "type": "String"
+      }
+    }
+  },
+  "balance": "Defenders",
+  "balanceAggressive": "Equal",
+  "balanceStandard": "Strong",
+  "balanceDefensive": "Very strong",
+  "balanceHint": "Defenders have {n} % of the firepower of attackers.",
+  "@balanceHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

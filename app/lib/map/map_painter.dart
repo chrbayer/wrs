@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_core/wrs_core.dart';
 
+import '../texts.dart';
 import '../theme.dart';
 import 'camera.dart';
 import 'labels.dart';
@@ -121,7 +122,7 @@ class MapPainter extends CustomPainter {
     }
     for (final w in ways) {
       placer.addFleet(
-        _text('${w.fleet.force.total} · ', Colors.white, 12),
+        _text('${shipsShort(w.fleet.force)} · ', Colors.white, 12),
         _text('${w.fleet.arrives - view.round}', Colors.white, 12),
         w.here,
         w.end,
@@ -143,10 +144,10 @@ class MapPainter extends CustomPainter {
   TextPainter _shipsText(StarView star) {
     final counted = star.counted;
     final exact = counted == null || star.owner == null;
-    final ships = switch (star.force?.total) {
+    final ships = switch (star.force) {
       null => '?',
-      final n when exact => '$n',
-      final n => '($n)',
+      final f when exact => shipsShort(f),
+      final f => '(${shipsShort(f)})',
     };
     return _text(ships, _inkOf(star), 14, bold: true);
   }
@@ -213,6 +214,7 @@ class MapPainter extends CustomPainter {
           colors: [Color.lerp(color, Colors.white, 0.45)!, color],
         ).createShader(Rect.fromCircle(center: at, radius: radius)),
     );
+    _paintBatteries(canvas, star, at, radius);
     if (star.production == Production.upgrade) {
       canvas.drawArc(
         Rect.fromCircle(center: at, radius: radius + 4),
@@ -246,6 +248,24 @@ class MapPainter extends CustomPainter {
               ? const Color(0xFF00E5FF)
               : Colors.white,
       );
+    }
+  }
+
+  /// A dot for each battery on the rim, or one empty dot if it is only known
+  /// that there are some.
+  void _paintBatteries(Canvas canvas, StarView star, Offset at, double radius) {
+    final count = star.batteries;
+    for (var i = 0; i < (count ?? 1); i++) {
+      final place = at + Offset.fromDirection(math.pi / 4 - i * 0.62, radius);
+      canvas
+        ..drawCircle(place, 3.8, Paint()..color = space)
+        ..drawCircle(
+          place,
+          2.4,
+          Paint()
+            ..style = count == null ? PaintingStyle.stroke : PaintingStyle.fill
+            ..color = const Color(0xFFFFD54F),
+        );
     }
   }
 

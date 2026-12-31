@@ -19,15 +19,45 @@ abstract final class Rules {
   static const upgradeUntil = 3;
   static const conquestLoss = 1;
 
+  /// Bombers come in batches as large as the rate, one in this many rounds.
+  static const bomberRounds = 2;
+
+  // Batteries
+  static const maxBatteries = 5;
+
+  /// What the first battery costs in ships; the second costs twice as much and
+  /// so on. A star spends its rate on it each round.
+  static const batteryCost = 3;
+
+  /// Building batteries goes on by itself until there are this many.
+  static const batteriesUntil = 2;
+
+  /// Fighters one battery shoots down in every fleet, before the battle. Only
+  /// half as many bombers.
+  static const batteryKills = 3;
+
   // Ships at the start
   static const neutralShipsLow = 2, neutralShipsHigh = 5; // times the rate
   static const startShips = 30, minStartShips = 20, maxStartShips = 40;
 
   // Ships
-  static const fighterSpeed = 150;
+  static const fighterSpeed = 150, bomberSpeed = 100;
+
+  /// Shots per round of battle, in percent of a fighter.
+  static const bomberAttack = 150, bomberDefense = 80;
+
+  /// So many bombers destroy one battery.
+  static const bombersPerBattery = 4;
+
+  /// Fewer bombers do not harm the production of a star.
+  static const minRaiders = 4;
+  static const maxRaidLoss = 3;
+
+  /// Fighters get tired: how many rounds are free, what each further one
+  /// costs and what is left at least, in percent of their attack.
+  static const freshRounds = 2, tiredness = 20, minMorale = 50;
 
   // Battle
-  static const defenderPercent = 150;
   static const hitPercent = 30;
 }
 
@@ -54,12 +84,30 @@ enum Victory {
   final int? sharePercent;
 }
 
-/// Rounds a fighter needs for a way, at least one. Without roots, so it is the
-/// same on every platform.
-int travelTime(int dx, int dy) {
+/// How much better defenders shoot than attackers.
+enum Balance {
+  aggressive(100),
+  standard(150),
+  defensive(200);
+
+  const Balance(this.defense);
+
+  /// In percent.
+  final int defense;
+}
+
+/// What is left of the attack of fighters after a journey, in percent.
+int moraleAfter(int rounds) {
+  final left = 100 - (rounds - Rules.freshRounds) * Rules.tiredness;
+  return left.clamp(Rules.minMorale, 100);
+}
+
+/// Rounds needed for a way, at least one. Without roots, so it is the same on
+/// every platform.
+int travelTime(int dx, int dy, [int speed = Rules.fighterSpeed]) {
   final squared = dx * dx + dy * dy;
   var rounds = 1;
-  while (rounds * rounds * Rules.fighterSpeed * Rules.fighterSpeed < squared) {
+  while (rounds * rounds * speed * speed < squared) {
     rounds++;
   }
   return rounds;

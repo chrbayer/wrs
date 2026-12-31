@@ -12,6 +12,7 @@ class StarView {
     required this.owner,
     required this.rate,
     required this.inSight,
+    this.batteries = 0,
     this.force,
     this.counted,
     this.production,
@@ -26,6 +27,7 @@ class StarView {
       owner = j['owner'] as int?,
       rate = j['rate'] as int,
       inSight = j['inSight'] as bool,
+      batteries = j['batteries'] as int?,
       force = j['force'] == null
           ? null
           : Force.fromJson(j['force'] as Map<String, dynamic>),
@@ -44,6 +46,9 @@ class StarView {
   /// Whether owner and rate are up to date.
   final bool inSight;
 
+  /// Null if there are some, but it is unknown how many.
+  final int? batteries;
+
   /// Null if unknown.
   final Force? force;
 
@@ -59,8 +64,9 @@ class StarView {
     return dx * dx + dy * dy;
   }
 
-  /// Rounds on the way to [other].
-  int travelTo(StarView other) => travelTime(x - other.x, y - other.y);
+  /// Rounds on the way to [other], for fighters unless [force] is given.
+  int travelTo(StarView other, [Force force = Force.none]) =>
+      travelTime(x - other.x, y - other.y, force.speed);
 
   StarView _planned({Force? force, Production? production, int? progress}) =>
       StarView(
@@ -71,6 +77,7 @@ class StarView {
         owner: owner,
         rate: rate,
         inSight: inSight,
+        batteries: batteries,
         force: force ?? this.force,
         counted: counted,
         production: production ?? this.production,
@@ -85,6 +92,7 @@ class StarView {
     'owner': owner,
     'rate': rate,
     'inSight': inSight,
+    'batteries': batteries,
     'force': force?.toJson(),
     'counted': counted,
     'production': production?.name,
@@ -168,6 +176,10 @@ class PlayerView {
         if (production == Production.upgrade && own.rate >= Rules.maxRate) {
           return Violation.fullyUpgraded;
         }
+        if (production == Production.battery &&
+            own.batteries! >= Rules.maxBatteries) {
+          return Violation.fullyFortified;
+        }
     }
     return null;
   }
@@ -186,7 +198,7 @@ class PlayerView {
             to: to,
             force: force,
             departed: round,
-            arrives: round + source.travelTo(stars[to]!),
+            arrives: round + source.travelTo(stars[to]!, force),
           ),
         );
       case SetProduction(:final star, :final production):
@@ -221,26 +233,36 @@ class PlayerView {
 
 /// The settings of a game that every player may know.
 class ViewConfig {
-  const ViewConfig(this.players, this.size, this.victory, this.fog);
+  const ViewConfig(
+    this.players,
+    this.size,
+    this.victory,
+    this.fog,
+    this.balance,
+  );
 
-  ViewConfig.of(GameConfig c) : this(c.players, c.size, c.victory, c.fog);
+  ViewConfig.of(GameConfig c)
+    : this(c.players, c.size, c.victory, c.fog, c.balance);
 
   ViewConfig.fromJson(Map<String, dynamic> j)
     : players = j['players'] as int,
       size = GalaxySize.values.byName(j['size'] as String),
       victory = Victory.values.byName(j['victory'] as String),
-      fog = j['fog'] as bool;
+      fog = j['fog'] as bool,
+      balance = Balance.values.byName(j['balance'] as String);
 
   final int players;
   final GalaxySize size;
   final Victory victory;
   final bool fog;
+  final Balance balance;
 
   Map<String, dynamic> toJson() => {
     'players': players,
     'size': size.name,
     'victory': victory.name,
     'fog': fog,
+    'balance': balance.name,
   };
 }
 
@@ -260,6 +282,7 @@ PlayerView viewFor(GameState state, int player) {
         owner: s.owner,
         rate: s.rate,
         inSight: true,
+        batteries: s.batteries,
         force: s.force,
         production: own ? s.production : null,
         progress: own ? s.progress : 0,
@@ -273,6 +296,7 @@ PlayerView viewFor(GameState state, int player) {
         owner: known.owner,
         rate: known.rate,
         inSight: known.seen == state.round,
+        batteries: known.batteries,
         force: known.force,
         counted: known.counted,
       );

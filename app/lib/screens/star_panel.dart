@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_core/wrs_core.dart';
 
@@ -43,7 +41,7 @@ class StarPanel extends StatelessWidget {
     if (to != null) {
       return SendForm(
         // A new form for every way, and if ships were taken back.
-        key: ValueKey((star.id, to.id, star.force!.total)),
+        key: ValueKey((star.id, to.id, star.force!)),
         view: view,
         from: star,
         to: to,
@@ -75,9 +73,9 @@ class StarPanel extends StatelessWidget {
                 Expanded(
                   child: Text(
                     l.arrivesIn(
-                      l.shipsN(c.force.total),
+                      l.forceText(c.force),
                       view.stars[c.to]!.name,
-                      star.travelTo(view.stars[c.to]!),
+                      star.travelTo(view.stars[c.to]!, c.force),
                     ),
                   ),
                 ),
@@ -123,6 +121,7 @@ class StarTitle extends StatelessWidget {
         Text(
           [
             l.shipsAt(star, view.round),
+            ?l.batteriesAt(star),
             l.perRound(star.rate),
             if (!star.inSight) l.lastSeen,
           ].join(' · '),
@@ -161,8 +160,7 @@ class StarHint extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             StarTitle(star: star, view: view),
-            if (star.production == Production.upgrade)
-              Text(l.upgradeLeft(star.rate + 1, star.rate - star.progress)),
+            if (star.production != null) Text(l.workOf(star)),
             if (from != null && from.owner == view.player)
               Text(
                 '${l.fromTo(from.name, star.name)} · '
@@ -184,34 +182,46 @@ class _ProductionChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final full = star.rate >= Rules.maxRate;
-    return Wrap(
-      spacing: 12,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    ButtonSegment<Production> choice(
+      Production production,
+      String name, {
+      bool enabled = true,
+    }) => ButtonSegment(
+      value: production,
+      // All four have to fit side by side on a phone.
+      label: Text(name, softWrap: false, overflow: TextOverflow.fade),
+      enabled: enabled,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SegmentedButton<Production>(
-          segments: [
-            ButtonSegment(
-              value: Production.fighters,
-              icon: const Icon(Icons.rocket_launch),
-              label: Text(l.buildShips),
+          showSelectedIcon: false,
+          style: const ButtonStyle(
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10),
             ),
-            ButtonSegment(
-              value: Production.upgrade,
-              icon: const Icon(Icons.trending_up),
-              label: Text(l.upgrade),
-              enabled: !full,
+          ),
+          segments: [
+            choice(Production.fighters, l.fighters),
+            choice(Production.bombers, l.bombers),
+            choice(
+              Production.upgrade,
+              l.upgrade,
+              enabled: star.rate < Rules.maxRate,
+            ),
+            choice(
+              Production.battery,
+              l.battery,
+              enabled: star.batteries! < Rules.maxBatteries,
             ),
           ],
           selected: {star.production!},
           onSelectionChanged: (choice) =>
               session.give(SetProduction(star.id, choice.single)),
         ),
-        if (full)
-          Text(l.fullyUpgraded)
-        else if (star.production == Production.upgrade)
-          Text(l.upgradeLeft(star.rate + 1, star.rate - star.progress)),
+        const SizedBox(height: 4),
+        Text(l.workOf(star)),
       ],
     );
   }
@@ -239,29 +249,39 @@ class SendForm extends StatefulWidget {
 }
 
 class _SendFormState extends State<SendForm> {
-  late final int _max = widget.from.force!.total;
-  late int _ships = _max;
+  late final Force _most = widget.from.force!;
+  late Force _ships = _most;
 
-  String? _chance(AppLocalizations l) {
+  String? _chance(AppLocalizations l, int morale) {
     final to = widget.to;
     if (to.owner == widget.view.player) return null;
-    final force = Force(fighters: _ships);
+    int against(Force defenders) => winChance(
+      _ships,
+      defenders,
+      batteries: to.batteries ?? 0,
+      morale: morale,
+      defense: widget.view.config.balance.defense,
+    );
     if (to.force case final known?) {
-      return l.chance(winChance(force, known), l.shipsN(known.total));
+      return l.chance(against(known), l.forceText(known));
     }
     if (to.owner != null) return null;
-    int against(int times) =>
-        winChance(force, Force(fighters: to.rate * times));
+    Force guess(int times) => Force(fighters: to.rate * times);
     return l.chanceRange(
-      against(Rules.neutralShipsHigh),
-      against(Rules.neutralShipsLow),
+      against(guess(Rules.neutralShipsHigh)),
+      against(guess(Rules.neutralShipsLow)),
     );
   }
+
+  void _choose(Force ships) => setState(() => _ships = ships);
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    void choose(int ships) => setState(() => _ships = ships.clamp(1, _max));
+    final rounds = widget.from.travelTo(widget.to, _ships);
+    final morale = _ships.fighters > 0 && widget.to.owner != widget.view.player
+        ? moraleAfter(rounds)
+        : 100;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,47 +307,91 @@ class _SendFormState extends State<SendForm> {
         Text(
           [
             l.fromTo(widget.from.name, widget.to.name),
-            l.travel(widget.from.travelTo(widget.to)),
+            l.travel(rounds),
           ].join(' · '),
         ),
-        if (_chance(l) case final chance?) Text(chance),
-        Row(
-          children: [
-            IconButton(
-              onPressed: _ships > 1 ? () => choose(_ships - 1) : null,
-              icon: const Icon(Icons.remove),
-            ),
-            Expanded(
-              child: Slider(
-                min: math.min(1, _max - 1).toDouble(),
-                max: _max.toDouble(),
-                value: _ships.toDouble(),
-                onChanged: (v) => choose(v.round()),
-              ),
-            ),
-            IconButton(
-              onPressed: _ships < _max ? () => choose(_ships + 1) : null,
-              icon: const Icon(Icons.add),
-            ),
-          ],
-        ),
+        if ([?_chance(l, morale), if (morale < 100) l.tired(morale)]
+            case final notes when notes.isNotEmpty)
+          Text(notes.join(' · ')),
+        const SizedBox(height: 4),
+        // Above the sliders, so that it is never out of sight on a phone.
         Wrap(
           spacing: 8,
           runSpacing: 4,
           children: [
             FilledButton.icon(
-              onPressed: () => widget.onSend(Force(fighters: _ships)),
+              onPressed: _ships.isEmpty ? null : () => widget.onSend(_ships),
               icon: const Icon(Icons.send),
-              label: Text('${l.send}: $_ships'),
+              label: Text('${l.send}: ${shipsShort(_ships)}'),
             ),
             OutlinedButton(
-              onPressed: () => choose(_max ~/ 2),
+              onPressed: () {
+                final half = Force(
+                  fighters: _most.fighters ~/ 2,
+                  bombers: _most.bombers ~/ 2,
+                );
+                _choose(half.isEmpty ? _most : half);
+              },
               child: Text(l.half),
             ),
-            OutlinedButton(onPressed: () => choose(_max), child: Text(l.all)),
+            OutlinedButton(onPressed: () => _choose(_most), child: Text(l.all)),
           ],
         ),
+        if (_most.fighters > 0)
+          _Amount(
+            name: _most.bombers > 0 ? l.fighters : null,
+            most: _most.fighters,
+            chosen: _ships.fighters,
+            onChanged: (n) =>
+                _choose(Force(fighters: n, bombers: _ships.bombers)),
+          ),
+        if (_most.bombers > 0)
+          _Amount(
+            name: l.bombers,
+            most: _most.bombers,
+            chosen: _ships.bombers,
+            onChanged: (n) =>
+                _choose(Force(fighters: _ships.fighters, bombers: n)),
+          ),
       ],
     );
   }
+}
+
+/// One kind of ship: a slider with a button at each end.
+class _Amount extends StatelessWidget {
+  const _Amount({
+    required this.most,
+    required this.chosen,
+    required this.onChanged,
+    this.name,
+  });
+
+  /// Only needed if there is more than one kind.
+  final String? name;
+  final int most, chosen;
+  final void Function(int) onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      if (name case final name?)
+        SizedBox(width: 92, child: Text('$name: $chosen')),
+      IconButton(
+        onPressed: chosen > 0 ? () => onChanged(chosen - 1) : null,
+        icon: const Icon(Icons.remove),
+      ),
+      Expanded(
+        child: Slider(
+          max: most.toDouble(),
+          value: chosen.toDouble(),
+          onChanged: (v) => onChanged(v.round()),
+        ),
+      ),
+      IconButton(
+        onPressed: chosen < most ? () => onChanged(chosen + 1) : null,
+        icon: const Icon(Icons.add),
+      ),
+    ],
+  );
 }

@@ -8,8 +8,9 @@ sealed class GameEvent {
     'battle' => Battle(j['star'] as int, [
       for (final s in j['stages'] as List)
         Stage.fromJson(s as Map<String, dynamic>),
-    ]),
+    ], rateLost: j['rateLost'] as int),
     'upgraded' => Upgraded(j['star'] as int, j['rate'] as int),
+    'fortified' => Fortified(j['star'] as int, j['batteries'] as int),
     'out' => PlayerOut(j['player'] as int),
     final type => throw FormatException('Unknown event $type'),
   };
@@ -19,12 +20,15 @@ sealed class GameEvent {
 
 /// Everything that happened at one star, one attacker after another.
 class Battle extends GameEvent {
-  const Battle(this.star, this.stages);
+  const Battle(this.star, this.stages, {this.rateLost = 0});
 
   final int star;
 
   /// Never empty.
   final List<Stage> stages;
+
+  /// How much less the star produces now.
+  final int rateLost;
 
   /// Who holds the star now.
   int? get holder => stages.last.winner;
@@ -34,6 +38,7 @@ class Battle extends GameEvent {
     'type': 'battle',
     'star': star,
     'stages': [for (final s in stages) s.toJson()],
+    'rateLost': rateLost,
   };
 }
 
@@ -46,6 +51,9 @@ class Stage {
     required this.defenders,
     required this.attackersLeft,
     required this.defendersLeft,
+    this.shotDown = Force.none,
+    this.batteriesLost = 0,
+    this.morale = 100,
   });
 
   Stage.fromJson(Map<String, dynamic> j)
@@ -58,12 +66,23 @@ class Stage {
       ),
       defendersLeft = Force.fromJson(
         j['defendersLeft'] as Map<String, dynamic>,
-      );
+      ),
+      shotDown = Force.fromJson(j['shotDown'] as Map<String, dynamic>),
+      batteriesLost = j['batteriesLost'] as int,
+      morale = j['morale'] as int;
 
   final int attacker;
   final int? defender;
   final Force attackers, defenders;
   final Force attackersLeft, defendersLeft;
+
+  /// Attackers lost to batteries before the battle, and batteries lost to
+  /// their bombers.
+  final Force shotDown;
+  final int batteriesLost;
+
+  /// Of the attacking fighters, in percent.
+  final int morale;
 
   /// If nobody is left, the star stays with the defender.
   bool get attackerWon => !attackersLeft.isEmpty;
@@ -76,6 +95,9 @@ class Stage {
     'defenders': defenders.toJson(),
     'attackersLeft': attackersLeft.toJson(),
     'defendersLeft': defendersLeft.toJson(),
+    'shotDown': shotDown.toJson(),
+    'batteriesLost': batteriesLost,
+    'morale': morale,
   };
 }
 
@@ -89,6 +111,20 @@ class Upgraded extends GameEvent {
     'type': 'upgraded',
     'star': star,
     'rate': rate,
+  };
+}
+
+/// A star has got one more battery.
+class Fortified extends GameEvent {
+  const Fortified(this.star, this.batteries);
+
+  final int star, batteries;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'fortified',
+    'star': star,
+    'batteries': batteries,
   };
 }
 

@@ -329,12 +329,6 @@ abstract class AppLocalizations {
   /// **'{n} per round'**
   String perRound(int n);
 
-  /// No description provided for @buildShips.
-  ///
-  /// In en, this message translates to:
-  /// **'Build ships'**
-  String get buildShips;
-
   /// No description provided for @upgrade.
   ///
   /// In en, this message translates to:
@@ -353,12 +347,6 @@ abstract class AppLocalizations {
   /// **'Fully upgraded'**
   String get fullyUpgraded;
 
-  /// No description provided for @shipsN.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, =1{1 ship} other{{n} ships}}'**
-  String shipsN(int n);
-
   /// No description provided for @shipsUnknown.
   ///
   /// In en, this message translates to:
@@ -368,14 +356,14 @@ abstract class AppLocalizations {
   /// No description provided for @shipsGuess.
   ///
   /// In en, this message translates to:
-  /// **'Probably {low} to {high} ships'**
+  /// **'Probably {low} to {high} fighters'**
   String shipsGuess(int low, int high);
 
   /// No description provided for @shipsCounted.
   ///
   /// In en, this message translates to:
-  /// **'{n} ships in round {round}'**
-  String shipsCounted(int n, int round);
+  /// **'{ships} in round {round}'**
+  String shipsCounted(String ships, int round);
 
   /// No description provided for @lastSeen.
   ///
@@ -447,31 +435,31 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{attacker} ({a}) against {defender} ({d})'**
-  String stage(String attacker, int a, String defender, int d);
+  String stage(String attacker, String a, String defender, String d);
 
   /// No description provided for @stageWon.
   ///
   /// In en, this message translates to:
-  /// **'{attacker} takes the star with {n} left.'**
-  String stageWon(String attacker, int n);
+  /// **'{attacker} takes the star, {left} left.'**
+  String stageWon(String attacker, String left);
 
   /// No description provided for @stageLost.
   ///
   /// In en, this message translates to:
-  /// **'{defender} holds the star with {n} left.'**
-  String stageLost(String defender, int n);
+  /// **'{defender} holds the star, {left} left.'**
+  String stageLost(String defender, String left);
 
   /// No description provided for @youTake.
   ///
   /// In en, this message translates to:
-  /// **'You take the star with {n} left.'**
-  String youTake(int n);
+  /// **'You take the star, {left} left.'**
+  String youTake(String left);
 
   /// No description provided for @youHold.
   ///
   /// In en, this message translates to:
-  /// **'You hold the star with {n} left.'**
-  String youHold(int n);
+  /// **'You hold the star, {left} left.'**
+  String youHold(String left);
 
   /// No description provided for @upgradedTo.
   ///
@@ -568,6 +556,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Overview map'**
   String get overview;
+
+  /// No description provided for @fightersN.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 fighter} other{{n} fighters}}'**
+  String fightersN(int n);
+
+  /// No description provided for @bombersN.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 bomber} other{{n} bombers}}'**
+  String bombersN(int n);
+
+  /// No description provided for @batteriesN.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 battery} other{{n} batteries}}'**
+  String batteriesN(int n);
+
+  /// No description provided for @batteriesSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Batteries'**
+  String get batteriesSome;
+
+  /// No description provided for @fighters.
+  ///
+  /// In en, this message translates to:
+  /// **'Fighters'**
+  String get fighters;
+
+  /// No description provided for @bombers.
+  ///
+  /// In en, this message translates to:
+  /// **'Bombers'**
+  String get bombers;
+
+  /// No description provided for @battery.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery'**
+  String get battery;
+
+  /// No description provided for @bombersIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} bombers in {rounds, plural, =1{1 round} other{{rounds} rounds}}'**
+  String bombersIn(int n, int rounds);
+
+  /// No description provided for @batteryIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery {n} in {rounds, plural, =1{1 round} other{{rounds} rounds}}'**
+  String batteryIn(int n, int rounds);
+
+  /// No description provided for @fightersEach.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 fighter} other{{n} fighters}} every round'**
+  String fightersEach(int n);
+
+  /// No description provided for @tired.
+  ///
+  /// In en, this message translates to:
+  /// **'Tired fighters: {n} % attack'**
+  String tired(int n);
+
+  /// No description provided for @shotDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Batteries shoot down {ships}.'**
+  String shotDown(String ships);
+
+  /// No description provided for @batteriesLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Bombers destroy {batteries}.'**
+  String batteriesLost(String batteries);
+
+  /// No description provided for @rateLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Production drops by {n}.'**
+  String rateLost(int n);
+
+  /// No description provided for @fortifiedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} now has {batteries}.'**
+  String fortifiedTo(String name, String batteries);
+
+  /// No description provided for @balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Defenders'**
+  String get balance;
+
+  /// No description provided for @balanceAggressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Equal'**
+  String get balanceAggressive;
+
+  /// No description provided for @balanceStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get balanceStandard;
+
+  /// No description provided for @balanceDefensive.
+  ///
+  /// In en, this message translates to:
+  /// **'Very strong'**
+  String get balanceDefensive;
+
+  /// No description provided for @balanceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Defenders have {n} % of the firepower of attackers.'**
+  String balanceHint(int n);
 }
 
 class _AppLocalizationsDelegate

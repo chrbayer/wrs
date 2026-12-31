@@ -36,27 +36,44 @@ class ReportSheet extends StatelessWidget {
           if (events.isEmpty) ListTile(title: Text(l.nothingHappened)),
           for (final event in events)
             switch (event) {
-              Battle(:final star, :final stages, :final holder) => ListTile(
-                leading: Icon(Icons.flash_on, color: colorOf(holder)),
-                title: Text(l.battleAt(name(star))),
-                subtitle: Text(
-                  [
-                    for (final s in stages) ...[
-                      l.stage(
-                        l.player(s.attacker, me),
-                        s.attackers.total,
-                        l.player(s.defender, me),
-                        s.defenders.total,
-                      ),
-                      l.stageResult(s, me),
-                    ],
-                  ].join('\n'),
+              Battle(
+                :final star,
+                :final stages,
+                :final holder,
+                :final rateLost,
+              ) =>
+                ListTile(
+                  leading: Icon(Icons.flash_on, color: colorOf(holder)),
+                  title: Text(l.battleAt(name(star))),
+                  subtitle: Text(
+                    [
+                      for (final s in stages) ...[
+                        l.stage(
+                          l.player(s.attacker, me),
+                          l.forceText(s.attackers),
+                          l.player(s.defender, me),
+                          l.forceText(s.defenders),
+                        ),
+                        if (!s.shotDown.isEmpty)
+                          l.shotDown(l.forceText(s.shotDown)),
+                        if (s.batteriesLost > 0)
+                          l.batteriesLost(l.batteriesN(s.batteriesLost)),
+                        if (s.morale < 100) l.tired(s.morale),
+                        l.stageResult(s, me),
+                      ],
+                      if (rateLost > 0) l.rateLost(rateLost),
+                    ].join('\n'),
+                  ),
+                  onTap: () => Navigator.pop(context, star),
                 ),
-                onTap: () => Navigator.pop(context, star),
-              ),
               Upgraded(:final star, :final rate) => ListTile(
                 leading: const Icon(Icons.trending_up),
                 title: Text(l.upgradedTo(name(star), rate)),
+                onTap: () => Navigator.pop(context, star),
+              ),
+              Fortified(:final star, :final batteries) => ListTile(
+                leading: const Icon(Icons.shield_outlined),
+                title: Text(l.fortifiedTo(name(star), l.batteriesN(batteries))),
                 onTap: () => Navigator.pop(context, star),
               ),
               PlayerOut(:final player) => ListTile(

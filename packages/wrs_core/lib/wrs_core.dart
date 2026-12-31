@@ -1,7 +1,7 @@
 /// Rules, game state and map generator. Pure Dart without input or output.
 library;
 
-export 'src/battle.dart' show Fight, fight, winChance;
+export 'src/battle.dart' show Fight, bombard, fight, raidLoss, winChance;
 export 'src/command.dart';
 export 'src/engine.dart';
 export 'src/event.dart';

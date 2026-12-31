@@ -97,6 +97,27 @@ class _Round {
             production: rate >= Rules.upgradeUntil ? Production.fighters : null,
           );
           events[owner].add(Upgraded(i, rate));
+        case Production.bombers:
+          final done = star.progress + 1 >= Rules.bomberRounds;
+          stars[i] = star.copyWith(
+            progress: done ? 0 : star.progress + 1,
+            force: done ? star.force + Force(bombers: star.rate) : null,
+          );
+        case Production.battery:
+          final batteries = star.batteries + 1;
+          final spent = star.progress + star.rate;
+          if (spent < batteries * Rules.batteryCost) {
+            stars[i] = star.copyWith(progress: spent);
+            continue;
+          }
+          stars[i] = star.copyWith(
+            batteries: batteries,
+            progress: 0,
+            production: batteries >= Rules.batteriesUntil
+                ? Production.fighters
+                : null,
+          );
+          events[owner].add(Fortified(i, batteries));
       }
     }
   }
@@ -120,51 +141,78 @@ class _Round {
   void _landAt(int id, List<Fleet> arriving) {
     final star = stars[id];
     final forces = <int, Force>{};
+    final tired = <int, int>{};
     for (final fleet in arriving) {
       forces[fleet.owner] = (forces[fleet.owner] ?? Force.none) + fleet.force;
+      tired[fleet.owner] =
+          (tired[fleet.owner] ?? 0) + fleet.force.fighters * fleet.morale;
     }
     // Help arrives before the attackers do.
     var force = star.force + (forces.remove(star.owner) ?? Force.none);
     var holder = star.owner;
-
-    // The strongest attacks first; chance decides between equals, so nobody
-    // has an advantage from their place in the list.
-    final attackers = forces.keys.toList()..sort();
+    final attackers = [
+      for (final player in forces.keys.toList()..sort())
+        _Attack(player, forces[player]!, tired[player]!),
+    ];
+    // Chance decides between equals, so nobody has an advantage from their
+    // place in the list.
     rng.shuffle(attackers);
-    final order = {for (final (i, p) in attackers.indexed) p: i};
-    attackers.sort((a, b) {
-      final stronger = forces[b]!.total.compareTo(forces[a]!.total);
-      return stronger != 0 ? stronger : order[a]!.compareTo(order[b]!);
-    });
+    _strongestFirst(attackers);
+
+    // The batteries shoot at everybody before anybody lands.
+    var batteries = star.batteries;
+    for (final a in attackers) {
+      final result = bombard(a.sent, batteries);
+      a
+        ..left = result.left
+        ..batteriesLost = batteries - result.batteries;
+      batteries = result.batteries;
+    }
+    _strongestFirst(attackers);
+    final raiders = attackers.fold(0, (sum, a) => sum + a.left.bombers);
+    var loss = star.owner == null ? 0 : raidLoss(raiders, force.total);
 
     final stages = <Stage>[];
-    for (final attacker in attackers) {
-      final result = fight(forces[attacker]!, force, rng);
+    for (final a in [
+      // Whoever has been shot down meets nobody but the first defender.
+      ...attackers.where((a) => a.left.isEmpty),
+      ...attackers.where((a) => !a.left.isEmpty),
+    ]) {
+      final result = fight(
+        a.left,
+        force,
+        rng,
+        morale: a.morale,
+        defense: before.config.balance.defense,
+      );
       final stage = Stage(
-        attacker: attacker,
+        attacker: a.player,
         defender: holder,
-        attackers: forces[attacker]!,
+        attackers: a.sent,
         defenders: force,
         attackersLeft: result.attackers,
         defendersLeft: result.defenders,
+        shotDown: a.sent - a.left,
+        batteriesLost: a.batteriesLost,
+        morale: a.morale,
       );
       stages.add(stage);
       holder = stage.winner;
       force = stage.attackerWon ? result.attackers : result.defenders;
     }
 
-    var now = star.copyWith(force: force);
+    var now = star.copyWith(force: force, batteries: batteries);
     if (holder != star.owner) {
-      final loss = star.owner == null ? 0 : Rules.conquestLoss;
+      if (star.owner != null) loss += Rules.conquestLoss;
       now = now.copyWith(
         owner: holder,
-        rate: star.rate - loss < Rules.minRate
-            ? Rules.minRate
-            : star.rate - loss,
+        batteries: batteries ~/ 2,
         production: Production.fighters,
         progress: 0,
       );
     }
+    final rate = star.rate - loss;
+    now = now.copyWith(rate: rate < Rules.minRate ? Rules.minRate : rate);
     stars[id] = now;
     if (stages.isEmpty) return;
 
@@ -174,11 +222,14 @@ class _Round {
         (s) => s.attacker == player || s.defender == player,
       );
       if (first < 0) continue;
-      events[player].add(Battle(id, stages.sublist(first)));
+      events[player].add(
+        Battle(id, stages.sublist(first), rateLost: star.rate - now.rate),
+      );
       memory[player][id] = Sighting(
         owner: holder,
         rate: now.rate,
         seen: number + 1,
+        batteries: now.batteries,
         force: force,
         counted: number + 1,
       );
@@ -228,6 +279,32 @@ class _Round {
   );
 }
 
+/// What one player brings to a star.
+class _Attack {
+  _Attack(this.player, this.sent, int tired)
+    : left = sent,
+      morale = sent.fighters == 0 ? 100 : tired ~/ sent.fighters;
+
+  final int player;
+  final Force sent;
+
+  /// The average of all fighters, in percent.
+  final int morale;
+
+  /// After the batteries have fired.
+  Force left;
+  int batteriesLost = 0;
+}
+
+/// Keeps the order of equals.
+void _strongestFirst(List<_Attack> attacks) {
+  final order = {for (final (i, a) in attacks.indexed) a: i};
+  attacks.sort((a, b) {
+    final stronger = b.left.attack(b.morale).compareTo(a.left.attack(a.morale));
+    return stronger != 0 ? stronger : order[a]!.compareTo(order[b]!);
+  });
+}
+
 /// The size of all players.
 List<Tally> tally(List<Star> stars, List<Fleet> fleets, int players) => [
   for (var p = 0; p < players; p++)
@@ -240,8 +317,9 @@ List<Tally> tally(List<Star> stars, List<Fleet> fleets, int players) => [
 ];
 
 /// Updates what [player] has [known] of other stars with all that are in
-/// sight. Ships there stay unknown; what was counted in a battle is remembered
-/// as long as the star does not change hands.
+/// sight. Ships there stay unknown, and of batteries only whether there are
+/// any; what was counted in a battle is remembered as long as the star does
+/// not change hands.
 void look(List<Star> stars, int player, int round, Map<int, Sighting> known) {
   final own = [
     for (final s in stars)
@@ -263,6 +341,11 @@ void look(List<Star> stars, int player, int round, Map<int, Sighting> known) {
       owner: star.owner,
       rate: star.rate,
       seen: round,
+      batteries: star.batteries == 0
+          ? 0
+          : same && before.batteries != 0
+          ? before.batteries
+          : null,
       force: same ? before.force : null,
       counted: same ? before.counted : null,
     );

@@ -2,6 +2,11 @@ import 'package:wrs_core/wrs_core.dart';
 
 import 'l10n/app_localizations.dart';
 
+/// As on the map: fighters, and bombers behind a plus.
+String shipsShort(Force force) => force.bombers == 0
+    ? '${force.fighters}'
+    : '${force.fighters}+${force.bombers}';
+
 extension GameTexts on AppLocalizations {
   /// [me] is called "you".
   String player(int? player, int me) => player == null
@@ -26,6 +31,38 @@ extension GameTexts on AppLocalizations {
     final share => goalDominanceHint(share),
   };
 
+  String balanceName(Balance balance) => switch (balance) {
+    Balance.aggressive => balanceAggressive,
+    Balance.standard => balanceStandard,
+    Balance.defensive => balanceDefensive,
+  };
+
+  String forceText(Force force) => [
+    if (force.fighters > 0 || force.isEmpty) fightersN(force.fighters),
+    if (force.bombers > 0) bombersN(force.bombers),
+  ].join(', ');
+
+  /// Null if there are none.
+  String? batteriesAt(StarView star) => switch (star.batteries) {
+    null => batteriesSome,
+    0 => null,
+    final n => batteriesN(n),
+  };
+
+  /// What an own star works on and when it is ready.
+  String workOf(StarView star) {
+    int left(int whole, int each) => (whole - star.progress + each - 1) ~/ each;
+    return switch (star.production!) {
+      Production.fighters => fightersEach(star.rate),
+      Production.bombers => bombersIn(star.rate, left(Rules.bomberRounds, 1)),
+      Production.upgrade => upgradeLeft(star.rate + 1, left(star.rate, 1)),
+      Production.battery => batteryIn(
+        star.batteries! + 1,
+        left((star.batteries! + 1) * Rules.batteryCost, star.rate),
+      ),
+    };
+  }
+
   /// What is known about the ships at a star.
   String shipsAt(StarView star, int round) {
     final force = star.force;
@@ -40,15 +77,15 @@ extension GameTexts on AppLocalizations {
     final counted = star.counted;
     // Neutral stars build nothing, so an old count still holds.
     return counted == null || counted == round || star.owner == null
-        ? shipsN(force.total)
-        : shipsCounted(force.total, counted);
+        ? forceText(force)
+        : shipsCounted(forceText(force), counted);
   }
 
   String stageResult(Stage s, int me) => s.attackerWon
       ? s.attacker == me
-            ? youTake(s.attackersLeft.total)
-            : stageWon(player(s.attacker, me), s.attackersLeft.total)
+            ? youTake(forceText(s.attackersLeft))
+            : stageWon(player(s.attacker, me), forceText(s.attackersLeft))
       : s.defender == me
-      ? youHold(s.defendersLeft.total)
-      : stageLost(player(s.defender, me), s.defendersLeft.total);
+      ? youHold(forceText(s.defendersLeft))
+      : stageLost(player(s.defender, me), forceText(s.defendersLeft));
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
@@ -47,6 +48,20 @@ LocalSession newSession({
   id: 'test',
   state: newGame(GameConfig(seed: seed, players: players, victory: victory)),
 );
+
+/// Makes changes to the stars that would take many rounds to play.
+LocalSession changed(
+  LocalSession session,
+  Map<String, dynamic>? Function(Map<String, dynamic> star) change,
+) {
+  final all = jsonDecode(jsonEncode(session.toJson())) as Map<String, dynamic>;
+  final state = all['state'] as Map<String, dynamic>;
+  state['stars'] = [
+    for (final s in state['stars'] as List)
+      {...s as Map<String, dynamic>, ...?change(s)},
+  ];
+  return LocalSession.fromJson(all);
+}
 
 /// A game in which nearly every own star has just sent its ships somewhere.
 LocalSession busySession(int seed) {
