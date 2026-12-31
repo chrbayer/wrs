@@ -66,11 +66,15 @@ class MapPainter extends CustomPainter {
       _paintStar(canvas, star);
     }
     // On top of everything, so that nothing runs through a text.
+    canvas
+      ..save()
+      ..translate(camera.sheet.dx, camera.sheet.dy);
     for (final label in placeLabels()) {
       label
         ..paint(canvas, space)
         ..dispose();
     }
+    canvas.restore();
   }
 
   /// How far a star reaches with the rings around it.
@@ -84,27 +88,30 @@ class MapPainter extends CustomPainter {
           ? 5.5
           : 0);
 
-  /// All texts on the map. Whoever calls this has to dispose them.
+  /// All texts on the map, placed on [MapCamera.sheet]: only the zoom may
+  /// change where they are, or they would jump while the map is moved.
+  /// Whoever calls this has to dispose them.
   List<MapLabel> placeLabels() {
     final stars = view.stars.values;
-    final ways = [for (final f in view.fleets) ?_wayOf(f)];
+    Offset at(StarView s) => camera.toSheet(s.x, s.y);
+    final ways = [for (final f in view.fleets) ?_wayOf(f, at)];
     final placer = LabelPlacer(
       stars: [
         for (final s in stars)
-          Rect.fromCircle(center: _at(s), radius: _radius(s)),
+          Rect.fromCircle(center: at(s), radius: _radius(s)),
       ],
       lines: [
         for (final w in ways) (w.start, w.end),
         if (view.stars[selected] case final from?)
-          if (view.stars[target] case final to?) (_at(from), _at(to)),
+          if (view.stars[target] case final to?) (at(from), at(to)),
       ],
     );
     for (final s in stars) {
-      placer.addShips(_shipsText(s), _at(s), _reach(s));
+      placer.addShips(_shipsText(s), at(s), _reach(s));
     }
     void name(StarView s, {required bool chosen}) => placer.addName(
       _text(s.name, _inkOf(s), 11),
-      _at(s),
+      at(s),
       _reach(s),
       chosen: chosen,
     );
@@ -144,13 +151,14 @@ class MapPainter extends CustomPainter {
     return _text(ships, _inkOf(star), 14, bold: true);
   }
 
-  /// Where a fleet is and goes on the screen, or null if a star is unknown.
+  /// Where a fleet is and goes, or null if a star is unknown.
   ({Fleet fleet, Offset start, Offset here, Offset end, bool planned})? _wayOf(
     Fleet fleet,
+    Offset Function(StarView) at,
   ) {
     final from = view.stars[fleet.from], to = view.stars[fleet.to];
     if (from == null || to == null) return null;
-    final start = _at(from), end = _at(to);
+    final start = at(from), end = at(to);
     final way =
         (view.round - fleet.departed) / (fleet.arrives - fleet.departed);
     return (
@@ -242,7 +250,7 @@ class MapPainter extends CustomPainter {
   }
 
   void _paintFleet(Canvas canvas, Fleet fleet) {
-    final way = _wayOf(fleet);
+    final way = _wayOf(fleet, _at);
     if (way == null) return;
     final color = colorOf(fleet.owner);
     canvas.drawLine(

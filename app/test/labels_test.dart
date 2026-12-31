@@ -58,4 +58,43 @@ void main() {
       if (size.width > 900) expect(clocks, greaterThan(fleets ~/ 2));
     }
   });
+
+  testWidgets('labels do not jump while the map is moved', (tester) async {
+    for (var seed = 1; seed <= 12; seed++) {
+      final session = busySession(seed);
+      final view = session.view;
+      for (final zoom in [1.0, 1.17, 1.4, 1.73, 2.1]) {
+        final camera = MapCamera()
+          ..resize(const Size(940, 630))
+          ..frame(view.stars.values)
+          ..zoom(zoom, Offset.zero);
+        List<Rect> places() {
+          final labels = MapPainter(
+            view: view,
+            camera: camera,
+            selected: null,
+            target: null,
+            battles: const {},
+          ).placeLabels();
+          for (final l in labels) {
+            l.dispose();
+          }
+          return [for (final l in labels) l.area];
+        }
+
+        final before = places();
+        var moved = false;
+        for (var i = 0; i < 24; i++) {
+          final sheet = camera.sheet;
+          camera.pan(Offset(i < 12 ? 7.37 : -6.91, i.isEven ? 3.3 : -2.71));
+          moved |= camera.sheet != sheet;
+          expect(places(), before);
+        }
+        // Where everything fits, there is nothing to move.
+        if (zoom > 1.5) expect(moved, isTrue);
+        camera.dispose();
+      }
+      session.dispose();
+    }
+  });
 }

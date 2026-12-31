@@ -189,8 +189,14 @@ class MapCamera extends ChangeNotifier {
       ? Offset(y.toDouble(), x.toDouble())
       : Offset(x.toDouble(), y.toDouble());
 
-  Offset toScreen(num x, num y) =>
-      (turn(x, y) - _center) * _scale + _size.center(Offset.zero);
+  Offset toScreen(num x, num y) => toSheet(x, y) + sheet;
+
+  /// A place on the map as large as on screen, but not moved: this changes
+  /// only with the zoom.
+  Offset toSheet(num x, num y) => turn(x, y) * _scale;
+
+  /// Where the corner of the map is on the screen.
+  Offset get sheet => _size.center(Offset.zero) - _center * _scale;
 
   Offset _toMap(Offset screen) =>
       (screen - _size.center(Offset.zero)) / _scale + _center;

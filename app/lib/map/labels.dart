@@ -248,7 +248,8 @@ class LabelPlacer {
     return sum;
   }
 
-  static const _shipsHeight = 17.0;
+  /// With some room to spare, so that it is never a close call.
+  static const _shipsHeight = 19.0;
 
   /// Above, below, right and left of a star.
   static List<Rect> _around(Size size, Offset star, double reach) {
