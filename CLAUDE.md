@@ -1,5 +1,7 @@
 # CLAUDE.md — Weltraumschlacht (WRS)
 
+Zuerst `MEMORY.md` im Hauptordner lesen und dort weiterpflegen; Hilfsskripte und Protokolle nach `build/agent/`.
+
 Rundenbasiertes 2D-Weltraumstrategie-Spiel in Godot 4.6 / GDScript.
 
 ## Projektstruktur
