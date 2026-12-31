@@ -281,6 +281,8 @@ class PlayerView {
       case SetTransfer(:final star, :final transfer):
         if (stars[star]?.owner != player) return Violation.notYourStar;
         if (transfer == null) return null;
+        // Or a star could send more than it has.
+        if (transfer.keep < 0) return Violation.notEnoughShips;
         if (transfer.to == star) return Violation.sameStar;
         if (stars[transfer.to]?.owner != player) return Violation.notYourStar;
       case OfferPact(:final to):
@@ -450,6 +452,18 @@ class ViewConfig {
   final Balance balance;
   final bool uprisings;
   final bool pacts;
+
+  /// For a new game with these settings.
+  GameConfig withSeed(int seed) => GameConfig(
+    seed: seed,
+    players: players,
+    size: size,
+    victory: victory,
+    fog: fog,
+    balance: balance,
+    uprisings: uprisings,
+    pacts: pacts,
+  );
 
   Map<String, dynamic> toJson() => {
     'players': players,

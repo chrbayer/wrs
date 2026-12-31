@@ -244,6 +244,11 @@ void main() {
         Violation.notYourStar,
       );
       expect(view.check(const SetTransfer(0, Transfer(0))), Violation.sameStar);
+      // Would send ships that do not exist.
+      expect(
+        view.check(const SetTransfer(0, Transfer(1, keep: -1))),
+        Violation.notEnoughShips,
+      );
       final state = play(chain(), [const SetTransfer(0, null)]);
       expect(state.stars[0].transfer, isNull);
       expect(state.stars[0].force.fighters, 6);

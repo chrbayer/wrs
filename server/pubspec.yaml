@@ -1,0 +1,23 @@
+name: wrs_server
+description: Online games without accounts.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: ^3.0.8
+  wrs_ai:
+    path: ../packages/wrs_ai
+  wrs_core:
+    path: ../packages/wrs_core
+  wrs_protocol:
+    path: ../packages/wrs_protocol
+  shelf: ^1.4.3
+  shelf_static: ^1.2.1
+  sqlite3: ^3.9.4
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

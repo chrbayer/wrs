@@ -8,3 +8,5 @@ workspace:
   - app
   - packages/wrs_ai
   - packages/wrs_core
+  - packages/wrs_protocol
+  - server

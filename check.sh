@@ -13,16 +13,18 @@ run() { # name, folder, command...
   (cd "$folder" && timeout 180 "$@") >"$logs/$name" 2>&1
   echo $? >"$logs/$name.code"
 }
-run format . dart format --output=none --set-exit-if-changed app/lib app/test app/tool packages &
+run format . dart format --output=none --set-exit-if-changed app/lib app/test app/tool packages server &
 run analyze . flutter analyze --no-pub &
 run core packages/wrs_core dart test -r failures-only &
 run core-web packages/wrs_core dart test -p node -r failures-only &
 run ai packages/wrs_ai dart test -r failures-only &
+run protocol packages/wrs_protocol dart test -r failures-only &
+run server server dart test -r failures-only &
 run app app flutter test --no-pub -r failures-only &
 wait
 
 failed=0
-for name in format analyze core core-web ai app; do
+for name in format analyze core core-web ai protocol server app; do
   if [ "$(cat "$logs/$name.code")" = 0 ]; then
     echo "ok      $name"
   else
