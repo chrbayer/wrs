@@ -994,5 +994,6 @@
       }
     }
   },
-  "computer": "Computer"
+  "computer": "Computer",
+  "serverPublic": "Public server"
 }

@@ -1844,6 +1844,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Computer'**
   String get computer;
+
+  /// No description provided for @serverPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Public server'**
+  String get serverPublic;
 }
 
 class _AppLocalizationsDelegate

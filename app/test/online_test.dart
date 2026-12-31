@@ -50,6 +50,11 @@ void main() {
     await openApp(tester, store);
     await tester.tap(find.text('Online-Spiel erstellen'));
     await tester.pumpAndSettle();
+    expect(find.text('Öffentlicher Server'), findsOneWidget);
+    expect(find.text('wrs.criby.de'), findsOneWidget);
+    await tester.tap(find.text('Ändern'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Server'), '');
     await submit(tester, 'Spiel erstellen');
     expect(find.textContaining('Adresse eines Servers'), findsOneWidget);
     await tester.enterText(

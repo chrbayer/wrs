@@ -44,6 +44,9 @@ class OnlineStore extends ChangeNotifier {
   /// For the settings of the map.
   final SaveStore saves;
 
+  /// Suggested to those who have never chosen one.
+  static final publicServer = Uri.parse('https://wrs.criby.de/');
+
   static const _key = 'online.tickets';
   static const _server = 'online.server', _name = 'online.name';
 
@@ -93,10 +96,9 @@ class OnlineStore extends ChangeNotifier {
     return done;
   }
 
-  /// Empty if the player has never chosen one. The web version belongs to the
-  /// server it comes from.
+  /// The web version belongs to the server it comes from.
   Future<String> lastServer() async =>
-      await _read(_server) ?? '${webServer ?? ''}';
+      await _read(_server) ?? '${webServer ?? publicServer}';
   Future<String> lastName() async => await _read(_name) ?? '';
 
   Future<String?> _read(String key) async {

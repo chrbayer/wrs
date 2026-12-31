@@ -718,7 +718,7 @@
 
 | ID     | Requirement                                                                                           | Status |
 |--------|-------------------------------------------------------------------------------------------------------|--------|
-| MP-57  | The lobby shall display a "Use Public Server" button that auto-fills the server address field with `ServerConfig.PUBLIC_SERVER_HOST:PORT` and sets the Secure checkbox to `ServerConfig.PUBLIC_SERVER_TLS`; the button is hidden when `PUBLIC_SERVER_HOST` is empty **➜ Neubau:** No public server yet; the web version suggests its own. | ✅ Done |
+| MP-57  | The lobby shall display a "Use Public Server" button that auto-fills the server address field with `ServerConfig.PUBLIC_SERVER_HOST:PORT` and sets the Secure checkbox to `ServerConfig.PUBLIC_SERVER_TLS`; the button is hidden when `PUBLIC_SERVER_HOST` is empty **➜ Neubau:** The app suggests `wrs.criby.de`, the web version its own server. | ✅ Done |
 | MP-58  | At startup the server shall scan `user://mp_saves/` and restore any saved sessions found there; restored sessions immediately start their abandon timer so disconnected slots are taken over by AI; clients can reconnect via their stored token | ✅ Done |
 | MP-59  | The server shall support a `--max-sessions=<n>` CLI argument (default 0 = unlimited); when the limit is reached, `create_game` requests are rejected with `{"type":"error","message":"server full"}` **➜ Neubau:** `WRS_MAX_GAMES`, 200 by default. | ✅ Done |
 

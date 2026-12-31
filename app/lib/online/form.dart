@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import 'legal_screen.dart';
+import 'online_store.dart';
 
 /// The frame of both online forms: a title, fields and one button.
 class OnlineForm extends StatelessWidget {
@@ -97,7 +98,11 @@ class _ServerFieldState extends State<ServerField> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.dns_outlined),
-                title: Text(l.server),
+                title: Text(
+                  server == OnlineStore.publicServer
+                      ? l.serverPublic
+                      : l.server,
+                ),
                 subtitle: Text(
                   // Without encryption, that should be seen.
                   !server.isScheme('https')

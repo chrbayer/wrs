@@ -288,5 +288,6 @@
   "freeN": "{n} frei",
   "invitedN": "{n} für Eingeladene",
   "computersN": "{n} Computer",
-  "computer": "Computer"
+  "computer": "Computer",
+  "serverPublic": "Öffentlicher Server"
 }

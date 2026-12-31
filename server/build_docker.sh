@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Builds the server with the web app and packs both into a Docker image.
 # Usage: server/build_docker.sh [--push] [TAG]
-#   TAG     defaults to chrbayer/wrs-server:latest
+#   TAG     defaults to chrbayer/wrs-server:flutter
 #   --push  also uploads the image to its registry
+# The tag "latest" still belongs to the server of the Godot version.
 # How to run it: docs/server.md
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-tag=chrbayer/wrs-server:latest
+tag=chrbayer/wrs-server:flutter
 push=false
 for arg in "$@"; do
   case "$arg" in

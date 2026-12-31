@@ -5,15 +5,17 @@ Ein Image enthält den Spielserver und die Web-Version. Es braucht nur ein Daten
 ## Bauen
 
 ```bash
-server/build_docker.sh            # baut chrbayer/wrs-server:latest
+server/build_docker.sh            # baut chrbayer/wrs-server:flutter
 server/build_docker.sh --push     # lädt es zusätzlich hoch
 ```
+
+`chrbayer/wrs-server:latest` ist noch der Server des Godot-Spiels (Port 7778). Der neue heißt deshalb `:flutter`; beide können nebeneinander laufen.
 
 ## Lokal
 
 ```bash
 docker run -d --name wrs --restart unless-stopped \
-  -v wrs-data:/data -p 8080:8080 chrbayer/wrs-server:latest
+  -v wrs-data:/data -p 8080:8080 chrbayer/wrs-server:flutter
 ```
 
 - Im Browser: `http://localhost:8080/`
@@ -33,14 +35,14 @@ docker run -d --name wrs --restart unless-stopped \
   -e WRS_BEHIND_PROXY=true -e WRS_MAX_GAMES=1000 \
   -e WRS_OPERATOR='Vorname Nachname; Straße 1; 12345 Ort' \
   -e WRS_EMAIL='info@example.org' -e WRS_LOG_DAYS=14 \
-  chrbayer/wrs-server:latest
+  chrbayer/wrs-server:flutter
 ```
 
 Beispiel für Apache mit eigener Subdomain (ab 2.4.47, Module `proxy`, `proxy_http`, `ssl`):
 
 ```apache
 <VirtualHost *:443>
-  ServerName wrs.example.org
+  ServerName wrs.criby.de
   # SSL-Einstellungen wie gewohnt
   ProxyPass        /api/play http://127.0.0.1:8080/api/play upgrade=websocket
   ProxyPass        /         http://127.0.0.1:8080/
@@ -52,7 +54,7 @@ Die Web-Version erwartet, im Wurzelverzeichnis ihrer Adresse zu liegen.
 
 Ohne weitere Angaben darf jeder Partien erstellen. Wer das nicht möchte, setzt mit `-e WRS_PASSWORD='...'` ein Passwort.
 
-Einen öffentlichen Server gibt es noch nicht, die App fragt deshalb beim ersten Mal nach der Adresse und merkt sie sich. Die Web-Version schlägt den Server vor, von dem sie stammt.
+Die App schlägt `https://wrs.criby.de/` vor (`OnlineStore.publicServer`), die Web-Version den Server, von dem sie stammt. Beides lässt sich beim Erstellen und Beitreten ändern.
 
 ## Einstellungen
 

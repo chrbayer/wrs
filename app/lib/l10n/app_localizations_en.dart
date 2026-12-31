@@ -1172,4 +1172,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get computer => 'Computer';
+
+  @override
+  String get serverPublic => 'Public server';
 }

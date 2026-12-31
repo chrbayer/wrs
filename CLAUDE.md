@@ -8,7 +8,7 @@ Rundenbasiertes Strategiespiel im Weltraum in Flutter/Dart. Dieser Zweig (`flutt
 
 - **Klein anfangen, dann erweitern.** Gebaut wird nur, was in `NEUBAU-MECHANIKEN.md` an der Reihe ist oder beauftragt wurde. Mechaniken werden nicht gestrichen, sondern bleiben als Option; verworfen wird erst nach Tests.
 - **Eine Regel steht an genau einer Stelle**, für App, KI, Simulator und später den Server.
-- **Vor jeder Netzwerkarbeit** `~/Empire` (Fogfront) ansehen und Server, Netzwerk und Tickets von dort im aktuellen Stand übernehmen. Dort nur lesen, nie ändern. Plan: `docs/architektur.md`.
+- **Vor jeder Netzwerkarbeit** `~/Empire` (Fogfront) ansehen und den dortigen Stand von Server, Netzwerk und Tickets übernehmen. Dort nur lesen, nie ändern. Aufbau hier: `docs/architektur.md`.
 
 ## Projektstruktur
 
@@ -18,6 +18,7 @@ app/lib/
   l10n/*.arb                          Texte Deutsch/Englisch (app_localizations*.dart sind erzeugt)
   map/                                Kamera, Gesten, Zeichnen der Karte
   screens/                            Start, neues Spiel, Partie, Sternfeld, Bericht, Bündnisse, Handbuch
+  online/                             Online-Spiele: Tickets, Erstellen, Beitreten, OnlineSession
   session/                            GameSession (Schnittstelle), LocalSession, SaveStore, Advisor (Sprachmodell)
 app/test/                             App-Tests
 app/tool/pictures_test.dart           Bilder der Bildschirme nach build/agent/bilder
@@ -33,17 +34,19 @@ packages/wrs_ai/
   lib/src/advised_turn.dart           Frage an ein Sprachmodell und seine Antwort
   bin/simulate.dart                   Simulator, nutzt mehrere Kerne
   bin/ask_model.dart                  Sprachmodell gegen Computer
+packages/wrs_protocol/                Nachrichten zwischen App und Server, dazu der Client (client.dart)
+server/                               Server für Online-Spiele, Dockerfile, build_docker.sh
 check.sh                              alle Prüfungen
 ```
 
 ## Regeln für den Code
 
-- `wrs_core` bleibt reines Dart: kein Flutter, keine Ein-/Ausgabe, keine Uhrzeit. `wrs_ai` kennt nur `wrs_core`.
+- `wrs_core` bleibt reines Dart: kein Flutter, keine Ein-/Ausgabe, keine Uhrzeit. `wrs_ai` und `wrs_protocol` kennen nur `wrs_core`.
 - Neue Spielwerte nur in `rules.dart`, nicht verstreut.
 - App und KI arbeiten nur mit `PlayerView`, nie mit `GameState`. Was ein Spieler nicht wissen darf, darf auch nicht in Sicht oder Ereignissen stehen.
 - Gleicher Zustand und gleiche Befehle müssen nativ und im Web dasselbe ergeben: nur den eigenen `Rng`, möglichst ganze Zahlen, Maps beim Speichern sortieren.
 - Neue Mechaniken als eigene Phase oder klar abgegrenzter Teil einer Phase in `engine.dart`. Keine leeren Platzhalter auf Vorrat.
-- Ändert sich die Speicherform, `GameState.version` anheben.
+- Ändert sich die Speicherform, `GameState.version` anheben; ändern sich Nachrichten an den Server, `protocolVersion`.
 - Sichtbare Texte immer in beide `.arb`-Dateien; Platzhalter `@…` nur in `app_en.arb`.
 - Bezeichner und Kommentare auf Englisch, Dokumente auf Deutsch.
 
@@ -59,6 +62,7 @@ flutter pub get                                     # im Hauptordner, für alle 
 dart run wrs_ai:simulate games=2000 players=4       # Computer gegen Computer
 dart run wrs_ai:simulate games=2000 vary=attackOdds:1.6   # eine geänderte Zahl messen
 (cd app && flutter build web)                       # ebenso: linux, apk --debug
+server/build_docker.sh                              # Image mit Server und Web-Version, --push nur auf Auftrag
 ```
 
 ## Dokumentation
@@ -66,7 +70,8 @@ dart run wrs_ai:simulate games=2000 vary=attackOdds:1.6   # eine geänderte Zahl
 | Datei | Inhalt |
 |---|---|
 | `docs/regeln.md` | **geltende Regeln** und bewusste Abweichungen vom Godot-Spiel |
-| `docs/architektur.md` | Aufbau, Gründe, Netzwerkplan |
+| `docs/architektur.md` | Aufbau, Gründe, Netzwerk |
+| `docs/server.md` | Server bauen und betreiben |
 | `NEUBAU-MECHANIKEN.md` | alle Mechaniken nach Stufe 1, Stufe 2, Option |
 | `REQUIREMENTS.md` | Anforderungen des Godot-Spiels als Vorlage; Abweichungen des Neubaus in der betroffenen Zeile hinter „➜ Neubau:“ |
 | `BALANCE-ANALYSE.md`, `FUT-*.md`, `ToDo.md` | Godot-Spiel, nur Vorlage; nicht weiterpflegen |
