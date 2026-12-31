@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- For a language model in the own network, mostly without https. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
+        android:usesCleartextTraffic="true"
         android:label="Weltraumschlacht"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

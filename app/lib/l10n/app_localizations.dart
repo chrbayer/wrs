@@ -1134,7 +1134,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualOpponentsText.
   ///
   /// In en, this message translates to:
-  /// **'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.'**
+  /// **'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.\n\nThere is also the language model: it runs on a server of your own and chooses attacks and stance itself.'**
   String get manualOpponentsText;
 
   /// No description provided for @details.
@@ -1196,6 +1196,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Batteries destroyed'**
   String get batteriesDestroyed;
+
+  /// No description provided for @languageModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer: Language model'**
+  String get languageModel;
+
+  /// No description provided for @modelAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address of the language model'**
+  String get modelAddress;
+
+  /// No description provided for @modelAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A server of your own such as llama-server or Ollama. It only gets what the computer in this place may know. If it does not answer, the normal computer decides.'**
+  String get modelAddressHint;
+
+  /// No description provided for @modelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the model (only if there are several)'**
+  String get modelName;
+
+  /// No description provided for @check.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get check;
+
+  /// No description provided for @modelAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answers.'**
+  String get modelAnswers;
+
+  /// No description provided for @modelSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'No language model answers there.'**
+  String get modelSilent;
+
+  /// No description provided for @modelThinks.
+  ///
+  /// In en, this message translates to:
+  /// **'The language model is thinking'**
+  String get modelThinks;
+
+  /// No description provided for @modelFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The language model gave no usable answer. The normal computer has decided.'**
+  String get modelFailed;
 }
 
 class _AppLocalizationsDelegate

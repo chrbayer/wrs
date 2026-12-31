@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wrs_core/wrs_core.dart';
 
+import 'advisor.dart';
 import 'game_session.dart';
 
 /// Where texts are kept between two starts of the app.
@@ -83,6 +84,30 @@ class SaveStore {
   Future<void> setShowsOverview({required bool on}) async {
     try {
       await _storage.write(_overview, on ? 'on' : 'off');
+    } on Object {
+      // Then it is only forgotten.
+    }
+  }
+
+  static const _model = 'setting.model';
+
+  Future<ModelServer> modelServer() async {
+    try {
+      if (jsonDecode(await _storage.read(_model) ?? '') case [
+        final String address,
+        final String model,
+      ]) {
+        return ModelServer(address, model);
+      }
+    } on Object {
+      // Then as if it had never been set.
+    }
+    return ModelServer.standard;
+  }
+
+  Future<void> setModelServer(ModelServer server) async {
+    try {
+      await _storage.write(_model, jsonEncode([server.address, server.model]));
     } on Object {
       // Then it is only forgotten.
     }

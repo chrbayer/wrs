@@ -74,6 +74,8 @@ Sie halten sich an dieselben Regeln und wissen nur, was ein Mensch an ihrer Stel
 - *Festung:* baut viele Batterien an der Grenze.
 - *Wirtschaft:* baut länger aus. Zu viert gleichwertig, zu zweit die schwächste.
 
+Dazu das *Sprachmodell* (LM): Es wählt aus Angriffen mit mindestens 50 % Chance, die der Computer ausgerechnet hat, und eine der vier Arten für alles Übrige. Bündnisse, Produktion und Nachschub macht der normale Computer. Antwortet das Modell nicht oder unbrauchbar, entscheidet er auch den Rest.
+
 ## Bewusste Abweichungen vom Godot-Spiel
 - Das Radar hängt nur von der Größenklasse ab, und die Klasse ist immer bekannt. In Godot wächst die Reichweite stufenlos und die Größe zeigt sich erst näher am Stern (EF-02, EF-05).
 - Aufstände in einfacher Fassung: Befreite Sterne bauen keine Schiffe (RB-07, RB-12), kosten beim Zurückerobern nicht mehr als andere neutrale Sterne (RB-14), und niemand läuft über (RB-15). Die Ruhe gilt auch nach einem verlorenen Stern, nicht erst nach dem Zurückerobern (RB-20).

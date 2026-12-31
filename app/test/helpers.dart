@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_app/main.dart';
 import 'package:wrs_app/map/map_view.dart';
+import 'package:wrs_app/session/advisor.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
 import 'package:wrs_core/wrs_core.dart';
@@ -24,6 +25,23 @@ class MemoryStorage implements TextStorage {
   Future<void> write(String key, String value) async => values[key] = value;
   @override
   Future<void> remove(String key) async => values.remove(key);
+}
+
+/// A language model whose answers come from the test.
+class FakeAdvisor implements Advisor {
+  ModelServer? server;
+  final open = <Completer<String>>[];
+  bool closed = false;
+
+  @override
+  Future<String> ask(AdvisedTurn turn) {
+    final answer = Completer<String>();
+    open.add(answer);
+    return answer.future;
+  }
+
+  @override
+  void close() => closed = true;
 }
 
 /// The real fonts, as those of the tests are much wider.

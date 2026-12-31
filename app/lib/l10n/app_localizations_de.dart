@@ -709,7 +709,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get manualOpponentsText =>
-      'Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt vier Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus, schließt keine Bündnisse.\n• Festung: baut viele Batterien an der Grenze.\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.';
+      'Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt vier Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus, schließt keine Bündnisse.\n• Festung: baut viele Batterien an der Grenze.\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.\n\nDazu kommt das Sprachmodell: Es läuft auf einem eigenen Server und wählt Angriffe und Haltung selbst.';
 
   @override
   String get details => 'Einzelheiten';
@@ -742,4 +742,33 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get batteriesDestroyed => 'Batterien zerstört';
+
+  @override
+  String get languageModel => 'Computer: Sprachmodell';
+
+  @override
+  String get modelAddress => 'Adresse des Sprachmodells';
+
+  @override
+  String get modelAddressHint =>
+      'Ein eigener Server wie llama-server oder Ollama. Er bekommt nur, was der Computer an diesem Platz wissen darf. Antwortet er nicht, entscheidet der normale Computer.';
+
+  @override
+  String get modelName => 'Name des Modells (nur bei mehreren nötig)';
+
+  @override
+  String get check => 'Prüfen';
+
+  @override
+  String get modelAnswers => 'Der Server antwortet.';
+
+  @override
+  String get modelSilent => 'Dort antwortet kein Sprachmodell.';
+
+  @override
+  String get modelThinks => 'Das Sprachmodell überlegt';
+
+  @override
+  String get modelFailed =>
+      'Das Sprachmodell hat nicht brauchbar geantwortet. Der normale Computer hat entschieden.';
 }

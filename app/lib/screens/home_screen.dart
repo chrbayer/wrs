@@ -46,7 +46,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _new() async {
     final session = await Navigator.push(
       context,
-      MaterialPageRoute<LocalSession>(builder: (_) => const NewGameScreen()),
+      MaterialPageRoute<LocalSession>(
+        builder: (_) => NewGameScreen(store: widget.store),
+      ),
     );
     if (session != null && mounted) await _play(session);
   }

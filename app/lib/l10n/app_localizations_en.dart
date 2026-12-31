@@ -726,7 +726,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualOpponentsText =>
-      'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.';
+      'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.\n\nThere is also the language model: it runs on a server of your own and chooses attacks and stance itself.';
 
   @override
   String get details => 'Details';
@@ -759,4 +759,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get batteriesDestroyed => 'Batteries destroyed';
+
+  @override
+  String get languageModel => 'Computer: Language model';
+
+  @override
+  String get modelAddress => 'Address of the language model';
+
+  @override
+  String get modelAddressHint =>
+      'A server of your own such as llama-server or Ollama. It only gets what the computer in this place may know. If it does not answer, the normal computer decides.';
+
+  @override
+  String get modelName => 'Name of the model (only if there are several)';
+
+  @override
+  String get check => 'Check';
+
+  @override
+  String get modelAnswers => 'The server answers.';
+
+  @override
+  String get modelSilent => 'No language model answers there.';
+
+  @override
+  String get modelThinks => 'The language model is thinking';
+
+  @override
+  String get modelFailed =>
+      'The language model gave no usable answer. The normal computer has decided.';
 }

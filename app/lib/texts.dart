@@ -33,6 +33,7 @@ extension GameTexts on AppLocalizations {
     Seat.rush => rush,
     Seat.fortress => fortress,
     Seat.economy => economy,
+    Seat.model => languageModel,
   };
 
   String size(GalaxySize size) => switch (size) {

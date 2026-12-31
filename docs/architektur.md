@@ -34,6 +34,13 @@ resolveRound(Zustand, Befehle je Spieler) -> neuer Zustand + Ereignisse je Spiel
 
 Stand 2026-12-31, mittlere Karte, je 2000 Partien: praktisch alle entschieden. Median zu zweit 48 Runden, zu viert 62 (Eroberung), 48 (75 % Dominanz) und 41 (60 %). Zu viert gewinnt jeder Platz 24 bis 27 %, jede der vier Arten ebenfalls, die Startplätze sind also gleichwertig.
 
+### Sprachmodell
+- `AdvisedTurn` (in `wrs_ai`) macht aus der Spielersicht Frage und Antwortform und aus der Antwort gültige Befehle. Das Modell wählt nur Nummern aus, Mengen und Regeln kommen vom Regelkern.
+- `HttpAdvisor` (App) spricht mit jedem Server nach OpenAI-Art, etwa `llama-server` oder Ollama. Adresse und Modellname stehen beim Anlegen eines Spiels, ohne Kennwort. Gesendet wird nur die Spielersicht dieses Platzes.
+- Gefragt wird zu Beginn der Runde, während der Mensch plant, mehrere Modelle nacheinander, höchstens 60 s je Frage.
+- `dart run wrs_ai:ask_model` lässt ein Modell gegen Computer spielen. Nachdenken im Modell abschalten: `llama-server … --reasoning-budget 0`.
+- Android braucht dafür das Internet-Recht und erlaubt unverschlüsselte Verbindungen, weil Server im eigenen Netz meist kein https haben.
+
 ## App
 - `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. Eine Online-Partie wird eine weitere Umsetzung, die Bildschirme bleiben gleich.
 - `Seat` sagt, wer einen Platz spielt: ein Mensch oder eine Art Computer. Spielen mehrere Menschen an einem Gerät, sammelt `LocalSession` ihre Befehle nacheinander. Dazwischen und nach dem Laden (`waits`) zeigt der Bildschirm nur, wer an der Reihe ist.

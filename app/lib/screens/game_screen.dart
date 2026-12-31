@@ -8,6 +8,7 @@ import 'package:wrs_core/wrs_core.dart';
 import '../l10n/app_localizations.dart';
 import '../map/camera.dart';
 import '../map/map_view.dart';
+import '../session/advisor.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
@@ -31,6 +32,9 @@ class _GameScreenState extends State<GameScreen> {
   final _camera = MapCamera();
   int? _selected, _target;
 
+  /// Once is enough.
+  bool _toldFailure = false;
+
   /// What the player used last; the hints depend on it.
   bool _mouse = switch (defaultTargetPlatform) {
     TargetPlatform.android ||
@@ -48,6 +52,7 @@ class _GameScreenState extends State<GameScreen> {
     _session.addListener(_changed);
     unawaited(_save());
     unawaited(_loadOverview());
+    if (_session.seats.contains(Seat.model)) unawaited(_findAdvisor());
   }
 
   @override
@@ -132,6 +137,11 @@ class _GameScreenState extends State<GameScreen> {
     if (mouse != _mouse) setState(() => _mouse = mouse);
   }
 
+  Future<void> _findAdvisor() async {
+    final server = await widget.store.modelServer();
+    if (mounted) _session.useAdvisor(advisorFor(server));
+  }
+
   Future<void> _loadOverview() async {
     final on = await widget.store.showsOverview();
     if (mounted && on != _camera.overview) _camera.overview = on;
@@ -148,10 +158,16 @@ class _GameScreenState extends State<GameScreen> {
   });
 
   Future<void> _endRound() async {
-    if (_session.isOver) return;
+    if (_session.isOver || _session.isBusy) return;
     _target = null;
     await _session.endRound();
     if (!mounted) return;
+    if (_session.modelFailed && !_toldFailure) {
+      _toldFailure = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).modelFailed)),
+      );
+    }
     if (_session.waits) {
       _select(null);
       return;
@@ -288,9 +304,14 @@ class _GameScreenState extends State<GameScreen> {
             child: Text(l.backToMenu),
           )
         : FilledButton.icon(
-            onPressed: _endRound,
-            icon: const Icon(Icons.skip_next),
-            label: Text(l.endRound),
+            onPressed: _session.isBusy ? null : _endRound,
+            icon: _session.isBusy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.skip_next),
+            label: Text(_session.isBusy ? l.modelThinks : l.endRound),
           );
     return CallbackShortcuts(
       bindings: {
