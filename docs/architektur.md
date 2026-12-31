@@ -31,7 +31,7 @@ resolveRound(Zustand, Befehle je Spieler) -> neuer Zustand + Ereignisse je Spiel
 - Eine Taktik ist ein Satz Zahlen (`Tactic`), kein eigenes Programm.
 - `simulate` verteilt Partien auf die Hälfte der Prozessorkerne. `vary=attackOdds:1.6` misst eine geänderte Zahl, mit reihum getauschten Plätzen auf derselben Karte.
 
-Stand 2026-12-31, mittlere Karte, je 2000 Partien: alle entschieden. Median 59 Runden zu zweit, 68 zu viert (Eroberung), 44 und 36 bei 75 % und 60 % Dominanz. Zu viert gewinnt jeder Platz 23 bis 26 %. Diese Zahlen entstanden mit etwas vorsichtigeren Werten als den jetzigen.
+Stand 2026-12-31, mittlere Karte, je 2000 Partien: praktisch alle entschieden. Median zu zweit 63 Runden, zu viert 79 (Eroberung), 49 (75 % Dominanz) und 41 (60 %). Zu viert gewinnt jeder Platz 24 bis 26 %, die Startplätze sind also gleichwertig.
 
 ## App
 - `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. Eine Online-Partie wird eine weitere Umsetzung, die Bildschirme bleiben gleich.
