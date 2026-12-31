@@ -1,0 +1,127 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wrs_core/wrs_core.dart';
+
+import 'game_session.dart';
+
+/// Where texts are kept between two starts of the app.
+abstract class TextStorage {
+  Future<Set<String>> keys();
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> remove(String key);
+}
+
+class PreferencesStorage implements TextStorage {
+  final _prefs = SharedPreferencesAsync();
+
+  @override
+  Future<Set<String>> keys() => _prefs.getKeys();
+  @override
+  Future<String?> read(String key) => _prefs.getString(key);
+  @override
+  Future<void> write(String key, String value) => _prefs.setString(key, value);
+  @override
+  Future<void> remove(String key) => _prefs.remove(key);
+}
+
+/// What the list of saved games shows.
+class SaveInfo {
+  const SaveInfo({
+    required this.id,
+    required this.round,
+    required this.players,
+    required this.size,
+    required this.savedAt,
+    required this.isOver,
+  });
+
+  SaveInfo.fromJson(Map<String, dynamic> j)
+    : id = j['id'] as String,
+      round = j['round'] as int,
+      players = j['players'] as int,
+      size = GalaxySize.values.byName(j['size'] as String),
+      savedAt = DateTime.fromMillisecondsSinceEpoch(j['savedAt'] as int),
+      isOver = j['over'] as bool;
+
+  final String id;
+  final int round, players;
+  final GalaxySize size;
+  final DateTime savedAt;
+  final bool isOver;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'round': round,
+    'players': players,
+    'size': size.name,
+    'savedAt': savedAt.millisecondsSinceEpoch,
+    'over': isOver,
+  };
+}
+
+class SaveStore {
+  SaveStore(this._storage);
+
+  final TextStorage _storage;
+
+  // Saves run one after another, so an older one never replaces a newer one.
+  Future<void> _last = Future.value();
+
+  /// Newest first. Unreadable entries are left out.
+  Future<List<SaveInfo>> list() async {
+    await _last;
+    final infos = <SaveInfo>[];
+    for (final key in await _storage.keys()) {
+      if (!key.startsWith('info.')) continue;
+      try {
+        infos.add(
+          SaveInfo.fromJson(
+            jsonDecode((await _storage.read(key))!) as Map<String, dynamic>,
+          ),
+        );
+      } on Object {
+        continue;
+      }
+    }
+    return infos..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+  }
+
+  /// Null if the game is missing, damaged or from another version.
+  Future<LocalSession?> load(String id) async {
+    try {
+      final text = await _storage.read('game.$id');
+      return text == null
+          ? null
+          : LocalSession.fromJson(jsonDecode(text) as Map<String, dynamic>);
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> save(LocalSession session) {
+    final view = session.view;
+    final game = jsonEncode(session.toJson());
+    final info = SaveInfo(
+      id: session.id,
+      round: view.round,
+      players: view.config.players,
+      size: view.config.size,
+      savedAt: DateTime.now(),
+      isOver: session.isOver,
+    );
+    final done = _last.then((_) async {
+      await _storage.write('game.${info.id}', game);
+      await _storage.write('info.${info.id}', jsonEncode(info.toJson()));
+    });
+    _last = done.catchError((_) {});
+    return done;
+  }
+
+  Future<void> delete(String id) async {
+    await _last;
+    await _storage.remove('info.$id');
+    await _storage.remove('game.$id');
+  }
+}

@@ -1,0 +1,331 @@
+{
+  "@@locale": "en",
+  "appTitle": "Weltraumschlacht",
+  "newGame": "New game",
+  "continueGame": "Continue",
+  "savedGames": "Saved games",
+  "noSavedGames": "No games yet.",
+  "roundN": "Round {n}",
+  "@roundN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "playersN": "{n} players",
+  "@playersN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "finished": "Finished",
+  "delete": "Delete",
+  "cancel": "Cancel",
+  "deleteQuestion": "Delete this game for good?",
+  "loadFailed": "This game cannot be read.",
+  "saveFailed": "The game could not be saved.",
+  "opponents": "Computer opponents",
+  "galaxy": "Galaxy",
+  "sizeSmall": "Small",
+  "sizeMedium": "Medium",
+  "sizeLarge": "Large",
+  "goal": "Goal",
+  "goalConquest": "Conquest",
+  "goalDominance": "{n} % production",
+  "@goalDominance": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "goalConquestHint": "Be the last player left.",
+  "goalDominanceHint": "Hold {n} % of the production of the whole map, or be the last player left.",
+  "@goalDominanceHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fog": "Fog of war",
+  "fogHint": "You only see what is close to your own stars.",
+  "start": "Start",
+  "you": "You",
+  "computerN": "Computer {n}",
+  "@computerN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "neutral": "Neutral",
+  "stars": "Stars",
+  "ships": "Ships",
+  "production": "Production",
+  "shareOfMap": "{n} % of the map",
+  "@shareOfMap": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "endRound": "End round",
+  "report": "Report",
+  "nothingHappened": "Nothing special happened.",
+  "tapStar": "Tap one of your stars.",
+  "tapTarget": "Tap another star to send ships there.",
+  "perRound": "{n} per round",
+  "@perRound": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "buildShips": "Build ships",
+  "upgrade": "Upgrade",
+  "upgradeLeft": "Production {to} in {n, plural, =1{1 round} other{{n} rounds}}",
+  "@upgradeLeft": {
+    "placeholders": {
+      "to": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fullyUpgraded": "Fully upgraded",
+  "shipsN": "{n, plural, =1{1 ship} other{{n} ships}}",
+  "@shipsN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shipsUnknown": "Ships unknown",
+  "shipsGuess": "Probably {low} to {high} ships",
+  "@shipsGuess": {
+    "placeholders": {
+      "low": {
+        "type": "int"
+      },
+      "high": {
+        "type": "int"
+      }
+    }
+  },
+  "shipsCounted": "{n} ships in round {round}",
+  "@shipsCounted": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "round": {
+        "type": "int"
+      }
+    }
+  },
+  "lastSeen": "Out of sight",
+  "fromTo": "{from} to {to}",
+  "@fromTo": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "travel": "{n, plural, =1{1 round} other{{n} rounds}} on the way",
+  "@travel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chance": "{n} % chance against {ships}",
+  "@chance": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "ships": {
+        "type": "String"
+      }
+    }
+  },
+  "send": "Send",
+  "half": "Half",
+  "all": "All",
+  "showStar": "Select {name}",
+  "@showStar": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takeBack": "Take back",
+  "arrivesIn": "{ships} to {name}, {n, plural, =1{1 round} other{{n} rounds}}",
+  "@arrivesIn": {
+    "placeholders": {
+      "ships": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "battleAt": "Battle at {name}",
+  "@battleAt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "stage": "{attacker} ({a}) against {defender} ({d})",
+  "@stage": {
+    "placeholders": {
+      "attacker": {
+        "type": "String"
+      },
+      "a": {
+        "type": "int"
+      },
+      "defender": {
+        "type": "String"
+      },
+      "d": {
+        "type": "int"
+      }
+    }
+  },
+  "stageWon": "{attacker} takes the star with {n} left.",
+  "@stageWon": {
+    "placeholders": {
+      "attacker": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stageLost": "{defender} holds the star with {n} left.",
+  "@stageLost": {
+    "placeholders": {
+      "defender": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "youTake": "You take the star with {n} left.",
+  "@youTake": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "youHold": "You hold the star with {n} left.",
+  "@youHold": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradedTo": "{name} now produces {n} per round.",
+  "@upgradedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "playerOut": "{name} is out of the game.",
+  "@playerOut": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "youOut": "You are out of the game.",
+  "victory": "Victory!",
+  "defeat": "Defeat",
+  "wonBy": "{name} has won in round {n}.",
+  "@wonBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "youWon": "You have won in round {n}.",
+  "@youWon": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lostIn": "You lost your last star in round {n}.",
+  "@lostIn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "viewMap": "Look at the map",
+  "backToMenu": "Main menu",
+  "showAll": "Whole map",
+  "close": "Close",
+  "chanceRange": "{low} to {high} % chance",
+  "shareOfGoal": "Map: {n} % of {goal} %",
+  "@chanceRange": {
+    "placeholders": {
+      "low": {
+        "type": "int"
+      },
+      "high": {
+        "type": "int"
+      }
+    }
+  },
+  "@shareOfGoal": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  }
+}

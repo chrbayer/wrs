@@ -1,0 +1,593 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_de.dart';
+import 'app_localizations_en.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegates.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('de'),
+    Locale('en'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Weltraumschlacht'**
+  String get appTitle;
+
+  /// No description provided for @newGame.
+  ///
+  /// In en, this message translates to:
+  /// **'New game'**
+  String get newGame;
+
+  /// No description provided for @continueGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueGame;
+
+  /// No description provided for @savedGames.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved games'**
+  String get savedGames;
+
+  /// No description provided for @noSavedGames.
+  ///
+  /// In en, this message translates to:
+  /// **'No games yet.'**
+  String get noSavedGames;
+
+  /// No description provided for @roundN.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {n}'**
+  String roundN(int n);
+
+  /// No description provided for @playersN.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} players'**
+  String playersN(int n);
+
+  /// No description provided for @finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get finished;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @deleteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this game for good?'**
+  String get deleteQuestion;
+
+  /// No description provided for @loadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This game cannot be read.'**
+  String get loadFailed;
+
+  /// No description provided for @saveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The game could not be saved.'**
+  String get saveFailed;
+
+  /// No description provided for @opponents.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer opponents'**
+  String get opponents;
+
+  /// No description provided for @galaxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Galaxy'**
+  String get galaxy;
+
+  /// No description provided for @sizeSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get sizeSmall;
+
+  /// No description provided for @sizeMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get sizeMedium;
+
+  /// No description provided for @sizeLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get sizeLarge;
+
+  /// No description provided for @goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get goal;
+
+  /// No description provided for @goalConquest.
+  ///
+  /// In en, this message translates to:
+  /// **'Conquest'**
+  String get goalConquest;
+
+  /// No description provided for @goalDominance.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} % production'**
+  String goalDominance(int n);
+
+  /// No description provided for @goalConquestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Be the last player left.'**
+  String get goalConquestHint;
+
+  /// No description provided for @goalDominanceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold {n} % of the production of the whole map, or be the last player left.'**
+  String goalDominanceHint(int n);
+
+  /// No description provided for @fog.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog of war'**
+  String get fog;
+
+  /// No description provided for @fogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You only see what is close to your own stars.'**
+  String get fogHint;
+
+  /// No description provided for @start.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get start;
+
+  /// No description provided for @you.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get you;
+
+  /// No description provided for @computerN.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer {n}'**
+  String computerN(int n);
+
+  /// No description provided for @neutral.
+  ///
+  /// In en, this message translates to:
+  /// **'Neutral'**
+  String get neutral;
+
+  /// No description provided for @stars.
+  ///
+  /// In en, this message translates to:
+  /// **'Stars'**
+  String get stars;
+
+  /// No description provided for @ships.
+  ///
+  /// In en, this message translates to:
+  /// **'Ships'**
+  String get ships;
+
+  /// No description provided for @production.
+  ///
+  /// In en, this message translates to:
+  /// **'Production'**
+  String get production;
+
+  /// No description provided for @shareOfMap.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} % of the map'**
+  String shareOfMap(int n);
+
+  /// No description provided for @endRound.
+  ///
+  /// In en, this message translates to:
+  /// **'End round'**
+  String get endRound;
+
+  /// No description provided for @report.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get report;
+
+  /// No description provided for @nothingHappened.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing special happened.'**
+  String get nothingHappened;
+
+  /// No description provided for @tapStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap one of your stars.'**
+  String get tapStar;
+
+  /// No description provided for @tapTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap another star to send ships there.'**
+  String get tapTarget;
+
+  /// No description provided for @perRound.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} per round'**
+  String perRound(int n);
+
+  /// No description provided for @buildShips.
+  ///
+  /// In en, this message translates to:
+  /// **'Build ships'**
+  String get buildShips;
+
+  /// No description provided for @upgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade'**
+  String get upgrade;
+
+  /// No description provided for @upgradeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Production {to} in {n, plural, =1{1 round} other{{n} rounds}}'**
+  String upgradeLeft(int to, int n);
+
+  /// No description provided for @fullyUpgraded.
+  ///
+  /// In en, this message translates to:
+  /// **'Fully upgraded'**
+  String get fullyUpgraded;
+
+  /// No description provided for @shipsN.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 ship} other{{n} ships}}'**
+  String shipsN(int n);
+
+  /// No description provided for @shipsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Ships unknown'**
+  String get shipsUnknown;
+
+  /// No description provided for @shipsGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Probably {low} to {high} ships'**
+  String shipsGuess(int low, int high);
+
+  /// No description provided for @shipsCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} ships in round {round}'**
+  String shipsCounted(int n, int round);
+
+  /// No description provided for @lastSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of sight'**
+  String get lastSeen;
+
+  /// No description provided for @fromTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String fromTo(String from, String to);
+
+  /// No description provided for @travel.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 round} other{{n} rounds}} on the way'**
+  String travel(int n);
+
+  /// No description provided for @chance.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} % chance against {ships}'**
+  String chance(int n, String ships);
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @half.
+  ///
+  /// In en, this message translates to:
+  /// **'Half'**
+  String get half;
+
+  /// No description provided for @all.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get all;
+
+  /// No description provided for @showStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Select {name}'**
+  String showStar(String name);
+
+  /// No description provided for @takeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back'**
+  String get takeBack;
+
+  /// No description provided for @arrivesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{ships} to {name}, {n, plural, =1{1 round} other{{n} rounds}}'**
+  String arrivesIn(String ships, String name, int n);
+
+  /// No description provided for @battleAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Battle at {name}'**
+  String battleAt(String name);
+
+  /// No description provided for @stage.
+  ///
+  /// In en, this message translates to:
+  /// **'{attacker} ({a}) against {defender} ({d})'**
+  String stage(String attacker, int a, String defender, int d);
+
+  /// No description provided for @stageWon.
+  ///
+  /// In en, this message translates to:
+  /// **'{attacker} takes the star with {n} left.'**
+  String stageWon(String attacker, int n);
+
+  /// No description provided for @stageLost.
+  ///
+  /// In en, this message translates to:
+  /// **'{defender} holds the star with {n} left.'**
+  String stageLost(String defender, int n);
+
+  /// No description provided for @youTake.
+  ///
+  /// In en, this message translates to:
+  /// **'You take the star with {n} left.'**
+  String youTake(int n);
+
+  /// No description provided for @youHold.
+  ///
+  /// In en, this message translates to:
+  /// **'You hold the star with {n} left.'**
+  String youHold(int n);
+
+  /// No description provided for @upgradedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} now produces {n} per round.'**
+  String upgradedTo(String name, int n);
+
+  /// No description provided for @playerOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is out of the game.'**
+  String playerOut(String name);
+
+  /// No description provided for @youOut.
+  ///
+  /// In en, this message translates to:
+  /// **'You are out of the game.'**
+  String get youOut;
+
+  /// No description provided for @victory.
+  ///
+  /// In en, this message translates to:
+  /// **'Victory!'**
+  String get victory;
+
+  /// No description provided for @defeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Defeat'**
+  String get defeat;
+
+  /// No description provided for @wonBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has won in round {n}.'**
+  String wonBy(String name, int n);
+
+  /// No description provided for @youWon.
+  ///
+  /// In en, this message translates to:
+  /// **'You have won in round {n}.'**
+  String youWon(int n);
+
+  /// No description provided for @lostIn.
+  ///
+  /// In en, this message translates to:
+  /// **'You lost your last star in round {n}.'**
+  String lostIn(int n);
+
+  /// No description provided for @viewMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Look at the map'**
+  String get viewMap;
+
+  /// No description provided for @backToMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Main menu'**
+  String get backToMenu;
+
+  /// No description provided for @showAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole map'**
+  String get showAll;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @chanceRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{low} to {high} % chance'**
+  String chanceRange(int low, int high);
+
+  /// No description provided for @shareOfGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Map: {n} % of {goal} %'**
+  String shareOfGoal(int n, int goal);
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['de', 'en'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'de':
+      return AppLocalizationsDe();
+    case 'en':
+      return AppLocalizationsEn();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

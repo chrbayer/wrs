@@ -1,0 +1,84 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wrs_ai/wrs_ai.dart';
+import 'package:wrs_app/session/save_store.dart';
+
+import '../test/helpers.dart';
+
+/// Not a test: draws the most important screens for looking at them.
+///
+///     flutter test tool/pictures_test.dart
+///
+/// The pictures are written to build/agent/bilder in the main folder.
+void main() {
+  final fonts = Directory(
+    '${File(Platform.resolvedExecutable).parent.parent.parent.path}'
+    '/material_fonts',
+  );
+  final target = Directory('../build/agent/bilder')
+    ..createSync(recursive: true);
+
+  setUpAll(() async {
+    for (final (family, file) in [
+      ('Roboto', 'Roboto-Regular.ttf'),
+      ('MaterialIcons', 'MaterialIcons-Regular.otf'),
+    ]) {
+      final bytes = File('${fonts.path}/$file').readAsBytesSync();
+      await (FontLoader(
+        family,
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    }
+  });
+
+  Future<void> picture(WidgetTester tester, String name) async {
+    final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+    await tester.runAsync(() async {
+      final image = await layer.toImage(Offset.zero & tester.view.physicalSize);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('${target.path}/$name.png')
+          .writeAsBytesSync(data!.buffer.asUint8List());
+    });
+  }
+
+  for (final (name, size) in [
+    ('handy', const Size(400, 800)),
+    ('quer', const Size(1280, 720)),
+  ]) {
+    testWidgets(name, (tester) async {
+      final store = SaveStore(MemoryStorage());
+      final session = newSession();
+      for (var i = 0; i < 14; i++) {
+        computerCommands(session.view).forEach(session.give);
+        await session.endRound();
+      }
+      await store.save(session);
+      await openApp(tester, store, size: size);
+      await picture(tester, '$name-start');
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pumpAndSettle();
+      final view = mapOf(tester).view;
+      final own = view.ownStars.reduce(
+        (a, b) => a.force!.total >= b.force!.total ? a : b,
+      );
+      await tapStar(tester, own.id);
+      await picture(tester, '$name-stern');
+      final others =
+          [
+            for (final s in view.stars.values)
+              if (s.owner != view.player) s,
+          ]..sort(
+            (a, b) => own.distanceSquared(a).compareTo(own.distanceSquared(b)),
+          );
+      await tapStar(tester, others.first.id);
+      await picture(tester, '$name-schicken');
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-bericht');
+    });
+  }
+}

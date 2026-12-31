@@ -1,3 +1,5 @@
+> **Zweig `flutter`:** Dieses Dokument beschreibt das Godot-Spiel (Zweig `master`) und dient hier als Vorlage. Für den Neubau gelten [docs/regeln.md](docs/regeln.md) und [NEUBAU-MECHANIKEN.md](NEUBAU-MECHANIKEN.md).
+
 # Requirements for Space Battle (Weltraumschlacht)
 
 > Based on `Spezifikation.md` and current implementation state.

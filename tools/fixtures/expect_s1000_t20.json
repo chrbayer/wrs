@@ -1,7 +1,0 @@
-{
-	"_kommentar": "ToDo #182 — Goldwert fuer run_checks.sh snap. Erzeugt aus snap_s1000_t20.json mit dem EINGEFRORENEN Zugsatz orders_s1000_t20.json und --seed=1000. Die Zuege sind Daten, keine KI: eine KI-Aenderung darf diesen Wert NICHT bewegen. Bewegt ihn eine Aenderung an Kampf, Produktion, Rebellion, Buendnisaufloesung oder Sieg, ist das ein Befund — neu setzen nur bewusst und mit Begruendung im Commit.",
-	"systems":  [6, 4, 0, 3],
-	"fighters": [196, 104, 0, 96],
-	"bombers":  [0, 0, 0, 0],
-	"winner": -1
-}

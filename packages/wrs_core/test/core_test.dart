@@ -1,0 +1,430 @@
+import 'dart:convert';
+
+import 'package:test/test.dart';
+import 'package:wrs_core/wrs_core.dart';
+
+/// Stars in a row, 200 apart, so each sees only its neighbours and is two
+/// rounds away from them.
+GameState row(
+  List<(int?, int)> stars, {
+  int players = 2,
+  int rate = 3,
+  Victory victory = Victory.conquest,
+  bool fog = true,
+  List<Fleet> fleets = const [],
+  int seed = 1,
+}) {
+  final list = [
+    for (final (i, (owner, ships)) in stars.indexed)
+      Star(
+        id: i,
+        name: 'S$i',
+        x: i * 200,
+        y: 0,
+        rate: rate,
+        owner: owner,
+        force: Force(fighters: ships),
+      ),
+  ];
+  final memory = [for (var p = 0; p < players; p++) <int, Sighting>{}];
+  for (final (p, m) in memory.indexed) {
+    look(list, p, 1, m);
+  }
+  return GameState(
+    config: GameConfig(
+      seed: seed,
+      players: players,
+      victory: victory,
+      fog: fog,
+    ),
+    round: 1,
+    stars: list,
+    fleets: fleets,
+    memory: memory,
+    alive: List.filled(players, true),
+    history: const [],
+    rng: Rng(seed),
+  );
+}
+
+Fleet landing(int owner, int to, int ships) => Fleet(
+  owner: owner,
+  from: 0,
+  to: to,
+  force: Force(fighters: ships),
+  departed: 0,
+  arrives: 2,
+);
+
+SendFleet send(int from, int to, int ships) =>
+    SendFleet(from, to, Force(fighters: ships));
+
+GameState play(
+  GameState state, [
+  List<Command> a = const [],
+  List<Command> b = const [],
+]) => resolveRound(state, [
+  a,
+  b,
+  for (var i = 2; i < state.players; i++) [],
+]).state;
+
+void main() {
+  group('map', () {
+    test('the same seed gives the same map', () {
+      const config = GameConfig(seed: 7, players: 4);
+      expect(
+        jsonEncode(newGame(config).toJson()),
+        jsonEncode(newGame(config).toJson()),
+      );
+    });
+
+    test('keeps to its rules for all sizes and numbers of players', () {
+      for (final size in GalaxySize.values) {
+        for (var players = 2; players <= 4; players++) {
+          for (var seed = 0; seed < 10; seed++) {
+            final state = newGame(
+              GameConfig(seed: seed, players: players, size: size),
+            );
+            final stars = state.stars;
+            expect(stars.length, greaterThan(players * 3));
+            expect(stars.map((s) => s.name).toSet(), hasLength(stars.length));
+            for (final a in stars) {
+              final distances = [
+                for (final b in stars)
+                  if (a != b)
+                    (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y),
+              ];
+              expect(distances.every((d) => d >= 120 * 120), isTrue);
+              expect(distances.any((d) => d <= 250 * 250), isTrue);
+              if (a.owner == null) {
+                expect(a.rate, inInclusiveRange(1, 5));
+                expect(a.force.total, inInclusiveRange(a.rate * 2, a.rate * 5));
+              }
+            }
+            final homes = stars.where((s) => s.owner != null).toList();
+            expect(homes.map((s) => s.owner).toSet(), hasLength(players));
+            expect(homes.every((s) => s.rate == 3), isTrue);
+            expect(
+              homes.fold(0, (sum, s) => sum + s.force.total),
+              30 * players,
+            );
+          }
+        }
+      }
+    });
+  });
+
+  group('production', () {
+    test('only owned stars build', () {
+      final next = play(row([(0, 5), (null, 5), (1, 5)]));
+      expect([for (final s in next.stars) s.force.total], [8, 5, 8]);
+    });
+
+    test('an upgrade takes as many rounds as the rate and then stops', () {
+      var state = row([(0, 5), (null, 5), (1, 5)]);
+      state = play(state, [const SetProduction(0, Production.upgrade)]);
+      state = play(state);
+      expect(state.stars[0].rate, 3);
+      final result = resolveRound(state, [[], []]);
+      state = result.state;
+      expect(state.stars[0].rate, 4);
+      expect(state.stars[0].force.total, 5);
+      expect(state.stars[0].production, Production.fighters);
+      expect(result.events[0].single, isA<Upgraded>());
+      expect(result.events[1], isEmpty);
+    });
+
+    test('a poor star goes on until its rate is 3', () {
+      var state = row([(0, 5), (1, 5)], rate: 1);
+      state = play(state, [const SetProduction(0, Production.upgrade)]);
+      expect(state.stars[0].rate, 2);
+      expect(state.stars[0].production, Production.upgrade);
+      state = play(play(state));
+      expect(state.stars[0].rate, 3);
+      expect(state.stars[0].production, Production.fighters);
+    });
+
+    test('there is nothing beyond the highest rate', () {
+      expect(
+        viewFor(
+          row([(0, 5), (1, 5)], rate: 8),
+          0,
+        ).check(const SetProduction(0, Production.upgrade)),
+        Violation.fullyUpgraded,
+      );
+    });
+  });
+
+  group('fleets', () {
+    test('need a round per 150, at least one', () {
+      expect(travelTime(1, 0), 1);
+      expect(travelTime(150, 0), 1);
+      expect(travelTime(151, 0), 2);
+      expect(travelTime(300, 400), 4);
+    });
+
+    test('leave at once and arrive after their time', () {
+      var state = play(row([(0, 9), (0, 0), (1, 5)]), [send(0, 1, 4)]);
+      expect(state.stars[0].force.total, 9 - 4 + 3);
+      expect(state.fleets, hasLength(1));
+      state = play(state);
+      expect(state.fleets, isEmpty);
+      expect(state.stars[1].force.total, 2 * 3 + 4);
+    });
+
+    test('commands that are not possible are left out', () {
+      final state = row([(0, 9), (null, 5), (null, 5), (1, 5)]);
+      final view = viewFor(state, 0);
+      expect(view.check(send(0, 3, 1)), Violation.unknownStar);
+      expect(view.check(send(1, 0, 1)), Violation.notYourStar);
+      expect(view.check(send(0, 0, 1)), Violation.sameStar);
+      expect(view.check(send(0, 1, 0)), Violation.noShips);
+      expect(view.check(send(0, 1, 10)), Violation.notEnoughShips);
+      expect(view.check(send(0, 1, -1)), Violation.notEnoughShips);
+      // The second one would need ships that are gone already.
+      final next = play(state, [send(0, 1, 6), send(0, 1, 6), send(3, 1, 1)]);
+      expect(next.fleets, hasLength(1));
+      expect(next.stars[0].force.total, 9 - 6 + 3);
+      expect(next.stars[3].force.total, 5 + 3);
+    });
+  });
+
+  group('battle', () {
+    test('a much stronger attacker takes the star, which suffers', () {
+      final state = row([(0, 5), (1, 3), (1, 5)], fleets: [landing(0, 1, 100)]);
+      final result = resolveRound(state, [[], []]);
+      final star = result.state.stars[1];
+      expect(star.owner, 0);
+      expect(star.rate, 2);
+      final battle = result.events[0].single as Battle;
+      expect(battle.stages.single.defenders.total, 6);
+      expect(star.force, battle.stages.single.attackersLeft);
+      expect(result.events[1].single, isA<Battle>());
+    });
+
+    test('a neutral star does not suffer', () {
+      final next = play(
+        row([(0, 5), (null, 3), (1, 5)], fleets: [landing(0, 1, 100)]),
+      );
+      expect(next.stars[1].owner, 0);
+      expect(next.stars[1].rate, 3);
+    });
+
+    test('an empty star is taken without losses', () {
+      final next = play(
+        row([(0, 5), (null, 0), (1, 5)], fleets: [landing(0, 1, 1)]),
+      );
+      expect(next.stars[1].owner, 0);
+      expect(next.stars[1].force.total, 1);
+    });
+
+    test('help arrives before the attack', () {
+      final state = row(
+        [(0, 5), (1, 0), (1, 5)],
+        fleets: [landing(0, 1, 10), landing(1, 1, 200)],
+      );
+      final result = resolveRound(state, [[], []]);
+      expect(result.state.stars[1].owner, 1);
+      final stage = (result.events[1].single as Battle).stages.single;
+      expect(stage.defenders.total, 203);
+    });
+
+    test('fleets of one player fight together, the strongest player first', () {
+      final state = row(
+        [(0, 5), (null, 1), (1, 5), (2, 5)],
+        players: 3,
+        fleets: [landing(0, 1, 30), landing(2, 1, 100), landing(0, 1, 30)],
+      );
+      final result = resolveRound(state, [[], [], []]);
+      final stages = (result.events[2].single as Battle).stages;
+      expect([for (final s in stages) s.attacker], [2, 0]);
+      expect(stages[1].attackers.total, 60);
+      // The first battle was none of their business.
+      expect((result.events[0].single as Battle).stages, hasLength(1));
+      expect(result.events[1], isEmpty);
+    });
+
+    test('if nobody is left, the star stays with the defender', () {
+      for (var seed = 0; seed < 500; seed++) {
+        final rng = Rng(seed);
+        final left = fight(
+          const Force(fighters: 2),
+          const Force(fighters: 1),
+          rng,
+        );
+        if (!left.attackers.isEmpty || !left.defenders.isEmpty) continue;
+        final stage = Stage(
+          attacker: 0,
+          defender: 1,
+          attackers: const Force(fighters: 2),
+          defenders: const Force(fighters: 1),
+          attackersLeft: left.attackers,
+          defendersLeft: left.defenders,
+        );
+        expect(stage.winner, 1);
+        return;
+      }
+      fail('Never happened');
+    });
+  });
+
+  test('the chance grows with the attackers', () {
+    int against20(int ships) =>
+        winChance(Force(fighters: ships), const Force(fighters: 20));
+    expect(against20(0), 0);
+    expect(against20(5), 1);
+    expect(against20(30), inInclusiveRange(89, 98));
+    expect(against20(80), 99);
+    expect(winChance(const Force(fighters: 1), Force.none), 100);
+  });
+
+  group('fog', () {
+    test('hides garrisons, far stars, fleets and the seed', () {
+      final state = row(
+        [(0, 5), (null, 7), (null, 5), (1, 5)],
+        fleets: [
+          Fleet(
+            owner: 1,
+            from: 3,
+            to: 0,
+            force: const Force(fighters: 9),
+            departed: 0,
+            arrives: 5,
+          ),
+        ],
+      );
+      final view = viewFor(state, 0);
+      expect(view.stars.keys, [0, 1]);
+      expect(view.stars[1]!.force, isNull);
+      expect(view.fleets, isEmpty);
+      expect(jsonEncode(view.toJson()), isNot(contains('seed')));
+    });
+
+    test('what was counted in a battle is remembered', () {
+      final state = play(
+        row([(0, 5), (null, 90), (1, 5)], fleets: [landing(0, 1, 10)]),
+      );
+      final seen = viewFor(state, 0).stars[1]!;
+      expect(seen.force, state.stars[1].force);
+      expect(seen.counted, 2);
+      final later = viewFor(play(state), 0).stars[1]!;
+      expect(later.force, state.stars[1].force);
+      expect(later.counted, 2);
+      expect(viewFor(state, 1).stars[1]!.force, isNull);
+    });
+
+    test('a new owner makes the old count worthless', () {
+      var state = play(
+        row([(0, 5), (null, 40), (1, 5)], fleets: [landing(0, 1, 5)]),
+      );
+      state = GameState.fromJson({
+        ...state.toJson(),
+        'fleets': [landing(1, 1, 300).toJson()],
+      });
+      final seen = viewFor(play(state), 0).stars[1]!;
+      expect(seen.owner, 1);
+      expect(seen.force, isNull);
+    });
+
+    test('a lost outpost leaves only memories', () {
+      final state = play(
+        row([(0, 5), (0, 0), (null, 5), (1, 5)], fleets: [landing(1, 1, 100)]),
+      );
+      final view = viewFor(state, 0);
+      expect(view.stars[1]!.inSight, isTrue);
+      expect(view.stars[2]!.inSight, isFalse);
+    });
+
+    test('without it everything is known', () {
+      final view = viewFor(
+        row([(0, 5), (null, 7), (null, 5), (1, 5)], fog: false),
+        0,
+      );
+      expect(view.stars, hasLength(4));
+      expect(view.stars[3]!.force!.total, 5);
+      expect(view.stars[3]!.production, isNull);
+    });
+  });
+
+  group('the end', () {
+    test('the last one left wins, whatever the goal is', () {
+      for (final victory in Victory.values) {
+        final result = resolveRound(
+          row(
+            [(0, 5), (1, 0), (null, 5), (null, 5), (null, 5), (null, 5)],
+            victory: victory,
+            fleets: [landing(0, 1, 100)],
+          ),
+          [[], []],
+        );
+        expect(result.state.winner, 0);
+        expect(result.state.alive, [true, false]);
+        expect(result.events[1].last, isA<PlayerOut>());
+        expect(() => resolveRound(result.state, [[], []]), throwsStateError);
+      }
+    });
+
+    test('a fleet on its way keeps a player in the game', () {
+      final next = play(
+        row(
+          [(0, 5), (1, 0), (null, 5)],
+          fleets: [
+            landing(0, 1, 100),
+            Fleet(
+              owner: 1,
+              from: 1,
+              to: 2,
+              force: const Force(fighters: 1),
+              departed: 1,
+              arrives: 4,
+            ),
+          ],
+        ),
+      );
+      expect(next.alive, [true, true]);
+      expect(next.winner, isNull);
+    });
+
+    test('dominance needs its share of the whole map', () {
+      GameState with60(Victory victory) => play(
+        row([(0, 5), (0, 5), (0, 5), (null, 5), (1, 5)], victory: victory),
+      );
+      expect(with60(Victory.dominance60).winner, 0);
+      expect(with60(Victory.dominance75).winner, isNull);
+      expect(with60(Victory.conquest).winner, isNull);
+    });
+  });
+
+  test('a saved game goes on in exactly the same way', () {
+    var a = newGame(const GameConfig(seed: 3, players: 3));
+    List<List<Command>> orders(GameState s) => [
+      for (var p = 0; p < 3; p++)
+        [
+          for (final star in viewFor(s, p).ownStars)
+            if (star.force!.total > 12)
+              send(
+                star.id,
+                viewFor(s, p).stars.keys.firstWhere((i) => i != star.id),
+                star.force!.total - 2,
+              ),
+        ],
+    ];
+    for (var i = 0; i < 40 && a.winner == null; i++) {
+      final b = GameState.fromJson(
+        jsonDecode(jsonEncode(a.toJson())) as Map<String, dynamic>,
+      );
+      final next = resolveRound(a, orders(a));
+      final same = resolveRound(b, orders(b));
+      expect(jsonEncode(same.state.toJson()), jsonEncode(next.state.toJson()));
+      for (final (p, list) in next.events.indexed) {
+        for (final e in list) {
+          expect(GameEvent.fromJson(e.toJson()).toJson(), e.toJson());
+        }
+        final view = viewFor(next.state, p);
+        expect(PlayerView.fromJson(view.toJson()).toJson(), view.toJson());
+      }
+      a = next.state;
+    }
+  });
+}

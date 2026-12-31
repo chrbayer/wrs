@@ -18,12 +18,20 @@
 # Server build output
 exports/
 
-# Android build template (installed via Godot Editor → Install Android Build Template)
-android/
+# Leftovers of the Godot version in the main folder (its code is on master)
+/android/
 
 # Personal notes
 exports/web/
 sim-scratch/
+
+# Flutter and Dart
+.dart_tool/
+build/
+*.iml
+key.properties
+*.jks
+*.keystore
 
 # Agent memory and work folder (local only)
 /MEMORY.md

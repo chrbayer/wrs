@@ -1,3 +1,5 @@
+> **Zweig `flutter`:** Dieses Dokument beschreibt das Godot-Spiel (Zweig `master`) und dient hier als Vorlage. Für den Neubau gelten [docs/regeln.md](docs/regeln.md) und [NEUBAU-MECHANIKEN.md](NEUBAU-MECHANIKEN.md).
+
 > **Nummern (`#N`) sind dauerhafte IDs**, keine Reihenfolge und keine Priorität. Sie werden **nie neu
 > vergeben**: ein erledigter Punkt behält seine Nummer beim Umzug nach `# Erledigt`, und ein neuer Punkt
 

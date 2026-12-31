@@ -1,0 +1,323 @@
+import 'rng.dart';
+import 'rules.dart';
+
+/// What a game is set up with. The same settings always give the same map.
+class GameConfig {
+  const GameConfig({
+    required this.seed,
+    this.players = 2,
+    this.size = GalaxySize.medium,
+    this.victory = Victory.conquest,
+    this.fog = true,
+  });
+
+  GameConfig.fromJson(Map<String, dynamic> j)
+    : seed = j['seed'] as int,
+      players = j['players'] as int,
+      size = GalaxySize.values.byName(j['size'] as String),
+      victory = Victory.values.byName(j['victory'] as String),
+      fog = j['fog'] as bool;
+
+  final int seed;
+  final int players;
+  final GalaxySize size;
+  final Victory victory;
+  final bool fog;
+
+  Map<String, dynamic> toJson() => {
+    'seed': seed,
+    'players': players,
+    'size': size.name,
+    'victory': victory.name,
+    'fog': fog,
+  };
+}
+
+/// A number of ships. Further kinds of ships become further fields here.
+class Force {
+  const Force({this.fighters = 0});
+
+  Force.fromJson(Map<String, dynamic> j) : fighters = j['fighters'] as int;
+
+  static const none = Force();
+
+  final int fighters;
+
+  int get total => fighters;
+  bool get isEmpty => total == 0;
+
+  /// Whether a part of the force can be taken away.
+  bool contains(Force other) =>
+      other.fighters >= 0 && other.fighters <= fighters;
+
+  Force operator +(Force other) => Force(fighters: fighters + other.fighters);
+  Force operator -(Force other) => Force(fighters: fighters - other.fighters);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Force && other.fighters == fighters;
+  @override
+  int get hashCode => fighters.hashCode;
+  @override
+  String toString() => 'Force($fighters)';
+
+  Map<String, dynamic> toJson() => {'fighters': fighters};
+}
+
+/// What a star works on.
+enum Production { fighters, upgrade }
+
+class Star {
+  const Star({
+    required this.id,
+    required this.name,
+    required this.x,
+    required this.y,
+    required this.rate,
+    required this.force,
+    this.owner,
+    this.production = Production.fighters,
+    this.progress = 0,
+  });
+
+  Star.fromJson(Map<String, dynamic> j)
+    : id = j['id'] as int,
+      name = j['name'] as String,
+      x = j['x'] as int,
+      y = j['y'] as int,
+      rate = j['rate'] as int,
+      force = Force.fromJson(j['force'] as Map<String, dynamic>),
+      owner = j['owner'] as int?,
+      production = Production.values.byName(j['production'] as String),
+      progress = j['progress'] as int;
+
+  /// Also the place in the list of stars.
+  final int id;
+  final String name;
+  final int x, y;
+
+  /// Ships per round.
+  final int rate;
+  final Force force;
+
+  /// Null for a neutral star.
+  final int? owner;
+  final Production production;
+
+  /// Rounds spent on the upgrade so far.
+  final int progress;
+
+  Star copyWith({
+    int? rate,
+    Force? force,
+    int? owner,
+    Production? production,
+    int? progress,
+  }) => Star(
+    id: id,
+    name: name,
+    x: x,
+    y: y,
+    rate: rate ?? this.rate,
+    force: force ?? this.force,
+    owner: owner ?? this.owner,
+    production: production ?? this.production,
+    progress: progress ?? this.progress,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'x': x,
+    'y': y,
+    'rate': rate,
+    'force': force.toJson(),
+    'owner': owner,
+    'production': production.name,
+    'progress': progress,
+  };
+}
+
+/// Ships on their way. They cannot be called back.
+class Fleet {
+  const Fleet({
+    required this.owner,
+    required this.from,
+    required this.to,
+    required this.force,
+    required this.departed,
+    required this.arrives,
+  });
+
+  Fleet.fromJson(Map<String, dynamic> j)
+    : owner = j['owner'] as int,
+      from = j['from'] as int,
+      to = j['to'] as int,
+      force = Force.fromJson(j['force'] as Map<String, dynamic>),
+      departed = j['departed'] as int,
+      arrives = j['arrives'] as int;
+
+  final int owner;
+  final int from, to;
+  final Force force;
+
+  /// Rounds in which the fleet left and will be there.
+  final int departed, arrives;
+
+  Map<String, dynamic> toJson() => {
+    'owner': owner,
+    'from': from,
+    'to': to,
+    'force': force.toJson(),
+    'departed': departed,
+    'arrives': arrives,
+  };
+}
+
+/// What a player remembers of a star of somebody else.
+class Sighting {
+  const Sighting({
+    required this.owner,
+    required this.rate,
+    required this.seen,
+    this.force,
+    this.counted,
+  });
+
+  Sighting.fromJson(Map<String, dynamic> j)
+    : owner = j['owner'] as int?,
+      rate = j['rate'] as int,
+      seen = j['seen'] as int,
+      force = j['force'] == null
+          ? null
+          : Force.fromJson(j['force'] as Map<String, dynamic>),
+      counted = j['counted'] as int?;
+
+  final int? owner;
+  final int rate;
+
+  /// The last round in which the star was in sight.
+  final int seen;
+
+  /// Ships there after the last battle the player took part in, and the round
+  /// of that battle. Null if they are unknown.
+  final Force? force;
+  final int? counted;
+
+  Map<String, dynamic> toJson() => {
+    'owner': owner,
+    'rate': rate,
+    'seen': seen,
+    'force': force?.toJson(),
+    'counted': counted,
+  };
+}
+
+/// The size of one player at the beginning of a round, for statistics.
+class Tally {
+  const Tally(this.stars, this.ships, this.rate);
+
+  Tally.fromJson(List<dynamic> j)
+    : stars = j[0] as int,
+      ships = j[1] as int,
+      rate = j[2] as int;
+
+  final int stars, ships, rate;
+
+  List<int> toJson() => [stars, ships, rate];
+}
+
+/// Everything about a game. Never shown to a player, see `viewFor`.
+class GameState {
+  const GameState({
+    required this.config,
+    required this.round,
+    required this.stars,
+    required this.fleets,
+    required this.memory,
+    required this.alive,
+    required this.history,
+    required this.rng,
+    this.winner,
+  });
+
+  factory GameState.fromJson(Map<String, dynamic> j) {
+    if (j['version'] != version) {
+      throw FormatException('Unknown version ${j['version']}');
+    }
+    return GameState(
+      config: GameConfig.fromJson(j['config'] as Map<String, dynamic>),
+      round: j['round'] as int,
+      stars: [
+        for (final s in j['stars'] as List)
+          Star.fromJson(s as Map<String, dynamic>),
+      ],
+      fleets: [
+        for (final f in j['fleets'] as List)
+          Fleet.fromJson(f as Map<String, dynamic>),
+      ],
+      memory: [
+        for (final m in j['memory'] as List)
+          {
+            for (final MapEntry(:key, :value)
+                in (m as Map<String, dynamic>).entries)
+              int.parse(key): Sighting.fromJson(value as Map<String, dynamic>),
+          },
+      ],
+      alive: (j['alive'] as List).cast<bool>(),
+      history: [
+        for (final round in j['history'] as List)
+          [for (final t in round as List) Tally.fromJson(t as List)],
+      ],
+      rng: Rng.fromJson(j['rng'] as List),
+      winner: j['winner'] as int?,
+    );
+  }
+
+  /// Of the saved form.
+  static const version = 1;
+
+  final GameConfig config;
+
+  /// Counts from 1.
+  final int round;
+  final List<Star> stars;
+  final List<Fleet> fleets;
+
+  /// Per player: other stars they have seen, by number.
+  final List<Map<int, Sighting>> memory;
+  final List<bool> alive;
+
+  /// Per round and player.
+  final List<List<Tally>> history;
+
+  /// Must be cloned before it is used.
+  final Rng rng;
+  final int? winner;
+
+  int get players => config.players;
+
+  int get totalRate => stars.fold(0, (sum, s) => sum + s.rate);
+
+  int rateOf(int player) =>
+      stars.fold(0, (sum, s) => s.owner == player ? sum + s.rate : sum);
+
+  Map<String, dynamic> toJson() => {
+    'version': version,
+    'config': config.toJson(),
+    'round': round,
+    'stars': [for (final s in stars) s.toJson()],
+    'fleets': [for (final f in fleets) f.toJson()],
+    'memory': [
+      // Sorted, as JavaScript orders such keys on its own.
+      for (final m in memory)
+        {for (final id in m.keys.toList()..sort()) '$id': m[id]!.toJson()},
+    ],
+    'alive': alive,
+    'history': [
+      for (final round in history) [for (final t in round) t.toJson()],
+    ],
+    'rng': rng.toJson(),
+    'winner': winner,
+  };
+}

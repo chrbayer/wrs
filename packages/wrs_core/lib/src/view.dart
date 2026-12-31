@@ -1,0 +1,294 @@
+import 'command.dart';
+import 'rules.dart';
+import 'state.dart';
+
+/// A star as one player knows it.
+class StarView {
+  const StarView({
+    required this.id,
+    required this.name,
+    required this.x,
+    required this.y,
+    required this.owner,
+    required this.rate,
+    required this.inSight,
+    this.force,
+    this.counted,
+    this.production,
+    this.progress = 0,
+  });
+
+  StarView.fromJson(Map<String, dynamic> j)
+    : id = j['id'] as int,
+      name = j['name'] as String,
+      x = j['x'] as int,
+      y = j['y'] as int,
+      owner = j['owner'] as int?,
+      rate = j['rate'] as int,
+      inSight = j['inSight'] as bool,
+      force = j['force'] == null
+          ? null
+          : Force.fromJson(j['force'] as Map<String, dynamic>),
+      counted = j['counted'] as int?,
+      production = j['production'] == null
+          ? null
+          : Production.values.byName(j['production'] as String),
+      progress = j['progress'] as int;
+
+  final int id;
+  final String name;
+  final int x, y;
+  final int? owner;
+  final int rate;
+
+  /// Whether owner and rate are up to date.
+  final bool inSight;
+
+  /// Null if unknown.
+  final Force? force;
+
+  /// The round [force] was counted in, or null if it is right now.
+  final int? counted;
+
+  /// Only for own stars.
+  final Production? production;
+  final int progress;
+
+  int distanceSquared(StarView other) {
+    final dx = x - other.x, dy = y - other.y;
+    return dx * dx + dy * dy;
+  }
+
+  /// Rounds on the way to [other].
+  int travelTo(StarView other) => travelTime(x - other.x, y - other.y);
+
+  StarView _planned({Force? force, Production? production, int? progress}) =>
+      StarView(
+        id: id,
+        name: name,
+        x: x,
+        y: y,
+        owner: owner,
+        rate: rate,
+        inSight: inSight,
+        force: force ?? this.force,
+        counted: counted,
+        production: production ?? this.production,
+        progress: progress ?? this.progress,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'x': x,
+    'y': y,
+    'owner': owner,
+    'rate': rate,
+    'inSight': inSight,
+    'force': force?.toJson(),
+    'counted': counted,
+    'production': production?.name,
+    'progress': progress,
+  };
+}
+
+/// Everything one player may know, and nothing else. The app and the computer
+/// players work only with this.
+class PlayerView {
+  const PlayerView({
+    required this.player,
+    required this.config,
+    required this.round,
+    required this.stars,
+    required this.fleets,
+    required this.alive,
+    required this.totalRate,
+    this.winner,
+  });
+
+  PlayerView.fromJson(Map<String, dynamic> j)
+    : player = j['player'] as int,
+      config = ViewConfig.fromJson(j['config'] as Map<String, dynamic>),
+      round = j['round'] as int,
+      stars = {
+        for (final s in j['stars'] as List)
+          (s as Map<String, dynamic>)['id'] as int: StarView.fromJson(s),
+      },
+      fleets = [
+        for (final f in j['fleets'] as List)
+          Fleet.fromJson(f as Map<String, dynamic>),
+      ],
+      alive = (j['alive'] as List).cast<bool>(),
+      totalRate = j['totalRate'] as int,
+      winner = j['winner'] as int?;
+
+  final int player;
+
+  /// Without the seed, from which the whole map could be worked out.
+  final ViewConfig config;
+  final int round;
+
+  /// The stars the player has ever seen, by number.
+  final Map<int, StarView> stars;
+
+  /// Own fleets; without fog those of the others as well.
+  final List<Fleet> fleets;
+  final List<bool> alive;
+
+  /// Of the whole map. Known to everybody, as it decides about dominance.
+  final int totalRate;
+  final int? winner;
+
+  Iterable<StarView> get ownStars =>
+      stars.values.where((s) => s.owner == player);
+  Iterable<Fleet> get ownFleets => fleets.where((f) => f.owner == player);
+
+  int get ownRate => ownStars.fold(0, (sum, s) => sum + s.rate);
+
+  int get ownShips =>
+      ownStars.fold(0, (sum, s) => sum + s.force!.total) +
+      ownFleets.fold(0, (sum, f) => sum + f.force.total);
+
+  /// Why [command] is not possible now, or null. This is the only place that
+  /// decides about it, for the app, the computer players and the engine.
+  Violation? check(Command command) {
+    if (winner != null || !alive[player]) return Violation.gameOver;
+    switch (command) {
+      case SendFleet(:final from, :final to, :final force):
+        final source = stars[from];
+        if (source == null || stars[to] == null) return Violation.unknownStar;
+        if (source.owner != player) return Violation.notYourStar;
+        if (from == to) return Violation.sameStar;
+        if (force.isEmpty) return Violation.noShips;
+        if (!source.force!.contains(force)) return Violation.notEnoughShips;
+      case SetProduction(:final star, :final production):
+        final own = stars[star];
+        if (own == null) return Violation.unknownStar;
+        if (own.owner != player) return Violation.notYourStar;
+        if (production == Production.upgrade && own.rate >= Rules.maxRate) {
+          return Violation.fullyUpgraded;
+        }
+    }
+    return null;
+  }
+
+  /// How things look once a possible [command] has been given.
+  PlayerView after(Command command) {
+    assert(check(command) == null);
+    switch (command) {
+      case SendFleet(:final from, :final to, :final force):
+        final source = stars[from]!;
+        return _with(
+          source._planned(force: source.force! - force),
+          Fleet(
+            owner: player,
+            from: from,
+            to: to,
+            force: force,
+            departed: round,
+            arrives: round + source.travelTo(stars[to]!),
+          ),
+        );
+      case SetProduction(:final star, :final production):
+        final own = stars[star]!;
+        if (own.production == production) return this;
+        return _with(own._planned(production: production, progress: 0));
+    }
+  }
+
+  PlayerView _with(StarView star, [Fleet? fleet]) => PlayerView(
+    player: player,
+    config: config,
+    round: round,
+    stars: {...stars, star.id: star},
+    fleets: [...fleets, ?fleet],
+    alive: alive,
+    totalRate: totalRate,
+    winner: winner,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'player': player,
+    'config': config.toJson(),
+    'round': round,
+    'stars': [for (final s in stars.values) s.toJson()],
+    'fleets': [for (final f in fleets) f.toJson()],
+    'alive': alive,
+    'totalRate': totalRate,
+    'winner': winner,
+  };
+}
+
+/// The settings of a game that every player may know.
+class ViewConfig {
+  const ViewConfig(this.players, this.size, this.victory, this.fog);
+
+  ViewConfig.of(GameConfig c) : this(c.players, c.size, c.victory, c.fog);
+
+  ViewConfig.fromJson(Map<String, dynamic> j)
+    : players = j['players'] as int,
+      size = GalaxySize.values.byName(j['size'] as String),
+      victory = Victory.values.byName(j['victory'] as String),
+      fog = j['fog'] as bool;
+
+  final int players;
+  final GalaxySize size;
+  final Victory victory;
+  final bool fog;
+
+  Map<String, dynamic> toJson() => {
+    'players': players,
+    'size': size.name,
+    'victory': victory.name,
+    'fog': fog,
+  };
+}
+
+/// What [player] knows at the beginning of the round.
+PlayerView viewFor(GameState state, int player) {
+  final open = !state.config.fog || state.winner != null;
+  final stars = <int, StarView>{};
+  for (final s in state.stars) {
+    final own = s.owner == player;
+    final known = state.memory[player][s.id];
+    if (own || open) {
+      stars[s.id] = StarView(
+        id: s.id,
+        name: s.name,
+        x: s.x,
+        y: s.y,
+        owner: s.owner,
+        rate: s.rate,
+        inSight: true,
+        force: s.force,
+        production: own ? s.production : null,
+        progress: own ? s.progress : 0,
+      );
+    } else if (known != null) {
+      stars[s.id] = StarView(
+        id: s.id,
+        name: s.name,
+        x: s.x,
+        y: s.y,
+        owner: known.owner,
+        rate: known.rate,
+        inSight: known.seen == state.round,
+        force: known.force,
+        counted: known.counted,
+      );
+    }
+  }
+  return PlayerView(
+    player: player,
+    config: ViewConfig.of(state.config),
+    round: state.round,
+    stars: stars,
+    fleets: [
+      for (final f in state.fleets)
+        if (open || f.owner == player) f,
+    ],
+    alive: state.alive,
+    totalRate: state.totalRate,
+    winner: state.winner,
+  );
+}

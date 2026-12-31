@@ -1,0 +1,291 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wrs_core/wrs_core.dart';
+
+import '../l10n/app_localizations.dart';
+import '../map/camera.dart';
+import '../map/map_view.dart';
+import '../session/game_session.dart';
+import '../session/save_store.dart';
+import '../texts.dart';
+import 'report_sheet.dart';
+import 'star_panel.dart';
+
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key, required this.session, required this.store});
+
+  final LocalSession session;
+  final SaveStore store;
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  final _camera = MapCamera();
+  int? _selected, _target;
+
+  LocalSession get _session => widget.session;
+
+  @override
+  void initState() {
+    super.initState();
+    _camera.frame(_session.view.stars.values);
+    _session.addListener(_changed);
+    unawaited(_save());
+  }
+
+  @override
+  void dispose() {
+    _session
+      ..removeListener(_changed)
+      ..dispose();
+    _camera.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    setState(() {});
+    unawaited(_save());
+  }
+
+  Future<void> _save() async {
+    try {
+      await widget.store.save(_session);
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).saveFailed)),
+      );
+    }
+  }
+
+  /// With an own star selected, another one becomes the target.
+  void _tap(int? star) {
+    final from = _session.view.stars[_selected];
+    final sends =
+        from != null &&
+        from.owner == _session.view.player &&
+        !from.force!.isEmpty &&
+        !_session.isOver;
+    setState(() {
+      if (star == null) {
+        // The first tap beside gives up only the target.
+        if (_target == null) _selected = null;
+        _target = null;
+      } else if (star == _selected || !sends) {
+        _selected = star;
+        _target = null;
+      } else {
+        _target = star;
+      }
+    });
+  }
+
+  void _select(int? star) => setState(() {
+    _selected = star;
+    _target = null;
+  });
+
+  Future<void> _endRound() async {
+    if (_session.isOver) return;
+    _target = null;
+    await _session.endRound();
+    if (!mounted) return;
+    // The star may be lost.
+    if (!_session.view.stars.containsKey(_selected)) _select(null);
+    if (_session.isOver) {
+      await _showEnd();
+    } else if (_session.report.isNotEmpty) {
+      await _showReport();
+    }
+  }
+
+  Future<void> _showReport() async {
+    final star = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxWidth: 640,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+      ),
+      builder: (_) => ReportSheet(view: _session.view, events: _session.report),
+    );
+    if (star == null || !mounted) return;
+    final place = _session.view.stars[star];
+    if (place == null) return;
+    _select(star);
+    _camera.show(place.x, place.y);
+  }
+
+  Future<void> _showEnd() async {
+    final l = AppLocalizations.of(context);
+    final view = _session.view;
+    final won = view.winner == view.player;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: Icon(won ? Icons.emoji_events : Icons.flag, size: 40),
+        title: Text(won ? l.victory : l.defeat),
+        content: Text(
+          won
+              ? l.youWon(view.round)
+              : view.winner == null
+              ? l.lostIn(view.round)
+              : l.wonBy(l.player(view.winner, view.player), view.round),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.viewMap),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.backToMenu),
+          ),
+        ],
+      ),
+    );
+    if ((leave ?? false) && mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final view = _session.view;
+    final panel = StarPanel(
+      session: _session,
+      selected: _selected,
+      target: _target,
+      onSelect: _select,
+      onCancel: () => setState(() => _target = null),
+      onSent: () => setState(() => _target = null),
+    );
+    final map = MapView(
+      view: view,
+      camera: _camera,
+      selected: _selected,
+      target: _target,
+      battles: {
+        for (final e in _session.report)
+          if (e is Battle) e.star,
+      },
+      onTap: _tap,
+      onHold: _select,
+    );
+    final end = _session.isOver
+        ? FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.backToMenu),
+          )
+        : FilledButton.icon(
+            onPressed: _endRound,
+            icon: const Icon(Icons.skip_next),
+            label: Text(l.endRound),
+          );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () => _tap(null),
+        const SingleActivator(LogicalKeyboardKey.keyE): _endRound,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(l.roundN(view.round)),
+            actions: [
+              IconButton(
+                tooltip: l.report,
+                onPressed: _showReport,
+                icon: const Icon(Icons.article_outlined),
+              ),
+              IconButton(
+                tooltip: l.showAll,
+                onPressed: () => _camera.frame(view.stars.values),
+                icon: const Icon(Icons.zoom_out_map),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: Column(
+              children: [
+                _Overview(view: view),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide =
+                          constraints.maxWidth > 700 &&
+                          constraints.maxWidth > constraints.maxHeight;
+                      final side = Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(child: panel),
+                            ),
+                            const SizedBox(height: 8),
+                            end,
+                          ],
+                        ),
+                      );
+                      // The same size at all times, so that no star moves
+                      // away under the finger.
+                      return wide
+                          ? Row(
+                              children: [
+                                Expanded(child: map),
+                                SizedBox(width: 340, child: side),
+                              ],
+                            )
+                          : Column(
+                              children: [
+                                Expanded(child: map),
+                                SizedBox(
+                                  height: (constraints.maxHeight * 0.42).clamp(
+                                    180,
+                                    300,
+                                  ),
+                                  child: side,
+                                ),
+                              ],
+                            );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The own size in one line.
+class _Overview extends StatelessWidget {
+  const _Overview({required this.view});
+
+  final PlayerView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final share = view.ownRate * 100 ~/ view.totalRate;
+    final goal = view.config.victory.sharePercent;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Wrap(
+        spacing: 16,
+        children: [
+          Text('${l.stars}: ${view.ownStars.length}'),
+          Text('${l.ships}: ${view.ownShips}'),
+          Text('${l.production}: ${view.ownRate}'),
+          Text(goal == null ? l.shareOfMap(share) : l.shareOfGoal(share, goal)),
+        ],
+      ),
+    );
+  }
+}

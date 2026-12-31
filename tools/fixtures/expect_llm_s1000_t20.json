@@ -1,7 +1,0 @@
-{
-	"_kommentar": "ToDo #182 — zweiter Goldwert auf DEMSELBEN Brett, aber mit einem Zugsatz, der aus dem LLM-ZWEIG stammt (qwen, Persona warlord, Runde 20). Eingefroren ist er trotzdem: beim Pruefen laeuft kein Modell und keine KI, die Zuege sind Daten. Der Sinn ist die Engine-Flaeche — das LLM greift andere Ziele an als die Heuristik (201 statt 196 Jaeger), also faellt eine Kampf- oder Produktionsaenderung hier anders auf. Neu setzen nur bewusst und mit Begruendung im Commit.",
-	"systems":  [6, 4, 0, 3],
-	"fighters": [201, 104, 0, 96],
-	"bombers":  [0, 0, 0, 0],
-	"winner": -1
-}

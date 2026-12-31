@@ -1,4 +1,0 @@
-# The image needs exactly one file (Dockerfile: COPY exports/wrs_server). Without this the whole repo
-# (~5 GB, incl. exports/*.pem) went to the daemon as build context.
-*
-!exports/wrs_server
