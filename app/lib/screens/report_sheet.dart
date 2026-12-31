@@ -42,40 +42,11 @@ class ReportSheet extends StatelessWidget {
           if (events.isEmpty) ListTile(title: Text(l.nothingHappened)),
           for (final event in events)
             switch (event) {
-              Battle(
-                :final star,
-                :final stages,
-                :final holder,
-                :final rateLost,
-              ) =>
-                ListTile(
-                  leading: Icon(Icons.flash_on, color: colorOf(holder)),
-                  title: Text(l.battleAt(name(star))),
-                  subtitle: Text(
-                    [
-                      for (final s in stages) ...[
-                        l.stage(
-                          [
-                            l.player(s.attacker, players),
-                            if (s.helper case final helper?)
-                              l.player(helper, players),
-                          ].join(' + '),
-                          l.forceText(s.attackers),
-                          l.player(s.defender, players),
-                          l.forceText(s.defenders),
-                        ),
-                        if (!s.shotDown.isEmpty)
-                          l.shotDown(l.forceText(s.shotDown)),
-                        if (s.batteriesLost > 0)
-                          l.batteriesLost(l.batteriesN(s.batteriesLost)),
-                        if (s.morale < 100) l.tired(s.morale),
-                        l.stageResult(s, players),
-                      ],
-                      if (rateLost > 0) l.rateLost(rateLost),
-                    ].join('\n'),
-                  ),
-                  onTap: () => Navigator.pop(context, star),
-                ),
+              final Battle battle => _BattleTile(
+                battle: battle,
+                name: name(battle.star),
+                players: players,
+              ),
               Upgraded(:final star, :final rate) => ListTile(
                 leading: const Icon(Icons.trending_up),
                 title: Text(l.upgradedTo(name(star), rate)),
@@ -143,6 +114,114 @@ class ReportSheet extends StatelessWidget {
             },
         ],
       ),
+    );
+  }
+}
+
+/// A battle in a few words, and with all numbers when it is opened.
+class _BattleTile extends StatefulWidget {
+  const _BattleTile({
+    required this.battle,
+    required this.name,
+    required this.players,
+  });
+
+  final Battle battle;
+  final String name;
+  final Players players;
+
+  @override
+  State<_BattleTile> createState() => _BattleTileState();
+}
+
+class _BattleTileState extends State<_BattleTile> {
+  bool _open = false;
+
+  String _attackers(AppLocalizations l, Stage s) => [
+    l.player(s.attacker, widget.players),
+    if (s.helper case final helper?) l.player(helper, widget.players),
+  ].join(' + ');
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final battle = widget.battle;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          leading: Icon(Icons.flash_on, color: colorOf(battle.holder)),
+          title: Text(l.battleAt(widget.name)),
+          subtitle: Text(
+            [
+              for (final s in battle.stages) ...[
+                l.stage(
+                  _attackers(l, s),
+                  l.forceText(s.attackers),
+                  l.player(s.defender, widget.players),
+                  l.forceText(s.defenders),
+                ),
+                l.stageResult(s, widget.players),
+              ],
+              if (battle.rateLost > 0) l.rateLost(battle.rateLost),
+            ].join('\n'),
+          ),
+          trailing: IconButton(
+            tooltip: l.details,
+            onPressed: () => setState(() => _open = !_open),
+            icon: Icon(_open ? Icons.expand_less : Icons.expand_more),
+          ),
+          onTap: () => Navigator.pop(context, battle.star),
+        ),
+        if (_open)
+          for (final s in battle.stages)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: _numbers(context, l, s),
+            ),
+      ],
+    );
+  }
+
+  Widget _numbers(BuildContext context, AppLocalizations l, Stage s) {
+    final small = Theme.of(context).textTheme.bodySmall!;
+    TableRow row(String what, String attackers, String defenders) => TableRow(
+      children: [
+        for (final (i, text) in [what, attackers, defenders].indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+            child: Text(text, style: i == 0 ? small : null),
+          ),
+      ],
+    );
+    final fought = s.attackers - s.shotDown;
+    return Table(
+      border: TableBorder(
+        horizontalInside: BorderSide(color: Theme.of(context).dividerColor),
+      ),
+      children: [
+        row(
+          '',
+          '${l.attackers}: ${_attackers(l, s)}',
+          '${l.defenders}: ${l.player(s.defender, widget.players)}',
+        ),
+        row(l.sent, l.forceText(s.attackers), l.forceText(s.defenders)),
+        if (s.morale < 100) row(l.morale, l.percent(s.morale), ''),
+        if (!s.shotDown.isEmpty)
+          row(l.lostToBatteries, l.forceText(s.shotDown), ''),
+        if (s.batteriesLost > 0)
+          row(l.batteriesDestroyed, '', l.batteriesN(s.batteriesLost)),
+        row(
+          l.lostInBattle,
+          l.forceText(fought - s.attackersLeft),
+          l.forceText(s.defenders - s.defendersLeft),
+        ),
+        row(
+          l.leftOver,
+          l.forceText(s.attackersLeft),
+          l.forceText(s.defendersLeft),
+        ),
+      ],
     );
   }
 }

@@ -37,6 +37,7 @@ Stand 2026-12-31, mittlere Karte, je 2000 Partien: praktisch alle entschieden. M
 ## App
 - `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. Eine Online-Partie wird eine weitere Umsetzung, die Bildschirme bleiben gleich.
 - `Seat` sagt, wer einen Platz spielt: ein Mensch oder eine Art Computer. Spielen mehrere Menschen an einem Gerät, sammelt `LocalSession` ihre Befehle nacheinander. Dazwischen und nach dem Laden (`waits`) zeigt der Bildschirm nur, wer an der Reihe ist.
+- Das Handbuch (`manual_screen.dart`, Texte in den `.arb`-Dateien) nimmt alle Zahlen aus `Rules`. Ändert sich eine Regel, gehört sein Text in denselben Commit (HLP-04).
 - Befehle einer Runde bleiben bis zum Rundenende zurücknehmbar.
 - Gespeichert wird nach jedem Befehl und jeder Runde, samt geplanter Befehle.
 - Maus und Touch werden bei jeder Eingabe einzeln erkannt, nicht je Gerät. `MapView` meldet Taste oder Finger, `GameScreen` entscheidet. Alles, was die Maus kann, geht auch mit dem Finger:

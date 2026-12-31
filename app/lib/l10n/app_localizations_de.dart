@@ -380,16 +380,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String shotDown(String ships) {
-    return 'Batterien schießen ab: $ships.';
-  }
-
-  @override
-  String batteriesLost(String batteries) {
-    return 'Bomber zerstören $batteries.';
-  }
-
-  @override
   String rateLost(int n) {
     return 'Die Produktion sinkt um $n.';
   }
@@ -618,4 +608,138 @@ class AppLocalizationsDe extends AppLocalizations {
   String turnedBack(String ships, String name) {
     return '$ships kehren von $name zurück.';
   }
+
+  @override
+  String get manual => 'Handbuch';
+
+  @override
+  String get manualGoal => 'Ziel';
+
+  @override
+  String get manualGoalText =>
+      'Du beginnst mit einem Heimatstern und willst die Galaxie beherrschen.\n\nJe nach Siegbedingung gewinnt, wer als Letzter übrig ist oder wer zuerst den gewählten Anteil an der Produktion der ganzen Karte hält. Der letzte übrige Spieler gewinnt immer.\n\nWer weder Sterne noch Flotten hat, scheidet aus.';
+
+  @override
+  String get manualRound => 'Eine Runde';
+
+  @override
+  String get manualRoundText =>
+      'Alle planen gleichzeitig und niemand sieht die Befehle der anderen. Bis zum Ende der Runde kannst du alles zurücknehmen.\n\nDanach geschieht der Reihe nach:\n1. Flotten starten.\n2. Sterne produzieren.\n3. Aufstände brechen aus.\n4. Flotten kommen an und kämpfen.\n\nNeue Schiffe können also erst in der nächsten Runde losfliegen, verteidigen ihren Stern aber sofort.';
+
+  @override
+  String get manualControls => 'Bedienung';
+
+  @override
+  String get manualControlsText =>
+      'Mit dem Finger:\n• Eigenen Stern antippen, dann das Ziel antippen und die Schiffe wählen.\n• Ziel doppelt antippen schickt alle.\n• Lange drücken wählt einen Stern direkt aus.\n• Ziehen verschiebt die Karte, zwei Finger zoomen.\n• Doppelt ins Leere tippen zeigt alle bekannten Sterne.\n\nMit der Maus:\n• Links wählt einen Stern aus, rechts wählt das Ziel.\n• Rechts doppelt klicken schickt alle.\n• Das Mausrad zoomt.\n• Esc hebt die Auswahl auf, E beendet die Runde.\n\nDie Übersichtskarte lässt sich im Menü oben rechts ausschalten.';
+
+  @override
+  String get manualProduction => 'Produktion';
+
+  @override
+  String manualProductionText(
+    int bomberRounds,
+    int maxRate,
+    int upgradeUntil,
+    int batteryCost,
+    int maxBatteries,
+  ) {
+    return 'Jeder deiner Sterne arbeitet an einer Sache:\n\n• Jäger: in jeder Runde so viele wie die Produktion.\n• Bomber: alle $bomberRounds Runden so viele wie die Produktion.\n• Ausbau: dauert so viele Runden wie die Produktion und erhöht sie um 1, höchstens auf $maxRate. Unter $upgradeUntil geht es von selbst weiter.\n• Batterie: Die erste kostet so viel wie $batteryCost Jäger, jede weitere $batteryCost mehr. Höchstens $maxBatteries je Stern.\n\nUmschalten verwirft den Fortschritt.';
+  }
+
+  @override
+  String get manualFleets => 'Flotten';
+
+  @override
+  String manualFleetsText(int tiredFrom, int tiredness, int minMorale) {
+    return 'Eine Flotte fliegt mindestens eine Runde und kann nicht umkehren. Bomber sind langsamer, eine gemischte Flotte fliegt so schnell wie ihre Bomber.\n\nAuf langen Reisen werden Jäger müde: Ab der $tiredFrom. Runde verlieren sie je Runde $tiredness % Kampfkraft im Angriff, höchstens bis auf $minMorale %. Bomber werden nicht müde.\n\nMit „Jede Runde“ schickt ein Stern von selbst alles, was über deiner gewählten Besatzung liegt, zu einem anderen eigenen Stern. Der Auftrag ist als gepunktete Linie zu sehen und lässt sich am Stern beenden.';
+  }
+
+  @override
+  String get manualBattle => 'Kampf';
+
+  @override
+  String manualBattleText(int conquestLoss) {
+    return 'Verstärkung kommt vor den Angreifern an. Greifen mehrere an, kämpft der stärkste zuerst.\n\nVerteidiger schießen häufiger, je nach Einstellung beim Spielstart. Du brauchst also meist deutlich mehr Schiffe als der Gegner. Beim Schicken siehst du die Chance, wenn die Besatzung bekannt ist.\n\nEroberst du den Stern eines Spielers, sinkt seine Produktion um $conquestLoss und die Hälfte der Batterien bleibt. Neutrale Sterne verlieren keine Produktion.\n\nIst am Ende niemand übrig, behält der Verteidiger den Stern.';
+  }
+
+  @override
+  String get manualBombers => 'Batterien und Bomber';
+
+  @override
+  String manualBombersText(
+    int batteryKills,
+    int bombersPerBattery,
+    int minRaiders,
+    int maxRaidLoss,
+  ) {
+    return 'Batterien schießen vor dem Kampf auf jede angreifende Partei, jede trifft $batteryKills Jäger. Erst wenn alle Jäger weg sind, treffen sie Bomber, aber nur halb so viele.\n\nBomber sind das Mittel dagegen: Je $bombersPerBattery Bomber, die durchkommen, zerstören eine Batterie. Sie greifen stärker an als Jäger, verteidigen aber schwächer. Schick Jäger mit, sie fangen das Feuer ab.\n\nAb $minRaiders Bombern sinkt auch die Produktion eines gegnerischen Sterns, um höchstens $maxRaidLoss. Beides gilt selbst dann, wenn der Angriff scheitert.';
+  }
+
+  @override
+  String get manualFog => 'Nebel und Radar';
+
+  @override
+  String get manualFogText =>
+      'Du siehst nur, was nahe bei deinen Sternen liegt: wem ein Stern gehört, was er produziert und ob er Batterien hat. Die Besatzung kennst du nur nach einem Kampf, sie steht dann in Klammern. Alles andere bleibt als Erinnerung blass sichtbar.\n\nFremde Flotten erscheinen als Raute auf dem Radar, wenn sie nahe an einem deiner Sterne vorbeifliegen. Große Flotten fallen von weiter weg auf. Die gepunktete Spur zeigt, woher die Flotte kam. Wohin sie will, erfährst du nicht.';
+
+  @override
+  String get manualUprisings => 'Aufstände';
+
+  @override
+  String manualUprisingsText(
+    int calm,
+    int rebels,
+    int maxBatteries,
+    int calmRounds,
+  ) {
+    return 'Hat ein Spieler mehr als $calm % der durchschnittlichen Stärke, können sich seine Sterne erheben. Je größer der Vorsprung, desto größer die Gefahr. Sie steht oben und an jedem Stern.\n\nEs erheben sich $rebels-mal so viele Jäger, wie der Stern produziert. Eine Besatzung hilft also, und jede Batterie senkt die Gefahr. Mit $maxBatteries Batterien ist ein Stern sicher, Heimatsterne und dein letzter Stern sind es immer.\n\nEin verlorener Stern wird neutral. Danach ist dort $calmRounds Runden Ruhe.';
+  }
+
+  @override
+  String get manualPacts => 'Bündnisse';
+
+  @override
+  String manualPactsText(int notice) {
+    return 'Ab drei Spielern kannst du einem anderen über das Handschlag-Zeichen ein Bündnis anbieten. Es gilt, sobald er annimmt.\n\nVerbündete greifen sich nicht an. Kommen ihre Flotten gemeinsam an, kämpfen sie zusammen. Den Stern bekommt der stärkere, die übrigen Schiffe des anderen fliegen heim. Schiffe, die du zu einem Stern deines Verbündeten schickst, sind ein Geschenk.\n\nWollen es beide, teilen sie auch ihre Sicht.\n\nNach einer Kündigung gilt das Bündnis noch $notice Runden. Wer kündigt, verliert die geteilte Sicht sofort. Gewinnen kann nur einer: Sind nur noch die beiden übrig, endet das Bündnis von selbst.';
+  }
+
+  @override
+  String get manualOpponents => 'Mitspieler';
+
+  @override
+  String get manualOpponentsText =>
+      'Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt vier Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus, schließt keine Bündnisse.\n• Festung: baut viele Batterien an der Grenze.\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.';
+
+  @override
+  String get details => 'Einzelheiten';
+
+  @override
+  String get attackers => 'Angreifer';
+
+  @override
+  String get defenders => 'Verteidiger';
+
+  @override
+  String get sent => 'Stärke';
+
+  @override
+  String get lostToBatteries => 'An Batterien verloren';
+
+  @override
+  String get lostInBattle => 'Im Kampf verloren';
+
+  @override
+  String get leftOver => 'Übrig';
+
+  @override
+  String get morale => 'Kampfkraft';
+
+  @override
+  String percent(int n) {
+    return '$n %';
+  }
+
+  @override
+  String get batteriesDestroyed => 'Batterien zerstört';
 }

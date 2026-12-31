@@ -397,16 +397,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String shotDown(String ships) {
-    return 'Batteries shoot down $ships.';
-  }
-
-  @override
-  String batteriesLost(String batteries) {
-    return 'Bombers destroy $batteries.';
-  }
-
-  @override
   String rateLost(int n) {
     return 'Production drops by $n.';
   }
@@ -635,4 +625,138 @@ class AppLocalizationsEn extends AppLocalizations {
   String turnedBack(String ships, String name) {
     return '$ships return from $name.';
   }
+
+  @override
+  String get manual => 'Manual';
+
+  @override
+  String get manualGoal => 'Goal';
+
+  @override
+  String get manualGoalText =>
+      'You start with a home star and want to rule the galaxy.\n\nDepending on the goal, the last one left wins, or whoever first holds the chosen share of the production of the whole map. The last player left always wins.\n\nWhoever has neither stars nor fleets is out.';
+
+  @override
+  String get manualRound => 'A round';
+
+  @override
+  String get manualRoundText =>
+      'Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n3. Uprisings break out.\n4. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.';
+
+  @override
+  String get manualControls => 'Controls';
+
+  @override
+  String get manualControlsText =>
+      'With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the menu at the top right.';
+
+  @override
+  String get manualProduction => 'Production';
+
+  @override
+  String manualProductionText(
+    int bomberRounds,
+    int maxRate,
+    int upgradeUntil,
+    int batteryCost,
+    int maxBatteries,
+  ) {
+    return 'Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n• Bombers: as many as the production every $bomberRounds rounds.\n• Upgrade: takes as many rounds as the production and raises it by 1, up to $maxRate. Below $upgradeUntil it goes on by itself.\n• Battery: the first costs as much as $batteryCost fighters, each further one $batteryCost more. At most $maxBatteries per star.\n\nSwitching loses the progress.';
+  }
+
+  @override
+  String get manualFleets => 'Fleets';
+
+  @override
+  String manualFleetsText(int tiredFrom, int tiredness, int minMorale) {
+    return 'A fleet flies for at least one round and cannot turn back. Bombers are slower, and a mixed fleet is as fast as its bombers.\n\nFighters get tired on long ways: from round $tiredFrom on they lose $tiredness % of their strength in attack per round, down to $minMorale % at worst. Bombers do not get tired.\n\nWith \"Every round\", a star sends everything above the garrison you chose to another own star by itself. This shows as a dotted line and can be stopped at the star.';
+  }
+
+  @override
+  String get manualBattle => 'Battle';
+
+  @override
+  String manualBattleText(int conquestLoss) {
+    return 'Help arrives before the attackers. If there are several, the strongest one fights first.\n\nDefenders shoot more often, depending on the setting of the game. So you mostly need clearly more ships than the enemy. When sending, you see the chance if the garrison is known.\n\nIf you take the star of a player, its production drops by $conquestLoss and half of the batteries remain. Neutral stars lose no production.\n\nIf nobody is left in the end, the star stays with the defender.';
+  }
+
+  @override
+  String get manualBombers => 'Batteries and bombers';
+
+  @override
+  String manualBombersText(
+    int batteryKills,
+    int bombersPerBattery,
+    int minRaiders,
+    int maxRaidLoss,
+  ) {
+    return 'Batteries shoot at each attacking party before the battle, and each hits $batteryKills fighters. Only when all fighters are gone, they hit bombers, but only half as many.\n\nBombers are the answer: every $bombersPerBattery bombers that come through destroy one battery. They attack better than fighters, but defend worse. Send fighters along to draw the fire.\n\nFrom $minRaiders bombers on, the production of an enemy star drops as well, by $maxRaidLoss at most. Both also happen if the attack fails.';
+  }
+
+  @override
+  String get manualFog => 'Fog and radar';
+
+  @override
+  String get manualFogText =>
+      'You see only what is close to your stars: who owns a star, what it produces and whether it has batteries. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.';
+
+  @override
+  String get manualUprisings => 'Uprisings';
+
+  @override
+  String manualUprisingsText(
+    int calm,
+    int rebels,
+    int maxBatteries,
+    int calmRounds,
+  ) {
+    return 'If a player has more than $calm % of the average strength, their stars may rise. The bigger the lead, the bigger the risk. It is shown at the top and at each star.\n\nThere are $rebels times as many rebels as the star produces. So a garrison helps, and each battery lowers the risk. With $maxBatteries batteries a star is safe, home stars and your last star always are.\n\nA star that is lost becomes neutral. After that it is quiet there for $calmRounds rounds.';
+  }
+
+  @override
+  String get manualPacts => 'Alliances';
+
+  @override
+  String manualPactsText(int notice) {
+    return 'With three or more players you can offer an alliance to another one with the handshake button. It holds as soon as they accept.\n\nAllies do not attack each other. If their fleets arrive together, they fight as one. The stronger one gets the star, and the remaining ships of the other fly home. Ships you send to a star of your ally are a present.\n\nIf both want it, they also share their sight.\n\nAfter notice, the alliance holds for $notice more rounds. Whoever gives notice loses the shared sight at once. Only one can win: if only the two are left, the alliance ends by itself.';
+  }
+
+  @override
+  String get manualOpponents => 'Players';
+
+  @override
+  String get manualOpponentsText =>
+      'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.';
+
+  @override
+  String get details => 'Details';
+
+  @override
+  String get attackers => 'Attackers';
+
+  @override
+  String get defenders => 'Defenders';
+
+  @override
+  String get sent => 'Strength';
+
+  @override
+  String get lostToBatteries => 'Lost to batteries';
+
+  @override
+  String get lostInBattle => 'Lost in battle';
+
+  @override
+  String get leftOver => 'Left';
+
+  @override
+  String get morale => 'Strength of fighters';
+
+  @override
+  String percent(int n) {
+    return '$n %';
+  }
+
+  @override
+  String get batteriesDestroyed => 'Batteries destroyed';
 }

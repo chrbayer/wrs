@@ -12,6 +12,7 @@ import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
 import '../theme.dart';
+import 'manual_screen.dart';
 import 'pact_sheet.dart';
 import 'report_sheet.dart';
 import 'star_panel.dart';
@@ -344,6 +345,10 @@ class _GameScreenState extends State<GameScreen> {
                     checked: _camera.overview,
                     onTap: _toggleOverview,
                     child: Text(l.overview),
+                  ),
+                  PopupMenuItem(
+                    onTap: () => ManualScreen.open(context),
+                    child: Text(l.manual),
                   ),
                 ],
               ),

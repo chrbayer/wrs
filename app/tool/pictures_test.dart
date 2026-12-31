@@ -76,6 +76,12 @@ void main() {
       await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
       await picture(tester, '$name-bericht');
+      final more = find.byTooltip('Einzelheiten');
+      if (more.evaluate().isNotEmpty) {
+        await tester.tap(more.first);
+        await tester.pumpAndSettle();
+        await picture(tester, '$name-kampfbericht');
+      }
     });
 
     testWidgets('$name, bombers', (tester) async {

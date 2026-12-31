@@ -617,18 +617,6 @@ abstract class AppLocalizations {
   /// **'Tired fighters: {n} % attack'**
   String tired(int n);
 
-  /// No description provided for @shotDown.
-  ///
-  /// In en, this message translates to:
-  /// **'Batteries shoot down {ships}.'**
-  String shotDown(String ships);
-
-  /// No description provided for @batteriesLost.
-  ///
-  /// In en, this message translates to:
-  /// **'Bombers destroy {batteries}.'**
-  String batteriesLost(String batteries);
-
   /// No description provided for @rateLost.
   ///
   /// In en, this message translates to:
@@ -994,6 +982,220 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{ships} return from {name}.'**
   String turnedBack(String ships, String name);
+
+  /// No description provided for @manual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get manual;
+
+  /// No description provided for @manualGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get manualGoal;
+
+  /// No description provided for @manualGoalText.
+  ///
+  /// In en, this message translates to:
+  /// **'You start with a home star and want to rule the galaxy.\n\nDepending on the goal, the last one left wins, or whoever first holds the chosen share of the production of the whole map. The last player left always wins.\n\nWhoever has neither stars nor fleets is out.'**
+  String get manualGoalText;
+
+  /// No description provided for @manualRound.
+  ///
+  /// In en, this message translates to:
+  /// **'A round'**
+  String get manualRound;
+
+  /// No description provided for @manualRoundText.
+  ///
+  /// In en, this message translates to:
+  /// **'Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n3. Uprisings break out.\n4. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.'**
+  String get manualRoundText;
+
+  /// No description provided for @manualControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls'**
+  String get manualControls;
+
+  /// No description provided for @manualControlsText.
+  ///
+  /// In en, this message translates to:
+  /// **'With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the menu at the top right.'**
+  String get manualControlsText;
+
+  /// No description provided for @manualProduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Production'**
+  String get manualProduction;
+
+  /// No description provided for @manualProductionText.
+  ///
+  /// In en, this message translates to:
+  /// **'Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n• Bombers: as many as the production every {bomberRounds} rounds.\n• Upgrade: takes as many rounds as the production and raises it by 1, up to {maxRate}. Below {upgradeUntil} it goes on by itself.\n• Battery: the first costs as much as {batteryCost} fighters, each further one {batteryCost} more. At most {maxBatteries} per star.\n\nSwitching loses the progress.'**
+  String manualProductionText(
+    int bomberRounds,
+    int maxRate,
+    int upgradeUntil,
+    int batteryCost,
+    int maxBatteries,
+  );
+
+  /// No description provided for @manualFleets.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleets'**
+  String get manualFleets;
+
+  /// No description provided for @manualFleetsText.
+  ///
+  /// In en, this message translates to:
+  /// **'A fleet flies for at least one round and cannot turn back. Bombers are slower, and a mixed fleet is as fast as its bombers.\n\nFighters get tired on long ways: from round {tiredFrom} on they lose {tiredness} % of their strength in attack per round, down to {minMorale} % at worst. Bombers do not get tired.\n\nWith \"Every round\", a star sends everything above the garrison you chose to another own star by itself. This shows as a dotted line and can be stopped at the star.'**
+  String manualFleetsText(int tiredFrom, int tiredness, int minMorale);
+
+  /// No description provided for @manualBattle.
+  ///
+  /// In en, this message translates to:
+  /// **'Battle'**
+  String get manualBattle;
+
+  /// No description provided for @manualBattleText.
+  ///
+  /// In en, this message translates to:
+  /// **'Help arrives before the attackers. If there are several, the strongest one fights first.\n\nDefenders shoot more often, depending on the setting of the game. So you mostly need clearly more ships than the enemy. When sending, you see the chance if the garrison is known.\n\nIf you take the star of a player, its production drops by {conquestLoss} and half of the batteries remain. Neutral stars lose no production.\n\nIf nobody is left in the end, the star stays with the defender.'**
+  String manualBattleText(int conquestLoss);
+
+  /// No description provided for @manualBombers.
+  ///
+  /// In en, this message translates to:
+  /// **'Batteries and bombers'**
+  String get manualBombers;
+
+  /// No description provided for @manualBombersText.
+  ///
+  /// In en, this message translates to:
+  /// **'Batteries shoot at each attacking party before the battle, and each hits {batteryKills} fighters. Only when all fighters are gone, they hit bombers, but only half as many.\n\nBombers are the answer: every {bombersPerBattery} bombers that come through destroy one battery. They attack better than fighters, but defend worse. Send fighters along to draw the fire.\n\nFrom {minRaiders} bombers on, the production of an enemy star drops as well, by {maxRaidLoss} at most. Both also happen if the attack fails.'**
+  String manualBombersText(
+    int batteryKills,
+    int bombersPerBattery,
+    int minRaiders,
+    int maxRaidLoss,
+  );
+
+  /// No description provided for @manualFog.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog and radar'**
+  String get manualFog;
+
+  /// No description provided for @manualFogText.
+  ///
+  /// In en, this message translates to:
+  /// **'You see only what is close to your stars: who owns a star, what it produces and whether it has batteries. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.'**
+  String get manualFogText;
+
+  /// No description provided for @manualUprisings.
+  ///
+  /// In en, this message translates to:
+  /// **'Uprisings'**
+  String get manualUprisings;
+
+  /// No description provided for @manualUprisingsText.
+  ///
+  /// In en, this message translates to:
+  /// **'If a player has more than {calm} % of the average strength, their stars may rise. The bigger the lead, the bigger the risk. It is shown at the top and at each star.\n\nThere are {rebels} times as many rebels as the star produces. So a garrison helps, and each battery lowers the risk. With {maxBatteries} batteries a star is safe, home stars and your last star always are.\n\nA star that is lost becomes neutral. After that it is quiet there for {calmRounds} rounds.'**
+  String manualUprisingsText(
+    int calm,
+    int rebels,
+    int maxBatteries,
+    int calmRounds,
+  );
+
+  /// No description provided for @manualPacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliances'**
+  String get manualPacts;
+
+  /// No description provided for @manualPactsText.
+  ///
+  /// In en, this message translates to:
+  /// **'With three or more players you can offer an alliance to another one with the handshake button. It holds as soon as they accept.\n\nAllies do not attack each other. If their fleets arrive together, they fight as one. The stronger one gets the star, and the remaining ships of the other fly home. Ships you send to a star of your ally are a present.\n\nIf both want it, they also share their sight.\n\nAfter notice, the alliance holds for {notice} more rounds. Whoever gives notice loses the shared sight at once. Only one can win: if only the two are left, the alliance ends by itself.'**
+  String manualPactsText(int notice);
+
+  /// No description provided for @manualOpponents.
+  ///
+  /// In en, this message translates to:
+  /// **'Players'**
+  String get manualOpponents;
+
+  /// No description provided for @manualOpponentsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.'**
+  String get manualOpponentsText;
+
+  /// No description provided for @details.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get details;
+
+  /// No description provided for @attackers.
+  ///
+  /// In en, this message translates to:
+  /// **'Attackers'**
+  String get attackers;
+
+  /// No description provided for @defenders.
+  ///
+  /// In en, this message translates to:
+  /// **'Defenders'**
+  String get defenders;
+
+  /// No description provided for @sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get sent;
+
+  /// No description provided for @lostToBatteries.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost to batteries'**
+  String get lostToBatteries;
+
+  /// No description provided for @lostInBattle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost in battle'**
+  String get lostInBattle;
+
+  /// No description provided for @leftOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get leftOver;
+
+  /// No description provided for @morale.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength of fighters'**
+  String get morale;
+
+  /// No description provided for @percent.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} %'**
+  String percent(int n);
+
+  /// No description provided for @batteriesDestroyed.
+  ///
+  /// In en, this message translates to:
+  /// **'Batteries destroyed'**
+  String get batteriesDestroyed;
 }
 
 class _AppLocalizationsDelegate

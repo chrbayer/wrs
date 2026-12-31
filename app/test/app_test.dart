@@ -4,8 +4,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wrs_app/l10n/app_localizations.dart';
 import 'package:wrs_app/map/overview.dart';
 import 'package:wrs_app/screens/game_screen.dart';
+import 'package:wrs_app/screens/manual_screen.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
 import 'package:wrs_core/wrs_core.dart';
@@ -286,6 +288,28 @@ void main() {
     expect(session.view.pact!.ends, isNotNull);
   });
 
+  testWidgets('the manual has all chapters in both languages', (tester) async {
+    for (final (language, manual) in [('de', 'Handbuch'), ('en', 'Manual')]) {
+      begin();
+      await openApp(tester, store, language: language);
+      await tester.tap(find.text(manual));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(find.byType(ManualScreen)));
+      for (final (title, text) in ManualScreen.chapters(l)) {
+        await tester.scrollUntilVisible(find.text(title), 80);
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+        expect(find.text(text), findsOneWidget);
+        expect(text, isNot(contains('{')));
+        await tester.ensureVisible(find.text(title));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('bombers are sent apart from fighters', (tester) async {
     begin();
     await store.save(
@@ -398,6 +422,12 @@ void main() {
       await tester.pumpAndSettle();
     }
     final name = session.view.stars[other]!.name;
+    await tester.tap(find.byTooltip('Einzelheiten').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Im Kampf verloren'), findsOneWidget);
+    expect(find.text('Angreifer: Du'), findsOneWidget);
+    await tester.ensureVisible(find.text('Kampf um $name'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kampf um $name'));
     await tester.pumpAndSettle();
     expect(mapOf(tester).selected, other);

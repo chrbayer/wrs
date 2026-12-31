@@ -1,7 +1,7 @@
 # Neubau: Liste aller Spielmechaniken
 
 > Stand 2026-12-31. Christoph hat die Einstufung an diesem Tag bestätigt: am Anfang möglichst einfach, dann erweitern. Die Spalte „Entscheidung" ist für spätere Änderungen.
-> Quelle der Regeln ist `REQUIREMENTS.md` (Kennungen in Klammern). **Stufe 1 ist gebaut.** Aus Stufe 2 sind fertig: Bomber, Batterien, gezielte Zerstörung, Jägermoral, Kampfbalance, Radarpunkte, Aufstände (einfache Fassung), Daueraufträge, Taktiken, Hotseat, Bündnisse zu zweit. Die geltenden Regeln stehen in [docs/regeln.md](docs/regeln.md).
+> Quelle der Regeln ist `REQUIREMENTS.md` (Kennungen in Klammern). **Stufe 1 ist gebaut.** Aus Stufe 2 sind fertig: Bomber, Batterien, gezielte Zerstörung, Jägermoral, Kampfbalance, Radarpunkte, Aufstände (einfache Fassung), Daueraufträge, Taktiken, Hotseat, Bündnisse zu zweit, Handbuch, ausführliche Kampfberichte. Die geltenden Regeln stehen in [docs/regeln.md](docs/regeln.md).
 
 ## Grundsatz
 

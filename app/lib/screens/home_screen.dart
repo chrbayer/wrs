@@ -7,6 +7,7 @@ import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
 import 'game_screen.dart';
+import 'manual_screen.dart';
 import 'new_game_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -115,7 +116,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 latest == null
                     ? FilledButton(onPressed: _new, child: Text(l.newGame))
                     : OutlinedButton(onPressed: _new, child: Text(l.newGame)),
-                const SizedBox(height: 24),
+                TextButton.icon(
+                  onPressed: () => ManualScreen.open(context),
+                  icon: const Icon(Icons.menu_book),
+                  label: Text(l.manual),
+                ),
+                const SizedBox(height: 16),
                 Text(l.savedGames, style: text.titleMedium),
                 if (_games.isEmpty)
                   Padding(
