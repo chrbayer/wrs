@@ -39,10 +39,9 @@ Die APKs liegen danach in `build/deliver`, eine je Prozessorart; für heutige Ha
 
 ## Noch offen bis F-Droid
 
-1. Das Repository öffentlich machen. Vorher kann niemand außer Berechtigten ein Release herunterladen, und der Link zum Quellcode in der App führt ins Leere.
-2. Bilder vom Handy nach `fastlane/metadata/android/<Sprache>/images/phoneScreenshots/`, `1.jpg` und folgende.
-3. Ein GitHub-Release mit dem echten Schlüssel.
-4. Bauanleitung und Antrag nach dem Vorbild von `fdroid/` in Fogfront. Sie brauchen den Hash des Tags und den Fingerabdruck des Schlüssels; gebaut wird in `/home/chrbayer/wrs`. F-Droid verlangt sechs Monate öffentliche Entwicklung, mit einer Ausnahme für Autoren, die dort schon eine App pflegen.
+1. Bilder vom Handy nach `fastlane/metadata/android/<Sprache>/images/phoneScreenshots/`, `1.jpg` und folgende.
+2. Ein GitHub-Release mit dem echten Schlüssel.
+3. Bauanleitung und Antrag nach dem Vorbild von `fdroid/` in Fogfront. Sie brauchen den Hash des Tags und den Fingerabdruck des Schlüssels; gebaut wird in `/home/chrbayer/wrs`. F-Droid verlangt sechs Monate öffentliche Entwicklung (das Repository ist es seit dem 1. Januar 2027), mit einer Ausnahme für Autoren, die dort schon eine App pflegen.
 
 ## Flutter aktualisieren
 
