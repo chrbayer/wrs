@@ -603,6 +603,28 @@ void main() {
       expect((await get(without, '/impressum')).$1, 404);
     });
 
+    test('are not kept by browsers without asking', () async {
+      File('${folder.path}/web/index.html')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('old');
+      final (_, api) = await start(web: '${folder.path}/web');
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      final first = await (await client.getUrl(api.server)).close();
+      await first.drain<void>();
+      expect(first.headers.value('cache-control'), 'no-cache');
+      // Nothing is sent again as long as it is the same.
+      final again = await client.getUrl(api.server);
+      again.headers.set(
+        'if-modified-since',
+        first.headers.value('last-modified')!,
+      );
+      final second = await again.close();
+      await second.drain<void>();
+      expect(second.statusCode, HttpStatus.notModified);
+      expect(second.headers.value('cache-control'), 'no-cache');
+    });
+
     test('are only those of the web app', () async {
       final web = Directory('${folder.path}/web')..createSync();
       File('${web.path}/index.html').writeAsStringSync('hello');
