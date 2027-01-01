@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show Locale, Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:wrs_app/main.dart';
@@ -73,5 +73,53 @@ void main() {
     server.sendState();
     await tester.pumpAndSettle();
     expect(find.byType(GameScreen, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('can be switched on in the settings before the first game', (
+    tester,
+  ) async {
+    var enabled = false;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'enable') enabled = true;
+      return call.method == 'games' || call.method == 'link'
+          ? null
+          : {
+              'decided': enabled,
+              'enabled': enabled,
+              'permitted': true,
+              'service': null,
+            };
+    });
+    final store = SaveStore(MemoryStorage());
+    final online = OnlineStore(
+      store,
+      alerts: TurnAlerts(version: protocolVersion, scheme: OnlineStore.scheme),
+    );
+    await tester.pumpWidget(
+      WrsApp(store: store, online: online, locale: const Locale('de')),
+    );
+    await tester.pumpAndSettle();
+    final list = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Einstellungen'),
+      100,
+      scrollable: list,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Einstellungen'));
+    await tester.pumpAndSettle();
+    final name = find.text('Über Online-Spiele benachrichtigen');
+    await tester.scrollUntilVisible(
+      name,
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(name);
+    await tester.pumpAndSettle();
+    expect(enabled, isTrue);
+    expect(find.textContaining('etwa alle 15 Minuten'), findsOneWidget);
   });
 }

@@ -84,6 +84,7 @@ Future<void> openSettings(
           ),
         ],
       ]),
+      ...AlertSwitch.section(context),
       SettingsSection(l.settingsApp, [
         LicensesTile(
           name: l.appTitle,

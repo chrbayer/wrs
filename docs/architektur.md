@@ -117,6 +117,6 @@ Nur auf Android. Der Android-Teil steht ganz in Kotlin im gemeinsamen Gerüst (`
 - Ausstehende Signale stehen in der Datenbank (`tickets.wake`), gespeichert zusammen mit der Änderung, um die es geht. Nach einem Neustart holt der Server sie nach, bei Fehlern versucht er es bis zu fünfmal.
 - Der Server verbindet sich nur mit öffentlichen Adressen, weil Spieler die Adresse frei wählen. Für einen Dienst im eigenen Netz gibt es `WRS_LOCAL_PUSH`.
 - Je Runde gibt es höchstens einen Hinweis, und keinen, solange die App offen ist oder die Runde schon gesehen wurde. Antippen öffnet das Spiel.
-- Die erste Online-Partie löst die Frage nach der Erlaubnis aus; danach entscheidet der Schalter über der Online-Liste.
+- Die erste Online-Partie löst die Frage nach der Erlaubnis aus; danach entscheidet der Schalter über der Online-Liste und in den Einstellungen. Wer ihn dort vorher umlegt, wird nicht mehr gefragt.
 
 Nicht übernommen, als Option: QR-Scanner (angezeigt wird der Code), Kurznachrichten, Rückblick, Links direkt in die Android-App.
