@@ -29,6 +29,9 @@ abstract final class Levels {
   static const all = [effects, music, ambience];
 }
 
+/// Dark, as space is, unless the player wants something else.
+const appLook = LookChoice('setting.look', initially: LookChoice.dark);
+
 Future<void> openSettings(
   BuildContext context,
   Settings settings,
@@ -39,6 +42,9 @@ Future<void> openSettings(
   sections: (context) {
     final l = AppLocalizations.of(context);
     return [
+      SettingsSection(FrameLocalizations.of(context).look, [
+        LookSetting(settings, appLook),
+      ]),
       SettingsSection(l.settingsMap, [
         SettingSwitch(
           settings,

@@ -11,10 +11,11 @@ import 'online/link_screen.dart';
 import 'online/online_store.dart';
 import 'screens/home_screen.dart';
 import 'session/save_store.dart';
+import 'settings.dart';
 import 'texts.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The right mouse button sends ships.
   if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
@@ -34,6 +35,8 @@ void main() {
   });
   final store = SaveStore(PreferencesStorage());
   unawaited(store.sounds.start());
+  // Or it would begin dark and turn light a moment later.
+  await store.settings.ready;
   final alerts = TurnAlerts.forThisDevice(
     version: protocolVersion,
     scheme: OnlineStore.scheme,
@@ -66,11 +69,18 @@ class WrsApp extends StatelessWidget {
   final Locale? locale;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store.settings,
+    builder: (_, _) => _app(appLook.modeIn(store.settings)),
+  );
+
+  Widget _app(ThemeMode mode) => MaterialApp(
     onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
     debugShowCheckedModeBanner: false,
     navigatorKey: navigator,
-    theme: appTheme(),
+    theme: appTheme(Brightness.light),
+    darkTheme: appTheme(Brightness.dark),
+    themeMode: mode,
     locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: const [

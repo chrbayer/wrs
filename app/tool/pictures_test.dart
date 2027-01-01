@@ -15,6 +15,7 @@ import 'package:wrs_app/screens/manual_screen.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
 import 'package:wrs_app/session/training.dart';
+import 'package:wrs_app/settings.dart';
 
 import 'package:wrs_core/wrs_core.dart';
 import 'package:wrs_protocol/client.dart';
@@ -25,6 +26,7 @@ import '../test/helpers.dart';
 /// Not a test: draws the most important screens for looking at them.
 ///
 ///     flutter test tool/pictures_test.dart
+///     flutter test tool/pictures_test.dart --dart-define=look=light
 ///
 /// The pictures are written to build/agent/bilder in the main folder.
 void main() {
@@ -33,12 +35,19 @@ void main() {
 
   setUpAll(loadFonts);
 
+  const chosen = String.fromEnvironment('look');
+  SaveStore newStore() {
+    final store = SaveStore(MemoryStorage());
+    if (chosen.isNotEmpty) store.settings.choose(appLook, chosen);
+    return store;
+  }
+
   Future<void> picture(WidgetTester tester, String name) async {
     final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
     await tester.runAsync(() async {
       final image = await layer.toImage(Offset.zero & tester.view.physicalSize);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      File('${target.path}/$name.png')
+      File('${target.path}/${chosen.isEmpty ? '' : '$chosen-'}$name.png')
           .writeAsBytesSync(data!.buffer.asUint8List());
     });
   }
@@ -48,7 +57,7 @@ void main() {
     ('quer', const Size(1280, 720)),
   ]) {
     testWidgets(name, (tester) async {
-      final store = SaveStore(MemoryStorage());
+      final store = newStore();
       final session = newSession();
       for (var i = 0; i < 14; i++) {
         computerCommands(session.view).forEach(session.give);
@@ -115,7 +124,7 @@ void main() {
     });
 
     testWidgets('$name, manual', (tester) async {
-      await openApp(tester, SaveStore(MemoryStorage()), size: size);
+      await openApp(tester, newStore(), size: size);
       await tester.scrollUntilVisible(find.text('Anleitung'), 100);
       await tester.tap(find.text('Anleitung'));
       await tester.pumpAndSettle();
@@ -135,7 +144,7 @@ void main() {
 
     testWidgets('$name, the end', (tester) async {
       for (final won in [true, false]) {
-        final store = SaveStore(MemoryStorage());
+        final store = newStore();
         final session = newSession();
         for (var i = 0; i < 40 && !session.isOver; i++) {
           computerCommands(session.view).forEach(session.give);
@@ -159,7 +168,7 @@ void main() {
     });
 
     testWidgets('$name, bombers', (tester) async {
-      final store = SaveStore(MemoryStorage());
+      final store = newStore();
       await store.save(
         changed(
           busySession(8),
@@ -188,7 +197,7 @@ void main() {
     });
 
     testWidgets('$name, many fleets', (tester) async {
-      final store = SaveStore(MemoryStorage());
+      final store = newStore();
       await store.save(busySession(8));
       await openApp(tester, store, size: size);
       await tester.tap(find.byIcon(Icons.play_arrow));
@@ -197,7 +206,7 @@ void main() {
     });
 
     testWidgets('$name, places', (tester) async {
-      final store = SaveStore(MemoryStorage());
+      final store = newStore();
       await store.save(newSession(humans: 2));
       await openApp(tester, store, size: size);
       await tester.tap(find.byIcon(Icons.play_arrow));
@@ -221,7 +230,7 @@ void main() {
     });
 
     testWidgets('$name, training', (tester) async {
-      final store = SaveStore(MemoryStorage());
+      final store = newStore();
       await openApp(tester, store, size: size);
       await picture(tester, '$name-neu-hier');
       await tester.tap(find.text('Neu hier? Übungen'));
@@ -285,7 +294,7 @@ void main() {
     });
 
     testWidgets('$name, pacts', (tester) async {
-      final store = SaveStore(MemoryStorage());
+      final store = newStore();
       final all = newSession(players: 4, humans: 2)
         ..takeOverDevice()
         ..give(const OfferPact(1, vision: true));
@@ -309,7 +318,7 @@ void main() {
     });
 
     testWidgets('$name, transfers', (tester) async {
-      final store = SaveStore(MemoryStorage());
+      final store = newStore();
       final own = busySession(8).view.ownStars.toList();
       await store.save(
         changed(
@@ -333,7 +342,7 @@ void main() {
 
     testWidgets('$name, online', (tester) async {
       final server = FakeServer()..remaining = 7300;
-      final store = SaveStore(MemoryStorage());
+      final store = newStore();
       final online = OnlineStore(store);
       await online.remember(testServer, 'Anna');
       await online.add(

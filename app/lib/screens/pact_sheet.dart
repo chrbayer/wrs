@@ -94,7 +94,7 @@ class _PactSheetState extends State<PactSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 4, right: 12),
-            child: Icon(Icons.circle, size: 14, color: colorOf(other)),
+            child: Icon(Icons.circle, size: 14, color: markOf(context, other)),
           ),
           Expanded(
             child: Column(

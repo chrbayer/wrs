@@ -39,6 +39,30 @@ void main() {
     return localSession(tester);
   }
 
+  testWidgets('light, dark or as the device', (tester) async {
+    begin();
+    await openApp(tester, store);
+    Brightness now() =>
+        Theme.of(tester.element(find.byType(Scaffold).first)).brightness;
+    expect(now(), Brightness.dark);
+    await tester.scrollUntilVisible(find.text('Einstellungen'), 100);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Einstellungen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hell'));
+    await tester.pumpAndSettle();
+    expect(now(), Brightness.light);
+    expect(storage.values['setting.look'], 'light');
+    await tester.tap(find.text('System'));
+    await tester.pumpAndSettle();
+    for (final b in Brightness.values) {
+      tester.platformDispatcher.platformBrightnessTestValue = b;
+      await tester.pumpAndSettle();
+      expect(now(), b);
+    }
+    tester.platformDispatcher.clearPlatformBrightnessTestValue();
+  });
+
   /// The own star and the closest other one.
   (int, int) pair(LocalSession s) {
     final home = s.view.ownStars.first;

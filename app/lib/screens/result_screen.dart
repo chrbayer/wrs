@@ -35,7 +35,7 @@ class ResultScreen extends StatelessWidget {
     final won = session.isWon;
     // With several humans at one device it is nobody's defeat alone.
     final shared = !players.isMe(view.player);
-    final rates = _graphs(l, (t) => t.rate);
+    final rates = _graphs(context, l, (t) => t.rate);
     final turn = _turningPoint(view);
     void end(AfterGame after) => Navigator.pop(context, after);
     final again = (Icons.replay, l.playAgain, () => end(AfterGame.again));
@@ -113,10 +113,14 @@ class ResultScreen extends StatelessWidget {
       ? l.exerciseLostPartner
       : l.exerciseLostHint;
 
-  List<Graph> _graphs(AppLocalizations l, int Function(Tally) what) => [
+  List<Graph> _graphs(
+    BuildContext context,
+    AppLocalizations l,
+    int Function(Tally) what,
+  ) => [
     for (final MapEntry(:key, :value)
         in (session.view.review?.history ?? const <int, List<Tally>>{}).entries)
-      Graph(l.player(key, session.players), colorOf(key), [
+      Graph(l.player(key, session.players), markOf(context, key), [
         for (final t in value) what(t),
       ]),
   ];
@@ -147,16 +151,16 @@ class ResultScreen extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => StatsPage(
           charts: [
-            (l.production, _graphs(l, (t) => t.rate)),
-            (l.stars, _graphs(l, (t) => t.stars)),
-            (l.ships, _graphs(l, (t) => t.ships)),
+            (l.production, _graphs(context, l, (t) => t.rate)),
+            (l.stars, _graphs(context, l, (t) => t.stars)),
+            (l.ships, _graphs(context, l, (t) => t.ships)),
           ],
           first: review.deeds.keys.toList().indexOf(view.player),
           players: [
             for (final MapEntry(:key, value: d) in review.deeds.entries)
               (
                 name: l.player(key, session.players),
-                color: colorOf(key),
+                color: markOf(context, key),
                 groups: [
                   (
                     title: l.stars,

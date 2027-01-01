@@ -58,9 +58,9 @@ class _OnlineBarState extends State<OnlineBar> {
           i,
     ];
     final (text, color) = switch (null) {
-      _ when !session.online => (l.noConnection, warning),
+      _ when !session.online => (l.noConnection, warningOf(context)),
       _ when session.isOver => (l.finished, null),
-      _ when session.me.away => (l.computerForYou, warning),
+      _ when session.me.away => (l.computerForYou, warningOf(context)),
       _ when session.isReady => (l.waitingFor(names(session.missing)), null),
       _ when ready.isNotEmpty => (l.othersReady(names(ready)), null),
       _ => (l.statusYourTurn, null),
@@ -90,7 +90,9 @@ class _OnlineBarState extends State<OnlineBar> {
               if (left != null)
                 Text(
                   l.timeLeft(left),
-                  style: TextStyle(color: left.inMinutes < 1 ? warning : null),
+                  style: TextStyle(
+                    color: left.inMinutes < 1 ? warningOf(context) : null,
+                  ),
                 ),
               const Icon(Icons.expand_more, size: 18),
             ],

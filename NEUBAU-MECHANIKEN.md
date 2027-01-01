@@ -110,7 +110,7 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Netzwerk-Mehrspieler (FUT-22) | eigener Server | **2** | fertig: Server und Tickets aus Fogfront, siehe [docs/architektur.md](docs/architektur.md) | |
 | Spielsuche, Wiederverbinden, KI-Übernahme | ja | **2** | fertig, gehört zum Netzwerkspiel | |
 | Handbuch im Spiel (heißt dort „Anleitung“) | zweisprachig | **2** | wächst mit den Mechaniken, ein Bild je Kapitel | |
-| Einstellungen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst; Ton, Übersichtskarte und Lizenzen | |
+| Einstellungen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst; Aussehen (System, Hell, Dunkel), Ton, Übersichtskarte und Lizenzen | |
 | Spiele sichern und einlesen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst: eine Datei mit allen Spielen und Online-Plätzen | |
 | Übungen | fehlt | **2** | leichter Einstieg | 2027-01-01: neun fertig, fünf mit Basis- und vier mit Standardregeln |
 | Erfolge | fehlt | **2** | Ansporn, auch andere Regeln und Gegner zu probieren | 2027-01-01: 16 fertig |

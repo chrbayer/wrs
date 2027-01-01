@@ -83,7 +83,11 @@ class PlayersSheet extends StatelessWidget {
             ),
             for (final (i, seat) in info.seats.indexed)
               ListTile(
-                leading: Icon(Icons.circle, size: 14, color: colorOf(i)),
+                leading: Icon(
+                  Icons.circle,
+                  size: 14,
+                  color: markOf(context, i),
+                ),
                 title: Text(l.player(i, session.players)),
                 subtitle: Text(_status(l, i, seat)),
                 trailing:

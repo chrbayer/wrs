@@ -141,7 +141,7 @@ class StarTitle extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(Icons.circle, size: 14, color: colorOf(star.owner)),
+            Icon(Icons.circle, size: 14, color: markOf(context, star.owner)),
             const SizedBox(width: 8),
             Flexible(child: Text(star.name, style: text.titleMedium)),
             const SizedBox(width: 8),
@@ -169,7 +169,7 @@ class StarTitle extends StatelessWidget {
           Text(
             // Never shown as nothing.
             l.unrest(((star.unrest + 9) ~/ 10).clamp(1, 100)),
-            style: const TextStyle(color: warning),
+            style: TextStyle(color: warningOf(context)),
           ),
       ],
     );

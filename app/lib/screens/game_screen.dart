@@ -673,7 +673,7 @@ class _Handover extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.person, size: 64, color: colorOf(player)),
+                Icon(Icons.person, size: 64, color: markOf(context, player)),
                 const SizedBox(height: 16),
                 Text(
                   l.turnOf(l.player(player, session.players)),
@@ -738,7 +738,10 @@ class _Overview extends StatelessWidget {
             TakeTogether() => Text(l.goalTogether),
           },
           if (view.ownStars.any((s) => s.unrest > 0))
-            Text(l.unrestSomewhere, style: const TextStyle(color: warning)),
+            Text(
+              l.unrestSomewhere,
+              style: TextStyle(color: warningOf(context)),
+            ),
         ],
       ),
     );

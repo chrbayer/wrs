@@ -52,7 +52,10 @@ class ReportSheet extends StatelessWidget {
             ListTile(title: Text(l.nothingHappened)),
           for (final notice in notices)
             ListTile(
-              leading: Icon(Icons.person_outline, color: colorOf(notice.seat)),
+              leading: Icon(
+                Icons.person_outline,
+                color: markOf(context, notice.seat),
+              ),
               title: Text(l.notice(notice, players)),
             ),
           for (final event in events)
@@ -80,7 +83,7 @@ class ReportSheet extends StatelessWidget {
                 :final free,
               ) =>
                 ListTile(
-                  leading: const Icon(Icons.campaign, color: warning),
+                  leading: Icon(Icons.campaign, color: warningOf(context)),
                   title: Text(l.uprisingAt(name(star))),
                   subtitle: Text(
                     [
@@ -97,13 +100,16 @@ class ReportSheet extends StatelessWidget {
                   onTap: () => Navigator.pop(context, star),
                 ),
               PactNews(:final change, :final player, :final round) => ListTile(
-                leading: Icon(Icons.handshake, color: colorOf(player)),
+                leading: Icon(Icons.handshake, color: markOf(context, player)),
                 title: Text(
                   l.pactNews(change, l.player(player, players), round),
                 ),
               ),
               Gift(:final star, :final from, :final force) => ListTile(
-                leading: Icon(Icons.card_giftcard, color: colorOf(from)),
+                leading: Icon(
+                  Icons.card_giftcard,
+                  color: markOf(context, from),
+                ),
                 title: Text(
                   l.giftFrom(
                     l.player(from, players),
@@ -119,7 +125,7 @@ class ReportSheet extends StatelessWidget {
                 onTap: () => Navigator.pop(context, star),
               ),
               PlayerOut(:final player) => ListTile(
-                leading: Icon(Icons.flag, color: colorOf(player)),
+                leading: Icon(Icons.flag, color: markOf(context, player)),
                 title: Text(
                   players.isMe(player)
                       ? l.youOut
@@ -165,7 +171,7 @@ class _BattleTileState extends State<_BattleTile> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListTile(
-          leading: Icon(Icons.flash_on, color: colorOf(battle.holder)),
+          leading: Icon(Icons.flash_on, color: markOf(context, battle.holder)),
           title: Text(l.battleAt(widget.name)),
           subtitle: Text(
             [

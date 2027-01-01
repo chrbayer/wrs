@@ -28,6 +28,8 @@ class GameBanner extends StatelessWidget {
           Shadow(blurRadius: 4, color: space),
         ],
       ),
+      // The picture fades into the page there.
+      color: Theme.of(context).colorScheme.onSurface,
       version: appVersion,
       leading: leading,
       action: action,

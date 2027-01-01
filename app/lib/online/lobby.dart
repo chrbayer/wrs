@@ -92,7 +92,11 @@ class _LobbyState extends State<Lobby> {
                 for (final (i, seat) in info.seats.indexed)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.circle, size: 14, color: colorOf(i)),
+                    leading: Icon(
+                      Icons.circle,
+                      size: 14,
+                      color: markOf(context, i),
+                    ),
                     title: Text(switch (seat.kind) {
                       SeatKind.forAll => l.seatFreeForAll,
                       // Only where there are others, too.

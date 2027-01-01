@@ -146,7 +146,7 @@ class Place extends StatelessWidget {
     height: 48,
     child: Row(
       children: [
-        Icon(Icons.circle, size: 14, color: colorOf(player)),
+        Icon(Icons.circle, size: 14, color: markOf(context, player)),
         const SizedBox(width: 12),
         Expanded(child: child),
       ],

@@ -57,7 +57,12 @@ class SaveStore {
   // Saves run one after another, so an older one never replaces a newer one.
   Future<void> _last = Future.value();
 
-  late final settings = Settings(storage, Toggles.all, levels: Levels.all);
+  late final settings = Settings(
+    storage,
+    Toggles.all,
+    levels: Levels.all,
+    choices: const [appLook],
+  );
   late final sounds = GameSounds(settings);
   late final career = Career(storage);
 

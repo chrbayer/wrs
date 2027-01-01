@@ -29,12 +29,15 @@ class ManualPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return switch (chapter) {
+    final panels = switch (chapter) {
       Chapter.rules => _Ships(basic: basic),
       Chapter.opponents => _Opponents(basic: basic),
       Chapter.online => const _Online(),
-      _ => _map(l),
+      _ => null,
     };
+    if (panels == null) return _map(l);
+    // In space it is dark, whatever the page looks like.
+    return Theme(data: appTheme(Brightness.dark), child: panels);
   }
 
   Widget _map(AppLocalizations l) {
@@ -526,11 +529,9 @@ class _Panel extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: space,
-      borderRadius: BorderRadius.circular(10),
-    ),
+  Widget build(BuildContext context) => Material(
+    color: space,
+    borderRadius: BorderRadius.circular(10),
     child: Padding(padding: const EdgeInsets.all(12), child: child),
   );
 }
