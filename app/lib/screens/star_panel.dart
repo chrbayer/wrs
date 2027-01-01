@@ -229,6 +229,7 @@ class _ProductionChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final rules = session.view.config.rules;
     ButtonSegment<Production> choice(
       Production production,
       String name, {
@@ -251,17 +252,19 @@ class _ProductionChoice extends StatelessWidget {
           ),
           segments: [
             choice(Production.fighters, l.fighters),
-            choice(Production.bombers, l.bombers),
+            if (Production.bombers.isIn(rules))
+              choice(Production.bombers, l.bombers),
             choice(
               Production.upgrade,
               l.upgrade,
               enabled: star.rate < Rules.maxRate,
             ),
-            choice(
-              Production.battery,
-              l.battery,
-              enabled: star.batteries < Rules.maxBatteries,
-            ),
+            if (Production.battery.isIn(rules))
+              choice(
+                Production.battery,
+                l.battery,
+                enabled: star.batteries < Rules.maxBatteries,
+              ),
           ],
           selected: {star.production!},
           onSelectionChanged: (choice) =>
@@ -338,7 +341,7 @@ class _SendFormState extends State<SendForm> {
     final own = widget.to.owner == widget.view.player;
     final keep = _most.fighters - _ships.fighters;
     final morale = _ships.fighters > 0 && !own && !_isGift
-        ? moraleAfter(rounds)
+        ? widget.view.config.rules.moraleAfter(rounds)
         : 100;
     return Column(
       mainAxisSize: MainAxisSize.min,

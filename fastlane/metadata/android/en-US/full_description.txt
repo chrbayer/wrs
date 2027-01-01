@@ -8,6 +8,7 @@ One home star, a few ships and unknown stars all around. Conquer them, develop t
 
 <b>Easy to learn, hard to master</b>
 
+* Two sets of rules: Basic with fighters only for getting started, Standard with everything
 * Fighters, bombers and batteries
 * Fog: you only see what is near your stars, and your radar reports foreign fleets
 * Pacts with joint attacks and shared sight

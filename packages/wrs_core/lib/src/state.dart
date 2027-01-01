@@ -11,19 +11,25 @@ class GameConfig {
     this.victory = Victory.conquest,
     this.fog = true,
     this.balance = Balance.standard,
-    this.uprisings = true,
-    this.pacts = true,
-  });
+    bool uprisings = true,
+    bool pacts = true,
+    this.rules = RuleSet.standard,
+  }) : uprisings = uprisings && rules != RuleSet.basic,
+       pacts = pacts && rules != RuleSet.basic;
 
   GameConfig.fromJson(Map<String, dynamic> j)
-    : seed = j['seed'] as int,
-      players = j['players'] as int,
-      size = GalaxySize.values.byName(j['size'] as String),
-      victory = Victory.values.byName(j['victory'] as String),
-      fog = j['fog'] as bool,
-      balance = Balance.values.byName(j['balance'] as String),
-      uprisings = j['uprisings'] as bool,
-      pacts = j['pacts'] as bool;
+    : this(
+        seed: j['seed'] as int,
+        players: j['players'] as int,
+        size: GalaxySize.values.byName(j['size'] as String),
+        victory: Victory.values.byName(j['victory'] as String),
+        fog: j['fog'] as bool,
+        balance: Balance.values.byName(j['balance'] as String),
+        uprisings: j['uprisings'] as bool,
+        pacts: j['pacts'] as bool,
+        // Missing in version 4.
+        rules: RuleSet.values.byName(j['rules'] as String? ?? 'standard'),
+      );
 
   final int seed;
   final int players;
@@ -31,8 +37,10 @@ class GameConfig {
   final Victory victory;
   final bool fog;
   final Balance balance;
-  final bool uprisings;
-  final bool pacts;
+
+  /// Never with the basic rules.
+  final bool uprisings, pacts;
+  final RuleSet rules;
 
   Map<String, dynamic> toJson() => {
     'seed': seed,
@@ -43,6 +51,7 @@ class GameConfig {
     'balance': balance.name,
     'uprisings': uprisings,
     'pacts': pacts,
+    'rules': rules.name,
   };
 }
 
@@ -100,7 +109,15 @@ class Force {
 }
 
 /// What a star works on.
-enum Production { fighters, bombers, upgrade, battery }
+enum Production {
+  fighters,
+  bombers,
+  upgrade,
+  battery;
+
+  bool isIn(RuleSet rules) =>
+      !rules.isBasic || this == fighters || this == upgrade;
+}
 
 /// The ships of a star go to another own one in every round, all but [keep]
 /// fighters.
@@ -258,9 +275,6 @@ class Fleet {
   /// Rounds in which the fleet left and will be there.
   final int departed, arrives;
 
-  /// Of its fighters when it arrives, in percent.
-  int get morale => moraleAfter(arrives - departed);
-
   /// Where the fleet is in [round], with the stars it flies between.
   ({int x, int y}) placeIn(int round, Star from, Star to) {
     final done = round - departed, whole = arrives - departed;
@@ -356,7 +370,7 @@ class GameState {
   });
 
   factory GameState.fromJson(Map<String, dynamic> j) {
-    if (j['version'] != version) {
+    if (!const [4, version].contains(j['version'])) {
       throw FormatException('Unknown version ${j['version']}');
     }
     return GameState(
@@ -397,7 +411,7 @@ class GameState {
   }
 
   /// Of the saved form.
-  static const version = 4;
+  static const version = 5;
 
   final GameConfig config;
 

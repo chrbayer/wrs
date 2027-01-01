@@ -116,6 +116,12 @@ enum Character {
   const Character(this.tactic);
 
   final Tactic tactic;
+
+  /// Those that differ with [rules]. A fortress needs batteries.
+  static List<Character> suited(RuleSet rules) => [
+    for (final c in values)
+      if (!rules.isBasic || c != fortress) c,
+  ];
 }
 
 /// The commands of a computer player for this round. Remembers nothing, so it
@@ -215,6 +221,8 @@ class _Turn {
   /// Compared with the standard, for which the odds were measured.
   double get _defense => view.config.balance.defense / Balance.standard.defense;
 
+  int _morale(int rounds) => view.config.rules.moraleAfter(rounds);
+
   /// Ships already on their way to a star.
   int _coming(int star) => view.ownFleets.fold(
     0,
@@ -291,7 +299,7 @@ class _Turn {
           ];
           final ships = from.fold(
             0,
-            (sum, s) => sum + _spare(s).attack(moraleAfter(rounds)),
+            (sum, s) => sum + _spare(s).attack(_morale(rounds)),
           );
           final needed =
               _strength(target, rounds) * _defense * tactic.attackOdds +
@@ -334,7 +342,7 @@ class _Turn {
                   _defense *
                   tactic.neutralOdds *
                   100 /
-                  moraleAfter(rounds) +
+                  _morale(rounds) +
               _tollOf(target);
           if (_spare(star).fighters < needed) continue;
           var value = target.rate / rounds / rounds;
@@ -380,7 +388,7 @@ class _Turn {
   /// from there. Quiet stars are upgraded, as that pays off only after a while.
   void _produce() {
     for (final star in view.ownStars.toList()) {
-      if (_atFront(star)) {
+      if (!view.config.rules.isBasic && _atFront(star)) {
         final fortress = _sees(
           star,
           (o) => _isEnemy(o) && o.batteries >= tactic.siegeFrom,

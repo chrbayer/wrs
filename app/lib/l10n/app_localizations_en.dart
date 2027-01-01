@@ -389,6 +389,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get rules => 'Rules';
+
+  @override
+  String get rulesBasic => 'Basic';
+
+  @override
+  String get rulesBasicHint =>
+      'Only fighters, and everything can be seen from the beginning. Good for getting to know the game.';
+
+  @override
+  String get rulesStandard => 'Standard';
+
+  @override
+  String get rulesStandardHint =>
+      'With bombers and batteries, fog, tired fighters, uprisings and alliances.';
+
+  @override
   String get balance => 'Defenders';
 
   @override
@@ -616,11 +633,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'You start with a home star and want to rule the galaxy.\n\nDepending on the goal, the last one left wins, or whoever first holds the chosen share of the production of the whole map. The last player left always wins.\n\nWhoever has neither stars nor fleets is out.';
 
   @override
+  String get manualRules => 'Basic and standard';
+
+  @override
+  String get manualRulesText =>
+      'Before a new game you choose the rules:\n\n• Basic: there are only fighters, and everything can be seen from the beginning. Good for getting to know the game. You can add the fog.\n• Standard: adds bombers and batteries, the fog, tired fighters, uprisings and alliances. Fog, uprisings and alliances can be switched off one by one.\n\nIf you open the manual during a game, it shows only what that game has.';
+
+  @override
   String get manualRound => 'A round';
 
   @override
-  String get manualRoundText =>
-      'Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n3. Uprisings break out.\n4. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.';
+  String manualRoundText(String uprisings) {
+    String _temp0 = intl.Intl.selectLogic(uprisings, {
+      'false': '3',
+      'other': '3. Uprisings break out.\n4',
+    });
+    return 'Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n$_temp0. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.';
+  }
 
   @override
   String get manualControls => 'Controls';
@@ -634,29 +663,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String manualProductionText(
+    String rules,
     int bomberRounds,
     int maxRate,
     int upgradeUntil,
     int batteryCost,
     int maxBatteries,
   ) {
-    return 'Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n• Bombers: as many as the production every $bomberRounds rounds.\n• Upgrade: takes as many rounds as the production and raises it by 1, up to $maxRate. Below $upgradeUntil it goes on by itself.\n• Battery: the first costs as much as $batteryCost fighters, each further one $batteryCost more. At most $maxBatteries per star.\n\nSwitching loses the progress.';
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other':
+          '• Bombers: as many as the production every $bomberRounds rounds.\n',
+    });
+    String _temp1 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other':
+          '\n• Battery: the first costs as much as $batteryCost fighters, each further one $batteryCost more. At most $maxBatteries per star.',
+    });
+    return 'Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n$_temp0• Upgrade: takes as many rounds as the production and raises it by 1, up to $maxRate. Below $upgradeUntil it goes on by itself.$_temp1\n\nSwitching loses the progress.';
   }
 
   @override
   String get manualFleets => 'Fleets';
 
   @override
-  String manualFleetsText(int tiredFrom, int tiredness, int minMorale) {
-    return 'A fleet flies for at least one round and cannot turn back. Bombers are slower, and a mixed fleet is as fast as its bombers.\n\nFighters get tired on long ways: from round $tiredFrom on they lose $tiredness % of their strength in attack per round, down to $minMorale % at worst. Bombers do not get tired.\n\nWith \"Every round\", a star sends everything above the garrison you chose to another own star by itself. This shows as a dotted line and can be stopped at the star.';
+  String manualFleetsText(
+    String rules,
+    int tiredFrom,
+    int tiredness,
+    int minMorale,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other':
+          ' Bombers are slower, and a mixed fleet is as fast as its bombers.\n\nFighters get tired on long ways: from round $tiredFrom on they lose $tiredness % of their strength in attack per round, down to $minMorale % at worst. Bombers do not get tired.',
+    });
+    return 'A fleet flies for at least one round and cannot turn back.$_temp0\n\nWith \"Every round\", a star sends everything above the garrison you chose to another own star by itself. This shows as a dotted line and can be stopped at the star.';
   }
 
   @override
   String get manualBattle => 'Battle';
 
   @override
-  String manualBattleText(int conquestLoss) {
-    return 'Help arrives before the attackers. If there are several, the strongest one fights first.\n\nDefenders shoot more often, depending on the setting of the game. So you mostly need clearly more ships than the enemy. When sending, you see the chance if the garrison is known.\n\nIf you take the star of a player, its production drops by $conquestLoss and half of the batteries remain. Neutral stars lose no production.\n\nIf nobody is left in the end, the star stays with the defender.';
+  String manualBattleText(String rules, int conquestLoss) {
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other': ' and half of the batteries remain',
+    });
+    return 'Help arrives before the attackers. If there are several, the strongest one fights first.\n\nDefenders shoot more often, depending on the setting of the game. So you mostly need clearly more ships than the enemy. When sending, you see the chance if the garrison is known.\n\nIf you take the star of a player, its production drops by $conquestLoss$_temp0. Neutral stars lose no production.\n\nIf nobody is left in the end, the star stays with the defender.';
   }
 
   @override
@@ -676,8 +730,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualFog => 'Fog and radar';
 
   @override
-  String get manualFogText =>
-      'You see only what is close to your stars: who owns a star, what it produces and how many batteries it has. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.';
+  String manualFogText(String rules) {
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': 'who owns a star and what it produces',
+      'other':
+          'who owns a star, what it produces and how many batteries it has',
+    });
+    return 'You see only what is close to your stars: $_temp0. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.';
+  }
 
   @override
   String get manualUprisings => 'Uprisings';
@@ -704,8 +764,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualOpponents => 'Players';
 
   @override
-  String get manualOpponentsText =>
-      'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.';
+  String manualOpponentsText(String rules) {
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': 'three',
+      'other': 'four',
+    });
+    String _temp1 = intl.Intl.selectLogic(rules, {
+      'basic': ' and rarely upgrades',
+      'other': ', rarely upgrades and forms no alliances',
+    });
+    String _temp2 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other': '\n• Fortress: builds many batteries at its border.',
+    });
+    return 'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are $_temp0 kinds:\n• Balanced\n• Rusher: attacks early$_temp1.$_temp2\n• Economy: upgrades first. The easiest one in a game for two.';
+  }
 
   @override
   String get details => 'Details';

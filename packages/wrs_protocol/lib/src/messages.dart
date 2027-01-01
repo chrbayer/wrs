@@ -2,7 +2,7 @@ import 'package:wrs_core/wrs_core.dart';
 
 /// Increased whenever app and server of different versions would no longer
 /// understand each other. This includes changes to the rules.
-const protocolVersion = 2;
+const protocolVersion = 3;
 
 /// Missed rounds in a row after which the computer takes over.
 const maxMissed = 3;

@@ -57,6 +57,18 @@ class _CreateScreenState extends State<CreateScreen> {
 
   int get _count => _config.players - 1;
 
+  List<SeatKind> get _suited => [
+    for (final k in _kinds)
+      if (k != SeatKind.fortress || !_config.rules.isBasic) k,
+  ];
+
+  void _change(ViewConfig config) => setState(() {
+    _config = config;
+    for (final (i, k) in _others.indexed) {
+      if (!_suited.contains(k)) _others[i] = SeatKind.computer;
+    }
+  });
+
   @override
   void initState() {
     super.initState();
@@ -186,6 +198,7 @@ class _CreateScreenState extends State<CreateScreen> {
           ),
         NameField(_name, focusNode: _nameFocus, isMissing: _nameMissing),
         const SizedBox(height: 16),
+        RulesChoice(config: _config, onChanged: _change),
         Choice(
           title: l.players,
           values: const [2, 3, 4],
@@ -202,7 +215,7 @@ class _CreateScreenState extends State<CreateScreen> {
               isExpanded: true,
               value: _others[i],
               items: [
-                for (final k in _kinds)
+                for (final k in _suited)
                   DropdownMenuItem(value: k, child: Text(_kindName(l, k))),
               ],
               onChanged: (k) => setState(() => _others[i] = k!),
@@ -250,10 +263,7 @@ class _CreateScreenState extends State<CreateScreen> {
             padding: const EdgeInsets.only(bottom: 16),
             child: Text(l.visibleNeedsLimit, style: small),
           ),
-        GameOptions(
-          config: _config,
-          onChanged: (c) => setState(() => _config = c),
-        ),
+        GameOptions(config: _config, onChanged: _change),
       ],
     );
   }

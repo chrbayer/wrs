@@ -87,7 +87,7 @@
 | ST-08b | Bombers are delivered in full batches (`production_rate`) every 2 turns | ✅ Done |
 | ST-09 | Bombers participating in attacks shall cause production damage to the target system | ✅ Done |
 | ST-10 | Production damage from bombers shall scale with attacker/defender ratio (max 3) **➜ Neubau:** At least 4 bombers are needed to do any damage. | ✅ Done |
-| ST-11 | Fighter morale decreases on long travel (>`FIGHTER_MORALE_THRESHOLD` turns), reducing attack power by `FIGHTER_MORALE_PENALTY` per turn (min `FIGHTER_MORALE_MIN`) | ✅ Done |
+| ST-11 | Fighter morale decreases on long travel (>`FIGHTER_MORALE_THRESHOLD` turns), reducing attack power by `FIGHTER_MORALE_PENALTY` per turn (min `FIGHTER_MORALE_MIN`) **➜ Neubau:** Only with the standard rules. | ✅ Done |
 | ST-12 | Bomber morale is unaffected by travel distance | ✅ Done |
 
 ---
@@ -403,7 +403,7 @@
 |-------|-----------------------------------------------------------------------------|--------|
 | GS-01 | The setup screen shall offer a Galaxy Size option: Small (`8+n×3`), Medium (`15+n×5`, default), Large (`22+n×7`) — where n = player count | ✅ Done |
 | GS-02 | The setup screen shall offer a Combat Balance option: Aggressive (`defender_bonus=1.0`), Standard (default, `1.5`), Defensive (`2.0`) | ✅ Done |
-| GS-03 | The setup screen shall offer a Fog of War toggle: On (default) / Off. In multiplayer, FoW-Off sends the full unfiltered game state to all players | ✅ Done |
+| GS-03 | The setup screen shall offer a Fog of War toggle: On (default) / Off. In multiplayer, FoW-Off sends the full unfiltered game state to all players **➜ Neubau:** With the basic rules the default is Off. | ✅ Done |
 | GS-04 | The setup screen shall offer a Victory Condition option: Conquest (default), Dominance 75 %, Dominance 60 % **➜ Neubau:** Dominance 75 % is the default. | ✅ Done |
 | GS-05 | Dominance victory is triggered when one player controls ≥ the threshold of the total map production rate (all systems including neutral and rebel). Basis = full map, not only owned systems | ✅ Done |
 | GS-06 | All game settings shall be transmitted to the server in the `create_game` settings dict and stored in `GameSession` | ✅ Done |
@@ -415,7 +415,7 @@
 | GS-12 | SP game settings (galaxy size, combat balance, FoW, victory condition, player count, human/AI + tactic per slot) shall be persisted to `user://settings.cfg [sp]` when the game is started and restored on next app launch so the setup screen opens with the last-used configuration | ✅ Done |
 | GS-13 | MP game creation settings (galaxy size, combat balance, FoW, victory condition, slow mode, turn deadline hour, AI-takeover threshold, public flag) shall be persisted to `user://settings.cfg [mp]` when a game is created and restored when the multiplayer lobby opens; SP and MP settings are stored in separate sections and do not affect each other **➜ Neubau:** Together with the kinds of the places and the time per round. Not whether everybody can see the game, so that none becomes public unnoticed. | ✅ Done |
 | GS-20 | The MP lobby's server address field (`server_address`, `user://settings.cfg [mp]`) shall be persisted on every edit — typing, the Secure checkbox, or "Use Public Server" — not only when a game is created (unlike the other GS-13 fields), since the lobby scene is recreated on every screen switch and would otherwise reset to the `ws(s)://127.0.0.1:7778` default and lose whatever address the player had entered. **[#59]** The same applies to the player NAME (`player_name`): it was the one connect field not persisted, so after a restart every reconnect arrived under the generic `player_default_name` default instead of the name the slot already carried, silently renaming that player mid-game. The saved name is only restored into an EMPTY field, so it never overwrites something the player just typed **➜ Neubau:** Remembered when a game is created or joined, or the open games are looked at. | ✅ Done |
-| GS-14 | The setup screen shall offer a **Rebellions** toggle: On (default) / Off. When off, `_process_rebellions()` is skipped entirely each turn — no uprisings can trigger. | ✅ Done |
+| GS-14 | The setup screen shall offer a **Rebellions** toggle: On (default) / Off. When off, `_process_rebellions()` is skipped entirely each turn — no uprisings can trigger. **➜ Neubau:** Only offered with the standard rules. | ✅ Done |
 | GS-15 | The setup screen shall offer a **Marauders** toggle: On (default) / Off. When off, `_process_marauders()` is skipped entirely each turn — no marauder fleets spawn. **➜ Neubau:** Option, not built. | ✅ Done |
 | GS-16 | The setup screen shall offer a **Contested Systems** toggle: Off (default) / On. When off, `_init_contested_systems()` is not called at game start and `_process_contested()` is skipped each turn — no gold-ring objectives, no bounties, no rotation. **➜ Neubau:** Option, not built. | ✅ Done |
 | GS-17 | GS-14–GS-16 are exposed as CLI flags in `simulation_runner.gd`: `--rebels=0\|1` (default 1), `--marauders=0\|1` (default 1; `--raiders` accepted as alias), `--contested=0\|1` (default 0). The active values are recorded in the `config` block of `summary.json`. **➜ Neubau:** The simulator has switches of its own, see SIM. | ✅ Done |
@@ -1390,7 +1390,7 @@
 ---
 
 ## Ruleset — Optional Modules (FUT-45)
-> **➜ Neubau:** No ruleset or presets. Fog, uprisings and alliances can be switched off one by one for a new game.
+> **➜ Neubau:** Two sets of rules instead of modules and presets. Basic: only fighters that never get tired, no batteries, no uprisings, no alliances, fog off but can be added. Standard: everything; fog, uprisings and alliances can be switched off one by one.
 
 > Which optional mechanics are active is one game-wide setting, not a scatter of flags. `Ruleset`
 > (`scripts/ruleset.gd`) is the canonical config; it is built once per game, normalised against a dependency
@@ -1401,13 +1401,13 @@
 
 | ID    | Requirement | Status |
 |-------|-------------|--------|
-| RS-01 | **Base mechanics are never switchable** and shall not be represented in the ruleset: star systems and production, fighters/bombers, combat, movement, **batteries**, **production upgrades**, **standing orders**, and the conquest/dominance victory conditions. Turning any of them off would not leave a game. | ✅ Done |
-| RS-02 | Exactly twelve optional modules shall be toggleable: `fow`, `rebellion`, `marauders`, `contested`, `diplomacy`, `allied_victory`, `stations`, `shields`, `raid_mode`, `patrols`, `intercept`, `carriers`. `raid_mode` is the FUT-42 hit-and-run **fleet order**, not the marauder faction (see RS-19). | ✅ Done |
-| RS-03 | The default for a new game shall be **FULL** (every module on) — identical to pre-FUT-45 behaviour. Presets are templates that set the toggles, never a hidden second source of truth. | ✅ Done |
+| RS-01 | **Base mechanics are never switchable** and shall not be represented in the ruleset: star systems and production, fighters/bombers, combat, movement, **batteries**, **production upgrades**, **standing orders**, and the conquest/dominance victory conditions. Turning any of them off would not leave a game. **➜ Neubau:** Bombers and batteries exist only with the standard rules. | ✅ Done |
+| RS-02 | Exactly twelve optional modules shall be toggleable: `fow`, `rebellion`, `marauders`, `contested`, `diplomacy`, `allied_victory`, `stations`, `shields`, `raid_mode`, `patrols`, `intercept`, `carriers`. `raid_mode` is the FUT-42 hit-and-run **fleet order**, not the marauder faction (see RS-19). **➜ Neubau:** Only fog, uprisings and alliances can be switched, the last two only with the standard rules. | ✅ Done |
+| RS-03 | The default for a new game shall be **FULL** (every module on) — identical to pre-FUT-45 behaviour. Presets are templates that set the toggles, never a hidden second source of truth. **➜ Neubau:** The default is Standard. | ✅ Done |
 | RS-04 | `normalize()` shall enforce the dependency graph and be **idempotent**, called after every field change (preset, `from_dict`, UI edit): without `diplomacy` there is no `allied_victory` (no alliances → no shared win); without `stations` there are no `carriers` (a carrier is built at a station). `carriers` shall deliberately **not** force `intercept` on: the ruleset is a shared, symmetric setting, so "carriers on, intercept off" is a legitimate meta choice for everyone, not an unfair advantage. Shields depend only on batteries, which are base — no gate. | ✅ Done |
 | RS-05 | `Ruleset.KEYS` shall define the canonical key order used for serialisation and iteration, so a ruleset dictionary round-trips stably. | ✅ Done |
 | RS-06 | **Migration:** `from_dict` shall default a **missing** key to `true` — a save, setup config or network snapshot predating a field had that module on (FULL) — and shall always normalise, so a restored config can never violate the dependency graph. | ✅ Done |
-| RS-07 | Three presets shall exist, each returning a fresh normalised ruleset: **FULL** (everything on), **AI_FRIENDLY** (drops `stations`, `shields`, `patrols`, `intercept`, `carriers` — the modules the AI does not use well: stations and shields are near-inert for the LLM, patrols/intercept/carriers are human-only), and **CLASSIC** (base + diplomacy + rebellion + FoW + marauders only). "Custom" is a display state, not a preset — selecting it changes nothing. | ✅ Done |
+| RS-07 | Three presets shall exist, each returning a fresh normalised ruleset: **FULL** (everything on), **AI_FRIENDLY** (drops `stations`, `shields`, `patrols`, `intercept`, `carriers` — the modules the AI does not use well: stations and shields are near-inert for the LLM, patrols/intercept/carriers are human-only), and **CLASSIC** (base + diplomacy + rebellion + FoW + marauders only). "Custom" is a display state, not a preset — selecting it changes nothing. **➜ Neubau:** Two sets of rules, Basic and Standard. | ✅ Done |
 | RS-08 | `_finalize_ruleset()` shall build `game_ruleset` from the legacy `game_*_enabled` bools and normalise it at **every** entry path — new single-player game, MP server game, simulation, and restored game — and shall write the normalised result back onto those bools, so a dependency-violating UI state cannot survive into a running game. | ✅ Done |
 
 ### Single-Player Setup

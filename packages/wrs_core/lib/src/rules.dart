@@ -83,6 +83,25 @@ abstract final class Rules {
   static const hitPercent = 30;
 }
 
+/// How many of the rules are used. The names are part of saved games.
+enum RuleSet {
+  /// Only fighters, which never get tired, no uprisings and no pacts.
+  basic,
+  standard;
+
+  bool get isBasic => this == basic;
+
+  /// Only a suggestion, as fog can be chosen with all rules.
+  bool get suggestsFog => !isBasic;
+
+  /// What is left of the attack of fighters after a journey, in percent.
+  int moraleAfter(int rounds) {
+    if (isBasic) return 100;
+    final left = 100 - (rounds - Rules.freshRounds) * Rules.tiredness;
+    return left.clamp(Rules.minMorale, 100);
+  }
+}
+
 enum GalaxySize {
   small(8, 3),
   medium(15, 5),
@@ -131,12 +150,6 @@ enum BlipSize {
   final int from, range;
 
   static BlipSize of(int ships) => values.lastWhere((s) => ships >= s.from);
-}
-
-/// What is left of the attack of fighters after a journey, in percent.
-int moraleAfter(int rounds) {
-  final left = 100 - (rounds - Rules.freshRounds) * Rules.tiredness;
-  return left.clamp(Rules.minMorale, 100);
 }
 
 /// Rounds needed for a way, at least one. Without roots, so it is the same on

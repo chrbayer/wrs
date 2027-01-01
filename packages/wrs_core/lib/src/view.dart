@@ -270,6 +270,7 @@ class PlayerView {
         final own = stars[star];
         if (own == null) return Violation.unknownStar;
         if (own.owner != player) return Violation.notYourStar;
+        if (!production.isIn(config.rules)) return Violation.notInRules;
         if (production == Production.upgrade && own.rate >= Rules.maxRate) {
           return Violation.fullyUpgraded;
         }
@@ -420,9 +421,11 @@ class ViewConfig {
     this.victory,
     this.fog,
     this.balance,
-    this.uprisings,
-    this.pacts,
-  );
+    bool uprisings,
+    bool pacts, {
+    required this.rules,
+  }) : uprisings = uprisings && rules != RuleSet.basic,
+       pacts = pacts && rules != RuleSet.basic;
 
   ViewConfig.of(GameConfig c)
     : this(
@@ -433,24 +436,30 @@ class ViewConfig {
         c.balance,
         c.uprisings,
         c.pacts,
+        rules: c.rules,
       );
 
   ViewConfig.fromJson(Map<String, dynamic> j)
-    : players = j['players'] as int,
-      size = GalaxySize.values.byName(j['size'] as String),
-      victory = Victory.values.byName(j['victory'] as String),
-      fog = j['fog'] as bool,
-      balance = Balance.values.byName(j['balance'] as String),
-      uprisings = j['uprisings'] as bool,
-      pacts = j['pacts'] as bool;
+    : this(
+        j['players'] as int,
+        GalaxySize.values.byName(j['size'] as String),
+        Victory.values.byName(j['victory'] as String),
+        j['fog'] as bool,
+        Balance.values.byName(j['balance'] as String),
+        j['uprisings'] as bool,
+        j['pacts'] as bool,
+        rules: RuleSet.values.byName(j['rules'] as String),
+      );
 
   final int players;
   final GalaxySize size;
   final Victory victory;
   final bool fog;
   final Balance balance;
-  final bool uprisings;
-  final bool pacts;
+
+  /// Never with the basic rules.
+  final bool uprisings, pacts;
+  final RuleSet rules;
 
   /// For a new game with these settings.
   GameConfig withSeed(int seed) => GameConfig(
@@ -462,6 +471,7 @@ class ViewConfig {
     balance: balance,
     uprisings: uprisings,
     pacts: pacts,
+    rules: rules,
   );
 
   Map<String, dynamic> toJson() => {
@@ -472,6 +482,7 @@ class ViewConfig {
     'balance': balance.name,
     'uprisings': uprisings,
     'pacts': pacts,
+    'rules': rules.name,
   };
 }
 

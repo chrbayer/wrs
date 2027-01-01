@@ -80,6 +80,7 @@ extension GameTexts on AppLocalizations {
 
   /// The settings of a game in one line.
   String settings(ViewConfig config) => [
+    rulesName(config.rules),
     size(config.size),
     goalName(config.victory),
     '$balance: ${balanceName(config.balance)}',
@@ -87,6 +88,16 @@ extension GameTexts on AppLocalizations {
     if (config.uprisings) uprisings,
     if (config.pacts && config.players > 2) pacts,
   ].join(' · ');
+
+  String rulesName(RuleSet rules) => switch (rules) {
+    RuleSet.basic => rulesBasic,
+    RuleSet.standard => rulesStandard,
+  };
+
+  String rulesHint(RuleSet rules) => switch (rules) {
+    RuleSet.basic => rulesBasicHint,
+    RuleSet.standard => rulesStandardHint,
+  };
 
   String size(GalaxySize size) => switch (size) {
     GalaxySize.small => sizeSmall,

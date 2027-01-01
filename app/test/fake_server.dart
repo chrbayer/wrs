@@ -48,6 +48,7 @@ class FakeServer {
     Balance.standard,
     true,
     true,
+    rules: RuleSet.standard,
   );
 
   GameInfo get info => GameInfo(

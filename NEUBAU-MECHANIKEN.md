@@ -1,7 +1,7 @@
 # Neubau: Liste aller Spielmechaniken
 
 > Stand 2026-12-31. Christoph hat die Einstufung an diesem Tag bestätigt: am Anfang möglichst einfach, dann erweitern. Die Spalte „Entscheidung" ist für spätere Änderungen.
-> Quelle der Regeln ist `REQUIREMENTS.md` (Kennungen in Klammern). **Stufe 1 ist gebaut.** Aus Stufe 2 sind fertig: Bomber, Batterien, gezielte Zerstörung, Jägermoral, Kampfbalance, Radarpunkte, Aufstände (einfache Fassung), Daueraufträge, Taktiken, Hotseat, Bündnisse zu zweit, Handbuch, ausführliche Kampfberichte, Netzwerk. **Damit ist Stufe 2 vollständig**, alles Weitere sind Optionen. Die geltenden Regeln stehen in [docs/regeln.md](docs/regeln.md).
+> Quelle der Regeln ist `REQUIREMENTS.md` (Kennungen in Klammern). **Stufe 1 ist gebaut.** Aus Stufe 2 sind fertig: Bomber, Batterien, gezielte Zerstörung, Jägermoral, Kampfbalance, Radarpunkte, Aufstände (einfache Fassung), Daueraufträge, Taktiken, Hotseat, Bündnisse zu zweit, Regelstufen, Handbuch, ausführliche Kampfberichte, Netzwerk. **Damit ist Stufe 2 vollständig**, alles Weitere sind Optionen. Die geltenden Regeln stehen in [docs/regeln.md](docs/regeln.md).
 
 ## Grundsatz
 
@@ -37,6 +37,7 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Verteidigungsbatterien (DB, C-10a) | bis 5 je Stern | **2** | Gegenstück zu Bombern, zusammen einführen | |
 | Daueraufträge (FUT-21) | automatische Transfers | **2** | nimmt Routinearbeit ab, vor allem auf dem Handy | |
 | Kartengröße, Kampfbalance (GS-01, GS-02) | je 3 Stufen | **2** | nur Einstellungen | |
+| Regelstufen (RS) | 13 Schalter, 3 Vorlagen | **2** | leichter Einstieg, wenige Schalter | 2027-01-01: fertig, Basis und Standard. Spätere Optionen werden eine dritte Stufe „Erweitert“, einzeln zuschaltbar |
 
 ## 2. Feinheiten im Kampf
 

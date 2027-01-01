@@ -158,6 +158,16 @@ void main() {
       await tester.tap(find.text('Neues Spiel'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-neues-spiel');
+      await tester.tap(find.text('Basis'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-neues-spiel-basis');
+      await tester.scrollUntilVisible(find.text('Spiel starten'), 100);
+      await tester.ensureVisible(find.text('Spiel starten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spiel starten'));
+      await tester.pumpAndSettle();
+      await tapStar(tester, localSession(tester).view.ownStars.first.id);
+      await picture(tester, '$name-basis');
     });
 
     testWidgets('$name, pacts', (tester) async {

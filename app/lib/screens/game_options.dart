@@ -14,6 +14,7 @@ const standardOptions = ViewConfig(
   Balance.standard,
   true,
   true,
+  rules: RuleSet.standard,
 );
 
 extension ChangeOptions on ViewConfig {
@@ -25,6 +26,7 @@ extension ChangeOptions on ViewConfig {
     Balance? balance,
     bool? uprisings,
     bool? pacts,
+    RuleSet? rules,
   }) => ViewConfig(
     players ?? this.players,
     size ?? this.size,
@@ -33,10 +35,42 @@ extension ChangeOptions on ViewConfig {
     balance ?? this.balance,
     uprisings ?? this.uprisings,
     pacts ?? this.pacts,
+    rules: rules ?? this.rules,
   );
+
+  /// With everything that belongs to [rules].
+  ViewConfig withRules(RuleSet rules) => rules == this.rules
+      ? this
+      : copyWith(
+          rules: rules,
+          fog: rules.suggestsFog,
+          uprisings: true,
+          pacts: true,
+        );
 }
 
-/// The rules of a new game, on this device or online.
+class RulesChoice extends StatelessWidget {
+  const RulesChoice({super.key, required this.config, required this.onChanged});
+
+  final ViewConfig config;
+  final void Function(ViewConfig config) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Choice(
+      title: l.rules,
+      values: RuleSet.values,
+      selected: config.rules,
+      name: l.rulesName,
+      hint: l.rulesHint(config.rules),
+      onChanged: (r) => onChanged(config.withRules(r)),
+    );
+  }
+}
+
+/// The other settings of a new game, on this device or online. Only those that
+/// exist with its rules.
 class GameOptions extends StatelessWidget {
   const GameOptions({super.key, required this.config, required this.onChanged});
 
@@ -79,14 +113,15 @@ class GameOptions extends StatelessWidget {
           value: config.fog,
           onChanged: (on) => onChanged(config.copyWith(fog: on)),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l.uprisings),
-          subtitle: Text(l.uprisingsHint),
-          value: config.uprisings,
-          onChanged: (on) => onChanged(config.copyWith(uprisings: on)),
-        ),
-        if (config.players > 2)
+        if (!config.rules.isBasic)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l.uprisings),
+            subtitle: Text(l.uprisingsHint),
+            value: config.uprisings,
+            onChanged: (on) => onChanged(config.copyWith(uprisings: on)),
+          ),
+        if (!config.rules.isBasic && config.players > 2)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l.pacts),

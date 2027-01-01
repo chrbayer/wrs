@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
@@ -23,6 +24,21 @@ class NewGameScreen extends StatefulWidget {
 class _NewGameScreenState extends State<NewGameScreen> {
   ViewConfig _config = standardOptions;
   int get _players => _config.players;
+
+  List<Seat> get _seats {
+    final suited = Character.suited(_config.rules);
+    return [
+      for (final s in Seat.values)
+        if (s.character == null || suited.contains(s.character)) s,
+    ];
+  }
+
+  void _change(ViewConfig config) => setState(() {
+    _config = config;
+    for (final (i, s) in _others.indexed) {
+      if (!_seats.contains(s)) _others[i] = null;
+    }
+  });
 
   /// The places after the first one, which is always a human. Null is a
   /// computer of any kind.
@@ -64,7 +80,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
       }),
     );
     final random = Random();
-    final computers = Seat.values.where((s) => s.character != null).toList();
+    final computers = _seats.where((s) => s.character != null).toList();
     final state = newGame(_config.withSeed(random.nextInt(1 << 32)));
     Navigator.pop(
       context,
@@ -92,6 +108,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                RulesChoice(config: _config, onChanged: _change),
                 Choice(
                   title: l.players,
                   values: const [2, 3, 4],
@@ -108,7 +125,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
                       isExpanded: true,
                       value: _others[i],
                       items: [
-                        for (final s in [null, ...Seat.values])
+                        for (final s in [null, ..._seats])
                           DropdownMenuItem(
                             value: s,
                             child: Text(l.seatName(s)),
@@ -118,10 +135,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
                     ),
                   ),
                 const SizedBox(height: 16),
-                GameOptions(
-                  config: _config,
-                  onChanged: (c) => setState(() => _config = c),
-                ),
+                GameOptions(config: _config, onChanged: _change),
                 const SizedBox(height: 16),
                 FilledButton(onPressed: _start, child: Text(l.start)),
               ],

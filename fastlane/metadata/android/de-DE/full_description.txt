@@ -8,6 +8,7 @@ Ein Heimatstern, ein paar Schiffe und ringsum unbekannte Sterne. Erobere sie, ba
 
 <b>Einfach zu lernen, schwer zu beherrschen</b>
 
+* Zwei Regelstufen: Basis nur mit Jägern zum Kennenlernen, Standard mit allem
 * Jäger, Bomber und Batterien
 * Nebel: Du siehst nur, was in der Nähe deiner Sterne liegt, und dein Radar meldet fremde Flotten
 * Bündnisse mit gemeinsamen Angriffen und geteilter Sicht

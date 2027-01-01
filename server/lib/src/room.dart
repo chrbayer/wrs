@@ -160,7 +160,9 @@ class Room {
       _random.nextInt(1 << 20) * 0x100000000 + _random.nextInt(1 << 32);
 
   Future<void> _start() async {
-    final kinds = [for (final c in Character.values) c.name];
+    final kinds = [
+      for (final c in Character.suited(_game.request.config.rules)) c.name,
+    ];
     for (final s in _seats) {
       if (s.kind.isFree || s.kind == SeatKind.computer) {
         s.kind = SeatKind.values.byName(kinds[_random.nextInt(kinds.length)]);

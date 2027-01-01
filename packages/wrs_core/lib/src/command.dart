@@ -110,6 +110,8 @@ class EndPact extends Command {
 
 /// Why a command is not possible.
 enum Violation {
+  /// Does not exist with the rules of this game.
+  notInRules,
   gameOver,
   unknownStar,
   notYourStar,

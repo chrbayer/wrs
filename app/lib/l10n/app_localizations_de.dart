@@ -372,6 +372,23 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get rules => 'Regeln';
+
+  @override
+  String get rulesBasic => 'Basis';
+
+  @override
+  String get rulesBasicHint =>
+      'Nur Jäger, und alles ist von Anfang an zu sehen. Gut zum Kennenlernen.';
+
+  @override
+  String get rulesStandard => 'Standard';
+
+  @override
+  String get rulesStandardHint =>
+      'Mit Bombern und Batterien, Nebel, müden Jägern, Aufständen und Bündnissen.';
+
+  @override
   String get balance => 'Verteidiger';
 
   @override
@@ -599,11 +616,23 @@ class AppLocalizationsDe extends AppLocalizations {
       'Du beginnst mit einem Heimatstern und willst die Galaxie beherrschen.\n\nJe nach Siegbedingung gewinnt, wer als Letzter übrig ist oder wer zuerst den gewählten Anteil an der Produktion der ganzen Karte hält. Der letzte übrige Spieler gewinnt immer.\n\nWer weder Sterne noch Flotten hat, scheidet aus.';
 
   @override
+  String get manualRules => 'Basis und Standard';
+
+  @override
+  String get manualRulesText =>
+      'Vor einem neuen Spiel wählst du die Regeln:\n\n• Basis: Es gibt nur Jäger, und alles ist von Anfang an zu sehen. Gut zum Kennenlernen. Den Nebel kannst du zuschalten.\n• Standard: Dazu kommen Bomber und Batterien, der Nebel, müde Jäger, Aufstände und Bündnisse. Nebel, Aufstände und Bündnisse kannst du einzeln abschalten.\n\nÖffnest du die Anleitung in einer Partie, zeigt sie nur, was dort gilt.';
+
+  @override
   String get manualRound => 'Eine Runde';
 
   @override
-  String get manualRoundText =>
-      'Alle planen gleichzeitig und niemand sieht die Befehle der anderen. Bis zum Ende der Runde kannst du alles zurücknehmen.\n\nDanach geschieht der Reihe nach:\n1. Flotten starten.\n2. Sterne produzieren.\n3. Aufstände brechen aus.\n4. Flotten kommen an und kämpfen.\n\nNeue Schiffe können also erst in der nächsten Runde losfliegen, verteidigen ihren Stern aber sofort.';
+  String manualRoundText(String uprisings) {
+    String _temp0 = intl.Intl.selectLogic(uprisings, {
+      'false': '3',
+      'other': '3. Aufstände brechen aus.\n4',
+    });
+    return 'Alle planen gleichzeitig und niemand sieht die Befehle der anderen. Bis zum Ende der Runde kannst du alles zurücknehmen.\n\nDanach geschieht der Reihe nach:\n1. Flotten starten.\n2. Sterne produzieren.\n$_temp0. Flotten kommen an und kämpfen.\n\nNeue Schiffe können also erst in der nächsten Runde losfliegen, verteidigen ihren Stern aber sofort.';
+  }
 
   @override
   String get manualControls => 'Bedienung';
@@ -617,29 +646,54 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String manualProductionText(
+    String rules,
     int bomberRounds,
     int maxRate,
     int upgradeUntil,
     int batteryCost,
     int maxBatteries,
   ) {
-    return 'Jeder deiner Sterne arbeitet an einer Sache:\n\n• Jäger: in jeder Runde so viele wie die Produktion.\n• Bomber: alle $bomberRounds Runden so viele wie die Produktion.\n• Ausbau: dauert so viele Runden wie die Produktion und erhöht sie um 1, höchstens auf $maxRate. Unter $upgradeUntil geht es von selbst weiter.\n• Batterie: Die erste kostet so viel wie $batteryCost Jäger, jede weitere $batteryCost mehr. Höchstens $maxBatteries je Stern.\n\nUmschalten verwirft den Fortschritt.';
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other':
+          '• Bomber: alle $bomberRounds Runden so viele wie die Produktion.\n',
+    });
+    String _temp1 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other':
+          '\n• Batterie: Die erste kostet so viel wie $batteryCost Jäger, jede weitere $batteryCost mehr. Höchstens $maxBatteries je Stern.',
+    });
+    return 'Jeder deiner Sterne arbeitet an einer Sache:\n\n• Jäger: in jeder Runde so viele wie die Produktion.\n$_temp0• Ausbau: dauert so viele Runden wie die Produktion und erhöht sie um 1, höchstens auf $maxRate. Unter $upgradeUntil geht es von selbst weiter.$_temp1\n\nUmschalten verwirft den Fortschritt.';
   }
 
   @override
   String get manualFleets => 'Flotten';
 
   @override
-  String manualFleetsText(int tiredFrom, int tiredness, int minMorale) {
-    return 'Eine Flotte fliegt mindestens eine Runde und kann nicht umkehren. Bomber sind langsamer, eine gemischte Flotte fliegt so schnell wie ihre Bomber.\n\nAuf langen Reisen werden Jäger müde: Ab der $tiredFrom. Runde verlieren sie je Runde $tiredness % Kampfkraft im Angriff, höchstens bis auf $minMorale %. Bomber werden nicht müde.\n\nMit „Jede Runde“ schickt ein Stern von selbst alles, was über deiner gewählten Besatzung liegt, zu einem anderen eigenen Stern. Der Auftrag ist als gepunktete Linie zu sehen und lässt sich am Stern beenden.';
+  String manualFleetsText(
+    String rules,
+    int tiredFrom,
+    int tiredness,
+    int minMorale,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other':
+          ' Bomber sind langsamer, eine gemischte Flotte fliegt so schnell wie ihre Bomber.\n\nAuf langen Reisen werden Jäger müde: Ab der $tiredFrom. Runde verlieren sie je Runde $tiredness % Kampfkraft im Angriff, höchstens bis auf $minMorale %. Bomber werden nicht müde.',
+    });
+    return 'Eine Flotte fliegt mindestens eine Runde und kann nicht umkehren.$_temp0\n\nMit „Jede Runde“ schickt ein Stern von selbst alles, was über deiner gewählten Besatzung liegt, zu einem anderen eigenen Stern. Der Auftrag ist als gepunktete Linie zu sehen und lässt sich am Stern beenden.';
   }
 
   @override
   String get manualBattle => 'Kampf';
 
   @override
-  String manualBattleText(int conquestLoss) {
-    return 'Verstärkung kommt vor den Angreifern an. Greifen mehrere an, kämpft der stärkste zuerst.\n\nVerteidiger schießen häufiger, je nach Einstellung beim Spielstart. Du brauchst also meist deutlich mehr Schiffe als der Gegner. Beim Schicken siehst du die Chance, wenn die Besatzung bekannt ist.\n\nEroberst du den Stern eines Spielers, sinkt seine Produktion um $conquestLoss und die Hälfte der Batterien bleibt. Neutrale Sterne verlieren keine Produktion.\n\nIst am Ende niemand übrig, behält der Verteidiger den Stern.';
+  String manualBattleText(String rules, int conquestLoss) {
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other': ' und die Hälfte der Batterien bleibt',
+    });
+    return 'Verstärkung kommt vor den Angreifern an. Greifen mehrere an, kämpft der stärkste zuerst.\n\nVerteidiger schießen häufiger, je nach Einstellung beim Spielstart. Du brauchst also meist deutlich mehr Schiffe als der Gegner. Beim Schicken siehst du die Chance, wenn die Besatzung bekannt ist.\n\nEroberst du den Stern eines Spielers, sinkt seine Produktion um $conquestLoss$_temp0. Neutrale Sterne verlieren keine Produktion.\n\nIst am Ende niemand übrig, behält der Verteidiger den Stern.';
   }
 
   @override
@@ -659,8 +713,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get manualFog => 'Nebel und Radar';
 
   @override
-  String get manualFogText =>
-      'Du siehst nur, was nahe bei deinen Sternen liegt: wem ein Stern gehört, was er produziert und wie viele Batterien er hat. Die Besatzung kennst du nur nach einem Kampf, sie steht dann in Klammern. Alles andere bleibt als Erinnerung blass sichtbar.\n\nFremde Flotten erscheinen als Raute auf dem Radar, wenn sie nahe an einem deiner Sterne vorbeifliegen. Große Flotten fallen von weiter weg auf. Die gepunktete Spur zeigt, woher die Flotte kam. Wohin sie will, erfährst du nicht.';
+  String manualFogText(String rules) {
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': 'wem ein Stern gehört und was er produziert',
+      'other': 'wem ein Stern gehört, was er produziert und wie viele Batterien er hat',
+    });
+    return 'Du siehst nur, was nahe bei deinen Sternen liegt: $_temp0. Die Besatzung kennst du nur nach einem Kampf, sie steht dann in Klammern. Alles andere bleibt als Erinnerung blass sichtbar.\n\nFremde Flotten erscheinen als Raute auf dem Radar, wenn sie nahe an einem deiner Sterne vorbeifliegen. Große Flotten fallen von weiter weg auf. Die gepunktete Spur zeigt, woher die Flotte kam. Wohin sie will, erfährst du nicht.';
+  }
 
   @override
   String get manualUprisings => 'Aufstände';
@@ -687,8 +746,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get manualOpponents => 'Mitspieler';
 
   @override
-  String get manualOpponentsText =>
-      'Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt vier Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus, schließt keine Bündnisse.\n• Festung: baut viele Batterien an der Grenze.\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.';
+  String manualOpponentsText(String rules) {
+    String _temp0 = intl.Intl.selectLogic(rules, {
+      'basic': 'drei',
+      'other': 'vier',
+    });
+    String _temp1 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other': ', schließt keine Bündnisse',
+    });
+    String _temp2 = intl.Intl.selectLogic(rules, {
+      'basic': '',
+      'other': '\n• Festung: baut viele Batterien an der Grenze.',
+    });
+    return 'Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt $_temp0 Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus$_temp1.$_temp2\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.';
+  }
 
   @override
   String get details => 'Einzelheiten';

@@ -419,7 +419,9 @@ class _GameScreenState extends State<GameScreen> {
               PopupMenuButton<void>(
                 itemBuilder: (_) => [
                   PopupMenuItem(
-                    onTap: () => _over(ManualScreen.open(context)),
+                    onTap: () => _over(
+                      ManualScreen.open(context, config: _session.view.config),
+                    ),
                     child: Text(FrameLocalizations.of(context).manual),
                   ),
                   PopupMenuItem(

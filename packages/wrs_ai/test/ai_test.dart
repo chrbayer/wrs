@@ -68,4 +68,33 @@ void main() {
       expect(state.winner, 1, reason: 'seed $seed');
     }
   });
+
+  test('computers finish games with the basic rules', () {
+    for (var seed = 1; seed <= 6; seed++) {
+      var state = newGame(
+        GameConfig(
+          seed: seed,
+          players: 2 + seed % 3,
+          victory: Victory.dominance75,
+          fog: seed.isEven,
+          rules: RuleSet.basic,
+        ),
+      );
+      while (state.winner == null && state.round < 400) {
+        final orders = [
+          for (var p = 0; p < state.players; p++)
+            computerCommands(
+              viewFor(state, p),
+              Character.values[(seed + p) % Character.values.length].tactic,
+            ),
+        ];
+        state = resolveRound(state, orders).state;
+      }
+      expect(state.winner, isNotNull, reason: 'seed $seed');
+      expect(
+        state.stars.any((s) => s.batteries > 0 || s.force.bombers > 0),
+        isFalse,
+      );
+    }
+  });
 }

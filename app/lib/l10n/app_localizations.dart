@@ -593,6 +593,36 @@ abstract class AppLocalizations {
   /// **'{name} now has {batteries}.'**
   String fortifiedTo(String name, String batteries);
 
+  /// No description provided for @rules.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get rules;
+
+  /// No description provided for @rulesBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get rulesBasic;
+
+  /// No description provided for @rulesBasicHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only fighters, and everything can be seen from the beginning. Good for getting to know the game.'**
+  String get rulesBasicHint;
+
+  /// No description provided for @rulesStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get rulesStandard;
+
+  /// No description provided for @rulesStandardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'With bombers and batteries, fog, tired fighters, uprisings and alliances.'**
+  String get rulesStandardHint;
+
   /// No description provided for @balance.
   ///
   /// In en, this message translates to:
@@ -959,6 +989,18 @@ abstract class AppLocalizations {
   /// **'You start with a home star and want to rule the galaxy.\n\nDepending on the goal, the last one left wins, or whoever first holds the chosen share of the production of the whole map. The last player left always wins.\n\nWhoever has neither stars nor fleets is out.'**
   String get manualGoalText;
 
+  /// No description provided for @manualRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic and standard'**
+  String get manualRules;
+
+  /// No description provided for @manualRulesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a new game you choose the rules:\n\n• Basic: there are only fighters, and everything can be seen from the beginning. Good for getting to know the game. You can add the fog.\n• Standard: adds bombers and batteries, the fog, tired fighters, uprisings and alliances. Fog, uprisings and alliances can be switched off one by one.\n\nIf you open the manual during a game, it shows only what that game has.'**
+  String get manualRulesText;
+
   /// No description provided for @manualRound.
   ///
   /// In en, this message translates to:
@@ -968,8 +1010,8 @@ abstract class AppLocalizations {
   /// No description provided for @manualRoundText.
   ///
   /// In en, this message translates to:
-  /// **'Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n3. Uprisings break out.\n4. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.'**
-  String get manualRoundText;
+  /// **'Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n{uprisings, select, false{3} other{3. Uprisings break out.\n4}}. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.'**
+  String manualRoundText(String uprisings);
 
   /// No description provided for @manualControls.
   ///
@@ -992,8 +1034,9 @@ abstract class AppLocalizations {
   /// No description provided for @manualProductionText.
   ///
   /// In en, this message translates to:
-  /// **'Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n• Bombers: as many as the production every {bomberRounds} rounds.\n• Upgrade: takes as many rounds as the production and raises it by 1, up to {maxRate}. Below {upgradeUntil} it goes on by itself.\n• Battery: the first costs as much as {batteryCost} fighters, each further one {batteryCost} more. At most {maxBatteries} per star.\n\nSwitching loses the progress.'**
+  /// **'Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n{rules, select, basic{} other{• Bombers: as many as the production every {bomberRounds} rounds.\n}}• Upgrade: takes as many rounds as the production and raises it by 1, up to {maxRate}. Below {upgradeUntil} it goes on by itself.{rules, select, basic{} other{\n• Battery: the first costs as much as {batteryCost} fighters, each further one {batteryCost} more. At most {maxBatteries} per star.}}\n\nSwitching loses the progress.'**
   String manualProductionText(
+    String rules,
     int bomberRounds,
     int maxRate,
     int upgradeUntil,
@@ -1010,8 +1053,13 @@ abstract class AppLocalizations {
   /// No description provided for @manualFleetsText.
   ///
   /// In en, this message translates to:
-  /// **'A fleet flies for at least one round and cannot turn back. Bombers are slower, and a mixed fleet is as fast as its bombers.\n\nFighters get tired on long ways: from round {tiredFrom} on they lose {tiredness} % of their strength in attack per round, down to {minMorale} % at worst. Bombers do not get tired.\n\nWith \"Every round\", a star sends everything above the garrison you chose to another own star by itself. This shows as a dotted line and can be stopped at the star.'**
-  String manualFleetsText(int tiredFrom, int tiredness, int minMorale);
+  /// **'A fleet flies for at least one round and cannot turn back.{rules, select, basic{} other{ Bombers are slower, and a mixed fleet is as fast as its bombers.\n\nFighters get tired on long ways: from round {tiredFrom} on they lose {tiredness} % of their strength in attack per round, down to {minMorale} % at worst. Bombers do not get tired.}}\n\nWith \"Every round\", a star sends everything above the garrison you chose to another own star by itself. This shows as a dotted line and can be stopped at the star.'**
+  String manualFleetsText(
+    String rules,
+    int tiredFrom,
+    int tiredness,
+    int minMorale,
+  );
 
   /// No description provided for @manualBattle.
   ///
@@ -1022,8 +1070,8 @@ abstract class AppLocalizations {
   /// No description provided for @manualBattleText.
   ///
   /// In en, this message translates to:
-  /// **'Help arrives before the attackers. If there are several, the strongest one fights first.\n\nDefenders shoot more often, depending on the setting of the game. So you mostly need clearly more ships than the enemy. When sending, you see the chance if the garrison is known.\n\nIf you take the star of a player, its production drops by {conquestLoss} and half of the batteries remain. Neutral stars lose no production.\n\nIf nobody is left in the end, the star stays with the defender.'**
-  String manualBattleText(int conquestLoss);
+  /// **'Help arrives before the attackers. If there are several, the strongest one fights first.\n\nDefenders shoot more often, depending on the setting of the game. So you mostly need clearly more ships than the enemy. When sending, you see the chance if the garrison is known.\n\nIf you take the star of a player, its production drops by {conquestLoss}{rules, select, basic{} other{ and half of the batteries remain}}. Neutral stars lose no production.\n\nIf nobody is left in the end, the star stays with the defender.'**
+  String manualBattleText(String rules, int conquestLoss);
 
   /// No description provided for @manualBombers.
   ///
@@ -1051,8 +1099,8 @@ abstract class AppLocalizations {
   /// No description provided for @manualFogText.
   ///
   /// In en, this message translates to:
-  /// **'You see only what is close to your stars: who owns a star, what it produces and how many batteries it has. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.'**
-  String get manualFogText;
+  /// **'You see only what is close to your stars: {rules, select, basic{who owns a star and what it produces} other{who owns a star, what it produces and how many batteries it has}}. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.'**
+  String manualFogText(String rules);
 
   /// No description provided for @manualUprisings.
   ///
@@ -1092,8 +1140,8 @@ abstract class AppLocalizations {
   /// No description provided for @manualOpponentsText.
   ///
   /// In en, this message translates to:
-  /// **'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.'**
-  String get manualOpponentsText;
+  /// **'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are {rules, select, basic{three} other{four}} kinds:\n• Balanced\n• Rusher: attacks early{rules, select, basic{ and rarely upgrades} other{, rarely upgrades and forms no alliances}}.{rules, select, basic{} other{\n• Fortress: builds many batteries at its border.}}\n• Economy: upgrades first. The easiest one in a game for two.'**
+  String manualOpponentsText(String rules);
 
   /// No description provided for @details.
   ///

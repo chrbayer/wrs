@@ -2,6 +2,23 @@
 
 Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`. Die Regeln des Godot-Spiels stehen in `REQUIREMENTS.md` (Kennungen in Klammern) und dienen als Vorlage.
 
+## Regelstufen
+Beim Anlegen wählt man zuerst die Stufe (`RuleSet`).
+
+| | Basis | Standard |
+|---|---|---|
+| Schiffe | nur Jäger | dazu Bomber |
+| Produktion | Jäger, Ausbau | dazu Bomber, Batterien |
+| Nebel und Radar | aus, zuschaltbar | an, abschaltbar |
+| Müde Jäger | nein | ja |
+| Aufstände | nein | an, abschaltbar |
+| Bündnisse (ab drei Spielern) | nein | an, abschaltbar |
+
+- Kartengröße, Siegbedingung und Stärke der Verteidiger sind in beiden Stufen frei wählbar.
+- Ohne Nebel sieht jeder alles: Besitzer, Besatzungen und Flotten.
+- In Basis wird die Computerart „Festung“ nicht angeboten, sie lebt von Batterien.
+- Alles Folgende beschreibt Standard. In Basis entfällt, was die Tabelle ausschließt.
+
 ## Karte
 - 2 bis 4 Spieler. Der erste Platz ist immer ein Mensch, die anderen sind Menschen am selben Gerät oder Computer (P-01a). Sterne: klein 8 + 3 je Spieler, mittel 15 + 5, groß 22 + 7. Ist kein Platz mehr, werden es weniger (U-08).
 - Sterne liegen mindestens 120 auseinander, jeder hat einen Nachbarn in höchstens 250.
@@ -37,12 +54,13 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 - *Bomber schaden der Produktion* eines Spielersterns, auch wenn der Angriff scheitert: ab 4 Bombern, die durchkommen, um 1, bei mehr Bombern als Verteidigern um 2 und bei mehr als doppelt so vielen um 3.
 
 ## Sicht
+Gilt mit eingeschaltetem Nebel.
 - Eigene Sterne sehen 250 weit: Besitzer, Produktion und Zahl der Batterien, aber nicht die Besatzung. Außer Sicht bleibt die Erinnerung.
 - Wer an einem Kampf teilnimmt, kennt danach die Besatzung, bis der Stern den Besitzer wechselt.
 - *Radar:* Eigene Sterne bemerken fremde Flotten, die in der letzten Runde nahe genug vorbeigeflogen sind: unter 10 Schiffe bis 90 Entfernung, 10 bis 29 bis 150, 30 bis 59 bis 210, ab 60 bis 250. Man erfährt Besitzer, Größenklasse und Ort, dazu den Ort der Vorrunde, wenn er auch in Reichweite war. Herkunft, Ziel und genaue Zahl bleiben unbekannt.
 
 ## Bündnisse
-Abschaltbar beim Anlegen des Spiels, nur ab drei Spielern.
+Nur in Standard, abschaltbar beim Anlegen des Spiels, nur ab drei Spielern.
 - Jeder kann höchstens ein Bündnis haben. Es entsteht, wenn beide es dem anderen anbieten; Annehmen ist ein Angebot zurück. Ein Angebot gilt 5 Runden und kann abgelehnt oder zurückgezogen werden.
 - Verbündete können sich nicht angreifen. Flotten, die beim Partner ankommen, aber vorher losgeflogen sind oder dort auf einen Stern treffen, den er inzwischen erobert hat, kehren um.
 - *Schenken:* Schiffe, die zu einem Stern des Partners geschickt werden, gehören ihm ab dem Start (AL-16).
@@ -55,7 +73,7 @@ Abschaltbar beim Anlegen des Spiels, nur ab drei Spielern.
 - Computer verbünden sich auch, außer dem Angreifer: mit jemandem, der nach ihrem Wissen nicht viel stärker ist, gegen einen Stärkeren.
 
 ## Aufstände
-Abschaltbar beim Anlegen des Spiels.
+Nur in Standard, abschaltbar beim Anlegen des Spiels.
 - Die Stärke eines Spielers ist 40 je Stern, 1 je Jäger (Bomber nach ihrem Angriffswert) und 5 je Produktion. Wer mehr als 130 % des Durchschnitts hat, muss mit Aufständen rechnen (RB-01a).
 - Die Gefahr je Stern und Runde beträgt 0,3 % für jedes Prozent über 130. Sterne mit viel Produktion sind stärker gefährdet, jede Batterie senkt die Gefahr um ein Fünftel, bei 5 Batterien gibt es keine (RB-02a, RB-06). Die App zeigt die Gefahr an jedem eigenen Stern und in der Kopfzeile.
 - Sicher sind alle Heimatsterne, auch eroberte, und der letzte Stern eines Spielers (RB-05, RB-10).
@@ -81,6 +99,7 @@ Sie halten sich an dieselben Regeln und wissen nur, was ein Mensch an ihrer Stel
 - *Wirtschaft:* baut länger aus. Zu viert gleichwertig, zu zweit die schwächste.
 
 ## Bewusste Abweichungen vom Godot-Spiel
+- Zwei Regelstufen statt einzelner Module und Vorlagen. In Basis sind auch Bomber und Batterien aus, was in Godot nie ging (RS-01, RS-07).
 - Online übernimmt der Computer erst nach drei versäumten Fristen, nicht schon bei einem Verbindungsabbruch, und man kann immer zurückkehren (MP-27, MP-35, MP-39).
 - Das Radar hängt nur von der Größenklasse ab, und die Klasse ist immer bekannt. In Godot wächst die Reichweite stufenlos und die Größe zeigt sich erst näher am Stern (EF-02, EF-05).
 - Aufstände in einfacher Fassung: Befreite Sterne bauen keine Schiffe (RB-07, RB-12), kosten beim Zurückerobern nicht mehr als andere neutrale Sterne (RB-14), und niemand läuft über (RB-15). Die Ruhe gilt auch nach einem verlorenen Stern, nicht erst nach dem Zurückerobern (RB-20).

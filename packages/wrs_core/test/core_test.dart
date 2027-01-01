@@ -746,7 +746,7 @@ void main() {
 
   test('fighters get tired on long ways', () {
     expect(
-      [for (var r = 1; r < 8; r++) moraleAfter(r)],
+      [for (var r = 1; r < 8; r++) RuleSet.standard.moraleAfter(r)],
       [
         100, 100, 80, 60, 50, 50, 50, //
       ],
@@ -981,5 +981,53 @@ void main() {
       }
       a = next.state;
     }
+  });
+
+  group('basic rules', () {
+    const config = GameConfig(seed: 1, players: 3, rules: RuleSet.basic);
+
+    test('have no uprisings and no pacts, whatever was asked for', () {
+      expect((config.uprisings, config.pacts), (false, false));
+      final view = viewFor(newGame(config), 0);
+      expect((view.config.uprisings, view.config.pacts), (false, false));
+      expect(view.check(const OfferPact(1, vision: false)), Violation.noPact);
+    });
+
+    test('know only fighters and upgrades', () {
+      final state = newGame(config);
+      final view = viewFor(state, 0), home = view.ownStars.first.id;
+      for (final production in [Production.bombers, Production.battery]) {
+        final command = SetProduction(home, production);
+        expect(view.check(command), Violation.notInRules);
+        // The engine leaves it out as well.
+        final next = resolveRound(state, [
+          [command],
+          [],
+          [],
+        ]).state;
+        expect(next.stars[home].production, Production.fighters);
+      }
+      expect(view.check(SetProduction(home, Production.upgrade)), isNull);
+    });
+
+    test('have fighters that never get tired', () {
+      final json = row(
+        [(0, 5), (1, 40), (1, 5)],
+        fleets: [landing(0, 1, 20, rounds: 6)],
+      ).toJson();
+      (json['config'] as Map<String, dynamic>)['rules'] = 'basic';
+      final result = resolveRound(GameState.fromJson(json), [[], []]);
+      expect((result.events[0].single as Battle).stages.single.morale, 100);
+    });
+  });
+
+  test('games of version 4 go on with the standard rules', () {
+    final json = newGame(const GameConfig(seed: 1)).toJson()..['version'] = 4;
+    (json['config'] as Map<String, dynamic>).remove('rules');
+    expect(GameState.fromJson(json).config.rules, RuleSet.standard);
+    expect(
+      () => GameState.fromJson(json..['version'] = 3),
+      throwsFormatException,
+    );
   });
 }

@@ -399,6 +399,11 @@
       }
     }
   },
+  "rules": "Rules",
+  "rulesBasic": "Basic",
+  "rulesBasicHint": "Only fighters, and everything can be seen from the beginning. Good for getting to know the game.",
+  "rulesStandard": "Standard",
+  "rulesStandardHint": "With bombers and batteries, fog, tired fighters, uprisings and alliances.",
   "balance": "Defenders",
   "balanceAggressive": "Equal",
   "balanceStandard": "Strong",
@@ -618,14 +623,26 @@
   },
   "manualGoal": "Goal",
   "manualGoalText": "You start with a home star and want to rule the galaxy.\n\nDepending on the goal, the last one left wins, or whoever first holds the chosen share of the production of the whole map. The last player left always wins.\n\nWhoever has neither stars nor fleets is out.",
+  "manualRules": "Basic and standard",
+  "manualRulesText": "Before a new game you choose the rules:\n\n• Basic: there are only fighters, and everything can be seen from the beginning. Good for getting to know the game. You can add the fog.\n• Standard: adds bombers and batteries, the fog, tired fighters, uprisings and alliances. Fog, uprisings and alliances can be switched off one by one.\n\nIf you open the manual during a game, it shows only what that game has.",
   "manualRound": "A round",
-  "manualRoundText": "Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n3. Uprisings break out.\n4. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.",
+  "manualRoundText": "Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n{uprisings, select, false{3} other{3. Uprisings break out.\n4}}. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.",
+  "@manualRoundText": {
+    "placeholders": {
+      "uprisings": {
+        "type": "String"
+      }
+    }
+  },
   "manualControls": "Controls",
   "manualControlsText": "With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the settings, in the menu at the top right.",
   "manualProduction": "Production",
-  "manualProductionText": "Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n• Bombers: as many as the production every {bomberRounds} rounds.\n• Upgrade: takes as many rounds as the production and raises it by 1, up to {maxRate}. Below {upgradeUntil} it goes on by itself.\n• Battery: the first costs as much as {batteryCost} fighters, each further one {batteryCost} more. At most {maxBatteries} per star.\n\nSwitching loses the progress.",
+  "manualProductionText": "Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n{rules, select, basic{} other{• Bombers: as many as the production every {bomberRounds} rounds.\n}}• Upgrade: takes as many rounds as the production and raises it by 1, up to {maxRate}. Below {upgradeUntil} it goes on by itself.{rules, select, basic{} other{\n• Battery: the first costs as much as {batteryCost} fighters, each further one {batteryCost} more. At most {maxBatteries} per star.}}\n\nSwitching loses the progress.",
   "@manualProductionText": {
     "placeholders": {
+      "rules": {
+        "type": "String"
+      },
       "bomberRounds": {
         "type": "int"
       },
@@ -644,9 +661,12 @@
     }
   },
   "manualFleets": "Fleets",
-  "manualFleetsText": "A fleet flies for at least one round and cannot turn back. Bombers are slower, and a mixed fleet is as fast as its bombers.\n\nFighters get tired on long ways: from round {tiredFrom} on they lose {tiredness} % of their strength in attack per round, down to {minMorale} % at worst. Bombers do not get tired.\n\nWith \"Every round\", a star sends everything above the garrison you chose to another own star by itself. This shows as a dotted line and can be stopped at the star.",
+  "manualFleetsText": "A fleet flies for at least one round and cannot turn back.{rules, select, basic{} other{ Bombers are slower, and a mixed fleet is as fast as its bombers.\n\nFighters get tired on long ways: from round {tiredFrom} on they lose {tiredness} % of their strength in attack per round, down to {minMorale} % at worst. Bombers do not get tired.}}\n\nWith \"Every round\", a star sends everything above the garrison you chose to another own star by itself. This shows as a dotted line and can be stopped at the star.",
   "@manualFleetsText": {
     "placeholders": {
+      "rules": {
+        "type": "String"
+      },
       "tiredFrom": {
         "type": "int"
       },
@@ -659,9 +679,12 @@
     }
   },
   "manualBattle": "Battle",
-  "manualBattleText": "Help arrives before the attackers. If there are several, the strongest one fights first.\n\nDefenders shoot more often, depending on the setting of the game. So you mostly need clearly more ships than the enemy. When sending, you see the chance if the garrison is known.\n\nIf you take the star of a player, its production drops by {conquestLoss} and half of the batteries remain. Neutral stars lose no production.\n\nIf nobody is left in the end, the star stays with the defender.",
+  "manualBattleText": "Help arrives before the attackers. If there are several, the strongest one fights first.\n\nDefenders shoot more often, depending on the setting of the game. So you mostly need clearly more ships than the enemy. When sending, you see the chance if the garrison is known.\n\nIf you take the star of a player, its production drops by {conquestLoss}{rules, select, basic{} other{ and half of the batteries remain}}. Neutral stars lose no production.\n\nIf nobody is left in the end, the star stays with the defender.",
   "@manualBattleText": {
     "placeholders": {
+      "rules": {
+        "type": "String"
+      },
       "conquestLoss": {
         "type": "int"
       }
@@ -686,7 +709,14 @@
     }
   },
   "manualFog": "Fog and radar",
-  "manualFogText": "You see only what is close to your stars: who owns a star, what it produces and how many batteries it has. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.",
+  "manualFogText": "You see only what is close to your stars: {rules, select, basic{who owns a star and what it produces} other{who owns a star, what it produces and how many batteries it has}}. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.",
+  "@manualFogText": {
+    "placeholders": {
+      "rules": {
+        "type": "String"
+      }
+    }
+  },
   "manualUprisings": "Uprisings",
   "manualUprisingsText": "If a player has more than {calm} % of the average strength, their stars may rise. The bigger the lead, the bigger the risk. It is shown at the top and at each star.\n\nThere are {rebels} times as many rebels as the star produces. So a garrison helps, and each battery lowers the risk. With {maxBatteries} batteries a star is safe, home stars and your last star always are.\n\nA star that is lost becomes neutral. After that it is quiet there for {calmRounds} rounds.",
   "@manualUprisingsText": {
@@ -715,7 +745,14 @@
     }
   },
   "manualOpponents": "Players",
-  "manualOpponentsText": "Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are four kinds:\n• Balanced\n• Rusher: attacks early, rarely upgrades and forms no alliances.\n• Fortress: builds many batteries at its border.\n• Economy: upgrades first. The easiest one in a game for two.",
+  "manualOpponentsText": "Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are {rules, select, basic{three} other{four}} kinds:\n• Balanced\n• Rusher: attacks early{rules, select, basic{ and rarely upgrades} other{, rarely upgrades and forms no alliances}}.{rules, select, basic{} other{\n• Fortress: builds many batteries at its border.}}\n• Economy: upgrades first. The easiest one in a game for two.",
+  "@manualOpponentsText": {
+    "placeholders": {
+      "rules": {
+        "type": "String"
+      }
+    }
+  },
   "details": "Details",
   "attackers": "Attackers",
   "defenders": "Defenders",

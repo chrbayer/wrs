@@ -286,7 +286,9 @@ class _Round {
       }
       forces[fleet.owner] = (forces[fleet.owner] ?? Force.none) + fleet.force;
       tired[fleet.owner] =
-          (tired[fleet.owner] ?? 0) + fleet.force.fighters * fleet.morale;
+          (tired[fleet.owner] ?? 0) +
+          fleet.force.fighters *
+              before.config.rules.moraleAfter(fleet.arrives - fleet.departed);
     }
     // Help arrives before the attackers do.
     var force = star.force + (forces.remove(star.owner) ?? Force.none);

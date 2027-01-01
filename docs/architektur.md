@@ -41,16 +41,17 @@ resolveRound(Zustand, Befehle je Spieler) -> neuer Zustand + Ereignisse je Spiel
 - **Eine Regel steht an genau einer Stelle.** App, KI und Rundenauflösung prüfen Befehle mit demselben `check`.
 - App und KI arbeiten nur mit der Spielersicht. Sie enthält weder verdeckte Besatzungen noch den Startwert der Karte.
 - **Deterministisch:** gleicher Zustand und gleiche Befehle ergeben dasselbe Spiel, nativ und im Web. Eigener Zufallsgenerator, Entfernungen in ganzen Zahlen.
+- `RuleSet` nennt die Regelstufe. Was eine Stufe nicht hat, lehnt `check` ab (`notInRules`); Aufstände und Bündnisse schaltet schon die Einstellung selbst aus (`GameConfig`, `ViewConfig`). Die Anleitung zeigt in einer Partie nur deren Regeln.
 - Eine Runde ist eine feste Folge von Phasen (`_Round` in `engine.dart`). Neue Mechaniken werden eine eigene Phase oder Teil einer vorhandenen.
 - Bündnisse sind eine eigene Phase (`_talk`, Daten in `pact.dart`). Fremde Bündnisse stehen in keiner Sicht.
 - `Force` fasst Schiffe zusammen, weitere Schiffstypen werden dort weitere Felder.
 - `GameState.history` schreibt je Runde Sterne, Schiffe und Produktion aller Spieler mit, für eine spätere Statistik.
-- Spielstände tragen eine Versionsnummer (`GameState.version`).
+- Spielstände tragen eine Versionsnummer (`GameState.version`). Version 4 kannte keine Regelstufen und wird als Standard gelesen.
 
 ## Computergegner
 - `computerCommands(Spielersicht) -> Befehle`. Merkt sich nichts, kann also jederzeit einen Platz übernehmen, und entscheidet immer gleich.
 - Eine Taktik ist ein Satz Zahlen (`Tactic`), kein eigenes Programm. `Character` nennt die vier wählbaren.
-- `simulate` verteilt Partien auf die Hälfte der Prozessorkerne. `vary=attackOdds:1.6` misst eine geänderte Zahl, mit reihum getauschten Plätzen auf derselben Karte. `as=rush,economy` lässt verschiedene Arten gegeneinander spielen.
+- `simulate` verteilt Partien auf die Hälfte der Prozessorkerne. `vary=attackOdds:1.6` misst eine geänderte Zahl, mit reihum getauschten Plätzen auf derselben Karte. `rules=basic` nimmt die Basisregeln. `as=rush,economy` lässt verschiedene Arten gegeneinander spielen.
 
 Stand 2026-12-31, mittlere Karte, je 2000 Partien: praktisch alle entschieden. Median zu zweit 48 Runden, zu viert 62 (Eroberung), 48 (75 % Dominanz) und 41 (60 %). Zu viert gewinnt jeder Platz 24 bis 27 %, jede der vier Arten ebenfalls, die Startplätze sind also gleichwertig.
 

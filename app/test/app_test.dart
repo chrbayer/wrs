@@ -331,6 +331,66 @@ void main() {
     }
   });
 
+  testWidgets('the basic rules offer only what they have', (tester) async {
+    begin();
+    await openApp(tester, store, size: const Size(400, 1600));
+    await tester.tap(find.text('Neues Spiel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aufstände'), findsOneWidget);
+    expect(find.text('Bündnisse'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<Seat?>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Computer: Festung').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Basis'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aufstände'), findsNothing);
+    expect(find.text('Bündnisse'), findsNothing);
+    // A fortress without batteries is nothing special.
+    await tester.tap(find.byType(DropdownButton<Seat?>).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Computer: Festung'), findsNothing);
+    await tester.tap(find.text('Computer: Ausgewogen').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spiel starten'));
+    await tester.pumpAndSettle();
+
+    final view = localSession(tester).view;
+    expect(view.config.rules, RuleSet.basic);
+    expect(view.config.fog, isFalse);
+    expect(view.stars.values.every((s) => s.force != null), isTrue);
+    await tapStar(tester, view.ownStars.first.id);
+    expect(find.text('Jäger'), findsOneWidget);
+    expect(find.text('Ausbau'), findsOneWidget);
+    expect(find.text('Bomber'), findsNothing);
+    expect(find.text('Batterie'), findsNothing);
+
+    final l = AppLocalizations.of(tester.element(find.byType(GameScreen)));
+    final chapters = ManualScreen.chapters(l, view.config);
+    expect(
+      [for (final (c, _, _) in chapters) c],
+      isNot(
+        anyOf(
+          contains(Chapter.bombers),
+          contains(Chapter.fog),
+          contains(Chapter.uprisings),
+          contains(Chapter.pacts),
+        ),
+      ),
+    );
+    for (final (chapter, _, text) in chapters) {
+      if (chapter == Chapter.rules) continue;
+      expect(
+        text,
+        isNot(matches('Bomber|Batterie|müde|Aufst|Bündnis|Festung|Nebel')),
+        reason: '$chapter',
+      );
+    }
+  });
+
   testWidgets('bombers are sent apart from fighters', (tester) async {
     begin();
     await store.save(
