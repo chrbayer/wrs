@@ -128,6 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
         action: SoundButton(
           widget.store.settings,
           Toggles.sound,
+          music: Toggles.music,
           color: Colors.white,
         ),
       ),
