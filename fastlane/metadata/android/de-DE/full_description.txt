@@ -12,7 +12,7 @@ Ein Heimatstern, ein paar Schiffe und ringsum unbekannte Sterne. Erobere sie, ba
 * Nebel: Du siehst nur, was in der Nähe deiner Sterne liegt, und dein Radar meldet fremde Flotten
 * Bündnisse mit gemeinsamen Angriffen und geteilter Sicht
 * Aufstände bremsen, wer zu schnell zu groß wird
-* Ein Handbuch steckt in der App
+* Eine Anleitung steckt in der App
 
 <b>Frei und fair</b>
 

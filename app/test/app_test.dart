@@ -4,6 +4,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:turn_frame_app/turn_frame_app.dart'
+    show openTextFile, saveTextFile;
+import 'package:wrs_app/online/online_store.dart';
+import 'package:wrs_app/session/backup.dart';
 import 'package:wrs_app/l10n/app_localizations.dart';
 import 'package:wrs_app/map/overview.dart';
 import 'package:wrs_app/screens/game_screen.dart';
@@ -304,14 +308,16 @@ void main() {
   });
 
   testWidgets('the manual has all chapters in both languages', (tester) async {
-    for (final (language, manual) in [('de', 'Handbuch'), ('en', 'Manual')]) {
+    for (final (language, manual) in [('de', 'Anleitung'), ('en', 'Manual')]) {
       begin();
       await openApp(tester, store, language: language);
+      await tester.scrollUntilVisible(find.text(manual), 100);
       await tester.tap(find.text(manual));
       await tester.pumpAndSettle();
       final l = AppLocalizations.of(tester.element(find.byType(ManualScreen)));
-      for (final (title, text) in ManualScreen.chapters(l)) {
-        await tester.scrollUntilVisible(find.text(title), 80);
+      for (final (_, title, text) in ManualScreen.chapters(l)) {
+        await tester.ensureVisible(find.text(title));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(title));
         await tester.pumpAndSettle();
         expect(find.text(text), findsOneWidget);
@@ -418,7 +424,7 @@ void main() {
       expect(reports, greaterThan(0));
       await tester.tap(find.text('Main menu').last);
       await tester.pumpAndSettle();
-      expect(find.text('Finished'), findsOneWidget);
+      expect(find.textContaining('Finished · '), findsOneWidget);
       await tester.tap(find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
@@ -700,12 +706,74 @@ void main() {
       }
       await tester.tap(find.byType(PopupMenuButton<void>));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(CheckedPopupMenuItem<void>));
+      await tester.tap(find.text('Einstellungen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Übersichtskarte'));
       await tester.pumpAndSettle();
       expect(camera.overviewSize.isEmpty, isTrue);
-      expect(await store.showsOverview(), isFalse);
+      // The same name as in the versions before.
+      expect(storage.values['setting.overview'], 'off');
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  test('a backup brings back games, but never an older state', () async {
+    begin();
+    await store.save(newSession());
+    final text = await backupOf(OnlineStore(store)).write();
+    expect(await backupOf(OnlineStore(store)).read(text), 0);
+
+    final session = (await store.load('test'))!;
+    await session.endRound();
+    await store.save(session);
+    expect(await backupOf(OnlineStore(store)).read(text), 0);
+    expect((await store.load('test'))!.view.round, 2);
+
+    await store.delete('test');
+    expect(await backupOf(OnlineStore(store)).read(text), 1);
+    expect((await store.load('test'))!.view.round, 1);
+    expect((await store.list()).single.round, 1);
+
+    // A damaged game does not keep the others from coming.
+    final data = jsonDecode(text) as Map<String, dynamic>;
+    (data['games'] as List).insert(0, {'info': 1, 'game': null});
+    begin();
+    final fresh = backupOf(OnlineStore(store));
+    expect(await fresh.read(jsonEncode(data)), 1);
+  });
+
+  testWidgets('games are saved into a file and read again', (tester) async {
+    final save = saveTextFile, open = openTextFile;
+    addTearDown(() {
+      saveTextFile = save;
+      openTextFile = open;
+    });
+    String? file;
+    saveTextFile = (_, text) async {
+      file = text;
+      return true;
+    };
+    openTextFile = () async => file;
+    begin();
+    await store.save(newSession());
+    await openApp(tester, store);
+    Future<void> tap(String text) async {
+      await tester.scrollUntilVisible(find.text(text), 100);
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Spiele sichern');
+    expect(file, isNotNull);
+    await store.delete('test');
+    await tap('Sicherung einlesen');
+    expect(find.text('1 Spiel übernommen.'), findsOneWidget);
+    expect(
+      find.widgetWithText(Card, 'Runde 1 · 3 Spieler · Mittel'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a damaged game is no reason to crash', (tester) async {

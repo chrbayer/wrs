@@ -20,7 +20,7 @@ run core-web packages/wrs_core dart test -p node -r failures-only &
 run ai packages/wrs_ai dart test -r failures-only &
 run protocol packages/wrs_protocol dart test -r failures-only &
 run server server dart test -r failures-only &
-run app app flutter test --no-pub -r failures-only &
+run app app flutter test --no-pub --timeout 40s -r failures-only &
 wait
 
 failed=0

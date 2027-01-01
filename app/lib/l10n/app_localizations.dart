@@ -107,24 +107,6 @@ abstract class AppLocalizations {
   /// **'New game'**
   String get newGame;
 
-  /// No description provided for @continueGame.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get continueGame;
-
-  /// No description provided for @savedGames.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved games'**
-  String get savedGames;
-
-  /// No description provided for @noSavedGames.
-  ///
-  /// In en, this message translates to:
-  /// **'No games yet.'**
-  String get noSavedGames;
-
   /// No description provided for @roundN.
   ///
   /// In en, this message translates to:
@@ -143,23 +125,11 @@ abstract class AppLocalizations {
   /// **'Finished'**
   String get finished;
 
-  /// No description provided for @delete.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get delete;
-
   /// No description provided for @cancel.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
   String get cancel;
-
-  /// No description provided for @deleteQuestion.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete this game for good?'**
-  String get deleteQuestion;
 
   /// No description provided for @loadFailed.
   ///
@@ -977,12 +947,6 @@ abstract class AppLocalizations {
   /// **'{ships} return from {name}.'**
   String turnedBack(String ships, String name);
 
-  /// No description provided for @manual.
-  ///
-  /// In en, this message translates to:
-  /// **'Manual'**
-  String get manual;
-
   /// No description provided for @manualGoal.
   ///
   /// In en, this message translates to:
@@ -1016,7 +980,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualControlsText.
   ///
   /// In en, this message translates to:
-  /// **'With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the menu at the top right.'**
+  /// **'With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the settings, in the menu at the top right.'**
   String get manualControlsText;
 
   /// No description provided for @manualProduction.
@@ -1191,12 +1155,6 @@ abstract class AppLocalizations {
   /// **'Batteries destroyed'**
   String get batteriesDestroyed;
 
-  /// No description provided for @online.
-  ///
-  /// In en, this message translates to:
-  /// **'Online'**
-  String get online;
-
   /// No description provided for @createOnline.
   ///
   /// In en, this message translates to:
@@ -1218,7 +1176,7 @@ abstract class AppLocalizations {
   /// No description provided for @openGamesHint.
   ///
   /// In en, this message translates to:
-  /// **'Anybody can join these games.'**
+  /// **'Join without an invitation'**
   String get openGamesHint;
 
   /// No description provided for @openGamesNone.
@@ -1479,12 +1437,6 @@ abstract class AppLocalizations {
   /// **'The server refused the request.'**
   String get srvOther;
 
-  /// No description provided for @statusGone.
-  ///
-  /// In en, this message translates to:
-  /// **'No longer on the server'**
-  String get statusGone;
-
   /// No description provided for @statusLobby.
   ///
   /// In en, this message translates to:
@@ -1526,18 +1478,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} s left'**
   String leftSeconds(int n);
-
-  /// No description provided for @removeGameQuestion.
-  ///
-  /// In en, this message translates to:
-  /// **'Take the game off the list? Without the link to your place, you cannot return.'**
-  String get removeGameQuestion;
-
-  /// No description provided for @remove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get remove;
 
   /// No description provided for @waitingFor.
   ///
@@ -1719,17 +1659,47 @@ abstract class AppLocalizations {
   /// **'Computer'**
   String get computer;
 
-  /// No description provided for @licenses.
-  ///
-  /// In en, this message translates to:
-  /// **'Licenses'**
-  String get licenses;
-
   /// No description provided for @legalese.
   ///
   /// In en, this message translates to:
   /// **'© 2026 Christoph Bayer\nFree software under the GNU GPL, version 3, without any warranty.\nSource code: {url}'**
   String legalese(String url);
+
+  /// No description provided for @overviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the whole map in the corner as soon as it does not fit on the screen. Tap it to go there.'**
+  String get overviewHint;
+
+  /// No description provided for @settingsMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get settingsMap;
+
+  /// No description provided for @settingsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'About the app'**
+  String get settingsApp;
+
+  /// No description provided for @licensesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Free software that is part of this app'**
+  String get licensesHint;
+
+  /// No description provided for @createOnlineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You get a code, a link and a QR code to invite others.'**
+  String get createOnlineHint;
+
+  /// No description provided for @joinOnlineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'With the code or link you were given'**
+  String get joinOnlineHint;
 }
 
 class _AppLocalizationsDelegate

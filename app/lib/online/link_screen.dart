@@ -1,5 +1,7 @@
 import 'package:wrs_protocol/wrs_protocol.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:turn_frame_app/turn_frame_app.dart'
+    show OnlineTicket, webServer;
 
 import '../l10n/app_localizations.dart';
 import 'join_screen.dart';

@@ -53,7 +53,7 @@ class WrsApp extends StatelessWidget {
       refusal: (reason) =>
           AppLocalizations.of(context).serverError(errorByName(reason)),
       publicServer: OnlineStore.publicServer,
-      usualServer: OnlineStore.usualServer,
+      usualServer: online.usualServer,
       child: child!,
     ),
     // Links arrive as routes, both at the start and while the app is running.

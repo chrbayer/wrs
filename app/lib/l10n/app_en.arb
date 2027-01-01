@@ -2,9 +2,6 @@
   "@@locale": "en",
   "appTitle": "Weltraumschlacht",
   "newGame": "New game",
-  "continueGame": "Continue",
-  "savedGames": "Saved games",
-  "noSavedGames": "No games yet.",
   "roundN": "Round {n}",
   "@roundN": {
     "placeholders": {
@@ -22,9 +19,7 @@
     }
   },
   "finished": "Finished",
-  "delete": "Delete",
   "cancel": "Cancel",
-  "deleteQuestion": "Delete this game for good?",
   "loadFailed": "This game cannot be read.",
   "saveFailed": "The game could not be saved.",
   "galaxy": "Galaxy",
@@ -621,13 +616,12 @@
       }
     }
   },
-  "manual": "Manual",
   "manualGoal": "Goal",
   "manualGoalText": "You start with a home star and want to rule the galaxy.\n\nDepending on the goal, the last one left wins, or whoever first holds the chosen share of the production of the whole map. The last player left always wins.\n\nWhoever has neither stars nor fleets is out.",
   "manualRound": "A round",
   "manualRoundText": "Everybody plans at the same time, and nobody sees the orders of the others. Until the end of the round you can take everything back.\n\nThen this happens in turn:\n1. Fleets leave.\n2. Stars produce.\n3. Uprisings break out.\n4. Fleets arrive and fight.\n\nSo new ships can leave only in the next round, but defend their star at once.",
   "manualControls": "Controls",
-  "manualControlsText": "With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the menu at the top right.",
+  "manualControlsText": "With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the settings, in the menu at the top right.",
   "manualProduction": "Production",
   "manualProductionText": "Each of your stars works on one thing:\n\n• Fighters: as many as the production in every round.\n• Bombers: as many as the production every {bomberRounds} rounds.\n• Upgrade: takes as many rounds as the production and raises it by 1, up to {maxRate}. Below {upgradeUntil} it goes on by itself.\n• Battery: the first costs as much as {batteryCost} fighters, each further one {batteryCost} more. At most {maxBatteries} per star.\n\nSwitching loses the progress.",
   "@manualProductionText": {
@@ -739,11 +733,10 @@
     }
   },
   "batteriesDestroyed": "Batteries destroyed",
-  "online": "Online",
   "createOnline": "Create an online game",
   "joinOnline": "Join with a code",
   "openGames": "Open games",
-  "openGamesHint": "Anybody can join these games.",
+  "openGamesHint": "Join without an invitation",
   "openGamesNone": "No game is waiting for players at the moment.",
   "serverInvalid": "Please enter the address of a server.",
   "serverPassword": "Password of the server",
@@ -808,7 +801,6 @@
   "srvTooMany": "Too many attempts. Please try again later.",
   "srvReplaced": "The game is open on another device.",
   "srvOther": "The server refused the request.",
-  "statusGone": "No longer on the server",
   "statusLobby": "Waiting for players",
   "statusYourTurn": "Your turn",
   "statusWaiting": "Waiting for the others",
@@ -844,8 +836,6 @@
       }
     }
   },
-  "removeGameQuestion": "Take the game off the list? Without the link to your place, you cannot return.",
-  "remove": "Remove",
   "waitingFor": "Waiting for {names}",
   "@waitingFor": {
     "placeholders": {
@@ -967,7 +957,6 @@
     }
   },
   "computer": "Computer",
-  "licenses": "Licenses",
   "legalese": "© 2026 Christoph Bayer\nFree software under the GNU GPL, version 3, without any warranty.\nSource code: {url}",
   "@legalese": {
     "placeholders": {
@@ -975,5 +964,11 @@
         "type": "String"
       }
     }
-  }
+  },
+  "overviewHint": "Shows the whole map in the corner as soon as it does not fit on the screen. Tap it to go there.",
+  "settingsMap": "Map",
+  "settingsApp": "About the app",
+  "licensesHint": "Free software that is part of this app",
+  "createOnlineHint": "You get a code, a link and a QR code to invite others.",
+  "joinOnlineHint": "With the code or link you were given"
 }

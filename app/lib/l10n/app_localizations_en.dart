@@ -16,15 +16,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newGame => 'New game';
 
   @override
-  String get continueGame => 'Continue';
-
-  @override
-  String get savedGames => 'Saved games';
-
-  @override
-  String get noSavedGames => 'No games yet.';
-
-  @override
   String roundN(int n) {
     return 'Round $n';
   }
@@ -38,13 +29,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get finished => 'Finished';
 
   @override
-  String get delete => 'Delete';
-
-  @override
   String get cancel => 'Cancel';
-
-  @override
-  String get deleteQuestion => 'Delete this game for good?';
 
   @override
   String get loadFailed => 'This game cannot be read.';
@@ -624,9 +609,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get manual => 'Manual';
-
-  @override
   String get manualGoal => 'Goal';
 
   @override
@@ -645,7 +627,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualControlsText =>
-      'With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the menu at the top right.';
+      'With a finger:\n• Tap an own star, then tap the target and choose the ships.\n• Tap the target twice to send all.\n• A long press selects a star directly.\n• Drag to move the map, use two fingers to zoom.\n• Tap twice on empty space to see all known stars.\n\nWith the mouse:\n• Left selects a star, right chooses the target.\n• A right double click sends all.\n• The wheel zooms.\n• Esc clears the selection, E ends the round.\n\nThe overview map can be switched off in the settings, in the menu at the top right.';
 
   @override
   String get manualProduction => 'Production';
@@ -758,9 +740,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get batteriesDestroyed => 'Batteries destroyed';
 
   @override
-  String get online => 'Online';
-
-  @override
   String get createOnline => 'Create an online game';
 
   @override
@@ -770,7 +749,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openGames => 'Open games';
 
   @override
-  String get openGamesHint => 'Anybody can join these games.';
+  String get openGamesHint => 'Join without an invitation';
 
   @override
   String get openGamesNone => 'No game is waiting for players at the moment.';
@@ -920,9 +899,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get srvOther => 'The server refused the request.';
 
   @override
-  String get statusGone => 'No longer on the server';
-
-  @override
   String get statusLobby => 'Waiting for players';
 
   @override
@@ -962,13 +938,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String leftSeconds(int n) {
     return '$n s left';
   }
-
-  @override
-  String get removeGameQuestion =>
-      'Take the game off the list? Without the link to your place, you cannot return.';
-
-  @override
-  String get remove => 'Remove';
 
   @override
   String waitingFor(String names) {
@@ -1106,10 +1075,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get computer => 'Computer';
 
   @override
-  String get licenses => 'Licenses';
-
-  @override
   String legalese(String url) {
     return '© 2026 Christoph Bayer\nFree software under the GNU GPL, version 3, without any warranty.\nSource code: $url';
   }
+
+  @override
+  String get overviewHint =>
+      'Shows the whole map in the corner as soon as it does not fit on the screen. Tap it to go there.';
+
+  @override
+  String get settingsMap => 'Map';
+
+  @override
+  String get settingsApp => 'About the app';
+
+  @override
+  String get licensesHint => 'Free software that is part of this app';
+
+  @override
+  String get createOnlineHint =>
+      'You get a code, a link and a QR code to invite others.';
+
+  @override
+  String get joinOnlineHint => 'With the code or link you were given';
 }

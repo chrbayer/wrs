@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:turn_frame_app/turn_frame_app.dart' show OnlineTicket;
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_app/online/online_store.dart';
 import 'package:wrs_app/session/save_store.dart';
@@ -50,6 +51,26 @@ void main() {
       await store.save(session);
       await openApp(tester, store, size: size);
       await picture(tester, '$name-start');
+      for (final text in ['Einstellungen', 'Anleitung']) {
+        await tester.scrollUntilVisible(find.text(text), 100);
+        await tester.pumpAndSettle();
+        if (text == 'Einstellungen') await picture(tester, '$name-start-unten');
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+        if (text == 'Anleitung') {
+          await tester.tap(find.text('Produktion'));
+          await tester.pumpAndSettle();
+        }
+        await picture(tester, '$name-${text.toLowerCase()}');
+        if (text == 'Einstellungen') {
+          await tester.tapAt(const Offset(5, 5));
+        } else {
+          await tester.tap(find.byType(BackButton));
+        }
+        await tester.pumpAndSettle();
+      }
+      await tester.drag(find.byType(ListView), const Offset(0, 900));
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.play_arrow));
       await tester.pumpAndSettle();
       final view = mapOf(tester).view;
@@ -204,6 +225,9 @@ void main() {
       );
       await openApp(tester, store, size: size);
       await picture(tester, '$name-online-start');
+      await tester.tap(find.text('Online spielen'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-online-wege');
       await tester.tap(find.text('Online-Spiel erstellen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('3'));
@@ -214,8 +238,10 @@ void main() {
       await tester.tap(find.text('Offene Spiele'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-online-offen');
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+      }
       await tester.scrollUntilVisible(find.text('Anna, Ben'), 100);
       await tester.tap(find.text('Anna, Ben'));
       await tester.pumpAndSettle();

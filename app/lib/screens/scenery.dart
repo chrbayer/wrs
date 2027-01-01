@@ -2,67 +2,35 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:turn_frame_app/turn_frame_app.dart';
 
+import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import '../version.dart';
 
-/// The name of the game above two fleets that meet near a planet.
-class TitleBanner extends StatelessWidget {
-  const TitleBanner(this.title, {super.key});
-  final String title;
+/// The name of the game above a sun and its planet.
+class GameBanner extends StatelessWidget {
+  const GameBanner({super.key, this.leading});
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final top = MediaQuery.paddingOf(context).top;
-    final height = (MediaQuery.sizeOf(context).height * 0.36).clamp(
-      170.0,
-      360.0,
-    );
-    return SizedBox(
-      height: height + top,
-      child: ClipRect(
-        child: CustomPaint(
-          painter: _SceneryPainter(theme.colorScheme.surface),
-          child: Padding(
-            padding: EdgeInsets.only(top: top),
-            child: Stack(
-              children: [
-                Align(
-                  alignment: const Alignment(0, -0.8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        title.toUpperCase(),
-                        style: theme.textTheme.displaySmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 5,
-                          shadows: const [
-                            Shadow(blurRadius: 18, color: Color(0xFF4DA3FF)),
-                            Shadow(blurRadius: 4, color: space),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 12,
-                  bottom: 6,
-                  child: Text(
-                    appVersion,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return TitleBanner(
+      title: AppLocalizations.of(context).appTitle,
+      style: theme.textTheme.displaySmall?.copyWith(
+        color: Colors.white,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 5,
+        shadows: const [
+          Shadow(blurRadius: 18, color: Color(0xFF4DA3FF)),
+          Shadow(blurRadius: 4, color: space),
+        ],
+      ),
+      version: appVersion,
+      leading: leading,
+      picture: ClipRect(
+        child: CustomPaint(painter: _SceneryPainter(theme.colorScheme.surface)),
       ),
     );
   }

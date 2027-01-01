@@ -16,15 +16,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get newGame => 'Neues Spiel';
 
   @override
-  String get continueGame => 'Weiterspielen';
-
-  @override
-  String get savedGames => 'Gespeicherte Spiele';
-
-  @override
-  String get noSavedGames => 'Noch keine Spiele.';
-
-  @override
   String roundN(int n) {
     return 'Runde $n';
   }
@@ -38,13 +29,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get finished => 'Beendet';
 
   @override
-  String get delete => 'Löschen';
-
-  @override
   String get cancel => 'Abbrechen';
-
-  @override
-  String get deleteQuestion => 'Dieses Spiel endgültig löschen?';
 
   @override
   String get loadFailed => 'Dieser Spielstand ist nicht lesbar.';
@@ -607,9 +592,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get manual => 'Handbuch';
-
-  @override
   String get manualGoal => 'Ziel';
 
   @override
@@ -628,7 +610,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get manualControlsText =>
-      'Mit dem Finger:\n• Eigenen Stern antippen, dann das Ziel antippen und die Schiffe wählen.\n• Ziel doppelt antippen schickt alle.\n• Lange drücken wählt einen Stern direkt aus.\n• Ziehen verschiebt die Karte, zwei Finger zoomen.\n• Doppelt ins Leere tippen zeigt alle bekannten Sterne.\n\nMit der Maus:\n• Links wählt einen Stern aus, rechts wählt das Ziel.\n• Rechts doppelt klicken schickt alle.\n• Das Mausrad zoomt.\n• Esc hebt die Auswahl auf, E beendet die Runde.\n\nDie Übersichtskarte lässt sich im Menü oben rechts ausschalten.';
+      'Mit dem Finger:\n• Eigenen Stern antippen, dann das Ziel antippen und die Schiffe wählen.\n• Ziel doppelt antippen schickt alle.\n• Lange drücken wählt einen Stern direkt aus.\n• Ziehen verschiebt die Karte, zwei Finger zoomen.\n• Doppelt ins Leere tippen zeigt alle bekannten Sterne.\n\nMit der Maus:\n• Links wählt einen Stern aus, rechts wählt das Ziel.\n• Rechts doppelt klicken schickt alle.\n• Das Mausrad zoomt.\n• Esc hebt die Auswahl auf, E beendet die Runde.\n\nDie Übersichtskarte lässt sich in den Einstellungen ausschalten, im Menü oben rechts.';
 
   @override
   String get manualProduction => 'Produktion';
@@ -741,9 +723,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get batteriesDestroyed => 'Batterien zerstört';
 
   @override
-  String get online => 'Online';
-
-  @override
   String get createOnline => 'Online-Spiel erstellen';
 
   @override
@@ -753,7 +732,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get openGames => 'Offene Spiele';
 
   @override
-  String get openGamesHint => 'Diesen Spielen kann jeder beitreten.';
+  String get openGamesHint => 'Ohne Einladung mitspielen';
 
   @override
   String get openGamesNone => 'Gerade wartet kein Spiel auf Mitspieler.';
@@ -907,9 +886,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get srvOther => 'Der Server hat die Anfrage abgelehnt.';
 
   @override
-  String get statusGone => 'Nicht mehr auf dem Server';
-
-  @override
   String get statusLobby => 'Wartet auf Mitspieler';
 
   @override
@@ -949,13 +925,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String leftSeconds(int n) {
     return 'noch $n s';
   }
-
-  @override
-  String get removeGameQuestion =>
-      'Das Spiel aus der Liste nehmen? Ohne den Link zu deinem Platz kannst du nicht zurück.';
-
-  @override
-  String get remove => 'Entfernen';
 
   @override
   String waitingFor(String names) {
@@ -1087,10 +1056,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get computer => 'Computer';
 
   @override
-  String get licenses => 'Lizenzen';
-
-  @override
   String legalese(String url) {
     return '© 2026 Christoph Bayer\nFreie Software unter der GNU GPL, Version 3, ohne jede Gewährleistung.\nQuellcode: $url';
   }
+
+  @override
+  String get overviewHint =>
+      'Zeigt unten in der Ecke die ganze Karte, sobald sie nicht mehr auf den Bildschirm passt. Ein Tipp darauf springt dorthin.';
+
+  @override
+  String get settingsMap => 'Karte';
+
+  @override
+  String get settingsApp => 'Über die App';
+
+  @override
+  String get licensesHint => 'Freie Software, die in der App steckt';
+
+  @override
+  String get createOnlineHint =>
+      'Du bekommst einen Code, einen Link und einen QR-Code zum Einladen.';
+
+  @override
+  String get joinOnlineHint => 'Mit dem Code oder Link, den du bekommen hast';
 }

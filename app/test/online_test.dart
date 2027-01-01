@@ -49,6 +49,8 @@ void main() {
   testWidgets('a game is created, joined and begins', (tester) async {
     begin();
     await openApp(tester, store);
+    await tester.tap(find.text('Online spielen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Online-Spiel erstellen'));
     await tester.pumpAndSettle();
     expect(find.text('Öffentlicher Server'), findsOneWidget);
@@ -268,6 +270,8 @@ void main() {
       ),
     );
     await openApp(tester, store);
+    await tester.tap(find.text('Online spielen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Offene Spiele'));
     await tester.pumpAndSettle();
     expect(find.textContaining('1 Mensch · 1 frei'), findsOneWidget);

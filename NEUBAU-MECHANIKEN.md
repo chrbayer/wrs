@@ -108,7 +108,9 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Hotseat | ja | **2** | mit gemeinsamem Regelkern wenig Aufwand | |
 | Netzwerk-Mehrspieler (FUT-22) | eigener Server | **2** | fertig: Server und Tickets aus Fogfront, siehe [docs/architektur.md](docs/architektur.md) | |
 | Spielsuche, Wiederverbinden, KI-Übernahme | ja | **2** | fertig, gehört zum Netzwerkspiel | |
-| Handbuch im Spiel | zweisprachig | **2** | wächst mit den Mechaniken | |
+| Handbuch im Spiel (heißt dort „Anleitung“) | zweisprachig | **2** | wächst mit den Mechaniken | |
+| Einstellungen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst; bisher nur die Übersichtskarte und die Lizenzen | |
+| Spiele sichern und einlesen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst: eine Datei mit allen Spielen und Online-Plätzen | |
 | Spieler-Chat (FUT-27) | global, privat, Lobby | **Option** | sinnvoll, seit es Netzwerk und Bündnisse gibt | |
 | Langsames Spiel, eine Runde am Tag (FUT-28) | ja | **Option** | weitgehend abgedeckt durch die Zeit je Runde bis 7 Tage; es fehlen feste Uhrzeit und Benachrichtigungen | |
 | Statistik-Bildschirm (FUT-48) | Verlauf, Bilanz | **Option** | Rundendaten trotzdem ab Stufe 1 mitschreiben | |

@@ -1,30 +1,10 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:wrs_core/wrs_core.dart';
 
+import '../settings.dart';
 import 'game_session.dart';
-
-/// Where texts are kept between two starts of the app.
-abstract class TextStorage {
-  Future<Set<String>> keys();
-  Future<String?> read(String key);
-  Future<void> write(String key, String value);
-  Future<void> remove(String key);
-}
-
-class PreferencesStorage implements TextStorage {
-  final _prefs = SharedPreferencesAsync();
-
-  @override
-  Future<Set<String>> keys() => _prefs.getKeys();
-  @override
-  Future<String?> read(String key) => _prefs.getString(key);
-  @override
-  Future<void> write(String key, String value) => _prefs.setString(key, value);
-  @override
-  Future<void> remove(String key) => _prefs.remove(key);
-}
 
 /// What the list of saved games shows.
 class SaveInfo {
@@ -69,24 +49,7 @@ class SaveStore {
   // Saves run one after another, so an older one never replaces a newer one.
   Future<void> _last = Future.value();
 
-  static const _overview = 'setting.overview';
-
-  /// Whether the player wants the small map in the corner.
-  Future<bool> showsOverview() async {
-    try {
-      return await storage.read(_overview) != 'off';
-    } on Object {
-      return true;
-    }
-  }
-
-  Future<void> setShowsOverview({required bool on}) async {
-    try {
-      await storage.write(_overview, on ? 'on' : 'off');
-    } on Object {
-      // Then it is only forgotten.
-    }
-  }
+  late final settings = Settings(storage, Toggles.all);
 
   /// What was chosen for the last new game, in the form called [form]. Null if
   /// there is nothing that [read] understands.
@@ -167,5 +130,41 @@ class SaveStore {
     await _last;
     await storage.remove('info.$id');
     await storage.remove('game.$id');
+  }
+
+  /// All readable games.
+  BackupPart get backupPart => BackupPart(
+    'games',
+    export: () async => [
+      for (final info in await list())
+        if (await storage.read('game.${info.id}') case final game?)
+          {'info': info.toJson(), 'game': jsonDecode(game)},
+    ],
+    import: (data) => _import(objectsIn(data)),
+  );
+
+  /// Takes over games unless the state here is newer. Returns how many.
+  /// Unreadable ones are left out.
+  Future<int> _import(List<Map<String, dynamic>> games) async {
+    final known = {for (final i in await list()) i.id: i.savedAt};
+    var count = 0;
+    for (final g in games) {
+      final SaveInfo info;
+      final LocalSession session;
+      try {
+        info = SaveInfo.fromJson(g['info'] as Map<String, dynamic>);
+        session = LocalSession.fromJson(g['game'] as Map<String, dynamic>);
+      } on Object {
+        continue;
+      }
+      if (session.id != info.id) continue;
+      if (known[info.id] case final here? when !info.savedAt.isAfter(here)) {
+        continue;
+      }
+      await storage.write('game.${info.id}', jsonEncode(session.toJson()));
+      await storage.write('info.${info.id}', jsonEncode(info.toJson()));
+      count++;
+    }
+    return count;
   }
 }

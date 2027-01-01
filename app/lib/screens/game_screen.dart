@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:turn_frame_app/turn_frame_app.dart' show FrameLocalizations;
 import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
@@ -13,6 +14,7 @@ import '../online/online_session.dart';
 import '../online/players_sheet.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
+import '../settings.dart';
 import '../texts.dart';
 import '../theme.dart';
 import 'manual_screen.dart';
@@ -67,7 +69,8 @@ class _GameScreenState extends State<GameScreen> {
     _camera.frame(_session.view.stars.values);
     _session.addListener(_changed);
     unawaited(_save());
-    unawaited(_loadOverview());
+    widget.store.settings.addListener(_applySettings);
+    _applySettings();
     // What has happened while the player was not there.
     if (_online case final online? when !online.isReady) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _tellNews());
@@ -76,6 +79,7 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    widget.store.settings.removeListener(_applySettings);
     _session.removeListener(_changed);
     // The other one also belongs to the page before the start.
     if (_online == null) _session.dispose();
@@ -192,14 +196,9 @@ class _GameScreenState extends State<GameScreen> {
     if (mouse != _mouse) setState(() => _mouse = mouse);
   }
 
-  Future<void> _loadOverview() async {
-    final on = await widget.store.showsOverview();
-    if (mounted && on != _camera.overview) _camera.overview = on;
-  }
-
-  void _toggleOverview() {
-    _camera.overview = !_camera.overview;
-    unawaited(widget.store.setShowsOverview(on: _camera.overview));
+  void _applySettings() {
+    final on = widget.store.settings[Toggles.overview];
+    if (on != _camera.overview) _camera.overview = on;
   }
 
   void _select(int? star) => setState(() {
@@ -419,14 +418,14 @@ class _GameScreenState extends State<GameScreen> {
               ),
               PopupMenuButton<void>(
                 itemBuilder: (_) => [
-                  CheckedPopupMenuItem(
-                    checked: _camera.overview,
-                    onTap: _toggleOverview,
-                    child: Text(l.overview),
-                  ),
                   PopupMenuItem(
                     onTap: () => _over(ManualScreen.open(context)),
-                    child: Text(l.manual),
+                    child: Text(FrameLocalizations.of(context).manual),
+                  ),
+                  PopupMenuItem(
+                    onTap: () =>
+                        _over(openSettings(context, widget.store.settings)),
+                    child: Text(FrameLocalizations.of(context).settings),
                   ),
                 ],
               ),

@@ -18,10 +18,12 @@ Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository (`~/
 | Paket | benutzt von | Inhalt |
 |---|---|---|
 | `turn_frame` | `wrs_protocol` | Links, Serveradressen, Rechtliches, Grundteil der Anfragen (`FrameApi`) |
-| `turn_frame_app` | `app` | Rückfragen, Formulare, Impressum, QR-Code, Teilen, samt ihren Texten |
+| `turn_frame_app` | `app` | Startseite, Einstellungen, Anleitung, Datensicherung, Liste und Wege der Online-Spiele, Tickets, Textspeicher, Rückfragen, Formulare, Impressum, QR-Code, samt ihren Texten |
 | `turn_frame_server` | `server` | Einstellungen aus der Umgebung, Bremse gegen Raten, Start und Ende |
 
 - `Frame` in `main.dart` sagt den gemeinsamen Seiten, was sie vom Spiel wissen müssen: Zugang zum Server, Texte für Ablehnungen, üblicher Server.
+- Das Spiel liefert den Inhalt: `settings.dart` die Schalter samt Speicherschlüssel, `manual_screen.dart` die Kapitel, `session/backup.dart` die Teile der Sicherung, `online_games.dart` die Beschreibung einer Partie. Neue Schalter kommen nach `Toggles`.
+- Eine Sicherung (`weltraumschlacht-DATUM.json`) enthält Spiele, Tickets und Namen. Einlesen ergänzt nur: Vom selben Spiel bleibt der neuere Stand.
 - Der Server nennt Ablehnungen als Text. `ServerException.error` macht daraus den `ServerError` dieses Spiels.
 - Texte der gemeinsamen Seiten stehen im Gerüst, nicht in den `.arb`-Dateien der App.
 - **Neuer Stand:** den Hash in `app`, `server` und `packages/wrs_protocol` (`pubspec.yaml`) zugleich ändern, dann `flutter pub get` und `./check.sh`. Zum gleichzeitigen Arbeiten an beidem dient eine `pubspec_overrides.yaml`, sie gehört nicht ins Git.
@@ -57,7 +59,7 @@ Ein Sprachmodell als Mitspieler ist eine Option, siehe [sprachmodell.md](sprachm
 ## App
 - `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. `OnlineSession` die für ein Spiel auf einem Server. Die Bildschirme sind dieselben. Planen und Zurücknehmen steht in `GameSession`.
 - `Seat` sagt, wer einen Platz spielt: ein Mensch oder eine Art Computer. Spielen mehrere Menschen an einem Gerät, sammelt `LocalSession` ihre Befehle nacheinander. Dazwischen und nach dem Laden (`waits`) zeigt der Bildschirm nur, wer an der Reihe ist.
-- Das Handbuch (`manual_screen.dart`, Texte in den `.arb`-Dateien) nimmt alle Zahlen aus `Rules`. Ändert sich eine Regel, gehört sein Text in denselben Commit (HLP-04).
+- Die Anleitung (`manual_screen.dart`, Texte in den `.arb`-Dateien) nimmt alle Zahlen aus `Rules`. Ändert sich eine Regel, gehört sein Text in denselben Commit (HLP-04).
 - Befehle einer Runde bleiben bis zum Rundenende zurücknehmbar.
 - Gespeichert wird nach jedem Befehl und jeder Runde, samt geplanter Befehle.
 - Maus und Touch werden bei jeder Eingabe einzeln erkannt, nicht je Gerät. `MapView` meldet Taste oder Finger, `GameScreen` entscheidet. Alles, was die Maus kann, geht auch mit dem Finger:

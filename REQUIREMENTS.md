@@ -787,7 +787,7 @@
 ---
 
 ## Save / Load (SV, FUT-01)
-> **➜ Neubau:** Only the principle remains. Every game has its own entry in the list on the start screen and is saved after every command and round. There are no slots, no save dialog and no migration: a game from another version cannot be read (`GameState.version`). Planned commands are saved as well. After loading, the hand-over screen appears only with several humans.
+> **➜ Neubau:** Only the principle remains. Every game has its own entry in the list on the start screen and is saved after every command and round. There are no slots, no save dialog and no migration; all games and online seats can be saved into one file and read again from the start screen. A game from another version cannot be read (`GameState.version`). Planned commands are saved as well. After loading, the hand-over screen appears only with several humans.
 
 > Phase 1: single-player. Phase 2: multiplayer server-side. Full concept: `FUT-01-KONZEPT.md`
 >
@@ -1672,7 +1672,7 @@
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| HLP-01 | The game shall ship an in-game manual, opened from the `?` button in the TopBar's right-hand button group, with a chapter list on the left and the selected chapter's text on the right. Its window geometry and type sizes are the statistics screen's (UI-41). **➜ Neubau:** Opened from the start screen or the menu of a game, as a list of chapters that unfold. | ✅ Done |
+| HLP-01 | The game shall ship an in-game manual, opened from the `?` button in the TopBar's right-hand button group, with a chapter list on the left and the selected chapter's text on the right. Its window geometry and type sizes are the statistics screen's (UI-41). **➜ Neubau:** Opened from the start screen or the menu of a game, as a list of chapters that unfold. The page for online games opens it at the chapter about them. | ✅ Done |
 | HLP-02 | The manual shall be **fully bilingual**: `HelpTexts.CHAPTERS_DE` and `CHAPTERS_EN` carry the same chapters, and the in-game language switch re-renders it immediately. Neither dictionary may lag behind the other — a chapter that exists in only one language is a missing chapter for half the players. **➜ Neubau:** Texts are in the `.arb` files; the language follows the device. | ✅ Done |
 | HLP-03 | A chapter's dictionary KEY is its visible title, and the selection is remembered **by key** across a language switch (`_help_selected_chapter`, falling back to the first chapter when the key does not exist in the other language). Renaming a chapter therefore renames it in both dictionaries or the selection silently jumps. **➜ Neubau:** Chapters have fixed keys in the `.arb` files. | ✅ Done |
 | HLP-04 | **Maintenance rule:** after every feature that changes what a player must know to play — a new mechanic, a changed rule, a new screen, a changed control — both chapter dictionaries shall be updated **in the same commit**. The feature is not done while the manual still describes the old game. This is the counterpart to UI-38 (all UI text localized) and to the Parameters-table rule, and it is stated here because a rule that only lives in a maintainer's head cannot be followed by anyone else. **➜ Neubau:** Applies unchanged, for the texts in both `.arb` files. | ✅ Done |
