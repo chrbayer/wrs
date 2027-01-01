@@ -14,8 +14,12 @@ dependencies:
     sdk: flutter
   intl: any
   material_ui: ^1.1.0
-  qr: ^4.0.1
   shared_preferences: ^2.5.6
+  turn_frame_app:
+    git:
+      url: file:///home/chrbayer/rundenspiel-geruest
+      ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      path: packages/turn_frame_app
   wrs_ai:
     path: ../packages/wrs_ai
   wrs_core:

@@ -8,7 +8,6 @@ import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_core/wrs_core.dart';
 import 'package:wrs_protocol/client.dart';
 import 'package:wrs_server/src/legal.dart';
-import 'package:wrs_server/src/limiter.dart';
 import 'package:wrs_server/wrs_server.dart';
 
 /// A player with a connection, as the app would have.
@@ -546,12 +545,6 @@ void main() {
       final (_, api) = await start(maxGames: 1);
       await api.create(request());
       await expectLater(api.create(request()), refuses(ServerError.serverFull));
-    });
-
-    test('limits count networks, not single addresses of IPv6', () {
-      expect(clientKey('2001:db8:1:2:3::4'), clientKey('2001:db8:1:2:ffff::'));
-      expect(clientKey('2001:db8:1:2::'), isNot(clientKey('2001:db8:1:3::')));
-      expect(clientKey('::ffff:10.0.0.1'), '10.0.0.1');
     });
 
     test('nonsense on the connection ends it', () async {

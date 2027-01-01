@@ -1227,24 +1227,6 @@ abstract class AppLocalizations {
   /// **'No game is waiting for players at the moment.'**
   String get openGamesNone;
 
-  /// No description provided for @server.
-  ///
-  /// In en, this message translates to:
-  /// **'Server'**
-  String get server;
-
-  /// No description provided for @serverHint.
-  ///
-  /// In en, this message translates to:
-  /// **'e.g. games.example.org or 192.168.1.10:8080'**
-  String get serverHint;
-
-  /// No description provided for @serverChange.
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get serverChange;
-
   /// No description provided for @serverInvalid.
   ///
   /// In en, this message translates to:
@@ -1256,36 +1238,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Password of the server'**
   String get serverPassword;
-
-  /// No description provided for @legal.
-  ///
-  /// In en, this message translates to:
-  /// **'Legal notice and privacy'**
-  String get legal;
-
-  /// No description provided for @legalNone.
-  ///
-  /// In en, this message translates to:
-  /// **'This server does not name an operator.'**
-  String get legalNone;
-
-  /// No description provided for @legalServer.
-  ///
-  /// In en, this message translates to:
-  /// **'As stated by {host}'**
-  String legalServer(String host);
-
-  /// No description provided for @yourName.
-  ///
-  /// In en, this message translates to:
-  /// **'Your name'**
-  String get yourName;
-
-  /// No description provided for @nameMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Please enter a name.'**
-  String get nameMissing;
 
   /// No description provided for @seatOpen.
   ///
@@ -1400,18 +1352,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Code for joining'**
   String get gameCode;
-
-  /// No description provided for @copyLink.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy link'**
-  String get copyLink;
-
-  /// No description provided for @copied.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied'**
-  String get copied;
 
   /// No description provided for @inviteHint.
   ///
@@ -1653,12 +1593,6 @@ abstract class AppLocalizations {
   /// **'Play on another device'**
   String get otherDevice;
 
-  /// No description provided for @ticketWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Whoever has this link plays this place. Only give it to the person it belongs to.'**
-  String get ticketWarning;
-
   /// No description provided for @newTicket.
   ///
   /// In en, this message translates to:
@@ -1784,12 +1718,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Computer'**
   String get computer;
-
-  /// No description provided for @serverPublic.
-  ///
-  /// In en, this message translates to:
-  /// **'Public server'**
-  String get serverPublic;
 
   /// No description provided for @licenses.
   ///

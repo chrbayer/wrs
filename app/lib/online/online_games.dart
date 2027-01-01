@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:wrs_protocol/client.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import '../screens/dialogs.dart';
 import '../texts.dart';
 import 'create_screen.dart';
 import 'join_screen.dart';

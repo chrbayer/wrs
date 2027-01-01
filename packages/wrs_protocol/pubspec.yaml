@@ -10,6 +10,11 @@ dependencies:
   wrs_core:
     path: ../wrs_core
   http: ^1.7.0
+  turn_frame:
+    git:
+      url: file:///home/chrbayer/rundenspiel-geruest
+      ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      path: packages/turn_frame
   web_socket_channel: ^3.0.3
 
 dev_dependencies:

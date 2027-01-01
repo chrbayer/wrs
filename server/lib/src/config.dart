@@ -1,3 +1,5 @@
+import 'package:turn_frame_server/turn_frame_server.dart';
+
 import 'legal.dart';
 
 /// Settings from the environment, so they fit into any container setup.
@@ -16,55 +18,30 @@ class ServerConfig {
   });
 
   /// Throws a [FormatException] for values that make no sense.
-  factory ServerConfig.fromEnvironment(Map<String, String> env) {
-    String? text(String name) => switch (env['WRS_$name']) {
-      null || '' => null,
-      final value => value,
-    };
-    int number(String name, int fallback) {
-      final value = text(name);
-      if (value == null) return fallback;
-      return switch (int.tryParse(value)) {
-        final n? when n >= 0 => n,
-        _ => throw FormatException('WRS_$name must be a number: $value'),
-      };
-    }
-
-    bool flag(String name) => switch (text(name)) {
-      null || 'false' || '0' => false,
-      'true' || '1' => true,
-      final other => throw FormatException(
-        'WRS_$name must be true or false: $other',
-      ),
-    };
-
-    final certificate = text('TLS_CERT'), key = text('TLS_KEY');
-    if ((certificate == null) != (key == null)) {
-      throw const FormatException(
-        'WRS_TLS_CERT and WRS_TLS_KEY belong together',
-      );
-    }
+  factory ServerConfig.fromEnvironment(Map<String, String> values) {
+    final env = Environment('WRS_', values)
+      ..belongTogether('TLS_CERT', 'TLS_KEY');
     final operator = [
-      for (final line in (text('OPERATOR') ?? '').split(';'))
+      for (final line in (env.text('OPERATOR') ?? '').split(';'))
         if (line.trim().isNotEmpty) line.trim(),
     ];
-    final email = text('EMAIL');
+    final email = env.text('EMAIL');
     if (operator.isEmpty != (email == null)) {
       throw const FormatException('WRS_OPERATOR and WRS_EMAIL belong together');
     }
-    final logDays = number('LOG_DAYS', 0);
+    final logDays = env.number('LOG_DAYS', 0);
     return ServerConfig(
       operator: email == null
           ? null
           : Operator(operator, email, logDays: logDays == 0 ? null : logDays),
-      port: number('PORT', 8080),
-      database: '${text('DATA') ?? '.'}/wrs.db',
-      web: text('WEB'),
-      password: text('PASSWORD') ?? '',
-      maxGames: number('MAX_GAMES', 200),
-      behindProxy: flag('BEHIND_PROXY'),
-      certificate: certificate,
-      key: key,
+      port: env.number('PORT', 8080),
+      database: '${env.text('DATA') ?? '.'}/wrs.db',
+      web: env.text('WEB'),
+      password: env.text('PASSWORD') ?? '',
+      maxGames: env.number('MAX_GAMES', 200),
+      behindProxy: env.flag('BEHIND_PROXY'),
+      certificate: env.text('TLS_CERT'),
+      key: env.text('TLS_KEY'),
     );
   }
 

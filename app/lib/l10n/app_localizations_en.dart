@@ -776,36 +776,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openGamesNone => 'No game is waiting for players at the moment.';
 
   @override
-  String get server => 'Server';
-
-  @override
-  String get serverHint => 'e.g. games.example.org or 192.168.1.10:8080';
-
-  @override
-  String get serverChange => 'Change';
-
-  @override
   String get serverInvalid => 'Please enter the address of a server.';
 
   @override
   String get serverPassword => 'Password of the server';
-
-  @override
-  String get legal => 'Legal notice and privacy';
-
-  @override
-  String get legalNone => 'This server does not name an operator.';
-
-  @override
-  String legalServer(String host) {
-    return 'As stated by $host';
-  }
-
-  @override
-  String get yourName => 'Your name';
-
-  @override
-  String get nameMissing => 'Please enter a name.';
 
   @override
   String get seatOpen => 'Player';
@@ -877,12 +851,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gameCode => 'Code for joining';
-
-  @override
-  String get copyLink => 'Copy link';
-
-  @override
-  String get copied => 'Copied';
 
   @override
   String get inviteHint =>
@@ -1035,10 +1003,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get otherDevice => 'Play on another device';
 
   @override
-  String get ticketWarning =>
-      'Whoever has this link plays this place. Only give it to the person it belongs to.';
-
-  @override
   String get newTicket => 'New access';
 
   @override
@@ -1140,9 +1104,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get computer => 'Computer';
-
-  @override
-  String get serverPublic => 'Public server';
 
   @override
   String get licenses => 'Licenses';

@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:turn_frame_app/turn_frame_app.dart';
+import 'package:wrs_protocol/client.dart' show errorByName;
 
 import 'l10n/app_localizations.dart';
 import 'online/link_screen.dart';
 import 'online/online_store.dart';
 import 'screens/home_screen.dart';
 import 'session/save_store.dart';
+import 'texts.dart';
 import 'theme.dart';
 
 void main() {
@@ -42,8 +45,17 @@ class WrsApp extends StatelessWidget {
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: const [
       AppLocalizations.delegate,
+      FrameLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],
+    builder: (context, child) => Frame(
+      openApi: (server) => openApi(server),
+      refusal: (reason) =>
+          AppLocalizations.of(context).serverError(errorByName(reason)),
+      publicServer: OnlineStore.publicServer,
+      usualServer: OnlineStore.usualServer,
+      child: child!,
+    ),
     // Links arrive as routes, both at the start and while the app is running.
     onGenerateInitialRoutes: (name) => [_home(), ?linkRoute(name, online)],
     onGenerateRoute: (settings) => linkRoute(settings.name, online),

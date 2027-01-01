@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -9,7 +10,6 @@ import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
 import '../version.dart';
-import 'dialogs.dart';
 import 'game_screen.dart';
 import 'manual_screen.dart';
 import 'new_game_screen.dart';

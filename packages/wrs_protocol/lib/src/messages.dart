@@ -4,10 +4,6 @@ import 'package:wrs_core/wrs_core.dart';
 /// understand each other. This includes changes to the rules.
 const protocolVersion = 2;
 
-/// Characters of game codes, without those that look alike.
-const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const codeLength = 6;
-
 /// Missed rounds in a row after which the computer takes over.
 const maxMissed = 3;
 

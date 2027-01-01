@@ -1,9 +1,8 @@
+import 'package:turn_frame_app/turn_frame_app.dart' hide request;
 import 'package:wrs_protocol/client.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import '../screens/dialogs.dart';
-import 'form.dart';
 import 'online_game_screen.dart';
 import 'online_store.dart';
 import 'request.dart';

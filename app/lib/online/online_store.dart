@@ -47,6 +47,9 @@ class OnlineStore extends ChangeNotifier {
   /// Suggested to those who have never chosen one.
   static final publicServer = Uri.parse('https://wrs.criby.de/');
 
+  /// In the browser, the server the app comes from.
+  static Uri get usualServer => webServer ?? publicServer;
+
   static const _key = 'online.tickets';
   static const _server = 'online.server', _name = 'online.name';
 
@@ -97,8 +100,7 @@ class OnlineStore extends ChangeNotifier {
   }
 
   /// The web version belongs to the server it comes from.
-  Future<String> lastServer() async =>
-      await _read(_server) ?? '${webServer ?? publicServer}';
+  Future<String> lastServer() async => await _read(_server) ?? '$usualServer';
   Future<String> lastName() async => await _read(_name) ?? '';
 
   Future<String?> _read(String key) async {

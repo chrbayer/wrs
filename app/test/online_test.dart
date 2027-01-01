@@ -1,11 +1,10 @@
+import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wrs_app/l10n/app_localizations.dart';
 import 'package:wrs_app/main.dart';
 import 'package:wrs_app/online/create_screen.dart';
 import 'package:wrs_app/online/online_session.dart';
 import 'package:wrs_app/online/online_store.dart';
-import 'package:wrs_app/online/qr_view.dart';
 import 'package:wrs_app/screens/game_screen.dart';
 import 'package:wrs_app/screens/report_sheet.dart';
 import 'package:wrs_app/session/save_store.dart';
@@ -94,12 +93,16 @@ void main() {
     // Everything typed in is there again the next time.
     expect(await OnlineStore(store).lastName(), 'Anna');
     expect((await OnlineStore(store).tickets()).single.names, ['Anna', 'Ben']);
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: CreateScreen(store: OnlineStore(store)),
-      ),
-    );
+    await tester.pumpWidget(WrsApp(key: UniqueKey(), store: store));
+    await tester.pumpAndSettle();
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => CreateScreen(store: OnlineStore(store)),
+          ),
+        )
+        .ignore();
     await tester.pumpAndSettle();
     final three = find.widgetWithText(ChoiceChip, '3');
     await tester.ensureVisible(three);

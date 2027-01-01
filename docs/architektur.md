@@ -9,7 +9,22 @@ packages/wrs_protocol/   Nachrichten zwischen App und Server, dazu der Client
 tool/art/make_icons.py   zeichnet das Icon für alle Plattformen (braucht rsvg-convert und ImageMagick)
 ```
 
-`wrs_core` hängt von nichts ab, `wrs_ai` und `wrs_protocol` nur davon. Der Aufbau folgt Fogfront (`~/Empire`).
+`wrs_core` hängt von nichts ab, `wrs_ai` nur davon, `wrs_protocol` zusätzlich vom Gerüst. Der Aufbau folgt Fogfront (`~/Empire`).
+
+## Gemeinsames Gerüst
+
+Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository (`~/rundenspiel-geruest`, bisher nur lokal) und ist als Git-Paket mit vollem Commit-Hash eingebunden:
+
+| Paket | benutzt von | Inhalt |
+|---|---|---|
+| `turn_frame` | `wrs_protocol` | Links, Serveradressen, Rechtliches, Grundteil der Anfragen (`FrameApi`) |
+| `turn_frame_app` | `app` | Rückfragen, Formulare, Impressum, QR-Code, Teilen, samt ihren Texten |
+| `turn_frame_server` | `server` | Einstellungen aus der Umgebung, Bremse gegen Raten, Start und Ende |
+
+- `Frame` in `main.dart` sagt den gemeinsamen Seiten, was sie vom Spiel wissen müssen: Zugang zum Server, Texte für Ablehnungen, üblicher Server.
+- Der Server nennt Ablehnungen als Text. `ServerException.error` macht daraus den `ServerError` dieses Spiels.
+- Texte der gemeinsamen Seiten stehen im Gerüst, nicht in den `.arb`-Dateien der App.
+- **Neuer Stand:** den Hash in `app`, `server` und `packages/wrs_protocol` (`pubspec.yaml`) zugleich ändern, dann `flutter pub get` und `./check.sh`. Zum gleichzeitigen Arbeiten an beidem dient eine `pubspec_overrides.yaml`, sie gehört nicht ins Git.
 
 ## Regelkern
 

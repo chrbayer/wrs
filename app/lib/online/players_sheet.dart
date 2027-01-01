@@ -1,13 +1,12 @@
+import 'package:turn_frame_app/turn_frame_app.dart' hide request;
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_protocol/client.dart';
 
 import '../l10n/app_localizations.dart';
-import '../screens/dialogs.dart';
 import '../texts.dart';
 import '../theme.dart';
 import 'online_session.dart';
 import 'request.dart';
-import 'share.dart';
 
 /// Who takes part in a running game and how they are doing.
 class PlayersSheet extends StatelessWidget {

@@ -745,23 +745,8 @@
   "openGames": "Open games",
   "openGamesHint": "Anybody can join these games.",
   "openGamesNone": "No game is waiting for players at the moment.",
-  "server": "Server",
-  "serverHint": "e.g. games.example.org or 192.168.1.10:8080",
-  "serverChange": "Change",
   "serverInvalid": "Please enter the address of a server.",
   "serverPassword": "Password of the server",
-  "legal": "Legal notice and privacy",
-  "legalNone": "This server does not name an operator.",
-  "legalServer": "As stated by {host}",
-  "@legalServer": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "yourName": "Your name",
-  "nameMissing": "Please enter a name.",
   "seatOpen": "Player",
   "seatFree": "Free",
   "seatFreeForAll": "Free for everybody",
@@ -802,8 +787,6 @@
   "codeInvalid": "This is neither a code nor a link to a game.",
   "waitingForPlayers": "Waiting for players",
   "gameCode": "Code for joining",
-  "copyLink": "Copy link",
-  "copied": "Copied",
   "inviteHint": "Send the code or the link to the other players. They need the same server. The game starts by itself once everybody is there.",
   "listedHint": "The game is also in the list of open games.",
   "startNow": "Start now",
@@ -886,7 +869,6 @@
   "handOver": "Leave it to the computer",
   "handOverQuestion": "The computer plays for you until you return. The others no longer have to wait for you.",
   "otherDevice": "Play on another device",
-  "ticketWarning": "Whoever has this link plays this place. Only give it to the person it belongs to.",
   "newTicket": "New access",
   "newTicketQuestion": "Create a new link for {name}? The old one will no longer work. All players will be told.",
   "@newTicketQuestion": {
@@ -985,7 +967,6 @@
     }
   },
   "computer": "Computer",
-  "serverPublic": "Public server",
   "licenses": "Licenses",
   "legalese": "© 2026 Christoph Bayer\nFree software under the GNU GPL, version 3, without any warranty.\nSource code: {url}",
   "@legalese": {

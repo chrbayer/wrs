@@ -1,15 +1,13 @@
+import 'package:turn_frame_app/turn_frame_app.dart' hide request;
 import 'package:wrs_protocol/wrs_protocol.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import '../screens/dialogs.dart';
 import '../theme.dart';
 import '../texts.dart';
 import 'online_session.dart';
 import 'online_store.dart';
-import 'qr_view.dart';
 import 'request.dart';
-import 'share.dart';
 
 /// Waiting for the others before the game starts.
 class Lobby extends StatefulWidget {

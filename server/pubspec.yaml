@@ -17,6 +17,11 @@ dependencies:
   shelf: ^1.4.3
   shelf_static: ^1.2.1
   sqlite3: ^3.9.4
+  turn_frame_server:
+    git:
+      url: file:///home/chrbayer/rundenspiel-geruest
+      ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      path: packages/turn_frame_server
 
 dev_dependencies:
   lints: ^6.0.0

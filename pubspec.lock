@@ -642,6 +642,33 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.20"
+  turn_frame:
+    dependency: transitive
+    description:
+      path: "packages/turn_frame"
+      ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      resolved-ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      url: "file:///home/chrbayer/rundenspiel-geruest"
+    source: git
+    version: "0.0.0"
+  turn_frame_app:
+    dependency: transitive
+    description:
+      path: "packages/turn_frame_app"
+      ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      resolved-ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      url: "file:///home/chrbayer/rundenspiel-geruest"
+    source: git
+    version: "0.0.0"
+  turn_frame_server:
+    dependency: transitive
+    description:
+      path: "packages/turn_frame_server"
+      ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      resolved-ref: d8ed88224af9a6f81cb71d8aaa06e6e1a6bdb344
+      url: "file:///home/chrbayer/rundenspiel-geruest"
+    source: git
+    version: "0.0.0"
   typed_data:
     dependency: transitive
     description:
