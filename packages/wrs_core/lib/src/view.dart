@@ -516,7 +516,8 @@ class ViewConfig {
         Balance.values.byName(j['balance'] as String),
         j['uprisings'] as bool,
         j['pacts'] as bool,
-        rules: RuleSet.values.byName(j['rules'] as String),
+        // Missing in games that began before there were several.
+        rules: RuleSet.values.byName(j['rules'] as String? ?? 'standard'),
       );
 
   final int players;

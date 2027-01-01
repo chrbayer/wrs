@@ -205,6 +205,9 @@ void main() {
       ..execute('ALTER TABLE tickets DROP COLUMN push')
       ..execute('ALTER TABLE tickets DROP COLUMN wake')
       ..execute('PRAGMA user_version = 1')
+      ..execute(
+        "UPDATE games SET request = json_remove(request, '\$.config.rules')",
+      )
       ..close();
     final (_, again) = await start();
     await notify(again, anna, 'http://127.0.0.1:1/');
