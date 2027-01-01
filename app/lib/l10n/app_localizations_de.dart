@@ -1602,4 +1602,144 @@ class AppLocalizationsDe extends AppLocalizations {
   String mdAllTrainingHint(int n) {
     return 'Alle $n Übungen geschafft';
   }
+
+  @override
+  String get settingsSound => 'Ton';
+
+  @override
+  String get sound => 'Ton';
+
+  @override
+  String get soundEffects => 'Geräusche';
+
+  @override
+  String get ambience => 'Umgebung';
+
+  @override
+  String get ambienceHint =>
+      'Leise Klänge während der Partie. Ist ein Stern groß in der Mitte, hört man, woran er arbeitet.';
+
+  @override
+  String get volume => 'Lautstärke';
+
+  @override
+  String get titleMusic => 'Musik auf der Startseite';
+
+  @override
+  String get playAgain => 'Noch einmal';
+
+  @override
+  String get result => 'Ergebnis';
+
+  @override
+  String get productionByRound => 'Produktion je Runde';
+
+  @override
+  String turningPoint(int n, String name) {
+    return 'Produktion je Runde. Ab Runde $n produzierte $name dauerhaft am meisten.';
+  }
+
+  @override
+  String get statTaken => 'Erobert';
+
+  @override
+  String get statLost => 'Verloren';
+
+  @override
+  String get statFortresses => 'Erobert mit voller Zahl an Batterien';
+
+  @override
+  String get statTogether => 'Gemeinsam mit Verbündeten erobert';
+
+  @override
+  String get statCalmed => 'Aufstände niedergeschlagen';
+
+  @override
+  String get statBattles => 'Kämpfe';
+
+  @override
+  String get statAttacksWon => 'Angriffe gewonnen';
+
+  @override
+  String get statAttacksLost => 'Angriffe verloren';
+
+  @override
+  String get statDefencesWon => 'Verteidigungen gewonnen';
+
+  @override
+  String get statDefencesLost => 'Verteidigungen verloren';
+
+  @override
+  String get statBuilt => 'Gebaut';
+
+  @override
+  String get statShipsLost => 'Verloren';
+
+  @override
+  String get statDestroyed => 'Gegnerische zerstört';
+
+  @override
+  String get statsOwnOnly =>
+      'Das Spiel läuft noch. Die Zahlen der anderen siehst du nach dem Ende.';
+
+  @override
+  String get shipCost => 'Kosten';
+
+  @override
+  String get shipAttack => 'Angriff';
+
+  @override
+  String get shipDefence => 'Verteidigung';
+
+  @override
+  String get shipSpeed => 'Tempo';
+
+  @override
+  String get picGoal =>
+      'Drei Reiche, dazwischen ein freier Stern. Du bist Blau. Je größer ein Stern, desto mehr produziert er.';
+
+  @override
+  String get picRound =>
+      '1 Flotte startet, 2 Stern produziert, 3 Aufstand, 4 Flotte kommt an und kämpft';
+
+  @override
+  String get picRoundBasic =>
+      '1 Flotte startet, 2 Stern produziert, 3 Flotte kommt an und kämpft';
+
+  @override
+  String get picControls => '1 Eigenen Stern wählen, 2 Ziel wählen';
+
+  @override
+  String get picProduction =>
+      'Der weiße Ring zeigt, wie weit der Ausbau ist. Jeder gelbe Punkt ist eine Batterie.';
+
+  @override
+  String get picProductionBasic =>
+      'Der weiße Ring zeigt, wie weit der Ausbau ist.';
+
+  @override
+  String get picFleets =>
+      '„18 · 2“ heißt: 18 Schiffe, noch 2 Runden. Gepunktet ist ein Auftrag für jede Runde.';
+
+  @override
+  String picBattle(int sent, int there, int chance) {
+    return '$sent Jäger gegen $there: Chance $chance % bei mittlerer Verteidigung.';
+  }
+
+  @override
+  String picBombers(int many, int low, int fighters, int bombers, int high) {
+    return 'Gegen diesen Stern: $many Jäger haben eine Chance von $low %. $fighters Jäger und $bombers Bomber kosten gleich viel und schaffen $high %.';
+  }
+
+  @override
+  String get picFog =>
+      'Hell ist, was Sol sieht. Die Raute ist eine fremde Flotte. An Mira erinnerst du dich nur.';
+
+  @override
+  String get picUprisings =>
+      'Rigel hat sich erhoben und ist jetzt neutral. Vega ist mit 5 Batterien sicher.';
+
+  @override
+  String get picPacts =>
+      'Blau und Grün sind verbündet. Ihre Flotten kommen gemeinsam an und kämpfen zusammen.';
 }

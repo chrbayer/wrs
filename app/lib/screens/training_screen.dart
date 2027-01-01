@@ -10,9 +10,7 @@ import '../session/save_store.dart';
 import '../session/training.dart';
 import '../texts.dart';
 import 'game_screen.dart';
-
-/// What the player wants after an exercise.
-enum AfterExercise { next, again }
+import 'result_screen.dart' show AfterGame;
 
 /// The exercises and how far the player has come.
 class TrainingScreen extends StatefulWidget {
@@ -54,14 +52,14 @@ class _TrainingScreenState extends State<TrainingScreen> {
       final exercise = session.training!.exercise;
       final after = await Navigator.push(
         context,
-        MaterialPageRoute<AfterExercise>(
+        MaterialPageRoute<AfterGame>(
           builder: (_) => GameScreen(session: session!, store: widget.store),
         ),
       );
       session = switch (after) {
-        AfterExercise.again => exercise.start(),
-        AfterExercise.next => exercise.next?.start(),
-        null => null,
+        AfterGame.again => exercise.start(),
+        AfterGame.next => exercise.next?.start(),
+        AfterGame.leave || null => null,
       };
     }
     await _refresh();

@@ -2462,6 +2462,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Completed all {n} exercises'**
   String mdAllTrainingHint(int n);
+
+  /// No description provided for @settingsSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get settingsSound;
+
+  /// No description provided for @sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get sound;
+
+  /// No description provided for @soundEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get soundEffects;
+
+  /// No description provided for @ambience.
+  ///
+  /// In en, this message translates to:
+  /// **'Surroundings'**
+  String get ambience;
+
+  /// No description provided for @ambienceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet sounds during a game. With a star large in the middle, you hear what it works on.'**
+  String get ambienceHint;
+
+  /// No description provided for @volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get volume;
+
+  /// No description provided for @titleMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Music on the start page'**
+  String get titleMusic;
+
+  /// No description provided for @playAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Play again'**
+  String get playAgain;
+
+  /// No description provided for @result.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get result;
+
+  /// No description provided for @productionByRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Production by round'**
+  String get productionByRound;
+
+  /// No description provided for @turningPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Production by round. From round {n} on, {name} always produced the most.'**
+  String turningPoint(int n, String name);
+
+  /// No description provided for @statTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Conquered'**
+  String get statTaken;
+
+  /// No description provided for @statLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost'**
+  String get statLost;
+
+  /// No description provided for @statFortresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Conquered with all batteries'**
+  String get statFortresses;
+
+  /// No description provided for @statTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'Conquered together with an ally'**
+  String get statTogether;
+
+  /// No description provided for @statCalmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Uprisings put down'**
+  String get statCalmed;
+
+  /// No description provided for @statBattles.
+  ///
+  /// In en, this message translates to:
+  /// **'Battles'**
+  String get statBattles;
+
+  /// No description provided for @statAttacksWon.
+  ///
+  /// In en, this message translates to:
+  /// **'Attacks won'**
+  String get statAttacksWon;
+
+  /// No description provided for @statAttacksLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Attacks lost'**
+  String get statAttacksLost;
+
+  /// No description provided for @statDefencesWon.
+  ///
+  /// In en, this message translates to:
+  /// **'Defences won'**
+  String get statDefencesWon;
+
+  /// No description provided for @statDefencesLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Defences lost'**
+  String get statDefencesLost;
+
+  /// No description provided for @statBuilt.
+  ///
+  /// In en, this message translates to:
+  /// **'Built'**
+  String get statBuilt;
+
+  /// No description provided for @statShipsLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost'**
+  String get statShipsLost;
+
+  /// No description provided for @statDestroyed.
+  ///
+  /// In en, this message translates to:
+  /// **'Enemy ships destroyed'**
+  String get statDestroyed;
+
+  /// No description provided for @statsOwnOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The game is still running. You can see the numbers of the others when it is over.'**
+  String get statsOwnOnly;
+
+  /// No description provided for @shipCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost'**
+  String get shipCost;
+
+  /// No description provided for @shipAttack.
+  ///
+  /// In en, this message translates to:
+  /// **'Attack'**
+  String get shipAttack;
+
+  /// No description provided for @shipDefence.
+  ///
+  /// In en, this message translates to:
+  /// **'Defence'**
+  String get shipDefence;
+
+  /// No description provided for @shipSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get shipSpeed;
+
+  /// No description provided for @picGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Three realms with a free star between them. You are blue. The larger a star, the more it produces.'**
+  String get picGoal;
+
+  /// No description provided for @picRound.
+  ///
+  /// In en, this message translates to:
+  /// **'1 Fleet leaves, 2 star produces, 3 uprising, 4 fleet arrives and fights'**
+  String get picRound;
+
+  /// No description provided for @picRoundBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'1 Fleet leaves, 2 star produces, 3 fleet arrives and fights'**
+  String get picRoundBasic;
+
+  /// No description provided for @picControls.
+  ///
+  /// In en, this message translates to:
+  /// **'1 Choose your star, 2 choose the target'**
+  String get picControls;
+
+  /// No description provided for @picProduction.
+  ///
+  /// In en, this message translates to:
+  /// **'The white ring shows how far the upgrade is. Each yellow dot is a battery.'**
+  String get picProduction;
+
+  /// No description provided for @picProductionBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'The white ring shows how far the upgrade is.'**
+  String get picProductionBasic;
+
+  /// No description provided for @picFleets.
+  ///
+  /// In en, this message translates to:
+  /// **'“18 · 2” means 18 ships and 2 more rounds. The dotted line is an order for every round.'**
+  String get picFleets;
+
+  /// No description provided for @picBattle.
+  ///
+  /// In en, this message translates to:
+  /// **'{sent} fighters against {there}: a chance of {chance} % with medium defence.'**
+  String picBattle(int sent, int there, int chance);
+
+  /// No description provided for @picBombers.
+  ///
+  /// In en, this message translates to:
+  /// **'Against this star, {many} fighters have a chance of {low} %. {fighters} fighters and {bombers} bombers cost the same and have {high} %.'**
+  String picBombers(int many, int low, int fighters, int bombers, int high);
+
+  /// No description provided for @picFog.
+  ///
+  /// In en, this message translates to:
+  /// **'The bright area is what Sol can see. The diamond is a foreign fleet. Mira is only a memory.'**
+  String get picFog;
+
+  /// No description provided for @picUprisings.
+  ///
+  /// In en, this message translates to:
+  /// **'Rigel has risen and is neutral now. Vega is safe with 5 batteries.'**
+  String get picUprisings;
+
+  /// No description provided for @picPacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue and green are allies. Their fleets arrive together and fight side by side.'**
+  String get picPacts;
 }
 
 class _AppLocalizationsDelegate

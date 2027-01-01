@@ -162,6 +162,56 @@ class Blip {
   };
 }
 
+/// How the game went, for whoever is done with it: after the end for all
+/// players, and before that only for the one who is out.
+class Review {
+  const Review(this.history, this.deeds);
+
+  Review.fromJson(Map<String, dynamic> j)
+    : history = {
+        for (final h in j['history'] as List)
+          (h as List)[0] as int: [
+            for (final t in h[1] as List) Tally.fromJson(t as List),
+          ],
+      },
+      deeds = {
+        for (final d in j['deeds'] as List)
+          (d as List)[0] as int: Deeds.fromJson(d[1] as List),
+      };
+
+  /// By player and round.
+  final Map<int, List<Tally>> history;
+  final Map<int, Deeds> deeds;
+
+  Map<String, dynamic> toJson() => {
+    'history': [
+      for (final MapEntry(:key, :value) in history.entries)
+        [
+          key,
+          [for (final t in value) t.toJson()],
+        ],
+    ],
+    'deeds': [
+      for (final MapEntry(:key, :value) in deeds.entries) [key, value.toJson()],
+    ],
+  };
+}
+
+Review? _reviewOf(GameState state, int player) {
+  final over = state.winner != null;
+  if (!over && state.alive[player]) return null;
+  final shown = [
+    for (var p = 0; p < state.players; p++)
+      if (over || p == player) p,
+  ];
+  return Review(
+    {
+      for (final p in shown) p: [for (final round in state.history) round[p]],
+    },
+    {for (final p in shown) p: state.deeds[p]},
+  );
+}
+
 /// Everything one player may know, and nothing else. The app and the computer
 /// players work only with this.
 class PlayerView {
@@ -175,6 +225,7 @@ class PlayerView {
     required this.alive,
     required this.totalRate,
     required this.deeds,
+    this.review,
     this.pact,
     this.offers = const [],
     this.winner,
@@ -199,6 +250,10 @@ class PlayerView {
       alive = (j['alive'] as List).cast<bool>(),
       totalRate = j['totalRate'] as int,
       deeds = Deeds.fromJson(j['deeds'] as List),
+      review = switch (j['review']) {
+        final Map<String, dynamic> r => Review.fromJson(r),
+        _ => null,
+      },
       pact = switch (j['pact']) {
         final Map<String, dynamic> p => Pact.fromJson(p),
         _ => null,
@@ -231,6 +286,9 @@ class PlayerView {
 
   /// Only the own ones.
   final Deeds deeds;
+
+  /// Null while the player is in the game.
+  final Review? review;
 
   /// Only the own one; what others agree on is their secret.
   final Pact? pact;
@@ -400,6 +458,7 @@ class PlayerView {
     alive: alive,
     totalRate: totalRate,
     deeds: deeds,
+    review: review,
     pact: pact ?? this.pact,
     offers: offers ?? this.offers,
     winner: winner,
@@ -415,6 +474,7 @@ class PlayerView {
     'alive': alive,
     'totalRate': totalRate,
     'deeds': deeds.toJson(),
+    'review': ?review?.toJson(),
     'pact': pact?.toJson(),
     'offers': [for (final o in offers) o.toJson()],
     'winner': winner,
@@ -550,6 +610,7 @@ PlayerView viewFor(GameState state, int player) {
     alive: state.alive,
     totalRate: state.totalRate,
     deeds: state.deeds[player],
+    review: _reviewOf(state, player),
     pact: pact,
     offers: [
       for (final o in state.offers)

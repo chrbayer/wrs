@@ -55,15 +55,23 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _play(LocalSession session) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => GameScreen(session: session, store: widget.store),
-      ),
-    );
+  /// Goes on as long as the player wants the same once more.
+  Future<void> _play(LocalSession first) async {
+    LocalSession? session = first;
+    while (session != null && mounted) {
+      final now = session;
+      session = await Navigator.push(
+        context,
+        MaterialPageRoute<LocalSession>(
+          builder: (_) => GameScreen(session: now, store: widget.store),
+        ),
+      );
+    }
     await _refresh();
   }
+
+  Future<void> _readManual() =>
+      ManualScreen.open(context, music: widget.store.sounds.music);
 
   Future<void> _new() async {
     final session = await Navigator.push(
@@ -116,9 +124,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final awards = l.awardGroups(_medals);
     return StartPage(
       banner: GameBanner(
-        leading: ManualButton(
+        leading: ManualButton(color: Colors.white, onPressed: _readManual),
+        action: SoundButton(
+          widget.store.settings,
+          Toggles.sound,
           color: Colors.white,
-          onPressed: () => ManualScreen.open(context),
         ),
       ),
       children: [
@@ -165,11 +175,15 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 16),
         PageLinks([
-          (Icons.menu_book, f.manual, () => ManualScreen.open(context)),
+          (Icons.menu_book, f.manual, _readManual),
           (
             Icons.settings,
             f.settings,
-            () => openSettings(context, widget.store.settings),
+            () => openSettings(
+              context,
+              widget.store.settings,
+              widget.store.sounds,
+            ),
           ),
           (Icons.save_alt, f.backUp, _backUp),
           (Icons.settings_backup_restore, f.restore, _restore),

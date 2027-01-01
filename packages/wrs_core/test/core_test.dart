@@ -1041,10 +1041,10 @@ void main() {
           fleets: [landing(0, 1, 60), landing(0, 3, 5)],
         ),
       );
-      expect(state.deeds[0].toJson(), [2, 0, 1, 0, 0]);
-      expect(state.deeds[1].toJson(), [0, 1, 0, 0, 0]);
+      expect(state.deeds[0].toJson().take(5), [2, 0, 1, 0, 0]);
+      expect(state.deeds[1].toJson().take(5), [0, 1, 0, 0, 0]);
       // Everybody knows only their own ones.
-      expect(viewFor(state, 1).deeds.toJson(), [0, 1, 0, 0, 0]);
+      expect(viewFor(state, 1).deeds.toJson().take(5), [0, 1, 0, 0, 0]);
       final again = GameState.fromJson(
         jsonDecode(jsonEncode(state.toJson())) as Map<String, dynamic>,
       );
@@ -1077,9 +1077,88 @@ void main() {
       ).toJson()..['pacts'] = [const Pact(0, 1, vision: false).toJson()];
       final state = play(GameState.fromJson(json));
       expect(state.stars[2].owner, 1);
-      expect(state.deeds[0].toJson(), [0, 0, 0, 0, 1]);
-      expect(state.deeds[1].toJson(), [1, 0, 0, 0, 1]);
+      expect(state.deeds[0].toJson().take(5), [0, 0, 0, 0, 1]);
+      expect(state.deeds[1].toJson().take(5), [1, 0, 0, 0, 1]);
     });
+  });
+
+  test('battles are counted for both sides, and shared by partners', () {
+    final state = play(
+      row([(0, 5), (1, 10), (null, 0)], fleets: [landing(0, 1, 60)]),
+    );
+    final [mine, theirs] = state.deeds;
+    expect([mine.attacksWon, mine.attacksLost], [1, 0]);
+    expect([theirs.defencesWon, theirs.defencesLost], [0, 1]);
+    expect(mine.destroyed, theirs.shipsLost);
+    expect(theirs.destroyed, mine.shipsLost);
+
+    final json = row(
+      [(0, 5), (1, 5), (2, 40)],
+      players: 3,
+      fleets: [landing(0, 2, 60), landing(1, 2, 90)],
+    ).toJson()..['pacts'] = [const Pact(0, 1, vision: false).toJson()];
+    final both = play(GameState.fromJson(json)).deeds;
+    expect([both[0].attacksWon, both[1].attacksWon], [1, 1]);
+    expect(both[0].destroyed + both[1].destroyed, both[2].shipsLost);
+    expect(both[0].shipsLost + both[1].shipsLost, both[2].destroyed);
+    expect(both[1].destroyed, greaterThan(both[0].destroyed));
+  });
+
+  test('no ship is counted wrong in a whole game', () {
+    for (var seed = 1; seed <= 12; seed++) {
+      var state = newGame(
+        GameConfig(seed: seed, players: 3, size: GalaxySize.small),
+      );
+      final start = state.history.first;
+      final random = Rng(seed);
+      while (state.round < 60 && state.winner == null) {
+        state = resolveRound(state, [
+          for (var p = 0; p < 3; p++)
+            [
+              for (final s in viewFor(state, p).ownStars)
+                if (random.nextInt(3) == 0)
+                  SendFleet(s.id, random.nextInt(state.stars.length), s.force!)
+                else if (random.nextInt(4) == 0)
+                  SetProduction(s.id, Production.values[random.nextInt(4)]),
+            ],
+        ]).state;
+      }
+      for (var p = 0; p < 3; p++) {
+        final d = state.deeds[p];
+        expect(
+          start[p].ships + d.built - d.shipsLost,
+          state.history.last[p].ships,
+          reason: 'seed $seed, player $p',
+        );
+      }
+    }
+  });
+
+  test('how the game went is a secret until it is over', () {
+    final running = newGame(const GameConfig(seed: 3, players: 3));
+    expect(viewFor(running, 0).review, isNull);
+    final json = running.toJson();
+    final out = GameState.fromJson({
+      ...json,
+      'alive': [false, true, true],
+    });
+    expect(viewFor(out, 0).review!.history.keys, [0]);
+    expect(viewFor(out, 0).review!.deeds.keys, [0]);
+    expect(viewFor(out, 1).review, isNull);
+    final over = viewFor(GameState.fromJson({...json, 'winner': 1}), 0);
+    expect(over.review!.history.keys, [0, 1, 2]);
+    final again = PlayerView.fromJson(
+      jsonDecode(jsonEncode(over.toJson())) as Map<String, dynamic>,
+    );
+    expect(
+      jsonEncode(again.review!.toJson()),
+      jsonEncode(over.review!.toJson()),
+    );
+  });
+
+  test('deeds of older games have no battles', () {
+    final old = Deeds.fromJson([3, 1, 0, 0, 2]);
+    expect([old.taken, old.together, old.built], [3, 2, 0]);
   });
 
   test('a single player can play on a drawn map', () {

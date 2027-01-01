@@ -13,7 +13,7 @@ dependencies:
   turn_frame:
     git:
       url: file:///home/chrbayer/rundenspiel-geruest
-      ref: 67101628a91c236223ddd167c563c2721dc98518
+      ref: c79da9be59f9a566195e7417089e2816ccfa0960
       path: packages/turn_frame
   web_socket_channel: ^3.0.3
 

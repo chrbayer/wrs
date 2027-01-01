@@ -7,6 +7,8 @@ packages/wrs_core/       Regeln, Spielzustand, Kartengenerator
 packages/wrs_ai/         Computergegner, Simulator
 packages/wrs_protocol/   Nachrichten zwischen App und Server, dazu der Client
 tool/art/make_icons.py   zeichnet das Icon für alle Plattformen (braucht rsvg-convert und ImageMagick)
+tool/art/make_sounds.py, make_ambience.py   berechnen alle Geräusche (brauchen numpy, das zweite ffmpeg)
+tool/art/make_music.sh   macht aus einer Aufnahme die Musik der Startseite (braucht ffmpeg)
 ```
 
 `wrs_core` hängt von nichts ab, `wrs_ai` nur davon, `wrs_protocol` zusätzlich vom Gerüst. Der Aufbau folgt Fogfront (`~/Empire`).
@@ -18,7 +20,7 @@ Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository (`~/
 | Paket | benutzt von | Inhalt |
 |---|---|---|
 | `turn_frame` | `wrs_protocol` | Links, Serveradressen, Rechtliches, Grundteil der Anfragen (`FrameApi`) |
-| `turn_frame_app` | `app` | Startseite, Einstellungen, Anleitung, Erfolge, Liste der Übungen, Hinweiskarte, Ablage von Ergebnissen, Datensicherung, Liste und Wege der Online-Spiele, Tickets, Textspeicher, Rückfragen, Formulare, Impressum, QR-Code, samt ihren Texten |
+| `turn_frame_app` | `app` | Startseite, Einstellungen, Anleitung, Ton und Musik, Ergebnis- und Statistikseite, Erfolge, Liste der Übungen, Hinweiskarte, Ablage von Ergebnissen, Datensicherung, Liste und Wege der Online-Spiele, Tickets, Textspeicher, Rückfragen, Formulare, Impressum, QR-Code, samt ihren Texten |
 | `turn_frame_server` | `server` | Einstellungen aus der Umgebung, Bremse gegen Raten, Start und Ende |
 
 - `Frame` in `main.dart` sagt den gemeinsamen Seiten, was sie vom Spiel wissen müssen: Zugang zum Server, Texte für Ablehnungen, üblicher Server.
@@ -63,6 +65,12 @@ Ein Sprachmodell als Mitspieler ist eine Option, siehe [sprachmodell.md](sprachm
 - **Erfolge** (`Medal` in `session/career.dart`) werden aus beendeten Partien und Übungen berechnet, nie selbst gespeichert. Eine neue Art zählt deshalb auch für alte Partien. Was im Spiel geschah, zählt der Regelkern mit (`Deeds`), online also auch in Runden, die man nicht gesehen hat. Speicherschlüssel `career.<Partie>` und `training.<Übung>` nie ändern.
 - `Seat` sagt, wer einen Platz spielt: ein Mensch oder eine Art Computer. Spielen mehrere Menschen an einem Gerät, sammelt `LocalSession` ihre Befehle nacheinander. Dazwischen und nach dem Laden (`waits`) zeigt der Bildschirm nur, wer an der Reihe ist.
 - Die Anleitung (`manual_screen.dart`, Texte in den `.arb`-Dateien) nimmt alle Zahlen aus `Rules`. Ändert sich eine Regel, gehört sein Text in denselben Commit (HLP-04).
+- **Bilder der Anleitung** (`manual_pictures.dart`) zeichnet derselbe `MapPainter` wie in der Partie, aus einer kleinen gebauten Spielersicht. Auch ihre Zahlen kommen aus den Regeln, etwa die Chancen aus `winChance`.
+- **Ende einer Partie** (`result_screen.dart`): Bild, Produktion aller Spieler je Runde mit dem Wendepunkt, neue Erfolge, Statistik. Die Zahlen liefert `PlayerView.review`. Es ist leer, solange der Spieler mitspielt; wer ausscheidet, bekommt nur die eigenen, alle anderen erst nach dem Ende.
+- **Geräusche** (`lib/sound/sounds.dart`) beginnen nur in `main()`, Tests bleiben stumm. Nach einer Runde klingt erst das wichtigste Ereignis, dann der Ausgang für den Spieler, beides nur aus seinem Bericht.
+- **Umgebung** (`lib/sound/soundscape.dart`): Ein Stern nahe der Bildmitte ist zu hören, je größer, desto lauter; eigene je nach Produktion, neutrale als Wind, fremde alle gleich. Sonst klingt der Weltraum, im Unerforschten dunkler. Grundlage ist nur die Spielersicht.
+- **Titelmusik** wurde mit Stable Audio 3 Medium erzeugt, die Herkunft steht in der App unter „Lizenzen“. Austauschen: `tool/art/make_music.sh <Datei>`; das Original liegt als `tool/art/music/title.flac` im Git. Das Ende muss in den Anfang übergehen. In der Anleitung spielt sie halb so laut, in der Partie nicht.
+- Ogg ist für Android, Linux und Web, MP3 für Windows und ältere Safari-Versionen. Unter Linux braucht der Bau die Entwicklerpakete von GStreamer.
 - Befehle einer Runde bleiben bis zum Rundenende zurücknehmbar.
 - Gespeichert wird nach jedem Befehl und jeder Runde, samt geplanter Befehle.
 - Maus und Touch werden bei jeder Eingabe einzeln erkannt, nicht je Gerät. `MapView` meldet Taste oder Finger, `GameScreen` entscheidet. Alles, was die Maus kann, geht auch mit dem Finger:

@@ -11,6 +11,7 @@ import 'package:wrs_app/session/backup.dart';
 import 'package:wrs_app/l10n/app_localizations.dart';
 import 'package:wrs_app/map/overview.dart';
 import 'package:wrs_app/screens/game_screen.dart';
+import 'package:wrs_app/screens/manual_pictures.dart';
 import 'package:wrs_app/screens/manual_screen.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
@@ -307,6 +308,54 @@ void main() {
     expect(session.view.pact!.ends, isNotNull);
   });
 
+  testWidgets('the pictures of the manual fit, also with large texts', (
+    tester,
+  ) async {
+    for (final (width, scale, basic) in [
+      (320.0, 1.0, false),
+      (360.0, 2.0, false),
+      (900.0, 1.0, true),
+    ]) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 700);
+      addTearDown(tester.view.reset);
+      for (final chapter in Chapter.values) {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('de'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: Size(width, 700),
+                textScaler: TextScaler.linear(scale),
+              ),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: ManualPicture(chapter, basic: basic),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: '$chapter $width');
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  test('the example of the manual shows what bombers are good for', () {
+    const there = Force(fighters: 20);
+    final fighters = winChance(const Force(fighters: 36), there, batteries: 4);
+    final mixed = winChance(
+      const Force(fighters: 20, bombers: 8),
+      there,
+      batteries: 4,
+    );
+    expect(mixed, greaterThan(fighters + 50));
+  });
+
   testWidgets('the manual has all chapters in both languages', (tester) async {
     for (final (language, manual) in [('de', 'Anleitung'), ('en', 'Manual')]) {
       begin();
@@ -482,6 +531,7 @@ void main() {
       }
       expect(session.isOver, isTrue);
       expect(reports, greaterThan(0));
+      await tester.ensureVisible(find.text('Main menu').last);
       await tester.tap(find.text('Main menu').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('Finished · '), findsOneWidget);

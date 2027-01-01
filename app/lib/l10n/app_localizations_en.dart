@@ -1619,4 +1619,144 @@ class AppLocalizationsEn extends AppLocalizations {
   String mdAllTrainingHint(int n) {
     return 'Completed all $n exercises';
   }
+
+  @override
+  String get settingsSound => 'Sound';
+
+  @override
+  String get sound => 'Sound';
+
+  @override
+  String get soundEffects => 'Effects';
+
+  @override
+  String get ambience => 'Surroundings';
+
+  @override
+  String get ambienceHint =>
+      'Quiet sounds during a game. With a star large in the middle, you hear what it works on.';
+
+  @override
+  String get volume => 'Volume';
+
+  @override
+  String get titleMusic => 'Music on the start page';
+
+  @override
+  String get playAgain => 'Play again';
+
+  @override
+  String get result => 'Result';
+
+  @override
+  String get productionByRound => 'Production by round';
+
+  @override
+  String turningPoint(int n, String name) {
+    return 'Production by round. From round $n on, $name always produced the most.';
+  }
+
+  @override
+  String get statTaken => 'Conquered';
+
+  @override
+  String get statLost => 'Lost';
+
+  @override
+  String get statFortresses => 'Conquered with all batteries';
+
+  @override
+  String get statTogether => 'Conquered together with an ally';
+
+  @override
+  String get statCalmed => 'Uprisings put down';
+
+  @override
+  String get statBattles => 'Battles';
+
+  @override
+  String get statAttacksWon => 'Attacks won';
+
+  @override
+  String get statAttacksLost => 'Attacks lost';
+
+  @override
+  String get statDefencesWon => 'Defences won';
+
+  @override
+  String get statDefencesLost => 'Defences lost';
+
+  @override
+  String get statBuilt => 'Built';
+
+  @override
+  String get statShipsLost => 'Lost';
+
+  @override
+  String get statDestroyed => 'Enemy ships destroyed';
+
+  @override
+  String get statsOwnOnly =>
+      'The game is still running. You can see the numbers of the others when it is over.';
+
+  @override
+  String get shipCost => 'Cost';
+
+  @override
+  String get shipAttack => 'Attack';
+
+  @override
+  String get shipDefence => 'Defence';
+
+  @override
+  String get shipSpeed => 'Speed';
+
+  @override
+  String get picGoal =>
+      'Three realms with a free star between them. You are blue. The larger a star, the more it produces.';
+
+  @override
+  String get picRound =>
+      '1 Fleet leaves, 2 star produces, 3 uprising, 4 fleet arrives and fights';
+
+  @override
+  String get picRoundBasic =>
+      '1 Fleet leaves, 2 star produces, 3 fleet arrives and fights';
+
+  @override
+  String get picControls => '1 Choose your star, 2 choose the target';
+
+  @override
+  String get picProduction =>
+      'The white ring shows how far the upgrade is. Each yellow dot is a battery.';
+
+  @override
+  String get picProductionBasic =>
+      'The white ring shows how far the upgrade is.';
+
+  @override
+  String get picFleets =>
+      '“18 · 2” means 18 ships and 2 more rounds. The dotted line is an order for every round.';
+
+  @override
+  String picBattle(int sent, int there, int chance) {
+    return '$sent fighters against $there: a chance of $chance % with medium defence.';
+  }
+
+  @override
+  String picBombers(int many, int low, int fighters, int bombers, int high) {
+    return 'Against this star, $many fighters have a chance of $low %. $fighters fighters and $bombers bombers cost the same and have $high %.';
+  }
+
+  @override
+  String get picFog =>
+      'The bright area is what Sol can see. The diamond is a foreign fleet. Mira is only a memory.';
+
+  @override
+  String get picUprisings =>
+      'Rigel has risen and is neutral now. Vega is safe with 5 batteries.';
+
+  @override
+  String get picPacts =>
+      'Blue and green are allies. Their fleets arrive together and fight side by side.';
 }

@@ -4,6 +4,7 @@ import 'package:wrs_core/wrs_core.dart';
 import 'package:wrs_protocol/wrs_protocol.dart' show maxMissed;
 
 import '../l10n/app_localizations.dart';
+import 'manual_pictures.dart';
 
 enum Chapter {
   goal(Icons.flag_outlined),
@@ -38,12 +39,17 @@ class ManualScreen extends StatelessWidget {
     BuildContext context, {
     Chapter? chapter,
     ViewConfig? config,
-  }) => Navigator.push(
-    context,
-    MaterialPageRoute<void>(
-      builder: (_) => ManualScreen(chapter: chapter, config: config),
-    ),
-  );
+    Music? music,
+  }) async {
+    music?.beginReading();
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ManualScreen(chapter: chapter, config: config),
+      ),
+    );
+    music?.endReading();
+  }
 
   static List<(Chapter, String, String)> chapters(
     AppLocalizations l, [
@@ -141,6 +147,11 @@ class ManualScreen extends StatelessWidget {
           title: title,
           text: text,
           startsHere: id == chapter,
+          picture: ManualPicture(
+            id,
+            basic: config?.rules.isBasic ?? false,
+            uprisings: config?.uprisings ?? true,
+          ),
         ),
     ],
   );

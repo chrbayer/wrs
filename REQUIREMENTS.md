@@ -560,7 +560,7 @@
 ---
 
 ## Statistics Screen (FUT-48)
-> **➜ Neubau:** Option, not built. The size of all players is recorded in every round.
+> **➜ Neubau:** Built for the end of a game only: curves of production, stars and ships, and for each player stars, battles and ships. Until then nothing is shown, and an eliminated player sees only their own numbers. A screen during the game remains an option.
 
 > Concept: `FUT-48-STATISTIK-PLANUNG.md`. Stages 1 (current standing) and 2 (history + charts) are
 > implemented, as is the losses/kills accumulation from §4.4 and stage 3 (server-side reveal).
@@ -1713,7 +1713,7 @@
 |--------|----------------------------------------------------------------------------------------------------|-------------------|
 | FUT-01 | Save and load game state. See SV-01 – SV-26 and `FUT-01-KONZEPT.md`                              | ✅ Done |
 | FUT-02 | Show fleets in transit to their owner on the map (interpolated arrows with ship count)              | ✅ Done |
-| FUT-03 | Sound effects for combat and UI actions                                                            | ❌ Not implemented |
+| FUT-03 | Sound effects for combat and UI actions **➜ Neubau:** Built, with sounds of the surroundings and music on the start page.                                                            | ❌ Not implemented |
 | FUT-04 | AI opponents with selectable tactics                                                               | ✅ Done |
 | FUT-05 | Enemy fleets in transit shall be detectable as radar blips (Concept B). See `FUT-05-KONZEPT-B.md`, `FUT-05-IMPLEMENTIERUNG.md`, EF-01–EF-21 | ✅ Phase 1–5b done |
 | FUT-06 | Game settings (combat balance, universe size, FoW toggle, victory condition, rebels/marauders/contested-systems toggles). See GS-01–GS-18 | ✅ Done |

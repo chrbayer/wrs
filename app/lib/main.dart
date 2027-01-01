@@ -24,7 +24,17 @@ void main() {
       'Weltraumschlacht',
     ], await rootBundle.loadString('assets/licenses/GPL-3.0.txt'));
   });
-  runApp(WrsApp(store: SaveStore(PreferencesStorage())));
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(
+      ['Weltraumschlacht: music and sounds'],
+      'The title music was generated with Stable Audio 3 Medium by '
+      'Stability AI.\n\nAll other sounds, the pictures and the icon are '
+      'computed by programs that belong to the source code.',
+    );
+  });
+  final store = SaveStore(PreferencesStorage());
+  unawaited(store.sounds.start());
+  runApp(WrsApp(store: store));
 }
 
 class WrsApp extends StatelessWidget {

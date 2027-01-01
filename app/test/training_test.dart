@@ -152,6 +152,7 @@ void main() {
       await endRound();
     }
     expect(find.text('Übung geschafft'), findsOneWidget);
+    await tester.ensureVisible(find.text('Nächste Übung'));
     await tester.tap(find.text('Nächste Übung'));
     await tester.pumpAndSettle();
     expect(localSession(tester).training!.exercise, Exercise.growth);
@@ -279,6 +280,7 @@ void main() {
     expect(find.text('Neue Erfolge'), findsOneWidget);
     expect(find.text('Erster Sieg'), findsOneWidget);
     expect(find.text('Blitzsieg'), findsOneWidget);
+    await tester.ensureVisible(find.text('Hauptmenü').last);
     await tester.tap(find.text('Hauptmenü').last);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byType(AwardStrip), 100);

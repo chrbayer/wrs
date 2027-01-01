@@ -26,6 +26,9 @@ class MapCamera extends ChangeNotifier {
 
   double get scale => _scale;
 
+  /// The [scale] that shows the whole map.
+  double get wholeScale => _minScale;
+
   /// Room between the overview and the edge of the screen.
   static const overviewGap = 8.0;
 
@@ -188,6 +191,9 @@ class MapCamera extends ChangeNotifier {
   Offset turn(num x, num y) => _upright
       ? Offset(y.toDouble(), x.toDouble())
       : Offset(x.toDouble(), y.toDouble());
+
+  /// The place on the map in the middle of the screen, not turned.
+  Offset get middle => turn(_center.dx, _center.dy);
 
   Offset toScreen(num x, num y) => toSheet(x, y) + sheet;
 

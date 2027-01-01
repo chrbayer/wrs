@@ -9,7 +9,10 @@ import 'package:turn_frame_app/turn_frame_app.dart'
     show AwardStrip, OnlineTicket;
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_app/online/online_store.dart';
+import 'package:wrs_app/l10n/app_localizations.dart';
 import 'package:wrs_app/screens/game_screen.dart';
+import 'package:wrs_app/screens/manual_screen.dart';
+import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
 import 'package:wrs_app/session/training.dart';
 
@@ -111,6 +114,50 @@ void main() {
       }
     });
 
+    testWidgets('$name, manual', (tester) async {
+      await openApp(tester, SaveStore(MemoryStorage()), size: size);
+      await tester.scrollUntilVisible(find.text('Anleitung'), 100);
+      await tester.tap(find.text('Anleitung'));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(find.byType(ManualScreen)));
+      for (final (chapter, title, _) in ManualScreen.chapters(l)) {
+        final tile = find.widgetWithText(ExpansionTile, title);
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        await Scrollable.ensureVisible(tester.element(tile));
+        await tester.pumpAndSettle();
+        await picture(tester, '$name-anleitung-${chapter.name}');
+        await tester.tap(find.byIcon(chapter.icon).first);
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('$name, the end', (tester) async {
+      for (final won in [true, false]) {
+        final store = SaveStore(MemoryStorage());
+        final session = newSession();
+        for (var i = 0; i < 40 && !session.isOver; i++) {
+          computerCommands(session.view).forEach(session.give);
+          await session.endRound();
+        }
+        final json = session.toJson();
+        (json['state'] as Map<String, dynamic>)['winner'] = won ? 0 : 1;
+        await store.save(LocalSession.fromJson(json));
+        await openApp(tester, store, size: size);
+        await tester.tap(find.textContaining('Beendet'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Ergebnis'));
+        await tester.pumpAndSettle();
+        await picture(tester, '$name-${won ? 'sieg' : 'niederlage'}');
+        await tester.ensureVisible(find.text('Statistik'));
+        await tester.tap(find.text('Statistik'));
+        await tester.pumpAndSettle();
+        await picture(tester, '$name-statistik');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('$name, bombers', (tester) async {
       final store = SaveStore(MemoryStorage());
       await store.save(
@@ -200,6 +247,7 @@ void main() {
       await tester.tap(find.text('Runde beenden'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-uebung-ende');
+      await tester.ensureVisible(find.text('Zu den Übungen').last);
       await tester.tap(find.text('Zu den Übungen').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byType(BackButton));

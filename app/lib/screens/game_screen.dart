@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:turn_frame_app/turn_frame_app.dart'
-    show FrameLocalizations, HintCard, NewAwards;
+    show FrameLocalizations, HintCard;
 import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
@@ -19,13 +20,15 @@ import '../session/lessons.dart';
 import '../session/save_store.dart';
 import '../session/training.dart';
 import '../settings.dart';
+import '../sound/sounds.dart';
+import '../sound/soundscape.dart';
 import '../texts.dart';
 import '../theme.dart';
 import 'manual_screen.dart';
 import 'pact_sheet.dart';
 import 'report_sheet.dart';
+import 'result_screen.dart';
 import 'star_panel.dart';
-import 'training_screen.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.session, required this.store});
@@ -52,6 +55,10 @@ class _GameScreenState extends State<GameScreen> {
   /// How the game stood when the player was told about its end.
   Object? _toldEnd;
 
+  /// What the end of this game has brought, and whether it is on screen.
+  List<Medal> _medals = const [];
+  bool _ending = false;
+
   /// What the player used last; the hints depend on it.
   bool _mouse = switch (defaultTargetPlatform) {
     TargetPlatform.android ||
@@ -61,6 +68,16 @@ class _GameScreenState extends State<GameScreen> {
   };
 
   GameSession get _session => widget.session;
+  GameSounds get _sounds => widget.store.sounds;
+
+  /// What was ordered when it was last looked at, by whom and when.
+  late ({int round, int player, List<Command> commands}) _heard;
+
+  ({int round, int player, List<Command> commands}) get _orders => (
+    round: _session.view.round,
+    player: _session.view.player,
+    commands: _session.commands,
+  );
 
   /// Null for games on this device.
   OnlineSession? get _online => switch (_session) {
@@ -77,11 +94,14 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
+    _heard = _orders;
     _camera.frame(_session.view.stars.values);
     _session.addListener(_changed);
     unawaited(_save());
     widget.store.settings.addListener(_applySettings);
     _applySettings();
+    _sounds.music.enterMap(this);
+    _camera.addListener(_listen);
     // What has happened while the player was not there.
     if (_online case final online? when !online.isReady) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _tellNews());
@@ -90,6 +110,8 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    _camera.removeListener(_listen);
+    _sounds.music.leaveMap(this);
     widget.store.settings.removeListener(_applySettings);
     _session.removeListener(_changed);
     // The other one also belongs to the page before the start.
@@ -98,8 +120,32 @@ class _GameScreenState extends State<GameScreen> {
     super.dispose();
   }
 
+  /// The sounds of what the map shows right now.
+  void _listen() {
+    if (!mounted) return;
+    _sounds.music.showScene(
+      this,
+      _session.waits || _ending
+          ? const {}
+          : soundscape(_session.view, _camera, selected: _selected),
+    );
+  }
+
+  /// Lets new orders be heard, and those taken back.
+  void _hearOrders() {
+    final before = _heard, now = _heard = _orders;
+    if (before.round != now.round || before.player != now.player) return;
+    final added = now.commands.where((c) => !before.commands.contains(c));
+    if (added.isNotEmpty) {
+      _sounds.playCommand(added.last);
+    } else if (now.commands.length < before.commands.length) {
+      _sounds.play(Sound.undo);
+    }
+  }
+
   void _changed() {
     setState(() {});
+    _hearOrders();
     unawaited(_save());
     if (_online == null || _session.view.round == _round) return;
     _round = _session.view.round;
@@ -114,6 +160,7 @@ class _GameScreenState extends State<GameScreen> {
     if (!mounted) return;
     _news = _covers > 0;
     if (_news) return;
+    if (!_session.isOver) _sounds.playReport(_session.report, _session.view);
     if (_session.isOver) {
       final end = (
         _session.view.winner,
@@ -169,6 +216,7 @@ class _GameScreenState extends State<GameScreen> {
     } else if (button == MapButton.left) {
       _select(star == _selected ? null : star);
     } else if (_source != null && star != _selected) {
+      _sounds.play(Sound.select);
       setState(() => _target = star == _target ? null : star);
     } else if (button == MapButton.touch) {
       _select(star == _selected ? null : star);
@@ -212,14 +260,18 @@ class _GameScreenState extends State<GameScreen> {
     if (on != _camera.overview) _camera.overview = on;
   }
 
-  void _select(int? star) => setState(() {
-    _selected = star;
-    _target = null;
-  });
+  void _select(int? star) {
+    if (star != null && star != _selected) _sounds.play(Sound.select);
+    setState(() {
+      _selected = star;
+      _target = null;
+    });
+  }
 
   Future<void> _endRound() async {
     if (!_session.canPlan) return;
     _target = null;
+    _sounds.play(Sound.round);
     await _session.endRound();
     // Online, the round goes on when the others have finished.
     if (!mounted || _online != null) return;
@@ -278,107 +330,59 @@ class _GameScreenState extends State<GameScreen> {
 
   Future<void> _showPacts() => _showSheet(PactSheet(session: _session));
 
-  Future<void> _showEnd() async {
-    final l = AppLocalizations.of(context);
-    final view = _session.view;
-    final players = _session.players;
-    final won = view.winner == view.player && players.isMe(view.player);
-    // With several humans it is nobody's defeat alone.
-    final shared = !players.isMe(view.player);
-    final exercise = _training?.exercise;
-    var medals = const <Medal>[];
-    try {
-      medals = await widget.store.career.note(_session);
-    } on Object catch (e) {
-      // No reason not to tell how the game ended.
-      debugPrint('Career: $e');
+  /// Tells how the game has ended. [news] is false if the player asks for it
+  /// once more.
+  Future<void> _showEnd({bool news = true}) async {
+    if (news) {
+      try {
+        _medals = await widget.store.career.note(_session);
+      } on Object catch (e) {
+        // No reason not to tell how the game ended.
+        debugPrint('Career: $e');
+      }
+      if (!mounted) return;
+      _sounds.play(_endSound);
     }
-    if (!mounted) return;
-    if (exercise != null) return _showExerciseEnd(exercise, medals);
-    final leave = await _over(
-      showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          icon: Icon(won ? Icons.emoji_events : Icons.flag, size: 40),
-          title: Text(
-            won
-                ? l.victory
-                : shared
-                ? l.gameOver
-                : l.defeat,
-          ),
-          scrollable: true,
-          content: _EndText(
-            won
-                ? l.youWon(view.round)
-                : view.winner == null
-                ? l.lostIn(view.round)
-                : l.wonBy(l.player(view.winner, players), view.round),
-            medals,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l.viewMap),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l.backToMenu),
-            ),
-          ],
+    _ending = true;
+    _listen();
+    final after = await _over(
+      Navigator.push<AfterGame>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ResultScreen(session: _session, medals: _medals),
         ),
       ),
     );
-    if ((leave ?? false) && mounted) Navigator.pop(context);
+    _ending = false;
+    if (!mounted) return;
+    switch ((after, _session)) {
+      case (null, _):
+        _listen();
+      case (AfterGame.again, LocalSession(training: null) && final local):
+        final now = DateTime.now().microsecondsSinceEpoch;
+        Navigator.pop(
+          context,
+          local.again(
+            id: now.toRadixString(36),
+            seed: Random().nextInt(1 << 32),
+          ),
+        );
+      case (AfterGame.again || AfterGame.next, _) when _training != null:
+        Navigator.pop(context, after);
+      default:
+        Navigator.pop(context);
+    }
   }
 
-  Future<void> _showExerciseEnd(Exercise exercise, List<Medal> medals) async {
-    final l = AppLocalizations.of(context);
-    final won = _session.isWon;
-    final answer = await _over(
-      showDialog<(bool, AfterExercise?)>(
-        context: context,
-        builder: (context) => AlertDialog(
-          icon: Icon(won ? Icons.emoji_events : Icons.flag, size: 40),
-          title: Text(won ? l.exerciseWon : l.exerciseLost),
-          scrollable: true,
-          content: _EndText(
-            won
-                ? l.exerciseLearned(exercise)
-                : exercise.goal.isLost(_session.view) &&
-                      _session.view.alive[_session.view.player]
-                ? l.exerciseLostPartner
-                : l.exerciseLostHint,
-            medals,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, (false, null)),
-              child: Text(l.viewMap),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, (true, null)),
-              child: Text(l.toTraining),
-            ),
-            if (!won)
-              FilledButton(
-                onPressed: () =>
-                    Navigator.pop(context, (true, AfterExercise.again)),
-                child: Text(l.exerciseAgain),
-              )
-            else if (exercise.next != null)
-              FilledButton(
-                onPressed: () =>
-                    Navigator.pop(context, (true, AfterExercise.next)),
-                child: Text(l.exerciseNext),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (answer case (true, final after) when mounted) {
-      Navigator.pop(context, after);
-    }
+  /// At one device, somebody has won as long as it is not a computer.
+  Sound get _endSound {
+    final view = _session.view, players = _session.players;
+    final winner = view.winner;
+    final shared =
+        !players.isMe(view.player) &&
+        winner != null &&
+        players.seats[winner] == Seat.human;
+    return _session.isWon || shared ? Sound.victory : Sound.defeat;
   }
 
   /// What to say about an exercise now. Above the map always as high, so that
@@ -430,6 +434,8 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // Once the map has its size.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _listen());
     if (_session.waits) {
       return _Handover(session: _session, onReady: _takeOver);
     }
@@ -536,6 +542,12 @@ class _GameScreenState extends State<GameScreen> {
                     child: const Icon(Icons.handshake_outlined),
                   ),
                 ),
+              if (_session.isOver)
+                IconButton(
+                  tooltip: l.result,
+                  onPressed: () => _showEnd(news: false),
+                  icon: const Icon(Icons.emoji_events_outlined),
+                ),
               IconButton(
                 tooltip: l.report,
                 onPressed: _showReport,
@@ -550,13 +562,18 @@ class _GameScreenState extends State<GameScreen> {
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     onTap: () => _over(
-                      ManualScreen.open(context, config: _session.view.config),
+                      ManualScreen.open(
+                        context,
+                        config: _session.view.config,
+                        music: _sounds.music,
+                      ),
                     ),
                     child: Text(FrameLocalizations.of(context).manual),
                   ),
                   PopupMenuItem(
-                    onTap: () =>
-                        _over(openSettings(context, widget.store.settings)),
+                    onTap: () => _over(
+                      openSettings(context, widget.store.settings, _sounds),
+                    ),
                     child: Text(FrameLocalizations.of(context).settings),
                   ),
                 ],
@@ -633,28 +650,6 @@ class _GameScreenState extends State<GameScreen> {
       ),
     );
   }
-}
-
-/// How a game has ended, and what the player can be proud of.
-class _EndText extends StatelessWidget {
-  const _EndText(this.text, this.medals);
-
-  final String text;
-  final List<Medal> medals;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 16,
-    children: [
-      Text(text),
-      if (medals.isNotEmpty)
-        NewAwards([
-          for (final m in medals) AppLocalizations.of(context).award(m, m.goal),
-        ]),
-    ],
-  );
 }
 
 /// Hides everything while the device is passed on.

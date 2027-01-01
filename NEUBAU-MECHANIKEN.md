@@ -109,16 +109,16 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Hotseat | ja | **2** | mit gemeinsamem Regelkern wenig Aufwand | |
 | Netzwerk-Mehrspieler (FUT-22) | eigener Server | **2** | fertig: Server und Tickets aus Fogfront, siehe [docs/architektur.md](docs/architektur.md) | |
 | Spielsuche, Wiederverbinden, KI-Übernahme | ja | **2** | fertig, gehört zum Netzwerkspiel | |
-| Handbuch im Spiel (heißt dort „Anleitung“) | zweisprachig | **2** | wächst mit den Mechaniken | |
-| Einstellungen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst; bisher nur die Übersichtskarte und die Lizenzen | |
+| Handbuch im Spiel (heißt dort „Anleitung“) | zweisprachig | **2** | wächst mit den Mechaniken, ein Bild je Kapitel | |
+| Einstellungen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst; Ton, Übersichtskarte und Lizenzen | |
 | Spiele sichern und einlesen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst: eine Datei mit allen Spielen und Online-Plätzen | |
 | Übungen | fehlt | **2** | leichter Einstieg | 2027-01-01: neun fertig, fünf mit Basis- und vier mit Standardregeln |
 | Erfolge | fehlt | **2** | Ansporn, auch andere Regeln und Gegner zu probieren | 2027-01-01: 16 fertig |
 | Kampagne | fehlt | **Option** | baut auf den Übungen auf | |
 | Spieler-Chat (FUT-27) | global, privat, Lobby | **Option** | sinnvoll, seit es Netzwerk und Bündnisse gibt | |
 | Langsames Spiel, eine Runde am Tag (FUT-28) | ja | **Option** | weitgehend abgedeckt durch die Zeit je Runde bis 7 Tage; es fehlen feste Uhrzeit und Benachrichtigungen | |
-| Statistik-Bildschirm (FUT-48) | Verlauf, Bilanz | **Option** | Rundendaten trotzdem ab Stufe 1 mitschreiben | |
-| Ton (FUT-03) | fehlt | **Option** | neu | |
+| Statistik-Bildschirm (FUT-48) | Verlauf, Bilanz | **2** | 2027-01-01: fertig nach dem Ende einer Partie; während der Partie bleibt **Option** | |
+| Ton (FUT-03) | fehlt | **2** | 2027-01-01: fertig, mit Umgebungsgeräuschen und Titelmusik | |
 | Benutzerkonten und Rangliste (FUT-26, #97) | fehlt | **Option** | neu, braucht Serverbetrieb | |
 
 ## Reihenfolge der Tests für Optionen

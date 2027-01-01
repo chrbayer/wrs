@@ -238,6 +238,13 @@ class LocalSession extends GameSession {
     notifyListeners();
   }
 
+  /// The same players and rules on another map.
+  LocalSession again({required String id, required int seed}) => LocalSession(
+    id: id,
+    seats: seats,
+    state: newGame(ViewConfig.of(_state.config).withSeed(seed)),
+  );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'state': _state.toJson(),

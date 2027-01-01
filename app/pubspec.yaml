@@ -17,7 +17,7 @@ dependencies:
   turn_frame_app:
     git:
       url: file:///home/chrbayer/rundenspiel-geruest
-      ref: 67101628a91c236223ddd167c563c2721dc98518
+      ref: c79da9be59f9a566195e7417089e2816ccfa0960
       path: packages/turn_frame_app
   wrs_ai:
     path: ../packages/wrs_ai
@@ -37,3 +37,8 @@ flutter:
   generate: true
   assets:
     - assets/licenses/
+    - assets/sounds/
+    - path: assets/music/ogg/
+      platforms: [android, linux, web]
+    - path: assets/music/mp3/
+      platforms: [windows, web]

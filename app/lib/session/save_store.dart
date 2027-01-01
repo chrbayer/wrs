@@ -4,6 +4,7 @@ import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 import '../settings.dart';
+import '../sound/sounds.dart';
 import 'career.dart';
 import 'game_session.dart';
 
@@ -56,7 +57,8 @@ class SaveStore {
   // Saves run one after another, so an older one never replaces a newer one.
   Future<void> _last = Future.value();
 
-  late final settings = Settings(storage, Toggles.all);
+  late final settings = Settings(storage, Toggles.all, levels: Levels.all);
+  late final sounds = GameSounds(settings);
   late final career = Career(storage);
 
   /// What was chosen for the last new game, in the form called [form]. Null if

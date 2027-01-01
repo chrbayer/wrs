@@ -13,7 +13,8 @@ One home star, a few ships and unknown stars all around. Conquer them, develop t
 * Fog: you only see what is near your stars, and your radar reports foreign fleets
 * Pacts with joint attacks and shared sight
 * Uprisings slow down whoever grows too fast
-* Nine short exercises to begin with, awards to collect, and a manual in the app
+* Nine short exercises to begin with, awards to collect, and an illustrated manual in the app
+* Curves and statistics after every game
 
 <b>Free and fair</b>
 

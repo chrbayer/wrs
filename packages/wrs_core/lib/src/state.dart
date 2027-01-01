@@ -353,8 +353,7 @@ class Tally {
   List<int> toJson() => [stars, ships, rate];
 }
 
-/// What a player has done since the beginning. Counts stars, each as often as
-/// it happened.
+/// What a player has done since the beginning.
 class Deeds {
   const Deeds({
     this.taken = 0,
@@ -362,18 +361,35 @@ class Deeds {
     this.fortresses = 0,
     this.calmed = 0,
     this.together = 0,
+    this.attacksWon = 0,
+    this.attacksLost = 0,
+    this.defencesWon = 0,
+    this.defencesLost = 0,
+    this.built = 0,
+    this.shipsLost = 0,
+    this.destroyed = 0,
   });
 
-  Deeds.fromJson(List<dynamic> j)
-    : this(
-        taken: j[0] as int,
-        lost: j[1] as int,
-        fortresses: j[2] as int,
-        calmed: j[3] as int,
-        together: j[4] as int,
-      );
+  factory Deeds.fromJson(List<dynamic> j) {
+    // Whatever was not counted yet is missing at the end.
+    int at(int i) => i < j.length ? j[i] as int : 0;
+    return Deeds(
+      taken: at(0),
+      lost: at(1),
+      fortresses: at(2),
+      calmed: at(3),
+      together: at(4),
+      attacksWon: at(5),
+      attacksLost: at(6),
+      defencesWon: at(7),
+      defencesLost: at(8),
+      built: at(9),
+      shipsLost: at(10),
+      destroyed: at(11),
+    );
+  }
 
-  /// From anybody, or to anybody.
+  /// Stars from anybody, or to anybody, each as often as it happened.
   final int taken, lost;
 
   /// Taken with as many batteries as possible.
@@ -385,15 +401,41 @@ class Deeds {
   /// Taken by an attack with the partner, whoever got the star.
   final int together;
 
+  /// Battles. Those with a partner count for both.
+  final int attacksWon, attacksLost, defencesWon, defencesLost;
+
+  /// Ships, in battles and uprisings.
+  final int built, shipsLost, destroyed;
+
   Deeds operator +(Deeds o) => Deeds(
     taken: taken + o.taken,
     lost: lost + o.lost,
     fortresses: fortresses + o.fortresses,
     calmed: calmed + o.calmed,
     together: together + o.together,
+    attacksWon: attacksWon + o.attacksWon,
+    attacksLost: attacksLost + o.attacksLost,
+    defencesWon: defencesWon + o.defencesWon,
+    defencesLost: defencesLost + o.defencesLost,
+    built: built + o.built,
+    shipsLost: shipsLost + o.shipsLost,
+    destroyed: destroyed + o.destroyed,
   );
 
-  List<int> toJson() => [taken, lost, fortresses, calmed, together];
+  List<int> toJson() => [
+    taken,
+    lost,
+    fortresses,
+    calmed,
+    together,
+    attacksWon,
+    attacksLost,
+    defencesWon,
+    defencesLost,
+    built,
+    shipsLost,
+    destroyed,
+  ];
 }
 
 /// Everything about a game. Never shown to a player, see `viewFor`.

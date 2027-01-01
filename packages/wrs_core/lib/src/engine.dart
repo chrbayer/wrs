@@ -181,6 +181,7 @@ class _Round {
           stars[i] = star.copyWith(
             force: star.force + Force(fighters: star.rate),
           );
+          deeds[owner] += Deeds(built: star.rate);
         case Production.upgrade:
           if (star.progress + 1 < star.rate) {
             stars[i] = star.copyWith(progress: star.progress + 1);
@@ -199,6 +200,7 @@ class _Round {
             progress: done ? 0 : star.progress + 1,
             force: done ? star.force + Force(bombers: star.rate) : null,
           );
+          if (done) deeds[owner] += Deeds(built: star.rate);
         case Production.battery:
           final batteries = star.batteries + 1;
           final spent = star.progress + star.rate;
@@ -233,7 +235,12 @@ class _Round {
         final rebels = Force(fighters: star.rate * Rules.rebels);
         final end = fight(rebels, star.force, rng, defense: 100);
         final free = !end.attackers.isEmpty;
-        deeds[owner] += free ? const Deeds(lost: 1) : const Deeds(calmed: 1);
+        deeds[owner] += Deeds(
+          lost: free ? 1 : 0,
+          calmed: free ? 0 : 1,
+          shipsLost: star.force.total - end.defenders.total,
+          destroyed: rebels.total - end.attackers.total,
+        );
         stars[id] =
             (free
                     ? star.freed(end.attackers)
@@ -362,6 +369,7 @@ class _Round {
         helper: a.helper,
       );
       stages.add(stage);
+      _countBattle(stage, a);
       holder = stage.winner;
       force = stage.attackerWon ? result.attackers : result.defenders;
     }
@@ -428,6 +436,33 @@ class _Round {
     // After the battle in the report as well.
     for (final (fleet, home) in homeward) {
       _sendBack(fleet, home);
+    }
+  }
+
+  void _countBattle(Stage s, _Attack by) {
+    final won = s.attackerWon;
+    final fallen = s.attackers.total - s.attackersLeft.total;
+    final destroyed = s.defenders.total - s.defendersLeft.total;
+    // Partners share both by what they have brought.
+    final sent = by.sent.total, help = by.help.total;
+    void attack(int player, int fallen, int destroyed) =>
+        deeds[player] += Deeds(
+          attacksWon: won ? 1 : 0,
+          attacksLost: won ? 0 : 1,
+          shipsLost: fallen,
+          destroyed: destroyed,
+        );
+    final fallenHelp = fallen * help ~/ sent;
+    final destroyedHelp = destroyed * help ~/ sent;
+    attack(by.player, fallen - fallenHelp, destroyed - destroyedHelp);
+    if (by.helper case final helper?) attack(helper, fallenHelp, destroyedHelp);
+    if (s.defender case final defender?) {
+      deeds[defender] += Deeds(
+        defencesWon: won ? 0 : 1,
+        defencesLost: won ? 1 : 0,
+        shipsLost: destroyed,
+        destroyed: fallen,
+      );
     }
   }
 
