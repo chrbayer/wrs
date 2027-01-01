@@ -97,6 +97,9 @@ for pair in armeabi-v7a:android-arm arm64-v8a:android-arm64 x86_64:android-x64; 
   files+=("$file")
 done
 sed -n 's/.*SHA-256 digest: /Key: /p' <<< "$by" | head -1
+# Flutter names its own folder, seen from app/.
+printf '\nDone:\n'
+printf '  %s\n' "${files[@]}"
 
 $github || exit 0
 cd "$root"
