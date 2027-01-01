@@ -9,6 +9,7 @@ Rundenbasiertes Strategiespiel im Weltraum in Flutter/Dart. Dieser Zweig (`flutt
 - **Klein anfangen, dann erweitern.** Gebaut wird nur, was in `NEUBAU-MECHANIKEN.md` an der Reihe ist oder beauftragt wurde. Mechaniken werden nicht gestrichen, sondern bleiben als Option; verworfen wird erst nach Tests.
 - **Eine Regel steht an genau einer Stelle**, für App, KI, Simulator und später den Server.
 - **Vor jeder Netzwerkarbeit** `~/Empire` (Fogfront) ansehen und den dortigen Stand von Server, Netzwerk und Tickets übernehmen. Dort nur lesen, nie ändern. Aufbau hier: `docs/architektur.md`.
+- **Was beide Spiele brauchen, gehört ins gemeinsame Gerüst** (`~/rundenspiel-geruest`, eingebunden mit festem Commit): Startseite, Einstellungen, Anleitung, Sicherung, Online-Seiten, Serverteile. Spielinhalt bleibt hier. Vor Änderungen dort dessen `README.md` lesen, danach die Hashes in den drei `pubspec.yaml` anheben.
 
 ## Projektstruktur
 
@@ -17,7 +18,7 @@ app/lib/
   main.dart, theme.dart, texts.dart   Start, Farben, zusammengesetzte Texte
   l10n/*.arb                          Texte Deutsch/Englisch (app_localizations*.dart sind erzeugt)
   map/                                Kamera, Gesten, Zeichnen der Karte
-  screens/                            Start, neues Spiel, Partie, Sternfeld, Bericht, Bündnisse, Handbuch
+  screens/                            Start, neues Spiel, Partie, Sternfeld, Bericht, Bündnisse, Anleitung
   online/                             Online-Spiele: Tickets, Erstellen, Beitreten, OnlineSession
   session/                            GameSession (Schnittstelle), LocalSession, SaveStore
 app/test/                             App-Tests
@@ -77,7 +78,7 @@ server/build_docker.sh                              # Image mit Server und Web-V
 | `BALANCE-ANALYSE.md`, `FUT-*.md`, `ToDo.md` | Godot-Spiel, nur Vorlage; nicht weiterpflegen |
 
 Die Dokumente dürfen sich nie widersprechen. Im selben Commit anpassen:
-- nach Regeländerungen `docs/regeln.md`, die Zeile in `REQUIREMENTS.md` und den Handbuchtext in beiden `.arb`-Dateien
+- nach Regeländerungen `docs/regeln.md`, die Zeile in `REQUIREMENTS.md` und den Text der Anleitung in beiden `.arb`-Dateien
 - nach fertigen Mechaniken `NEUBAU-MECHANIKEN.md`
 - nach Änderungen am Aufbau `docs/architektur.md`
 
