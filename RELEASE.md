@@ -42,11 +42,9 @@ Die APKs liegen danach in `build/deliver`, eine je Prozessorart; für heutige Ha
 
 Für Linux gibt es ein AppImage (eine Datei, ausführbar machen und starten; gepackt von `app/linux/appimage/build.sh`) und dasselbe als `.tar.gz` für Systeme ohne FUSE, für Windows eine `.zip` mit `weltraumschlacht.exe`. Alle sind nicht signiert, deshalb warnt Windows beim ersten Start vor einem unbekannten Herausgeber. Linux braucht GTK 3 und für den Ton GStreamer und ist auf Ubuntu 22.04 gebaut, damit es auch auf älteren Systemen läuft.
 
-## Noch offen bis F-Droid
+## F-Droid
 
-1. Bilder vom Handy nach `fastlane/metadata/android/<Sprache>/images/phoneScreenshots/`, `1.jpg` und folgende.
-2. Ein GitHub-Release mit dem echten Schlüssel.
-3. In der Bauanleitung `submodules: true` setzen, das Gerüst in `frame` ist ein Submodul. Bauanleitung und Antrag nach dem Vorbild von `fdroid/` in Fogfront. Sie brauchen den Hash des Tags und den Fingerabdruck des Schlüssels; gebaut wird in `/home/chrbayer/wrs`. F-Droid verlangt sechs Monate öffentliche Entwicklung (das Repository ist es seit dem 1. Januar 2027), mit einer Ausnahme für Autoren, die dort schon eine App pflegen.
+Die Bauanleitung, der Text des Antrags und der Weg dorthin stehen in [fdroid/README.md](fdroid/README.md). Bis zur Aufnahme nach jedem Release dort Version, Codes und `commit` anheben. Nach der Aufnahme findet F-Droid neue Versionen selbst über den Tag. Bei sichtbaren Änderungen die Bilder in `fastlane/metadata/android/<Sprache>/images/phoneScreenshots/` erneuern.
 
 ## Flutter aktualisieren
 

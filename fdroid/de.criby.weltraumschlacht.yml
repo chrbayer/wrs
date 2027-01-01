@@ -1,0 +1,139 @@
+Categories:
+  - Strategy Game
+License: GPL-3.0-only
+AuthorName: Christoph Bayer
+WebSite: https://wrs.criby.de
+SourceCode: https://github.com/chrbayer/wrs
+IssueTracker: https://github.com/chrbayer/wrs/issues
+
+AutoName: Weltraumschlacht
+
+RepoType: git
+Repo: https://github.com/chrbayer/wrs.git
+
+Builds:
+  - versionName: 0.10.0
+    versionCode: 10001
+    commit: 3f42bdcf762fb92c1e32bb44894f2fca60fac7bf
+    submodules: true
+    sudo:
+      - mkdir -p /home/chrbayer
+      - chown -R vagrant /home/chrbayer
+    output: app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+    binary: https://github.com/chrbayer/wrs/releases/download/v%v/wrs-%v-armeabi-v7a.apk
+    srclibs:
+      - flutter@stable
+    rm:
+      - docs/sim-runs
+    prebuild:
+      - flutterVersion=$(cat .flutter-version)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export repo=/home/chrbayer/wrs
+      - cd ..
+      - mv de.criby.weltraumschlacht $repo
+      - pushd $repo/app
+      - export PUB_CACHE=$repo/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - popd
+      - mv $repo de.criby.weltraumschlacht
+    scandelete:
+      - .pub-cache
+    build:
+      - export repo=/home/chrbayer/wrs
+      - cd ..
+      - mv de.criby.weltraumschlacht $repo
+      - pushd $repo/app
+      - export PUB_CACHE=$repo/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm
+      - popd
+      - mv $repo de.criby.weltraumschlacht
+
+  - versionName: 0.10.0
+    versionCode: 10002
+    commit: 3f42bdcf762fb92c1e32bb44894f2fca60fac7bf
+    submodules: true
+    sudo:
+      - mkdir -p /home/chrbayer
+      - chown -R vagrant /home/chrbayer
+    output: app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+    binary: https://github.com/chrbayer/wrs/releases/download/v%v/wrs-%v-arm64-v8a.apk
+    srclibs:
+      - flutter@stable
+    rm:
+      - docs/sim-runs
+    prebuild:
+      - flutterVersion=$(cat .flutter-version)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export repo=/home/chrbayer/wrs
+      - cd ..
+      - mv de.criby.weltraumschlacht $repo
+      - pushd $repo/app
+      - export PUB_CACHE=$repo/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - popd
+      - mv $repo de.criby.weltraumschlacht
+    scandelete:
+      - .pub-cache
+    build:
+      - export repo=/home/chrbayer/wrs
+      - cd ..
+      - mv de.criby.weltraumschlacht $repo
+      - pushd $repo/app
+      - export PUB_CACHE=$repo/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm64
+      - popd
+      - mv $repo de.criby.weltraumschlacht
+
+  - versionName: 0.10.0
+    versionCode: 10003
+    commit: 3f42bdcf762fb92c1e32bb44894f2fca60fac7bf
+    submodules: true
+    sudo:
+      - mkdir -p /home/chrbayer
+      - chown -R vagrant /home/chrbayer
+    output: app/build/app/outputs/flutter-apk/app-x86_64-release.apk
+    binary: https://github.com/chrbayer/wrs/releases/download/v%v/wrs-%v-x86_64.apk
+    srclibs:
+      - flutter@stable
+    rm:
+      - docs/sim-runs
+    prebuild:
+      - flutterVersion=$(cat .flutter-version)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export repo=/home/chrbayer/wrs
+      - cd ..
+      - mv de.criby.weltraumschlacht $repo
+      - pushd $repo/app
+      - export PUB_CACHE=$repo/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - popd
+      - mv $repo de.criby.weltraumschlacht
+    scandelete:
+      - .pub-cache
+    build:
+      - export repo=/home/chrbayer/wrs
+      - cd ..
+      - mv de.criby.weltraumschlacht $repo
+      - pushd $repo/app
+      - export PUB_CACHE=$repo/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-x64
+      - popd
+      - mv $repo de.criby.weltraumschlacht
+
+AllowedAPKSigningKeys: e23eb58659abfbde4f8d374b911ed79c5201e6ce10470ae56909124b4dedcca0
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+VercodeOperation:
+  - 10 * %c + 1
+  - 10 * %c + 2
+  - 10 * %c + 3
+UpdateCheckData: app/pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
+CurrentVersion: 0.10.0
+CurrentVersionCode: 10003
