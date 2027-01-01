@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
-import '../session/advisor.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
@@ -29,18 +28,9 @@ class _NewGameScreenState extends State<NewGameScreen> {
   /// computer of any kind.
   final List<Seat?> _others = [null, null, null];
 
-  final _address = TextEditingController(), _model = TextEditingController();
-
-  /// Whether the language model has answered; null if it was not asked.
-  bool? _answers;
-
-  bool get _needsModel => _others.take(_players - 1).contains(Seat.model);
-  ModelServer get _server => ModelServer(_address.text, _model.text.trim());
-
   @override
   void initState() {
     super.initState();
-    unawaited(_loadServer());
     unawaited(_loadSetup());
   }
 
@@ -66,27 +56,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
   bool get _isChanged =>
       _config != standardOptions || _others.any((s) => s != null);
 
-  Future<void> _loadServer() async {
-    final server = await widget.store.modelServer();
-    if (!mounted) return;
-    _address.text = server.address;
-    _model.text = server.model;
-  }
-
-  @override
-  void dispose() {
-    _address.dispose();
-    _model.dispose();
-    super.dispose();
-  }
-
-  Future<void> _check() async {
-    final answers = await HttpAdvisor.check(_server);
-    if (mounted) setState(() => _answers = answers);
-  }
-
   void _start() {
-    if (_needsModel) unawaited(widget.store.setModelServer(_server));
     unawaited(
       widget.store.setLastSetup('device', {
         'config': _config.toJson(),
@@ -147,32 +117,6 @@ class _NewGameScreenState extends State<NewGameScreen> {
                       onChanged: (s) => setState(() => _others[i] = s),
                     ),
                   ),
-                if (_needsModel) ...[
-                  TextField(
-                    controller: _address,
-                    keyboardType: TextInputType.url,
-                    decoration: InputDecoration(
-                      labelText: l.modelAddress,
-                      helperText: l.modelAddressHint,
-                      helperMaxLines: 4,
-                    ),
-                    onChanged: (_) => setState(() => _answers = null),
-                  ),
-                  TextField(
-                    controller: _model,
-                    decoration: InputDecoration(labelText: l.modelName),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      OutlinedButton(onPressed: _check, child: Text(l.check)),
-                      if (_answers case final answers?)
-                        Text(answers ? l.modelAnswers : l.modelSilent),
-                    ],
-                  ),
-                ],
                 const SizedBox(height: 16),
                 GameOptions(
                   config: _config,

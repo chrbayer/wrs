@@ -19,4 +19,3 @@ One home star, a few ships and unknown stars all around. Conquer them, develop t
 * No advertising, no tracking, no purchases
 * Playing alone needs no internet
 * Online games use a public server or your own: the server is free software too
-* If you like, a language model on your own computer can join the game

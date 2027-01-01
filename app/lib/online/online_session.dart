@@ -101,8 +101,6 @@ class OnlineSession extends GameSession {
   @override
   void takeOverDevice() {}
   @override
-  bool get isBusy => false;
-  @override
   bool get isReady => _done || me.away;
 
   @override

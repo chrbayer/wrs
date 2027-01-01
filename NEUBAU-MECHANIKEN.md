@@ -1,7 +1,7 @@
 # Neubau: Liste aller Spielmechaniken
 
 > Stand 2026-12-31. Christoph hat die Einstufung an diesem Tag bestätigt: am Anfang möglichst einfach, dann erweitern. Die Spalte „Entscheidung" ist für spätere Änderungen.
-> Quelle der Regeln ist `REQUIREMENTS.md` (Kennungen in Klammern). **Stufe 1 ist gebaut.** Aus Stufe 2 sind fertig: Bomber, Batterien, gezielte Zerstörung, Jägermoral, Kampfbalance, Radarpunkte, Aufstände (einfache Fassung), Daueraufträge, Taktiken, Hotseat, Bündnisse zu zweit, Handbuch, ausführliche Kampfberichte, Sprachmodell in Grundfassung, Netzwerk. **Damit ist Stufe 2 vollständig**, alles Weitere sind Optionen. Die geltenden Regeln stehen in [docs/regeln.md](docs/regeln.md).
+> Quelle der Regeln ist `REQUIREMENTS.md` (Kennungen in Klammern). **Stufe 1 ist gebaut.** Aus Stufe 2 sind fertig: Bomber, Batterien, gezielte Zerstörung, Jägermoral, Kampfbalance, Radarpunkte, Aufstände (einfache Fassung), Daueraufträge, Taktiken, Hotseat, Bündnisse zu zweit, Handbuch, ausführliche Kampfberichte, Netzwerk. **Damit ist Stufe 2 vollständig**, alles Weitere sind Optionen. Die geltenden Regeln stehen in [docs/regeln.md](docs/regeln.md).
 
 ## Grundsatz
 
@@ -90,7 +90,7 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Weitere Taktiken: Rush, Fortress, Economy | wählbar | **2** | als Gewichte derselben KI statt eigener Abläufe | |
 | Bomber-Taktik | nur von Hand wählbar | **Option** | im Duell stark, zu viert störend | |
 | Simulator (SIM) | viele Partien ohne Oberfläche | **1** | entscheidet später über die Optionen | |
-| LLM-Gegner, Grundfassung (FUT-37) | Zahlen und gültige Züge, Rückfall auf normale KI | **2** | der tragende Teil, zuerst ohne Diplomatie | |
+| LLM-Gegner, Grundfassung (FUT-37) | Zahlen und gültige Züge, Rückfall auf normale KI | **Option** | brachte allein nichts Spürbares und ist nicht überall verfügbar | 2027-01-01: wieder herausgenommen, wird später ein eigenes Kapitel mit den Zeilen darunter, siehe [docs/sprachmodell.md](docs/sprachmodell.md) |
 | LLM-Diplomatie und Chat | Verhandeln, Nachrichten | **Option** | erst sinnvoll, wenn Bündnisse stehen | |
 | Beziehungsgedächtnis (FUT-47) | Fakten plus Notizen des Modells | **Option** | Fakten zuerst. Test: ändert es die Zielwahl? | |
 | Personas | 4 Charaktere | **Option** | bei Bündnissen nicht messbar. Test: Charakter als Zahl an der Option | |

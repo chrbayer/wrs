@@ -8,7 +8,6 @@ import 'package:wrs_app/l10n/app_localizations.dart';
 import 'package:wrs_app/map/overview.dart';
 import 'package:wrs_app/screens/game_screen.dart';
 import 'package:wrs_app/screens/manual_screen.dart';
-import 'package:wrs_app/session/advisor.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
 import 'package:wrs_core/wrs_core.dart';
@@ -324,59 +323,6 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
     }
-  });
-
-  testWidgets('a language model decides or is replaced', (tester) async {
-    final advisor = FakeAdvisor();
-    final before = makeAdvisor;
-    makeAdvisor = (server) {
-      advisor.server = server;
-      return advisor;
-    };
-    addTearDown(() => makeAdvisor = before);
-    begin();
-    await store.setModelServer(const ModelServer('my.server:1/'));
-    final fresh = newSession(players: 2);
-    await store.save(
-      LocalSession.fromJson({
-        ...fresh.toJson(),
-        'seats': ['human', 'model'],
-      }),
-    );
-    await openApp(tester, store);
-    await tester.tap(find.byIcon(Icons.play_arrow));
-    await tester.pumpAndSettle();
-    expect(
-      '${advisor.server!.uri('/v1/models')}',
-      'http://my.server:1/v1/models',
-    );
-    // It has been asked while the human thinks.
-    expect(advisor.open, hasLength(1));
-    final session = localSession(tester);
-    await tester.tap(find.text('Runde beenden'));
-    await tester.pump();
-    expect(find.text('Das Sprachmodell überlegt'), findsOneWidget);
-    expect(session.view.round, 1);
-    advisor.open.removeLast().complete(
-      '{"thought": "", "stance": "rush", "attacks": []}',
-    );
-    await tester.pumpAndSettle();
-    expect(session.view.round, 2);
-    expect(session.modelFailed, isFalse);
-    advisor.open.removeLast().complete('no idea');
-    await tester.tap(find.text('Runde beenden'));
-    await tester.pumpAndSettle();
-    expect(session.view.round, 3);
-    expect(
-      find.textContaining('hat nicht brauchbar geantwortet'),
-      findsOneWidget,
-    );
-    // Leaving while it thinks does no harm.
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(advisor.closed, isTrue);
-    advisor.open.removeLast().complete('');
-    await tester.pumpAndSettle();
   });
 
   testWidgets('bombers are sent apart from fighters', (tester) async {

@@ -2,22 +2,17 @@ import 'package:flutter/foundation.dart';
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_core/wrs_core.dart';
 
-import 'advisor.dart';
-
 /// Who plays a place. The names are part of saved games.
 enum Seat {
   human(null),
   balanced(Character.balanced),
   rush(Character.rush),
   fortress(Character.fortress),
-  economy(Character.economy),
-
-  /// A computer that asks a language model.
-  model(null);
+  economy(Character.economy);
 
   const Seat(this.character);
 
-  /// Of a computer player without a language model.
+  /// Null for humans.
   final Character? character;
 }
 
@@ -75,7 +70,7 @@ abstract class GameSession extends ChangeNotifier {
   bool get isReady => false;
 
   /// Whether commands can be given and taken back now.
-  bool get canPlan => !isOver && !isBusy && !isReady;
+  bool get canPlan => !isOver && !isReady;
 
   /// Returns null if the command was accepted.
   Violation? give(Command command) {
@@ -136,9 +131,6 @@ abstract class GameSession extends ChangeNotifier {
   @protected
   void planned() => notifyListeners();
 
-  /// Whether the round is being played. Nothing can be changed until then.
-  bool get isBusy;
-
   Future<void> endRound();
 }
 
@@ -156,7 +148,9 @@ class LocalSession extends GameSession {
     : id = j['id'] as String,
       _state = GameState.fromJson(j['state'] as Map<String, dynamic>),
       seats = [
-        for (final s in j['seats'] as List) Seat.values.byName(s as String),
+        // There used to be one for a language model.
+        for (final s in j['seats'] as List)
+          Seat.values.asNameMap()[s] ?? Seat.balanced,
       ],
       _current = j['current'] as int,
       _reports = [
@@ -235,82 +229,15 @@ class LocalSession extends GameSession {
     ],
   };
 
-  Advisor? _advisor;
-
-  /// What the language models have chosen for this round, or null if they
-  /// have failed. They think while the humans do.
-  final _advice = <int, Future<List<Command>?>>{};
-  Future<void> _lastQuestion = Future.value();
-  bool _busy = false, _disposed = false;
-
-  static const _patience = Duration(seconds: 60);
-
-  /// Whether a language model has not answered in the last round, so that the
-  /// computer player had to decide.
-  bool modelFailed = false;
-
-  @override
-  bool get isBusy => _busy;
-
-  /// Whom to ask for the places of language models.
-  void useAdvisor(Advisor advisor) {
-    _advisor?.close();
-    _advisor = advisor;
-    _consult();
-  }
-
-  void _consult() {
-    _advice.clear();
-    final advisor = _advisor;
-    if (advisor == null || isOver) return;
-    for (final (p, seat) in seats.indexed) {
-      if (seat != Seat.model || !_state.alive[p]) continue;
-      final turn = AdvisedTurn(viewFor(_state, p));
-      // One after another, as most servers can only do one at a time.
-      final answer = _lastQuestion.then((_) async {
-        if (_disposed) return null;
-        try {
-          return turn.commands(await advisor.ask(turn).timeout(_patience));
-        } on Object {
-          return null;
-        }
-      });
-      _advice[p] = answer;
-      _lastQuestion = answer;
-    }
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    _advisor?.close();
-    super.dispose();
-  }
-
   /// Ends the turn of the current player, and the round after the last one.
   @override
   Future<void> endRound() async {
-    if (isOver || _waits || _busy) return;
+    if (isOver || _waits) return;
     _given[_current] = _commands;
     if (_next(_current) case final next?) {
       _current = next;
       _waits = true;
     } else {
-      final advised = <int, List<Command>>{};
-      modelFailed = false;
-      if (seats.contains(Seat.model)) {
-        _busy = true;
-        notifyListeners();
-        for (final (p, seat) in seats.indexed) {
-          if (seat != Seat.model || !_state.alive[p]) continue;
-          final commands = await _advice[p];
-          if (commands == null) modelFailed = true;
-          advised[p] = commands ?? computerCommands(viewFor(_state, p));
-        }
-        _busy = false;
-        // The game has been left in the meantime.
-        if (_disposed) return;
-      }
       final result = resolveRound(_state, [
         for (final (p, seat) in seats.indexed)
           switch (seat.character) {
@@ -318,7 +245,7 @@ class LocalSession extends GameSession {
               viewFor(_state, p),
               character.tactic,
             ),
-            null => advised[p] ?? _given[p] ?? const [],
+            null => _given[p] ?? const [],
           },
       ]);
       _state = result.state;
@@ -327,7 +254,6 @@ class LocalSession extends GameSession {
       // If no human is left, the last one watches the end.
       _current = _next(-1) ?? _current;
       _waits = _shared && _state.winner == null;
-      _consult();
     }
     begin(beginning, const []);
     notifyListeners();

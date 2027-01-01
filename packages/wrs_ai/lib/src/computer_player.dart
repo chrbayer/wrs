@@ -125,45 +125,6 @@ List<Command> computerCommands(
   Tactic tactic = Tactic.balanced,
 ]) => _Turn(view, tactic)._run();
 
-/// An attack that is possible now, for somebody else to choose from.
-class AttackOption {
-  const AttackOption(
-    this.target,
-    this.from, {
-    required this.rounds,
-    required this.guess,
-    required this.chance,
-  });
-
-  final StarView target;
-
-  /// What each star sends. All arrive in the same round.
-  final Map<StarView, Force> from;
-  final int rounds;
-
-  /// Defenders to expect.
-  final int guess;
-
-  /// To win, in percent.
-  final int chance;
-
-  Force get force => from.values.fold(Force.none, (sum, f) => sum + f);
-}
-
-/// The best attacks of a player, at most [most] and one for each target. Those
-/// that will probably fail are left out: a language model takes what it is
-/// offered.
-List<AttackOption> attackOptions(PlayerView view, {int most = 12}) =>
-    _Turn(view, Tactic.balanced)._options().take(most).toList();
-
-/// Carries out attacks chosen from [attackOptions] and leaves everything but
-/// further attacks to the computer player.
-List<Command> commandsWith(
-  PlayerView view,
-  Tactic tactic,
-  List<AttackOption> attacks,
-) => _Turn(view, tactic)._runWith(attacks);
-
 class _Turn {
   _Turn(this.view, this.tactic);
 
@@ -182,73 +143,6 @@ class _Turn {
     _moveUp();
     _produce();
     return commands;
-  }
-
-  List<Command> _runWith(List<AttackOption> attacks) {
-    if (view.winner != null || !view.alive[view.player]) return commands;
-    _talk();
-    for (final attack in attacks) {
-      for (final MapEntry(key: star, value: force) in attack.from.entries) {
-        // It may have sent its ships to another chosen target.
-        if (!_busy.contains(star.id)) _send(star, attack.target, force);
-      }
-    }
-    _moveUp();
-    _produce();
-    return commands;
-  }
-
-  List<AttackOption> _options() {
-    final options = <(double, AttackOption)>[];
-    for (final target in view.stars.values) {
-      if (_isFriend(target) || _coming(target.id) > 0) continue;
-      (double, AttackOption)? best;
-      for (var rounds = 1; rounds <= tactic.attackReach; rounds++) {
-        final from = {
-          for (final s in view.ownStars)
-            if (!_spare(s).isEmpty && s.travelTo(target, _spare(s)) == rounds)
-              s: _spare(s),
-        };
-        if (from.isEmpty) continue;
-        final all = from.values.fold(Force.none, (sum, f) => sum + f);
-        final guess = _strength(target, rounds).ceil();
-        final needed =
-            guess * _defense * tactic.neutralOdds +
-            _tollOf(target, all.bombers);
-        final part = min(1, (needed * tactic.most + 10) / all.total).toDouble();
-        final sent = {
-          for (final MapEntry(:key, :value) in from.entries)
-            key: value.part(part),
-        };
-        final force = sent.values.fold(Force.none, (sum, f) => sum + f);
-        final chance = winChance(
-          force,
-          Force(fighters: guess),
-          batteries: target.batteries,
-          morale: force.fighters > 0 ? moraleAfter(rounds) : 100,
-          defense: view.config.balance.defense,
-        );
-        final value = target.rate * chance / rounds;
-        if (chance >= 50 && (best == null || value > best.$1)) {
-          best = (
-            value,
-            AttackOption(
-              target,
-              sent,
-              rounds: rounds,
-              guess: guess,
-              chance: chance,
-            ),
-          );
-        }
-      }
-      if (best != null) options.add(best);
-    }
-    options.sort((a, b) {
-      final better = b.$1.compareTo(a.$1);
-      return better != 0 ? better : a.$2.target.id.compareTo(b.$2.target.id);
-    });
-    return [for (final (_, option) in options) option];
   }
 
   void _give(Command command) {

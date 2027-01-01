@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- For a language model in the own network, mostly without https. -->
+    <!-- For online games, also on a server in the own network, mostly without https. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:usesCleartextTraffic="true"

@@ -19,4 +19,3 @@ Ein Heimatstern, ein paar Schiffe und ringsum unbekannte Sterne. Erobere sie, ba
 * Keine Werbung, keine Auswertung deines Verhaltens, keine Käufe
 * Allein spielst du ohne Internet
 * Online-Spiele laufen über einen öffentlichen Server oder über deinen eigenen: Auch der Server ist freie Software
-* Wer möchte, lässt ein Sprachmodell auf dem eigenen Rechner mitspielen

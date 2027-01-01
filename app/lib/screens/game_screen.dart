@@ -11,7 +11,6 @@ import '../map/map_view.dart';
 import '../online/online_bar.dart';
 import '../online/online_session.dart';
 import '../online/players_sheet.dart';
-import '../session/advisor.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
@@ -34,9 +33,6 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   final _camera = MapCamera();
   int? _selected, _target;
-
-  /// Once is enough.
-  bool _toldFailure = false;
 
   /// The round on the screen. That of an online game changes by itself.
   late int _round = _session.view.round;
@@ -72,9 +68,6 @@ class _GameScreenState extends State<GameScreen> {
     _session.addListener(_changed);
     unawaited(_save());
     unawaited(_loadOverview());
-    if (_session case final LocalSession s when s.seats.contains(Seat.model)) {
-      unawaited(_findAdvisor(s));
-    }
     // What has happened while the player was not there.
     if (_online case final online? when !online.isReady) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _tellNews());
@@ -199,11 +192,6 @@ class _GameScreenState extends State<GameScreen> {
     if (mouse != _mouse) setState(() => _mouse = mouse);
   }
 
-  Future<void> _findAdvisor(LocalSession session) async {
-    final server = await widget.store.modelServer();
-    if (mounted) session.useAdvisor(advisorFor(server));
-  }
-
   Future<void> _loadOverview() async {
     final on = await widget.store.showsOverview();
     if (mounted && on != _camera.overview) _camera.overview = on;
@@ -223,15 +211,8 @@ class _GameScreenState extends State<GameScreen> {
     if (!_session.canPlan) return;
     _target = null;
     await _session.endRound();
-    final session = _session;
     // Online, the round goes on when the others have finished.
-    if (!mounted || session is! LocalSession) return;
-    if (session.modelFailed && !_toldFailure) {
-      _toldFailure = true;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).modelFailed)),
-      );
-    }
+    if (!mounted || _online != null) return;
     if (_session.waits) {
       _select(null);
       return;
@@ -385,14 +366,9 @@ class _GameScreenState extends State<GameScreen> {
                   label: Text(l.reopen),
                 )
         : FilledButton.icon(
-            onPressed: _session.isBusy ? null : _endRound,
-            icon: _session.isBusy
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.skip_next),
-            label: Text(_session.isBusy ? l.modelThinks : l.endRound),
+            onPressed: _endRound,
+            icon: const Icon(Icons.skip_next),
+            label: Text(l.endRound),
           );
     return CallbackShortcuts(
       bindings: {

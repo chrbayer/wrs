@@ -35,7 +35,6 @@ extension GameTexts on AppLocalizations {
     Seat.rush => rush,
     Seat.fortress => fortress,
     Seat.economy => economy,
-    Seat.model => languageModel,
   };
 
   String serverError(ServerError error) => switch (error) {
