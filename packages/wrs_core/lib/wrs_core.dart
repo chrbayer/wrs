@@ -9,5 +9,6 @@ export 'src/new_game.dart';
 export 'src/pact.dart';
 export 'src/rng.dart';
 export 'src/rules.dart';
+export 'src/scenario.dart' show StartStar, startOn;
 export 'src/state.dart';
 export 'src/view.dart';

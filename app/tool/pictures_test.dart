@@ -5,7 +5,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:turn_frame_app/turn_frame_app.dart' show OnlineTicket;
+import 'package:turn_frame_app/turn_frame_app.dart'
+    show AwardStrip, OnlineTicket;
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_app/online/online_store.dart';
 import 'package:wrs_app/session/save_store.dart';
@@ -168,6 +169,57 @@ void main() {
       await tester.pumpAndSettle();
       await tapStar(tester, localSession(tester).view.ownStars.first.id);
       await picture(tester, '$name-basis');
+    });
+
+    testWidgets('$name, training', (tester) async {
+      final store = SaveStore(MemoryStorage());
+      await openApp(tester, store, size: size);
+      await picture(tester, '$name-neu-hier');
+      await tester.tap(find.text('Neu hier? Übungen'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-uebungen');
+      await tester.tap(find.text('Erste Flotte'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-uebung-auftrag');
+      await tester.tap(find.text('Beginnen'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-uebung');
+      await tapStar(tester, 0);
+      await tapStar(tester, 1);
+      await picture(tester, '$name-uebung-ziel');
+      final session = localSession(tester);
+      session.give(const SendFleet(0, 2, Force(fighters: 20)));
+      await session.endRound();
+      session.give(const SendFleet(0, 2, Force(fighters: 3)));
+      await session.endRound();
+      session.give(const SendFleet(0, 1, Force(fighters: 3)));
+      for (var i = 0; i < 4; i++) {
+        await session.endRound();
+      }
+      session.give(SendFleet(0, 1, session.view.stars[0]!.force!));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Runde beenden'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-uebung-ende');
+      await tester.tap(find.text('Zu den Übungen').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byType(AwardStrip), 100);
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-erfolge-start');
+      await tester.tap(find.byType(AwardStrip));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-erfolge');
+      await tester.pumpWidget(const SizedBox());
+      await openApp(tester, store, size: size);
+      await tester.tap(find.text('Übungen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Im Nebel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beginnen'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-uebung-nebel');
     });
 
     testWidgets('$name, pacts', (tester) async {

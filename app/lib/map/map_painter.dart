@@ -18,6 +18,7 @@ class MapPainter extends CustomPainter {
     required this.selected,
     required this.target,
     required this.battles,
+    required this.goals,
   }) : super(repaint: camera);
 
   final PlayerView view;
@@ -26,6 +27,9 @@ class MapPainter extends CustomPainter {
 
   /// Stars somebody fought over in the last round.
   final Set<int> battles;
+
+  /// Stars to take, with a broken ring.
+  final Set<int> goals;
 
   static final _dust = () {
     final random = math.Random(4);
@@ -244,6 +248,21 @@ class MapPainter extends CustomPainter {
           ..strokeWidth = 2.5
           ..color = Colors.white,
       );
+    }
+    if (goals.contains(star.id)) {
+      const parts = 8;
+      for (var i = 0; i < parts; i++) {
+        canvas.drawArc(
+          Rect.fromCircle(center: at, radius: radius + 5),
+          i * 2 * math.pi / parts,
+          math.pi / parts,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5
+            ..color = const Color(0xFFFFD54F),
+        );
+      }
     }
     if (battles.contains(star.id)) {
       canvas.drawCircle(

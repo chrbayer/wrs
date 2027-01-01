@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_core/wrs_core.dart';
 
+import 'training.dart';
+
 /// Who plays a place. The names are part of saved games.
 enum Seat {
   human(null),
@@ -65,6 +67,9 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Whether the game is over for everybody at this device.
   bool get isOver => view.winner != null || !view.alive[view.player];
+
+  /// Whether the player of the [view] has won.
+  bool get isWon => view.winner == view.player;
 
   /// Whether the player has finished the round, but others have not.
   bool get isReady => false;
@@ -136,9 +141,13 @@ abstract class GameSession extends ChangeNotifier {
 
 /// A game on this device: humans who take turns, and computers.
 class LocalSession extends GameSession {
-  LocalSession({required this.id, required this._state, required this.seats})
-    : assert(seats.length == _state.players),
-      _reports = [for (final _ in seats) []] {
+  LocalSession({
+    required this.id,
+    required this._state,
+    required this.seats,
+    this.training,
+  }) : assert(seats.length == _state.players),
+       _reports = [for (final _ in seats) []] {
     _current = _next(-1)!;
     _waits = _shared;
     begin(beginning, const []);
@@ -152,6 +161,10 @@ class LocalSession extends GameSession {
         for (final s in j['seats'] as List)
           Seat.values.asNameMap()[s] ?? Seat.balanced,
       ],
+      training = switch (j['training']) {
+        final Map<String, dynamic> t => Training.fromJson(t),
+        _ => null,
+      },
       _current = j['current'] as int,
       _reports = [
         for (final r in j['reports'] as List)
@@ -176,6 +189,15 @@ class LocalSession extends GameSession {
   final String id;
   final List<Seat> seats;
   GameState _state;
+
+  /// Only in exercises, which end as soon as their goal is reached.
+  final Training? training;
+
+  @override
+  bool get isWon =>
+      super.isWon || (training?.exercise.goal.isReached(view) ?? false);
+  @override
+  bool get isOver => super.isOver || training != null && isWon;
 
   /// The human whose turn it is.
   late int _current;
@@ -218,6 +240,7 @@ class LocalSession extends GameSession {
     'id': id,
     'state': _state.toJson(),
     'seats': [for (final s in seats) s.name],
+    'training': ?training?.toJson(),
     'current': _current,
     'given': {
       for (final MapEntry(:key, :value) in _given.entries)

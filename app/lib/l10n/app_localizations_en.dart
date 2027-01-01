@@ -1171,4 +1171,320 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get joinOnlineHint => 'With the code or link you were given';
+
+  @override
+  String get training => 'Training';
+
+  @override
+  String get trainingNew => 'New here? Training';
+
+  @override
+  String get trainingIntro =>
+      'Short tasks that show you the game. Hints appear when they help. There is no time limit, and you can play every exercise as often as you like and in any order.';
+
+  @override
+  String get exerciseWon => 'Exercise done';
+
+  @override
+  String get exerciseLost => 'Not done yet';
+
+  @override
+  String get exerciseLostHint => 'Your last star has fallen. Just try again.';
+
+  @override
+  String get exerciseAgain => 'Try again';
+
+  @override
+  String get exerciseNext => 'Next exercise';
+
+  @override
+  String get toTraining => 'To the training';
+
+  @override
+  String goalRate(int n, int goal) {
+    return 'Goal: production $n of $goal';
+  }
+
+  @override
+  String get goalHidden => 'Goal: find the home star of the enemy';
+
+  @override
+  String goalStars(int n, int goal) {
+    String _temp0 = intl.Intl.pluralLogic(
+      goal,
+      locale: localeName,
+      other: '$n of $goal marked stars',
+      one: 'take the marked star',
+    );
+    return 'Goal: $_temp0';
+  }
+
+  @override
+  String get goalDefeat => 'Goal: defeat the enemy';
+
+  @override
+  String get exFirstFleet => 'First fleet';
+
+  @override
+  String get exFirstFleetAbout => 'Send ships and take free stars';
+
+  @override
+  String get exFirstFleetTask => 'Take the two marked stars, Vega and Rigel.';
+
+  @override
+  String get exFirstFleetDone =>
+      'You can now send fleets and take stars. That is the core of the game.';
+
+  @override
+  String get exGrowth => 'Ships or growth';
+
+  @override
+  String get exGrowthAbout => 'Build fighters or raise the production';
+
+  @override
+  String exGrowthTask(int goal) {
+    return 'Reach a production of $goal on all your stars together.';
+  }
+
+  @override
+  String get exGrowthDone =>
+      'Upgrades pay off early and where it is quiet. You still need ships.';
+
+  @override
+  String get exSupply => 'Supply';
+
+  @override
+  String get exSupplyAbout => 'Send ships to the front by themselves';
+
+  @override
+  String get exSupplyTask =>
+      'Take the strongly held star Nova. Gather enough ships on Altair first.';
+
+  @override
+  String get exSupplyDone =>
+      'With \"Every round\", quiet stars supply the front without you having to think of it.';
+
+  @override
+  String get exFirstEnemy => 'First enemy';
+
+  @override
+  String get exFirstEnemyAbout => 'Win against a weak computer';
+
+  @override
+  String get exFirstEnemyTask =>
+      'Defeat the red enemy. They begin weaker than you, but build ships as well.';
+
+  @override
+  String get exFirstEnemyDone =>
+      'Your first victory over an enemy. A real game works the same way, but there all begin equally strong.';
+
+  @override
+  String get exInFog => 'In the fog';
+
+  @override
+  String get exInFogAbout => 'Understand fog and radar';
+
+  @override
+  String get exInFogTask =>
+      'The home star of the enemy is somewhere in the fog. Find and take it.';
+
+  @override
+  String get exInFogDone =>
+      'You manage without seeing everything. Now you are ready for a real game.';
+
+  @override
+  String get lessonFailed =>
+      'The attack has failed, that happens. Defenders shoot more often. Send more ships at once next time.';
+
+  @override
+  String get lessonAttacked =>
+      'A red fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.';
+
+  @override
+  String get lessonRadar =>
+      'The diamond is a foreign fleet on your radar. You see where it came from, but not where it is going.';
+
+  @override
+  String lessonSelect(String mouse) {
+    String _temp0 = intl.Intl.selectLogic(mouse, {
+      'true': 'Click it.',
+      'other': 'Tap it.',
+    });
+    return 'The blue star is yours. $_temp0 The number beside it shows how many ships are there.';
+  }
+
+  @override
+  String lessonAim(String mouse) {
+    String _temp0 = intl.Intl.selectLogic(mouse, {
+      'true': 'Right-click',
+      'other': 'Now tap',
+    });
+    return 'Grey stars belong to nobody. $_temp0 a marked star to choose it as the target.';
+  }
+
+  @override
+  String get lessonSend =>
+      'Here you see how long the flight takes and how good your chance is. Choose the number of ships and then \"Send\".';
+
+  @override
+  String get lessonEndRound =>
+      'The order is given, and you can still take it back. \"End round\" makes everything happen.';
+
+  @override
+  String get lessonFlying =>
+      'Your fleet is on its way and cannot turn back. End rounds until it arrives. At home, new fighters join every round.';
+
+  @override
+  String get lessonTaken =>
+      'The star is yours now and builds fighters itself. You can send fleets from there, too.';
+
+  @override
+  String get lessonUpgrade =>
+      'Select your star and then \"Upgrade\". It then builds no fighters, but raises its production.';
+
+  @override
+  String lessonCost(int until) {
+    return 'An upgrade takes as many rounds as the production. From a production of $until on, the star builds fighters again afterwards, so choose \"Upgrade\" once more.';
+  }
+
+  @override
+  String get lessonExpand =>
+      'Stars you take count as well. With a few fighters you grow faster than by upgrades alone.';
+
+  @override
+  String get lessonTransfer =>
+      'Select Vega, then Altair as the target, and there \"Every round\". From now on all new fighters fly there by themselves.';
+
+  @override
+  String get lessonGather =>
+      'Set this up on Alpha and Rigel as well. Wait on Altair until the chance against Nova is good, then attack with all at once.';
+
+  @override
+  String lessonEnemy(int n) {
+    return 'Defenders have $n % of the firepower of attackers. So attack only with clearly more ships, and mind the chance.';
+  }
+
+  @override
+  String get lessonTogether =>
+      'Fleets that arrive in the same round fight together. Gather your ships on a star close to the enemy before you attack.';
+
+  @override
+  String get lessonFog =>
+      'You only see what lies in the light area around your stars. You do not know the garrison of other stars, only their production.';
+
+  @override
+  String get lessonSight =>
+      'Every new star widens your sight. So you get closer to the enemy star by star.';
+
+  @override
+  String get lessonFound =>
+      'Red is the enemy. You only know how many ships are there after a battle. Better send too many than too few.';
+
+  @override
+  String get awardsGames => 'Games';
+
+  @override
+  String get awardsStandard => 'Only with the standard rules';
+
+  @override
+  String get awardsNote =>
+      'Finished games count in which you are the only human at this device, online as well. Exercises count only for their own award.';
+
+  @override
+  String get mdFirstStar => 'First star';
+
+  @override
+  String get mdFirstStarHint => 'Took a star';
+
+  @override
+  String get mdFirstWin => 'First victory';
+
+  @override
+  String get mdFirstWinHint => 'Won a game';
+
+  @override
+  String get mdTenWins => 'Ten victories';
+
+  @override
+  String mdTenWinsHint(int n) {
+    return 'Won $n games';
+  }
+
+  @override
+  String get mdHundredStars => 'Star collector';
+
+  @override
+  String mdHundredStarsHint(int n) {
+    return 'Took $n stars altogether';
+  }
+
+  @override
+  String get mdQuickWin => 'Lightning victory';
+
+  @override
+  String mdQuickWinHint(int n) {
+    return 'Won in round $n at the latest';
+  }
+
+  @override
+  String get mdUnbeaten => 'Unbeaten';
+
+  @override
+  String get mdUnbeatenHint => 'Won without losing a star';
+
+  @override
+  String get mdThreeRivals => 'One against three';
+
+  @override
+  String get mdThreeRivalsHint => 'Won against three rivals';
+
+  @override
+  String get mdLargeGalaxy => 'Large galaxy';
+
+  @override
+  String get mdLargeGalaxyHint => 'Won in a large galaxy';
+
+  @override
+  String get mdAllRules => 'Knows all rules';
+
+  @override
+  String get mdAllRulesHint => 'Won with the basic and the standard rules';
+
+  @override
+  String get mdAllCharacters => 'Good judge of character';
+
+  @override
+  String get mdAllCharactersHint => 'Won against all four kinds of computers';
+
+  @override
+  String get mdHumanWin => 'Human to human';
+
+  @override
+  String get mdHumanWinHint => 'Won online against a human';
+
+  @override
+  String get mdFortress => 'Fortress breaker';
+
+  @override
+  String mdFortressHint(int n) {
+    return 'Took a star with $n batteries';
+  }
+
+  @override
+  String get mdCalm => 'Kept calm';
+
+  @override
+  String get mdCalmHint => 'Put down an uprising';
+
+  @override
+  String get mdPartners => 'Strong partners';
+
+  @override
+  String get mdPartnersHint => 'Took a star together with your ally';
+
+  @override
+  String get mdBasicTraining => 'Basic training';
+
+  @override
+  String get mdBasicTrainingHint => 'Completed all five basic exercises';
 }

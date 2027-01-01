@@ -48,6 +48,7 @@ GameState row(
     alive: List.filled(players, true),
     history: const [],
     rng: Rng(seed),
+    deeds: List.filled(players, const Deeds()),
   );
 }
 
@@ -1029,5 +1030,70 @@ void main() {
       () => GameState.fromJson(json..['version'] = 3),
       throwsFormatException,
     );
+  });
+
+  group('deeds', () {
+    test('count stars taken and lost, and fortresses', () {
+      final state = play(
+        row(
+          [(0, 5), (1, 0), (1, 5), (null, 0)],
+          batteries: {1: 5},
+          fleets: [landing(0, 1, 60), landing(0, 3, 5)],
+        ),
+      );
+      expect(state.deeds[0].toJson(), [2, 0, 1, 0, 0]);
+      expect(state.deeds[1].toJson(), [0, 1, 0, 0, 0]);
+      // Everybody knows only their own ones.
+      expect(viewFor(state, 1).deeds.toJson(), [0, 1, 0, 0, 0]);
+      final again = GameState.fromJson(
+        jsonDecode(jsonEncode(state.toJson())) as Map<String, dynamic>,
+      );
+      expect(again.deeds[0].toJson(), state.deeds[0].toJson());
+    });
+
+    test('count uprisings that were put down', () {
+      var calmed = 0, lost = 0;
+      for (var seed = 0; seed < 40; seed++) {
+        final result = resolveRound(
+          row([(0, 500), (0, 20), (0, 0), (1, 5)], seed: seed),
+          [[], []],
+        );
+        final risen = result.events[0].whereType<Uprising>();
+        final deeds = result.state.deeds[0];
+        expect(deeds.calmed, risen.where((e) => !e.free).length);
+        expect(deeds.lost, risen.where((e) => e.free).length);
+        calmed += deeds.calmed;
+        lost += deeds.lost;
+      }
+      expect(calmed, greaterThan(0));
+      expect(lost, greaterThan(0));
+    });
+
+    test('count stars taken with the partner for both', () {
+      final json = row(
+        [(0, 5), (1, 5), (2, 1)],
+        players: 3,
+        fleets: [landing(0, 2, 20), landing(1, 2, 30)],
+      ).toJson()..['pacts'] = [const Pact(0, 1, vision: false).toJson()];
+      final state = play(GameState.fromJson(json));
+      expect(state.stars[2].owner, 1);
+      expect(state.deeds[0].toJson(), [0, 0, 0, 0, 1]);
+      expect(state.deeds[1].toJson(), [1, 0, 0, 0, 1]);
+    });
+  });
+
+  test('a single player can play on a drawn map', () {
+    var state = startOn(
+      const GameConfig(seed: 1, players: 1, rules: RuleSet.basic),
+      const [
+        StartStar('A', 0, 0, rate: 3, ships: 20, owner: 0, home: true),
+        StartStar('B', 100, 0, rate: 2, ships: 0),
+      ],
+    );
+    state = resolveRound(state, [
+      [const SendFleet(0, 1, Force(fighters: 5))],
+    ]).state;
+    expect(state.winner, isNull);
+    expect(state.stars[1].owner, 0);
   });
 }

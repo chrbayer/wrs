@@ -174,6 +174,7 @@ class PlayerView {
     required this.blips,
     required this.alive,
     required this.totalRate,
+    required this.deeds,
     this.pact,
     this.offers = const [],
     this.winner,
@@ -197,6 +198,7 @@ class PlayerView {
       ],
       alive = (j['alive'] as List).cast<bool>(),
       totalRate = j['totalRate'] as int,
+      deeds = Deeds.fromJson(j['deeds'] as List),
       pact = switch (j['pact']) {
         final Map<String, dynamic> p => Pact.fromJson(p),
         _ => null,
@@ -226,6 +228,9 @@ class PlayerView {
 
   /// Of the whole map. Known to everybody, as it decides about dominance.
   final int totalRate;
+
+  /// Only the own ones.
+  final Deeds deeds;
 
   /// Only the own one; what others agree on is their secret.
   final Pact? pact;
@@ -379,6 +384,7 @@ class PlayerView {
     blips: blips,
     alive: alive,
     totalRate: totalRate,
+    deeds: deeds,
     pact: pact,
     offers: offers,
     winner: winner,
@@ -393,6 +399,7 @@ class PlayerView {
     blips: blips,
     alive: alive,
     totalRate: totalRate,
+    deeds: deeds,
     pact: pact ?? this.pact,
     offers: offers ?? this.offers,
     winner: winner,
@@ -407,6 +414,7 @@ class PlayerView {
     'blips': [for (final b in blips) b.toJson()],
     'alive': alive,
     'totalRate': totalRate,
+    'deeds': deeds.toJson(),
     'pact': pact?.toJson(),
     'offers': [for (final o in offers) o.toJson()],
     'winner': winner,
@@ -541,6 +549,7 @@ PlayerView viewFor(GameState state, int player) {
     blips: open ? const [] : _blips(state, friends),
     alive: state.alive,
     totalRate: state.totalRate,
+    deeds: state.deeds[player],
     pact: pact,
     offers: [
       for (final o in state.offers)

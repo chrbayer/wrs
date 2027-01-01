@@ -1151,4 +1151,323 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get joinOnlineHint => 'Mit dem Code oder Link, den du bekommen hast';
+
+  @override
+  String get training => 'Übungen';
+
+  @override
+  String get trainingNew => 'Neu hier? Übungen';
+
+  @override
+  String get trainingIntro =>
+      'Kurze Aufgaben, die dir das Spiel zeigen. Hinweise erscheinen, sobald sie helfen. Es gibt keine Frist, und du kannst jede Übung beliebig oft und in jeder Reihenfolge spielen.';
+
+  @override
+  String get exerciseWon => 'Übung geschafft';
+
+  @override
+  String get exerciseLost => 'Noch nicht geschafft';
+
+  @override
+  String get exerciseLostHint =>
+      'Dein letzter Stern ist gefallen. Versuch es einfach noch einmal.';
+
+  @override
+  String get exerciseAgain => 'Noch einmal';
+
+  @override
+  String get exerciseNext => 'Nächste Übung';
+
+  @override
+  String get toTraining => 'Zu den Übungen';
+
+  @override
+  String goalRate(int n, int goal) {
+    return 'Ziel: Produktion $n von $goal';
+  }
+
+  @override
+  String get goalHidden => 'Ziel: Heimatstern des Gegners finden';
+
+  @override
+  String goalStars(int n, int goal) {
+    String _temp0 = intl.Intl.pluralLogic(
+      goal,
+      locale: localeName,
+      other: '$n von $goal markierten Sternen',
+      one: 'den markierten Stern erobern',
+    );
+    return 'Ziel: $_temp0';
+  }
+
+  @override
+  String get goalDefeat => 'Ziel: Gegner besiegen';
+
+  @override
+  String get exFirstFleet => 'Erste Flotte';
+
+  @override
+  String get exFirstFleetAbout => 'Schiffe schicken und freie Sterne erobern';
+
+  @override
+  String get exFirstFleetTask =>
+      'Erobere die beiden markierten Sterne Vega und Rigel.';
+
+  @override
+  String get exFirstFleetDone =>
+      'Du kannst jetzt Flotten schicken und Sterne erobern. Das ist der Kern des Spiels.';
+
+  @override
+  String get exGrowth => 'Werft oder Ausbau';
+
+  @override
+  String get exGrowthAbout => 'Jäger bauen oder die Produktion erhöhen';
+
+  @override
+  String exGrowthTask(int goal) {
+    return 'Erreiche auf deinen Sternen zusammen eine Produktion von $goal.';
+  }
+
+  @override
+  String get exGrowthDone =>
+      'Ausbau lohnt sich früh und dort, wo es ruhig ist. Schiffe brauchst du trotzdem.';
+
+  @override
+  String get exSupply => 'Nachschub';
+
+  @override
+  String get exSupplyAbout => 'Schiffe von selbst an die Front schicken';
+
+  @override
+  String get exSupplyTask =>
+      'Erobere den stark besetzten Stern Nova. Sammle dafür genug Schiffe auf Altair.';
+
+  @override
+  String get exSupplyDone =>
+      'Mit „Jede Runde“ versorgen ruhige Sterne die Front, ohne dass du daran denken musst.';
+
+  @override
+  String get exFirstEnemy => 'Erster Gegner';
+
+  @override
+  String get exFirstEnemyAbout => 'Gegen einen schwachen Computer gewinnen';
+
+  @override
+  String get exFirstEnemyTask =>
+      'Besiege den roten Gegner. Er beginnt schwächer als du, baut aber auch Schiffe.';
+
+  @override
+  String get exFirstEnemyDone =>
+      'Dein erster Sieg gegen einen Gegner. Ein richtiges Spiel läuft genauso, nur beginnen dort alle gleich stark.';
+
+  @override
+  String get exInFog => 'Im Nebel';
+
+  @override
+  String get exInFogAbout => 'Nebel und Radar verstehen';
+
+  @override
+  String get exInFogTask =>
+      'Irgendwo im Nebel liegt der Heimatstern des Gegners. Finde und erobere ihn.';
+
+  @override
+  String get exInFogDone =>
+      'Du kommst auch ohne volle Sicht zurecht. Jetzt bist du bereit für ein richtiges Spiel.';
+
+  @override
+  String get lessonFailed =>
+      'Der Angriff ist gescheitert, das gehört dazu. Verteidiger schießen häufiger. Schick beim nächsten Mal mehr Schiffe auf einmal.';
+
+  @override
+  String get lessonAttacked =>
+      'Eine rote Flotte fliegt zu einem deiner Sterne. Lass dort genug Schiffe stehen oder schick Verstärkung, sie kämpft sofort mit.';
+
+  @override
+  String get lessonRadar =>
+      'Die Raute ist eine fremde Flotte auf deinem Radar. Du siehst, woher sie kam, aber nicht, wohin sie will.';
+
+  @override
+  String lessonSelect(String mouse) {
+    String _temp0 = intl.Intl.selectLogic(mouse, {
+      'true': 'Klicke ihn an.',
+      'other': 'Tippe ihn an.',
+    });
+    return 'Der blaue Stern gehört dir. $_temp0 Die Zahl daneben zeigt, wie viele Schiffe dort sind.';
+  }
+
+  @override
+  String lessonAim(String mouse) {
+    String _temp0 = intl.Intl.selectLogic(mouse, {
+      'true': 'Klicke mit der rechten Maustaste auf',
+      'other': 'Tippe jetzt auf',
+    });
+    return 'Graue Sterne gehören niemandem. $_temp0 einen markierten Stern, um ihn als Ziel zu wählen.';
+  }
+
+  @override
+  String get lessonSend =>
+      'Hier siehst du, wie lange der Flug dauert und wie gut deine Chance ist. Wähle die Zahl der Schiffe und dann „Schicken“.';
+
+  @override
+  String get lessonEndRound =>
+      'Der Befehl steht, und du kannst ihn noch zurücknehmen. „Runde beenden“ lässt alles geschehen.';
+
+  @override
+  String get lessonFlying =>
+      'Deine Flotte ist unterwegs und kann nicht umkehren. Beende Runden, bis sie ankommt. Zu Hause kommen in jeder Runde neue Jäger dazu.';
+
+  @override
+  String get lessonTaken =>
+      'Der Stern gehört jetzt dir und baut selbst Jäger. Auch von dort kannst du Flotten schicken.';
+
+  @override
+  String get lessonUpgrade =>
+      'Wähle deinen Stern aus und dann „Ausbau“. Er baut dann keine Jäger, steigert aber seine Produktion.';
+
+  @override
+  String lessonCost(int until) {
+    return 'Ein Ausbau dauert so viele Runden, wie die Produktion beträgt. Ab einer Produktion von $until baut der Stern danach wieder Jäger, wähle dann „Ausbau“ erneut.';
+  }
+
+  @override
+  String get lessonExpand =>
+      'Auch eroberte Sterne zählen mit. Mit ein paar Jägern wächst du schneller als durch Ausbau allein.';
+
+  @override
+  String get lessonTransfer =>
+      'Wähle Vega aus, dann Altair als Ziel und dort „Jede Runde“. Ab jetzt fliegen alle neuen Jäger von selbst dorthin.';
+
+  @override
+  String get lessonGather =>
+      'Richte das auch bei Alpha und Rigel ein. Warte auf Altair, bis die Chance gegen Nova gut ist, und greif dann mit allen zugleich an.';
+
+  @override
+  String lessonEnemy(int n) {
+    return 'Verteidiger haben $n % der Feuerkraft von Angreifern. Greif also nur mit deutlich mehr Schiffen an und achte auf die Chance.';
+  }
+
+  @override
+  String get lessonTogether =>
+      'Flotten, die in derselben Runde ankommen, kämpfen gemeinsam. Sammle deine Schiffe an einem Stern nahe am Gegner, bevor du angreifst.';
+
+  @override
+  String get lessonFog =>
+      'Du siehst nur, was im hellen Bereich um deine Sterne liegt. Bei fremden Sternen kennst du die Besatzung nicht, nur die Produktion.';
+
+  @override
+  String get lessonSight =>
+      'Jeder neue Stern erweitert deine Sicht. So kommst du dem Gegner Stern für Stern näher.';
+
+  @override
+  String get lessonFound =>
+      'Rot ist der Gegner. Wie viele Schiffe dort stehen, weißt du erst nach einem Kampf. Schick lieber zu viele als zu wenige.';
+
+  @override
+  String get awardsGames => 'Partien';
+
+  @override
+  String get awardsStandard => 'Nur mit den Standardregeln';
+
+  @override
+  String get awardsNote =>
+      'Es zählen beendete Spiele, in denen du der einzige Mensch an diesem Gerät bist, auch online. Übungen zählen nur für ihren eigenen Erfolg.';
+
+  @override
+  String get mdFirstStar => 'Erster Stern';
+
+  @override
+  String get mdFirstStarHint => 'Einen Stern erobert';
+
+  @override
+  String get mdFirstWin => 'Erster Sieg';
+
+  @override
+  String get mdFirstWinHint => 'Ein Spiel gewonnen';
+
+  @override
+  String get mdTenWins => 'Zehn Siege';
+
+  @override
+  String mdTenWinsHint(int n) {
+    return '$n Spiele gewonnen';
+  }
+
+  @override
+  String get mdHundredStars => 'Sternensammler';
+
+  @override
+  String mdHundredStarsHint(int n) {
+    return 'Insgesamt $n Sterne erobert';
+  }
+
+  @override
+  String get mdQuickWin => 'Blitzsieg';
+
+  @override
+  String mdQuickWinHint(int n) {
+    return 'Spätestens in Runde $n gewonnen';
+  }
+
+  @override
+  String get mdUnbeaten => 'Unbezwungen';
+
+  @override
+  String get mdUnbeatenHint => 'Gewonnen, ohne einen Stern zu verlieren';
+
+  @override
+  String get mdThreeRivals => 'Einer gegen drei';
+
+  @override
+  String get mdThreeRivalsHint => 'Gegen drei Gegner gewonnen';
+
+  @override
+  String get mdLargeGalaxy => 'Große Galaxie';
+
+  @override
+  String get mdLargeGalaxyHint => 'In einer großen Galaxie gewonnen';
+
+  @override
+  String get mdAllRules => 'Kennt alle Regeln';
+
+  @override
+  String get mdAllRulesHint => 'Mit Basis- und Standardregeln gewonnen';
+
+  @override
+  String get mdAllCharacters => 'Menschenkenntnis';
+
+  @override
+  String get mdAllCharactersHint =>
+      'Gegen alle vier Arten von Computern gewonnen';
+
+  @override
+  String get mdHumanWin => 'Von Mensch zu Mensch';
+
+  @override
+  String get mdHumanWinHint => 'Online gegen einen Menschen gewonnen';
+
+  @override
+  String get mdFortress => 'Festungsknacker';
+
+  @override
+  String mdFortressHint(int n) {
+    return 'Einen Stern mit $n Batterien erobert';
+  }
+
+  @override
+  String get mdCalm => 'Ruhe bewahrt';
+
+  @override
+  String get mdCalmHint => 'Einen Aufstand niedergeschlagen';
+
+  @override
+  String get mdPartners => 'Starke Partner';
+
+  @override
+  String get mdPartnersHint => 'Gemeinsam mit dem Partner einen Stern erobert';
+
+  @override
+  String get mdBasicTraining => 'Grundausbildung';
+
+  @override
+  String get mdBasicTrainingHint => 'Alle fünf Basis-Übungen geschafft';
 }

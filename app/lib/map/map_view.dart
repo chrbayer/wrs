@@ -21,6 +21,7 @@ class MapView extends StatefulWidget {
     required this.selected,
     required this.target,
     required this.battles,
+    this.goals = const {},
     required this.onTap,
     required this.onDoubleTap,
     required this.onHold,
@@ -32,6 +33,9 @@ class MapView extends StatefulWidget {
   final MapCamera camera;
   final int? selected, target;
   final Set<int> battles;
+
+  /// Stars the player has to take in an exercise.
+  final Set<int> goals;
 
   /// With the star, or null for empty space. Called at once, so the first tap
   /// of a double tap arrives here as well.
@@ -180,6 +184,7 @@ class _MapViewState extends State<MapView> {
               selected: widget.selected,
               target: widget.target,
               battles: widget.battles,
+              goals: widget.goals,
             ),
           ),
         ),

@@ -1,6 +1,6 @@
-import 'engine.dart';
 import 'rng.dart';
 import 'rules.dart';
+import 'scenario.dart';
 import 'state.dart';
 
 typedef _Place = ({int x, int y});
@@ -47,20 +47,7 @@ GameState newGame(GameConfig config) {
         ),
       ),
   ];
-  final memory = [for (var p = 0; p < players; p++) <int, Sighting>{}];
-  for (final (player, known) in memory.indexed) {
-    look(stars, {player}, player, 1, known);
-  }
-  return GameState(
-    config: config,
-    round: 1,
-    stars: stars,
-    fleets: const [],
-    memory: memory,
-    alive: List.filled(players, true),
-    history: [tally(stars, const [], players)],
-    rng: rng,
-  );
+  return firstRound(config, stars, rng);
 }
 
 int _distanceSquared(_Place a, _Place b) {

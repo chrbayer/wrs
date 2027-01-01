@@ -718,8 +718,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/turn_frame"
-      ref: cc33442049868db48e753c0dfe48601099539fa6
-      resolved-ref: cc33442049868db48e753c0dfe48601099539fa6
+      ref: "67101628a91c236223ddd167c563c2721dc98518"
+      resolved-ref: "67101628a91c236223ddd167c563c2721dc98518"
       url: "file:///home/chrbayer/rundenspiel-geruest"
     source: git
     version: "0.0.0"
@@ -727,8 +727,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/turn_frame_app"
-      ref: cc33442049868db48e753c0dfe48601099539fa6
-      resolved-ref: cc33442049868db48e753c0dfe48601099539fa6
+      ref: "67101628a91c236223ddd167c563c2721dc98518"
+      resolved-ref: "67101628a91c236223ddd167c563c2721dc98518"
       url: "file:///home/chrbayer/rundenspiel-geruest"
     source: git
     version: "0.0.0"
@@ -736,8 +736,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/turn_frame_server"
-      ref: cc33442049868db48e753c0dfe48601099539fa6
-      resolved-ref: cc33442049868db48e753c0dfe48601099539fa6
+      ref: "67101628a91c236223ddd167c563c2721dc98518"
+      resolved-ref: "67101628a91c236223ddd167c563c2721dc98518"
       url: "file:///home/chrbayer/rundenspiel-geruest"
     source: git
     version: "0.0.0"

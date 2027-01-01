@@ -18,7 +18,7 @@ Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository (`~/
 | Paket | benutzt von | Inhalt |
 |---|---|---|
 | `turn_frame` | `wrs_protocol` | Links, Serveradressen, Rechtliches, Grundteil der Anfragen (`FrameApi`) |
-| `turn_frame_app` | `app` | Startseite, Einstellungen, Anleitung, Datensicherung, Liste und Wege der Online-Spiele, Tickets, Textspeicher, Rückfragen, Formulare, Impressum, QR-Code, samt ihren Texten |
+| `turn_frame_app` | `app` | Startseite, Einstellungen, Anleitung, Erfolge, Liste der Übungen, Hinweiskarte, Ablage von Ergebnissen, Datensicherung, Liste und Wege der Online-Spiele, Tickets, Textspeicher, Rückfragen, Formulare, Impressum, QR-Code, samt ihren Texten |
 | `turn_frame_server` | `server` | Einstellungen aus der Umgebung, Bremse gegen Raten, Start und Ende |
 
 - `Frame` in `main.dart` sagt den gemeinsamen Seiten, was sie vom Spiel wissen müssen: Zugang zum Server, Texte für Ablehnungen, üblicher Server.
@@ -46,7 +46,7 @@ resolveRound(Zustand, Befehle je Spieler) -> neuer Zustand + Ereignisse je Spiel
 - Bündnisse sind eine eigene Phase (`_talk`, Daten in `pact.dart`). Fremde Bündnisse stehen in keiner Sicht.
 - `Force` fasst Schiffe zusammen, weitere Schiffstypen werden dort weitere Felder.
 - `GameState.history` schreibt je Runde Sterne, Schiffe und Produktion aller Spieler mit, für eine spätere Statistik.
-- Spielstände tragen eine Versionsnummer (`GameState.version`). Version 4 kannte keine Regelstufen und wird als Standard gelesen.
+- Spielstände tragen eine Versionsnummer (`GameState.version`). Version 4 kannte keine Regelstufen und wird als Standard gelesen, ihre Taten zählen ab null.
 
 ## Computergegner
 - `computerCommands(Spielersicht) -> Befehle`. Merkt sich nichts, kann also jederzeit einen Platz übernehmen, und entscheidet immer gleich.
@@ -59,6 +59,8 @@ Ein Sprachmodell als Mitspieler ist eine Option, siehe [sprachmodell.md](sprachm
 
 ## App
 - `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. `OnlineSession` die für ein Spiel auf einem Server. Die Bildschirme sind dieselben. Planen und Zurücknehmen steht in `GameSession`.
+- **Übungen** stehen in `session/training.dart` (`Exercise`: feste Karte, Ziel, Hinweise) und beginnen über `startOn` im Regelkern. Nur dort kann ein Spieler allein sein. Das Ziel prüft die App allein aus der Spielersicht. `Lesson` (`lessons.dart`) sagt, wann ein Hinweis passt und wann er sich erledigt hat. Je Übung gibt es einen Spielstand, er steht nicht in der Liste der Spiele.
+- **Erfolge** (`Medal` in `session/career.dart`) werden aus beendeten Partien und Übungen berechnet, nie selbst gespeichert. Eine neue Art zählt deshalb auch für alte Partien. Was im Spiel geschah, zählt der Regelkern mit (`Deeds`), online also auch in Runden, die man nicht gesehen hat. Speicherschlüssel `career.<Partie>` und `training.<Übung>` nie ändern.
 - `Seat` sagt, wer einen Platz spielt: ein Mensch oder eine Art Computer. Spielen mehrere Menschen an einem Gerät, sammelt `LocalSession` ihre Befehle nacheinander. Dazwischen und nach dem Laden (`waits`) zeigt der Bildschirm nur, wer an der Reihe ist.
 - Die Anleitung (`manual_screen.dart`, Texte in den `.arb`-Dateien) nimmt alle Zahlen aus `Rules`. Ändert sich eine Regel, gehört sein Text in denselben Commit (HLP-04).
 - Befehle einer Runde bleiben bis zum Rundenende zurücknehmbar.

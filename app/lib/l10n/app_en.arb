@@ -1007,5 +1007,173 @@
   "settingsApp": "About the app",
   "licensesHint": "Free software that is part of this app",
   "createOnlineHint": "You get a code, a link and a QR code to invite others.",
-  "joinOnlineHint": "With the code or link you were given"
+  "joinOnlineHint": "With the code or link you were given",
+  "training": "Training",
+  "trainingNew": "New here? Training",
+  "trainingIntro": "Short tasks that show you the game. Hints appear when they help. There is no time limit, and you can play every exercise as often as you like and in any order.",
+  "exerciseWon": "Exercise done",
+  "exerciseLost": "Not done yet",
+  "exerciseLostHint": "Your last star has fallen. Just try again.",
+  "exerciseAgain": "Try again",
+  "exerciseNext": "Next exercise",
+  "toTraining": "To the training",
+  "goalRate": "Goal: production {n} of {goal}",
+  "@goalRate": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "goalHidden": "Goal: find the home star of the enemy",
+  "goalStars": "Goal: {goal, plural, =1{take the marked star} other{{n} of {goal} marked stars}}",
+  "@goalStars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "goalDefeat": "Goal: defeat the enemy",
+  "exFirstFleet": "First fleet",
+  "exFirstFleetAbout": "Send ships and take free stars",
+  "exFirstFleetTask": "Take the two marked stars, Vega and Rigel.",
+  "exFirstFleetDone": "You can now send fleets and take stars. That is the core of the game.",
+  "exGrowth": "Ships or growth",
+  "exGrowthAbout": "Build fighters or raise the production",
+  "exGrowthTask": "Reach a production of {goal} on all your stars together.",
+  "@exGrowthTask": {
+    "placeholders": {
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "exGrowthDone": "Upgrades pay off early and where it is quiet. You still need ships.",
+  "exSupply": "Supply",
+  "exSupplyAbout": "Send ships to the front by themselves",
+  "exSupplyTask": "Take the strongly held star Nova. Gather enough ships on Altair first.",
+  "exSupplyDone": "With \"Every round\", quiet stars supply the front without you having to think of it.",
+  "exFirstEnemy": "First enemy",
+  "exFirstEnemyAbout": "Win against a weak computer",
+  "exFirstEnemyTask": "Defeat the red enemy. They begin weaker than you, but build ships as well.",
+  "exFirstEnemyDone": "Your first victory over an enemy. A real game works the same way, but there all begin equally strong.",
+  "exInFog": "In the fog",
+  "exInFogAbout": "Understand fog and radar",
+  "exInFogTask": "The home star of the enemy is somewhere in the fog. Find and take it.",
+  "exInFogDone": "You manage without seeing everything. Now you are ready for a real game.",
+  "lessonFailed": "The attack has failed, that happens. Defenders shoot more often. Send more ships at once next time.",
+  "lessonAttacked": "A red fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.",
+  "lessonRadar": "The diamond is a foreign fleet on your radar. You see where it came from, but not where it is going.",
+  "lessonSelect": "The blue star is yours. {mouse, select, true{Click it.} other{Tap it.}} The number beside it shows how many ships are there.",
+  "@lessonSelect": {
+    "placeholders": {
+      "mouse": {
+        "type": "String"
+      }
+    }
+  },
+  "lessonAim": "Grey stars belong to nobody. {mouse, select, true{Right-click} other{Now tap}} a marked star to choose it as the target.",
+  "@lessonAim": {
+    "placeholders": {
+      "mouse": {
+        "type": "String"
+      }
+    }
+  },
+  "lessonSend": "Here you see how long the flight takes and how good your chance is. Choose the number of ships and then \"Send\".",
+  "lessonEndRound": "The order is given, and you can still take it back. \"End round\" makes everything happen.",
+  "lessonFlying": "Your fleet is on its way and cannot turn back. End rounds until it arrives. At home, new fighters join every round.",
+  "lessonTaken": "The star is yours now and builds fighters itself. You can send fleets from there, too.",
+  "lessonUpgrade": "Select your star and then \"Upgrade\". It then builds no fighters, but raises its production.",
+  "lessonCost": "An upgrade takes as many rounds as the production. From a production of {until} on, the star builds fighters again afterwards, so choose \"Upgrade\" once more.",
+  "@lessonCost": {
+    "placeholders": {
+      "until": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonExpand": "Stars you take count as well. With a few fighters you grow faster than by upgrades alone.",
+  "lessonTransfer": "Select Vega, then Altair as the target, and there \"Every round\". From now on all new fighters fly there by themselves.",
+  "lessonGather": "Set this up on Alpha and Rigel as well. Wait on Altair until the chance against Nova is good, then attack with all at once.",
+  "lessonEnemy": "Defenders have {n} % of the firepower of attackers. So attack only with clearly more ships, and mind the chance.",
+  "@lessonEnemy": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonTogether": "Fleets that arrive in the same round fight together. Gather your ships on a star close to the enemy before you attack.",
+  "lessonFog": "You only see what lies in the light area around your stars. You do not know the garrison of other stars, only their production.",
+  "lessonSight": "Every new star widens your sight. So you get closer to the enemy star by star.",
+  "lessonFound": "Red is the enemy. You only know how many ships are there after a battle. Better send too many than too few.",
+  "awardsGames": "Games",
+  "awardsStandard": "Only with the standard rules",
+  "awardsNote": "Finished games count in which you are the only human at this device, online as well. Exercises count only for their own award.",
+  "mdFirstStar": "First star",
+  "mdFirstStarHint": "Took a star",
+  "mdFirstWin": "First victory",
+  "mdFirstWinHint": "Won a game",
+  "mdTenWins": "Ten victories",
+  "mdTenWinsHint": "Won {n} games",
+  "@mdTenWinsHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mdHundredStars": "Star collector",
+  "mdHundredStarsHint": "Took {n} stars altogether",
+  "@mdHundredStarsHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mdQuickWin": "Lightning victory",
+  "mdQuickWinHint": "Won in round {n} at the latest",
+  "@mdQuickWinHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mdUnbeaten": "Unbeaten",
+  "mdUnbeatenHint": "Won without losing a star",
+  "mdThreeRivals": "One against three",
+  "mdThreeRivalsHint": "Won against three rivals",
+  "mdLargeGalaxy": "Large galaxy",
+  "mdLargeGalaxyHint": "Won in a large galaxy",
+  "mdAllRules": "Knows all rules",
+  "mdAllRulesHint": "Won with the basic and the standard rules",
+  "mdAllCharacters": "Good judge of character",
+  "mdAllCharactersHint": "Won against all four kinds of computers",
+  "mdHumanWin": "Human to human",
+  "mdHumanWinHint": "Won online against a human",
+  "mdFortress": "Fortress breaker",
+  "mdFortressHint": "Took a star with {n} batteries",
+  "@mdFortressHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mdCalm": "Kept calm",
+  "mdCalmHint": "Put down an uprising",
+  "mdPartners": "Strong partners",
+  "mdPartnersHint": "Took a star together with your ally",
+  "mdBasicTraining": "Basic training",
+  "mdBasicTrainingHint": "Completed all five basic exercises"
 }

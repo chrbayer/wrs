@@ -7,14 +7,17 @@ import '../l10n/app_localizations.dart';
 import '../online/online_games.dart';
 import '../online/online_store.dart';
 import '../session/backup.dart';
+import '../session/career.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
+import '../session/training.dart';
 import '../settings.dart';
 import '../texts.dart';
 import 'game_screen.dart';
 import 'manual_screen.dart';
 import 'new_game_screen.dart';
 import 'scenery.dart';
+import 'training_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.store, required this.online});
@@ -28,6 +31,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<SaveInfo>? _games;
+  Map<Medal, int> _medals = const {};
+  Set<Exercise> _exercises = const {};
 
   @override
   void initState() {
@@ -36,8 +41,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _refresh() async {
-    final games = await widget.store.list();
-    if (mounted) setState(() => _games = games);
+    final games = [
+      for (final g in await widget.store.list())
+        if (!g.isExercise) g,
+    ];
+    final medals = await widget.store.career.medals();
+    final exercises = await widget.store.career.exercises();
+    if (!mounted) return;
+    setState(() {
+      _games = games;
+      _medals = medals;
+      _exercises = exercises;
+    });
   }
 
   Future<void> _play(LocalSession session) async {
@@ -67,6 +82,16 @@ class _HomeScreenState extends State<HomeScreen> {
     showMessage(context, AppLocalizations.of(context).loadFailed);
   }
 
+  Future<void> _train() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => TrainingScreen(store: widget.store),
+      ),
+    );
+    await _refresh();
+  }
+
   Future<void> _delete(String id) async {
     await widget.store.delete(id);
     await _refresh();
@@ -87,6 +112,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), f = FrameLocalizations.of(context);
     final last = _games?.where((g) => !g.isOver).firstOrNull;
+    final isNew = (_games?.isEmpty ?? false) && _exercises.isEmpty;
+    final awards = l.awardGroups(_medals);
     return StartPage(
       banner: GameBanner(
         leading: ManualButton(
@@ -105,6 +132,12 @@ class _HomeScreenState extends State<HomeScreen> {
               onResume: last == null ? null : () => _open(last.id),
             ),
             const SizedBox(height: 12),
+            MenuButton(
+              icon: Icons.school_outlined,
+              label: isNew ? l.trainingNew : l.training,
+              onPressed: _train,
+            ),
+            const SizedBox(height: 12),
           ],
         ),
         const SizedBox(height: 24),
@@ -120,6 +153,16 @@ class _HomeScreenState extends State<HomeScreen> {
               onDelete: () => _delete(g.id),
             ),
         ]),
+        const SizedBox(height: 16),
+        AwardStrip(
+          awards,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => AwardsPage(groups: awards, note: l.awardsNote),
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
         PageLinks([
           (Icons.menu_book, f.manual, () => ManualScreen.open(context)),

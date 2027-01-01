@@ -50,6 +50,7 @@ class _Round {
       alive = [...before.alive],
       pacts = [...before.pacts],
       offers = [...before.offers],
+      deeds = [...before.deeds],
       rng = before.rng.clone(),
       events = [for (var i = 0; i < before.players; i++) []];
 
@@ -61,6 +62,7 @@ class _Round {
   final List<bool> alive;
   final List<Pact> pacts;
   final List<Offer> offers;
+  final List<Deeds> deeds;
 
   /// What the players say to each other, with who says it.
   final said = <(int, Command)>[];
@@ -231,6 +233,7 @@ class _Round {
         final rebels = Force(fighters: star.rate * Rules.rebels);
         final end = fight(rebels, star.force, rng, defense: 100);
         final free = !end.attackers.isEmpty;
+        deeds[owner] += free ? const Deeds(lost: 1) : const Deeds(calmed: 1);
         stars[id] =
             (free
                     ? star.freed(end.attackers)
@@ -388,6 +391,7 @@ class _Round {
 
     var now = star.copyWith(force: force, batteries: batteries);
     if (holder != star.owner) {
+      _countTaken(star, attackers.firstWhere((a) => a.player == holder));
       if (star.owner != null) loss += Rules.conquestLoss;
       now = now.copyWith(
         owner: holder,
@@ -425,6 +429,17 @@ class _Round {
     for (final (fleet, home) in homeward) {
       _sendBack(fleet, home);
     }
+  }
+
+  void _countTaken(Star star, _Attack by) {
+    final isFortress = star.batteries >= Rules.maxBatteries;
+    deeds[by.player] += Deeds(
+      taken: 1,
+      fortresses: isFortress ? 1 : 0,
+      together: by.helper == null ? 0 : 1,
+    );
+    if (by.helper case final helper?) deeds[helper] += const Deeds(together: 1);
+    if (star.owner case final owner?) deeds[owner] += const Deeds(lost: 1);
   }
 
   /// [force] of a fleet that has just arrived goes back where it came from.
@@ -491,7 +506,10 @@ class _Round {
   }
 
   int? _findWinner() {
-    if (alive.where((a) => a).length == 1) return alive.indexOf(true);
+    // Who plays alone from the beginning has another goal.
+    if (before.players > 1 && alive.where((a) => a).length == 1) {
+      return alive.indexOf(true);
+    }
     final share = before.config.victory.sharePercent;
     if (share == null) return null;
     final total = stars.fold(0, (sum, s) => sum + s.rate);
@@ -509,6 +527,7 @@ class _Round {
     alive: alive,
     history: [...before.history, tallies],
     rng: rng,
+    deeds: deeds,
     pacts: pacts,
     offers: offers,
     winner: winner,

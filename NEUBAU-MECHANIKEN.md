@@ -112,6 +112,9 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Handbuch im Spiel (heißt dort „Anleitung“) | zweisprachig | **2** | wächst mit den Mechaniken | |
 | Einstellungen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst; bisher nur die Übersichtskarte und die Lizenzen | |
 | Spiele sichern und einlesen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst: eine Datei mit allen Spielen und Online-Plätzen | |
+| Übungen | fehlt | **2** | leichter Einstieg | 2027-01-01: fünf Basis-Übungen fertig. Es folgen vier mit Standardregeln: Festung, Lange Wege, Unruhe, Zu zweit stärker |
+| Erfolge | fehlt | **2** | Ansporn, auch andere Regeln und Gegner zu probieren | 2027-01-01: 15 fertig, „Alle Übungen“ folgt mit den Standard-Übungen |
+| Kampagne | fehlt | **Option** | baut auf den Übungen auf | |
 | Spieler-Chat (FUT-27) | global, privat, Lobby | **Option** | sinnvoll, seit es Netzwerk und Bündnisse gibt | |
 | Langsames Spiel, eine Runde am Tag (FUT-28) | ja | **Option** | weitgehend abgedeckt durch die Zeit je Runde bis 7 Tage; es fehlen feste Uhrzeit und Benachrichtigungen | |
 | Statistik-Bildschirm (FUT-48) | Verlauf, Bilanz | **Option** | Rundendaten trotzdem ab Stufe 1 mitschreiben | |

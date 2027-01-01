@@ -27,6 +27,7 @@ void main() {
           selected: own,
           target: null,
           battles: const {},
+          goals: const {},
         ).placeLabels();
         Iterable<MapLabel> of(LabelKind kind) =>
             labels.where((l) => l.kind == kind);
@@ -81,6 +82,7 @@ void main() {
             selected: null,
             target: null,
             battles: const {},
+            goals: const {},
           ).placeLabels();
           for (final l in labels) {
             l.dispose();

@@ -4,6 +4,7 @@ import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 import '../settings.dart';
+import 'career.dart';
 import 'game_session.dart';
 
 /// What the list of saved games shows.
@@ -15,6 +16,7 @@ class SaveInfo {
     required this.size,
     required this.savedAt,
     required this.isOver,
+    this.isExercise = false,
   });
 
   SaveInfo.fromJson(Map<String, dynamic> j)
@@ -23,13 +25,17 @@ class SaveInfo {
       players = j['players'] as int,
       size = GalaxySize.values.byName(j['size'] as String),
       savedAt = DateTime.fromMillisecondsSinceEpoch(j['savedAt'] as int),
-      isOver = j['over'] as bool;
+      isOver = j['over'] as bool,
+      isExercise = j['exercise'] as bool? ?? false;
 
   final String id;
   final int round, players;
   final GalaxySize size;
   final DateTime savedAt;
   final bool isOver;
+
+  /// Kept with the exercises and not in the list of games.
+  final bool isExercise;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -38,6 +44,7 @@ class SaveInfo {
     'size': size.name,
     'savedAt': savedAt.millisecondsSinceEpoch,
     'over': isOver,
+    if (isExercise) 'exercise': true,
   };
 }
 
@@ -50,6 +57,7 @@ class SaveStore {
   Future<void> _last = Future.value();
 
   late final settings = Settings(storage, Toggles.all);
+  late final career = Career(storage);
 
   /// What was chosen for the last new game, in the form called [form]. Null if
   /// there is nothing that [read] understands.
@@ -117,6 +125,7 @@ class SaveStore {
       size: view.config.size,
       savedAt: DateTime.now(),
       isOver: session.isOver,
+      isExercise: session.training != null,
     );
     final done = _last.then((_) async {
       await storage.write('game.${info.id}', game);

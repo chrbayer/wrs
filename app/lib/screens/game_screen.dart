@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:turn_frame_app/turn_frame_app.dart' show FrameLocalizations;
+import 'package:turn_frame_app/turn_frame_app.dart'
+    show FrameLocalizations, HintCard, NewAwards;
 import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
@@ -12,8 +13,11 @@ import '../map/map_view.dart';
 import '../online/online_bar.dart';
 import '../online/online_session.dart';
 import '../online/players_sheet.dart';
+import '../session/career.dart';
 import '../session/game_session.dart';
+import '../session/lessons.dart';
 import '../session/save_store.dart';
+import '../session/training.dart';
 import '../settings.dart';
 import '../texts.dart';
 import '../theme.dart';
@@ -21,6 +25,7 @@ import 'manual_screen.dart';
 import 'pact_sheet.dart';
 import 'report_sheet.dart';
 import 'star_panel.dart';
+import 'training_screen.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.session, required this.store});
@@ -60,6 +65,12 @@ class _GameScreenState extends State<GameScreen> {
   /// Null for games on this device.
   OnlineSession? get _online => switch (_session) {
     final OnlineSession s => s,
+    _ => null,
+  };
+
+  /// Null for all other games.
+  Training? get _training => switch (_session) {
+    LocalSession(:final training) => training,
     _ => null,
   };
 
@@ -274,6 +285,16 @@ class _GameScreenState extends State<GameScreen> {
     final won = view.winner == view.player && players.isMe(view.player);
     // With several humans it is nobody's defeat alone.
     final shared = !players.isMe(view.player);
+    final exercise = _training?.exercise;
+    var medals = const <Medal>[];
+    try {
+      medals = await widget.store.career.note(_session);
+    } on Object catch (e) {
+      // No reason not to tell how the game ended.
+      debugPrint('Career: $e');
+    }
+    if (!mounted) return;
+    if (exercise != null) return _showExerciseEnd(exercise, medals);
     final leave = await _over(
       showDialog<bool>(
         context: context,
@@ -286,12 +307,14 @@ class _GameScreenState extends State<GameScreen> {
                 ? l.gameOver
                 : l.defeat,
           ),
-          content: Text(
+          scrollable: true,
+          content: _EndText(
             won
                 ? l.youWon(view.round)
                 : view.winner == null
                 ? l.lostIn(view.round)
                 : l.wonBy(l.player(view.winner, players), view.round),
+            medals,
           ),
           actions: [
             TextButton(
@@ -307,6 +330,96 @@ class _GameScreenState extends State<GameScreen> {
       ),
     );
     if ((leave ?? false) && mounted) Navigator.pop(context);
+  }
+
+  Future<void> _showExerciseEnd(Exercise exercise, List<Medal> medals) async {
+    final l = AppLocalizations.of(context);
+    final won = _session.isWon;
+    final answer = await _over(
+      showDialog<(bool, AfterExercise?)>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: Icon(won ? Icons.emoji_events : Icons.flag, size: 40),
+          title: Text(won ? l.exerciseWon : l.exerciseLost),
+          scrollable: true,
+          content: _EndText(
+            won ? l.exerciseLearned(exercise) : l.exerciseLostHint,
+            medals,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, (false, null)),
+              child: Text(l.viewMap),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, (true, null)),
+              child: Text(l.toTraining),
+            ),
+            if (!won)
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(context, (true, AfterExercise.again)),
+                child: Text(l.exerciseAgain),
+              )
+            else if (exercise.next != null)
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(context, (true, AfterExercise.next)),
+                child: Text(l.exerciseNext),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (answer case (true, final after) when mounted) {
+      Navigator.pop(context, after);
+    }
+  }
+
+  /// What to say about an exercise now. Above the map always as high, so that
+  /// it does not move.
+  Widget _hint(AppLocalizations l, Training training, {required bool above}) {
+    final lesson = _session.isOver
+        ? null
+        : training.lessonFor(
+            Situation(
+              _session.view,
+              commands: _session.commands,
+              report: _session.report,
+              selected: _selected,
+              target: _target,
+            ),
+          );
+    return Padding(
+      padding: above
+          ? const EdgeInsets.fromLTRB(12, 0, 12, 8)
+          : const EdgeInsets.only(bottom: 12),
+      child: SizedBox(
+        height: above
+            ? MediaQuery.textScalerOf(context).scale(88).clamp(88, 160)
+            : null,
+        child: Center(
+          heightFactor: above ? null : 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: lesson == null
+                ? HintCard(
+                    key: const ValueKey('task'),
+                    l.exerciseTask(training.exercise),
+                    icon: Icons.flag_outlined,
+                  )
+                : HintCard(
+                    key: ValueKey(lesson),
+                    l.lesson(lesson, mouse: _mouse),
+                    onDone: () {
+                      setState(() => training.known.add(lesson));
+                      unawaited(_save());
+                    },
+                  ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -334,6 +447,13 @@ class _GameScreenState extends State<GameScreen> {
         for (final e in _session.report)
           if (e is Battle) e.star,
       },
+      goals: switch (_training?.exercise.goal) {
+        TakeStars(:final stars) => {
+          for (final id in stars)
+            if (view.stars[id]?.owner != view.player) id,
+        },
+        _ => const {},
+      },
       onTap: _tap,
       onDoubleTap: _doubleTap,
       onHold: _select,
@@ -351,7 +471,7 @@ class _GameScreenState extends State<GameScreen> {
     final end = _session.isOver
         ? FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(l.backToMenu),
+            child: Text(_training == null ? l.backToMenu : l.toTraining),
           )
         : online != null && online.isReady
         ? online.me.away
@@ -389,6 +509,11 @@ class _GameScreenState extends State<GameScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l.roundN(view.round)),
+                if (_training case final training?)
+                  Text(
+                    l.exerciseName(training.exercise),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 if (!_session.players.isMe(view.player))
                   Text(
                     l.player(view.player, _session.players),
@@ -436,7 +561,7 @@ class _GameScreenState extends State<GameScreen> {
           body: SafeArea(
             child: Column(
               children: [
-                _Overview(view: view),
+                _Overview(view: view, goal: _training?.exercise.goal),
                 if (online != null)
                   OnlineBar(
                     session: online,
@@ -448,13 +573,23 @@ class _GameScreenState extends State<GameScreen> {
                       final wide =
                           constraints.maxWidth > 700 &&
                           constraints.maxWidth > constraints.maxHeight;
+                      final hint = switch (_training) {
+                        final training? => _hint(l, training, above: !wide),
+                        null => null,
+                      };
                       final side = Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
-                              child: SingleChildScrollView(child: panel),
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [if (wide) ?hint, panel],
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             end,
@@ -472,6 +607,7 @@ class _GameScreenState extends State<GameScreen> {
                             )
                           : Column(
                               children: [
+                                ?hint,
                                 Expanded(child: map),
                                 SizedBox(
                                   height: (constraints.maxHeight * 0.42).clamp(
@@ -492,6 +628,28 @@ class _GameScreenState extends State<GameScreen> {
       ),
     );
   }
+}
+
+/// How a game has ended, and what the player can be proud of.
+class _EndText extends StatelessWidget {
+  const _EndText(this.text, this.medals);
+
+  final String text;
+  final List<Medal> medals;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 16,
+    children: [
+      Text(text),
+      if (medals.isNotEmpty)
+        NewAwards([
+          for (final m in medals) AppLocalizations.of(context).award(m, m.goal),
+        ]),
+    ],
+  );
 }
 
 /// Hides everything while the device is passed on.
@@ -541,15 +699,18 @@ class _Handover extends StatelessWidget {
 
 /// The own size in one line.
 class _Overview extends StatelessWidget {
-  const _Overview({required this.view});
+  const _Overview({required this.view, this.goal});
 
   final PlayerView view;
+
+  /// Of an exercise.
+  final Goal? goal;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final share = view.ownRate * 100 ~/ view.totalRate;
-    final goal = view.config.victory.sharePercent;
+    final needed = view.config.victory.sharePercent;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Wrap(
@@ -558,7 +719,23 @@ class _Overview extends StatelessWidget {
           Text('${l.stars}: ${view.ownStars.length}'),
           Text('${l.ships}: ${view.ownShips}'),
           Text('${l.production}: ${view.ownRate}'),
-          Text(goal == null ? l.shareOfMap(share) : l.shareOfGoal(share, goal)),
+          switch (goal) {
+            null => Text(
+              needed == null
+                  ? l.shareOfMap(share)
+                  : l.shareOfGoal(share, needed),
+            ),
+            ReachRate(:final rate) => Text(l.goalRate(view.ownRate, rate)),
+            TakeStars(:final stars) when !stars.every(view.stars.containsKey) =>
+              Text(l.goalHidden),
+            TakeStars(:final stars) => Text(
+              l.goalStars(
+                stars.where((s) => view.stars[s]?.owner == view.player).length,
+                stars.length,
+              ),
+            ),
+            Defeat() => Text(l.goalDefeat),
+          },
           if (view.ownStars.any((s) => s.unrest > 0))
             Text(l.unrestSomewhere, style: const TextStyle(color: warning)),
         ],

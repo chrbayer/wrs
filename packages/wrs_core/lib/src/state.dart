@@ -353,6 +353,49 @@ class Tally {
   List<int> toJson() => [stars, ships, rate];
 }
 
+/// What a player has done since the beginning. Counts stars, each as often as
+/// it happened.
+class Deeds {
+  const Deeds({
+    this.taken = 0,
+    this.lost = 0,
+    this.fortresses = 0,
+    this.calmed = 0,
+    this.together = 0,
+  });
+
+  Deeds.fromJson(List<dynamic> j)
+    : this(
+        taken: j[0] as int,
+        lost: j[1] as int,
+        fortresses: j[2] as int,
+        calmed: j[3] as int,
+        together: j[4] as int,
+      );
+
+  /// From anybody, or to anybody.
+  final int taken, lost;
+
+  /// Taken with as many batteries as possible.
+  final int fortresses;
+
+  /// Uprisings put down.
+  final int calmed;
+
+  /// Taken by an attack with the partner, whoever got the star.
+  final int together;
+
+  Deeds operator +(Deeds o) => Deeds(
+    taken: taken + o.taken,
+    lost: lost + o.lost,
+    fortresses: fortresses + o.fortresses,
+    calmed: calmed + o.calmed,
+    together: together + o.together,
+  );
+
+  List<int> toJson() => [taken, lost, fortresses, calmed, together];
+}
+
 /// Everything about a game. Never shown to a player, see `viewFor`.
 class GameState {
   const GameState({
@@ -364,6 +407,7 @@ class GameState {
     required this.alive,
     required this.history,
     required this.rng,
+    required this.deeds,
     this.pacts = const [],
     this.offers = const [],
     this.winner,
@@ -398,6 +442,16 @@ class GameState {
           [for (final t in round as List) Tally.fromJson(t as List)],
       ],
       rng: Rng.fromJson(j['rng'] as List),
+      deeds: [
+        // Not counted in version 4.
+        for (final d
+            in j['deeds'] as List? ??
+                List.filled(
+                  (j['alive'] as List).length,
+                  const Deeds().toJson(),
+                ))
+          Deeds.fromJson(d as List),
+      ],
       pacts: [
         for (final p in j['pacts'] as List)
           Pact.fromJson(p as Map<String, dynamic>),
@@ -429,6 +483,9 @@ class GameState {
 
   /// Must be cloned before it is used.
   final Rng rng;
+
+  /// Per player.
+  final List<Deeds> deeds;
   final List<Pact> pacts;
   final List<Offer> offers;
   final int? winner;
@@ -459,6 +516,7 @@ class GameState {
       for (final round in history) [for (final t in round) t.toJson()],
     ],
     'rng': rng.toJson(),
+    'deeds': [for (final d in deeds) d.toJson()],
     'pacts': [for (final p in pacts) p.toJson()],
     'offers': [for (final o in offers) o.toJson()],
     'winner': winner,

@@ -1,9 +1,13 @@
+import 'package:turn_frame_app/turn_frame_app.dart' show Award, AwardGroup;
 import 'package:wrs_core/wrs_core.dart';
 import 'package:wrs_protocol/wrs_protocol.dart'
     show Notice, NoticeKind, ServerError;
 
 import 'l10n/app_localizations.dart';
+import 'session/career.dart';
 import 'session/game_session.dart';
+import 'session/lessons.dart';
+import 'session/training.dart';
 
 /// As on the map: fighters, and bombers behind a plus.
 String shipsShort(Force force) => force.bombers == 0
@@ -19,6 +23,96 @@ String blipShips(BlipSize size) => switch (BlipSize.values
 };
 
 extension GameTexts on AppLocalizations {
+  String exerciseName(Exercise e) => switch (e) {
+    Exercise.firstFleet => exFirstFleet,
+    Exercise.growth => exGrowth,
+    Exercise.supply => exSupply,
+    Exercise.firstEnemy => exFirstEnemy,
+    Exercise.inFog => exInFog,
+  };
+
+  String exerciseAbout(Exercise e) => switch (e) {
+    Exercise.firstFleet => exFirstFleetAbout,
+    Exercise.growth => exGrowthAbout,
+    Exercise.supply => exSupplyAbout,
+    Exercise.firstEnemy => exFirstEnemyAbout,
+    Exercise.inFog => exInFogAbout,
+  };
+
+  String exerciseTask(Exercise e) => switch (e) {
+    Exercise.firstFleet => exFirstFleetTask,
+    Exercise.growth => exGrowthTask((e.goal as ReachRate).rate),
+    Exercise.supply => exSupplyTask,
+    Exercise.firstEnemy => exFirstEnemyTask,
+    Exercise.inFog => exInFogTask,
+  };
+
+  String exerciseLearned(Exercise e) => switch (e) {
+    Exercise.firstFleet => exFirstFleetDone,
+    Exercise.growth => exGrowthDone,
+    Exercise.supply => exSupplyDone,
+    Exercise.firstEnemy => exFirstEnemyDone,
+    Exercise.inFog => exInFogDone,
+  };
+
+  String lesson(Lesson lesson, {required bool mouse}) => switch (lesson) {
+    Lesson.failed => lessonFailed,
+    Lesson.attacked => lessonAttacked,
+    Lesson.radar => lessonRadar,
+    Lesson.select => lessonSelect('$mouse'),
+    Lesson.aim => lessonAim('$mouse'),
+    Lesson.send => lessonSend,
+    Lesson.endRound => lessonEndRound,
+    Lesson.flying => lessonFlying,
+    Lesson.taken => lessonTaken,
+    Lesson.upgrade => lessonUpgrade,
+    Lesson.cost => lessonCost(Rules.upgradeUntil),
+    Lesson.expand => lessonExpand,
+    Lesson.transfer => lessonTransfer,
+    Lesson.gather => lessonGather,
+    Lesson.enemy => lessonEnemy(Balance.standard.defense),
+    Lesson.together => lessonTogether,
+    Lesson.fog => lessonFog,
+    Lesson.sight => lessonSight,
+    Lesson.found => lessonFound,
+  };
+
+  Award award(Medal m, int progress) {
+    final (title, hint) = switch (m) {
+      Medal.firstStar => (mdFirstStar, mdFirstStarHint),
+      Medal.firstWin => (mdFirstWin, mdFirstWinHint),
+      Medal.tenWins => (mdTenWins, mdTenWinsHint(m.goal)),
+      Medal.hundredStars => (mdHundredStars, mdHundredStarsHint(m.goal)),
+      Medal.quickWin => (mdQuickWin, mdQuickWinHint(Medal.quickRounds)),
+      Medal.unbeaten => (mdUnbeaten, mdUnbeatenHint),
+      Medal.threeRivals => (mdThreeRivals, mdThreeRivalsHint),
+      Medal.largeGalaxy => (mdLargeGalaxy, mdLargeGalaxyHint),
+      Medal.allRules => (mdAllRules, mdAllRulesHint),
+      Medal.allCharacters => (mdAllCharacters, mdAllCharactersHint),
+      Medal.humanWin => (mdHumanWin, mdHumanWinHint),
+      Medal.fortress => (mdFortress, mdFortressHint(Rules.maxBatteries)),
+      Medal.calm => (mdCalm, mdCalmHint),
+      Medal.partners => (mdPartners, mdPartnersHint),
+      Medal.basicTraining => (mdBasicTraining, mdBasicTrainingHint),
+    };
+    return Award(title: title, hint: hint, progress: progress, goal: m.goal);
+  }
+
+  List<AwardGroup> awardGroups(Map<Medal, int> medals) {
+    List<Award> where(bool Function(Medal) test) => [
+      for (final MapEntry(key: m, value: progress) in medals.entries)
+        if (test(m)) award(m, progress),
+    ];
+    return [
+      (
+        title: awardsGames,
+        awards: where((m) => !m.isForStandard && !m.isForTraining),
+      ),
+      (title: awardsStandard, awards: where((m) => m.isForStandard)),
+      (title: training, awards: where((m) => m.isForTraining)),
+    ];
+  }
+
   String player(int? player, Players all) => player == null
       ? neutral
       : all.isMe(player)

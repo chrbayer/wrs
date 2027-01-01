@@ -1748,6 +1748,516 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'With the code or link you were given'**
   String get joinOnlineHint;
+
+  /// No description provided for @training.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get training;
+
+  /// No description provided for @trainingNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New here? Training'**
+  String get trainingNew;
+
+  /// No description provided for @trainingIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Short tasks that show you the game. Hints appear when they help. There is no time limit, and you can play every exercise as often as you like and in any order.'**
+  String get trainingIntro;
+
+  /// No description provided for @exerciseWon.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise done'**
+  String get exerciseWon;
+
+  /// No description provided for @exerciseLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Not done yet'**
+  String get exerciseLost;
+
+  /// No description provided for @exerciseLostHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last star has fallen. Just try again.'**
+  String get exerciseLostHint;
+
+  /// No description provided for @exerciseAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get exerciseAgain;
+
+  /// No description provided for @exerciseNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next exercise'**
+  String get exerciseNext;
+
+  /// No description provided for @toTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'To the training'**
+  String get toTraining;
+
+  /// No description provided for @goalRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: production {n} of {goal}'**
+  String goalRate(int n, int goal);
+
+  /// No description provided for @goalHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: find the home star of the enemy'**
+  String get goalHidden;
+
+  /// No description provided for @goalStars.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: {goal, plural, =1{take the marked star} other{{n} of {goal} marked stars}}'**
+  String goalStars(int n, int goal);
+
+  /// No description provided for @goalDefeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: defeat the enemy'**
+  String get goalDefeat;
+
+  /// No description provided for @exFirstFleet.
+  ///
+  /// In en, this message translates to:
+  /// **'First fleet'**
+  String get exFirstFleet;
+
+  /// No description provided for @exFirstFleetAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Send ships and take free stars'**
+  String get exFirstFleetAbout;
+
+  /// No description provided for @exFirstFleetTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the two marked stars, Vega and Rigel.'**
+  String get exFirstFleetTask;
+
+  /// No description provided for @exFirstFleetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'You can now send fleets and take stars. That is the core of the game.'**
+  String get exFirstFleetDone;
+
+  /// No description provided for @exGrowth.
+  ///
+  /// In en, this message translates to:
+  /// **'Ships or growth'**
+  String get exGrowth;
+
+  /// No description provided for @exGrowthAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Build fighters or raise the production'**
+  String get exGrowthAbout;
+
+  /// No description provided for @exGrowthTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach a production of {goal} on all your stars together.'**
+  String exGrowthTask(int goal);
+
+  /// No description provided for @exGrowthDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrades pay off early and where it is quiet. You still need ships.'**
+  String get exGrowthDone;
+
+  /// No description provided for @exSupply.
+  ///
+  /// In en, this message translates to:
+  /// **'Supply'**
+  String get exSupply;
+
+  /// No description provided for @exSupplyAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Send ships to the front by themselves'**
+  String get exSupplyAbout;
+
+  /// No description provided for @exSupplyTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the strongly held star Nova. Gather enough ships on Altair first.'**
+  String get exSupplyTask;
+
+  /// No description provided for @exSupplyDone.
+  ///
+  /// In en, this message translates to:
+  /// **'With \"Every round\", quiet stars supply the front without you having to think of it.'**
+  String get exSupplyDone;
+
+  /// No description provided for @exFirstEnemy.
+  ///
+  /// In en, this message translates to:
+  /// **'First enemy'**
+  String get exFirstEnemy;
+
+  /// No description provided for @exFirstEnemyAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Win against a weak computer'**
+  String get exFirstEnemyAbout;
+
+  /// No description provided for @exFirstEnemyTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Defeat the red enemy. They begin weaker than you, but build ships as well.'**
+  String get exFirstEnemyTask;
+
+  /// No description provided for @exFirstEnemyDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your first victory over an enemy. A real game works the same way, but there all begin equally strong.'**
+  String get exFirstEnemyDone;
+
+  /// No description provided for @exInFog.
+  ///
+  /// In en, this message translates to:
+  /// **'In the fog'**
+  String get exInFog;
+
+  /// No description provided for @exInFogAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand fog and radar'**
+  String get exInFogAbout;
+
+  /// No description provided for @exInFogTask.
+  ///
+  /// In en, this message translates to:
+  /// **'The home star of the enemy is somewhere in the fog. Find and take it.'**
+  String get exInFogTask;
+
+  /// No description provided for @exInFogDone.
+  ///
+  /// In en, this message translates to:
+  /// **'You manage without seeing everything. Now you are ready for a real game.'**
+  String get exInFogDone;
+
+  /// No description provided for @lessonFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The attack has failed, that happens. Defenders shoot more often. Send more ships at once next time.'**
+  String get lessonFailed;
+
+  /// No description provided for @lessonAttacked.
+  ///
+  /// In en, this message translates to:
+  /// **'A red fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.'**
+  String get lessonAttacked;
+
+  /// No description provided for @lessonRadar.
+  ///
+  /// In en, this message translates to:
+  /// **'The diamond is a foreign fleet on your radar. You see where it came from, but not where it is going.'**
+  String get lessonRadar;
+
+  /// No description provided for @lessonSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'The blue star is yours. {mouse, select, true{Click it.} other{Tap it.}} The number beside it shows how many ships are there.'**
+  String lessonSelect(String mouse);
+
+  /// No description provided for @lessonAim.
+  ///
+  /// In en, this message translates to:
+  /// **'Grey stars belong to nobody. {mouse, select, true{Right-click} other{Now tap}} a marked star to choose it as the target.'**
+  String lessonAim(String mouse);
+
+  /// No description provided for @lessonSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Here you see how long the flight takes and how good your chance is. Choose the number of ships and then \"Send\".'**
+  String get lessonSend;
+
+  /// No description provided for @lessonEndRound.
+  ///
+  /// In en, this message translates to:
+  /// **'The order is given, and you can still take it back. \"End round\" makes everything happen.'**
+  String get lessonEndRound;
+
+  /// No description provided for @lessonFlying.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fleet is on its way and cannot turn back. End rounds until it arrives. At home, new fighters join every round.'**
+  String get lessonFlying;
+
+  /// No description provided for @lessonTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'The star is yours now and builds fighters itself. You can send fleets from there, too.'**
+  String get lessonTaken;
+
+  /// No description provided for @lessonUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Select your star and then \"Upgrade\". It then builds no fighters, but raises its production.'**
+  String get lessonUpgrade;
+
+  /// No description provided for @lessonCost.
+  ///
+  /// In en, this message translates to:
+  /// **'An upgrade takes as many rounds as the production. From a production of {until} on, the star builds fighters again afterwards, so choose \"Upgrade\" once more.'**
+  String lessonCost(int until);
+
+  /// No description provided for @lessonExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Stars you take count as well. With a few fighters you grow faster than by upgrades alone.'**
+  String get lessonExpand;
+
+  /// No description provided for @lessonTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Vega, then Altair as the target, and there \"Every round\". From now on all new fighters fly there by themselves.'**
+  String get lessonTransfer;
+
+  /// No description provided for @lessonGather.
+  ///
+  /// In en, this message translates to:
+  /// **'Set this up on Alpha and Rigel as well. Wait on Altair until the chance against Nova is good, then attack with all at once.'**
+  String get lessonGather;
+
+  /// No description provided for @lessonEnemy.
+  ///
+  /// In en, this message translates to:
+  /// **'Defenders have {n} % of the firepower of attackers. So attack only with clearly more ships, and mind the chance.'**
+  String lessonEnemy(int n);
+
+  /// No description provided for @lessonTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleets that arrive in the same round fight together. Gather your ships on a star close to the enemy before you attack.'**
+  String get lessonTogether;
+
+  /// No description provided for @lessonFog.
+  ///
+  /// In en, this message translates to:
+  /// **'You only see what lies in the light area around your stars. You do not know the garrison of other stars, only their production.'**
+  String get lessonFog;
+
+  /// No description provided for @lessonSight.
+  ///
+  /// In en, this message translates to:
+  /// **'Every new star widens your sight. So you get closer to the enemy star by star.'**
+  String get lessonSight;
+
+  /// No description provided for @lessonFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Red is the enemy. You only know how many ships are there after a battle. Better send too many than too few.'**
+  String get lessonFound;
+
+  /// No description provided for @awardsGames.
+  ///
+  /// In en, this message translates to:
+  /// **'Games'**
+  String get awardsGames;
+
+  /// No description provided for @awardsStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Only with the standard rules'**
+  String get awardsStandard;
+
+  /// No description provided for @awardsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished games count in which you are the only human at this device, online as well. Exercises count only for their own award.'**
+  String get awardsNote;
+
+  /// No description provided for @mdFirstStar.
+  ///
+  /// In en, this message translates to:
+  /// **'First star'**
+  String get mdFirstStar;
+
+  /// No description provided for @mdFirstStarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Took a star'**
+  String get mdFirstStarHint;
+
+  /// No description provided for @mdFirstWin.
+  ///
+  /// In en, this message translates to:
+  /// **'First victory'**
+  String get mdFirstWin;
+
+  /// No description provided for @mdFirstWinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won a game'**
+  String get mdFirstWinHint;
+
+  /// No description provided for @mdTenWins.
+  ///
+  /// In en, this message translates to:
+  /// **'Ten victories'**
+  String get mdTenWins;
+
+  /// No description provided for @mdTenWinsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won {n} games'**
+  String mdTenWinsHint(int n);
+
+  /// No description provided for @mdHundredStars.
+  ///
+  /// In en, this message translates to:
+  /// **'Star collector'**
+  String get mdHundredStars;
+
+  /// No description provided for @mdHundredStarsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Took {n} stars altogether'**
+  String mdHundredStarsHint(int n);
+
+  /// No description provided for @mdQuickWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightning victory'**
+  String get mdQuickWin;
+
+  /// No description provided for @mdQuickWinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won in round {n} at the latest'**
+  String mdQuickWinHint(int n);
+
+  /// No description provided for @mdUnbeaten.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbeaten'**
+  String get mdUnbeaten;
+
+  /// No description provided for @mdUnbeatenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won without losing a star'**
+  String get mdUnbeatenHint;
+
+  /// No description provided for @mdThreeRivals.
+  ///
+  /// In en, this message translates to:
+  /// **'One against three'**
+  String get mdThreeRivals;
+
+  /// No description provided for @mdThreeRivalsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won against three rivals'**
+  String get mdThreeRivalsHint;
+
+  /// No description provided for @mdLargeGalaxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Large galaxy'**
+  String get mdLargeGalaxy;
+
+  /// No description provided for @mdLargeGalaxyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won in a large galaxy'**
+  String get mdLargeGalaxyHint;
+
+  /// No description provided for @mdAllRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Knows all rules'**
+  String get mdAllRules;
+
+  /// No description provided for @mdAllRulesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won with the basic and the standard rules'**
+  String get mdAllRulesHint;
+
+  /// No description provided for @mdAllCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Good judge of character'**
+  String get mdAllCharacters;
+
+  /// No description provided for @mdAllCharactersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won against all four kinds of computers'**
+  String get mdAllCharactersHint;
+
+  /// No description provided for @mdHumanWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Human to human'**
+  String get mdHumanWin;
+
+  /// No description provided for @mdHumanWinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Won online against a human'**
+  String get mdHumanWinHint;
+
+  /// No description provided for @mdFortress.
+  ///
+  /// In en, this message translates to:
+  /// **'Fortress breaker'**
+  String get mdFortress;
+
+  /// No description provided for @mdFortressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Took a star with {n} batteries'**
+  String mdFortressHint(int n);
+
+  /// No description provided for @mdCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept calm'**
+  String get mdCalm;
+
+  /// No description provided for @mdCalmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Put down an uprising'**
+  String get mdCalmHint;
+
+  /// No description provided for @mdPartners.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong partners'**
+  String get mdPartners;
+
+  /// No description provided for @mdPartnersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Took a star together with your ally'**
+  String get mdPartnersHint;
+
+  /// No description provided for @mdBasicTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic training'**
+  String get mdBasicTraining;
+
+  /// No description provided for @mdBasicTrainingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed all five basic exercises'**
+  String get mdBasicTrainingHint;
 }
 
 class _AppLocalizationsDelegate

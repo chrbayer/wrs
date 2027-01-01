@@ -489,7 +489,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
-      expect(storage.values, isEmpty);
+      // Only how it ended is kept.
+      expect(storage.values.keys, ['career.test']);
       await tester.pumpWidget(const SizedBox());
     }
   });
