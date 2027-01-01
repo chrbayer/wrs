@@ -104,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => MissionsScreen(store: widget.store, isNew: _isNew),
+        builder: (_) => MissionsScreen(store: widget.store),
       ),
     );
     await _refresh();

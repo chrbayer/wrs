@@ -10,6 +10,7 @@ import 'package:wrs_app/session/campaign.dart';
 import 'package:wrs_app/session/career.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
+import 'package:wrs_app/session/training.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 import 'helpers.dart';
@@ -150,8 +151,10 @@ void main() {
     );
   });
 
-  testWidgets('only who is new begins with the exercises', (tester) async {
-    final store = SaveStore(MemoryStorage());
+  testWidgets('exercises come first until all are done or a mission is won', (
+    tester,
+  ) async {
+    var store = SaveStore(MemoryStorage());
     await openApp(tester, store);
     expect(find.textContaining('Neu hier?'), findsOneWidget);
     await tester.tap(find.text('Missionen'));
@@ -159,6 +162,26 @@ void main() {
     expect(find.text('Erste Flotte'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
 
+    // All but one are done.
+    Future<void> finish(SaveStore store, Exercise e) =>
+        store.storage.write('training.${e.name}', '{"at":0}');
+    for (final e in Exercise.values.skip(1)) {
+      await finish(store, e);
+    }
+    await openApp(tester, store);
+    expect(find.textContaining('Neu hier?'), findsNothing);
+    await tester.tap(find.text('Missionen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Erste Flotte'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await finish(store, Exercise.values.first);
+    await openApp(tester, store);
+    await tester.tap(find.text('Missionen'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 von 7 geschafft'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    store = SaveStore(MemoryStorage());
     await store.career.note(nearlyWon(Mission.silence));
     await openApp(tester, store);
     expect(find.textContaining('Neu hier?'), findsNothing);

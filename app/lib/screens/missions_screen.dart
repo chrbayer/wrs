@@ -17,11 +17,8 @@ import 'scenery.dart';
 
 /// The exercises and the campaign, and how far the player has come.
 class MissionsScreen extends StatefulWidget {
-  const MissionsScreen({super.key, required this.store, required this.isNew});
+  const MissionsScreen({super.key, required this.store});
   final SaveStore store;
-
-  /// Whoever is new begins with the exercises.
-  final bool isNew;
 
   @override
   State<MissionsScreen> createState() => _MissionsScreenState();
@@ -96,7 +93,8 @@ class _MissionsScreenState extends State<MissionsScreen> {
     final l = AppLocalizations.of(context);
     final running = _running;
     return MissionsHome(
-      isNew: widget.isNew,
+      exercisesDone: _done.length == Exercise.values.length,
+      hasWonMission: _won > 0,
       exercises: running == null
           ? null
           : MissionsArea(
