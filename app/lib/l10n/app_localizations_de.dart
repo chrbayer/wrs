@@ -888,6 +888,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gameCode => 'Code zum Beitreten';
 
   @override
+  String inviteText(String link) {
+    return 'Spiel mit mir Weltraumschlacht: $link';
+  }
+
+  @override
+  String get scanPrompt => 'QR-Code des Spiels scannen';
+
+  @override
+  String get scanInvalid => 'Dieser QR-Code gehört zu keinem Spiel.';
+
+  @override
   String get inviteHint =>
       'Schick den Code oder den Link an deine Mitspieler. Sie brauchen denselben Server. Sind alle da, beginnt das Spiel von selbst.';
 

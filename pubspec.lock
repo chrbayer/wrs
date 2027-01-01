@@ -832,6 +832,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  turn_frame_scanner:
+    dependency: transitive
+    description:
+      path: "frame/packages/turn_frame_scanner"
+      relative: true
+    source: path
+    version: "0.0.0"
   turn_frame_server:
     dependency: transitive
     description:

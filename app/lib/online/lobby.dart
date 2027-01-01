@@ -80,7 +80,15 @@ class _LobbyState extends State<Lobby> {
                   const SizedBox(height: 16),
                   Center(child: QrView('$link', size: 180)),
                   const SizedBox(height: 16),
-                  Center(child: CopyButton(link)),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (canShare) ShareButton(l.inviteText('$link')),
+                      CopyButton(link),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   Text(l.inviteHint),
                   if (listed) ...[

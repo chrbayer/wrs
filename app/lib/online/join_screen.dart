@@ -1,8 +1,10 @@
 import 'package:turn_frame_app/turn_frame_app.dart' hide request;
+import 'package:turn_frame_scanner/turn_frame_scanner.dart';
 import 'package:wrs_protocol/client.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'link_screen.dart';
 import 'online_game_screen.dart';
 import 'online_store.dart';
 import 'request.dart';
@@ -51,6 +53,22 @@ class _JoinScreenState extends State<JoinScreen> {
     super.dispose();
   }
 
+  /// Joins at once if the name is known. A link to a seat asks first.
+  Future<void> _scan() async {
+    final l = AppLocalizations.of(context);
+    final text = await scanText(context, prompt: l.scanPrompt);
+    if (text == null || !mounted) return;
+    final link = GameLink.parse(text);
+    if (link == null) return showMessage(context, l.scanInvalid);
+    if (link.ticket != null && link.server != null) {
+      await Navigator.pushReplacement(context, linkRoute(text, widget.store)!);
+      return;
+    }
+    if (link.server case final server?) _server.text = '$server';
+    _code.text = link.code ?? text;
+    if (_name.text.trim().isNotEmpty) await _join();
+  }
+
   Future<void> _join() async {
     final l = AppLocalizations.of(context);
     final link = GameLink.parse(_code.text);
@@ -97,6 +115,7 @@ class _JoinScreenState extends State<JoinScreen> {
       busy: _busy,
       onSubmit: _join,
       children: [
+        if (canScan) ScanButton(onPressed: _busy ? null : _scan),
         ServerField(_server, isMissing: _serverMissing),
         Padding(
           padding: const EdgeInsets.only(top: 12),

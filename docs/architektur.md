@@ -119,4 +119,8 @@ Nur auf Android. Der Android-Teil steht ganz in Kotlin im gemeinsamen Gerüst (`
 - Je Runde gibt es höchstens einen Hinweis, und keinen, solange die App offen ist oder die Runde schon gesehen wurde. Antippen öffnet das Spiel.
 - Die erste Online-Partie löst die Frage nach der Erlaubnis aus; danach entscheidet der Schalter über der Online-Liste und in den Einstellungen. Wer ihn dort vorher umlegt, wird nicht mehr gefragt.
 
-Nicht übernommen, als Option: QR-Scanner (angezeigt wird der Code), Kurznachrichten, Rückblick, Links direkt in die Android-App.
+### Einladen und Scannen
+
+Die Lobby zeigt Code, QR-Code und „Link kopieren“, auf Android auch „Teilen“ (Menü des Systems). Beim Beitreten gibt es auf Android „QR-Code scannen“ (Paket `turn_frame_scanner` im Gerüst, liest mit ZXing auf dem Gerät selbst, ohne Google-Dienste). Ist der Name schon bekannt, tritt man sofort bei; ein Code für einen vergebenen Platz fragt vorher nach. Die App bekommt dadurch das Kamerarecht, gefragt wird beim ersten Scannen.
+
+Nicht übernommen, als Option: Kurznachrichten, Rückblick, Links direkt in die Android-App.

@@ -1,8 +1,10 @@
 import 'package:turn_frame_app/turn_frame_app.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wrs_app/main.dart';
 import 'package:wrs_app/online/create_screen.dart';
+import 'package:wrs_app/online/link_screen.dart';
 import 'package:wrs_app/online/online_session.dart';
 import 'package:wrs_app/online/online_store.dart';
 import 'package:wrs_app/screens/game_screen.dart';
@@ -281,6 +283,52 @@ void main() {
     final (action, body) = server.requests.lastWhere((r) => r.$1 != 'status');
     expect((action, body['id'], body['name']), ('joinOpen', 'x', 'Cleo'));
     expect(find.text('Warten auf Mitspieler'), findsOneWidget);
+  });
+
+  group('a scanned code', () {
+    const channel = MethodChannel('turn_frame/scanner');
+
+    /// Opens the page for joining and scans [text].
+    Future<void> scan(WidgetTester tester, String text, {String? name}) async {
+      begin();
+      if (name != null) await OnlineStore(store).remember(testServer, name);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (_) async => text,
+      );
+      await openApp(tester, store);
+      await tester.tap(find.text('Online spielen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mit Code beitreten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('QR-Code scannen'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('joins at once if the name is known', (tester) async {
+      await scan(tester, '${GameLink.join(testServer, 'ABC234')}', name: 'Ben');
+      expect(server.requests.map((r) => r.$1), contains(endsWith('join')));
+    });
+
+    testWidgets('is filled in if the name is missing', (tester) async {
+      await scan(tester, '${GameLink.join(testServer, 'ABC234')}');
+      expect(find.text('ABC234'), findsOneWidget);
+      expect(
+        server.requests.map((r) => r.$1),
+        isNot(contains(endsWith('join'))),
+      );
+    });
+
+    testWidgets('for a seat asks before it moves here', (tester) async {
+      await scan(tester, '${GameLink.ticket(testServer, 'x' * 32)}');
+      expect(await OnlineStore(store).tickets(), isEmpty);
+      expect(find.byType(TicketScreen), findsOneWidget);
+    });
+
+    testWidgets('of something else is explained', (tester) async {
+      await scan(tester, 'https://example.org/');
+      expect(find.textContaining('gehört zu keinem Spiel'), findsOneWidget);
+    });
   });
 
   testWidgets('links lead to the right page', (tester) async {

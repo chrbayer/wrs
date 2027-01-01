@@ -1359,6 +1359,24 @@ abstract class AppLocalizations {
   /// **'Code for joining'**
   String get gameCode;
 
+  /// No description provided for @inviteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Play Weltraumschlacht with me: {link}'**
+  String inviteText(String link);
+
+  /// No description provided for @scanPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the QR code of the game'**
+  String get scanPrompt;
+
+  /// No description provided for @scanInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This QR code does not belong to a game.'**
+  String get scanInvalid;
+
   /// No description provided for @inviteHint.
   ///
   /// In en, this message translates to:

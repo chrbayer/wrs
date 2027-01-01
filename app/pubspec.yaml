@@ -16,6 +16,8 @@ dependencies:
   material_ui: ^1.1.0
   turn_frame_app:
     path: ../frame/packages/turn_frame_app
+  turn_frame_scanner:
+    path: ../frame/packages/turn_frame_scanner
   wrs_ai:
     path: ../packages/wrs_ai
   wrs_core:
