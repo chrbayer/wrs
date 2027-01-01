@@ -195,9 +195,14 @@ class Career {
     };
   }
 
+  /// All finished games that count.
+  Future<List<Outcome>> outcomes() async => [
+    for (final game in (await _games.all()).values) Outcome.fromJson(game),
+  ];
+
   /// How far each medal is.
   Future<Map<Medal, int>> medals() async {
-    final games = (await _games.all()).values.map(Outcome.fromJson).toList();
+    final games = await outcomes();
     final done = await exercises();
     return {for (final m in Medal.values) m: m.progress(games, done)};
   }

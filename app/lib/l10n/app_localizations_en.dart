@@ -1759,4 +1759,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get picPacts =>
       'Blue and green are allies. Their fleets arrive together and fight side by side.';
+
+  @override
+  String get careerRivals => 'With these opponents';
+
+  @override
+  String get careerDeeds => 'In space';
+
+  @override
+  String get careerStars => 'Stars taken';
+
+  @override
+  String get careerFights => 'Battles won';
+
+  @override
+  String get careerDestroyed => 'Ships destroyed';
+
+  @override
+  String get computerAny => 'Computers in online games';
 }

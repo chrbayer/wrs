@@ -117,7 +117,7 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Kampagne | fehlt | **Option** | baut auf den Übungen auf | |
 | Spieler-Chat (FUT-27) | global, privat, Lobby | **Option** | sinnvoll, seit es Netzwerk und Bündnisse gibt | |
 | Langsames Spiel, eine Runde am Tag (FUT-28) | ja | **Option** | weitgehend abgedeckt durch die Zeit je Runde bis 7 Tage; Benachrichtigungen gibt es auf Android; es fehlt die feste Uhrzeit | |
-| Statistik-Bildschirm (FUT-48) | Verlauf, Bilanz | **2** | 2027-01-01: fertig nach dem Ende einer Partie; während der Partie bleibt **Option** | |
+| Statistik-Bildschirm (FUT-48) | Verlauf, Bilanz | **2** | 2027-01-01: fertig nach dem Ende einer Partie, dazu die Bilanz aller Partien auf der Startseite; während der Partie bleibt **Option** | |
 | Ton (FUT-03) | fehlt | **2** | 2027-01-01: fertig, mit Umgebungsgeräuschen und Titelmusik | |
 | Benutzerkonten und Rangliste (FUT-26, #97) | fehlt | **Option** | neu, braucht Serverbetrieb | |
 

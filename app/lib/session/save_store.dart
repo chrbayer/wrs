@@ -18,6 +18,8 @@ class SaveInfo {
     required this.savedAt,
     required this.isOver,
     this.isExercise = false,
+    this.seats,
+    this.rules,
   });
 
   SaveInfo.fromJson(Map<String, dynamic> j)
@@ -27,7 +29,14 @@ class SaveInfo {
       size = GalaxySize.values.byName(j['size'] as String),
       savedAt = DateTime.fromMillisecondsSinceEpoch(j['savedAt'] as int),
       isOver = j['over'] as bool,
-      isExercise = j['exercise'] as bool? ?? false;
+      isExercise = j['exercise'] as bool? ?? false,
+      seats = switch (j['seats']) {
+        final List<dynamic> names => [
+          for (final n in names) Seat.values.asNameMap()[n] ?? Seat.balanced,
+        ],
+        _ => null,
+      },
+      rules = RuleSet.values.asNameMap()[j['rules']];
 
   final String id;
   final int round, players;
@@ -38,6 +47,10 @@ class SaveInfo {
   /// Kept with the exercises and not in the list of games.
   final bool isExercise;
 
+  /// Missing until an old game is saved again.
+  final List<Seat>? seats;
+  final RuleSet? rules;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'round': round,
@@ -46,6 +59,8 @@ class SaveInfo {
     'savedAt': savedAt.millisecondsSinceEpoch,
     'over': isOver,
     if (isExercise) 'exercise': true,
+    if (seats case final seats?) 'seats': [for (final s in seats) s.name],
+    'rules': ?rules?.name,
   };
 }
 
@@ -133,6 +148,8 @@ class SaveStore {
       savedAt: DateTime.now(),
       isOver: session.isOver,
       isExercise: session.training != null,
+      seats: session.seats,
+      rules: view.config.rules,
     );
     final done = _last.then((_) async {
       await storage.write('game.${info.id}', game);

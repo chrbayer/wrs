@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -12,6 +13,7 @@ import 'package:wrs_app/online/online_store.dart';
 import 'package:wrs_app/l10n/app_localizations.dart';
 import 'package:wrs_app/screens/game_screen.dart';
 import 'package:wrs_app/screens/manual_screen.dart';
+import 'package:wrs_app/session/career.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
 import 'package:wrs_app/session/training.dart';
@@ -267,6 +269,27 @@ void main() {
       await tester.tap(find.byType(AwardStrip));
       await tester.pumpAndSettle();
       await picture(tester, '$name-erfolge');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 9; i++) {
+        final outcome = Outcome(
+          at: DateTime(2027),
+          rules: RuleSet.values[i % 2],
+          size: GalaxySize.medium,
+          won: i % 3 > 0,
+          rounds: 30 + i,
+          rivals: [Rival.values[i % 6], Rival.values[(i + 1) % 4]],
+          deeds: Deeds(taken: 12 + i, attacksWon: 9, destroyed: 140),
+        );
+        await store.storage.write('career.$i', jsonEncode(outcome.toJson()));
+      }
+      await tester.pumpWidget(const SizedBox());
+      await openApp(tester, store, size: size);
+      await tester.scrollUntilVisible(find.text('Bilanz'), 100);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bilanz'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-bilanz');
       await tester.pumpWidget(const SizedBox());
       await openApp(tester, store, size: size);
       await tester.tap(find.text('Übungen'));

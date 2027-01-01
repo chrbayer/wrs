@@ -2708,6 +2708,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blue and green are allies. Their fleets arrive together and fight side by side.'**
   String get picPacts;
+
+  /// No description provided for @careerRivals.
+  ///
+  /// In en, this message translates to:
+  /// **'With these opponents'**
+  String get careerRivals;
+
+  /// No description provided for @careerDeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'In space'**
+  String get careerDeeds;
+
+  /// No description provided for @careerStars.
+  ///
+  /// In en, this message translates to:
+  /// **'Stars taken'**
+  String get careerStars;
+
+  /// No description provided for @careerFights.
+  ///
+  /// In en, this message translates to:
+  /// **'Battles won'**
+  String get careerFights;
+
+  /// No description provided for @careerDestroyed.
+  ///
+  /// In en, this message translates to:
+  /// **'Ships destroyed'**
+  String get careerDestroyed;
+
+  /// No description provided for @computerAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Computers in online games'**
+  String get computerAny;
 }
 
 class _AppLocalizationsDelegate

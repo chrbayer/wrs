@@ -1301,5 +1301,11 @@
   "@picBombers": {"placeholders": {"many": {"type": "int"}, "low": {"type": "int"}, "fighters": {"type": "int"}, "bombers": {"type": "int"}, "high": {"type": "int"}}},
   "picFog": "The bright area is what Sol can see. The diamond is a foreign fleet. Mira is only a memory.",
   "picUprisings": "Rigel has risen and is neutral now. Vega is safe with 5 batteries.",
-  "picPacts": "Blue and green are allies. Their fleets arrive together and fight side by side."
+  "picPacts": "Blue and green are allies. Their fleets arrive together and fight side by side.",
+  "careerRivals": "With these opponents",
+  "careerDeeds": "In space",
+  "careerStars": "Stars taken",
+  "careerFights": "Battles won",
+  "careerDestroyed": "Ships destroyed",
+  "computerAny": "Computers in online games"
 }

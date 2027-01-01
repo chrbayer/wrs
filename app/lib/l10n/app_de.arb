@@ -431,5 +431,11 @@
   "picBombers": "Gegen diesen Stern: {many} Jäger haben eine Chance von {low} %. {fighters} Jäger und {bombers} Bomber kosten gleich viel und schaffen {high} %.",
   "picFog": "Hell ist, was Sol sieht. Die Raute ist eine fremde Flotte. An Mira erinnerst du dich nur.",
   "picUprisings": "Rigel hat sich erhoben und ist jetzt neutral. Vega ist mit 5 Batterien sicher.",
-  "picPacts": "Blau und Grün sind verbündet. Ihre Flotten kommen gemeinsam an und kämpfen zusammen."
+  "picPacts": "Blau und Grün sind verbündet. Ihre Flotten kommen gemeinsam an und kämpfen zusammen.",
+  "careerRivals": "Mit diesen Gegnern",
+  "careerDeeds": "Im Weltraum",
+  "careerStars": "Eroberte Sterne",
+  "careerFights": "Gewonnene Kämpfe",
+  "careerDestroyed": "Zerstörte Schiffe",
+  "computerAny": "Computer in Online-Spielen"
 }

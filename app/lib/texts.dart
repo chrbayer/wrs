@@ -1,4 +1,5 @@
-import 'package:turn_frame_app/turn_frame_app.dart' show Award, AwardGroup;
+import 'package:turn_frame_app/turn_frame_app.dart'
+    show Award, AwardGroup, CareerNumbers, FrameLocalizations;
 import 'package:wrs_core/wrs_core.dart';
 import 'package:wrs_protocol/wrs_protocol.dart'
     show Notice, NoticeKind, ServerError;
@@ -146,6 +147,63 @@ extension GameTexts on AppLocalizations {
       (title: awardsStandard, awards: where((m) => m.isForStandard)),
       (title: training, awards: where((m) => m.isForTraining)),
     ];
+  }
+
+  String rivalName(Rival rival) => switch (rival) {
+    Rival.balanced => balanced,
+    Rival.rush => rush,
+    Rival.fortress => fortress,
+    Rival.economy => economy,
+    Rival.computer => computerAny,
+    Rival.human => human,
+  };
+
+  CareerNumbers careerNumbers(FrameLocalizations f, List<Outcome> games) {
+    List<(String, String)> scores<T>(
+      List<T> kinds,
+      String Function(T) name,
+      bool Function(Outcome, T) belongs,
+    ) => [
+      for (final kind in kinds)
+        if (games.where((g) => belongs(g, kind)) case final some
+            when some.isNotEmpty)
+          (
+            name(kind),
+            f.careerScore(
+              some.where((g) => g.won).length,
+              some.where((g) => !g.won).length,
+            ),
+          ),
+    ];
+    String sum(int Function(Deeds) what) =>
+        '${games.fold(0, (sum, g) => sum + what(g.deeds))}';
+    final won = games.where((g) => g.won).length;
+    return CareerNumbers(
+      won: won,
+      lost: games.length - won,
+      groups: [
+        (
+          title: rules,
+          lines: scores(RuleSet.values, rulesName, (g, r) => g.rules == r),
+        ),
+        (
+          title: careerRivals,
+          lines: scores(
+            Rival.values,
+            rivalName,
+            (g, r) => g.rivals.contains(r),
+          ),
+        ),
+        (
+          title: careerDeeds,
+          lines: [
+            (careerStars, sum((d) => d.taken)),
+            (careerFights, sum((d) => d.attacksWon + d.defencesWon)),
+            (careerDestroyed, sum((d) => d.destroyed)),
+          ],
+        ),
+      ],
+    );
   }
 
   String player(int? player, Players all) => player == null

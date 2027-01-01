@@ -287,6 +287,11 @@ void main() {
     await tester.tap(find.byType(AwardStrip));
     await tester.pumpAndSettle();
     expect(find.text('3 von 16 erreicht'), findsOneWidget);
+    await tester.tap(find.text('Bilanz'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 Sieg, 0 Niederlagen'), findsOneWidget);
+    // Once for the rules and once for the only opponent.
+    expect(find.text('1 gewonnen, 0 verloren'), findsNWidgets(2));
 
     final session = (await store.load('test'))!;
     expect(await store.career.note(session), isEmpty);

@@ -33,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<SaveInfo>? _games;
   Map<Medal, int> _medals = const {};
   Set<Exercise> _exercises = const {};
+  List<Outcome> _outcomes = const [];
 
   @override
   void initState() {
@@ -47,11 +48,13 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     final medals = await widget.store.career.medals();
     final exercises = await widget.store.career.exercises();
+    final outcomes = await widget.store.career.outcomes();
     if (!mounted) return;
     setState(() {
       _games = games;
       _medals = medals;
       _exercises = exercises;
+      _outcomes = outcomes;
     });
   }
 
@@ -100,6 +103,21 @@ class _HomeScreenState extends State<HomeScreen> {
     await _refresh();
   }
 
+  Future<void> _career({bool showNumbers = false}) {
+    final l = AppLocalizations.of(context);
+    return Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => CareerPage(
+          awards: l.awardGroups(_medals),
+          numbers: l.careerNumbers(FrameLocalizations.of(context), _outcomes),
+          note: l.awardsNote,
+          showNumbers: showNumbers,
+        ),
+      ),
+    );
+  }
+
   Future<void> _delete(String id) async {
     await widget.store.delete(id);
     await _refresh();
@@ -136,13 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
         store: widget.online,
         onReturn: _refresh,
         menu: [
-          PlayButtons(
-            onNew: _new,
-            last: last == null
-                ? null
-                : '${_describe(l, last)} · ${l.roundN(last.round)}',
-            onResume: last == null ? null : () => _open(last.id),
-          ),
+          PlayButtons(onNew: _new, last: last == null ? null : _saved(l, last)),
           const SizedBox(height: 12),
           MenuButton(
             icon: Icons.school_outlined,
@@ -153,29 +165,13 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 12),
         ],
       ),
-      awards: AwardStrip(
-        awards,
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => AwardsPage(groups: awards, note: l.awardsNote),
-          ),
-        ),
-      ),
+      awards: AwardStrip(awards, onTap: _career),
       saved: SavedGames([
-        for (final g in _games ?? const <SaveInfo>[])
-          SavedGame(
-            title: _describe(l, g),
-            subtitle: [
-              g.isOver ? l.finished : l.roundN(g.round),
-              MaterialLocalizations.of(context).formatShortDate(g.savedAt),
-            ].join(' · '),
-            onOpen: () => _open(g.id),
-            onDelete: () => _delete(g.id),
-          ),
+        for (final g in _games ?? const <SaveInfo>[]) _saved(l, g),
       ]),
       links: PageLinks([
         (Icons.menu_book, f.manual, _readManual),
+        (Icons.bar_chart, f.career, () => _career(showNumbers: true)),
         (
           Icons.settings,
           f.settings,
@@ -193,6 +189,22 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  String _describe(AppLocalizations l, SaveInfo game) =>
-      [l.playersN(game.players), l.size(game.size)].join(' · ');
+  SavedGame _saved(AppLocalizations l, SaveInfo game) => SavedGame(
+    title: switch (game.seats) {
+      final seats? => [
+        for (var p = 0; p < seats.length; p++)
+          l.player(p, Players(seats.indexOf(Seat.human), seats)),
+      ].join(', '),
+      null => l.playersN(game.players),
+    },
+    details: [
+      if (game.rules case final rules?) l.rulesName(rules),
+      l.size(game.size),
+    ],
+    progress: l.roundN(game.round),
+    isOver: game.isOver,
+    savedAt: game.savedAt,
+    onOpen: () => _open(game.id),
+    onDelete: () => _delete(game.id),
+  );
 }

@@ -113,7 +113,10 @@ void main() {
     expect(view.config.victory, Victory.conquest);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(Card, '4 Spieler · Klein'), findsOneWidget);
+    expect(
+      find.widgetWithText(Card, 'Du, Computer 1, Computer 2, Computer 3'),
+      findsOneWidget,
+    );
 
     // The next one begins with the same settings.
     await tester.tap(find.text('Neues Spiel'));
@@ -904,7 +907,28 @@ void main() {
     await store.delete('test');
     await tap('Sicherung einlesen');
     expect(find.text('1 Spiel übernommen.'), findsOneWidget);
-    expect(find.widgetWithText(Card, '3 Spieler · Mittel'), findsOneWidget);
+    expect(
+      find.widgetWithText(Card, 'Du, Computer 1, Computer 2'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a saved game says what it is, also an old one', (tester) async {
+    begin();
+    await store.save(newSession());
+    final info = jsonDecode(storage.values['info.test']!) as Map;
+    storage.values['info.old'] = jsonEncode(
+      {...info, 'id': 'old'}
+        ..remove('seats')
+        ..remove('rules'),
+    );
+    await openApp(tester, store);
+    await tester.scrollUntilVisible(find.text('3 Spieler'), 100);
+    expect(find.textContaining('Standard · Mittel · Runde 1 · '), findsOne);
+    expect(
+      find.text('Du, Computer 1, Computer 2 · Runde 1', skipOffstage: false),
+      findsOne,
+    );
   });
 
   testWidgets('a damaged game is no reason to crash', (tester) async {

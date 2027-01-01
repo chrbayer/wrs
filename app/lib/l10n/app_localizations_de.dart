@@ -1742,4 +1742,22 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get picPacts =>
       'Blau und Grün sind verbündet. Ihre Flotten kommen gemeinsam an und kämpfen zusammen.';
+
+  @override
+  String get careerRivals => 'Mit diesen Gegnern';
+
+  @override
+  String get careerDeeds => 'Im Weltraum';
+
+  @override
+  String get careerStars => 'Eroberte Sterne';
+
+  @override
+  String get careerFights => 'Gewonnene Kämpfe';
+
+  @override
+  String get careerDestroyed => 'Zerstörte Schiffe';
+
+  @override
+  String get computerAny => 'Computer in Online-Spielen';
 }
