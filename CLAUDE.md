@@ -9,7 +9,7 @@ Rundenbasiertes Strategiespiel im Weltraum in Flutter/Dart. Dieser Zweig (`flutt
 - **Klein anfangen, dann erweitern.** Gebaut wird nur, was in `NEUBAU-MECHANIKEN.md` an der Reihe ist oder beauftragt wurde. Mechaniken werden nicht gestrichen, sondern bleiben als Option; verworfen wird erst nach Tests.
 - **Eine Regel steht an genau einer Stelle**, für App, KI, Simulator und später den Server.
 - **Vor jeder Netzwerkarbeit** `~/Empire` (Fogfront) ansehen und den dortigen Stand von Server, Netzwerk und Tickets übernehmen. Dort nur lesen, nie ändern. Aufbau hier: `docs/architektur.md`.
-- **Was beide Spiele brauchen, gehört ins gemeinsame Gerüst** (`~/rundenspiel-geruest`, eingebunden mit festem Commit): Startseite, Einstellungen, Anleitung, Sicherung, Online-Seiten, Serverteile. Spielinhalt bleibt hier. Vor Änderungen dort dessen `README.md` lesen, danach die Hashes in den drei `pubspec.yaml` anheben.
+- **Was beide Spiele brauchen, gehört ins gemeinsame Gerüst** (Submodul `frame`, eigenes Repository `rundenspiel-geruest`): Startseite, Einstellungen, Anleitung, Sicherung, Online-Seiten, Serverteile. Spielinhalt bleibt hier. Vor Änderungen dort dessen `README.md` lesen, danach erst das Gerüst hochladen und dann hier `git add frame`.
 
 ## Projektstruktur
 
@@ -34,6 +34,7 @@ packages/wrs_ai/
   lib/src/computer_player.dart        Computergegner; eine Taktik ist ein Satz Zahlen
   bin/simulate.dart                   Simulator, nutzt mehrere Kerne
 packages/wrs_protocol/                Nachrichten zwischen App und Server, dazu der Client (client.dart)
+frame/                                gemeinsames Gerüst mit Fogfront (Submodul)
 server/                               Server für Online-Spiele, Dockerfile, build_docker.sh
 check.sh                              alle Prüfungen
 ```
