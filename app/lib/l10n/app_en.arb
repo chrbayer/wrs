@@ -995,5 +995,14 @@
     }
   },
   "computer": "Computer",
-  "serverPublic": "Public server"
+  "serverPublic": "Public server",
+  "licenses": "Licenses",
+  "legalese": "© 2026 Christoph Bayer\nFree software under the GNU GPL, version 3, without any warranty.\nSource code: {url}",
+  "@legalese": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  }
 }

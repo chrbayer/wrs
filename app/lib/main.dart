@@ -15,6 +15,12 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // The right mouse button sends ships.
   if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
+  // Shown with the licenses of all other parts.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Weltraumschlacht',
+    ], await rootBundle.loadString('assets/licenses/GPL-3.0.txt'));
+  });
   runApp(WrsApp(store: SaveStore(PreferencesStorage())));
 }
 

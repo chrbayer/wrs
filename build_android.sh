@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds one Android APK for each kind of processor and publishes them if
-# wanted. How to make a new version: RELEASE.md
+# Builds one Android APK for each kind of processor, as F-Droid does, and
+# publishes them if wanted. How to make a new version: RELEASE.md
 #
 #   ./build_android.sh            build only, into build/deliver
 #   ./build_android.sh --github   also publish as GitHub release v<version>
@@ -26,7 +26,7 @@ for arg in "$@"; do
 done
 
 full=$(sed -n 's/^version: *//p' "$app/pubspec.yaml" | tr -d '[:space:]')
-version="${full%%+*}" tag="v${full%%+*}"
+version="${full%%+*}" code="${full##*+}" tag="v${full%%+*}"
 echo "Weltraumschlacht $full"
 
 want=$(tr -d '[:space:]' < "$root/.flutter-version")
@@ -38,8 +38,12 @@ if $github; then
   [[ -n "${WRS_KEYSTORE_PATH:-}" && -n "${WRS_KEYSTORE_PASS:-}" ]] \
     || fail "WRS_KEYSTORE_PATH and WRS_KEYSTORE_PASS have to be set."
   command -v gh >/dev/null || fail "gh (GitHub CLI) is not installed."
+  # F-Droid builds the tagged commit with this very Flutter in this very
+  # folder, and only accepts our signature if every byte is the same.
   [[ "$have" == "$want" ]] \
     || fail "Flutter $have is installed, .flutter-version says $want."
+  [[ "$root" == /home/chrbayer/wrs ]] \
+    || fail "Has to be built in /home/chrbayer/wrs, as F-Droid will do."
   [[ -z "$(git -C "$root" status --porcelain)" ]] \
     || fail "There are changes that are not committed."
   commit=$(git -C "$root" rev-parse -q --verify "$tag^{commit}" || true)
@@ -70,6 +74,8 @@ if [[ -n "${WRS_KEYSTORE_PATH:-}" ]]; then
   )
 fi
 
+# As for F-Droid, where the packages lie in the project to be scanned.
+export PUB_CACHE="$root/.pub-cache"
 cd "$app"
 flutter pub get --enforce-lockfile >/dev/null
 out="$root/build/deliver"
@@ -95,10 +101,9 @@ sed -n 's/.*SHA-256 digest: /Key: /p' <<< "$by" | head -1
 $github || exit 0
 cd "$root"
 if ! gh release view "$tag" >/dev/null 2>&1; then
-  # The notes are the text of the tag.
   gh release create "$tag" --verify-tag --title "Weltraumschlacht $version" \
-    --notes-from-tag
+    --notes-file "$root/fastlane/metadata/android/en-US/changelogs/${code}1.txt"
 fi
-# Never replaces a published file.
+# Never replaces anything: F-Droid compares with these very files.
 gh release upload "$tag" "${files[@]}"
 gh release view "$tag" --json url -q .url

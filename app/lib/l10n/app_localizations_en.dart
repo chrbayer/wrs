@@ -1175,4 +1175,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverPublic => 'Public server';
+
+  @override
+  String get licenses => 'Licenses';
+
+  @override
+  String legalese(String url) {
+    return '© 2026 Christoph Bayer\nFree software under the GNU GPL, version 3, without any warranty.\nSource code: $url';
+  }
 }

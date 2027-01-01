@@ -1850,6 +1850,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Public server'**
   String get serverPublic;
+
+  /// No description provided for @licenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Licenses'**
+  String get licenses;
+
+  /// No description provided for @legalese.
+  ///
+  /// In en, this message translates to:
+  /// **'© 2026 Christoph Bayer\nFree software under the GNU GPL, version 3, without any warranty.\nSource code: {url}'**
+  String legalese(String url);
 }
 
 class _AppLocalizationsDelegate

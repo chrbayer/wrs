@@ -122,6 +122,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: const Icon(Icons.menu_book),
                   label: Text(l.manual),
                 ),
+                TextButton.icon(
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: l.appTitle,
+                    applicationVersion: appVersion,
+                    applicationLegalese: l.legalese(sourceCode),
+                  ),
+                  icon: const Icon(Icons.info_outline),
+                  label: Text(l.licenses),
+                ),
                 const SizedBox(height: 16),
                 Text(l.savedGames, style: text.titleMedium),
                 if (_games.isEmpty)

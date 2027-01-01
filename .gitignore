@@ -32,6 +32,7 @@ build/
 key.properties
 *.jks
 *.keystore
+.pub-cache/
 
 # Agent memory and work folder (local only)
 /MEMORY.md

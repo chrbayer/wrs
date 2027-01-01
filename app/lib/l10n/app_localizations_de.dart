@@ -1156,4 +1156,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get serverPublic => 'Öffentlicher Server';
+
+  @override
+  String get licenses => 'Lizenzen';
+
+  @override
+  String legalese(String url) {
+    return '© 2026 Christoph Bayer\nFreie Software unter der GNU GPL, Version 3, ohne jede Gewährleistung.\nQuellcode: $url';
+  }
 }

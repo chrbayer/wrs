@@ -31,3 +31,10 @@ flutter pub get                 # im Hauptordner, für alle Pakete
 dart run wrs_ai:simulate games=1000 players=4      # Computer gegen Computer
 ./build_android.sh              # APKs nach build/deliver
 ```
+
+## Lizenz
+
+Copyright © 2026 Christoph Bayer
+
+- App und Pakete: [GNU GPL, Version 3](LICENSE)
+- `server`: [GNU AGPL, Version 3](server/LICENSE)

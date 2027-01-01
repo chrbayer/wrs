@@ -289,5 +289,7 @@
   "invitedN": "{n} für Eingeladene",
   "computersN": "{n} Computer",
   "computer": "Computer",
-  "serverPublic": "Öffentlicher Server"
+  "serverPublic": "Öffentlicher Server",
+  "licenses": "Lizenzen",
+  "legalese": "© 2026 Christoph Bayer\nFreie Software unter der GNU GPL, Version 3, ohne jede Gewährleistung.\nQuellcode: {url}"
 }

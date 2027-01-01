@@ -1,6 +1,6 @@
 # Eine neue Android-Version veröffentlichen
 
-Ablauf wie bei Fogfront, aber ohne F-Droid: Dafür müssten Repository und Lizenz öffentlich sein.
+Ablauf und Gründe wie bei Fogfront. Ziel ist F-Droid: Es baut die App selbst, vergleicht sie Byte für Byte mit dem GitHub-Release und übernimmt unsere Signatur nur, wenn beides gleich ist. Fast jede Regel hier dient diesem Vergleich.
 
 ## Einmalig: der Schlüssel
 
@@ -11,7 +11,7 @@ keytool -genkeypair -keystore ~/keys/wrs-release.jks -alias wrs \
   -keyalg RSA -keysize 4096 -validity 20000 -dname 'CN=Christoph Bayer'
 ```
 
-Datei und Kennwort **an zwei getrennten Orten sichern**. Ohne sie gibt es keine Updates mehr: Android nimmt ein Update nur mit demselben Schlüssel an. Beides gehört nie ins Git.
+Datei und Kennwort **an zwei getrennten Orten sichern**. Ohne sie gibt es keine Updates mehr, weder bei F-Droid noch bei den eigenen APKs: Android nimmt ein Update nur mit demselben Schlüssel an. Beides gehört nie ins Git.
 
 ## Nur bauen
 
@@ -26,17 +26,23 @@ Die APKs liegen danach in `build/deliver`, eine je Prozessorart; für heutige Ha
 ## Jede Version
 
 1. **Version** in `app/pubspec.yaml` und `app/lib/version.dart` anheben. Der Code hinter dem `+` ist `Major * 10000 + Minor * 100 + Patch`: `0.10.0+1000`. Ein Test prüft das.
-2. **Prüfen**: `./check.sh`
-3. **Committen, taggen, hochladen**. Der Text des Tags wird der Text des Releases:
+2. **Änderungstexte** in `fastlane/metadata/android/<Sprache>/changelogs/`: je Sprache drei Dateien mit gleichem Inhalt, `<Code>1.txt`, `<Code>2.txt` und `<Code>3.txt`, höchstens 500 Zeichen. Der englische Text steht auch am GitHub-Release.
+3. **Prüfen**: `./check.sh`
+4. **Committen, taggen, hochladen**:
    ```bash
-   git tag -a v0.10.0 -m "Weltraumschlacht 0.10.0" -m "Was neu ist"
+   git tag -a v0.10.0 -m "Weltraumschlacht 0.10.0"
    git push origin flutter v0.10.0
    ```
-   Danach bis zum Ende von Schritt 4 nichts mehr committen.
-4. **Bauen und veröffentlichen**, im eigenen Terminal: Variablen wie oben setzen, dann `./build_android.sh --github`. Das Skript prüft vorher Schlüssel, Flutter-Fassung, Arbeitsbaum und Tag und ersetzt nie eine veröffentlichte Datei. Ist etwas schiefgegangen, eine neue Version machen.
-5. **Server**: `server/build_docker.sh --push`, siehe [docs/server.md](docs/server.md). Nötig, wenn sich `protocolVersion` geändert hat oder die Web-Version mitziehen soll.
+   Danach bis zum Ende von Schritt 5 nichts mehr committen.
+5. **Bauen und veröffentlichen**, im eigenen Terminal: Variablen wie oben setzen, dann `./build_android.sh --github`. Das Skript prüft vorher Schlüssel, Flutter-Fassung, Ordner, Arbeitsbaum und Tag und ersetzt nie eine veröffentlichte Datei. Ist etwas schiefgegangen, eine neue Version machen.
+6. **Server**: `server/build_docker.sh --push`, siehe [docs/server.md](docs/server.md). Nötig, wenn sich `protocolVersion` geändert hat oder die Web-Version mitziehen soll.
 
-Solange das Repository privat ist, können nur Berechtigte das Release herunterladen.
+## Noch offen bis F-Droid
+
+1. Das Repository öffentlich machen. Vorher kann niemand außer Berechtigten ein Release herunterladen, und der Link zum Quellcode in der App führt ins Leere.
+2. Bilder vom Handy nach `fastlane/metadata/android/<Sprache>/images/phoneScreenshots/`, `1.jpg` und folgende.
+3. Ein GitHub-Release mit dem echten Schlüssel.
+4. Bauanleitung und Antrag nach dem Vorbild von `fdroid/` in Fogfront. Sie brauchen den Hash des Tags und den Fingerabdruck des Schlüssels; gebaut wird in `/home/chrbayer/wrs`. F-Droid verlangt sechs Monate öffentliche Entwicklung, mit einer Ausnahme für Autoren, die dort schon eine App pflegen.
 
 ## Flutter aktualisieren
 
