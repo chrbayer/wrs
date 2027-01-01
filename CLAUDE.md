@@ -19,7 +19,7 @@ app/lib/
   map/                                Kamera, Gesten, Zeichnen der Karte
   screens/                            Start, neues Spiel, Partie, Sternfeld, Bericht, Bündnisse, Handbuch
   online/                             Online-Spiele: Tickets, Erstellen, Beitreten, OnlineSession
-  session/                            GameSession (Schnittstelle), LocalSession, SaveStore, Advisor (Sprachmodell)
+  session/                            GameSession (Schnittstelle), LocalSession, SaveStore
 app/test/                             App-Tests
 app/tool/pictures_test.dart           Bilder der Bildschirme nach build/agent/bilder
 packages/wrs_core/lib/src/
@@ -31,9 +31,7 @@ packages/wrs_core/lib/src/
   command.dart, event.dart, rng.dart  Befehle, Ereignisse, Zufall
 packages/wrs_ai/
   lib/src/computer_player.dart        Computergegner; eine Taktik ist ein Satz Zahlen
-  lib/src/advised_turn.dart           Frage an ein Sprachmodell und seine Antwort
   bin/simulate.dart                   Simulator, nutzt mehrere Kerne
-  bin/ask_model.dart                  Sprachmodell gegen Computer
 packages/wrs_protocol/                Nachrichten zwischen App und Server, dazu der Client (client.dart)
 server/                               Server für Online-Spiele, Dockerfile, build_docker.sh
 check.sh                              alle Prüfungen
