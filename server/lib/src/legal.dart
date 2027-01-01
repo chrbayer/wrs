@@ -83,6 +83,16 @@ LegalPage privacy(Operator operator, {required bool german}) {
                 'Sicherungskopien können Daten etwas länger stehen.',
           ),
           (
+            title: 'Benachrichtigungen',
+            text:
+                'Nutzt du in der Android-App einen UnifiedPush-Dienst deiner '
+                'Wahl, speichert der Server zu deinem Platz im Spiel dessen '
+                'Zustelladresse. Beginnt das Spiel oder eine neue Runde oder '
+                'tritt jemand deinem Spiel bei, schickt er dorthin ein Signal '
+                'ohne Namen und Spieldaten. Für den Dienst gelten dessen '
+                'eigene Bestimmungen.',
+          ),
+          (
             title: 'Auf deinem Gerät',
             text:
                 'Einstellungen, gespeicherte Spiele und die Zugänge zu deinen '
@@ -94,7 +104,7 @@ LegalPage privacy(Operator operator, {required bool german}) {
             title: 'Weitergabe',
             text:
                 'Daten werden nicht verkauft und nur an die genannten '
-                'Mitspieler übertragen. '
+                'Mitspieler und den von dir gewählten Push-Dienst übertragen. '
                 'Schriften und alle anderen Teile der Web-Version kommen von '
                 'diesem Server.',
           ),
@@ -152,6 +162,16 @@ LegalPage privacy(Operator operator, {required bool german}) {
                 'after $lobby, finished ones after $over and running ones '
                 'after $running days. We delete a game earlier on request. '
                 'Backups may hold data a little longer.',
+          ),
+          (
+            title: 'Notifications',
+            text:
+                'If you use a UnifiedPush service of your choice in the '
+                'Android app, the server stores its delivery address with '
+                'your seat in the game. When the game or a new round begins, '
+                'or somebody joins your game, the server sends a signal there '
+                'without names or game data. The service has terms of its '
+                'own.',
           ),
           (
             title: 'On your device',

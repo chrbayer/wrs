@@ -10,9 +10,12 @@ GameConnection Function(Uri server, String ticket) openConnection =
 
 /// Keeps the tickets of this device and what was last typed into the forms.
 class OnlineStore extends TicketStore {
-  OnlineStore(this.saves)
+  OnlineStore(this.saves, {super.alerts})
     // The web version belongs to the server it comes from.
     : super(saves.storage, usualServer: webServer ?? publicServer);
+
+  /// Of the links that open a game in the app.
+  static const scheme = 'weltraumschlacht';
 
   /// For the settings of the map.
   final SaveStore saves;

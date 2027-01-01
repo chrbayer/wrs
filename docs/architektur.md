@@ -107,4 +107,15 @@ Aus Fogfront 0.55.0 übernommen und an gleichzeitige Runden angepasst. Betrieb: 
 
 Ein neuer Rundenbericht öffnet sich nie über einem Blatt, das gerade gelesen wird (`GameScreen._tellNews`).
 
-Nicht übernommen, als Option: Benachrichtigungen, QR-Scanner (angezeigt wird der Code), Kurznachrichten, Rückblick, Links direkt in die Android-App.
+### Benachrichtigungen
+
+Nur auf Android. Der Android-Teil steht ganz in Kotlin im gemeinsamen Gerüst (`turn_frame_app`, `Alerts.kt`), damit im Hintergrund keine Flutter-Umgebung starten muss. Dart übergibt nur die Liste der Tickets und den Wunsch des Spielers (`TurnAlerts`); die Regeln kennt dieser Teil nicht.
+
+- **Regelmäßig:** Android fragt etwa alle 15 Minuten nach, bei ruhendem Gerät seltener. `/api/news` antwortet je Ticket mit `GameNews`: Abschnitt, Runde, ob auf diesen Spieler gewartet wird, Namen, freie Plätze.
+- **Sofort:** Ist eine UnifiedPush-App wie ntfy installiert, bekommt der Server deren Adresse (`/api/notify`) und schickt ein Wecksignal (`Waker`): zu Beginn jeder Runde an alle, die planen müssen, an den Ersteller, wenn jemand beitritt, und an alle beim Spielbeginn. Das Signal ist immer gleich und enthält nichts; die App fragt danach selbst nach. Kein Firebase.
+- Ausstehende Signale stehen in der Datenbank (`tickets.wake`), gespeichert zusammen mit der Änderung, um die es geht. Nach einem Neustart holt der Server sie nach, bei Fehlern versucht er es bis zu fünfmal.
+- Der Server verbindet sich nur mit öffentlichen Adressen, weil Spieler die Adresse frei wählen. Für einen Dienst im eigenen Netz gibt es `WRS_LOCAL_PUSH`.
+- Je Runde gibt es höchstens einen Hinweis, und keinen, solange die App offen ist oder die Runde schon gesehen wurde. Antippen öffnet das Spiel.
+- Die erste Online-Partie löst die Frage nach der Erlaubnis aus; danach entscheidet der Schalter über der Online-Liste.
+
+Nicht übernommen, als Option: QR-Scanner (angezeigt wird der Code), Kurznachrichten, Rückblick, Links direkt in die Android-App.

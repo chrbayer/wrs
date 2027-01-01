@@ -1,3 +1,4 @@
+import 'package:turn_frame/turn_frame.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 /// Increased whenever app and server of different versions would no longer
@@ -198,6 +199,19 @@ class GameInfo {
 
   /// Whether the others wait for this player, or will soon.
   bool get needsMe => status == GameStatus.running && !me.ready && !isOut;
+
+  /// For notifications.
+  GameNews get news => GameNews(
+    phase: NewsPhase.values.byName(status.name),
+    round: round,
+    needsMe: needsMe,
+    isCreator: isCreator,
+    people: [
+      for (final s in seats)
+        if (s.kind == SeatKind.human) s.name,
+    ],
+    freeSeats: seats.where((s) => s.kind.isFree).length,
+  );
 
   Map<String, dynamic> toJson() => {
     'status': status.name,

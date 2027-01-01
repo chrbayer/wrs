@@ -66,6 +66,7 @@ Die App schlägt `https://wrs.criby.de/` vor (`OnlineStore.publicServer`), die W
 | `WRS_TLS_CERT`, `WRS_TLS_KEY` | leer | Eigenes Zertifikat statt eines Webservers davor. Nach einer Erneuerung neu starten. |
 | `WRS_OPERATOR`, `WRS_EMAIL` | leer | Name und Anschrift (Zeilen mit `;` getrennt) und E-Mail des Betreibers. Damit gibt es Impressum und Datenschutzerklärung unter `/impressum` und `/datenschutz` und in der App. |
 | `WRS_LOG_DAYS` | leer | Nach wie vielen Tagen der Webserver davor sein Protokoll löscht. Steht so in der Datenschutzerklärung. |
+| `WRS_LOCAL_PUSH` | false | `true` erlaubt Benachrichtigungen über einen Push-Dienst im eigenen Netz, auch unverschlüsselt. Nur setzen, wenn alle Spieler vertrauenswürdig sind: Sie bestimmen, welche Adresse der Server anspricht. |
 | `WRS_PORT` | 8080 | Port im Container |
 
 ## Impressum und Datenschutz

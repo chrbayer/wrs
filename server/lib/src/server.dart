@@ -75,6 +75,11 @@ class WrsServer {
   /// a whole household or school.
   static const _maxConnections = 100;
   final _random = Random.secure();
+  late final _waker = Waker(
+    _store,
+    allowLocal: _config.localPush,
+    onError: (e) => stderr.writeln('Push: $e'),
+  );
   final List<Timer> _timers = [];
 
   int get port => _http.port;
@@ -84,6 +89,7 @@ class WrsServer {
     _timers
       ..add(Timer.periodic(const Duration(seconds: 1), (_) => _checkTime()))
       ..add(Timer.periodic(const Duration(hours: 1), (_) => _cleanUp()));
+    _waker.start();
     _cleanUp();
   }
 
@@ -99,6 +105,7 @@ class WrsServer {
         patience.elapsed < const Duration(seconds: 5)) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
+    _waker.stop();
     _store.close();
   }
 
@@ -113,7 +120,11 @@ class WrsServer {
     if (room == null) {
       final game = _store.load(id);
       if (game == null) return null;
-      room = _rooms[id] = Room(_store, game);
+      room = _rooms[id] = Room(
+        _store,
+        game,
+        onWake: (seat) => unawaited(_waker.wake(id, seat)),
+      );
     }
     try {
       return await action(room);
@@ -268,7 +279,9 @@ class WrsServer {
           'games': [for (final g in _store.listed) g.toJson()],
         },
         'joinOpen' => await _joinOpen(client, body),
-        'status' => await _status(client, body),
+        'status' => await _status(body, (info) => info.toJson()),
+        'news' => await _status(body, (info) => info.news.toJson()),
+        'notify' => _notify(body),
         'start' => await _change(
           client,
           body,
@@ -398,16 +411,33 @@ class WrsServer {
   }
 
   Future<Map<String, dynamic>> _status(
-    String client,
     Map<String, dynamic> body,
+    Map<String, dynamic> Function(GameInfo info) tell,
   ) async {
     final tickets = (body['tickets'] as List).cast<String>();
     if (tickets.length > 100) throw const _Refused(ServerError.badRequest);
     return {
       'games': [
-        for (final ticket in tickets) (await _infoFor(ticket))?.toJson(),
+        for (final ticket in tickets)
+          switch (await _infoFor(ticket)) {
+            null => null,
+            final info => tell(info),
+          },
       ],
     };
+  }
+
+  /// Where to wake the app when there is news; null to stop that.
+  Map<String, dynamic> _notify(Map<String, dynamic> body) {
+    final tickets = (body['tickets'] as List).cast<String>();
+    final address = body['address'] as String?;
+    if (tickets.length > 100 || address != null && !_waker.accepts(address)) {
+      throw const _Refused(ServerError.badRequest);
+    }
+    for (final ticket in tickets) {
+      _store.setPush(ticket, address);
+    }
+    return {'ok': true};
   }
 
   Future<GameInfo?> _infoFor(String ticket) async {

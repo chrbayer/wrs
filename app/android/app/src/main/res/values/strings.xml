@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replace the texts of the shared frame. -->
+<resources>
+    <string name="turn_frame_turn_channel">New rounds</string>
+    <string name="turn_frame_turn_title">A new round is waiting for you</string>
+</resources>

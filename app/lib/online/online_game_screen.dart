@@ -33,11 +33,22 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
   late final AppLifecycleListener _lifecycle;
   String _names = '';
 
+  /// Nobody sees what arrives while the app is in the background.
+  bool get _isOpen => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+    _ => false,
+  };
+
   @override
   void initState() {
     super.initState();
     _names = widget.ticket.names.join('\n');
-    _lifecycle = AppLifecycleListener(onResume: _session.check);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _session.check();
+        _changed();
+      },
+    );
   }
 
   @override
@@ -56,6 +67,9 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
       if (names.join('\n') != _names) {
         _names = names.join('\n');
         unawaited(widget.store.rename(_session.ticket, names));
+      }
+      if (_isOpen && _session.hasStarted) {
+        widget.store.alerts?.seen(_session.ticket, _session.info.round);
       }
     }
     setState(() {});

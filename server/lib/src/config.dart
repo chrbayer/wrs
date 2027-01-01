@@ -14,6 +14,7 @@ class ServerConfig {
     this.certificate,
     this.key,
     this.operator,
+    this.localPush = false,
     this.graceAfterStart = const Duration(hours: 1),
   });
 
@@ -40,6 +41,7 @@ class ServerConfig {
       password: env.text('PASSWORD') ?? '',
       maxGames: env.number('MAX_GAMES', 200),
       behindProxy: env.flag('BEHIND_PROXY'),
+      localPush: env.flag('LOCAL_PUSH'),
       certificate: env.text('TLS_CERT'),
       key: env.text('TLS_KEY'),
     );
@@ -62,6 +64,10 @@ class ServerConfig {
   /// Whether to believe the client address a proxy reports. Without a proxy
   /// anybody could make one up.
   final bool behindProxy;
+
+  /// Whether players may be woken through a service in the own network, also
+  /// unencrypted.
+  final bool localPush;
   final String? certificate;
   final String? key;
 

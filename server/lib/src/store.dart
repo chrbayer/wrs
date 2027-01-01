@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:wrs_core/wrs_core.dart';
 import 'package:wrs_protocol/wrs_protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:turn_frame_server/turn_frame_server.dart';
 
 import 'seat.dart';
 
@@ -38,12 +39,12 @@ class GameRecord {
 }
 
 /// All games in one SQLite file.
-class Store {
+class Store implements WakeStore {
   Store(String path) : _db = sqlite3.open(path) {
     _db.execute('PRAGMA journal_mode = WAL');
     _db.execute('PRAGMA foreign_keys = ON');
     final version = _db.userVersion;
-    if (version > 1) {
+    if (version > 2) {
       throw StateError('$path was written by a newer version of the server');
     }
     if (version == 0) {
@@ -66,7 +67,16 @@ class Store {
           seat INTEGER NOT NULL,
           UNIQUE (game, seat)
         ) WITHOUT ROWID;
-        PRAGMA user_version = 1;
+      ''');
+    }
+    if (version < 2) {
+      // Where to wake the app, and how often that was tried for the last news.
+      _db.execute('''
+        BEGIN;
+        ALTER TABLE tickets ADD COLUMN push TEXT;
+        ALTER TABLE tickets ADD COLUMN wake INTEGER NOT NULL DEFAULT 0;
+        PRAGMA user_version = 2;
+        COMMIT;
       ''');
     }
   }
@@ -137,28 +147,39 @@ class Store {
     );
   }
 
-  /// Stores the game, together with [tickets] that were given out.
-  void save(GameRecord game, {Map<int, String> tickets = const {}}) =>
-      _atOnce(() {
-        _db.execute(
-          'UPDATE games SET status = ?, code = ?, listing = ?, seats = ?, '
-          'state = ?, deadline = ?, updated = ? WHERE id = ?',
-          [
-            game.status.name,
-            game.code,
-            game.listing,
-            _seats(game.seats),
-            switch (game.state) {
-              null => null,
-              final state => jsonEncode(state.toJson()),
-            },
-            game.deadline?.millisecondsSinceEpoch,
-            _now,
-            game.id,
-          ],
-        );
-        tickets.forEach((seat, ticket) => setTicket(game.id, seat, ticket));
-      });
+  /// Stores the game, together with [tickets] that were given out and the
+  /// seats in [wake] whose players have to be told.
+  void save(
+    GameRecord game, {
+    Map<int, String> tickets = const {},
+    Set<int> wake = const {},
+  }) => _atOnce(() {
+    _db.execute(
+      'UPDATE games SET status = ?, code = ?, listing = ?, seats = ?, '
+      'state = ?, deadline = ?, updated = ? WHERE id = ?',
+      [
+        game.status.name,
+        game.code,
+        game.listing,
+        _seats(game.seats),
+        switch (game.state) {
+          null => null,
+          final state => jsonEncode(state.toJson()),
+        },
+        game.deadline?.millisecondsSinceEpoch,
+        _now,
+        game.id,
+      ],
+    );
+    tickets.forEach((seat, ticket) => setTicket(game.id, seat, ticket));
+    for (final seat in wake) {
+      _db.execute(
+        'UPDATE tickets SET wake = 1 '
+        'WHERE game = ? AND seat = ? AND push IS NOT NULL',
+        [game.id, seat],
+      );
+    }
+  });
 
   void delete(int id) => _db.execute('DELETE FROM games WHERE id = ?', [id]);
 
@@ -247,6 +268,47 @@ class Store {
         ? null
         : (game: rows.first['game'] as int, seat: rows.first['seat'] as int);
   }
+
+  /// Where to wake the app that has [ticket], or null for nowhere.
+  void setPush(String ticket, String? address) => _db.execute(
+    'UPDATE tickets SET push = ?, wake = 0 WHERE hash = ?',
+    [address, _hash(ticket)],
+  );
+
+  @override
+  String? pushAddress(int game, int seat) =>
+      _db.select('SELECT push FROM tickets WHERE game = ? AND seat = ?', [
+            game,
+            seat,
+          ]).firstOrNull?['push']
+          as String?;
+
+  @override
+  List<({int game, int seat})> get toWake => [
+    for (final row in _db.select(
+      'SELECT game, seat FROM tickets WHERE wake > 0',
+    ))
+      (game: row['game'] as int, seat: row['seat'] as int),
+  ];
+
+  @override
+  void woken(int game, int seat) => _db.execute(
+    'UPDATE tickets SET wake = 0 WHERE game = ? AND seat = ?',
+    [game, seat],
+  );
+
+  @override
+  void notWoken(int game, int seat) => _db.execute(
+    'UPDATE tickets SET wake = CASE WHEN wake < ${WakeStore.maxTries} '
+    'THEN wake + 1 ELSE 0 END WHERE game = ? AND seat = ? AND wake > 0',
+    [game, seat],
+  );
+
+  @override
+  void removePush(String address) => _db.execute(
+    'UPDATE tickets SET push = NULL, wake = 0 WHERE push = ?',
+    [address],
+  );
 
   static String _seats(List<Seat> seats) =>
       jsonEncode([for (final s in seats) s.toJson()]);

@@ -19,12 +19,16 @@ abstract class Client {
 
 /// One game in memory. Everything that changes it runs one after another.
 class Room {
-  Room(this._store, this._game)
+  Room(this._store, this._game, {this.onWake})
     : _clients = List.filled(_game.seats.length, null);
 
   final Store _store;
   final GameRecord _game;
   final List<Client?> _clients;
+
+  /// Called with the seats of players who have to know something, even if
+  /// their app is closed.
+  final void Function(int seat)? onWake;
   final _random = Random.secure();
   Future<void> _last = Future.value();
   int _waiting = 0;
@@ -140,11 +144,16 @@ class Room {
     _seats[seat]
       ..kind = SeatKind.human
       ..name = name;
-    _store.save(_game, tickets: {seat: ticket});
+    // If this was the last one, all are told about the start instead.
+    final wake = {if (!_isFull) 0};
+    _store.save(_game, tickets: {seat: ticket}, wake: wake);
     _sendInfo();
+    wake.forEach(_wake);
     if (_isFull) await _start();
     return null;
   });
+
+  void _wake(int seat) => onWake?.call(seat);
 
   bool get _isFull => !_seats.any((s) => s.kind.isFree);
 
@@ -173,7 +182,7 @@ class Room {
       ..status = GameStatus.running
       ..code = null
       ..listing = null;
-    await _advance();
+    await _advance(newRound: true);
   }
 
   Future<ServerError?> leave(int seat) => _run(() {
@@ -288,7 +297,7 @@ class Room {
           if (!_seats[p].done) p,
       ],
     );
-    await _advance();
+    await _advance(newRound: true);
   });
 
   /// After a restart: gives players some time.
@@ -310,15 +319,16 @@ class Room {
 
   /// Plays the round once nobody has to be waited for. Without any human
   /// present the game rests, as nobody would watch it. With [changed], the
-  /// players are told in any case.
-  Future<void> _advance({bool changed = true}) async {
+  /// players are told in any case. With a [newRound], all who take part are
+  /// woken.
+  Future<void> _advance({bool changed = true, bool newRound = false}) async {
     var present = _present;
     if (_state!.winner == null &&
         present.isNotEmpty &&
         present.every((p) => _seats[p].done)) {
       await _play();
       present = _present;
-      changed = true;
+      changed = newRound = true;
     }
     if (_state!.winner != null ||
         !_seats.indexed.any((s) => s.$2.isHuman && _lives(s.$1))) {
@@ -331,8 +341,12 @@ class Room {
       _game.deadline ??= DateTime.now().add(Duration(seconds: limit));
     }
     if (!changed) return;
-    _store.save(_game);
+    final wake = {
+      if (newRound && _game.status == GameStatus.running) ...present,
+    };
+    _store.save(_game, wake: wake);
     _sendStates();
+    wake.forEach(_wake);
   }
 
   /// [late] are those who had not finished in time.

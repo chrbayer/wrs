@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:turn_frame_app/turn_frame_app.dart';
-import 'package:wrs_protocol/client.dart' show errorByName;
+import 'package:wrs_protocol/client.dart' show errorByName, protocolVersion;
 
 import 'l10n/app_localizations.dart';
 import 'online/link_screen.dart';
@@ -34,14 +34,33 @@ void main() {
   });
   final store = SaveStore(PreferencesStorage());
   unawaited(store.sounds.start());
-  runApp(WrsApp(store: store));
+  final alerts = TurnAlerts.forThisDevice(
+    version: protocolVersion,
+    scheme: OnlineStore.scheme,
+  );
+  final online = OnlineStore(store, alerts: alerts);
+  final navigator = GlobalKey<NavigatorState>();
+  runApp(WrsApp(store: store, online: online, navigator: navigator));
+  if (alerts == null) return;
+  // A notification may have been tapped while the app was still starting.
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    final route = linkRoute(await alerts.earlyLink(), online);
+    if (route != null) unawaited(navigator.currentState?.push(route));
+  });
 }
 
 class WrsApp extends StatelessWidget {
-  WrsApp({super.key, required this.store, this.locale});
+  WrsApp({
+    super.key,
+    required this.store,
+    OnlineStore? online,
+    this.navigator,
+    this.locale,
+  }) : online = online ?? OnlineStore(store);
 
   final SaveStore store;
-  late final online = OnlineStore(store);
+  final OnlineStore online;
+  final GlobalKey<NavigatorState>? navigator;
 
   /// Fixed language for tests; otherwise the device decides.
   final Locale? locale;
@@ -50,6 +69,7 @@ class WrsApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
     debugShowCheckedModeBanner: false,
+    navigatorKey: navigator,
     theme: appTheme(),
     locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
