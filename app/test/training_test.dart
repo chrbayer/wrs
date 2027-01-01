@@ -293,7 +293,7 @@ void main() {
     await tester.scrollUntilVisible(find.byType(AwardStrip), 100);
     await tester.tap(find.byType(AwardStrip));
     await tester.pumpAndSettle();
-    expect(find.text('3 von 16 erreicht'), findsOneWidget);
+    expect(find.text('3 von 18 erreicht'), findsOneWidget);
     await tester.tap(find.text('Bilanz'));
     await tester.pumpAndSettle();
     expect(find.text('1 Sieg, 0 Niederlagen'), findsOneWidget);
@@ -336,7 +336,7 @@ void main() {
     );
     Set<Medal> reached(List<Outcome> games) => {
       for (final m in Medal.values)
-        if (m.progress(games, const {}) >= m.goal) m,
+        if (m.progress(games, const {}, const {}) >= m.goal) m,
     };
     expect(reached([game(won: false)]), {Medal.firstStar});
     expect(reached([game()]), {Medal.firstStar, Medal.firstWin});

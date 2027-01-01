@@ -13,6 +13,7 @@ import 'package:wrs_app/online/online_store.dart';
 import 'package:wrs_app/l10n/app_localizations.dart';
 import 'package:wrs_app/screens/game_screen.dart';
 import 'package:wrs_app/screens/manual_screen.dart';
+import 'package:wrs_app/session/campaign.dart';
 import 'package:wrs_app/session/career.dart';
 import 'package:wrs_app/session/game_session.dart';
 import 'package:wrs_app/session/save_store.dart';
@@ -324,6 +325,72 @@ void main() {
         await tester.pumpAndSettle();
         await picture(tester, '$name-${e.name}');
       }
+    });
+
+    testWidgets('$name, campaign', (tester) async {
+      final store = newStore();
+      await openApp(tester, store, size: size);
+      await tester.tap(find.text('Kampagne'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-kampagne');
+      await tester.pumpWidget(const SizedBox());
+      for (final m in Mission.values.take(4)) {
+        for (final key in [
+          Hardness.normal.name,
+          if (m.index.isEven) '0',
+          '1',
+        ]) {
+          await store.storage.write('mission.${m.name}.$key', '{"at":0}');
+        }
+      }
+      await openApp(tester, store, size: size);
+      await tester.tap(find.text('Kampagne'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-kampagne-halb');
+      for (final (title, part) in [
+        ('Leere Speicher', 'mitte'),
+        ('Nachtfall', 'unten'),
+      ]) {
+        await tester.scrollUntilVisible(find.text(title), 100);
+        await tester.pumpAndSettle();
+        await picture(tester, '$name-kampagne-$part');
+      }
+      await tester.scrollUntilVisible(find.text('Die weiße Lampe'), -100);
+      await tester.ensureVisible(find.text('Die weiße Lampe'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Die weiße Lampe'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-mission-auftrag');
+      for (final m in Mission.values) {
+        await tester.pumpWidget(const SizedBox());
+        await openApp(tester, store, size: size);
+        Navigator.push(
+          tester.element(find.byType(AwardStrip, skipOffstage: false)),
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                GameScreen(session: m.start(Hardness.normal), store: store),
+          ),
+        ).ignore();
+        await tester.pumpAndSettle();
+        await picture(tester, '$name-mission-${m.name}');
+      }
+      final session = localSession(tester);
+      final json = session.toJson();
+      final state = json['state'] as Map<String, dynamic>;
+      state['alive'] = [true, false, true];
+      await tester.pumpWidget(const SizedBox());
+      await openApp(tester, store, size: size);
+      Navigator.push(
+        tester.element(find.byType(AwardStrip, skipOffstage: false)),
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              GameScreen(session: LocalSession.fromJson(json), store: store),
+        ),
+      ).ignore();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.emoji_events_outlined));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-mission-ende');
     });
 
     testWidgets('$name, pacts', (tester) async {

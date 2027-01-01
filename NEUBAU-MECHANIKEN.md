@@ -113,8 +113,8 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Einstellungen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst; Aussehen (System, Hell, Dunkel), Ton, Übersichtskarte und Lizenzen | |
 | Spiele sichern und einlesen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst: eine Datei mit allen Spielen und Online-Plätzen | |
 | Übungen | fehlt | **2** | leichter Einstieg | 2027-01-01: neun fertig, fünf mit Basis- und vier mit Standardregeln, jede mit Bild und kurzer Geschichte |
-| Erfolge | fehlt | **2** | Ansporn, auch andere Regeln und Gegner zu probieren | 2027-01-01: 16 fertig |
-| Kampagne | fehlt | **Option** | baut auf den Übungen auf | |
+| Erfolge | fehlt | **2** | Ansporn, auch andere Regeln und Gegner zu probieren | 2027-01-01: 18 fertig |
+| Kampagne | fehlt | **2** | baut auf den Übungen auf | 2027-01-01: fertig, sieben Missionen in drei Stufen (`docs/kampagne.md`) |
 | Spieler-Chat (FUT-27) | global, privat, Lobby | **Option** | sinnvoll, seit es Netzwerk und Bündnisse gibt | |
 | Langsames Spiel, eine Runde am Tag (FUT-28) | ja | **Option** | weitgehend abgedeckt durch die Zeit je Runde bis 7 Tage; Benachrichtigungen gibt es auf Android; es fehlt die feste Uhrzeit | |
 | Statistik-Bildschirm (FUT-48) | Verlauf, Bilanz | **2** | 2027-01-01: fertig nach dem Ende einer Partie, dazu die Bilanz aller Partien auf der Startseite; während der Partie bleibt **Option** | |

@@ -8,6 +8,7 @@ import 'l10n/app_localizations.dart';
 import 'session/career.dart';
 import 'session/game_session.dart';
 import 'session/lessons.dart';
+import 'session/campaign.dart';
 import 'session/training.dart';
 
 /// As on the map: fighters, and bombers behind a plus.
@@ -24,6 +25,83 @@ String blipShips(BlipSize size) => switch (BlipSize.values
 };
 
 extension GameTexts on AppLocalizations {
+  String missionName(Mission m) => switch (m) {
+    Mission.silence => msSilence,
+    Mission.brigg => msBrigg,
+    Mission.passage => msPassage,
+    Mission.hunger => msHunger,
+    Mission.oriel => msOriel,
+    Mission.skarn => msSkarn,
+    Mission.nightfall => msNightfall,
+  };
+
+  String missionAbout(Mission m) => switch (m) {
+    Mission.silence => msSilenceAbout,
+    Mission.brigg => msBriggAbout,
+    Mission.passage => msPassageAbout,
+    Mission.hunger => msHungerAbout,
+    Mission.oriel => msOrielAbout,
+    Mission.skarn => msSkarnAbout,
+    Mission.nightfall => msNightfallAbout,
+  };
+
+  String missionBefore(Mission m) => switch (m) {
+    Mission.silence => msSilenceBefore,
+    Mission.brigg => msBriggBefore,
+    Mission.passage => msPassageBefore,
+    Mission.hunger => msHungerBefore,
+    Mission.oriel => msOrielBefore,
+    Mission.skarn => msSkarnBefore,
+    Mission.nightfall => msNightfallBefore,
+  };
+
+  String missionAfter(Mission m) => switch (m) {
+    Mission.silence => msSilenceAfter,
+    Mission.brigg => msBriggAfter,
+    Mission.passage => msPassageAfter,
+    Mission.hunger => msHungerAfter,
+    Mission.oriel => msOrielAfter,
+    Mission.skarn => msSkarnAfter,
+    Mission.nightfall => msNightfallAfter,
+  };
+
+  String missionGoal(Mission m, Hardness hardness) => switch (m) {
+    Mission.silence => msSilenceGoal,
+    Mission.brigg => msBriggGoal((m.goalOn(hardness) as Hold).rounds),
+    Mission.passage => msPassageGoal,
+    Mission.hunger => msHungerGoal((m.goal as ReachRate).rate),
+    Mission.oriel => msOrielGoal,
+    Mission.skarn => msSkarnGoal,
+    Mission.nightfall => msNightfallGoal,
+  };
+
+  /// The goal and what can be done besides.
+  List<String> missionTasks(Mission m, Hardness hardness) => [
+    missionGoal(m, hardness),
+    for (final b in m.bonuses)
+      switch (b) {
+        Within(:final rounds) => bonusWithin(rounds),
+        LoseNone() => bonusLoseNone,
+        OwnToo(:final stars) => bonusOwnToo(
+          namesOf([for (final id in stars) m.map[id].name]),
+        ),
+        FewLosses(:final ships) => bonusFewLosses(ships),
+        Destroy(:final ships) => bonusDestroy(ships),
+        Together() => bonusTogether,
+        Spare() => bonusSpare,
+      },
+  ];
+
+  String namesOf(List<String> names) => names.length < 2
+      ? names.join()
+      : namesAnd(names.take(names.length - 1).join(', '), names.last);
+
+  String hardnessName(Hardness hardness) => switch (hardness) {
+    Hardness.easy => levelEasy,
+    Hardness.normal => levelNormal,
+    Hardness.hard => levelHard,
+  };
+
   String exerciseName(Exercise e) => switch (e) {
     Exercise.firstFleet => exFirstFleet,
     Exercise.growth => exGrowth,
@@ -142,6 +220,8 @@ extension GameTexts on AppLocalizations {
       Medal.partners => (mdPartners, mdPartnersHint),
       Medal.basicTraining => (mdBasicTraining, mdBasicTrainingHint),
       Medal.allTraining => (mdAllTraining, mdAllTrainingHint(m.goal)),
+      Medal.campaign => (mdCampaign, mdCampaignHint(m.goal)),
+      Medal.campaignExtras => (mdCampaignAll, mdCampaignAllHint(m.goal)),
     };
     return Award(title: title, hint: hint, progress: progress, goal: m.goal);
   }
@@ -154,10 +234,13 @@ extension GameTexts on AppLocalizations {
     return [
       (
         title: awardsGames,
-        awards: where((m) => !m.isForStandard && !m.isForTraining),
+        awards: where(
+          (m) => !m.isForStandard && !m.isForTraining && !m.isForCampaign,
+        ),
       ),
       (title: awardsStandard, awards: where((m) => m.isForStandard)),
       (title: training, awards: where((m) => m.isForTraining)),
+      (title: campaign, awards: where((m) => m.isForCampaign)),
     ];
   }
 

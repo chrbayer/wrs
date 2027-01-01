@@ -6,7 +6,7 @@ import 'game_session.dart';
 import 'lessons.dart';
 
 /// What an exercise is about. Found out only from what the player knows.
-sealed class Goal {
+abstract class Goal {
   const Goal();
   bool isReached(PlayerView view);
 

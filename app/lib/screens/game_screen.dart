@@ -14,6 +14,7 @@ import '../map/map_view.dart';
 import '../online/online_bar.dart';
 import '../online/online_session.dart';
 import '../online/players_sheet.dart';
+import '../session/campaign.dart';
 import '../session/career.dart';
 import '../session/game_session.dart';
 import '../session/lessons.dart';
@@ -24,6 +25,7 @@ import '../sound/sounds.dart';
 import '../sound/soundscape.dart';
 import '../texts.dart';
 import '../theme.dart';
+import 'campaign_screen.dart' show MissionOrders;
 import 'manual_screen.dart';
 import 'pact_sheet.dart';
 import 'report_sheet.dart';
@@ -90,6 +92,15 @@ class _GameScreenState extends State<GameScreen> {
     LocalSession(:final training) => training,
     _ => null,
   };
+
+  /// Null outside of the campaign.
+  MissionRun? get _mission => switch (_session) {
+    LocalSession(:final mission) => mission,
+    _ => null,
+  };
+
+  /// Of an exercise or a mission.
+  Goal? get _goal => _training?.exercise.goal ?? _mission?.goal;
 
   @override
   void initState() {
@@ -328,6 +339,14 @@ class _GameScreenState extends State<GameScreen> {
     ),
   );
 
+  /// What the mission is about, and how it stands.
+  Future<void> _showOrders(MissionRun run) => _over(
+    showDialog<void>(
+      context: context,
+      builder: (context) => MissionOrders(run, _session.view),
+    ),
+  );
+
   Future<void> _showPacts() => _showSheet(PactSheet(session: _session));
 
   /// Tells how the game has ended. [news] is false if the player asks for it
@@ -358,7 +377,7 @@ class _GameScreenState extends State<GameScreen> {
     switch ((after, _session)) {
       case (null, _):
         _listen();
-      case (AfterGame.again, LocalSession(training: null) && final local):
+      case (AfterGame.again, LocalSession(goal: null) && final local):
         final now = DateTime.now().microsecondsSinceEpoch;
         Navigator.pop(
           context,
@@ -367,7 +386,7 @@ class _GameScreenState extends State<GameScreen> {
             seed: Random().nextInt(1 << 32),
           ),
         );
-      case (AfterGame.again || AfterGame.next, _) when _training != null:
+      case (AfterGame.again || AfterGame.next, _) when _goal != null:
         Navigator.pop(context, after);
       default:
         Navigator.pop(context);
@@ -458,7 +477,13 @@ class _GameScreenState extends State<GameScreen> {
         for (final e in _session.report)
           if (e is Battle) e.star,
       },
-      goals: switch (_training?.exercise.goal) {
+      goals: switch (_goal) {
+        final Free goal => goal.left(view).toSet(),
+        Hold(:final stars) => stars.toSet(),
+        Topple(:final player) => {
+          for (final s in view.stars.values)
+            if (s.owner == player) s.id,
+        },
         TakeStars(:final stars) => {
           for (final id in stars)
             if (view.stars[id]?.owner != view.player) id,
@@ -482,7 +507,13 @@ class _GameScreenState extends State<GameScreen> {
     final end = _session.isOver
         ? FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(_training == null ? l.backToMenu : l.toTraining),
+            child: Text(
+              _training != null
+                  ? l.toTraining
+                  : _mission != null
+                  ? l.toCampaign
+                  : l.backToMenu,
+            ),
           )
         : online != null && online.isReady
         ? online.me.away
@@ -525,6 +556,11 @@ class _GameScreenState extends State<GameScreen> {
                     l.exerciseName(training.exercise),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
+                if (_mission case final run?)
+                  Text(
+                    l.missionName(run.mission),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 if (!_session.players.isMe(view.player))
                   Text(
                     l.player(view.player, _session.players),
@@ -560,6 +596,11 @@ class _GameScreenState extends State<GameScreen> {
               ),
               PopupMenuButton<void>(
                 itemBuilder: (_) => [
+                  if (_mission case final run?)
+                    PopupMenuItem(
+                      onTap: () => _showOrders(run),
+                      child: Text(l.missionOrders),
+                    ),
                   PopupMenuItem(
                     onTap: () => _over(
                       ManualScreen.open(
@@ -583,7 +624,12 @@ class _GameScreenState extends State<GameScreen> {
           body: SafeArea(
             child: Column(
               children: [
-                _Overview(view: view, goal: _training?.exercise.goal),
+                _Overview(
+                  view: view,
+                  players: _session.players,
+                  goal: _goal,
+                  rounds: _mission?.limit,
+                ),
                 if (online != null)
                   OnlineBar(
                     session: online,
@@ -699,18 +745,33 @@ class _Handover extends StatelessWidget {
 
 /// The own size in one line.
 class _Overview extends StatelessWidget {
-  const _Overview({required this.view, this.goal});
+  const _Overview({
+    required this.view,
+    required this.players,
+    this.goal,
+    this.rounds,
+  });
 
   final PlayerView view;
+  final Players players;
 
-  /// Of an exercise.
+  /// Of an exercise or a mission.
   final Goal? goal;
+
+  /// How many there are, if there is a hurry.
+  final int? rounds;
+
+  String _nameOf(int star) => view.stars[star]?.name ?? '?';
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final share = view.ownRate * 100 ~/ view.totalRate;
     final needed = view.config.victory.sharePercent;
+    final last = switch (goal) {
+      Hold(:final rounds) => rounds,
+      _ => rounds,
+    };
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Wrap(
@@ -736,7 +797,17 @@ class _Overview extends StatelessWidget {
             ),
             Defeat() => Text(l.goalDefeat),
             TakeTogether() => Text(l.goalTogether),
+            Hold(:final stars) => Text(
+              l.goalHold(l.namesOf([for (final s in stars) _nameOf(s)])),
+            ),
+            final Free goal => Text(l.goalFree(goal.left(view).length)),
+            Topple(:final player) => Text(
+              l.goalTopple(l.player(player, players)),
+            ),
+            _ => const SizedBox(),
           },
+          if (last != null && view.round <= last)
+            Text(l.roundsLeft(last - view.round + 1)),
           if (view.ownStars.any((s) => s.unrest > 0))
             Text(
               l.unrestSomewhere,

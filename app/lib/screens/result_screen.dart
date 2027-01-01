@@ -5,11 +5,13 @@ import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
+import '../session/campaign.dart';
 import '../session/career.dart';
 import '../session/game_session.dart';
 import '../session/training.dart';
 import '../texts.dart';
 import '../theme.dart';
+import 'campaign_screen.dart' show missionTasksOf;
 import 'scenery.dart';
 
 /// What the player wants after a game. The map is shown if it is nothing.
@@ -32,6 +34,11 @@ class ResultScreen extends StatelessWidget {
       LocalSession(:final training?) => training.exercise,
       _ => null,
     };
+    final run = switch (session) {
+      LocalSession(:final mission) => mission,
+      _ => null,
+    };
+    final isFree = exercise == null && run == null;
     final won = session.isWon;
     // With several humans at one device it is nobody's defeat alone.
     final shared = !players.isMe(view.player);
@@ -40,8 +47,12 @@ class ResultScreen extends StatelessWidget {
     void end(AfterGame after) => Navigator.pop(context, after);
     final again = (Icons.replay, l.playAgain, () => end(AfterGame.again));
     final leave = (
-      exercise == null ? Icons.home_outlined : Icons.list,
-      exercise == null ? l.backToMenu : l.toTraining,
+      isFree ? Icons.home_outlined : Icons.list,
+      exercise != null
+          ? l.toTraining
+          : run != null
+          ? l.toCampaign
+          : l.backToMenu,
       () => end(AfterGame.leave),
     );
     return ResultPage(
@@ -50,14 +61,18 @@ class ResultScreen extends StatelessWidget {
         winner: colorOf(won ? view.player : view.winner ?? _other(view)),
         loser: colorOf(view.player),
       ),
-      title: exercise != null
+      title: run != null
+          ? (won ? l.missionWon : l.missionFailed)
+          : exercise != null
           ? (won ? l.exerciseWon : l.exerciseLost)
           : shared
           ? l.gameOver
           : won
           ? l.victory
           : l.defeat,
-      text: exercise != null
+      text: run != null
+          ? _missionText(l, run)
+          : exercise != null
           ? _exerciseText(l, exercise)
           : shared && view.winner != null || !won && view.winner != null
           ? l.wonBy(l.player(view.winner, players), view.round)
@@ -65,11 +80,13 @@ class ResultScreen extends StatelessWidget {
           ? l.youWon(view.round)
           : l.lostIn(view.round),
       actions: [
-        if (exercise == null) ...[
+        if (isFree) ...[
           if (session is LocalSession) again,
         ] else if (!won)
           again
-        else if (exercise.next != null)
+        else if (run?.mission.next != null)
+          (Icons.arrow_forward, l.missionNext, () => end(AfterGame.next))
+        else if (exercise?.next != null)
           (Icons.arrow_forward, l.exerciseNext, () => end(AfterGame.next)),
         leave,
       ],
@@ -77,13 +94,14 @@ class ResultScreen extends StatelessWidget {
         (l.viewMap, () => Navigator.pop(context)),
         if (view.review != null)
           (f.statistics, () => unawaited(_openStats(context))),
-        if (exercise != null && won)
-          (l.exerciseAgain, () => end(AfterGame.again)),
+        if (!isFree && won) (l.exerciseAgain, () => end(AfterGame.again)),
       ],
       children: [
+        if (run != null && won)
+          MissionTasks(missionTasksOf(l, run, session.view)),
         if (medals.isNotEmpty)
           NewAwards([for (final m in medals) l.award(m, m.goal)]),
-        if (exercise == null && rates.any((g) => g.values.length > 2))
+        if (isFree && rates.any((g) => g.values.length > 2))
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
@@ -105,6 +123,16 @@ class ResultScreen extends StatelessWidget {
     for (var p = 0; p < view.config.players; p++)
       if (p != view.player) p,
   ].firstWhere((p) => view.alive[p], orElse: () => view.player);
+
+  String _missionText(AppLocalizations l, MissionRun run) {
+    final view = session.view;
+    if (session.isWon) return l.missionAfter(run.mission);
+    if (!view.alive[view.player]) return l.exerciseLostHint;
+    return switch (run.goal) {
+      Hold(:final stars) => l.missionFallen(run.mission.map[stars.first].name),
+      _ => l.missionLate,
+    };
+  }
 
   String _exerciseText(AppLocalizations l, Exercise exercise) => session.isWon
       ? l.exerciseLearned(exercise)

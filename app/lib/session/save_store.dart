@@ -46,7 +46,7 @@ class SaveInfo {
   final DateTime savedAt;
   final bool isOver;
 
-  /// Kept with the exercises and not in the list of games.
+  /// Kept with the exercises or missions and not in the list of games.
   final bool isExercise;
 
   /// Missing until an old game is saved again.
@@ -151,7 +151,7 @@ class SaveStore {
       size: view.config.size,
       savedAt: DateTime.now(),
       isOver: session.isOver,
-      isExercise: session.training != null,
+      isExercise: session.goal != null,
       seats: session.seats,
       names: session.names,
       rules: view.config.rules,

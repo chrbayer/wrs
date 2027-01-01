@@ -13,6 +13,7 @@ import '../session/save_store.dart';
 import '../session/training.dart';
 import '../settings.dart';
 import '../texts.dart';
+import 'campaign_screen.dart';
 import 'game_screen.dart';
 import 'manual_screen.dart';
 import 'new_game_screen.dart';
@@ -93,12 +94,14 @@ class _HomeScreenState extends State<HomeScreen> {
     showMessage(context, AppLocalizations.of(context).loadFailed);
   }
 
-  Future<void> _train() async {
+  Future<void> _train() => _show(TrainingScreen(store: widget.store));
+
+  Future<void> _campaign() => _show(CampaignScreen(store: widget.store));
+
+  Future<void> _show(Widget page) async {
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => TrainingScreen(store: widget.store),
-      ),
+      MaterialPageRoute<void>(builder: (_) => page),
     );
     await _refresh();
   }
@@ -161,6 +164,12 @@ class _HomeScreenState extends State<HomeScreen> {
             label: l.training,
             invitation: isNew ? l.trainingNew : null,
             onPressed: _train,
+          ),
+          const SizedBox(height: 12),
+          MenuButton(
+            icon: Icons.auto_stories_outlined,
+            label: l.campaign,
+            onPressed: _campaign,
           ),
           const SizedBox(height: 12),
         ],

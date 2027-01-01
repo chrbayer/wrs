@@ -25,7 +25,8 @@ class _ExercisePainter extends _SpacePainter {
   final Exercise exercise;
 
   @override
-  void paint(Canvas canvas, Size size) => _Place(this, canvas, size).paint();
+  void paint(Canvas canvas, Size size) =>
+      _ExercisePlace(this, canvas, size, exercise).paint();
 
   @override
   bool shouldRepaint(_ExercisePainter old) => old.exercise != exercise;
@@ -37,7 +38,7 @@ class _Place {
   _Place(this.p, this.canvas, this.size) : h = size.height, w = size.width {
     u = math.min(h, w / 1.75);
   }
-  final _ExercisePainter p;
+  final _SpacePainter p;
   final Canvas canvas;
   final Size size;
   final double w, h;
@@ -46,18 +47,6 @@ class _Place {
   late final double u;
 
   Offset at(double x, double y) => Offset(w / 2 + x * u, y * h);
-
-  void paint() => switch (p.exercise) {
-    Exercise.firstFleet => _firstFleet(),
-    Exercise.growth => _growth(),
-    Exercise.supply => _supply(),
-    Exercise.firstEnemy => _firstEnemy(),
-    Exercise.inFog => _inFog(),
-    Exercise.fortress => _fortress(),
-    Exercise.longRoad => _longRoad(),
-    Exercise.unrest => _unrest(),
-    Exercise.partners => _partners(),
-  };
 
   // ------------------------------------------------------------- The tools
 
@@ -180,6 +169,23 @@ class _Place {
         ..restore();
     }
   }
+}
+
+class _ExercisePlace extends _Place {
+  _ExercisePlace(super.p, super.canvas, super.size, this.exercise);
+  final Exercise exercise;
+
+  void paint() => switch (exercise) {
+    Exercise.firstFleet => _firstFleet(),
+    Exercise.growth => _growth(),
+    Exercise.supply => _supply(),
+    Exercise.firstEnemy => _firstEnemy(),
+    Exercise.inFog => _inFog(),
+    Exercise.fortress => _fortress(),
+    Exercise.longRoad => _longRoad(),
+    Exercise.unrest => _unrest(),
+    Exercise.partners => _partners(),
+  };
 
   // ------------------------------------------------------- The basic rules
 

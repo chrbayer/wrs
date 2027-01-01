@@ -1409,7 +1409,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get awardsNote =>
-      'Es zählen beendete Spiele, in denen du der einzige Mensch an diesem Gerät bist, auch online. Übungen zählen nur für ihren eigenen Erfolg.';
+      'Es zählen beendete Spiele, in denen du der einzige Mensch an diesem Gerät bist, auch online. Übungen und Missionen zählen nur für ihre eigenen Erfolge.';
 
   @override
   String get mdFirstStar => 'Erster Stern';
@@ -1820,4 +1820,290 @@ class AppLocalizationsDe extends AppLocalizations {
   String computerKind(String kind) {
     return 'Computer: $kind';
   }
+
+  @override
+  String get campaign => 'Kampagne';
+
+  @override
+  String get campaignTitle => 'Die stillen Sterne';
+
+  @override
+  String get campaignIntro =>
+      'Eins nach dem anderen erlöschen im Bund von Mira die Leuchtfeuer. Eine Geschichte in sieben Missionen mit den Standardregeln. Jede beginnt mit ihrer eigenen Aufstellung, und die nächste öffnet sich, sobald die vorige geschafft ist.';
+
+  @override
+  String get campaignHint =>
+      'Zusatzziele bleiben geschafft und lassen sich auch nacheinander sammeln. Gibt es den Gegner nicht mehr, ist das Ziel immer erreicht.';
+
+  @override
+  String get campaignDone =>
+      'Die Kampagne ist geschafft. Alle Leuchtfeuer brennen wieder.';
+
+  @override
+  String get toCampaign => 'Zur Kampagne';
+
+  @override
+  String missionN(int n, String name) {
+    return 'Mission $n: $name';
+  }
+
+  @override
+  String get missionLocked => 'Erst die vorige Mission schaffen';
+
+  @override
+  String missionExtras(int n, int all) {
+    return 'Zusatzziele: $n von $all';
+  }
+
+  @override
+  String missionWonOn(String level) {
+    return 'Geschafft auf: $level';
+  }
+
+  @override
+  String get missionWon => 'Mission erfüllt';
+
+  @override
+  String get missionFailed => 'Mission gescheitert';
+
+  @override
+  String get missionLate =>
+      'Die Zeit ist um. Versuch es noch einmal, vielleicht auf einem direkteren Weg oder in einer leichteren Stufe.';
+
+  @override
+  String missionFallen(String name) {
+    return '$name ist gefallen. Versuch es noch einmal und zieh dort früher Schiffe zusammen.';
+  }
+
+  @override
+  String get missionNext => 'Nächste Mission';
+
+  @override
+  String get missionOrders => 'Auftrag';
+
+  @override
+  String missionLimit(int n) {
+    return 'Höchstens $n Runden';
+  }
+
+  @override
+  String roundsLeft(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'noch $n Runden',
+      one: 'letzte Runde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String missionHoldTime(int n) {
+    return '$n Runden durchhalten';
+  }
+
+  @override
+  String get levelEasy => 'Leicht';
+
+  @override
+  String get levelNormal => 'Normal';
+
+  @override
+  String get levelHard => 'Schwer';
+
+  @override
+  String goalHold(String name) {
+    return 'Ziel: $name halten';
+  }
+
+  @override
+  String goalFree(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Ziel: noch $n Sterne befreien',
+      one: 'Ziel: noch 1 Stern befreien',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String goalTopple(String name) {
+    return 'Ziel: $name besiegen';
+  }
+
+  @override
+  String bonusWithin(int n) {
+    return 'In höchstens $n Runden geschafft';
+  }
+
+  @override
+  String get bonusLoseNone => 'Keinen Stern verloren';
+
+  @override
+  String bonusOwnToo(String names) {
+    return '$names gehören am Ende dir';
+  }
+
+  @override
+  String bonusFewLosses(int n) {
+    return 'Höchstens $n Schiffe verloren';
+  }
+
+  @override
+  String bonusDestroy(int n) {
+    return 'Mindestens $n Schiffe zerstört';
+  }
+
+  @override
+  String get bonusTogether => 'Einen Stern gemeinsam mit Oriel erobert';
+
+  @override
+  String get bonusSpare => 'Oriel ist am Ende noch dabei';
+
+  @override
+  String namesAnd(String first, String last) {
+    return '$first und $last';
+  }
+
+  @override
+  String get mdCampaign => 'Die Lichter brennen';
+
+  @override
+  String mdCampaignHint(int n) {
+    return 'Alle $n Missionen der Kampagne geschafft';
+  }
+
+  @override
+  String get mdCampaignAll => 'Nichts ausgelassen';
+
+  @override
+  String mdCampaignAllHint(int n) {
+    return 'Alle $n Zusatzziele der Kampagne geschafft';
+  }
+
+  @override
+  String get msSilence => 'Kein Signal';
+
+  @override
+  String get msSilenceAbout => 'Nachsehen, was im Nebel geschehen ist';
+
+  @override
+  String get msSilenceBefore =>
+      'An jedem Stern im Bund von Mira brennt ein Leuchtfeuer, seit Generationen. Vor drei Tagen ist das von Tarn erloschen, heute Nacht das von Esk. Niemand antwortet.\n\nFlieg hin und sieh nach, was dort geschehen ist.';
+
+  @override
+  String get msSilenceGoal => 'Hol Tarn und Esk zurück.';
+
+  @override
+  String get msSilenceAfter =>
+      'Die Leuchtfeuer von Tarn und Esk brennen wieder. Die Fremden nennen sich Korvath. In ihren Karten ist noch ein Stern durchgestrichen: Brigg.';
+
+  @override
+  String get msBrigg => 'Haltet Brigg';
+
+  @override
+  String get msBriggAbout => 'Ein Stern gegen zwei Flotten';
+
+  @override
+  String get msBriggBefore =>
+      'Brigg ist das Tor zum Bund, und Korvath kommt von zwei Seiten. Eine Hilfsflotte ist unterwegs, aber noch weit entfernt.\n\nBau Batterien, zieh deine Schiffe zusammen und halte durch.';
+
+  @override
+  String msBriggGoal(int n) {
+    return 'Halte Brigg $n Runden lang. Fällt der Stern, ist alles verloren.';
+  }
+
+  @override
+  String get msBriggAfter =>
+      'Brigg steht. Aus aufgefangenen Funksprüchen ist jetzt klar, woher die Schiffe kommen: aus einer Werft weit draußen, hinter der Leere.';
+
+  @override
+  String get msPassage => 'Hinter der Leere';
+
+  @override
+  String get msPassageAbout => 'Ein weiter Weg und wenig Zeit';
+
+  @override
+  String get msPassageBefore =>
+      'Zwischen Brigg und der Werft liegt fast nichts, nur ein paar karge Sterne. Wer den Weg ohne Halt fliegt, kommt müde an.\n\nKorvath rechnet nicht mit dir. Nimm Holm, den Stern vor der Werft, bevor sich das ändert.';
+
+  @override
+  String get msPassageGoal => 'Erobere Holm.';
+
+  @override
+  String get msPassageAfter =>
+      'Mit Holm fällt auch die Werft. In ihren Lagern liegt kein Erz, sondern Getreide, von besetzten Sternen zusammengetragen. Dort hungern die Menschen.';
+
+  @override
+  String get msHunger => 'Leere Speicher';
+
+  @override
+  String get msHungerAbout => 'Wachsen, ohne dass es zu Hause gärt';
+
+  @override
+  String get msHungerBefore =>
+      'Korvath ist hier fern und schwach. Aber die Speicher der befreiten Sterne sind leer, und wer hungert, fragt nicht, welche Flagge oben weht. Überall gärt es.\n\nBring genug zusammen, um alle zu versorgen, und lass genug Besatzung zurück.';
+
+  @override
+  String msHungerGoal(int n) {
+    return 'Bring deine Sterne zusammen auf eine Produktion von $n.';
+  }
+
+  @override
+  String get msHungerAfter =>
+      'Die Speicher füllen sich, und das spricht sich herum. Von Oriel, dem Volk der Händler, kommt ein Schiff mit einer weißen Lampe am Bug.';
+
+  @override
+  String get msOriel => 'Die weiße Lampe';
+
+  @override
+  String get msOrielAbout => 'Zu zweit gegen Korvath';
+
+  @override
+  String get msOrielBefore =>
+      'Oriel hat bisher mit allen gehandelt und mit niemandem gekämpft. Jetzt stehen Korvaths Schiffe auch vor Oriels Tür.\n\nBiete oben beim Händedruck ein Bündnis an. Allein wird es für euch beide schwer.';
+
+  @override
+  String get msOrielGoal =>
+      'Vertreibt Korvath aus Anker, Vell und Grat. Es zählt auch, was Oriel erobert.';
+
+  @override
+  String get msOrielAfter =>
+      'In Oriel kennt man Korvath besser, als vielen lieb ist. Ihre Sonne stirbt, heißt es. Der Weg dorthin führt durch Skarn.';
+
+  @override
+  String get msSkarn => 'Der Ring von Skarn';
+
+  @override
+  String get msSkarnAbout => 'Mit Bombern durch zwei Riegel';
+
+  @override
+  String get msSkarnBefore =>
+      'Skarn ist eine Festung, und davor liegen Wall und Zinne wie zwei Riegel. So viele Batterien hat noch niemand überwunden.\n\nOhne Bomber kommst du hier nicht durch. Nimm erst einen der Riegel und dann Skarn.';
+
+  @override
+  String get msSkarnGoal => 'Erobere Skarn.';
+
+  @override
+  String get msSkarnAfter =>
+      'In Skarn hängt eine Karte mit allen Leuchtfeuern des Bundes. Korvath hat sie nicht gelöscht, um euch zu blenden. Sie haben die Energie gebraucht.';
+
+  @override
+  String get msNightfall => 'Nachtfall';
+
+  @override
+  String get msNightfallAbout => 'Das letzte Licht von Korvath';
+
+  @override
+  String get msNightfallBefore =>
+      'Korvaths Sonne ist fast erloschen. Ihre Welten frieren, und ihre Flotte nimmt sich, was sie zum Überleben braucht. Auf deine Angebote hat niemand geantwortet.\n\nBeende den Krieg, gemeinsam mit Oriel. Erst danach lässt sich helfen.';
+
+  @override
+  String get msNightfallGoal =>
+      'Besiege Korvath, bis ihm kein Stern mehr gehört.';
+
+  @override
+  String get msNightfallAfter =>
+      'Korvath legt die Waffen nieder. Noch am selben Abend landen die ersten Schiffe, mit Getreide, Decken und Platz für alle.\n\nEin Jahr später brennen im Bund von Mira wieder alle Leuchtfeuer. Über Nachtfall brennt ein neues.';
 }

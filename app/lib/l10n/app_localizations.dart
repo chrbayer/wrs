@@ -2136,7 +2136,7 @@ abstract class AppLocalizations {
   /// No description provided for @awardsNote.
   ///
   /// In en, this message translates to:
-  /// **'Finished games count in which you are the only human at this device, online as well. Exercises count only for their own award.'**
+  /// **'Finished games count in which you are the only human at this device, online as well. Exercises and missions count only for their own awards.'**
   String get awardsNote;
 
   /// No description provided for @mdFirstStar.
@@ -2834,6 +2834,438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Computer: {kind}'**
   String computerKind(String kind);
+
+  /// No description provided for @campaign.
+  ///
+  /// In en, this message translates to:
+  /// **'Campaign'**
+  String get campaign;
+
+  /// No description provided for @campaignTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The silent stars'**
+  String get campaignTitle;
+
+  /// No description provided for @campaignIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'One after another, the beacons go out in the League of Mira. A story in seven missions with the standard rules. Each begins with forces of its own, and the next one opens once the one before is done.'**
+  String get campaignIntro;
+
+  /// No description provided for @campaignHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra goals stay done and can also be collected one by one. If the opponent is gone, the goal is always reached.'**
+  String get campaignHint;
+
+  /// No description provided for @campaignDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The campaign is done. All beacons are burning again.'**
+  String get campaignDone;
+
+  /// No description provided for @toCampaign.
+  ///
+  /// In en, this message translates to:
+  /// **'To the campaign'**
+  String get toCampaign;
+
+  /// No description provided for @missionN.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission {n}: {name}'**
+  String missionN(int n, String name);
+
+  /// No description provided for @missionLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the mission before first'**
+  String get missionLocked;
+
+  /// No description provided for @missionExtras.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra goals: {n} of {all}'**
+  String missionExtras(int n, int all);
+
+  /// No description provided for @missionWonOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed on: {level}'**
+  String missionWonOn(String level);
+
+  /// No description provided for @missionWon.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission accomplished'**
+  String get missionWon;
+
+  /// No description provided for @missionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission failed'**
+  String get missionFailed;
+
+  /// No description provided for @missionLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Time is up. Try once more, perhaps by a more direct way or at an easier level.'**
+  String get missionLate;
+
+  /// No description provided for @missionFallen.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has fallen. Try once more and gather ships there earlier.'**
+  String missionFallen(String name);
+
+  /// No description provided for @missionNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next mission'**
+  String get missionNext;
+
+  /// No description provided for @missionOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get missionOrders;
+
+  /// No description provided for @missionLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'No more than {n} rounds'**
+  String missionLimit(int n);
+
+  /// No description provided for @roundsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{last round} other{{n} rounds left}}'**
+  String roundsLeft(int n);
+
+  /// No description provided for @missionHoldTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold out for {n} rounds'**
+  String missionHoldTime(int n);
+
+  /// No description provided for @levelEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy'**
+  String get levelEasy;
+
+  /// No description provided for @levelNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get levelNormal;
+
+  /// No description provided for @levelHard.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard'**
+  String get levelHard;
+
+  /// No description provided for @goalHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: hold {name}'**
+  String goalHold(String name);
+
+  /// No description provided for @goalFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Goal: 1 star left to free} other{Goal: {n} stars left to free}}'**
+  String goalFree(int n);
+
+  /// No description provided for @goalTopple.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: defeat {name}'**
+  String goalTopple(String name);
+
+  /// No description provided for @bonusWithin.
+  ///
+  /// In en, this message translates to:
+  /// **'Done within {n} rounds'**
+  String bonusWithin(int n);
+
+  /// No description provided for @bonusLoseNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No star lost'**
+  String get bonusLoseNone;
+
+  /// No description provided for @bonusOwnToo.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} are yours at the end'**
+  String bonusOwnToo(String names);
+
+  /// No description provided for @bonusFewLosses.
+  ///
+  /// In en, this message translates to:
+  /// **'No more than {n} ships lost'**
+  String bonusFewLosses(int n);
+
+  /// No description provided for @bonusDestroy.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {n} ships destroyed'**
+  String bonusDestroy(int n);
+
+  /// No description provided for @bonusTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'A star taken together with Oriel'**
+  String get bonusTogether;
+
+  /// No description provided for @bonusSpare.
+  ///
+  /// In en, this message translates to:
+  /// **'Oriel is still there at the end'**
+  String get bonusSpare;
+
+  /// No description provided for @namesAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String namesAnd(String first, String last);
+
+  /// No description provided for @mdCampaign.
+  ///
+  /// In en, this message translates to:
+  /// **'The lights are on'**
+  String get mdCampaign;
+
+  /// No description provided for @mdCampaignHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed all {n} missions of the campaign'**
+  String mdCampaignHint(int n);
+
+  /// No description provided for @mdCampaignAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing left out'**
+  String get mdCampaignAll;
+
+  /// No description provided for @mdCampaignAllHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed all {n} extra goals of the campaign'**
+  String mdCampaignAllHint(int n);
+
+  /// No description provided for @msSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'No signal'**
+  String get msSilence;
+
+  /// No description provided for @msSilenceAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Find out what has happened in the fog'**
+  String get msSilenceAbout;
+
+  /// No description provided for @msSilenceBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'A beacon burns at every star in the League of Mira, and has for generations. Three days ago the one at Tarn went out, last night the one at Esk. Nobody answers.\n\nFly there and find out what has happened.'**
+  String get msSilenceBefore;
+
+  /// No description provided for @msSilenceGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back Tarn and Esk.'**
+  String get msSilenceGoal;
+
+  /// No description provided for @msSilenceAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'The beacons of Tarn and Esk burn again. The strangers call themselves Korvath. One more star is crossed out on their maps: Brigg.'**
+  String get msSilenceAfter;
+
+  /// No description provided for @msBrigg.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Brigg'**
+  String get msBrigg;
+
+  /// No description provided for @msBriggAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'One star against two fleets'**
+  String get msBriggAbout;
+
+  /// No description provided for @msBriggBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Brigg is the gate to the League, and Korvath is coming from two sides. A relief fleet is on its way, but still far off.\n\nBuild batteries, gather your ships and hold out.'**
+  String get msBriggBefore;
+
+  /// No description provided for @msBriggGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Brigg for {n} rounds. If the star falls, all is lost.'**
+  String msBriggGoal(int n);
+
+  /// No description provided for @msBriggAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Brigg stands. Intercepted messages now show where the ships come from: a shipyard far out, beyond the void.'**
+  String get msBriggAfter;
+
+  /// No description provided for @msPassage.
+  ///
+  /// In en, this message translates to:
+  /// **'Beyond the void'**
+  String get msPassage;
+
+  /// No description provided for @msPassageAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'A long way and little time'**
+  String get msPassageAbout;
+
+  /// No description provided for @msPassageBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'There is almost nothing between Brigg and the shipyard, only a few barren stars. Those who fly the way without a stop arrive tired.\n\nKorvath does not expect you. Take Holm, the star in front of the shipyard, before that changes.'**
+  String get msPassageBefore;
+
+  /// No description provided for @msPassageGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Conquer Holm.'**
+  String get msPassageGoal;
+
+  /// No description provided for @msPassageAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'With Holm, the shipyard falls too. Its stores hold no ore but grain, gathered from occupied stars. People there are starving.'**
+  String get msPassageAfter;
+
+  /// No description provided for @msHunger.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty stores'**
+  String get msHunger;
+
+  /// No description provided for @msHungerAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Grow while there is unrest at home'**
+  String get msHungerAbout;
+
+  /// No description provided for @msHungerBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Korvath is far away and weak here. But the stores of the freed stars are empty, and the hungry do not ask which flag is flying. There is unrest everywhere.\n\nRaise enough to supply everybody, and leave enough ships behind.'**
+  String get msHungerBefore;
+
+  /// No description provided for @msHungerGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring your stars to a production of {n} together.'**
+  String msHungerGoal(int n);
+
+  /// No description provided for @msHungerAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'The stores are filling up, and word gets around. From Oriel, the people of traders, comes a ship with a white lamp at its bow.'**
+  String get msHungerAfter;
+
+  /// No description provided for @msOriel.
+  ///
+  /// In en, this message translates to:
+  /// **'The white lamp'**
+  String get msOriel;
+
+  /// No description provided for @msOrielAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Two against Korvath'**
+  String get msOrielAbout;
+
+  /// No description provided for @msOrielBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'So far Oriel has traded with everybody and fought nobody. Now the ships of Korvath stand at its door too.\n\nOffer a pact with the handshake at the top. Alone it will be hard for both of you.'**
+  String get msOrielBefore;
+
+  /// No description provided for @msOrielGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Drive Korvath out of Anker, Vell and Grat. What Oriel takes counts too.'**
+  String get msOrielGoal;
+
+  /// No description provided for @msOrielAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Oriel knows Korvath better than many would like. Their sun is dying, it is said. The way there leads through Skarn.'**
+  String get msOrielAfter;
+
+  /// No description provided for @msSkarn.
+  ///
+  /// In en, this message translates to:
+  /// **'The ring of Skarn'**
+  String get msSkarn;
+
+  /// No description provided for @msSkarnAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Through two bars with bombers'**
+  String get msSkarnAbout;
+
+  /// No description provided for @msSkarnBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Skarn is a fortress, and Wall and Zinne lie in front of it like two bars. Nobody has ever overcome so many batteries.\n\nYou will not get through without bombers. Take one of the bars first and then Skarn.'**
+  String get msSkarnBefore;
+
+  /// No description provided for @msSkarnGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Conquer Skarn.'**
+  String get msSkarnGoal;
+
+  /// No description provided for @msSkarnAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'In Skarn there is a map with all the beacons of the League. Korvath did not put them out to blind you. They needed the energy.'**
+  String get msSkarnAfter;
+
+  /// No description provided for @msNightfall.
+  ///
+  /// In en, this message translates to:
+  /// **'Nightfall'**
+  String get msNightfall;
+
+  /// No description provided for @msNightfallAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'The last light of Korvath'**
+  String get msNightfallAbout;
+
+  /// No description provided for @msNightfallBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'The sun of Korvath has almost gone out. Their worlds are freezing, and their fleet takes what it needs to survive. Nobody has answered your offers.\n\nEnd the war, together with Oriel. Only then can anybody help.'**
+  String get msNightfallBefore;
+
+  /// No description provided for @msNightfallGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Defeat Korvath until it owns no star.'**
+  String get msNightfallGoal;
+
+  /// No description provided for @msNightfallAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Korvath lays down its arms. The first ships land that very evening, with grain, blankets and room for everybody.\n\nA year later all beacons burn again in the League of Mira. Above Nachtfall there is a new one.'**
+  String get msNightfallAfter;
 }
 
 class _AppLocalizationsDelegate

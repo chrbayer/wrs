@@ -1,4 +1,5 @@
 import 'engine.dart';
+import 'pact.dart';
 import 'rng.dart';
 import 'state.dart';
 
@@ -23,8 +24,15 @@ class StartStar {
 }
 
 /// Begins on a map that is always the same. Only the luck in battle depends on
-/// the seed. Unlike in other games, there may be a single player.
-GameState startOn(GameConfig config, List<StartStar> map) {
+/// the seed. Unlike in other games, there may be a single player. The first
+/// player has been told who owns the stars in [known], which may be out of
+/// date, and some may begin with [pacts].
+GameState startOn(
+  GameConfig config,
+  List<StartStar> map, {
+  Map<int, int?> known = const {},
+  List<Pact> pacts = const [],
+}) {
   final stars = [
     for (final (i, s) in map.indexed)
       Star(
@@ -39,11 +47,27 @@ GameState startOn(GameConfig config, List<StartStar> map) {
         force: Force(fighters: s.ships),
       ),
   ];
-  return firstRound(config, stars, Rng(config.seed));
+  final state = firstRound(config, stars, Rng(config.seed), pacts: pacts);
+  for (final MapEntry(key: id, value: owner) in known.entries) {
+    final star = stars[id];
+    if (star.owner == 0) continue;
+    state.memory.first[id] ??= Sighting(
+      owner: owner,
+      rate: star.rate,
+      seen: 1,
+      batteries: owner == star.owner ? star.batteries : 0,
+    );
+  }
+  return state;
 }
 
 /// The first round with these [stars], as each player knows them.
-GameState firstRound(GameConfig config, List<Star> stars, Rng rng) {
+GameState firstRound(
+  GameConfig config,
+  List<Star> stars,
+  Rng rng, {
+  List<Pact> pacts = const [],
+}) {
   final players = config.players;
   final memory = [for (var p = 0; p < players; p++) <int, Sighting>{}];
   for (final (player, known) in memory.indexed) {
@@ -59,5 +83,6 @@ GameState firstRound(GameConfig config, List<Star> stars, Rng rng) {
     history: [tally(stars, const [], players)],
     rng: rng,
     deeds: List.filled(players, const Deeds()),
+    pacts: pacts,
   );
 }

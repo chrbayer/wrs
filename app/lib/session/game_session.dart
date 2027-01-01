@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_core/wrs_core.dart';
 
+import 'campaign.dart';
 import 'training.dart';
 
 /// Who plays a place. The names are part of saved games.
@@ -149,6 +150,7 @@ class LocalSession extends GameSession {
     required this.seats,
     List<String>? names,
     this.training,
+    this.mission,
   }) : assert(seats.length == _state.players),
        names = names ?? [for (final _ in seats) ''],
        _reports = [for (final _ in seats) []] {
@@ -172,6 +174,10 @@ class LocalSession extends GameSession {
       ],
       training = switch (j['training']) {
         final Map<String, dynamic> t => Training.fromJson(t),
+        _ => null,
+      },
+      mission = switch (j['mission']) {
+        final Map<String, dynamic> m => MissionRun.fromJson(m),
         _ => null,
       },
       _current = j['current'] as int,
@@ -205,13 +211,19 @@ class LocalSession extends GameSession {
   /// Only in exercises, which end as soon as their goal is reached.
   final Training? training;
 
+  /// The same in the campaign.
+  final MissionRun? mission;
+
+  /// Null in all other games.
+  Goal? get goal => training?.exercise.goal ?? mission?.goal;
+
   @override
-  bool get isWon =>
-      super.isWon || (training?.exercise.goal.isReached(view) ?? false);
+  bool get isWon => super.isWon || (goal?.isReached(view) ?? false);
   @override
   bool get isOver =>
       super.isOver ||
-      training != null && (isWon || training!.exercise.goal.isLost(view));
+      goal != null &&
+          (isWon || goal!.isLost(view) || (mission?.isLost(view) ?? false));
 
   /// The human whose turn it is.
   late int _current;
@@ -264,6 +276,7 @@ class LocalSession extends GameSession {
     'seats': [for (final s in seats) s.name],
     if (names.any((n) => n.isNotEmpty)) 'names': names,
     'training': ?training?.toJson(),
+    'mission': ?mission?.toJson(),
     'current': _current,
     'given': {
       for (final MapEntry(:key, :value) in _given.entries)

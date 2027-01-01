@@ -13,6 +13,7 @@ One home star, a few ships and unknown stars all around. Conquer them, develop t
 * Fog: you only see what is near your stars, and your radar reports foreign fleets
 * Pacts with joint attacks and shared sight
 * Uprisings slow down whoever grows too fast
+* A campaign: seven missions with a story of their own, at three levels
 * Nine short exercises to begin with, awards to collect, and an illustrated manual in the app
 * Curves and statistics after every game
 

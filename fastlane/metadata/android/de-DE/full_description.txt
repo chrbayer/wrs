@@ -13,6 +13,7 @@ Ein Heimatstern, ein paar Schiffe und ringsum unbekannte Sterne. Erobere sie, ba
 * Nebel: Du siehst nur, was in der Nähe deiner Sterne liegt, und dein Radar meldet fremde Flotten
 * Bündnisse mit gemeinsamen Angriffen und geteilter Sicht
 * Aufstände bremsen, wer zu schnell zu groß wird
+* Eine Kampagne: sieben Missionen mit eigener Geschichte, in drei Schwierigkeiten
 * Neun kurze Übungen zum Einstieg, Erfolge zum Sammeln, dazu eine bebilderte Anleitung in der App
 * Nach jeder Partie eine Auswertung mit Kurven und Statistik
 

@@ -1427,7 +1427,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get awardsNote =>
-      'Finished games count in which you are the only human at this device, online as well. Exercises count only for their own award.';
+      'Finished games count in which you are the only human at this device, online as well. Exercises and missions count only for their own awards.';
 
   @override
   String get mdFirstStar => 'First star';
@@ -1837,4 +1837,289 @@ class AppLocalizationsEn extends AppLocalizations {
   String computerKind(String kind) {
     return 'Computer: $kind';
   }
+
+  @override
+  String get campaign => 'Campaign';
+
+  @override
+  String get campaignTitle => 'The silent stars';
+
+  @override
+  String get campaignIntro =>
+      'One after another, the beacons go out in the League of Mira. A story in seven missions with the standard rules. Each begins with forces of its own, and the next one opens once the one before is done.';
+
+  @override
+  String get campaignHint =>
+      'Extra goals stay done and can also be collected one by one. If the opponent is gone, the goal is always reached.';
+
+  @override
+  String get campaignDone =>
+      'The campaign is done. All beacons are burning again.';
+
+  @override
+  String get toCampaign => 'To the campaign';
+
+  @override
+  String missionN(int n, String name) {
+    return 'Mission $n: $name';
+  }
+
+  @override
+  String get missionLocked => 'Complete the mission before first';
+
+  @override
+  String missionExtras(int n, int all) {
+    return 'Extra goals: $n of $all';
+  }
+
+  @override
+  String missionWonOn(String level) {
+    return 'Completed on: $level';
+  }
+
+  @override
+  String get missionWon => 'Mission accomplished';
+
+  @override
+  String get missionFailed => 'Mission failed';
+
+  @override
+  String get missionLate =>
+      'Time is up. Try once more, perhaps by a more direct way or at an easier level.';
+
+  @override
+  String missionFallen(String name) {
+    return '$name has fallen. Try once more and gather ships there earlier.';
+  }
+
+  @override
+  String get missionNext => 'Next mission';
+
+  @override
+  String get missionOrders => 'Orders';
+
+  @override
+  String missionLimit(int n) {
+    return 'No more than $n rounds';
+  }
+
+  @override
+  String roundsLeft(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n rounds left',
+      one: 'last round',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String missionHoldTime(int n) {
+    return 'Hold out for $n rounds';
+  }
+
+  @override
+  String get levelEasy => 'Easy';
+
+  @override
+  String get levelNormal => 'Normal';
+
+  @override
+  String get levelHard => 'Hard';
+
+  @override
+  String goalHold(String name) {
+    return 'Goal: hold $name';
+  }
+
+  @override
+  String goalFree(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Goal: $n stars left to free',
+      one: 'Goal: 1 star left to free',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String goalTopple(String name) {
+    return 'Goal: defeat $name';
+  }
+
+  @override
+  String bonusWithin(int n) {
+    return 'Done within $n rounds';
+  }
+
+  @override
+  String get bonusLoseNone => 'No star lost';
+
+  @override
+  String bonusOwnToo(String names) {
+    return '$names are yours at the end';
+  }
+
+  @override
+  String bonusFewLosses(int n) {
+    return 'No more than $n ships lost';
+  }
+
+  @override
+  String bonusDestroy(int n) {
+    return 'At least $n ships destroyed';
+  }
+
+  @override
+  String get bonusTogether => 'A star taken together with Oriel';
+
+  @override
+  String get bonusSpare => 'Oriel is still there at the end';
+
+  @override
+  String namesAnd(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String get mdCampaign => 'The lights are on';
+
+  @override
+  String mdCampaignHint(int n) {
+    return 'Completed all $n missions of the campaign';
+  }
+
+  @override
+  String get mdCampaignAll => 'Nothing left out';
+
+  @override
+  String mdCampaignAllHint(int n) {
+    return 'Completed all $n extra goals of the campaign';
+  }
+
+  @override
+  String get msSilence => 'No signal';
+
+  @override
+  String get msSilenceAbout => 'Find out what has happened in the fog';
+
+  @override
+  String get msSilenceBefore =>
+      'A beacon burns at every star in the League of Mira, and has for generations. Three days ago the one at Tarn went out, last night the one at Esk. Nobody answers.\n\nFly there and find out what has happened.';
+
+  @override
+  String get msSilenceGoal => 'Take back Tarn and Esk.';
+
+  @override
+  String get msSilenceAfter =>
+      'The beacons of Tarn and Esk burn again. The strangers call themselves Korvath. One more star is crossed out on their maps: Brigg.';
+
+  @override
+  String get msBrigg => 'Hold Brigg';
+
+  @override
+  String get msBriggAbout => 'One star against two fleets';
+
+  @override
+  String get msBriggBefore =>
+      'Brigg is the gate to the League, and Korvath is coming from two sides. A relief fleet is on its way, but still far off.\n\nBuild batteries, gather your ships and hold out.';
+
+  @override
+  String msBriggGoal(int n) {
+    return 'Hold Brigg for $n rounds. If the star falls, all is lost.';
+  }
+
+  @override
+  String get msBriggAfter =>
+      'Brigg stands. Intercepted messages now show where the ships come from: a shipyard far out, beyond the void.';
+
+  @override
+  String get msPassage => 'Beyond the void';
+
+  @override
+  String get msPassageAbout => 'A long way and little time';
+
+  @override
+  String get msPassageBefore =>
+      'There is almost nothing between Brigg and the shipyard, only a few barren stars. Those who fly the way without a stop arrive tired.\n\nKorvath does not expect you. Take Holm, the star in front of the shipyard, before that changes.';
+
+  @override
+  String get msPassageGoal => 'Conquer Holm.';
+
+  @override
+  String get msPassageAfter =>
+      'With Holm, the shipyard falls too. Its stores hold no ore but grain, gathered from occupied stars. People there are starving.';
+
+  @override
+  String get msHunger => 'Empty stores';
+
+  @override
+  String get msHungerAbout => 'Grow while there is unrest at home';
+
+  @override
+  String get msHungerBefore =>
+      'Korvath is far away and weak here. But the stores of the freed stars are empty, and the hungry do not ask which flag is flying. There is unrest everywhere.\n\nRaise enough to supply everybody, and leave enough ships behind.';
+
+  @override
+  String msHungerGoal(int n) {
+    return 'Bring your stars to a production of $n together.';
+  }
+
+  @override
+  String get msHungerAfter =>
+      'The stores are filling up, and word gets around. From Oriel, the people of traders, comes a ship with a white lamp at its bow.';
+
+  @override
+  String get msOriel => 'The white lamp';
+
+  @override
+  String get msOrielAbout => 'Two against Korvath';
+
+  @override
+  String get msOrielBefore =>
+      'So far Oriel has traded with everybody and fought nobody. Now the ships of Korvath stand at its door too.\n\nOffer a pact with the handshake at the top. Alone it will be hard for both of you.';
+
+  @override
+  String get msOrielGoal =>
+      'Drive Korvath out of Anker, Vell and Grat. What Oriel takes counts too.';
+
+  @override
+  String get msOrielAfter =>
+      'Oriel knows Korvath better than many would like. Their sun is dying, it is said. The way there leads through Skarn.';
+
+  @override
+  String get msSkarn => 'The ring of Skarn';
+
+  @override
+  String get msSkarnAbout => 'Through two bars with bombers';
+
+  @override
+  String get msSkarnBefore =>
+      'Skarn is a fortress, and Wall and Zinne lie in front of it like two bars. Nobody has ever overcome so many batteries.\n\nYou will not get through without bombers. Take one of the bars first and then Skarn.';
+
+  @override
+  String get msSkarnGoal => 'Conquer Skarn.';
+
+  @override
+  String get msSkarnAfter =>
+      'In Skarn there is a map with all the beacons of the League. Korvath did not put them out to blind you. They needed the energy.';
+
+  @override
+  String get msNightfall => 'Nightfall';
+
+  @override
+  String get msNightfallAbout => 'The last light of Korvath';
+
+  @override
+  String get msNightfallBefore =>
+      'The sun of Korvath has almost gone out. Their worlds are freezing, and their fleet takes what it needs to survive. Nobody has answered your offers.\n\nEnd the war, together with Oriel. Only then can anybody help.';
+
+  @override
+  String get msNightfallGoal => 'Defeat Korvath until it owns no star.';
+
+  @override
+  String get msNightfallAfter =>
+      'Korvath lays down its arms. The first ships land that very evening, with grain, blankets and room for everybody.\n\nA year later all beacons burn again in the League of Mira. Above Nachtfall there is a new one.';
 }

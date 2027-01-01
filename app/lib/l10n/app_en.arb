@@ -1128,7 +1128,7 @@
   "lessonFound": "Red is the enemy. You only know how many ships are there after a battle. Better send too many than too few.",
   "awardsGames": "Games",
   "awardsStandard": "Only with the standard rules",
-  "awardsNote": "Finished games count in which you are the only human at this device, online as well. Exercises count only for their own award.",
+  "awardsNote": "Finished games count in which you are the only human at this device, online as well. Exercises and missions count only for their own awards.",
   "mdFirstStar": "First star",
   "mdFirstStarHint": "Took a star",
   "mdFirstWin": "First victory",
@@ -1324,5 +1324,219 @@
   "careerDestroyed": "Ships destroyed",
   "computerAny": "Computers in online games",
   "computerKind": "Computer: {kind}",
-  "@computerKind": {"placeholders": {"kind": {"type": "String"}}}
+  "@computerKind": {"placeholders": {"kind": {"type": "String"}}},
+  "campaign": "Campaign",
+  "campaignTitle": "The silent stars",
+  "campaignIntro": "One after another, the beacons go out in the League of Mira. A story in seven missions with the standard rules. Each begins with forces of its own, and the next one opens once the one before is done.",
+  "campaignHint": "Extra goals stay done and can also be collected one by one. If the opponent is gone, the goal is always reached.",
+  "campaignDone": "The campaign is done. All beacons are burning again.",
+  "toCampaign": "To the campaign",
+  "missionN": "Mission {n}: {name}",
+  "@missionN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "missionLocked": "Complete the mission before first",
+  "missionExtras": "Extra goals: {n} of {all}",
+  "@missionExtras": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "all": {
+        "type": "int"
+      }
+    }
+  },
+  "missionWonOn": "Completed on: {level}",
+  "@missionWonOn": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "missionWon": "Mission accomplished",
+  "missionFailed": "Mission failed",
+  "missionLate": "Time is up. Try once more, perhaps by a more direct way or at an easier level.",
+  "missionFallen": "{name} has fallen. Try once more and gather ships there earlier.",
+  "@missionFallen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "missionNext": "Next mission",
+  "missionOrders": "Orders",
+  "missionLimit": "No more than {n} rounds",
+  "@missionLimit": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "roundsLeft": "{n, plural, =1{last round} other{{n} rounds left}}",
+  "@roundsLeft": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "missionHoldTime": "Hold out for {n} rounds",
+  "@missionHoldTime": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "levelEasy": "Easy",
+  "levelNormal": "Normal",
+  "levelHard": "Hard",
+  "goalHold": "Goal: hold {name}",
+  "@goalHold": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "goalFree": "{n, plural, =1{Goal: 1 star left to free} other{Goal: {n} stars left to free}}",
+  "@goalFree": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "goalTopple": "Goal: defeat {name}",
+  "@goalTopple": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bonusWithin": "Done within {n} rounds",
+  "@bonusWithin": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusLoseNone": "No star lost",
+  "bonusOwnToo": "{names} are yours at the end",
+  "@bonusOwnToo": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "bonusFewLosses": "No more than {n} ships lost",
+  "@bonusFewLosses": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusDestroy": "At least {n} ships destroyed",
+  "@bonusDestroy": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bonusTogether": "A star taken together with Oriel",
+  "bonusSpare": "Oriel is still there at the end",
+  "namesAnd": "{first} and {last}",
+  "@namesAnd": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "mdCampaign": "The lights are on",
+  "mdCampaignHint": "Completed all {n} missions of the campaign",
+  "@mdCampaignHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mdCampaignAll": "Nothing left out",
+  "mdCampaignAllHint": "Completed all {n} extra goals of the campaign",
+  "@mdCampaignAllHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "msSilence": "No signal",
+  "msSilenceAbout": "Find out what has happened in the fog",
+  "msSilenceBefore": "A beacon burns at every star in the League of Mira, and has for generations. Three days ago the one at Tarn went out, last night the one at Esk. Nobody answers.\n\nFly there and find out what has happened.",
+  "msSilenceGoal": "Take back Tarn and Esk.",
+  "msSilenceAfter": "The beacons of Tarn and Esk burn again. The strangers call themselves Korvath. One more star is crossed out on their maps: Brigg.",
+  "msBrigg": "Hold Brigg",
+  "msBriggAbout": "One star against two fleets",
+  "msBriggBefore": "Brigg is the gate to the League, and Korvath is coming from two sides. A relief fleet is on its way, but still far off.\n\nBuild batteries, gather your ships and hold out.",
+  "msBriggGoal": "Hold Brigg for {n} rounds. If the star falls, all is lost.",
+  "@msBriggGoal": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "msBriggAfter": "Brigg stands. Intercepted messages now show where the ships come from: a shipyard far out, beyond the void.",
+  "msPassage": "Beyond the void",
+  "msPassageAbout": "A long way and little time",
+  "msPassageBefore": "There is almost nothing between Brigg and the shipyard, only a few barren stars. Those who fly the way without a stop arrive tired.\n\nKorvath does not expect you. Take Holm, the star in front of the shipyard, before that changes.",
+  "msPassageGoal": "Conquer Holm.",
+  "msPassageAfter": "With Holm, the shipyard falls too. Its stores hold no ore but grain, gathered from occupied stars. People there are starving.",
+  "msHunger": "Empty stores",
+  "msHungerAbout": "Grow while there is unrest at home",
+  "msHungerBefore": "Korvath is far away and weak here. But the stores of the freed stars are empty, and the hungry do not ask which flag is flying. There is unrest everywhere.\n\nRaise enough to supply everybody, and leave enough ships behind.",
+  "msHungerGoal": "Bring your stars to a production of {n} together.",
+  "@msHungerGoal": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "msHungerAfter": "The stores are filling up, and word gets around. From Oriel, the people of traders, comes a ship with a white lamp at its bow.",
+  "msOriel": "The white lamp",
+  "msOrielAbout": "Two against Korvath",
+  "msOrielBefore": "So far Oriel has traded with everybody and fought nobody. Now the ships of Korvath stand at its door too.\n\nOffer a pact with the handshake at the top. Alone it will be hard for both of you.",
+  "msOrielGoal": "Drive Korvath out of Anker, Vell and Grat. What Oriel takes counts too.",
+  "msOrielAfter": "Oriel knows Korvath better than many would like. Their sun is dying, it is said. The way there leads through Skarn.",
+  "msSkarn": "The ring of Skarn",
+  "msSkarnAbout": "Through two bars with bombers",
+  "msSkarnBefore": "Skarn is a fortress, and Wall and Zinne lie in front of it like two bars. Nobody has ever overcome so many batteries.\n\nYou will not get through without bombers. Take one of the bars first and then Skarn.",
+  "msSkarnGoal": "Conquer Skarn.",
+  "msSkarnAfter": "In Skarn there is a map with all the beacons of the League. Korvath did not put them out to blind you. They needed the energy.",
+  "msNightfall": "Nightfall",
+  "msNightfallAbout": "The last light of Korvath",
+  "msNightfallBefore": "The sun of Korvath has almost gone out. Their worlds are freezing, and their fleet takes what it needs to survive. Nobody has answered your offers.\n\nEnd the war, together with Oriel. Only then can anybody help.",
+  "msNightfallGoal": "Defeat Korvath until it owns no star.",
+  "msNightfallAfter": "Korvath lays down its arms. The first ships land that very evening, with grain, blankets and room for everybody.\n\nA year later all beacons burn again in the League of Mira. Above Nachtfall there is a new one."
 }

@@ -431,6 +431,8 @@ void main() {
       begin();
       await openApp(tester, store, language: language);
       await tester.scrollUntilVisible(find.text(manual), 100);
+      await tester.ensureVisible(find.text(manual));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(manual));
       await tester.pumpAndSettle();
       final l = AppLocalizations.of(tester.element(find.byType(ManualScreen)));

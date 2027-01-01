@@ -1,16 +1,19 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:turn_frame_app/turn_frame_app.dart';
 
 import '../l10n/app_localizations.dart';
+import '../session/campaign.dart';
 import '../session/training.dart';
 import '../theme.dart';
 import '../version.dart';
 import 'ships.dart';
 
 part 'exercise_scenery.dart';
+part 'mission_scenery.dart';
 
 /// The name of the game above a sun and its planet.
 class GameBanner extends StatelessWidget {
