@@ -240,7 +240,7 @@ void main() {
       final store = newStore();
       await openApp(tester, store, size: size);
       await picture(tester, '$name-neu-hier');
-      await tester.tap(find.text('Übungen'));
+      await tester.tap(find.text('Missionen'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-uebungen');
       await tester.tap(find.text('Erste Flotte'));
@@ -299,11 +299,21 @@ void main() {
       await picture(tester, '$name-bilanz');
       await tester.pumpWidget(const SizedBox());
       await openApp(tester, store, size: size);
+      await tester.tap(find.text('Missionen'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Übungen'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Zu zweit stärker'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Zu zweit stärker'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
       await picture(tester, '$name-uebungen-standard');
-      await tester.scrollUntilVisible(find.text('Im Nebel'), -100);
+      await tester.scrollUntilVisible(
+        find.text('Im Nebel'),
+        -100,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.ensureVisible(find.text('Im Nebel'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Im Nebel'));
@@ -330,7 +340,11 @@ void main() {
     testWidgets('$name, campaign', (tester) async {
       final store = newStore();
       await openApp(tester, store, size: size);
-      await tester.tap(find.text('Kampagne'));
+      await tester.tap(find.text('Missionen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kampagnen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Die stillen Sterne'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-kampagne');
       await tester.pumpWidget(const SizedBox());
@@ -344,7 +358,12 @@ void main() {
         }
       }
       await openApp(tester, store, size: size);
-      await tester.tap(find.text('Kampagne'));
+      await tester.tap(find.text('Missionen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kampagnen'));
+      await tester.pumpAndSettle();
+      await picture(tester, '$name-kampagnen');
+      await tester.tap(find.text('Die stillen Sterne'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-kampagne-halb');
       for (final (title, part) in [

@@ -1,6 +1,6 @@
 # Kampagne „Die stillen Sterne“
 
-Sieben Missionen mit den Standardregeln, allein gegen Computer. Code: `app/lib/session/campaign.dart` (Karten, Ziele, Fristen), `app/lib/screens/campaign_screen.dart` (Seite), `app/lib/screens/mission_scenery.dart` (Bilder und Sternkarte). Texte: `ms…` in den `.arb`-Dateien.
+Sieben Missionen mit den Standardregeln, allein gegen Computer. Zu finden auf der Startseite unter „Missionen“, Reiter „Kampagnen“. Code: `app/lib/session/campaign.dart` (Karten, Ziele, Fristen), `app/lib/screens/campaign_screen.dart` (Seite), `app/lib/screens/mission_scenery.dart` (Bilder und Sternkarte). Texte: `ms…` in den `.arb`-Dateien.
 
 ## Grundsätze
 

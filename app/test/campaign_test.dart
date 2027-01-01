@@ -150,10 +150,32 @@ void main() {
     );
   });
 
+  testWidgets('only who is new begins with the exercises', (tester) async {
+    final store = SaveStore(MemoryStorage());
+    await openApp(tester, store);
+    expect(find.textContaining('Neu hier?'), findsOneWidget);
+    await tester.tap(find.text('Missionen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Erste Flotte'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    await store.career.note(nearlyWon(Mission.silence));
+    await openApp(tester, store);
+    expect(find.textContaining('Neu hier?'), findsNothing);
+    await tester.tap(find.text('Missionen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Die stillen Sterne'), findsOneWidget);
+    expect(find.text('1 von 7 geschafft'), findsOneWidget);
+  });
+
   testWidgets('a mission opens the next one', (tester) async {
     final store = SaveStore(MemoryStorage());
     await openApp(tester, store);
-    await tester.tap(find.text('Kampagne'));
+    await tester.tap(find.text('Missionen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kampagnen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Die stillen Sterne'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Haltet Brigg'), 100);
     await tester.ensureVisible(find.text('Haltet Brigg'));
@@ -168,7 +190,11 @@ void main() {
     await openApp(tester, store);
     // Not in the list of games.
     expect(find.text('Noch keine Spiele.'), findsOneWidget);
-    await tester.tap(find.text('Kampagne'));
+    await tester.tap(find.text('Missionen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kampagnen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Die stillen Sterne'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Kein Signal'), 100);
     await tester.ensureVisible(find.text('Kein Signal'));

@@ -10,15 +10,13 @@ import '../session/backup.dart';
 import '../session/career.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
-import '../session/training.dart';
 import '../settings.dart';
 import '../texts.dart';
-import 'campaign_screen.dart';
 import 'game_screen.dart';
 import 'manual_screen.dart';
+import 'missions_screen.dart';
 import 'new_game_screen.dart';
 import 'scenery.dart';
-import 'training_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.store, required this.online});
@@ -33,7 +31,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<SaveInfo>? _games;
   Map<Medal, int> _medals = const {};
-  Set<Exercise> _exercises = const {};
+
+  /// Whether any exercise or mission was ever done.
+  bool _hasGoals = false;
   List<Outcome> _outcomes = const [];
 
   @override
@@ -48,13 +48,16 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!g.isExercise) g,
     ];
     final medals = await widget.store.career.medals();
-    final exercises = await widget.store.career.exercises();
+    final career = widget.store.career;
+    final hasGoals =
+        (await career.exercises()).isNotEmpty ||
+        (await career.missions()).isNotEmpty;
     final outcomes = await widget.store.career.outcomes();
     if (!mounted) return;
     setState(() {
       _games = games;
       _medals = medals;
-      _exercises = exercises;
+      _hasGoals = hasGoals;
       _outcomes = outcomes;
     });
   }
@@ -94,14 +97,15 @@ class _HomeScreenState extends State<HomeScreen> {
     showMessage(context, AppLocalizations.of(context).loadFailed);
   }
 
-  Future<void> _train() => _show(TrainingScreen(store: widget.store));
+  /// Whether the player has never played.
+  bool get _isNew => (_games?.isEmpty ?? false) && !_hasGoals;
 
-  Future<void> _campaign() => _show(CampaignScreen(store: widget.store));
-
-  Future<void> _show(Widget page) async {
+  Future<void> _missions() async {
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => page),
+      MaterialPageRoute<void>(
+        builder: (_) => MissionsScreen(store: widget.store, isNew: _isNew),
+      ),
     );
     await _refresh();
   }
@@ -141,7 +145,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), f = FrameLocalizations.of(context);
     final last = _games?.where((g) => !g.isOver).firstOrNull;
-    final isNew = (_games?.isEmpty ?? false) && _exercises.isEmpty;
     final awards = l.awardGroups(_medals);
     return StartPage(
       banner: GameBanner(
@@ -156,23 +159,12 @@ class _HomeScreenState extends State<HomeScreen> {
       play: OnlineGames(
         store: widget.online,
         onReturn: _refresh,
-        menu: [
-          PlayButtons(onNew: _new, last: last == null ? null : _saved(l, last)),
-          const SizedBox(height: 12),
-          MenuButton(
-            icon: Icons.school_outlined,
-            label: l.training,
-            invitation: isNew ? l.trainingNew : null,
-            onPressed: _train,
-          ),
-          const SizedBox(height: 12),
-          MenuButton(
-            icon: Icons.auto_stories_outlined,
-            label: l.campaign,
-            onPressed: _campaign,
-          ),
-          const SizedBox(height: 12),
-        ],
+        menu: PlayMenu(
+          onNew: _new,
+          last: last == null ? null : _saved(l, last),
+          onMissions: _missions,
+          isNew: _isNew,
+        ),
       ),
       awards: AwardStrip(awards, onTap: _career),
       saved: SavedGames([

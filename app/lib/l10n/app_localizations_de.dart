@@ -1167,9 +1167,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get training => 'Übungen';
 
   @override
-  String get trainingNew => 'Neu hier? Die Übungen zeigen dir das Spiel.';
-
-  @override
   String get trainingBasicAbout =>
       'Nur Jäger und wenige Regeln. Hier lernst du alles, was du für ein erstes Spiel brauchst.';
 
@@ -1823,6 +1820,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get campaign => 'Kampagne';
+
+  @override
+  String get campaignsIntro =>
+      'Zusammenhängende Missionen mit einer Geschichte, allein gegen Computer.';
+
+  @override
+  String get campaignAbout =>
+      'Eins nach dem anderen erlöschen im Bund von Mira die Leuchtfeuer. Finde heraus, wer dahintersteckt.';
 
   @override
   String get campaignTitle => 'Die stillen Sterne';

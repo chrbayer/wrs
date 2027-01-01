@@ -1773,12 +1773,6 @@ abstract class AppLocalizations {
   /// **'Training'**
   String get training;
 
-  /// No description provided for @trainingNew.
-  ///
-  /// In en, this message translates to:
-  /// **'New here? The training shows you the game.'**
-  String get trainingNew;
-
   /// No description provided for @trainingBasicAbout.
   ///
   /// In en, this message translates to:
@@ -2840,6 +2834,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Campaign'**
   String get campaign;
+
+  /// No description provided for @campaignsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Missions that tell a story together, alone against computers.'**
+  String get campaignsIntro;
+
+  /// No description provided for @campaignAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'One after another, the beacons go out in the League of Mira. Find out who is behind it.'**
+  String get campaignAbout;
 
   /// No description provided for @campaignTitle.
   ///

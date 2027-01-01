@@ -5,25 +5,31 @@ import 'package:turn_frame_app/turn_frame_app.dart';
 import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
+import '../session/campaign.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../session/training.dart';
 import '../texts.dart';
+import 'campaign_screen.dart';
 import 'game_screen.dart';
 import 'result_screen.dart' show AfterGame;
 import 'scenery.dart';
 
-/// The exercises and how far the player has come.
-class TrainingScreen extends StatefulWidget {
-  const TrainingScreen({super.key, required this.store});
+/// The exercises and the campaign, and how far the player has come.
+class MissionsScreen extends StatefulWidget {
+  const MissionsScreen({super.key, required this.store, required this.isNew});
   final SaveStore store;
 
+  /// Whoever is new begins with the exercises.
+  final bool isNew;
+
   @override
-  State<TrainingScreen> createState() => _TrainingScreenState();
+  State<MissionsScreen> createState() => _MissionsScreenState();
 }
 
-class _TrainingScreenState extends State<TrainingScreen> {
+class _MissionsScreenState extends State<MissionsScreen> {
   Set<Exercise> _done = const {};
+  int _won = 0;
 
   /// The round of each that was begun, by its save. Null until it is known.
   Map<String, int>? _running;
@@ -36,10 +42,12 @@ class _TrainingScreenState extends State<TrainingScreen> {
 
   Future<void> _refresh() async {
     final done = await widget.store.career.exercises();
+    final won = await widget.store.career.missions();
     final saves = await widget.store.list();
     if (!mounted) return;
     setState(() {
       _done = done;
+      _won = won.length;
       _running = {
         for (final s in saves)
           if (s.isExercise && !s.isOver) s.id: s.round,
@@ -73,28 +81,58 @@ class _TrainingScreenState extends State<TrainingScreen> {
     showMessage(context, AppLocalizations.of(context).loadFailed);
   }
 
+  Future<void> _openCampaign() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => CampaignScreen(store: widget.store),
+      ),
+    );
+    await _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final running = _running;
-    return MissionsPage(
-      title: l.training,
-      intro: l.trainingIntro,
-      groups: running == null
+    return MissionsHome(
+      isNew: widget.isNew,
+      exercises: running == null
           ? null
-          : [
-              for (final rules in RuleSet.values)
-                MissionGroup(
-                  title: rules.isBasic ? l.rulesBasic : l.rulesStandard,
-                  about: rules.isBasic
-                      ? l.trainingBasicAbout
-                      : l.trainingStandardAbout,
-                  missions: [
-                    for (final e in Exercise.values)
-                      if (e.rules == rules) _entry(l, e, running[e.saveId]),
-                  ],
+          : MissionsArea(
+              about: l.trainingIntro,
+              children: [
+                for (final rules in RuleSet.values)
+                  MissionGroupView(
+                    MissionGroup(
+                      title: rules.isBasic ? l.rulesBasic : l.rulesStandard,
+                      about: rules.isBasic
+                          ? l.trainingBasicAbout
+                          : l.trainingStandardAbout,
+                      missions: [
+                        for (final e in Exercise.values)
+                          if (e.rules == rules) _entry(l, e, running[e.saveId]),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+      campaigns: running == null
+          ? null
+          : MissionsArea(
+              about: l.campaignsIntro,
+              children: [
+                CampaignCard(
+                  picture: const MissionScenery(Mission.brigg),
+                  title: l.campaignTitle,
+                  rules: l.rulesName(RuleSet.standard),
+                  about: l.campaignAbout,
+                  done: _won,
+                  all: Mission.values.length,
+                  onTap: _openCampaign,
                 ),
-            ],
+              ],
+            ),
     );
   }
 

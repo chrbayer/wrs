@@ -23,7 +23,7 @@ class OnlineGames extends StatelessWidget {
   });
 
   final OnlineStore store;
-  final List<Widget> menu;
+  final frame.PlayMenu menu;
   final VoidCallback onReturn;
 
   @override
