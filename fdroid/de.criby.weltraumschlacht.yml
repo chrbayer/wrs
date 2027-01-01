@@ -12,9 +12,9 @@ RepoType: git
 Repo: https://github.com/chrbayer/wrs.git
 
 Builds:
-  - versionName: 0.10.2
-    versionCode: 10021
-    commit: 73524f969250111ed0a6b2b44ee8eb5c4a625f7d
+  - versionName: 0.10.3
+    versionCode: 10031
+    commit: 57af4c687e43a0a776dc7a20f642c3d5afedb022
     submodules: true
     sudo:
       - mkdir -p /home/chrbayer
@@ -50,9 +50,9 @@ Builds:
       - popd
       - mv $repo de.criby.weltraumschlacht
 
-  - versionName: 0.10.2
-    versionCode: 10022
-    commit: 73524f969250111ed0a6b2b44ee8eb5c4a625f7d
+  - versionName: 0.10.3
+    versionCode: 10032
+    commit: 57af4c687e43a0a776dc7a20f642c3d5afedb022
     submodules: true
     sudo:
       - mkdir -p /home/chrbayer
@@ -88,9 +88,9 @@ Builds:
       - popd
       - mv $repo de.criby.weltraumschlacht
 
-  - versionName: 0.10.2
-    versionCode: 10023
-    commit: 73524f969250111ed0a6b2b44ee8eb5c4a625f7d
+  - versionName: 0.10.3
+    versionCode: 10033
+    commit: 57af4c687e43a0a776dc7a20f642c3d5afedb022
     submodules: true
     sudo:
       - mkdir -p /home/chrbayer
@@ -135,5 +135,5 @@ VercodeOperation:
   - 10 * %c + 2
   - 10 * %c + 3
 UpdateCheckData: app/pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 0.10.2
-CurrentVersionCode: 10023
+CurrentVersion: 0.10.3
+CurrentVersionCode: 10033
