@@ -6,6 +6,7 @@ server/                  Server für Online-Spiele
 packages/wrs_core/       Regeln, Spielzustand, Kartengenerator
 packages/wrs_ai/         Computergegner, Simulator
 packages/wrs_protocol/   Nachrichten zwischen App und Server, dazu der Client
+tool/art/make_icons.py   zeichnet das Icon für alle Plattformen (braucht rsvg-convert und ImageMagick)
 ```
 
 `wrs_core` hängt von nichts ab, `wrs_ai` und `wrs_protocol` nur davon. Der Aufbau folgt Fogfront (`~/Empire`).

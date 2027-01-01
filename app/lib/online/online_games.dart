@@ -152,14 +152,14 @@ class _OnlineGamesState extends State<OnlineGames> {
           label: Text(l.createOnline),
           style: style,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => _show(OpenGamesScreen(store: widget.store)),
           icon: const Icon(Icons.groups_outlined),
           label: Text(l.openGames),
           style: style,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => _show(JoinScreen(store: widget.store)),
           icon: const Icon(Icons.login),
@@ -167,7 +167,7 @@ class _OnlineGamesState extends State<OnlineGames> {
           style: style,
         ),
         if (_tickets.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
           Row(
             children: [
               Expanded(

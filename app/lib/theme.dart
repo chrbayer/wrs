@@ -17,10 +17,14 @@ Color colorOf(int? player) =>
     player == null ? neutralColor : _playerColors[player];
 
 ThemeData appTheme() {
-  final colors = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF2B6CB0),
-    brightness: Brightness.dark,
-  ).copyWith(surface: const Color(0xFF0D1422));
+  final colors =
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF2B6CB0),
+        brightness: Brightness.dark,
+      ).copyWith(
+        surface: const Color(0xFF0D1422),
+        surfaceContainerLow: const Color(0xFF18233A),
+      );
   return ThemeData(
     colorScheme: colors,
     scaffoldBackgroundColor: colors.surface,

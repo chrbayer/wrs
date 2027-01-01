@@ -85,7 +85,10 @@ void main() {
     expect(view.config.victory, Victory.conquest);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.text('Runde 1 · 4 Spieler · Klein'), findsOneWidget);
+    expect(
+      find.widgetWithText(Card, 'Runde 1 · 4 Spieler · Klein'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('ships are sent, taken back and sent again', (tester) async {

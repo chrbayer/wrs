@@ -1,0 +1,343 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../theme.dart';
+import '../version.dart';
+
+/// The name of the game above two fleets that meet near a planet.
+class TitleBanner extends StatelessWidget {
+  const TitleBanner(this.title, {super.key});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final height = (MediaQuery.sizeOf(context).height * 0.36).clamp(
+      170.0,
+      360.0,
+    );
+    return SizedBox(
+      height: height + top,
+      child: ClipRect(
+        child: CustomPaint(
+          painter: _SceneryPainter(theme.colorScheme.surface),
+          child: Padding(
+            padding: EdgeInsets.only(top: top),
+            child: Stack(
+              children: [
+                Align(
+                  alignment: const Alignment(0, -0.8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        title.toUpperCase(),
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 5,
+                          shadows: const [
+                            Shadow(blurRadius: 18, color: Color(0xFF4DA3FF)),
+                            Shadow(blurRadius: 4, color: space),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 12,
+                  bottom: 6,
+                  child: Text(
+                    appVersion,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SceneryPainter extends CustomPainter {
+  const _SceneryPainter(this.ground);
+
+  /// The color below the picture, into which it fades.
+  final Color ground;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // Everything keeps its size on very wide windows.
+    final unit = math.min(w, h * 1.5);
+    final middle = Offset(w / 2, h);
+    final sun = middle + Offset(-unit * 0.3, -h * 0.42);
+    final planet = middle + Offset(unit * 0.25, -h * 0.13);
+
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, h),
+          const [space, Color(0xFF101A38), Color(0xFF241B3D)],
+          const [0, 0.6, 1],
+        ),
+    );
+    _glow(canvas, Offset(w * 0.78, h * 0.3), unit * 0.6, const [
+      Color(0x3D5B3FA8),
+      Color(0x005B3FA8),
+    ]);
+    _glow(canvas, Offset(w * 0.12, h * 0.75), unit * 0.65, const [
+      Color(0x40C2553D),
+      Color(0x00C2553D),
+    ]);
+    _stars(canvas, size);
+    _sun(canvas, sun, unit);
+    _planet(canvas, planet, unit * 0.19, sun);
+    _battle(canvas, middle, h, unit);
+
+    canvas.drawRect(
+      Rect.fromLTRB(0, h * 0.82, w, h),
+      Paint()
+        ..shader = ui.Gradient.linear(Offset(0, h * 0.82), Offset(0, h), [
+          ground.withValues(alpha: 0),
+          ground,
+        ]),
+    );
+  }
+
+  void _glow(Canvas canvas, Offset at, double radius, List<Color> colors) =>
+      canvas.drawCircle(
+        at,
+        radius,
+        Paint()..shader = ui.Gradient.radial(at, radius, colors),
+      );
+
+  void _stars(Canvas canvas, Size size) {
+    final random = math.Random(4);
+    final count = (size.width * size.height / 900).clamp(80, 600).toInt();
+    for (var i = 0; i < count; i++) {
+      final bright = math.pow(random.nextDouble(), 4).toDouble();
+      canvas.drawCircle(
+        Offset(
+          random.nextDouble() * size.width,
+          random.nextDouble() * size.height,
+        ),
+        0.5 + 1.1 * bright,
+        Paint()
+          ..color = Color.lerp(
+            const Color(0xFFAFC8FF),
+            const Color(0xFFFFE9C9),
+            random.nextDouble(),
+          )!.withValues(alpha: 0.3 + 0.7 * bright),
+      );
+    }
+  }
+
+  void _sun(Canvas canvas, Offset at, double unit) {
+    _glow(canvas, at, unit * 0.42, const [
+      Color(0x80FFB347),
+      Color(0x00FF7A2F),
+    ]);
+    _glow(canvas, at, unit * 0.17, const [
+      Color(0xE6FFD98A),
+      Color(0x00FFB347),
+    ]);
+    final radius = unit * 0.068;
+    canvas.drawCircle(
+      at,
+      radius,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          at,
+          radius,
+          const [Color(0xFFFFFFF2), Color(0xFFFFEDB0), Color(0xFFFFC85C)],
+          const [0, 0.65, 1],
+        ),
+    );
+  }
+
+  void _planet(Canvas canvas, Offset at, double radius, Offset sun) {
+    final away = (at - sun) / (at - sun).distance;
+    _glow(canvas, at, radius * 1.3, const [
+      Color(0x994DA3FF),
+      Color(0x004DA3FF),
+    ]);
+    final disc = Path()..addOval(Rect.fromCircle(center: at, radius: radius));
+    _ring(canvas, at, radius, behind: true);
+    canvas
+      ..save()
+      ..clipPath(disc)
+      ..drawPaint(Paint()..color = const Color(0xFF2F6FB5))
+      ..translate(at.dx, at.dy)
+      ..rotate(-0.3);
+    // Bands of clouds.
+    final random = math.Random(11);
+    for (var y = -1.0; y < 1; y += 0.13) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset((random.nextDouble() - 0.5) * radius, y * radius),
+          width: radius * (1.4 + 1.4 * random.nextDouble()),
+          height: radius * (0.05 + 0.09 * random.nextDouble()),
+        ),
+        Paint()
+          ..color =
+              (random.nextBool()
+                      ? const Color(0xFF9CCBF2)
+                      : const Color(0xFF1C4A86))
+                  .withValues(alpha: 0.35)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.025),
+      );
+    }
+    canvas
+      ..restore()
+      // The side away from the sun lies in the dark.
+      ..drawPath(
+        disc,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            at - away * radius * 0.75,
+            radius * 1.75,
+            const [Color(0x40FFE2B0), Color(0x00000000), Color(0xF2050913)],
+            const [0, 0.35, 0.95],
+          ),
+      );
+    _ring(canvas, at, radius, behind: false);
+  }
+
+  void _ring(Canvas canvas, Offset at, double radius, {required bool behind}) {
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..rotate(-0.3);
+    for (final (size, width, color) in const [
+      (1.42, 0.05, Color(0x80BFD4EE)),
+      (1.56, 0.09, Color(0x66D9C7A8)),
+      (1.72, 0.03, Color(0x50BFD4EE)),
+    ]) {
+      canvas.drawArc(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: 2 * radius * size,
+          height: 2 * radius * size * 0.2,
+        ),
+        behind ? math.pi : 0,
+        math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = radius * width
+          ..color = color,
+      );
+    }
+    canvas.restore();
+  }
+
+  void _battle(Canvas canvas, Offset middle, double h, double unit) {
+    Offset at(double x, double y) => middle + Offset(x * unit, -y * h);
+    final blue = [
+      (at(0.1, 0.5), 0.055),
+      (at(0.23, 0.58), 0.04),
+      (at(0.2, 0.42), 0.04),
+      (at(0.34, 0.5), 0.03),
+      (at(0.35, 0.63), 0.026),
+    ];
+    final red = [
+      (at(-0.13, 0.24), 0.05),
+      (at(-0.26, 0.19), 0.038),
+      (at(-0.22, 0.32), 0.034),
+      (at(-0.38, 0.25), 0.028),
+    ];
+    final down = (red.first.$1 - blue.first.$1).direction;
+    for (final (from, to, color) in [
+      (blue.first.$1, red.first.$1, const Color(0xFF8CC6FF)),
+      (red[2].$1, blue[2].$1, const Color(0xFFFF9A85)),
+    ]) {
+      _shot(canvas, from, to, color, unit);
+    }
+    _glow(canvas, red.first.$1, unit * 0.06, const [
+      Color(0xCCFFE0A0),
+      Color(0x00FF7A2F),
+    ]);
+    for (final (place, size) in blue) {
+      _ship(canvas, place, size * unit, down, colorOf(0));
+    }
+    for (final (place, size) in red) {
+      _ship(canvas, place, size * unit, down + math.pi, colorOf(1));
+    }
+  }
+
+  void _shot(Canvas canvas, Offset from, Offset to, Color color, double unit) {
+    final start = Offset.lerp(from, to, 0.2)!,
+        end = Offset.lerp(from, to, 0.9)!;
+    for (final (width, paint) in [
+      (0.012, color.withValues(alpha: 0.3)),
+      (0.004, color),
+    ]) {
+      canvas.drawLine(
+        start,
+        end,
+        Paint()
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = math.max(1, unit * width)
+          ..color = paint,
+      );
+    }
+  }
+
+  /// A ship of length [size] that flies towards [direction].
+  void _ship(
+    Canvas canvas,
+    Offset at,
+    double size,
+    double direction,
+    Color color,
+  ) {
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..rotate(direction)
+      ..scale(size);
+    canvas.drawPath(
+      Path()
+        ..moveTo(-0.4, -0.12)
+        ..lineTo(-2.2, 0)
+        ..lineTo(-0.4, 0.12)
+        ..close(),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          const Offset(-0.4, 0),
+          const Offset(-2.2, 0),
+          [color.withValues(alpha: 0.8), color.withValues(alpha: 0)],
+        ),
+    );
+    Path half(double side) => Path()
+      ..moveTo(1, 0)
+      ..lineTo(0.1, 0.17 * side)
+      ..lineTo(-0.55, 0.62 * side)
+      ..lineTo(-0.4, 0.16 * side)
+      ..lineTo(-0.45, 0)
+      ..close();
+    canvas
+      ..drawPath(
+        half(-1),
+        Paint()..color = Color.lerp(color, Colors.white, 0.5)!,
+      )
+      ..drawPath(half(1), Paint()..color = Color.lerp(color, space, 0.35)!)
+      ..drawCircle(const Offset(-0.42, 0), 0.11, Paint()..color = Colors.white)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_SceneryPainter old) => old.ground != ground;
+}
