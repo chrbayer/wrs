@@ -821,29 +821,23 @@ packages:
   turn_frame:
     dependency: transitive
     description:
-      path: "packages/turn_frame"
-      ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      resolved-ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      url: "https://github.com/chrbayer/rundenspiel-geruest.git"
-    source: git
+      path: "frame/packages/turn_frame"
+      relative: true
+    source: path
     version: "0.0.0"
   turn_frame_app:
     dependency: transitive
     description:
-      path: "packages/turn_frame_app"
-      ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      resolved-ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      url: "https://github.com/chrbayer/rundenspiel-geruest.git"
-    source: git
+      path: "frame/packages/turn_frame_app"
+      relative: true
+    source: path
     version: "0.0.0"
   turn_frame_server:
     dependency: transitive
     description:
-      path: "packages/turn_frame_server"
-      ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      resolved-ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      url: "https://github.com/chrbayer/rundenspiel-geruest.git"
-    source: git
+      path: "frame/packages/turn_frame_server"
+      relative: true
+    source: path
     version: "0.0.0"
   typed_data:
     dependency: transitive

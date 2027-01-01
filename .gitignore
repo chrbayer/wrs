@@ -37,6 +37,3 @@ key.properties
 # Agent memory and work folder (local only)
 /MEMORY.md
 /build/agent/
-
-# For working on the shared frame at the same time, see docs/architektur.md
-pubspec_overrides.yaml

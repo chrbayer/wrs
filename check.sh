@@ -5,6 +5,10 @@ set -u
 cd "$(dirname "$0")"
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
+[ -e frame/pubspec.yaml ] || {
+  echo "The shared frame is missing: git submodule update --init" >&2
+  exit 1
+}
 flutter pub get >"$logs/get" 2>&1 || { cat "$logs/get"; exit 1; }
 
 run() { # name, folder, command...

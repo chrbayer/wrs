@@ -46,6 +46,10 @@ if $github; then
     || fail "Has to be built in /home/chrbayer/wrs, as F-Droid will do."
   [[ -z "$(git -C "$root" status --porcelain)" ]] \
     || fail "There are changes that are not committed."
+  # Otherwise nobody else could build this version.
+  git -C "$root/frame" fetch -q origin
+  [[ -n "$(git -C "$root/frame" branch -r --contains HEAD)" ]] \
+    || fail "The commit of the shared frame in frame/ is not on GitHub yet."
   commit=$(git -C "$root" rev-parse -q --verify "$tag^{commit}" || true)
   [[ -n "$commit" ]] || fail "There is no tag $tag."
   [[ "$(git -C "$root" rev-parse HEAD)" == "$commit" ]] || fail "HEAD is not $tag."

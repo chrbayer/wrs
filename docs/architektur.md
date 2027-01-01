@@ -15,7 +15,7 @@ tool/art/make_music.sh   macht aus einer Aufnahme die Musik der Startseite (brau
 
 ## Gemeinsames Gerüst
 
-Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository ([rundenspiel-geruest](https://github.com/chrbayer/rundenspiel-geruest), lokal in `~/rundenspiel-geruest`) und ist als Git-Paket mit vollem Commit-Hash eingebunden:
+Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository ([rundenspiel-geruest](https://github.com/chrbayer/rundenspiel-geruest)) und ist als Git-Submodul im Ordner `frame` eingebunden. F-Droid wünscht Submodule, weil es deren Code mitprüft.
 
 | Paket | benutzt von | Inhalt |
 |---|---|---|
@@ -28,7 +28,8 @@ Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository ([ru
 - Eine Sicherung (`weltraumschlacht-DATUM.json`) enthält Spiele, Tickets und Namen. Einlesen ergänzt nur: Vom selben Spiel bleibt der neuere Stand.
 - Der Server nennt Ablehnungen als Text. `ServerException.error` macht daraus den `ServerError` dieses Spiels.
 - Texte der gemeinsamen Seiten stehen im Gerüst, nicht in den `.arb`-Dateien der App.
-- **Neuer Stand:** erst das Gerüst hochladen, dann den Hash in `app`, `server` und `packages/wrs_protocol` (`pubspec.yaml`) zugleich ändern, dann `flutter pub get` und `./check.sh`. Zum gleichzeitigen Arbeiten an beidem dient eine `pubspec_overrides.yaml`, sie gehört nicht ins Git.
+- **Ändern:** Änderungen in `frame` wirken sofort im Spiel. Dort `./check.sh`, auf `main` committen und hochladen, danach hier `./check.sh` und `git add frame`. Das Spiel merkt sich den genauen Commit; er muss auf GitHub liegen, sonst kann niemand sonst das Spiel bauen.
+- Beim Klonen `git clone --recurse-submodules`, nachträglich `git submodule update --init`. Die Quellarchive von GitHub enthalten keine Submodule.
 
 ## Regelkern
 
