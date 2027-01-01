@@ -62,6 +62,7 @@ flutter pub get                                     # im Hauptordner, für alle 
 dart run wrs_ai:simulate games=2000 players=4       # Computer gegen Computer
 dart run wrs_ai:simulate games=2000 vary=attackOdds:1.6   # eine geänderte Zahl messen
 (cd app && flutter build web)                       # ebenso: linux, apk --debug
+./build_android.sh                                  # signierte APKs nach build/deliver, --github nur auf Auftrag
 server/build_docker.sh                              # Image mit Server und Web-Version, --push nur auf Auftrag
 ```
 
@@ -72,6 +73,7 @@ server/build_docker.sh                              # Image mit Server und Web-V
 | `docs/regeln.md` | **geltende Regeln** und bewusste Abweichungen vom Godot-Spiel |
 | `docs/architektur.md` | Aufbau, Gründe, Netzwerk |
 | `docs/server.md` | Server bauen und betreiben |
+| `RELEASE.md` | Android-Version signieren und veröffentlichen, Weg zu F-Droid |
 | `NEUBAU-MECHANIKEN.md` | alle Mechaniken nach Stufe 1, Stufe 2, Option |
 | `REQUIREMENTS.md` | Anforderungen des Godot-Spiels als Vorlage; Abweichungen des Neubaus in der betroffenen Zeile hinter „➜ Neubau:“ |
 | `BALANCE-ANALYSE.md`, `FUT-*.md`, `ToDo.md` | Godot-Spiel, nur Vorlage; nicht weiterpflegen |
