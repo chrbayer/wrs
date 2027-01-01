@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:turn_frame_app/turn_frame_app.dart';
 
 import '../l10n/app_localizations.dart';
+import '../session/training.dart';
 import '../theme.dart';
 import '../version.dart';
 import 'ships.dart';
+
+part 'exercise_scenery.dart';
 
 /// The name of the game above a sun and its planet.
 class GameBanner extends StatelessWidget {
@@ -66,7 +69,7 @@ class EndPicture extends StatelessWidget {
 
 typedef _End = ({bool won, Color winner, Color loser});
 
-class _SceneryPainter extends CustomPainter {
+class _SceneryPainter extends _SpacePainter {
   const _SceneryPainter(this.ground, {this.end});
 
   /// Null for the title.
@@ -120,17 +123,6 @@ class _SceneryPainter extends CustomPainter {
         ]),
     );
   }
-
-  void _sky(Canvas canvas, Size size, List<Color> colors) => canvas.drawRect(
-    Offset.zero & size,
-    Paint()
-      ..shader = ui.Gradient.linear(
-        Offset.zero,
-        Offset(0, size.height),
-        colors,
-        const [0, 0.55, 1],
-      ),
-  );
 
   /// The own fleet comes home at sunrise.
   void _victory(Canvas canvas, Size size, double unit, _End end) {
@@ -306,6 +298,60 @@ class _SceneryPainter extends CustomPainter {
     }
   }
 
+  void _battle(Canvas canvas, Offset middle, double h, double unit) {
+    Offset at(double x, double y) => middle + Offset(x * unit, -y * h);
+    final blue = [
+      (at(0.1, 0.5), 0.055),
+      (at(0.23, 0.58), 0.04),
+      (at(0.2, 0.42), 0.04),
+      (at(0.34, 0.5), 0.03),
+      (at(0.35, 0.63), 0.026),
+    ];
+    final red = [
+      (at(-0.13, 0.24), 0.05),
+      (at(-0.26, 0.19), 0.038),
+      (at(-0.22, 0.32), 0.034),
+      (at(-0.38, 0.25), 0.028),
+    ];
+    final down = (red.first.$1 - blue.first.$1).direction;
+    for (final (from, to, color) in [
+      (blue.first.$1, red.first.$1, const Color(0xFF8CC6FF)),
+      (red[2].$1, blue[2].$1, const Color(0xFFFF9A85)),
+    ]) {
+      _shot(canvas, from, to, color, unit);
+    }
+    _glow(canvas, red.first.$1, unit * 0.06, const [
+      Color(0xCCFFE0A0),
+      Color(0x00FF7A2F),
+    ]);
+    for (final (place, size) in blue) {
+      paintFighter(canvas, place, size * unit, down, colorOf(0));
+    }
+    for (final (place, size) in red) {
+      paintFighter(canvas, place, size * unit, down + math.pi, colorOf(1));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SceneryPainter old) =>
+      old.ground != ground || old.end != end;
+}
+
+/// What all pictures of space are made of.
+abstract class _SpacePainter extends CustomPainter {
+  const _SpacePainter();
+
+  void _sky(Canvas canvas, Size size, List<Color> colors) => canvas.drawRect(
+    Offset.zero & size,
+    Paint()
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(0, size.height),
+        colors,
+        const [0, 0.55, 1],
+      ),
+  );
+
   void _glow(Canvas canvas, Offset at, double radius, List<Color> colors) =>
       canvas.drawCircle(
         at,
@@ -360,18 +406,25 @@ class _SceneryPainter extends CustomPainter {
     );
   }
 
-  void _planet(Canvas canvas, Offset at, double radius, Offset sun) {
+  void _planet(
+    Canvas canvas,
+    Offset at,
+    double radius,
+    Offset sun, {
+    Color color = const Color(0xFF2F6FB5),
+    bool hasRing = true,
+  }) {
     final away = (at - sun) / (at - sun).distance;
-    _glow(canvas, at, radius * 1.3, const [
-      Color(0x994DA3FF),
-      Color(0x004DA3FF),
+    _glow(canvas, at, radius * 1.3, [
+      Color.lerp(color, Colors.white, 0.25)!.withValues(alpha: 0.6),
+      Color.lerp(color, Colors.white, 0.25)!.withValues(alpha: 0),
     ]);
     final disc = Path()..addOval(Rect.fromCircle(center: at, radius: radius));
-    _ring(canvas, at, radius, behind: true);
+    if (hasRing) _ring(canvas, at, radius, behind: true);
     canvas
       ..save()
       ..clipPath(disc)
-      ..drawPaint(Paint()..color = const Color(0xFF2F6FB5))
+      ..drawPaint(Paint()..color = color)
       ..translate(at.dx, at.dy)
       ..rotate(-0.3);
     // Bands of clouds.
@@ -386,8 +439,8 @@ class _SceneryPainter extends CustomPainter {
         Paint()
           ..color =
               (random.nextBool()
-                      ? const Color(0xFF9CCBF2)
-                      : const Color(0xFF1C4A86))
+                      ? Color.lerp(color, Colors.white, 0.55)!
+                      : Color.lerp(color, Colors.black, 0.35)!)
                   .withValues(alpha: 0.35)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.025),
       );
@@ -405,7 +458,7 @@ class _SceneryPainter extends CustomPainter {
             const [0, 0.35, 0.95],
           ),
       );
-    _ring(canvas, at, radius, behind: false);
+    if (hasRing) _ring(canvas, at, radius, behind: false);
   }
 
   void _ring(Canvas canvas, Offset at, double radius, {required bool behind}) {
@@ -436,40 +489,6 @@ class _SceneryPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _battle(Canvas canvas, Offset middle, double h, double unit) {
-    Offset at(double x, double y) => middle + Offset(x * unit, -y * h);
-    final blue = [
-      (at(0.1, 0.5), 0.055),
-      (at(0.23, 0.58), 0.04),
-      (at(0.2, 0.42), 0.04),
-      (at(0.34, 0.5), 0.03),
-      (at(0.35, 0.63), 0.026),
-    ];
-    final red = [
-      (at(-0.13, 0.24), 0.05),
-      (at(-0.26, 0.19), 0.038),
-      (at(-0.22, 0.32), 0.034),
-      (at(-0.38, 0.25), 0.028),
-    ];
-    final down = (red.first.$1 - blue.first.$1).direction;
-    for (final (from, to, color) in [
-      (blue.first.$1, red.first.$1, const Color(0xFF8CC6FF)),
-      (red[2].$1, blue[2].$1, const Color(0xFFFF9A85)),
-    ]) {
-      _shot(canvas, from, to, color, unit);
-    }
-    _glow(canvas, red.first.$1, unit * 0.06, const [
-      Color(0xCCFFE0A0),
-      Color(0x00FF7A2F),
-    ]);
-    for (final (place, size) in blue) {
-      paintFighter(canvas, place, size * unit, down, colorOf(0));
-    }
-    for (final (place, size) in red) {
-      paintFighter(canvas, place, size * unit, down + math.pi, colorOf(1));
-    }
-  }
-
   void _shot(Canvas canvas, Offset from, Offset to, Color color, double unit) {
     final start = Offset.lerp(from, to, 0.2)!,
         end = Offset.lerp(from, to, 0.9)!;
@@ -487,8 +506,4 @@ class _SceneryPainter extends CustomPainter {
       );
     }
   }
-
-  @override
-  bool shouldRepaint(_SceneryPainter old) =>
-      old.ground != ground || old.end != end;
 }

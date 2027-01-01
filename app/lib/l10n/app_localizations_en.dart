@@ -1190,6 +1190,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trainingNew => 'New here? The training shows you the game.';
 
   @override
+  String get trainingBasicAbout =>
+      'Only fighters and few rules. Here you learn all you need for a first game.';
+
+  @override
+  String get trainingStandardAbout =>
+      'Now there are batteries, bombers, long journeys, uprisings and pacts too. It is best to play the exercises above first.';
+
+  @override
   String get trainingIntro =>
       'Short tasks that show you the game. Hints appear when they help. There is no time limit, and you can play every exercise as often as you like and in any order.';
 
@@ -1240,6 +1248,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exFirstFleetAbout => 'Send ships and take free stars';
 
   @override
+  String get exFirstFleetStory =>
+      'Your home star Alpha has built its first ships. The stars around it belong to nobody yet. Only a few defenders keep watch there, and each star you win will build for you.\n\nSend out your first fleet.';
+
+  @override
   String get exFirstFleetTask => 'Take the two marked stars, Vega and Rigel.';
 
   @override
@@ -1251,6 +1263,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exGrowthAbout => 'Build fighters or raise the production';
+
+  @override
+  String get exGrowthStory =>
+      'On Alpha they argue: should the shipyard go on building fighters or make itself larger? It cannot do both at once. Those who only upgrade have no ships. Those who only build ships stay small.\n\nNobody threatens you here. Find the right balance.';
 
   @override
   String exGrowthTask(int goal) {
@@ -1268,6 +1284,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exSupplyAbout => 'Send ships to the front by themselves';
 
   @override
+  String get exSupplyStory =>
+      'Four stars are yours already, but Nova is heavily guarded: 60 fighters stand there. None of your stars can do it alone.\n\nAltair is closest to Nova. Let all new ships fly there by themselves instead of giving new orders each round.';
+
+  @override
   String get exSupplyTask =>
       'Take the strongly held star Nova. Gather enough ships on Altair first.';
 
@@ -1282,6 +1302,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exFirstEnemyAbout => 'Win against a weak computer';
 
   @override
+  String get exFirstEnemyStory =>
+      'So far the stars have only kept still. Now somebody else builds ships: Red, over there on Beta. Red has only one star, but is already looking for more.\n\nYou begin stronger. Use that while it lasts.';
+
+  @override
   String get exFirstEnemyTask =>
       'Defeat the red enemy. They begin weaker than you, but build ships as well.';
 
@@ -1294,6 +1318,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exInFogAbout => 'Understand fog and radar';
+
+  @override
+  String get exInFogStory =>
+      'Thick fog lies over this part of the galaxy. Your stars see only what is around them, and the radar reports foreign fleets, but not where they are going.\n\nSomewhere out there is the home of Red. Feel your way forward star by star.';
 
   @override
   String get exInFogTask =>
@@ -1513,6 +1541,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exFortressAbout => 'Bombers against batteries';
 
   @override
+  String get exFortressStory =>
+      'Nova is a fortress. Five batteries surround the star and fire at all that comes near, even before the battle begins. Fighters alone hardly get through.\n\nYour shipyards can build bombers now. They are slow, but made for just this.';
+
+  @override
   String get exFortressTask =>
       'Take the fortress Nova. It has 5 batteries, the yellow dots at its edge.';
 
@@ -1525,6 +1557,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exLongRoadAbout => 'Tired fighters and stopovers';
+
+  @override
+  String get exLongRoadStory =>
+      'Nova lies at the other end of the map. Those who fly there without a stop arrive tired and fight badly.\n\nTwo small stars lie on the way. They build next to nothing, but your fighters can rest there.';
 
   @override
   String get exLongRoadTask =>
@@ -1541,6 +1577,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exUnrestAbout => 'Prevent and put down uprisings';
 
   @override
+  String get exUnrestStory =>
+      'Almost everything here is yours, and Red is far away and weak. But those who are this strong have other worries: there is unrest on your own stars.\n\nIf you send all ships away, an uprising may break out behind you. Conquer Nova without losing what you have at home.';
+
+  @override
   String get exUnrestTask =>
       'Take Nova and hold your five stars meanwhile. You can take lost stars back.';
 
@@ -1553,6 +1593,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exPartnersAbout => 'Make a pact and attack together';
+
+  @override
+  String get exPartnersStory =>
+      'Red is stronger than you and stronger than Green. Alone it will be hard for both of you.\n\nGreen will listen to you, Red will not. Offer Green a pact, and attack a star so that your fleets arrive in the same round.';
 
   @override
   String get exPartnersTask =>
@@ -1664,7 +1708,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String turningPoint(int n, String name) {
-    return 'Production by round. From round $n on, $name always produced the most.';
+    return 'Production by round. Producing the most from round $n on: $name.';
   }
 
   @override

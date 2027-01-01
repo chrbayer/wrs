@@ -1170,6 +1170,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get trainingNew => 'Neu hier? Die Übungen zeigen dir das Spiel.';
 
   @override
+  String get trainingBasicAbout =>
+      'Nur Jäger und wenige Regeln. Hier lernst du alles, was du für ein erstes Spiel brauchst.';
+
+  @override
+  String get trainingStandardAbout =>
+      'Jetzt kommen Batterien, Bomber, lange Wege, Aufstände und Bündnisse dazu. Am besten spielst du vorher die Übungen oben.';
+
+  @override
   String get trainingIntro =>
       'Kurze Aufgaben, die dir das Spiel zeigen. Hinweise erscheinen, sobald sie helfen. Es gibt keine Frist, und du kannst jede Übung beliebig oft und in jeder Reihenfolge spielen.';
 
@@ -1221,6 +1229,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exFirstFleetAbout => 'Schiffe schicken und freie Sterne erobern';
 
   @override
+  String get exFirstFleetStory =>
+      'Dein Heimatstern Alpha hat seine ersten Schiffe gebaut. Ringsum liegen Sterne, die noch niemandem gehören. Nur wenige Verteidiger wachen dort, und jeder Stern, den du gewinnst, baut künftig für dich.\n\nSchick deine erste Flotte los.';
+
+  @override
   String get exFirstFleetTask =>
       'Erobere die beiden markierten Sterne Vega und Rigel.';
 
@@ -1233,6 +1245,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exGrowthAbout => 'Jäger bauen oder die Produktion erhöhen';
+
+  @override
+  String get exGrowthStory =>
+      'Auf Alpha streiten sie: Soll die Werft weiter Jäger bauen oder sich selbst vergrößern? Beides zugleich geht nicht. Wer nur ausbaut, steht ohne Schiffe da. Wer nur Schiffe baut, bleibt klein.\n\nHier bedroht dich niemand. Finde das richtige Maß.';
 
   @override
   String exGrowthTask(int goal) {
@@ -1250,6 +1266,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exSupplyAbout => 'Schiffe von selbst an die Front schicken';
 
   @override
+  String get exSupplyStory =>
+      'Vier Sterne gehören dir schon, aber Nova ist schwer bewacht: 60 Jäger stehen dort. Keiner deiner Sterne schafft das allein.\n\nAltair liegt Nova am nächsten. Lass alle neuen Schiffe von selbst dorthin fliegen, statt jede Runde neue Befehle zu geben.';
+
+  @override
   String get exSupplyTask =>
       'Erobere den stark besetzten Stern Nova. Sammle dafür genug Schiffe auf Altair.';
 
@@ -1264,6 +1284,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exFirstEnemyAbout => 'Gegen einen schwachen Computer gewinnen';
 
   @override
+  String get exFirstEnemyStory =>
+      'Bisher haben die Sterne nur stillgehalten. Jetzt baut noch jemand Schiffe: Rot, drüben auf Beta. Rot hat erst einen Stern, sucht aber schon nach weiteren.\n\nDu beginnst stärker. Nutze das, solange es so ist.';
+
+  @override
   String get exFirstEnemyTask =>
       'Besiege den roten Gegner. Er beginnt schwächer als du, baut aber auch Schiffe.';
 
@@ -1276,6 +1300,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exInFogAbout => 'Nebel und Radar verstehen';
+
+  @override
+  String get exInFogStory =>
+      'Dichter Nebel liegt über diesem Teil der Galaxie. Deine Sterne sehen nur ihre Umgebung, und das Radar meldet fremde Flotten, aber nicht, wohin sie wollen.\n\nIrgendwo da draußen ist Rot zu Hause. Taste dich Stern für Stern vor.';
 
   @override
   String get exInFogTask =>
@@ -1496,6 +1524,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exFortressAbout => 'Mit Bombern gegen Batterien';
 
   @override
+  String get exFortressStory =>
+      'Nova ist eine Festung. Fünf Batterien umgeben den Stern und schießen auf alles, was sich nähert, noch bevor der Kampf beginnt. Jäger allein kommen kaum durch.\n\nDeine Werften können jetzt Bomber bauen. Sie sind langsam, aber genau dafür gemacht.';
+
+  @override
   String get exFortressTask =>
       'Erobere die Festung Nova. Sie hat 5 Batterien, die gelben Punkte am Rand.';
 
@@ -1508,6 +1540,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exLongRoadAbout => 'Müde Jäger und Zwischenhalte';
+
+  @override
+  String get exLongRoadStory =>
+      'Nova liegt am anderen Ende der Karte. Wer ohne Halt dorthin fliegt, kommt müde an und kämpft schlecht.\n\nUnterwegs liegen zwei kleine Sterne. Sie bauen fast nichts, aber dort können sich deine Jäger ausruhen.';
 
   @override
   String get exLongRoadTask =>
@@ -1524,6 +1560,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exUnrestAbout => 'Aufstände verhindern und niederschlagen';
 
   @override
+  String get exUnrestStory =>
+      'Fast alles hier gehört dir, und Rot ist weit weg und schwach. Doch wer so stark ist, hat andere Sorgen: Auf deinen eigenen Sternen gärt es.\n\nSchickst du alle Schiffe fort, kann hinter dir ein Aufstand ausbrechen. Erobere Nova, ohne zu Hause etwas zu verlieren.';
+
+  @override
   String get exUnrestTask =>
       'Erobere Nova und halte dabei deine fünf Sterne. Verlorene Sterne kannst du zurückholen.';
 
@@ -1536,6 +1576,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exPartnersAbout => 'Ein Bündnis schließen und gemeinsam angreifen';
+
+  @override
+  String get exPartnersStory =>
+      'Rot ist stärker als du und stärker als Grün. Allein wird es für euch beide schwer.\n\nGrün hört dir zu, Rot nicht. Biete Grün ein Bündnis an und greift einen Stern so an, dass eure Flotten in derselben Runde ankommen.';
 
   @override
   String get exPartnersTask =>
@@ -1647,7 +1691,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String turningPoint(int n, String name) {
-    return 'Produktion je Runde. Ab Runde $n produzierte $name dauerhaft am meisten.';
+    return 'Produktion je Runde. Am meisten produzierte ab Runde $n dauerhaft: $name.';
   }
 
   @override

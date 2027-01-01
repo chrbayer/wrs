@@ -245,6 +245,8 @@ void main() {
       await tester.tap(find.text('Erste Flotte'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-uebung-auftrag');
+      await tester.ensureVisible(find.text('Beginnen'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Beginnen'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-uebung');
@@ -301,7 +303,11 @@ void main() {
       await tester.scrollUntilVisible(find.text('Zu zweit stärker'), 100);
       await picture(tester, '$name-uebungen-standard');
       await tester.scrollUntilVisible(find.text('Im Nebel'), -100);
+      await tester.ensureVisible(find.text('Im Nebel'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Im Nebel'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Beginnen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Beginnen'));
       await tester.pumpAndSettle();

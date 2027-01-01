@@ -1779,6 +1779,18 @@ abstract class AppLocalizations {
   /// **'New here? The training shows you the game.'**
   String get trainingNew;
 
+  /// No description provided for @trainingBasicAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Only fighters and few rules. Here you learn all you need for a first game.'**
+  String get trainingBasicAbout;
+
+  /// No description provided for @trainingStandardAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Now there are batteries, bombers, long journeys, uprisings and pacts too. It is best to play the exercises above first.'**
+  String get trainingStandardAbout;
+
   /// No description provided for @trainingIntro.
   ///
   /// In en, this message translates to:
@@ -1857,6 +1869,12 @@ abstract class AppLocalizations {
   /// **'Send ships and take free stars'**
   String get exFirstFleetAbout;
 
+  /// No description provided for @exFirstFleetStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Your home star Alpha has built its first ships. The stars around it belong to nobody yet. Only a few defenders keep watch there, and each star you win will build for you.\n\nSend out your first fleet.'**
+  String get exFirstFleetStory;
+
   /// No description provided for @exFirstFleetTask.
   ///
   /// In en, this message translates to:
@@ -1880,6 +1898,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Build fighters or raise the production'**
   String get exGrowthAbout;
+
+  /// No description provided for @exGrowthStory.
+  ///
+  /// In en, this message translates to:
+  /// **'On Alpha they argue: should the shipyard go on building fighters or make itself larger? It cannot do both at once. Those who only upgrade have no ships. Those who only build ships stay small.\n\nNobody threatens you here. Find the right balance.'**
+  String get exGrowthStory;
 
   /// No description provided for @exGrowthTask.
   ///
@@ -1905,6 +1929,12 @@ abstract class AppLocalizations {
   /// **'Send ships to the front by themselves'**
   String get exSupplyAbout;
 
+  /// No description provided for @exSupplyStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Four stars are yours already, but Nova is heavily guarded: 60 fighters stand there. None of your stars can do it alone.\n\nAltair is closest to Nova. Let all new ships fly there by themselves instead of giving new orders each round.'**
+  String get exSupplyStory;
+
   /// No description provided for @exSupplyTask.
   ///
   /// In en, this message translates to:
@@ -1929,6 +1959,12 @@ abstract class AppLocalizations {
   /// **'Win against a weak computer'**
   String get exFirstEnemyAbout;
 
+  /// No description provided for @exFirstEnemyStory.
+  ///
+  /// In en, this message translates to:
+  /// **'So far the stars have only kept still. Now somebody else builds ships: Red, over there on Beta. Red has only one star, but is already looking for more.\n\nYou begin stronger. Use that while it lasts.'**
+  String get exFirstEnemyStory;
+
   /// No description provided for @exFirstEnemyTask.
   ///
   /// In en, this message translates to:
@@ -1952,6 +1988,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Understand fog and radar'**
   String get exInFogAbout;
+
+  /// No description provided for @exInFogStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Thick fog lies over this part of the galaxy. Your stars see only what is around them, and the radar reports foreign fleets, but not where they are going.\n\nSomewhere out there is the home of Red. Feel your way forward star by star.'**
+  String get exInFogStory;
 
   /// No description provided for @exInFogTask.
   ///
@@ -2301,6 +2343,12 @@ abstract class AppLocalizations {
   /// **'Bombers against batteries'**
   String get exFortressAbout;
 
+  /// No description provided for @exFortressStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Nova is a fortress. Five batteries surround the star and fire at all that comes near, even before the battle begins. Fighters alone hardly get through.\n\nYour shipyards can build bombers now. They are slow, but made for just this.'**
+  String get exFortressStory;
+
   /// No description provided for @exFortressTask.
   ///
   /// In en, this message translates to:
@@ -2324,6 +2372,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tired fighters and stopovers'**
   String get exLongRoadAbout;
+
+  /// No description provided for @exLongRoadStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Nova lies at the other end of the map. Those who fly there without a stop arrive tired and fight badly.\n\nTwo small stars lie on the way. They build next to nothing, but your fighters can rest there.'**
+  String get exLongRoadStory;
 
   /// No description provided for @exLongRoadTask.
   ///
@@ -2349,6 +2403,12 @@ abstract class AppLocalizations {
   /// **'Prevent and put down uprisings'**
   String get exUnrestAbout;
 
+  /// No description provided for @exUnrestStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost everything here is yours, and Red is far away and weak. But those who are this strong have other worries: there is unrest on your own stars.\n\nIf you send all ships away, an uprising may break out behind you. Conquer Nova without losing what you have at home.'**
+  String get exUnrestStory;
+
   /// No description provided for @exUnrestTask.
   ///
   /// In en, this message translates to:
@@ -2372,6 +2432,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Make a pact and attack together'**
   String get exPartnersAbout;
+
+  /// No description provided for @exPartnersStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Red is stronger than you and stronger than Green. Alone it will be hard for both of you.\n\nGreen will listen to you, Red will not. Offer Green a pact, and attack a star so that your fleets arrive in the same round.'**
+  String get exPartnersStory;
 
   /// No description provided for @exPartnersTask.
   ///
@@ -2544,7 +2610,7 @@ abstract class AppLocalizations {
   /// No description provided for @turningPoint.
   ///
   /// In en, this message translates to:
-  /// **'Production by round. From round {n} on, {name} always produced the most.'**
+  /// **'Production by round. Producing the most from round {n} on: {name}.'**
   String turningPoint(int n, String name);
 
   /// No description provided for @statTaken.

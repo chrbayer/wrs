@@ -11,6 +11,7 @@ import '../session/training.dart';
 import '../texts.dart';
 import 'game_screen.dart';
 import 'result_screen.dart' show AfterGame;
+import 'scenery.dart';
 
 /// The exercises and how far the player has come.
 class TrainingScreen extends StatefulWidget {
@@ -24,8 +25,8 @@ class TrainingScreen extends StatefulWidget {
 class _TrainingScreenState extends State<TrainingScreen> {
   Set<Exercise> _done = const {};
 
-  /// Null until it is known.
-  Set<String>? _running;
+  /// The round of each that was begun, by its save. Null until it is known.
+  Map<String, int>? _running;
 
   @override
   void initState() {
@@ -41,7 +42,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
       _done = done;
       _running = {
         for (final s in saves)
-          if (s.isExercise && !s.isOver) s.id,
+          if (s.isExercise && !s.isOver) s.id: s.round,
       };
     });
   }
@@ -83,23 +84,33 @@ class _TrainingScreenState extends State<TrainingScreen> {
           ? null
           : [
               for (final rules in RuleSet.values)
-                (
+                MissionGroup(
                   title: rules.isBasic ? l.rulesBasic : l.rulesStandard,
+                  about: rules.isBasic
+                      ? l.trainingBasicAbout
+                      : l.trainingStandardAbout,
                   missions: [
                     for (final e in Exercise.values)
-                      if (e.rules == rules)
-                        MissionEntry(
-                          title: l.exerciseName(e),
-                          about: l.exerciseAbout(e),
-                          task: l.exerciseTask(e),
-                          isDone: _done.contains(e),
-                          isRunning: running.contains(e.saveId),
-                          onStart: () => _play(e.start()),
-                          onResume: () => _resume(e),
-                        ),
+                      if (e.rules == rules) _entry(l, e, running[e.saveId]),
                   ],
                 ),
             ],
+    );
+  }
+
+  MissionEntry _entry(AppLocalizations l, Exercise e, int? round) {
+    final isDone = _done.contains(e);
+    return MissionEntry(
+      title: l.exerciseName(e),
+      picture: ExerciseScenery(e),
+      number: e.index + 1,
+      about: l.exerciseAbout(e),
+      story: l.exerciseStory(e),
+      tasks: [(text: l.exerciseTask(e), isDone: isDone)],
+      remark: isDone ? l.exerciseLearned(e) : null,
+      running: round == null ? null : l.roundN(round),
+      onStart: (_) => _play(e.start()),
+      onResume: () => _resume(e),
     );
   }
 }

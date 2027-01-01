@@ -112,7 +112,7 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Handbuch im Spiel (heißt dort „Anleitung“) | zweisprachig | **2** | wächst mit den Mechaniken, ein Bild je Kapitel | |
 | Einstellungen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst; Aussehen (System, Hell, Dunkel), Ton, Übersichtskarte und Lizenzen | |
 | Spiele sichern und einlesen | fehlt | **2** | fertig, aus dem gemeinsamen Gerüst: eine Datei mit allen Spielen und Online-Plätzen | |
-| Übungen | fehlt | **2** | leichter Einstieg | 2027-01-01: neun fertig, fünf mit Basis- und vier mit Standardregeln |
+| Übungen | fehlt | **2** | leichter Einstieg | 2027-01-01: neun fertig, fünf mit Basis- und vier mit Standardregeln, jede mit Bild und kurzer Geschichte |
 | Erfolge | fehlt | **2** | Ansporn, auch andere Regeln und Gegner zu probieren | 2027-01-01: 16 fertig |
 | Kampagne | fehlt | **Option** | baut auf den Übungen auf | |
 | Spieler-Chat (FUT-27) | global, privat, Lobby | **Option** | sinnvoll, seit es Netzwerk und Bündnisse gibt | |

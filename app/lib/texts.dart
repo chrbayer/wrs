@@ -48,6 +48,18 @@ extension GameTexts on AppLocalizations {
     Exercise.partners => exPartnersAbout,
   };
 
+  String exerciseStory(Exercise e) => switch (e) {
+    Exercise.firstFleet => exFirstFleetStory,
+    Exercise.growth => exGrowthStory,
+    Exercise.supply => exSupplyStory,
+    Exercise.firstEnemy => exFirstEnemyStory,
+    Exercise.inFog => exInFogStory,
+    Exercise.fortress => exFortressStory,
+    Exercise.longRoad => exLongRoadStory,
+    Exercise.unrest => exUnrestStory,
+    Exercise.partners => exPartnersStory,
+  };
+
   String exerciseTask(Exercise e) => switch (e) {
     Exercise.firstFleet => exFirstFleetTask,
     Exercise.growth => exGrowthTask((e.goal as ReachRate).rate),

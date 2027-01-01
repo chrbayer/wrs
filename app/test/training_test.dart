@@ -94,6 +94,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Erste Flotte'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Beginnen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Beginnen'));
     await tester.pumpAndSettle();
     void says(String text) => expect(
@@ -132,10 +134,12 @@ void main() {
     // It goes on after a break.
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Begonnen'), findsOneWidget);
+    expect(find.text('Begonnen: Runde 2'), findsOneWidget);
     await tester.tap(find.text('Erste Flotte'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Weiterspielen'));
+    await tester.ensureVisible(find.text('Weiterspielen · Runde 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weiterspielen · Runde 2'));
     await tester.pumpAndSettle();
     says('Der Stern gehört jetzt dir');
     await tester.tap(find.byTooltip('Verstanden'));
@@ -238,9 +242,12 @@ void main() {
     await openApp(tester, store);
     await tester.tap(find.text('Übungen'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Standard'), 100);
     await tester.scrollUntilVisible(find.text('Zu zweit stärker'), 100);
-    expect(find.text('Standard'), findsOneWidget);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Zu zweit stärker'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Beginnen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Beginnen'));
     await tester.pumpAndSettle();
