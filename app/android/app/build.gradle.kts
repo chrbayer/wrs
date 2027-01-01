@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Written by build_android.sh from the WRS_KEYSTORE_* variables and
+// deleted again afterwards, so nothing secret ever lies in the repository.
+// Without it the debug key is used, so everybody can build the app.
+val keyFile = rootProject.file("key.properties")
+val key = Properties().apply {
+    if (keyFile.exists()) keyFile.inputStream().use { load(it) }
 }
 
 android {
@@ -15,7 +25,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "de.criby.weltraumschlacht"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,14 +38,48 @@ android {
         versionName = flutter.versionName
     }
 
+    // An encrypted list only Google can read.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    signingConfigs {
+        create("release") {
+            if (keyFile.exists()) {
+                storeFile = file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keyFile.exists()) "release" else "debug")
         }
     }
 }
+
+// One APK for each kind of processor, with versionCode * 10 plus a digit as its
+// code, as F-Droid expects it. The digits climb with capability. Flutter would
+// add thousands.
+extra["force-version-code-ignoring-abi"] = "true"
+
+val abiDigits = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+
+@Suppress("DEPRECATION")
+(extensions.getByName("android") as com.android.build.gradle.AppExtension)
+    .applicationVariants.all {
+        val baseCode = versionCode
+        outputs.all {
+            val output = this as com.android.build.gradle.api.ApkVariantOutput
+            val abi = output.getFilter(com.android.build.VariantOutput.FilterType.ABI)
+            val digit = abiDigits[abi] ?: return@all
+            output.versionCodeOverride = baseCode * 10 + digit
+        }
+    }
 
 kotlin {
     compilerOptions {

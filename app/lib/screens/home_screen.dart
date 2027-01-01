@@ -8,6 +8,7 @@ import '../online/online_store.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
+import '../version.dart';
 import 'dialogs.dart';
 import 'game_screen.dart';
 import 'manual_screen.dart';
@@ -93,6 +94,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   l.appTitle,
                   style: text.headlineLarge,
+                  textAlign: TextAlign.center,
+                ),
+                Text(
+                  appVersion,
+                  style: text.bodySmall,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),

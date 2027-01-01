@@ -960,13 +960,13 @@
 | AN-15 | The game detects touch capability at runtime (`DisplayServer.is_touchscreen_available()`) and activates touch mode accordingly; desktop layout unchanged **➜ Neubau:** Finger and mouse are told apart at every input, not by device. | ✅ Phase 1 |
 
 ### Build & Export
-> **➜ Neubau:** Built by Flutter (`flutter build web`, `linux`, `apk`). The app may use the network (AN-24). A signed release for Android is not set up yet.
+> **➜ Neubau:** Built by Flutter (`flutter build web`, `linux`, `apk`). The app may use the network (AN-24). Releases for Android: `RELEASE.md`.
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| AN-20 | `build_android.sh` script exports a release APK using Godot's Android export preset | ✅ Phase 6 |
-| AN-21 | The Android export preset configures `min_sdk_version = 24`, `target_sdk_version = 35` | ✅ Phase 6 |
-| AN-22 | Release APK is signed with a release keystore (path/alias configurable via environment variables) | ✅ Phase 6 |
+| AN-20 | `build_android.sh` script exports a release APK using Godot's Android export preset **➜ Neubau:** One APK per kind of processor, built by Flutter into `build/deliver`; `--github` also publishes them. | ✅ Phase 6 |
+| AN-21 | The Android export preset configures `min_sdk_version = 24`, `target_sdk_version = 35` **➜ Neubau:** The defaults of the Flutter version in `.flutter-version`. | ✅ Phase 6 |
+| AN-22 | Release APK is signed with a release keystore (path/alias configurable via environment variables) **➜ Neubau:** Same variables `WRS_KEYSTORE_PATH`, `_PASS`, `_ALIAS`, but a new key and a new application ID `de.criby.weltraumschlacht`. | ✅ Phase 6 |
 | AN-23 | The APK includes only the client scene (`main.tscn`); the server binary is Linux-only | ✅ Phase 6 |
 | AN-24 | `AndroidManifest` declares `INTERNET` permission for multiplayer WebSocket connections | ❌ **NOT met** — verified 2026-07-29 against both built APKs (`exports/wrs.apk`, `wrs_debug.apk`, April build): the manifest declares `android.permission.DUMP` and nothing else. `export_presets.cfg` holds two contradictory keys for the Android preset — `permissions/internet=false` (the one Godot reads) beside `package/permissions/internet=true` (apparently ignored). Multiplayer therefore cannot open a socket on Android. See ToDo #92 |
 

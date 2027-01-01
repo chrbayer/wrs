@@ -16,7 +16,7 @@ Stand: Stufe 2, bis zu vier Menschen und Computer, an einem Gerät oder online. 
 | `packages/wrs_protocol` | Nachrichten zwischen App und Server |
 | `server` | Server für Online-Spiele, siehe [docs/server.md](docs/server.md) |
 
-Mehr dazu: [Regeln](docs/regeln.md), [Architektur](docs/architektur.md).
+Mehr dazu: [Regeln](docs/regeln.md), [Architektur](docs/architektur.md), [Android-Version veröffentlichen](RELEASE.md).
 
 ## Entwickeln
 
@@ -29,4 +29,5 @@ flutter pub get                 # im Hauptordner, für alle Pakete
 (cd app && flutter gen-l10n)    # nach Änderungen an app/lib/l10n/*.arb
 (cd app && flutter test tool/pictures_test.dart)   # Bilder nach build/agent/bilder
 dart run wrs_ai:simulate games=1000 players=4      # Computer gegen Computer
+./build_android.sh              # APKs nach build/deliver
 ```
