@@ -19,7 +19,7 @@ dependencies:
   sqlite3: ^3.9.4
   turn_frame_server:
     git:
-      url: file:///home/chrbayer/rundenspiel-geruest
+      url: https://github.com/chrbayer/rundenspiel-geruest.git
       ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
       path: packages/turn_frame_server
 

@@ -15,20 +15,20 @@ tool/art/make_music.sh   macht aus einer Aufnahme die Musik der Startseite (brau
 
 ## Gemeinsames Gerüst
 
-Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository (`~/rundenspiel-geruest`, bisher nur lokal) und ist als Git-Paket mit vollem Commit-Hash eingebunden:
+Was Weltraumschlacht und Fogfront teilen, liegt in einem eigenen Repository ([rundenspiel-geruest](https://github.com/chrbayer/rundenspiel-geruest), lokal in `~/rundenspiel-geruest`) und ist als Git-Paket mit vollem Commit-Hash eingebunden:
 
 | Paket | benutzt von | Inhalt |
 |---|---|---|
 | `turn_frame` | `wrs_protocol` | Links, Serveradressen, Rechtliches, Grundteil der Anfragen (`FrameApi`) |
 | `turn_frame_app` | `app` | Startseite, Einstellungen, Anleitung, Ton und Musik, Ergebnis- und Statistikseite, Erfolge, Liste der Übungen, Hinweiskarte, Ablage von Ergebnissen, Datensicherung, Liste und Wege der Online-Spiele, Tickets, Textspeicher, Rückfragen, Formulare, Impressum, QR-Code, samt ihren Texten |
-| `turn_frame_server` | `server` | Einstellungen aus der Umgebung, Bremse gegen Raten, Start und Ende |
+| `turn_frame_server` | `server` | Einstellungen aus der Umgebung, Bremse gegen Raten, Wecken der Mitspieler, Start und Ende |
 
 - `Frame` in `main.dart` sagt den gemeinsamen Seiten, was sie vom Spiel wissen müssen: Zugang zum Server, Texte für Ablehnungen, üblicher Server.
 - Das Spiel liefert den Inhalt: `settings.dart` die Schalter samt Speicherschlüssel, `manual_screen.dart` die Kapitel, `session/backup.dart` die Teile der Sicherung, `online_games.dart` die Beschreibung einer Partie. Neue Schalter kommen nach `Toggles`.
 - Eine Sicherung (`weltraumschlacht-DATUM.json`) enthält Spiele, Tickets und Namen. Einlesen ergänzt nur: Vom selben Spiel bleibt der neuere Stand.
 - Der Server nennt Ablehnungen als Text. `ServerException.error` macht daraus den `ServerError` dieses Spiels.
 - Texte der gemeinsamen Seiten stehen im Gerüst, nicht in den `.arb`-Dateien der App.
-- **Neuer Stand:** den Hash in `app`, `server` und `packages/wrs_protocol` (`pubspec.yaml`) zugleich ändern, dann `flutter pub get` und `./check.sh`. Zum gleichzeitigen Arbeiten an beidem dient eine `pubspec_overrides.yaml`, sie gehört nicht ins Git.
+- **Neuer Stand:** erst das Gerüst hochladen, dann den Hash in `app`, `server` und `packages/wrs_protocol` (`pubspec.yaml`) zugleich ändern, dann `flutter pub get` und `./check.sh`. Zum gleichzeitigen Arbeiten an beidem dient eine `pubspec_overrides.yaml`, sie gehört nicht ins Git.
 
 ## Regelkern
 

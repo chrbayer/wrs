@@ -824,7 +824,7 @@ packages:
       path: "packages/turn_frame"
       ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
       resolved-ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      url: "file:///home/chrbayer/rundenspiel-geruest"
+      url: "https://github.com/chrbayer/rundenspiel-geruest.git"
     source: git
     version: "0.0.0"
   turn_frame_app:
@@ -833,7 +833,7 @@ packages:
       path: "packages/turn_frame_app"
       ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
       resolved-ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      url: "file:///home/chrbayer/rundenspiel-geruest"
+      url: "https://github.com/chrbayer/rundenspiel-geruest.git"
     source: git
     version: "0.0.0"
   turn_frame_server:
@@ -842,7 +842,7 @@ packages:
       path: "packages/turn_frame_server"
       ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
       resolved-ref: b7df16bb8170f7b8e003d68d7529e200edf78f1e
-      url: "file:///home/chrbayer/rundenspiel-geruest"
+      url: "https://github.com/chrbayer/rundenspiel-geruest.git"
     source: git
     version: "0.0.0"
   typed_data:
