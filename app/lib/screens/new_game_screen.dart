@@ -41,7 +41,30 @@ class _NewGameScreenState extends State<NewGameScreen> {
   void initState() {
     super.initState();
     unawaited(_loadServer());
+    unawaited(_loadSetup());
   }
+
+  Future<void> _loadSetup() async {
+    final last = await widget.store.lastSetup(
+      'device',
+      (j) => (
+        config: ViewConfig.fromJson(j['config'] as Map<String, dynamic>),
+        others: [
+          for (final s in j['others'] as List)
+            s == null ? null : Seat.values.byName(s as String),
+        ],
+      ),
+    );
+    if (!mounted || last == null || _isChanged) return;
+    setState(() {
+      _config = last.config;
+      _others.setAll(0, last.others);
+    });
+  }
+
+  /// Whether the player was faster than the storage.
+  bool get _isChanged =>
+      _config != standardOptions || _others.any((s) => s != null);
 
   Future<void> _loadServer() async {
     final server = await widget.store.modelServer();
@@ -64,6 +87,12 @@ class _NewGameScreenState extends State<NewGameScreen> {
 
   void _start() {
     if (_needsModel) unawaited(widget.store.setModelServer(_server));
+    unawaited(
+      widget.store.setLastSetup('device', {
+        'config': _config.toJson(),
+        'others': [for (final s in _others) s?.name],
+      }),
+    );
     final random = Random();
     final computers = Seat.values.where((s) => s.character != null).toList();
     final state = newGame(_config.withSeed(random.nextInt(1 << 32)));

@@ -113,6 +113,31 @@ class SaveStore {
     }
   }
 
+  /// What was chosen for the last new game, in the form called [form]. Null if
+  /// there is nothing that [read] understands.
+  Future<T?> lastSetup<T>(
+    String form,
+    T Function(Map<String, dynamic> json) read,
+  ) async {
+    try {
+      final text = await storage.read('setting.setup.$form');
+      return text == null
+          ? null
+          : read(jsonDecode(text) as Map<String, dynamic>);
+    } on Object {
+      // Perhaps from a version with other settings.
+      return null;
+    }
+  }
+
+  Future<void> setLastSetup(String form, Map<String, dynamic> json) async {
+    try {
+      await storage.write('setting.setup.$form', jsonEncode(json));
+    } on Object {
+      // Then it is only forgotten.
+    }
+  }
+
   /// Newest first. Unreadable entries are left out.
   Future<List<SaveInfo>> list() async {
     await _last;

@@ -89,6 +89,16 @@ void main() {
       find.widgetWithText(Card, 'Runde 1 · 4 Spieler · Klein'),
       findsOneWidget,
     );
+
+    // The next one begins with the same settings.
+    await tester.tap(find.text('Neues Spiel'));
+    await tester.pumpAndSettle();
+    bool isChosen(String name) => tester
+        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, name))
+        .selected;
+    expect(isChosen('4'), isTrue);
+    expect(isChosen('Klein'), isTrue);
+    expect(isChosen('Eroberung'), isTrue);
   });
 
   testWidgets('ships are sent, taken back and sent again', (tester) async {

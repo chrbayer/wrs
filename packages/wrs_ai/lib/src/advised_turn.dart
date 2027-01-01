@@ -19,7 +19,7 @@ class AdvisedTurn {
       '''
 You play a strategy game in space against others. Take stars, as each builds ships every round according to its rate. Whoever controls most of the total rate or is the only one left wins.
 Rules that matter:
-- Attackers need clearly more ships than defenders. Each battery shoots down ${Rules.batteryKills} fighters of an attack.
+- Attackers need clearly more ships than defenders. Each battery shoots down ${Rules.batteryKills} fighters of an attack, but every ${Rules.bombersPerBattery} bombers destroy one before it shoots. The chances already include this.
 - Ships that leave a star no longer defend it.
 - Neutral stars do not attack and do not grow. Taking them early is the best way to grow.
 - Players who are much stronger than the average suffer from uprisings.

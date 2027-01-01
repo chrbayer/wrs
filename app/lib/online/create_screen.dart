@@ -66,7 +66,26 @@ class _CreateScreenState extends State<CreateScreen> {
   Future<void> _fill() async {
     final server = await widget.store.lastServer();
     final name = await widget.store.lastName();
+    final last = await widget.store.saves.lastSetup(
+      'online',
+      (j) => (
+        config: ViewConfig.fromJson(j['config'] as Map<String, dynamic>),
+        others: [
+          for (final k in j['others'] as List)
+            _kinds.firstWhere((kind) => kind.name == k),
+        ],
+        limit: _limits.firstWhere((s) => s == j['limit']),
+      ),
+    );
     if (!mounted) return;
+    // Unless the player was faster than the storage.
+    if (last != null && _config == standardOptions) {
+      setState(() {
+        _config = last.config;
+        _others.setAll(0, last.others);
+        _limit = last.limit;
+      });
+    }
     if (_server.text.isEmpty) _server.text = server;
     if (_name.text.isEmpty) _name.text = name;
   }
@@ -89,6 +108,13 @@ class _CreateScreenState extends State<CreateScreen> {
     if (_nameMissing) return askFor(_nameFocus);
     setState(() => _busy = true);
     await widget.store.remember(server, name);
+    // Not whether everybody can see it, so that no game for friends becomes
+    // public unnoticed.
+    await widget.store.saves.setLastSetup('online', {
+      'config': _config.toJson(),
+      'others': [for (final k in _others) k.name],
+      'limit': _limit,
+    });
     if (!mounted) return;
     final ticket = await request(context, server, (api) async {
       // Ask before the attempt, as wrong passwords are counted.
