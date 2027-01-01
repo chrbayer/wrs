@@ -1213,7 +1213,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       goal,
       locale: localeName,
-      other: '$n of $goal marked stars',
+      other: '$n of $goal stars',
       one: 'take the marked star',
     );
     return 'Goal: $_temp0';
@@ -1298,7 +1298,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lessonAttacked =>
-      'A red fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.';
+      'A foreign fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.';
 
   @override
   String get lessonRadar =>
@@ -1487,4 +1487,136 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mdBasicTrainingHint => 'Completed all five basic exercises';
+
+  @override
+  String get exerciseLostPartner =>
+      'Only two are left, so the pact is over. Begin again and join an attack earlier.';
+
+  @override
+  String get goalTogether => 'Goal: take a star together with green';
+
+  @override
+  String get exFortress => 'Fortress';
+
+  @override
+  String get exFortressAbout => 'Bombers against batteries';
+
+  @override
+  String get exFortressTask =>
+      'Take the fortress Nova. It has 5 batteries, the yellow dots at its edge.';
+
+  @override
+  String get exFortressDone =>
+      'Bombers clear the batteries, fighters do the rest. Use batteries yourself to protect important stars.';
+
+  @override
+  String get exLongRoad => 'Long ways';
+
+  @override
+  String get exLongRoadAbout => 'Tired fighters and stopovers';
+
+  @override
+  String get exLongRoadTask =>
+      'Take the distant star Nova. Vega and Rigel lie on the way.';
+
+  @override
+  String get exLongRoadDone =>
+      'Whoever stops on the way arrives rested. So gather your ships close to the target.';
+
+  @override
+  String get exUnrest => 'Unrest';
+
+  @override
+  String get exUnrestAbout => 'Prevent and put down uprisings';
+
+  @override
+  String get exUnrestTask =>
+      'Take Nova and hold your five stars meanwhile. You can take lost stars back.';
+
+  @override
+  String get exUnrestDone =>
+      'The further ahead you are, the more unrest there is. Garrisons and batteries keep your stars together.';
+
+  @override
+  String get exPartners => 'Stronger together';
+
+  @override
+  String get exPartnersAbout => 'Make a pact and attack together';
+
+  @override
+  String get exPartnersTask =>
+      'Form a pact with green and take a star together.';
+
+  @override
+  String get exPartnersDone =>
+      'Together you manage what is too hard alone. But remember: in the end only one can win.';
+
+  @override
+  String get lessonRising =>
+      'An uprising! With a large enough garrison it is soon over. You can take a lost star back, and then it stays calm for a long time.';
+
+  @override
+  String lessonBatteries(int n) {
+    return 'Before the battle, every battery shoots down up to $n fighters of each fleet. With fighters alone it gets expensive.';
+  }
+
+  @override
+  String lessonBombers(int n) {
+    return 'Every $n bombers destroy one battery before it shoots. Select one of your stars and then \"Bombers\".';
+  }
+
+  @override
+  String get lessonMixed =>
+      'The first bombers are ready. Send them together with many fighters. The fleet then flies as slowly as the bombers, but arrives together.';
+
+  @override
+  String lessonTired(int from, int n, int min) {
+    return 'Nova is far away. From round $from of a flight on, fighters lose $n % of their strength per round, down to $min % at most.';
+  }
+
+  @override
+  String get lessonStopover =>
+      'Take Vega first and then Rigel. From there the way to Nova is short.';
+
+  @override
+  String get lessonRested =>
+      'On a star of your own, fighters recover at once. With \"Every round\" you gather them further ahead, star by star.';
+
+  @override
+  String get lessonDanger =>
+      'You are much stronger than red. Then your stars may rise against you. Each star shows how great the danger is.';
+
+  @override
+  String lessonBattery(int n) {
+    return 'Every battery lowers the danger, and with $n batteries a star is safe. Select a star and then \"Battery\".';
+  }
+
+  @override
+  String lessonGarrison(int n) {
+    return '$n times as many fighters rise as the star produces. Leave more than that behind when you attack Nova. Your home star always stays calm.';
+  }
+
+  @override
+  String get lessonOffer =>
+      'Red is stronger than you and stronger than green. Choose the handshake at the top and offer green, computer 2, a pact with shared sight.';
+
+  @override
+  String get lessonOffered =>
+      'Your offer goes out at the end of the round. Hold your stars until green answers.';
+
+  @override
+  String get lessonAllied =>
+      'You are allied and do not attack each other. Gather ships on Vega, from where you reach Altair and Nova in one round.';
+
+  @override
+  String get lessonJoint =>
+      'Watch the green fleets. When one flies to a star neither of you has, send yours so that it arrives in the same round.';
+
+  @override
+  String get mdAllTraining => 'Fully trained';
+
+  @override
+  String mdAllTrainingHint(int n) {
+    return 'Completed all $n exercises';
+  }
 }

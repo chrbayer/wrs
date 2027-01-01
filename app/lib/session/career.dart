@@ -127,12 +127,13 @@ enum Medal {
   calm,
   partners,
 
-  basicTraining(5);
+  basicTraining(5),
+  allTraining(9);
 
   const Medal([this.goal = 1]);
   final int goal;
 
-  bool get isForTraining => this == basicTraining;
+  bool get isForTraining => index >= basicTraining.index;
   bool get isForStandard =>
       index >= fortress.index && index < basicTraining.index;
 
@@ -160,7 +161,8 @@ enum Medal {
       fortress => sum((d) => d.fortresses),
       calm => sum((d) => d.calmed),
       partners => sum((d) => d.together),
-      basicTraining => exercises.length,
+      basicTraining => exercises.where((e) => e.rules.isBasic).length,
+      allTraining => exercises.length,
     };
   }
 }

@@ -21,15 +21,42 @@ int? play(Exercise exercise, int seed, List<Command> Function(PlayerView) me) {
   var state = exercise.begin(seed);
   while (state.round < 150) {
     final view = viewFor(state, 0);
-    if (exercise.goal.isReached(view)) return state.round;
+    if (state.winner == 0 || exercise.goal.isReached(view)) return state.round;
     if (state.winner != null || !state.alive[0]) return null;
     state = resolveRound(state, [
       me(view),
-      for (var p = 1; p < state.players; p++)
-        computerCommands(viewFor(state, p)),
+      for (var p = 1; p < state.players; p++) _others(exercise, state, p),
     ]).state;
   }
   return null;
+}
+
+List<Command> _others(Exercise exercise, GameState state, int player) =>
+    computerCommands(
+      viewFor(state, player),
+      exercise.others[player - 1].character!.tactic,
+    );
+
+/// Offers a pact and joins the attacks of the partner.
+List<Command> _withPartner(PlayerView view) {
+  final stars = view.stars;
+  final home = stars[0]!;
+  final joined = [
+    for (final f in view.fleets)
+      if (f.owner == 2 && ![0, 2].contains(stars[f.to]?.owner))
+        for (final o in stars.values)
+          if (o.owner == 0 &&
+              o.force!.fighters > 9 &&
+              view.round + o.travelTo(stars[f.to]!) == f.arrives)
+            SendFleet(o.id, f.to, Force(fighters: o.force!.fighters - 6)),
+  ];
+  return [
+    if (view.partner == null && view.offers.every((o) => o.from != 0))
+      const OfferPact(2, vision: true),
+    ...joined,
+    if (joined.isEmpty && home.owner == 0 && home.force!.fighters > 25)
+      SendFleet(0, 1, Force(fighters: home.force!.fighters - 15)),
+  ];
 }
 
 void main() {
@@ -37,7 +64,11 @@ void main() {
     test('${exercise.name} can be done, but not by waiting', () {
       var safe = 0;
       for (var seed = 1; seed <= 40; seed++) {
-        final won = play(exercise, seed, computerCommands);
+        final won = play(
+          exercise,
+          seed,
+          exercise == Exercise.partners ? _withPartner : computerCommands,
+        );
         expect(won, isNotNull, reason: 'seed $seed');
         expect(play(exercise, seed, (_) => const []), isNull);
         // Whoever first has to read everything is not overrun.
@@ -45,8 +76,7 @@ void main() {
         for (var i = 0; i < 12; i++) {
           state = resolveRound(state, [
             const [],
-            for (var p = 1; p < state.players; p++)
-              computerCommands(viewFor(state, p)),
+            for (var p = 1; p < state.players; p++) _others(exercise, state, p),
           ]).state;
         }
         if (state.stars[0].owner == 0) safe++;
@@ -168,6 +198,19 @@ void main() {
           // The stars do not hide each other, and can be reached.
           final map = tester.getRect(find.byType(MapView));
           expect(map.height, greaterThan(150), reason: '$size');
+          // Far enough from each other for a finger.
+          final places = [
+            for (final id in mapOf(tester).view.stars.keys) placeOf(tester, id),
+          ];
+          for (final (i, place) in places.indexed) {
+            for (final other in places.skip(i + 1)) {
+              expect(
+                (place - other).distance,
+                greaterThan(30),
+                reason: '${exercise.name} $size',
+              );
+            }
+          }
           for (final id in mapOf(tester).view.stars.keys) {
             expect(map.contains(placeOf(tester, id)), isTrue);
           }
@@ -177,6 +220,40 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       }
     }
+  });
+
+  test('the pact exercise ends when nobody needs a pact any more', () {
+    final session = Exercise.partners.start();
+    expect(session.isOver, isFalse);
+    final json = session.toJson();
+    ((json['state'] as Map<String, dynamic>)['alive'] as List)[1] = false;
+    final late = LocalSession.fromJson(json);
+    expect(late.isOver, isTrue);
+    expect(late.isWon, isFalse);
+  });
+
+  testWidgets('hints lead to a pact', (tester) async {
+    final store = SaveStore(MemoryStorage());
+    await openApp(tester, store);
+    await tester.tap(find.text('Neu hier? Übungen'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Zu zweit stärker'), 100);
+    expect(find.text('Standard'), findsOneWidget);
+    await tester.tap(find.text('Zu zweit stärker'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Beginnen'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Wähle oben den Händedruck'), findsOneWidget);
+    final session = localSession(tester);
+    session.give(const OfferPact(2, vision: true));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('bis Grün antwortet'), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await session.endRound();
+    }
+    await tester.pumpAndSettle();
+    expect(session.view.partner, 2);
+    expect(session.isOver, isFalse);
   });
 
   testWidgets('a finished game brings its awards once', (tester) async {
@@ -207,7 +284,7 @@ void main() {
     await tester.scrollUntilVisible(find.byType(AwardStrip), 100);
     await tester.tap(find.byType(AwardStrip));
     await tester.pumpAndSettle();
-    expect(find.text('3 von 15 erreicht'), findsOneWidget);
+    expect(find.text('3 von 16 erreicht'), findsOneWidget);
 
     final session = (await store.load('test'))!;
     expect(await store.career.note(session), isEmpty);

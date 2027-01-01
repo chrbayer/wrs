@@ -29,6 +29,10 @@ extension GameTexts on AppLocalizations {
     Exercise.supply => exSupply,
     Exercise.firstEnemy => exFirstEnemy,
     Exercise.inFog => exInFog,
+    Exercise.fortress => exFortress,
+    Exercise.longRoad => exLongRoad,
+    Exercise.unrest => exUnrest,
+    Exercise.partners => exPartners,
   };
 
   String exerciseAbout(Exercise e) => switch (e) {
@@ -37,6 +41,10 @@ extension GameTexts on AppLocalizations {
     Exercise.supply => exSupplyAbout,
     Exercise.firstEnemy => exFirstEnemyAbout,
     Exercise.inFog => exInFogAbout,
+    Exercise.fortress => exFortressAbout,
+    Exercise.longRoad => exLongRoadAbout,
+    Exercise.unrest => exUnrestAbout,
+    Exercise.partners => exPartnersAbout,
   };
 
   String exerciseTask(Exercise e) => switch (e) {
@@ -45,6 +53,10 @@ extension GameTexts on AppLocalizations {
     Exercise.supply => exSupplyTask,
     Exercise.firstEnemy => exFirstEnemyTask,
     Exercise.inFog => exInFogTask,
+    Exercise.fortress => exFortressTask,
+    Exercise.longRoad => exLongRoadTask,
+    Exercise.unrest => exUnrestTask,
+    Exercise.partners => exPartnersTask,
   };
 
   String exerciseLearned(Exercise e) => switch (e) {
@@ -53,6 +65,10 @@ extension GameTexts on AppLocalizations {
     Exercise.supply => exSupplyDone,
     Exercise.firstEnemy => exFirstEnemyDone,
     Exercise.inFog => exInFogDone,
+    Exercise.fortress => exFortressDone,
+    Exercise.longRoad => exLongRoadDone,
+    Exercise.unrest => exUnrestDone,
+    Exercise.partners => exPartnersDone,
   };
 
   String lesson(Lesson lesson, {required bool mouse}) => switch (lesson) {
@@ -75,6 +91,24 @@ extension GameTexts on AppLocalizations {
     Lesson.fog => lessonFog,
     Lesson.sight => lessonSight,
     Lesson.found => lessonFound,
+    Lesson.rising => lessonRising,
+    Lesson.batteries => lessonBatteries(Rules.batteryKills),
+    Lesson.bombers => lessonBombers(Rules.bombersPerBattery),
+    Lesson.mixed => lessonMixed,
+    Lesson.tired => lessonTired(
+      Rules.freshRounds + 1,
+      Rules.tiredness,
+      Rules.minMorale,
+    ),
+    Lesson.stopover => lessonStopover,
+    Lesson.rested => lessonRested,
+    Lesson.danger => lessonDanger,
+    Lesson.battery => lessonBattery(Rules.maxBatteries),
+    Lesson.garrison => lessonGarrison(Rules.rebels),
+    Lesson.offer => lessonOffer,
+    Lesson.offered => lessonOffered,
+    Lesson.allied => lessonAllied,
+    Lesson.joint => lessonJoint,
   };
 
   Award award(Medal m, int progress) {
@@ -94,6 +128,7 @@ extension GameTexts on AppLocalizations {
       Medal.calm => (mdCalm, mdCalmHint),
       Medal.partners => (mdPartners, mdPartnersHint),
       Medal.basicTraining => (mdBasicTraining, mdBasicTrainingHint),
+      Medal.allTraining => (mdAllTraining, mdAllTrainingHint(m.goal)),
     };
     return Award(title: title, hint: hint, progress: progress, goal: m.goal);
   }

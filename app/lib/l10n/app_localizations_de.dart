@@ -1194,7 +1194,7 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       goal,
       locale: localeName,
-      other: '$n von $goal markierten Sternen',
+      other: '$n von $goal Sternen',
       one: 'den markierten Stern erobern',
     );
     return 'Ziel: $_temp0';
@@ -1280,7 +1280,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get lessonAttacked =>
-      'Eine rote Flotte fliegt zu einem deiner Sterne. Lass dort genug Schiffe stehen oder schick Verstärkung, sie kämpft sofort mit.';
+      'Eine fremde Flotte fliegt zu einem deiner Sterne. Lass dort genug Schiffe stehen oder schick Verstärkung, sie kämpft sofort mit.';
 
   @override
   String get lessonRadar =>
@@ -1470,4 +1470,136 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mdBasicTrainingHint => 'Alle fünf Basis-Übungen geschafft';
+
+  @override
+  String get exerciseLostPartner =>
+      'Es sind nur noch zwei übrig, und damit ist das Bündnis vorbei. Beginne noch einmal und schließ dich früher einem Angriff an.';
+
+  @override
+  String get goalTogether => 'Ziel: einen Stern gemeinsam mit Grün erobern';
+
+  @override
+  String get exFortress => 'Festung';
+
+  @override
+  String get exFortressAbout => 'Mit Bombern gegen Batterien';
+
+  @override
+  String get exFortressTask =>
+      'Erobere die Festung Nova. Sie hat 5 Batterien, die gelben Punkte am Rand.';
+
+  @override
+  String get exFortressDone =>
+      'Bomber räumen Batterien weg, Jäger erledigen den Rest. Selbst schützt du mit Batterien wichtige Sterne.';
+
+  @override
+  String get exLongRoad => 'Lange Wege';
+
+  @override
+  String get exLongRoadAbout => 'Müde Jäger und Zwischenhalte';
+
+  @override
+  String get exLongRoadTask =>
+      'Erobere den fernen Stern Nova. Vega und Rigel liegen auf dem Weg.';
+
+  @override
+  String get exLongRoadDone =>
+      'Wer unterwegs Halt macht, kommt ausgeruht an. Sammle deine Schiffe deshalb nahe am Ziel.';
+
+  @override
+  String get exUnrest => 'Unruhe';
+
+  @override
+  String get exUnrestAbout => 'Aufstände verhindern und niederschlagen';
+
+  @override
+  String get exUnrestTask =>
+      'Erobere Nova und halte dabei deine fünf Sterne. Verlorene Sterne kannst du zurückholen.';
+
+  @override
+  String get exUnrestDone =>
+      'Je weiter du vorn liegst, desto unruhiger wird es. Besatzungen und Batterien halten deine Sterne zusammen.';
+
+  @override
+  String get exPartners => 'Zu zweit stärker';
+
+  @override
+  String get exPartnersAbout => 'Ein Bündnis schließen und gemeinsam angreifen';
+
+  @override
+  String get exPartnersTask =>
+      'Verbünde dich mit Grün, und erobert einen Stern gemeinsam.';
+
+  @override
+  String get exPartnersDone =>
+      'Gemeinsam schafft ihr, was allein zu schwer ist. Denk aber daran: Gewinnen kann am Ende nur einer.';
+
+  @override
+  String get lessonRising =>
+      'Ein Aufstand! Mit genug Besatzung ist er schnell vorbei. Einen verlorenen Stern kannst du zurückerobern, danach bleibt er lange ruhig.';
+
+  @override
+  String lessonBatteries(int n) {
+    return 'Jede Batterie schießt vor dem Kampf bis zu $n Jäger jeder Flotte ab. Nur mit Jägern wird es teuer.';
+  }
+
+  @override
+  String lessonBombers(int n) {
+    return 'Je $n Bomber zerstören eine Batterie, bevor sie schießt. Wähle einen deiner Sterne aus und dann „Bomber“.';
+  }
+
+  @override
+  String get lessonMixed =>
+      'Die ersten Bomber sind da. Schick sie zusammen mit vielen Jägern. Die Flotte fliegt dann so langsam wie die Bomber, kommt aber gemeinsam an.';
+
+  @override
+  String lessonTired(int from, int n, int min) {
+    return 'Nova ist weit weg. Ab der $from. Runde im Flug verlieren Jäger je Runde $n % Kampfkraft, höchstens bis auf $min %.';
+  }
+
+  @override
+  String get lessonStopover =>
+      'Erobere zuerst Vega und dann Rigel. Von dort ist der Weg nach Nova kurz.';
+
+  @override
+  String get lessonRested =>
+      'Auf einem eigenen Stern ruhen sich Jäger sofort aus. Mit „Jede Runde“ sammelst du sie Stern für Stern weiter vorn.';
+
+  @override
+  String get lessonDanger =>
+      'Du bist viel stärker als Rot. Dann können sich deine Sterne erheben. Wie groß die Gefahr ist, steht an jedem Stern.';
+
+  @override
+  String lessonBattery(int n) {
+    return 'Jede Batterie senkt die Gefahr, mit $n Batterien ist ein Stern sicher. Wähle einen Stern aus und dann „Batterie“.';
+  }
+
+  @override
+  String lessonGarrison(int n) {
+    return 'Es erheben sich $n-mal so viele Jäger, wie der Stern produziert. Lass mehr als das stehen, wenn du Nova angreifst. Dein Heimatstern bleibt immer ruhig.';
+  }
+
+  @override
+  String get lessonOffer =>
+      'Rot ist stärker als du und stärker als Grün. Wähle oben den Händedruck und biete Grün, Computer 2, ein Bündnis mit geteilter Sicht an.';
+
+  @override
+  String get lessonOffered =>
+      'Dein Angebot geht am Ende der Runde raus. Halte deine Sterne, bis Grün antwortet.';
+
+  @override
+  String get lessonAllied =>
+      'Ihr seid verbündet und greift euch nicht an. Sammle Schiffe auf Vega, von dort erreichst du Altair und Nova in einer Runde.';
+
+  @override
+  String get lessonJoint =>
+      'Achte auf die grünen Flotten. Fliegt eine zu einem Stern, den ihr noch nicht habt, schick deine so los, dass sie in derselben Runde ankommt.';
+
+  @override
+  String get mdAllTraining => 'Ausgelernt';
+
+  @override
+  String mdAllTrainingHint(int n) {
+    return 'Alle $n Übungen geschafft';
+  }
 }

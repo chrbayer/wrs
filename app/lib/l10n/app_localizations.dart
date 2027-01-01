@@ -1818,7 +1818,7 @@ abstract class AppLocalizations {
   /// No description provided for @goalStars.
   ///
   /// In en, this message translates to:
-  /// **'Goal: {goal, plural, =1{take the marked star} other{{n} of {goal} marked stars}}'**
+  /// **'Goal: {goal, plural, =1{take the marked star} other{{n} of {goal} stars}}'**
   String goalStars(int n, int goal);
 
   /// No description provided for @goalDefeat.
@@ -1956,7 +1956,7 @@ abstract class AppLocalizations {
   /// No description provided for @lessonAttacked.
   ///
   /// In en, this message translates to:
-  /// **'A red fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.'**
+  /// **'A foreign fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.'**
   String get lessonAttacked;
 
   /// No description provided for @lessonRadar.
@@ -2258,6 +2258,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Completed all five basic exercises'**
   String get mdBasicTrainingHint;
+
+  /// No description provided for @exerciseLostPartner.
+  ///
+  /// In en, this message translates to:
+  /// **'Only two are left, so the pact is over. Begin again and join an attack earlier.'**
+  String get exerciseLostPartner;
+
+  /// No description provided for @goalTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: take a star together with green'**
+  String get goalTogether;
+
+  /// No description provided for @exFortress.
+  ///
+  /// In en, this message translates to:
+  /// **'Fortress'**
+  String get exFortress;
+
+  /// No description provided for @exFortressAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Bombers against batteries'**
+  String get exFortressAbout;
+
+  /// No description provided for @exFortressTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the fortress Nova. It has 5 batteries, the yellow dots at its edge.'**
+  String get exFortressTask;
+
+  /// No description provided for @exFortressDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Bombers clear the batteries, fighters do the rest. Use batteries yourself to protect important stars.'**
+  String get exFortressDone;
+
+  /// No description provided for @exLongRoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Long ways'**
+  String get exLongRoad;
+
+  /// No description provided for @exLongRoadAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Tired fighters and stopovers'**
+  String get exLongRoadAbout;
+
+  /// No description provided for @exLongRoadTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the distant star Nova. Vega and Rigel lie on the way.'**
+  String get exLongRoadTask;
+
+  /// No description provided for @exLongRoadDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever stops on the way arrives rested. So gather your ships close to the target.'**
+  String get exLongRoadDone;
+
+  /// No description provided for @exUnrest.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrest'**
+  String get exUnrest;
+
+  /// No description provided for @exUnrestAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent and put down uprisings'**
+  String get exUnrestAbout;
+
+  /// No description provided for @exUnrestTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Nova and hold your five stars meanwhile. You can take lost stars back.'**
+  String get exUnrestTask;
+
+  /// No description provided for @exUnrestDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The further ahead you are, the more unrest there is. Garrisons and batteries keep your stars together.'**
+  String get exUnrestDone;
+
+  /// No description provided for @exPartners.
+  ///
+  /// In en, this message translates to:
+  /// **'Stronger together'**
+  String get exPartners;
+
+  /// No description provided for @exPartnersAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a pact and attack together'**
+  String get exPartnersAbout;
+
+  /// No description provided for @exPartnersTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Form a pact with green and take a star together.'**
+  String get exPartnersTask;
+
+  /// No description provided for @exPartnersDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Together you manage what is too hard alone. But remember: in the end only one can win.'**
+  String get exPartnersDone;
+
+  /// No description provided for @lessonRising.
+  ///
+  /// In en, this message translates to:
+  /// **'An uprising! With a large enough garrison it is soon over. You can take a lost star back, and then it stays calm for a long time.'**
+  String get lessonRising;
+
+  /// No description provided for @lessonBatteries.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the battle, every battery shoots down up to {n} fighters of each fleet. With fighters alone it gets expensive.'**
+  String lessonBatteries(int n);
+
+  /// No description provided for @lessonBombers.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {n} bombers destroy one battery before it shoots. Select one of your stars and then \"Bombers\".'**
+  String lessonBombers(int n);
+
+  /// No description provided for @lessonMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'The first bombers are ready. Send them together with many fighters. The fleet then flies as slowly as the bombers, but arrives together.'**
+  String get lessonMixed;
+
+  /// No description provided for @lessonTired.
+  ///
+  /// In en, this message translates to:
+  /// **'Nova is far away. From round {from} of a flight on, fighters lose {n} % of their strength per round, down to {min} % at most.'**
+  String lessonTired(int from, int n, int min);
+
+  /// No description provided for @lessonStopover.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Vega first and then Rigel. From there the way to Nova is short.'**
+  String get lessonStopover;
+
+  /// No description provided for @lessonRested.
+  ///
+  /// In en, this message translates to:
+  /// **'On a star of your own, fighters recover at once. With \"Every round\" you gather them further ahead, star by star.'**
+  String get lessonRested;
+
+  /// No description provided for @lessonDanger.
+  ///
+  /// In en, this message translates to:
+  /// **'You are much stronger than red. Then your stars may rise against you. Each star shows how great the danger is.'**
+  String get lessonDanger;
+
+  /// No description provided for @lessonBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Every battery lowers the danger, and with {n} batteries a star is safe. Select a star and then \"Battery\".'**
+  String lessonBattery(int n);
+
+  /// No description provided for @lessonGarrison.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} times as many fighters rise as the star produces. Leave more than that behind when you attack Nova. Your home star always stays calm.'**
+  String lessonGarrison(int n);
+
+  /// No description provided for @lessonOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Red is stronger than you and stronger than green. Choose the handshake at the top and offer green, computer 2, a pact with shared sight.'**
+  String get lessonOffer;
+
+  /// No description provided for @lessonOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'Your offer goes out at the end of the round. Hold your stars until green answers.'**
+  String get lessonOffered;
+
+  /// No description provided for @lessonAllied.
+  ///
+  /// In en, this message translates to:
+  /// **'You are allied and do not attack each other. Gather ships on Vega, from where you reach Altair and Nova in one round.'**
+  String get lessonAllied;
+
+  /// No description provided for @lessonJoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the green fleets. When one flies to a star neither of you has, send yours so that it arrives in the same round.'**
+  String get lessonJoint;
+
+  /// No description provided for @mdAllTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Fully trained'**
+  String get mdAllTraining;
+
+  /// No description provided for @mdAllTrainingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed all {n} exercises'**
+  String mdAllTrainingHint(int n);
 }
 
 class _AppLocalizationsDelegate

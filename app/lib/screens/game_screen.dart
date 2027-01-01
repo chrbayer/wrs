@@ -343,7 +343,12 @@ class _GameScreenState extends State<GameScreen> {
           title: Text(won ? l.exerciseWon : l.exerciseLost),
           scrollable: true,
           content: _EndText(
-            won ? l.exerciseLearned(exercise) : l.exerciseLostHint,
+            won
+                ? l.exerciseLearned(exercise)
+                : exercise.goal.isLost(_session.view) &&
+                      _session.view.alive[_session.view.player]
+                ? l.exerciseLostPartner
+                : l.exerciseLostHint,
             medals,
           ),
           actions: [
@@ -735,6 +740,7 @@ class _Overview extends StatelessWidget {
               ),
             ),
             Defeat() => Text(l.goalDefeat),
+            TakeTogether() => Text(l.goalTogether),
           },
           if (view.ownStars.any((s) => s.unrest > 0))
             Text(l.unrestSomewhere, style: const TextStyle(color: warning)),

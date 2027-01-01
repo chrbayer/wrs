@@ -197,7 +197,9 @@ class LocalSession extends GameSession {
   bool get isWon =>
       super.isWon || (training?.exercise.goal.isReached(view) ?? false);
   @override
-  bool get isOver => super.isOver || training != null && isWon;
+  bool get isOver =>
+      super.isOver ||
+      training != null && (isWon || training!.exercise.goal.isLost(view));
 
   /// The human whose turn it is.
   late int _current;

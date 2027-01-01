@@ -59,7 +59,7 @@ Ein Sprachmodell als Mitspieler ist eine Option, siehe [sprachmodell.md](sprachm
 
 ## App
 - `GameSession` ist die Schnittstelle zum Spiel, `LocalSession` die Umsetzung für dieses Gerät. `OnlineSession` die für ein Spiel auf einem Server. Die Bildschirme sind dieselben. Planen und Zurücknehmen steht in `GameSession`.
-- **Übungen** stehen in `session/training.dart` (`Exercise`: feste Karte, Ziel, Hinweise) und beginnen über `startOn` im Regelkern. Nur dort kann ein Spieler allein sein. Das Ziel prüft die App allein aus der Spielersicht. `Lesson` (`lessons.dart`) sagt, wann ein Hinweis passt und wann er sich erledigt hat. Je Übung gibt es einen Spielstand, er steht nicht in der Liste der Spiele.
+- **Übungen** stehen in `session/training.dart` (`Exercise`: feste Karte, Ziel, Hinweise) und beginnen über `startOn` im Regelkern. Nur dort kann ein Spieler allein sein. Das Ziel prüft die App allein aus der Spielersicht, auch ob es unerreichbar geworden ist (`isLost`). `Lesson` (`lessons.dart`) sagt, wann ein Hinweis passt und wann er sich erledigt hat. Je Übung gibt es einen Spielstand, er steht nicht in der Liste der Spiele.
 - **Erfolge** (`Medal` in `session/career.dart`) werden aus beendeten Partien und Übungen berechnet, nie selbst gespeichert. Eine neue Art zählt deshalb auch für alte Partien. Was im Spiel geschah, zählt der Regelkern mit (`Deeds`), online also auch in Runden, die man nicht gesehen hat. Speicherschlüssel `career.<Partie>` und `training.<Übung>` nie ändern.
 - `Seat` sagt, wer einen Platz spielt: ein Mensch oder eine Art Computer. Spielen mehrere Menschen an einem Gerät, sammelt `LocalSession` ihre Befehle nacheinander. Dazwischen und nach dem Laden (`waits`) zeigt der Bildschirm nur, wer an der Reihe ist.
 - Die Anleitung (`manual_screen.dart`, Texte in den `.arb`-Dateien) nimmt alle Zahlen aus `Rules`. Ändert sich eine Regel, gehört sein Text in denselben Commit (HLP-04).
@@ -80,7 +80,7 @@ Ein Sprachmodell als Mitspieler ist eine Option, siehe [sprachmodell.md](sprachm
   Der Knopf „Ganze Karte“ zeigt auch alles Unerforschte. Esc hebt erst das Ziel, dann die Auswahl auf und verlässt danach die Partie. `E` beendet die Runde.
 - Ein Tipp wirkt sofort, der zweite macht daraus einen Doppeltipp. Es gibt also keine Wartezeit.
 - Die Übersichtskarte (`map/overview.dart`, nach Fogfront) erscheint, sobald nicht die ganze Karte zu sehen ist. Anders als dort wechselt sie nie die Ecke: Die große Karte lässt sich um ihre Größe weiter schieben, damit jeder Stern darunter hervorkommt. Ihr Rahmen ändert seine Größe nur beim Zoomen.
-- Beschriftungen kommen über Linien und Sterne und suchen sich freie Plätze (`map/labels.dart`). Vorrang: Schiffszahl, Name von Auswahl und Ziel, Flotte, übrige Namen. Nur die übrigen Namen dürfen wegfallen. Die Plätze hängen nur vom Zoom ab, nie vom Verschieben, sonst springen sie. Flotten zeigen „Schiffe · Runden“, mit kleiner Uhr, wenn die Linie lang genug ist.
+- Beschriftungen kommen über Linien und Sterne und suchen sich freie Plätze (`map/labels.dart`). Vorrang: Schiffszahl, Name von Auswahl und Ziel, Flotte, übrige Namen. Nur die übrigen Namen dürfen wegfallen; bei höchstens 12 Sternen, also in Übungen, stehen sie auch auf kleinen Karten. Die Plätze hängen nur vom Zoom ab, nie vom Verschieben, sonst springen sie. Flotten zeigen „Schiffe · Runden“, mit kleiner Uhr, wenn die Linie lang genug ist.
 - Auf hochkant gehaltenen Bildschirmen zeichnet `MapCamera` die Karte gedreht.
 
 ## Netzwerk

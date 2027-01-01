@@ -9,7 +9,9 @@ import 'package:turn_frame_app/turn_frame_app.dart'
     show AwardStrip, OnlineTicket;
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_app/online/online_store.dart';
+import 'package:wrs_app/screens/game_screen.dart';
 import 'package:wrs_app/session/save_store.dart';
+import 'package:wrs_app/session/training.dart';
 
 import 'package:wrs_core/wrs_core.dart';
 import 'package:wrs_protocol/client.dart';
@@ -190,9 +192,6 @@ void main() {
       final session = localSession(tester);
       session.give(const SendFleet(0, 2, Force(fighters: 20)));
       await session.endRound();
-      session.give(const SendFleet(0, 2, Force(fighters: 3)));
-      await session.endRound();
-      session.give(const SendFleet(0, 1, Force(fighters: 3)));
       for (var i = 0; i < 4; i++) {
         await session.endRound();
       }
@@ -215,11 +214,26 @@ void main() {
       await openApp(tester, store, size: size);
       await tester.tap(find.text('Übungen'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Zu zweit stärker'), 100);
+      await picture(tester, '$name-uebungen-standard');
+      await tester.scrollUntilVisible(find.text('Im Nebel'), -100);
       await tester.tap(find.text('Im Nebel'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Beginnen'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-uebung-nebel');
+      for (final e in Exercise.values.skip(5)) {
+        await tester.pumpWidget(const SizedBox());
+        await openApp(tester, store, size: size);
+        Navigator.push(
+          tester.element(find.byType(AwardStrip, skipOffstage: false)),
+          MaterialPageRoute<void>(
+            builder: (_) => GameScreen(session: e.start(), store: store),
+          ),
+        ).ignore();
+        await tester.pumpAndSettle();
+        await picture(tester, '$name-${e.name}');
+      }
     });
 
     testWidgets('$name, pacts', (tester) async {

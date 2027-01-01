@@ -9,6 +9,9 @@ import 'lessons.dart';
 sealed class Goal {
   const Goal();
   bool isReached(PlayerView view);
+
+  /// Whether it cannot be reached any more, though the player is still there.
+  bool isLost(PlayerView view) => false;
 }
 
 /// Own all of these at the same time.
@@ -35,6 +38,19 @@ class Defeat extends Goal {
 
   @override
   bool isReached(PlayerView view) => view.winner == view.player;
+}
+
+/// Take a star in one battle together with the partner.
+class TakeTogether extends Goal {
+  const TakeTogether();
+
+  @override
+  bool isReached(PlayerView view) => view.deeds.together > 0;
+
+  /// Nobody needs a partner when only two are left.
+  @override
+  bool isLost(PlayerView view) =>
+      !isReached(view) && view.alive.contains(false);
 }
 
 /// The exercises, in the order they are best played. The maps are always the
@@ -80,7 +96,7 @@ enum Exercise {
     lessons: [Lesson.failed, Lesson.transfer, Lesson.gather],
   ),
   firstEnemy(
-    players: 2,
+    others: [Seat.balanced],
     map: [
       StartStar('Alpha', 250, 270, rate: 4, ships: 25, owner: 0, home: true),
       StartStar('Vega', 390, 200, rate: 3, ships: 15, owner: 0),
@@ -92,7 +108,7 @@ enum Exercise {
     lessons: [Lesson.failed, Lesson.attacked, Lesson.enemy, Lesson.together],
   ),
   inFog(
-    players: 2,
+    others: [Seat.balanced],
     fog: true,
     map: [
       StartStar('Alpha', 200, 270, rate: 4, ships: 30, owner: 0, home: true),
@@ -112,14 +128,88 @@ enum Exercise {
       Lesson.sight,
       Lesson.found,
     ],
+  ),
+
+  // The rest with the standard rules.
+  fortress(
+    rules: RuleSet.standard,
+    map: [
+      StartStar('Alpha', 300, 270, rate: 5, ships: 20, owner: 0, home: true),
+      StartStar('Vega', 430, 180, rate: 4, ships: 10, owner: 0),
+      StartStar('Rigel', 440, 380, rate: 2, ships: 6),
+      StartStar('Nova', 610, 270, rate: 4, ships: 30, batteries: 5),
+    ],
+    goal: TakeStars([3]),
+    lessons: [Lesson.failed, Lesson.batteries, Lesson.bombers, Lesson.mixed],
+  ),
+  longRoad(
+    rules: RuleSet.standard,
+    map: [
+      StartStar('Alpha', 200, 270, rate: 5, ships: 30, owner: 0, home: true),
+      StartStar('Vega', 410, 200, rate: 1, ships: 4),
+      StartStar('Rigel', 620, 340, rate: 1, ships: 5),
+      StartStar('Nova', 840, 250, rate: 4, ships: 45),
+    ],
+    goal: TakeStars([3]),
+    lessons: [Lesson.failed, Lesson.tired, Lesson.stopover, Lesson.rested],
+  ),
+  unrest(
+    rules: RuleSet.standard,
+    others: [Seat.balanced],
+    uprisings: true,
+    map: [
+      StartStar('Alpha', 300, 270, rate: 5, ships: 25, owner: 0, home: true),
+      StartStar('Vega', 430, 190, rate: 4, ships: 6, owner: 0),
+      StartStar('Rigel', 440, 370, rate: 3, ships: 5, owner: 0),
+      StartStar('Sirius', 570, 270, rate: 4, ships: 6, owner: 0),
+      StartStar('Altair', 180, 360, rate: 3, ships: 5, owner: 0),
+      StartStar('Beta', 1050, 280, rate: 1, ships: 15, owner: 1, home: true),
+      StartStar('Nova', 720, 180, rate: 5, ships: 60),
+    ],
+    goal: TakeStars([0, 1, 2, 3, 4, 6]),
+    lessons: [
+      Lesson.rising,
+      Lesson.failed,
+      Lesson.danger,
+      Lesson.battery,
+      Lesson.garrison,
+    ],
+  ),
+  partners(
+    rules: RuleSet.standard,
+    // The red one never agrees to a pact.
+    others: [Seat.economy, Seat.balanced],
+    pacts: true,
+    map: [
+      StartStar('Alpha', 250, 180, rate: 4, ships: 30, owner: 0, home: true),
+      StartStar('Vega', 430, 260, rate: 2, ships: 20, owner: 0),
+      StartStar('Gamma', 200, 470, rate: 4, ships: 30, owner: 2, home: true),
+      StartStar('Rigel', 330, 490, rate: 2, ships: 10, owner: 2),
+      StartStar('Altair', 500, 390, rate: 2, ships: 25),
+      StartStar('Nova', 570, 240, rate: 3, ships: 30),
+      StartStar('Sirius', 720, 340, rate: 3, ships: 20, owner: 1),
+      StartStar('Beta', 860, 300, rate: 5, ships: 15, owner: 1, home: true),
+    ],
+    goal: TakeTogether(),
+    lessons: [
+      Lesson.failed,
+      Lesson.attacked,
+      Lesson.offer,
+      Lesson.offered,
+      Lesson.allied,
+      Lesson.joint,
+    ],
   );
 
   const Exercise({
     required this.map,
     required this.goal,
     required this.lessons,
-    this.players = 1,
+    this.others = const [],
+    this.rules = RuleSet.basic,
     this.fog = false,
+    this.uprisings = false,
+    this.pacts = false,
   });
 
   final List<StartStar> map;
@@ -127,8 +217,13 @@ enum Exercise {
 
   /// The most urgent first.
   final List<Lesson> lessons;
-  final int players;
-  final bool fog;
+
+  /// Who plays besides the player, if anybody.
+  final List<Seat> others;
+  final RuleSet rules;
+  final bool fog, uprisings, pacts;
+
+  int get players => 1 + others.length;
 
   /// There is only one game of each.
   String get saveId => 'exercise-$name';
@@ -141,7 +236,9 @@ enum Exercise {
       players: players,
       victory: Victory.conquest,
       fog: fog,
-      rules: RuleSet.basic,
+      rules: rules,
+      uprisings: uprisings,
+      pacts: pacts,
     ),
     map,
   );
@@ -149,7 +246,7 @@ enum Exercise {
   LocalSession start() => LocalSession(
     id: saveId,
     state: begin(Random().nextInt(1 << 32)),
-    seats: [Seat.human, for (var p = 1; p < players; p++) Seat.balanced],
+    seats: [Seat.human, ...others],
     training: Training(this),
   );
 }

@@ -1029,7 +1029,7 @@
     }
   },
   "goalHidden": "Goal: find the home star of the enemy",
-  "goalStars": "Goal: {goal, plural, =1{take the marked star} other{{n} of {goal} marked stars}}",
+  "goalStars": "Goal: {goal, plural, =1{take the marked star} other{{n} of {goal} stars}}",
   "@goalStars": {
     "placeholders": {
       "n": {
@@ -1069,7 +1069,7 @@
   "exInFogTask": "The home star of the enemy is somewhere in the fog. Find and take it.",
   "exInFogDone": "You manage without seeing everything. Now you are ready for a real game.",
   "lessonFailed": "The attack has failed, that happens. Defenders shoot more often. Send more ships at once next time.",
-  "lessonAttacked": "A red fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.",
+  "lessonAttacked": "A foreign fleet is flying to one of your stars. Keep enough ships there or send help, which fights at once.",
   "lessonRadar": "The diamond is a foreign fleet on your radar. You see where it came from, but not where it is going.",
   "lessonSelect": "The blue star is yours. {mouse, select, true{Click it.} other{Tap it.}} The number beside it shows how many ships are there.",
   "@lessonSelect": {
@@ -1175,5 +1175,87 @@
   "mdPartners": "Strong partners",
   "mdPartnersHint": "Took a star together with your ally",
   "mdBasicTraining": "Basic training",
-  "mdBasicTrainingHint": "Completed all five basic exercises"
+  "mdBasicTrainingHint": "Completed all five basic exercises",
+  "exerciseLostPartner": "Only two are left, so the pact is over. Begin again and join an attack earlier.",
+  "goalTogether": "Goal: take a star together with green",
+  "exFortress": "Fortress",
+  "exFortressAbout": "Bombers against batteries",
+  "exFortressTask": "Take the fortress Nova. It has 5 batteries, the yellow dots at its edge.",
+  "exFortressDone": "Bombers clear the batteries, fighters do the rest. Use batteries yourself to protect important stars.",
+  "exLongRoad": "Long ways",
+  "exLongRoadAbout": "Tired fighters and stopovers",
+  "exLongRoadTask": "Take the distant star Nova. Vega and Rigel lie on the way.",
+  "exLongRoadDone": "Whoever stops on the way arrives rested. So gather your ships close to the target.",
+  "exUnrest": "Unrest",
+  "exUnrestAbout": "Prevent and put down uprisings",
+  "exUnrestTask": "Take Nova and hold your five stars meanwhile. You can take lost stars back.",
+  "exUnrestDone": "The further ahead you are, the more unrest there is. Garrisons and batteries keep your stars together.",
+  "exPartners": "Stronger together",
+  "exPartnersAbout": "Make a pact and attack together",
+  "exPartnersTask": "Form a pact with green and take a star together.",
+  "exPartnersDone": "Together you manage what is too hard alone. But remember: in the end only one can win.",
+  "lessonRising": "An uprising! With a large enough garrison it is soon over. You can take a lost star back, and then it stays calm for a long time.",
+  "lessonBatteries": "Before the battle, every battery shoots down up to {n} fighters of each fleet. With fighters alone it gets expensive.",
+  "@lessonBatteries": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonBombers": "Every {n} bombers destroy one battery before it shoots. Select one of your stars and then \"Bombers\".",
+  "@lessonBombers": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonMixed": "The first bombers are ready. Send them together with many fighters. The fleet then flies as slowly as the bombers, but arrives together.",
+  "lessonTired": "Nova is far away. From round {from} of a flight on, fighters lose {n} % of their strength per round, down to {min} % at most.",
+  "@lessonTired": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonStopover": "Take Vega first and then Rigel. From there the way to Nova is short.",
+  "lessonRested": "On a star of your own, fighters recover at once. With \"Every round\" you gather them further ahead, star by star.",
+  "lessonDanger": "You are much stronger than red. Then your stars may rise against you. Each star shows how great the danger is.",
+  "lessonBattery": "Every battery lowers the danger, and with {n} batteries a star is safe. Select a star and then \"Battery\".",
+  "@lessonBattery": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonGarrison": "{n} times as many fighters rise as the star produces. Leave more than that behind when you attack Nova. Your home star always stays calm.",
+  "@lessonGarrison": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonOffer": "Red is stronger than you and stronger than green. Choose the handshake at the top and offer green, computer 2, a pact with shared sight.",
+  "lessonOffered": "Your offer goes out at the end of the round. Hold your stars until green answers.",
+  "lessonAllied": "You are allied and do not attack each other. Gather ships on Vega, from where you reach Altair and Nova in one round.",
+  "lessonJoint": "Watch the green fleets. When one flies to a star neither of you has, send yours so that it arrives in the same round.",
+  "mdAllTraining": "Fully trained",
+  "mdAllTrainingHint": "Completed all {n} exercises",
+  "@mdAllTrainingHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

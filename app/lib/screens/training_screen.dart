@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:turn_frame_app/turn_frame_app.dart';
+import 'package:wrs_core/wrs_core.dart';
 
 import '../l10n/app_localizations.dart';
 import '../session/game_session.dart';
@@ -83,21 +84,23 @@ class _TrainingScreenState extends State<TrainingScreen> {
       groups: running == null
           ? null
           : [
-              (
-                title: l.rulesBasic,
-                missions: [
-                  for (final e in Exercise.values)
-                    MissionEntry(
-                      title: l.exerciseName(e),
-                      about: l.exerciseAbout(e),
-                      task: l.exerciseTask(e),
-                      isDone: _done.contains(e),
-                      isRunning: running.contains(e.saveId),
-                      onStart: () => _play(e.start()),
-                      onResume: () => _resume(e),
-                    ),
-                ],
-              ),
+              for (final rules in RuleSet.values)
+                (
+                  title: rules.isBasic ? l.rulesBasic : l.rulesStandard,
+                  missions: [
+                    for (final e in Exercise.values)
+                      if (e.rules == rules)
+                        MissionEntry(
+                          title: l.exerciseName(e),
+                          about: l.exerciseAbout(e),
+                          task: l.exerciseTask(e),
+                          isDone: _done.contains(e),
+                          isRunning: running.contains(e.saveId),
+                          onStart: () => _play(e.start()),
+                          onResume: () => _resume(e),
+                        ),
+                  ],
+                ),
             ],
     );
   }

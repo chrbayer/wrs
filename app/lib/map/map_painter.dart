@@ -152,8 +152,8 @@ class MapPainter extends CustomPainter {
         _blipRadius(b),
       );
     }
-    // Small maps would be full of names.
-    if (camera.scale > 0.45) {
+    // Small maps would be full of names, unless there are only a few stars.
+    if (camera.scale > 0.45 || view.stars.length <= 12) {
       for (final s in stars.where((s) => !isChosen(s))) {
         name(s, chosen: false);
       }

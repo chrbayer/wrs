@@ -16,6 +16,7 @@ class Situation {
   final int? selected, target;
 
   bool get _sends => commands.any((c) => c is SendFleet);
+  bool get _offers => view.offers.any((o) => o.from == view.player);
   bool _own(bool Function(StarView) test) => view.ownStars.any(test);
 }
 
@@ -25,6 +26,7 @@ enum Lesson {
   failed,
   attacked,
   radar,
+  rising,
 
   // First fleet
   select,
@@ -50,7 +52,28 @@ enum Lesson {
   // Fog
   fog,
   sight,
-  found;
+  found,
+
+  // Fortress
+  batteries,
+  bombers,
+  mixed,
+
+  // Long road
+  tired,
+  stopover,
+  rested,
+
+  // Unrest
+  danger,
+  battery,
+  garrison,
+
+  // Partners
+  offer,
+  offered,
+  allied,
+  joint;
 
   /// Whether the player has shown that they know it. All others go away when
   /// they were read.
@@ -64,6 +87,11 @@ enum Lesson {
     upgrade => s._own((o) => o.production == Production.upgrade),
     expand => s.view.deeds.taken > 1,
     transfer => s._own((o) => o.transfer != null),
+    bombers => s._own((o) => o.production == Production.bombers),
+    stopover => s.view.deeds.taken > 1,
+    battery => s._own((o) => o.production == Production.battery),
+    offer => s._offers || offered.isKnown(s),
+    offered => s.view.partner != null,
     _ => false,
   };
 
@@ -78,14 +106,23 @@ enum Lesson {
             e.stages.any((stage) => stage.attacker == me),
       ),
       attacked => s.view.fleets.any(
-        (f) => f.owner != me && s.view.stars[f.to]?.owner == me,
+        (f) =>
+            f.owner != me &&
+            f.owner != s.view.partner &&
+            s.view.stars[f.to]?.owner == me,
       ),
       radar => s.view.blips.isNotEmpty,
+      rising => s.report.any((e) => e is Uprising),
       select || aim || upgrade || transfer || enemy || together || fog => true,
+      batteries || bombers || tired || stopover => true,
+      danger || battery || garrison || offer => true,
+      mixed => s._own((o) => o.force!.bombers > 0),
+      offered => s._offers,
+      allied || joint => s.view.partner != null,
       send => s.target != null,
       endRound => s._sends,
       flying => s.view.round > 1 && s.view.ownFleets.isNotEmpty,
-      taken || sight => s.view.deeds.taken > 0,
+      taken || sight || rested => s.view.deeds.taken > 0,
       cost => s._own((o) => o.production == Production.upgrade),
       expand => s.view.round > 2,
       gather => s._own((o) => o.transfer != null),
