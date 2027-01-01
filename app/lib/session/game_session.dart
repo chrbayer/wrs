@@ -20,19 +20,21 @@ enum Seat {
 
 /// Who is who for the texts.
 class Players {
-  const Players(this.me, this.seats, {this.names});
+  const Players(this.me, this.seats, {this.names, this.isOnline = false});
 
   final int me;
   final List<Seat> seats;
 
-  /// Of an online game, in which everybody has their own device. Those of
-  /// computers are empty.
+  /// Empty for those without one.
   final List<String>? names;
+
+  /// Whether everybody has their own device.
+  final bool isOnline;
 
   bool get _alone => seats.where((s) => s == Seat.human).length == 1;
 
   /// Whether the player is called "you".
-  bool isMe(int player) => player == me && (names != null || _alone);
+  bool isMe(int player) => player == me && (isOnline || _alone);
 
   /// Counts humans and computers apart, both from 1.
   int numberOf(int player) => seats
@@ -145,8 +147,10 @@ class LocalSession extends GameSession {
     required this.id,
     required this._state,
     required this.seats,
+    List<String>? names,
     this.training,
   }) : assert(seats.length == _state.players),
+       names = names ?? [for (final _ in seats) ''],
        _reports = [for (final _ in seats) []] {
     _current = _next(-1)!;
     _waits = _shared;
@@ -160,6 +164,11 @@ class LocalSession extends GameSession {
         // There used to be one for a language model.
         for (final s in j['seats'] as List)
           Seat.values.asNameMap()[s] ?? Seat.balanced,
+      ],
+      names = [
+        for (final (i, _) in (j['seats'] as List).indexed)
+          // Missing in games of older versions.
+          (j['names'] as List?)?[i] as String? ?? '',
       ],
       training = switch (j['training']) {
         final Map<String, dynamic> t => Training.fromJson(t),
@@ -188,6 +197,9 @@ class LocalSession extends GameSession {
 
   final String id;
   final List<Seat> seats;
+
+  /// Empty for those who have not chosen one.
+  final List<String> names;
   GameState _state;
 
   /// Only in exercises, which end as soon as their goal is reached.
@@ -226,7 +238,7 @@ class LocalSession extends GameSession {
   @override
   PlayerView get beginning => viewFor(_state, _current);
   @override
-  Players get players => Players(_current, seats);
+  Players get players => Players(_current, seats, names: names);
   @override
   List<GameEvent> get report => _reports[_current];
   @override
@@ -242,6 +254,7 @@ class LocalSession extends GameSession {
   LocalSession again({required String id, required int seed}) => LocalSession(
     id: id,
     seats: seats,
+    names: names,
     state: newGame(ViewConfig.of(_state.config).withSeed(seed)),
   );
 
@@ -249,6 +262,7 @@ class LocalSession extends GameSession {
     'id': id,
     'state': _state.toJson(),
     'seats': [for (final s in seats) s.name],
+    if (names.any((n) => n.isNotEmpty)) 'names': names,
     'training': ?training?.toJson(),
     'current': _current,
     'given': {

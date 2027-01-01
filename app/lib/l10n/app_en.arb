@@ -493,11 +493,11 @@
   },
   "players": "Players",
   "human": "Human",
-  "mixed": "Computer: surprise",
-  "balanced": "Computer: Balanced",
-  "rush": "Computer: Rusher",
-  "fortress": "Computer: Fortress",
-  "economy": "Computer: Economy",
+  "mixed": "Surprise",
+  "balanced": "Balanced",
+  "rush": "Rusher",
+  "fortress": "Fortress",
+  "economy": "Economy",
   "turnOf": "It is the turn of {name}",
   "@turnOf": {
     "placeholders": {
@@ -745,7 +745,7 @@
     }
   },
   "manualOpponents": "Players",
-  "manualOpponentsText": "Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are {rules, select, basic{three} other{four}} kinds:\n• Balanced\n• Rusher: attacks early{rules, select, basic{ and rarely upgrades} other{, rarely upgrades and forms no alliances}}.{rules, select, basic{} other{\n• Fortress: builds many batteries at its border.}}\n• Economy: upgrades first. The easiest one in a game for two.",
+  "manualOpponentsText": "Every place but the first can be played by a human or a computer. Several humans pass the device on. Before the game you can give names to everybody.\n\nComputers do not cheat, they only know what you would know in their place. There are {rules, select, basic{three} other{four}} kinds:\n• Balanced\n• Rusher: attacks early{rules, select, basic{ and rarely upgrades} other{, rarely upgrades and forms no alliances}}.{rules, select, basic{} other{\n• Fortress: builds many batteries at its border.}}\n• Economy: upgrades first. The easiest one in a game for two.",
   "@manualOpponentsText": {
     "placeholders": {
       "rules": {
@@ -1307,5 +1307,7 @@
   "careerStars": "Stars taken",
   "careerFights": "Battles won",
   "careerDestroyed": "Ships destroyed",
-  "computerAny": "Computers in online games"
+  "computerAny": "Computers in online games",
+  "computerKind": "Computer: {kind}",
+  "@computerKind": {"placeholders": {"kind": {"type": "String"}}}
 }

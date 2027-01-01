@@ -375,7 +375,7 @@
 | ID   | Requirement                                                           | Status |
 |------|-----------------------------------------------------------------------|--------|
 | ~~P-01~~ | ~~The game shall support 2 to 4 human players~~                   | ~~Done~~ |
-| P-01a | The game shall support 2-4 players, any combination of human and AI | ✅ Done |
+| P-01a | The game shall support 2-4 players, any combination of human and AI ➜ Neubau: der erste Platz ist immer ein Mensch; alle können einen Namen bekommen | ✅ Done |
 | ~~P-02~~ | ~~There shall be no computer-controlled players~~                 | ~~Done~~ |
 | P-03 | The game shall be turn-based with each player taking turns sequentially **➜ Neubau:** All players play at the same time (FUT-46). | ✅ Done |
 | P-04 | A transition screen shall show whose turn it is **➜ Neubau:** Shown only if several humans play at one device, and always after loading such a game. | ✅ Done |

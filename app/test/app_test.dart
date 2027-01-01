@@ -103,7 +103,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Eroberung'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Spiel starten'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Spiel starten'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Spiel starten'));
     await tester.pumpAndSettle();
@@ -200,13 +204,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('3'));
     await tester.pumpAndSettle();
-    for (final (place, name) in [(0, 'Mensch'), (1, 'Computer: Festung')]) {
+    for (final (place, name) in [(0, 'Mensch'), (1, 'Festung')]) {
       await tester.tap(find.byType(DropdownButton<Seat?>).at(place));
       await tester.pumpAndSettle();
       await tester.tap(find.text(name).last);
       await tester.pumpAndSettle();
     }
-    await tester.scrollUntilVisible(find.text('Spiel starten'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Spiel starten'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(find.text('Spiel starten'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Spiel starten'));
@@ -214,6 +222,44 @@ void main() {
     final session = localSession(tester);
     expect(session.seats, [Seat.human, Seat.human, Seat.fortress]);
     expect(find.text('Spieler 1 ist an der Reihe'), findsOneWidget);
+  });
+
+  testWidgets('players on one device have names', (tester) async {
+    begin();
+    await openApp(tester, store, size: const Size(400, 1600));
+    await tester.tap(find.text('Neues Spiel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<Seat?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mensch').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, ' Anna ');
+    expect(find.text('Spieler 2'), findsOneWidget);
+    await tester.tap(find.text('Spiel starten'));
+    await tester.pumpAndSettle();
+    expect(find.text('Anna ist an der Reihe'), findsOneWidget);
+    final session = localSession(tester);
+    expect(session.names, ['Anna', '']);
+    expect(session.again(id: 'x', seed: 1).names, session.names);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(Card, 'Anna, Spieler 2'), findsOneWidget);
+    expect((await store.load(session.id))!.names, session.names);
+    // The next game begins with the same players.
+    await tester.tap(find.text('Neues Spiel'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Anna'), findsOneWidget);
+    // Somebody alone is still called "you" during the game.
+    await tester.tap(find.byType(DropdownButton<Seat?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ausgewogen').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spiel starten'));
+    await tester.pumpAndSettle();
+    expect(localSession(tester).players.isMe(0), isTrue);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(Card, 'Anna, Computer 1'), findsOneWidget);
   });
 
   testWidgets('two humans pass the device on', (tester) async {
@@ -415,7 +461,7 @@ void main() {
     expect(find.text('Bündnisse'), findsOneWidget);
     await tester.tap(find.byType(DropdownButton<Seat?>).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Computer: Festung').last);
+    await tester.tap(find.text('Festung').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Basis'));
@@ -425,8 +471,8 @@ void main() {
     // A fortress without batteries is nothing special.
     await tester.tap(find.byType(DropdownButton<Seat?>).first);
     await tester.pumpAndSettle();
-    expect(find.text('Computer: Festung'), findsNothing);
-    await tester.tap(find.text('Computer: Ausgewogen').last);
+    expect(find.text('Festung'), findsNothing);
+    await tester.tap(find.text('Ausgewogen').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Spiel starten'));
     await tester.pumpAndSettle();

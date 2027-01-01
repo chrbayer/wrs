@@ -108,11 +108,11 @@
   "playerN": "Spieler {n}",
   "players": "Spieler",
   "human": "Mensch",
-  "mixed": "Computer: Überraschung",
-  "balanced": "Computer: Ausgewogen",
-  "rush": "Computer: Angreifer",
-  "fortress": "Computer: Festung",
-  "economy": "Computer: Wirtschaft",
+  "mixed": "Überraschung",
+  "balanced": "Ausgewogen",
+  "rush": "Angreifer",
+  "fortress": "Festung",
+  "economy": "Wirtschaft",
   "turnOf": "{name} ist an der Reihe",
   "passOn": "Gib das Gerät weiter. Die anderen schauen bitte weg.",
   "continueTurn": "Los geht’s",
@@ -170,7 +170,7 @@
   "manualPacts": "Bündnisse",
   "manualPactsText": "Ab drei Spielern kannst du einem anderen über das Handschlag-Zeichen ein Bündnis anbieten. Es gilt, sobald er annimmt.\n\nVerbündete greifen sich nicht an. Kommen ihre Flotten gemeinsam an, kämpfen sie zusammen. Den Stern bekommt der stärkere, die übrigen Schiffe des anderen fliegen heim. Schiffe, die du zu einem Stern deines Verbündeten schickst, sind ein Geschenk.\n\nWollen es beide, teilen sie auch ihre Sicht.\n\nNach einer Kündigung gilt das Bündnis noch {notice} Runden. Wer kündigt, verliert die geteilte Sicht sofort. Gewinnen kann nur einer: Sind nur noch die beiden übrig, endet das Bündnis von selbst.",
   "manualOpponents": "Mitspieler",
-  "manualOpponentsText": "Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt {rules, select, basic{drei} other{vier}} Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus{rules, select, basic{} other{, schließt keine Bündnisse}}.{rules, select, basic{} other{\n• Festung: baut viele Batterien an der Grenze.}}\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.",
+  "manualOpponentsText": "Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter. Vor dem Spiel kannst du allen Namen geben.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt {rules, select, basic{drei} other{vier}} Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus{rules, select, basic{} other{, schließt keine Bündnisse}}.{rules, select, basic{} other{\n• Festung: baut viele Batterien an der Grenze.}}\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.",
   "details": "Einzelheiten",
   "attackers": "Angreifer",
   "defenders": "Verteidiger",
@@ -437,5 +437,6 @@
   "careerStars": "Eroberte Sterne",
   "careerFights": "Gewonnene Kämpfe",
   "careerDestroyed": "Zerstörte Schiffe",
-  "computerAny": "Computer in Online-Spielen"
+  "computerAny": "Computer in Online-Spielen",
+  "computerKind": "Computer: {kind}"
 }

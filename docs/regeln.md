@@ -20,7 +20,7 @@ Beim Anlegen wählt man zuerst die Stufe (`RuleSet`).
 - Alles Folgende beschreibt Standard. In Basis entfällt, was die Tabelle ausschließt.
 
 ## Karte
-- 2 bis 4 Spieler. Der erste Platz ist immer ein Mensch, die anderen sind Menschen am selben Gerät oder Computer (P-01a). Sterne: klein 8 + 3 je Spieler, mittel 15 + 5, groß 22 + 7. Ist kein Platz mehr, werden es weniger (U-08).
+- 2 bis 4 Spieler. Der erste Platz ist immer ein Mensch, die anderen sind Menschen am selben Gerät oder Computer (P-01a). Alle können einen Namen bekommen. Sterne: klein 8 + 3 je Spieler, mittel 15 + 5, groß 22 + 7. Ist kein Platz mehr, werden es weniger (U-08).
 - Sterne liegen mindestens 120 auseinander, jeder hat einen Nachbarn in höchstens 250.
 - Heimatsterne liegen so weit auseinander wie möglich und werden ausgelost (S-03b). Sie produzieren 3. Zusammen gibt es 30 Schiffe je Spieler, mehr für den mit den schlechteren Nachbarn (20 bis 40, S-04b).
 - Neutrale Sterne produzieren 1 bis 5 und haben das 2- bis 5-Fache davon als Besatzung. Sie bauen nichts.

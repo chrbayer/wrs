@@ -19,6 +19,7 @@ class SaveInfo {
     required this.isOver,
     this.isExercise = false,
     this.seats,
+    this.names,
     this.rules,
   });
 
@@ -36,6 +37,7 @@ class SaveInfo {
         ],
         _ => null,
       },
+      names = (j['names'] as List?)?.cast<String>(),
       rules = RuleSet.values.asNameMap()[j['rules']];
 
   final String id;
@@ -49,6 +51,7 @@ class SaveInfo {
 
   /// Missing until an old game is saved again.
   final List<Seat>? seats;
+  final List<String>? names;
   final RuleSet? rules;
 
   Map<String, dynamic> toJson() => {
@@ -60,6 +63,7 @@ class SaveInfo {
     'over': isOver,
     if (isExercise) 'exercise': true,
     if (seats case final seats?) 'seats': [for (final s in seats) s.name],
+    'names': ?names,
     'rules': ?rules?.name,
   };
 }
@@ -149,6 +153,7 @@ class SaveStore {
       isOver: session.isOver,
       isExercise: session.training != null,
       seats: session.seats,
+      names: session.names,
       rules: view.config.rules,
     );
     final done = _last.then((_) async {

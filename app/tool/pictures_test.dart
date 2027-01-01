@@ -222,7 +222,11 @@ void main() {
       await tester.tap(find.text('Basis'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-neues-spiel-basis');
-      await tester.scrollUntilVisible(find.text('Spiel starten'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Spiel starten'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.ensureVisible(find.text('Spiel starten'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Spiel starten'));

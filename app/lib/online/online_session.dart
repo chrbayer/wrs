@@ -95,6 +95,7 @@ class OnlineSession extends GameSession {
         s.kind == SeatKind.human ? Seat.human : Seat.balanced,
     ],
     names: [for (final s in info.seats) s.name],
+    isOnline: true,
   );
   @override
   bool get waits => false;

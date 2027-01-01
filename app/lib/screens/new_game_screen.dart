@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:turn_frame_app/turn_frame_app.dart' show PlayerField;
 import 'package:wrs_ai/wrs_ai.dart';
 import 'package:wrs_core/wrs_core.dart';
 
@@ -9,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import '../session/game_session.dart';
 import '../session/save_store.dart';
 import '../texts.dart';
+import '../theme.dart';
 import 'game_options.dart';
 
 /// Returns the new game, or nothing.
@@ -43,11 +45,20 @@ class _NewGameScreenState extends State<NewGameScreen> {
   /// The places after the first one, which is always a human. Null is a
   /// computer of any kind.
   final List<Seat?> _others = [null, null, null];
+  final _names = [for (var i = 0; i < 4; i++) TextEditingController()];
 
   @override
   void initState() {
     super.initState();
     unawaited(_loadSetup());
+  }
+
+  @override
+  void dispose() {
+    for (final c in _names) {
+      c.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _loadSetup() async {
@@ -59,24 +70,31 @@ class _NewGameScreenState extends State<NewGameScreen> {
           for (final s in j['others'] as List)
             s == null ? null : Seat.values.byName(s as String),
         ],
+        names: [...(j['names'] as List? ?? const []).cast<String>()],
       ),
     );
     if (!mounted || last == null || _isChanged) return;
     setState(() {
       _config = last.config;
       _others.setAll(0, last.others);
+      for (final (i, name) in last.names.indexed) {
+        _names[i].text = name;
+      }
     });
   }
 
   /// Whether the player was faster than the storage.
   bool get _isChanged =>
-      _config != standardOptions || _others.any((s) => s != null);
+      _config != standardOptions ||
+      _others.any((s) => s != null) ||
+      _names.any((c) => c.text.isNotEmpty);
 
   void _start() {
     unawaited(
       widget.store.setLastSetup('device', {
         'config': _config.toJson(),
         'others': [for (final s in _others) s?.name],
+        'names': [for (final c in _names) c.text.trim()],
       }),
     );
     final random = Random();
@@ -92,6 +110,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
           for (final s in _others.take(_players - 1))
             s ?? computers[random.nextInt(computers.length)],
         ],
+        names: [for (final c in _names.take(_players)) c.text.trim()],
       ),
     );
   }
@@ -99,6 +118,16 @@ class _NewGameScreenState extends State<NewGameScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final players = Players(0, [
+      Seat.human,
+      for (final s in _others.take(_players - 1)) s ?? Seat.balanced,
+    ]);
+    PlayerField field(int player, [Widget? kind]) => PlayerField(
+      _names[player],
+      hint: l.playerName(player, players),
+      mark: Icon(Icons.circle, size: 14, color: markOf(context, player)),
+      kind: kind,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(l.newGame)),
       body: SafeArea(
@@ -117,18 +146,27 @@ class _NewGameScreenState extends State<NewGameScreen> {
                   onChanged: (n) =>
                       setState(() => _config = _config.copyWith(players: n)),
                 ),
-                Place(player: 0, child: Text(l.seatName(Seat.human))),
+                field(0),
                 for (var i = 0; i < _players - 1; i++)
-                  Place(
-                    player: i + 1,
-                    child: DropdownButton<Seat?>(
+                  field(
+                    i + 1,
+                    DropdownButtonFormField<Seat?>(
+                      // The setup of the last game comes later, and other
+                      // rules may take a kind away.
+                      key: ValueKey((i, _others[i])),
                       isExpanded: true,
-                      value: _others[i],
+                      initialValue: _others[i],
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                      ),
                       items: [
                         for (final s in [null, ..._seats])
                           DropdownMenuItem(
                             value: s,
-                            child: Text(l.seatName(s)),
+                            child: Text(
+                              l.seatKind(s),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (s) => setState(() => _others[i] = s),

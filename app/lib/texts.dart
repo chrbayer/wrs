@@ -150,10 +150,10 @@ extension GameTexts on AppLocalizations {
   }
 
   String rivalName(Rival rival) => switch (rival) {
-    Rival.balanced => balanced,
-    Rival.rush => rush,
-    Rival.fortress => fortress,
-    Rival.economy => economy,
+    Rival.balanced => seatName(Seat.balanced),
+    Rival.rush => seatName(Seat.rush),
+    Rival.fortress => seatName(Seat.fortress),
+    Rival.economy => seatName(Seat.economy),
     Rival.computer => computerAny,
     Rival.human => human,
   };
@@ -210,12 +210,22 @@ extension GameTexts on AppLocalizations {
       ? neutral
       : all.isMe(player)
       ? you
-      : all.seats[player] == Seat.human
-      ? (all.names?[player]) ?? playerN(all.numberOf(player))
-      : computerN(all.numberOf(player));
+      : playerName(player, all);
+
+  /// Also for the player of this device, if they have given a name.
+  String playerName(int player, Players all) => switch (all.names?[player]) {
+    final name? when name.isNotEmpty => name,
+    _ when all.isMe(player) => you,
+    _ when all.seats[player] == Seat.human => playerN(all.numberOf(player)),
+    _ => computerN(all.numberOf(player)),
+  };
 
   /// Null means a computer of any kind.
-  String seatName(Seat? seat) => switch (seat) {
+  String seatName(Seat? seat) =>
+      seat == Seat.human ? human : computerKind(seatKind(seat));
+
+  /// The same without the word "computer", where there is little room.
+  String seatKind(Seat? seat) => switch (seat) {
     null => mixed,
     Seat.human => human,
     Seat.balanced => balanced,

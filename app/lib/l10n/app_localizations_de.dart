@@ -468,19 +468,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get human => 'Mensch';
 
   @override
-  String get mixed => 'Computer: Überraschung';
+  String get mixed => 'Überraschung';
 
   @override
-  String get balanced => 'Computer: Ausgewogen';
+  String get balanced => 'Ausgewogen';
 
   @override
-  String get rush => 'Computer: Angreifer';
+  String get rush => 'Angreifer';
 
   @override
-  String get fortress => 'Computer: Festung';
+  String get fortress => 'Festung';
 
   @override
-  String get economy => 'Computer: Wirtschaft';
+  String get economy => 'Wirtschaft';
 
   @override
   String turnOf(String name) {
@@ -759,7 +759,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'basic': '',
       'other': '\n• Festung: baut viele Batterien an der Grenze.',
     });
-    return 'Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt $_temp0 Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus$_temp1.$_temp2\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.';
+    return 'Jeden Platz außer dem ersten kann ein Mensch oder ein Computer spielen. Mehrere Menschen reichen das Gerät weiter. Vor dem Spiel kannst du allen Namen geben.\n\nComputer schummeln nicht, sie wissen nur, was du an ihrer Stelle wüsstest. Es gibt $_temp0 Arten:\n• Ausgewogen\n• Angreifer: greift früh an und baut kaum aus$_temp1.$_temp2\n• Wirtschaft: baut zuerst aus. Zu zweit der leichteste Gegner.';
   }
 
   @override
@@ -1760,4 +1760,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get computerAny => 'Computer in Online-Spielen';
+
+  @override
+  String computerKind(String kind) {
+    return 'Computer: $kind';
+  }
 }

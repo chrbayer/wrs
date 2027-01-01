@@ -193,7 +193,10 @@ class _HomeScreenState extends State<HomeScreen> {
     title: switch (game.seats) {
       final seats? => [
         for (var p = 0; p < seats.length; p++)
-          l.player(p, Players(seats.indexOf(Seat.human), seats)),
+          l.playerName(
+            p,
+            Players(seats.indexOf(Seat.human), seats, names: game.names),
+          ),
       ].join(', '),
       null => l.playersN(game.players),
     },

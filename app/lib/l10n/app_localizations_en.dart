@@ -485,19 +485,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get human => 'Human';
 
   @override
-  String get mixed => 'Computer: surprise';
+  String get mixed => 'Surprise';
 
   @override
-  String get balanced => 'Computer: Balanced';
+  String get balanced => 'Balanced';
 
   @override
-  String get rush => 'Computer: Rusher';
+  String get rush => 'Rusher';
 
   @override
-  String get fortress => 'Computer: Fortress';
+  String get fortress => 'Fortress';
 
   @override
-  String get economy => 'Computer: Economy';
+  String get economy => 'Economy';
 
   @override
   String turnOf(String name) {
@@ -777,7 +777,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'basic': '',
       'other': '\n• Fortress: builds many batteries at its border.',
     });
-    return 'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are $_temp0 kinds:\n• Balanced\n• Rusher: attacks early$_temp1.$_temp2\n• Economy: upgrades first. The easiest one in a game for two.';
+    return 'Every place but the first can be played by a human or a computer. Several humans pass the device on. Before the game you can give names to everybody.\n\nComputers do not cheat, they only know what you would know in their place. There are $_temp0 kinds:\n• Balanced\n• Rusher: attacks early$_temp1.$_temp2\n• Economy: upgrades first. The easiest one in a game for two.';
   }
 
   @override
@@ -1777,4 +1777,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get computerAny => 'Computers in online games';
+
+  @override
+  String computerKind(String kind) {
+    return 'Computer: $kind';
+  }
 }

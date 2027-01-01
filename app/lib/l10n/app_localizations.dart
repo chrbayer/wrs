@@ -746,31 +746,31 @@ abstract class AppLocalizations {
   /// No description provided for @mixed.
   ///
   /// In en, this message translates to:
-  /// **'Computer: surprise'**
+  /// **'Surprise'**
   String get mixed;
 
   /// No description provided for @balanced.
   ///
   /// In en, this message translates to:
-  /// **'Computer: Balanced'**
+  /// **'Balanced'**
   String get balanced;
 
   /// No description provided for @rush.
   ///
   /// In en, this message translates to:
-  /// **'Computer: Rusher'**
+  /// **'Rusher'**
   String get rush;
 
   /// No description provided for @fortress.
   ///
   /// In en, this message translates to:
-  /// **'Computer: Fortress'**
+  /// **'Fortress'**
   String get fortress;
 
   /// No description provided for @economy.
   ///
   /// In en, this message translates to:
-  /// **'Computer: Economy'**
+  /// **'Economy'**
   String get economy;
 
   /// No description provided for @turnOf.
@@ -1140,7 +1140,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualOpponentsText.
   ///
   /// In en, this message translates to:
-  /// **'Every place but the first can be played by a human or a computer. Several humans pass the device on.\n\nComputers do not cheat, they only know what you would know in their place. There are {rules, select, basic{three} other{four}} kinds:\n• Balanced\n• Rusher: attacks early{rules, select, basic{ and rarely upgrades} other{, rarely upgrades and forms no alliances}}.{rules, select, basic{} other{\n• Fortress: builds many batteries at its border.}}\n• Economy: upgrades first. The easiest one in a game for two.'**
+  /// **'Every place but the first can be played by a human or a computer. Several humans pass the device on. Before the game you can give names to everybody.\n\nComputers do not cheat, they only know what you would know in their place. There are {rules, select, basic{three} other{four}} kinds:\n• Balanced\n• Rusher: attacks early{rules, select, basic{ and rarely upgrades} other{, rarely upgrades and forms no alliances}}.{rules, select, basic{} other{\n• Fortress: builds many batteries at its border.}}\n• Economy: upgrades first. The easiest one in a game for two.'**
   String manualOpponentsText(String rules);
 
   /// No description provided for @details.
@@ -2744,6 +2744,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Computers in online games'**
   String get computerAny;
+
+  /// No description provided for @computerKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer: {kind}'**
+  String computerKind(String kind);
 }
 
 class _AppLocalizationsDelegate
