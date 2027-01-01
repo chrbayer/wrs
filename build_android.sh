@@ -87,6 +87,8 @@ mkdir -p "$out"
 signer=$(find "${ANDROID_HOME:-$HOME/Android/Sdk}/build-tools" -mindepth 2 \
   -maxdepth 2 -name apksigner | sort -V | tail -1)
 [[ -n "$signer" ]] || fail "apksigner was not found."
+# Or Gradle may pack old texts and licenses again.
+rm -rf "$root/app/build/app/intermediates/flutter"
 files=()
 for pair in armeabi-v7a:android-arm arm64-v8a:android-arm64 x86_64:android-x64; do
   abi="${pair%%:*}"

@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wrs_app/version.dart';
 
@@ -20,6 +22,15 @@ void main() {
       File('assets/licenses/GPL-3.0.txt').readAsStringSync(),
       File('../LICENSE').readAsStringSync(),
     );
+  });
+
+  test('the licenses of the Android libraries are shown', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final data = await rootBundle.load('NOTICES.Z');
+    final text = utf8.decode(gzip.decode(data.buffer.asUint8List()));
+    for (final name in ['UnifiedPush connector', 'Protocol Buffers', 'ZXing']) {
+      expect(text, contains('\n$name\n'));
+    }
   });
 
   test('the store texts fit and tell about this version', () {

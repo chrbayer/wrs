@@ -27,7 +27,7 @@ Die APKs liegen danach in `build/deliver`, eine je Prozessorart; für heutige Ha
 
 1. **Version** in `app/pubspec.yaml` und `app/lib/version.dart` anheben. Der Code hinter dem `+` ist `Major * 10000 + Minor * 100 + Patch`: `0.10.0+1000`. Ein Test prüft das.
 2. **Änderungstexte** in `fastlane/metadata/android/<Sprache>/changelogs/`: je Sprache drei Dateien mit gleichem Inhalt, `<Code>1.txt`, `<Code>2.txt` und `<Code>3.txt`, höchstens 500 Zeichen. Der englische Text steht auch am GitHub-Release.
-3. **Prüfen**: `./check.sh`
+3. **Prüfen**: `./check.sh`. Nach neuen Android-Bibliotheken auch deren Lizenzen, siehe „Lizenzen“ in [frame/README.md](frame/README.md).
 4. **Committen, taggen, hochladen**:
    ```bash
    git tag -a v0.10.0 -m "Weltraumschlacht 0.10.0"
