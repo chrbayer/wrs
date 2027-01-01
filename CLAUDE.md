@@ -66,6 +66,10 @@ dart run wrs_ai:simulate games=2000 vary=attackOdds:1.6   # eine geänderte Zahl
 server/build_docker.sh                              # Image mit Server und Web-Version, --push nur auf Auftrag
 ```
 
+Keine Prozesse zurücklassen:
+- `flutter test` nie direkt an `head` oder `grep -m` hängen: Schließt die Ausgabe vorzeitig, bricht Flutter ab und lässt `flutter_tester` laufen. Erst in eine Datei unter `build/agent/` schreiben, dann lesen.
+- F-Droid-Probebau nur über `build/agent/fdroid/probebau.sh <Codes>`. `sandbox.sh` dort gibt Gradle `-Dorg.gradle.daemon.idletimeout=300000` mit (über `GRADLE_OPTS`), sonst bleibt der Gradle-Dienst drei Stunden im Speicher. Beim Neuanlegen der Sandbox wieder eintragen.
+
 ## Dokumentation
 
 | Datei | Inhalt |
