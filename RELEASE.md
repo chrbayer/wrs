@@ -1,4 +1,4 @@
-# Eine neue Android-Version veröffentlichen
+# Eine neue Version veröffentlichen
 
 Ablauf und Gründe wie bei Fogfront. Ziel ist F-Droid: Es baut die App selbst, vergleicht sie Byte für Byte mit dem GitHub-Release und übernimmt unsere Signatur nur, wenn beides gleich ist. Fast jede Regel hier dient diesem Vergleich.
 
@@ -35,7 +35,12 @@ Die APKs liegen danach in `build/deliver`, eine je Prozessorart; für heutige Ha
    ```
    Danach bis zum Ende von Schritt 5 nichts mehr committen.
 5. **Bauen und veröffentlichen**, im eigenen Terminal: Variablen wie oben setzen, dann `./build_android.sh --github`. Das Skript prüft vorher Schlüssel, Flutter-Fassung, Ordner, Arbeitsbaum und Tag und ersetzt nie eine veröffentlichte Datei. Ist etwas schiefgegangen, eine neue Version machen.
-6. **Server**: `server/build_docker.sh --push`, siehe [docs/server.md](docs/server.md). Nötig, wenn sich `protocolVersion` geändert hat oder die Web-Version mitziehen soll.
+6. **Linux und Windows** baut GitHub danach von selbst und hängt beide an das Release (`.github/workflows/desktop.yml`). Nachsehen mit `gh run list`. Zur Probe ohne Release: `gh workflow run desktop.yml`; die Dateien und je ein Bild des gestarteten Spiels liegen dann beim Lauf.
+7. **Server**: `server/build_docker.sh --push`, siehe [docs/server.md](docs/server.md). Nötig, wenn sich `protocolVersion` geändert hat oder die Web-Version mitziehen soll.
+
+## Linux und Windows
+
+Entpacken und starten: `weltraumschlacht` oder `weltraumschlacht.exe`. Beide sind nicht signiert, deshalb warnt Windows beim ersten Start vor einem unbekannten Herausgeber. Linux braucht GTK 3 und ist auf Ubuntu 22.04 gebaut, damit es auch auf älteren Systemen läuft.
 
 ## Noch offen bis F-Droid
 

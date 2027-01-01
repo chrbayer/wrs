@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "de.criby" "\0"
             VALUE "FileDescription", "Weltraumschlacht" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "wrs_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 de.criby. All rights reserved." "\0"
-            VALUE "OriginalFilename", "wrs_app.exe" "\0"
+            VALUE "InternalName", "weltraumschlacht" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Christoph Bayer, GNU GPL version 3" "\0"
+            VALUE "OriginalFilename", "weltraumschlacht.exe" "\0"
             VALUE "ProductName", "Weltraumschlacht" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

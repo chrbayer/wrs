@@ -960,7 +960,7 @@
 | AN-15 | The game detects touch capability at runtime (`DisplayServer.is_touchscreen_available()`) and activates touch mode accordingly; desktop layout unchanged **➜ Neubau:** Finger and mouse are told apart at every input, not by device. | ✅ Phase 1 |
 
 ### Build & Export
-> **➜ Neubau:** Built by Flutter (`flutter build web`, `linux`, `apk`). The app may use the network (AN-24). Releases for Android: `RELEASE.md`.
+> **➜ Neubau:** Built by Flutter (`flutter build web`, `linux`, `apk`). The app may use the network (AN-24). Releases for Android, Linux and Windows: `RELEASE.md`.
 
 | ID | Requirement | Status |
 |----|-------------|--------|

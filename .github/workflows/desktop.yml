@@ -1,0 +1,143 @@
+# Builds the game for Linux and Windows and adds both to a GitHub release.
+# The release itself is made by build_android.sh --github, see RELEASE.md.
+# Started by hand, it only builds; the files are then at the run.
+name: desktop
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # An old system, so the game also runs on others that are not new.
+          - { os: ubuntu-22.04, name: linux }
+          - { os: windows-2022, name: windows }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        run: |
+          version=$(sed -n 's/^version: *\([^+]*\)+.*/\1/p' app/pubspec.yaml)
+          if [[ "$GITHUB_EVENT_NAME" == release && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "The release is $GITHUB_REF_NAME, the app is $version." >&2
+            exit 1
+          fi
+          echo "folder=wrs-$version-${{ matrix.name }}-x64" >> "$GITHUB_ENV"
+
+      - name: Linux packages
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev xvfb imagemagick libgl1-mesa-dri
+
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$(tr -d '[:space:]' < .flutter-version)" \
+            https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build ${{ matrix.name }} --release
+
+      - name: Collect, Linux
+        if: matrix.name == 'linux'
+        run: |
+          mkdir out
+          cp -r app/build/linux/x64/release/bundle "out/$folder"
+          cp LICENSE "out/$folder/"
+
+      - name: Collect, Windows
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $target = "out/$env:folder"
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item -Recurse app/build/windows/x64/runner/Release $target
+          Copy-Item LICENSE "$target/LICENSE.txt"
+          # Not every computer has the C++ runtime.
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item -ErrorAction Stop "$($crt.FullName)\$dll" $target
+          }
+
+      # Starts the finished files and takes a picture after a while.
+      - name: Try, Linux
+        if: matrix.name == 'linux'
+        run: |
+          xvfb-run -a -s '-screen 0 1280x800x24' bash -c '
+            "out/$folder/weltraumschlacht" & game=$!
+            sleep 15
+            kill -0 $game || { echo "The game has ended." >&2; exit 1; }
+            import -window root picture.png
+            kill $game'
+
+      - name: Try, Windows
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $game = Start-Process "out/$env:folder/weltraumschlacht.exe" -PassThru
+          Start-Sleep 15
+          if ($game.HasExited) { throw "The game has ended with $($game.ExitCode)." }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $size.Width, $size.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD/picture.png")
+          Stop-Process $game
+
+      - name: Pack
+        run: |
+          mkdir deliver
+          cd out
+          if [[ "${{ matrix.name }}" == linux ]]; then
+            tar czf "../deliver/$folder.tar.gz" "$folder"
+          else
+            7z a -bso0 "../deliver/$folder.zip" "$folder"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deliver-${{ matrix.name }}
+          path: deliver/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: picture-${{ matrix.name }}
+          path: picture.png
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: deliver-*
+          path: deliver
+          merge-multiple: true
+      # Never replaces a published file.
+      - run: gh release upload "$GITHUB_REF_NAME" deliver/* --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

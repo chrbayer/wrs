@@ -16,7 +16,7 @@ Stand: Stufe 2, bis zu vier Menschen und Computer, an einem Gerät oder online. 
 | `packages/wrs_protocol` | Nachrichten zwischen App und Server |
 | `server` | Server für Online-Spiele, siehe [docs/server.md](docs/server.md) |
 
-Mehr dazu: [Regeln](docs/regeln.md), [Architektur](docs/architektur.md), [Android-Version veröffentlichen](RELEASE.md).
+Mehr dazu: [Regeln](docs/regeln.md), [Architektur](docs/architektur.md), [Version veröffentlichen](RELEASE.md).
 
 ## Entwickeln
 
