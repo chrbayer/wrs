@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Weltraumschlacht
+GenericName=Strategy game
+GenericName[de]=Strategiespiel
+Comment=Conquer the stars in simultaneous rounds
+Comment[de]=Erobere die Sterne in gleichzeitigen Runden
+Exec=weltraumschlacht
+Icon=de.criby.weltraumschlacht
+StartupWMClass=de.criby.weltraumschlacht
+Categories=Game;StrategyGame;
+Terminal=false

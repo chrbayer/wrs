@@ -40,7 +40,7 @@ Die APKs liegen danach in `build/deliver`, eine je Prozessorart; für heutige Ha
 
 ## Linux und Windows
 
-Entpacken und starten: `weltraumschlacht` oder `weltraumschlacht.exe`. Beide sind nicht signiert, deshalb warnt Windows beim ersten Start vor einem unbekannten Herausgeber. Linux braucht GTK 3 und ist auf Ubuntu 22.04 gebaut, damit es auch auf älteren Systemen läuft.
+Für Linux gibt es ein AppImage (eine Datei, ausführbar machen und starten; gepackt von `app/linux/appimage/build.sh`) und dasselbe als `.tar.gz` für Systeme ohne FUSE, für Windows eine `.zip` mit `weltraumschlacht.exe`. Alle sind nicht signiert, deshalb warnt Windows beim ersten Start vor einem unbekannten Herausgeber. Linux braucht GTK 3 und für den Ton GStreamer und ist auf Ubuntu 22.04 gebaut, damit es auch auf älteren Systemen läuft.
 
 ## Noch offen bis F-Droid
 

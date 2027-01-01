@@ -64,6 +64,8 @@ jobs:
           mkdir out
           cp -r app/build/linux/x64/release/bundle "out/$folder"
           cp LICENSE "out/$folder/"
+          mkdir deliver
+          app/linux/appimage/build.sh "out/$folder" "deliver/$folder.AppImage"
 
       - name: Collect, Windows
         if: matrix.name == 'windows'
@@ -85,7 +87,7 @@ jobs:
         if: matrix.name == 'linux'
         run: |
           xvfb-run -a -s '-screen 0 1280x800x24' bash -c '
-            "out/$folder/weltraumschlacht" & game=$!
+            APPIMAGE_EXTRACT_AND_RUN=1 "deliver/$folder.AppImage" & game=$!
             sleep 15
             kill -0 $game || { echo "The game has ended." >&2; exit 1; }
             import -window root picture.png
@@ -107,7 +109,7 @@ jobs:
 
       - name: Pack
         run: |
-          mkdir deliver
+          mkdir -p deliver
           cd out
           if [[ "${{ matrix.name }}" == linux ]]; then
             tar czf "../deliver/$folder.tar.gz" "$folder"
