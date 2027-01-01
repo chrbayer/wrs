@@ -2,7 +2,7 @@ name: wrs_app
 description: Weltraumschlacht, a turn-based space strategy game.
 publish_to: 'none'
 resolution: workspace
-version: 0.10.2+1002
+version: 0.10.3+1003
 
 environment:
   sdk: ^3.14.0

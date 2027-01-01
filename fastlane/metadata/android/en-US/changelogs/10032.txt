@@ -1,0 +1,2 @@
+• Exercises and campaigns are now together behind the button "Missions"
+• The page begins with the exercises until you have done them all or won your first campaign mission
