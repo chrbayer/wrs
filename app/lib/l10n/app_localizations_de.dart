@@ -336,9 +336,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get batteriesSome => 'Batterien';
-
-  @override
   String get fighters => 'Jäger';
 
   @override
@@ -673,7 +670,7 @@ class AppLocalizationsDe extends AppLocalizations {
     int minRaiders,
     int maxRaidLoss,
   ) {
-    return 'Batterien schießen vor dem Kampf auf jede angreifende Partei, jede trifft $batteryKills Jäger. Erst wenn alle Jäger weg sind, treffen sie Bomber, aber nur halb so viele.\n\nBomber sind das Mittel dagegen: Je $bombersPerBattery Bomber, die durchkommen, zerstören eine Batterie. Sie greifen stärker an als Jäger, verteidigen aber schwächer. Schick Jäger mit, sie fangen das Feuer ab.\n\nAb $minRaiders Bombern sinkt auch die Produktion eines gegnerischen Sterns, um höchstens $maxRaidLoss. Beides gilt selbst dann, wenn der Angriff scheitert.';
+    return 'Batterien schießen vor dem Kampf auf jede angreifende Partei, jede trifft $batteryKills Jäger. Erst wenn alle Jäger weg sind, treffen sie Bomber, aber nur halb so viele. Wie viele Batterien ein Stern hat, zeigen die gelben Punkte am Rand.\n\nBomber sind das Mittel dagegen: Je $bombersPerBattery Bomber zerstören eine Batterie, bevor sie schießt. Gegen viele Batterien sparst du damit Schiffe. Gegen Sterne ohne Batterien sind Jäger besser, denn ein Bomber kostet so viel wie zwei Jäger, ist langsamer und verteidigt schwächer.\n\nAb $minRaiders Bombern, die durchkommen, sinkt auch die Produktion eines gegnerischen Sterns, um höchstens $maxRaidLoss. Beides gilt selbst dann, wenn der Angriff scheitert.';
   }
 
   @override
@@ -681,7 +678,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get manualFogText =>
-      'Du siehst nur, was nahe bei deinen Sternen liegt: wem ein Stern gehört, was er produziert und ob er Batterien hat. Die Besatzung kennst du nur nach einem Kampf, sie steht dann in Klammern. Alles andere bleibt als Erinnerung blass sichtbar.\n\nFremde Flotten erscheinen als Raute auf dem Radar, wenn sie nahe an einem deiner Sterne vorbeifliegen. Große Flotten fallen von weiter weg auf. Die gepunktete Spur zeigt, woher die Flotte kam. Wohin sie will, erfährst du nicht.';
+      'Du siehst nur, was nahe bei deinen Sternen liegt: wem ein Stern gehört, was er produziert und wie viele Batterien er hat. Die Besatzung kennst du nur nach einem Kampf, sie steht dann in Klammern. Alles andere bleibt als Erinnerung blass sichtbar.\n\nFremde Flotten erscheinen als Raute auf dem Radar, wenn sie nahe an einem deiner Sterne vorbeifliegen. Große Flotten fallen von weiter weg auf. Die gepunktete Spur zeigt, woher die Flotte kam. Wohin sie will, erfährst du nicht.';
 
   @override
   String get manualUprisings => 'Aufstände';

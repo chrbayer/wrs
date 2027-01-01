@@ -260,7 +260,7 @@ class _ProductionChoice extends StatelessWidget {
             choice(
               Production.battery,
               l.battery,
-              enabled: star.batteries! < Rules.maxBatteries,
+              enabled: star.batteries < Rules.maxBatteries,
             ),
           ],
           selected: {star.production!},
@@ -314,7 +314,7 @@ class _SendFormState extends State<SendForm> {
     int against(Force defenders) => winChance(
       _ships,
       defenders,
-      batteries: to.batteries ?? 0,
+      batteries: to.batteries,
       morale: morale,
       defense: widget.view.config.balance.defense,
     );

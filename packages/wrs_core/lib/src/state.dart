@@ -286,7 +286,7 @@ class Sighting {
     required this.owner,
     required this.rate,
     required this.seen,
-    this.batteries,
+    required this.batteries,
     this.force,
     this.counted,
   });
@@ -295,7 +295,8 @@ class Sighting {
     : owner = j['owner'] as int?,
       rate = j['rate'] as int,
       seen = j['seen'] as int,
-      batteries = j['batteries'] as int?,
+      // Null in older games if only their presence was known.
+      batteries = j['batteries'] as int? ?? 1,
       force = j['force'] == null
           ? null
           : Force.fromJson(j['force'] as Map<String, dynamic>),
@@ -307,8 +308,7 @@ class Sighting {
   /// The last round in which the star was in sight.
   final int seen;
 
-  /// Null if there are some, but nobody knows how many.
-  final int? batteries;
+  final int batteries;
 
   /// Ships there after the last battle the player took part in, and the round
   /// of that battle. Null if they are unknown.

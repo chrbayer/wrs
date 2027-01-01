@@ -212,7 +212,9 @@ class _Turn {
         if (from.isEmpty) continue;
         final all = from.values.fold(Force.none, (sum, f) => sum + f);
         final guess = _strength(target, rounds).ceil();
-        final needed = guess * _defense * tactic.neutralOdds + _tollOf(target);
+        final needed =
+            guess * _defense * tactic.neutralOdds +
+            _tollOf(target, all.bombers);
         final part = min(1, (needed * tactic.most + 10) / all.total).toDouble();
         final sent = {
           for (final MapEntry(:key, :value) in from.entries)
@@ -222,7 +224,7 @@ class _Turn {
         final chance = winChance(
           force,
           Force(fighters: guess),
-          batteries: _batteries(target),
+          batteries: target.batteries,
           morale: force.fighters > 0 ? moraleAfter(rounds) : 100,
           defense: view.config.balance.defense,
         );
@@ -369,11 +371,10 @@ class _Turn {
     bombers: star.force!.bombers,
   );
 
-  /// How many batteries to expect at the star of somebody else.
-  int _batteries(StarView star) => star.batteries ?? 1;
-
-  /// Fighters lost to them, no matter how many come.
-  int _tollOf(StarView star) => _batteries(star) * Rules.batteryKills;
+  /// Fighters lost to the batteries that [bombers] do not destroy.
+  int _tollOf(StarView star, [int bombers = 0]) =>
+      max(0, star.batteries - bombers ~/ Rules.bombersPerBattery) *
+      Rules.batteryKills;
 
   void _send(StarView from, StarView to, Force ships) {
     _give(SendFleet(from.id, to.id, ships));
@@ -400,7 +401,10 @@ class _Turn {
           );
           final needed =
               _strength(target, rounds) * _defense * tactic.attackOdds +
-              _tollOf(target);
+              _tollOf(
+                target,
+                from.fold(0, (sum, s) => sum + _spare(s).bombers),
+              );
           if (ships == 0 || ships < needed) continue;
           final value = target.rate / (needed + 5) / rounds;
           if (best == null || value > best.value) {
@@ -485,11 +489,11 @@ class _Turn {
       if (_atFront(star)) {
         final fortress = _sees(
           star,
-          (o) => _isEnemy(o) && _batteries(o) >= tactic.siegeFrom,
+          (o) => _isEnemy(o) && o.batteries >= tactic.siegeFrom,
         );
         final wanted = star.force!.bombers < tactic.bombers && fortress
             ? Production.bombers
-            : star.batteries! < tactic.batteries &&
+            : star.batteries < tactic.batteries &&
                   star.force!.total >= tactic.batteryStock
             ? Production.battery
             : null;

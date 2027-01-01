@@ -126,11 +126,8 @@ extension GameTexts on AppLocalizations {
   ].join(', ');
 
   /// Null if there are none.
-  String? batteriesAt(StarView star) => switch (star.batteries) {
-    null => batteriesSome,
-    0 => null,
-    final n => batteriesN(n),
-  };
+  String? batteriesAt(StarView star) =>
+      star.batteries == 0 ? null : batteriesN(star.batteries);
 
   /// What an own star works on and when it is ready.
   String workOf(StarView star) {
@@ -140,8 +137,8 @@ extension GameTexts on AppLocalizations {
       Production.bombers => bombersIn(star.rate, left(Rules.bomberRounds, 1)),
       Production.upgrade => upgradeLeft(star.rate + 1, left(star.rate, 1)),
       Production.battery => batteryIn(
-        star.batteries! + 1,
-        left((star.batteries! + 1) * Rules.batteryCost, star.rate),
+        star.batteries + 1,
+        left((star.batteries + 1) * Rules.batteryCost, star.rate),
       ),
     };
   }

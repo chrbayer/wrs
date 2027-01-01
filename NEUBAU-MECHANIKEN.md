@@ -45,7 +45,7 @@ Damit Optionen später ohne Umbau hineinpassen:
 | Jägermoral auf langen Reisen (ST-11) | ab Runde 3 je −20 %, mindestens 50 % | **2** | einfache Regel gegen Angriffe quer über die Karte | |
 | Kampfwellen ab 40 Schiffen (C-20) | Aufteilung großer Flotten | **Option** | schwer zu durchschauen. Test: Simulation mit und ohne Wellen | |
 | Wellen nach Moral, Bomber zuerst (C-20a) | samt Batterie-Abschwächung (C-23) | **Option** | gehört zu den Wellen; einzeln verschob es die Balance | |
-| Bomber zerstören Batterien gezielt (C-21) | je 4 Bomber eine Batterie | **2** | klare Rolle für Bomber | |
+| Bomber zerstören Batterien gezielt (C-21) | je 4 Bomber eine Batterie | **2** | klare Rolle für Bomber | 2027-01-01: je 2 Bomber eine, und zwar bevor sie schießt; Batterien treffen 5 Jäger, ihre Zahl ist in Sichtweite bekannt. Vorher lohnten sich Bomber nie |
 | Überfall (RD, FUT-42) | eine Kampfrunde, dann Rückzug | **Option** | praktisch nur Menschen nutzen ihn. Test: Playtest | |
 
 ## 3. Gegengewichte und Ereignisse

@@ -610,15 +610,30 @@ void main() {
     test('shoot at fighters first and only half as well at bombers', () {
       Force left(int fighters, int bombers) =>
           bombard(Force(fighters: fighters, bombers: bombers), 4).left;
-      expect(left(20, 5), const Force(fighters: 8, bombers: 5));
-      expect(left(6, 5), const Force(bombers: 2));
-      expect(left(0, 5), Force.none);
+      expect(left(30, 1), const Force(fighters: 10, bombers: 1));
+      expect(left(18, 1), const Force());
+      expect(left(6, 5), const Force(bombers: 3));
     });
 
-    test('are destroyed by the bombers that come through', () {
-      expect(bombard(const Force(fighters: 6, bombers: 8), 2).batteries, 0);
-      expect(bombard(const Force(bombers: 8), 2).batteries, 1);
+    test('are destroyed by bombers before they shoot', () {
+      const all = Force(fighters: 6, bombers: 4);
+      expect(bombard(all, 2), (left: all, batteries: 0));
+      expect(bombard(const Force(fighters: 6, bombers: 3), 2), (
+        left: const Force(fighters: 1, bombers: 3),
+        batteries: 1,
+      ));
       expect(bombard(const Force(fighters: 50), 2).batteries, 2);
+    });
+
+    test('make bombers worth their price, and only they do', () {
+      // A bomber costs as much as two fighters.
+      int chance(int fighters, int bombers, int batteries) => winChance(
+        Force(fighters: fighters - 2 * bombers, bombers: bombers),
+        const Force(fighters: 30),
+        batteries: batteries,
+      );
+      expect(chance(50, 10, 5), greaterThan(chance(50, 0, 5) + 50));
+      expect(chance(40, 10, 0), lessThan(chance(40, 0, 0)));
     });
 
     test('shoot at every attacker, and half of them change hands', () {
@@ -627,7 +642,7 @@ void main() {
           [(0, 5), (1, 0), (2, 5)],
           players: 3,
           batteries: {1: 5},
-          fleets: [landing(0, 1, 15), landing(2, 1, 90)],
+          fleets: [landing(0, 1, 25), landing(2, 1, 90)],
         ),
         [[], [], []],
       );
@@ -636,21 +651,17 @@ void main() {
       expect(stages[0].attacker, 0);
       expect(stages[0].defender, 1);
       expect(stages[0].attackersLeft.isEmpty, isTrue);
-      expect(stages[1].shotDown.total, 15);
+      expect(stages[1].shotDown.total, 25);
       final star = result.state.stars[1];
       expect((star.owner, star.batteries), (2, 2));
     });
 
-    test('are seen from afar, but not how many', () {
-      var state = row(
-        [(0, 5), (1, 90), (1, 5)],
-        batteries: {1: 3},
-        fleets: [landing(0, 1, 9)],
-      );
-      expect(viewFor(state, 0).stars[1]!.batteries, isNull);
-      state = play(state);
-      expect(viewFor(state, 0).stars[1]!.batteries, 3);
-      expect(viewFor(play(state), 0).stars[1]!.batteries, 3);
+    test('are seen from afar, but not the ships', () {
+      final star = viewFor(
+        row([(0, 5), (1, 90), (1, 5)], batteries: {1: 3}),
+        0,
+      ).stars[1]!;
+      expect((star.batteries, star.force), (3, null));
     });
   });
 

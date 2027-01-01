@@ -31,7 +31,7 @@ class StarView {
       owner = j['owner'] as int?,
       rate = j['rate'] as int,
       inSight = j['inSight'] as bool,
-      batteries = j['batteries'] as int?,
+      batteries = j['batteries'] as int,
       force = j['force'] == null
           ? null
           : Force.fromJson(j['force'] as Map<String, dynamic>),
@@ -55,8 +55,7 @@ class StarView {
   /// Whether owner and rate are up to date.
   final bool inSight;
 
-  /// Null if there are some, but it is unknown how many.
-  final int? batteries;
+  final int batteries;
 
   /// Null if unknown.
   final Force? force;
@@ -275,7 +274,7 @@ class PlayerView {
           return Violation.fullyUpgraded;
         }
         if (production == Production.battery &&
-            own.batteries! >= Rules.maxBatteries) {
+            own.batteries >= Rules.maxBatteries) {
           return Violation.fullyFortified;
         }
       case SetTransfer(:final star, :final transfer):

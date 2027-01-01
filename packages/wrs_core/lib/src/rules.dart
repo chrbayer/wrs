@@ -34,7 +34,7 @@ abstract final class Rules {
 
   /// Fighters one battery shoots down in every fleet, before the battle. Only
   /// half as many bombers.
-  static const batteryKills = 3;
+  static const batteryKills = 5;
 
   // Ships at the start
   static const neutralShipsLow = 2, neutralShipsHigh = 5; // times the rate
@@ -46,8 +46,9 @@ abstract final class Rules {
   /// Shots per round of battle, in percent of a fighter.
   static const bomberAttack = 150, bomberDefense = 80;
 
-  /// So many bombers destroy one battery.
-  static const bombersPerBattery = 4;
+  /// So many bombers destroy one battery before it shoots. That makes them
+  /// cheaper than fighters against a fortress, and only there.
+  static const bombersPerBattery = 2;
 
   /// Fewer bombers do not harm the production of a star.
   static const minRaiders = 4;

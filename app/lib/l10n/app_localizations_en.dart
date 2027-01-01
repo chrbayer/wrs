@@ -347,9 +347,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get batteriesSome => 'Batteries';
-
-  @override
   String get fighters => 'Fighters';
 
   @override
@@ -690,7 +687,7 @@ class AppLocalizationsEn extends AppLocalizations {
     int minRaiders,
     int maxRaidLoss,
   ) {
-    return 'Batteries shoot at each attacking party before the battle, and each hits $batteryKills fighters. Only when all fighters are gone, they hit bombers, but only half as many.\n\nBombers are the answer: every $bombersPerBattery bombers that come through destroy one battery. They attack better than fighters, but defend worse. Send fighters along to draw the fire.\n\nFrom $minRaiders bombers on, the production of an enemy star drops as well, by $maxRaidLoss at most. Both also happen if the attack fails.';
+    return 'Batteries shoot at each attacking party before the battle, and each hits $batteryKills fighters. Only when all fighters are gone, they hit bombers, but only half as many. The yellow dots on the rim show how many batteries a star has.\n\nBombers are the answer: every $bombersPerBattery bombers destroy one battery before it shoots. Against many batteries that saves ships. Against stars without batteries fighters are better, as a bomber costs as much as two fighters, is slower and defends worse.\n\nFrom $minRaiders bombers that come through, the production of an enemy star drops as well, by $maxRaidLoss at most. Both also happen if the attack fails.';
   }
 
   @override
@@ -698,7 +695,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualFogText =>
-      'You see only what is close to your stars: who owns a star, what it produces and whether it has batteries. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.';
+      'You see only what is close to your stars: who owns a star, what it produces and how many batteries it has. You know the garrison only after a battle, it is then shown in brackets. Everything else stays visible as a pale memory.\n\nFleets of others show up as a diamond on the radar if they pass close to one of your stars. Large fleets are noticed from further away. The dotted trail shows where the fleet came from. You do not learn where it is going.';
 
   @override
   String get manualUprisings => 'Uprisings';

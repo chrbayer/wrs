@@ -560,9 +560,8 @@ List<Tally> tally(List<Star> stars, List<Fleet> fleets, int players) => [
 ];
 
 /// Updates what [player] has [known] of other stars with all that are in
-/// sight of [friends]. Ships there stay unknown, and of batteries only whether there are
-/// any; what was counted in a battle is remembered as long as the star does
-/// not change hands.
+/// sight of [friends]. Ships there stay unknown; what was counted in a battle
+/// is remembered as long as the star does not change hands.
 void look(
   List<Star> stars,
   Set<int> friends,
@@ -590,11 +589,7 @@ void look(
       owner: star.owner,
       rate: star.rate,
       seen: round,
-      batteries: star.batteries == 0
-          ? 0
-          : same && before.batteries != 0
-          ? before.batteries
-          : null,
+      batteries: star.batteries,
       force: same ? before.force : null,
       counted: same ? before.counted : null,
     );

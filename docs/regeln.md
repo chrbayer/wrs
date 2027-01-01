@@ -30,15 +30,15 @@ Was im Neubau gilt. Alle Zahlen stehen in `packages/wrs_core/lib/src/rules.dart`
 ## Kampf
 - Verstärkung kommt vor den Angreifern an. Flotten eines Spielers kämpfen gemeinsam.
 - Mehrere Angreifer kämpfen nacheinander gegen den jeweiligen Besitzer, der stärkste zuerst; bei Gleichstand entscheidet das Los.
-- *Batterien schießen zuerst,* auf jeden Angreifer mit voller Stärke: je Batterie 3 Jäger. Sind alle Jäger weg, trifft der Rest halb so viele Bomber.
-- *Bomber zerstören Batterien:* Je 4 Bomber, die durchkommen, eine Batterie, auch wenn der Angriff scheitert.
+- *Batterien schießen vor dem Kampf,* auf jeden Angreifer mit voller Stärke: je Batterie 5 Jäger. Sind alle Jäger weg, trifft der Rest halb so viele Bomber.
+- *Bomber zerstören Batterien, bevor diese schießen:* je 2 Bomber eine, auch wenn der Angriff scheitert. Gegen viele Batterien sind Bomber damit günstiger als Jäger, gegen offene Sterne nicht.
 - Dann kämpfen die Schiffe. Je Durchgang hat jeder Jäger einen Schuss, ein Bomber im Angriff 1,5 und in der Verteidigung 0,8. Der Verteidiger hat 1,5-mal so viele Schüsse (Einstellung: 1, 1,5 oder 2). Jeder Schuss trifft mit 30 %, Bomber werden zuerst getroffen. Beide schießen gleichzeitig, bis eine Seite weg ist. Ist niemand übrig, behält der Verteidiger den Stern (RB-22).
 - Eroberung eines Spielersterns kostet 1 Produktion, neutrale Sterne verlieren nichts (PR-10, PR-11). Von den Batterien bleibt die Hälfte (DB-12).
-- *Bomber schaden der Produktion* eines Spielersterns, auch wenn der Angriff scheitert: ab 4 Bombern um 1, bei mehr Bombern als Verteidigern um 2 und bei mehr als doppelt so vielen um 3.
+- *Bomber schaden der Produktion* eines Spielersterns, auch wenn der Angriff scheitert: ab 4 Bombern, die durchkommen, um 1, bei mehr Bombern als Verteidigern um 2 und bei mehr als doppelt so vielen um 3.
 
 ## Sicht
-- Eigene Sterne sehen 250 weit: Besitzer, Produktion und ob es Batterien gibt, aber nicht die Besatzung und die Zahl der Batterien. Außer Sicht bleibt die Erinnerung.
-- Wer an einem Kampf teilnimmt, kennt danach Besatzung und Batterien, bis der Stern den Besitzer wechselt.
+- Eigene Sterne sehen 250 weit: Besitzer, Produktion und Zahl der Batterien, aber nicht die Besatzung. Außer Sicht bleibt die Erinnerung.
+- Wer an einem Kampf teilnimmt, kennt danach die Besatzung, bis der Stern den Besitzer wechselt.
 - *Radar:* Eigene Sterne bemerken fremde Flotten, die in der letzten Runde nahe genug vorbeigeflogen sind: unter 10 Schiffe bis 90 Entfernung, 10 bis 29 bis 150, 30 bis 59 bis 210, ab 60 bis 250. Man erfährt Besitzer, Größenklasse und Ort, dazu den Ort der Vorrunde, wenn er auch in Reichweite war. Herkunft, Ziel und genaue Zahl bleiben unbekannt.
 
 ## Bündnisse
@@ -91,5 +91,6 @@ Dazu das *Sprachmodell* (LM): Es wählt aus Angriffen mit mindestens 50 % Chance
 - Weniger als 4 Bomber schaden der Produktion nicht. In Godot senkt sie jeder einzelne geopferte Bomber.
 - Daueraufträge gehen nur zu eigenen Sternen, und Bomber fliegen immer mit. In Godot ist jedes Ziel erlaubt, und für Bomber gibt es eine eigene Untergrenze (UI-34).
 - Bündnisse in einfacher Fassung: höchstens zwei Spieler, feste Frist, keine Zahlungen und keine fremde Besatzung auf eigenen Sternen; Hilfe zur Verteidigung ist ein Geschenk (AL-01a, AL-07, AL-49).
+- Bomber zerstören Batterien vor deren Schüssen, und die Zahl fremder Batterien ist in Sichtweite bekannt (C-21, DB-07). In Godot schießen die Batterien zuerst; gemessen lohnten sich Bomber so nie, mit keinem Zahlenwert.
 - Keine Kampfwellen ab 40 Schiffen, siehe `NEUBAU-MECHANIKEN.md`.
 - Bei gleich starken Angreifern entscheidet das Los.

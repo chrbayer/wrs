@@ -4,16 +4,17 @@ import 'state.dart';
 
 typedef Fight = ({Force attackers, Force defenders});
 
-/// What [batteries] and an arriving fleet do to each other before the battle.
-/// Fighters shield the bombers; those that come through destroy batteries.
+/// What an arriving fleet and [batteries] do to each other before the battle.
+/// The bombers destroy batteries first, and those that remain shoot. Fighters
+/// shield the bombers.
 ({Force left, int batteries}) bombard(Force fleet, int batteries) {
-  final shots = batteries * Rules.batteryKills;
+  final remaining = _left(batteries, fleet.bombers ~/ Rules.bombersPerBattery);
+  final shots = remaining * Rules.batteryKills;
   final fighters = _left(fleet.fighters, shots);
   final rest = shots - (fleet.fighters - fighters);
-  final bombers = _left(fleet.bombers, rest ~/ 2);
   return (
-    left: Force(fighters: fighters, bombers: bombers),
-    batteries: _left(batteries, bombers ~/ Rules.bombersPerBattery),
+    left: Force(fighters: fighters, bombers: _left(fleet.bombers, rest ~/ 2)),
+    batteries: remaining,
   );
 }
 

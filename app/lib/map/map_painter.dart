@@ -269,21 +269,13 @@ class MapPainter extends CustomPainter {
     }
   }
 
-  /// A dot for each battery on the rim, or one empty dot if it is only known
-  /// that there are some.
+  /// A dot for each battery on the rim.
   void _paintBatteries(Canvas canvas, StarView star, Offset at, double radius) {
-    final count = star.batteries;
-    for (var i = 0; i < (count ?? 1); i++) {
+    for (var i = 0; i < star.batteries; i++) {
       final place = at + Offset.fromDirection(math.pi / 4 - i * 0.62, radius);
       canvas
         ..drawCircle(place, 3.8, Paint()..color = space)
-        ..drawCircle(
-          place,
-          2.4,
-          Paint()
-            ..style = count == null ? PaintingStyle.stroke : PaintingStyle.fill
-            ..color = const Color(0xFFFFD54F),
-        );
+        ..drawCircle(place, 2.4, Paint()..color = const Color(0xFFFFD54F));
     }
   }
 
