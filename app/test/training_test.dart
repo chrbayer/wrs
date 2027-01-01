@@ -90,7 +90,7 @@ void main() {
   ) async {
     final store = SaveStore(MemoryStorage());
     await openApp(tester, store);
-    await tester.tap(find.text('Neu hier? Übungen'));
+    await tester.tap(find.text('Übungen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Erste Flotte'));
     await tester.pumpAndSettle();
@@ -236,7 +236,7 @@ void main() {
   testWidgets('hints lead to a pact', (tester) async {
     final store = SaveStore(MemoryStorage());
     await openApp(tester, store);
-    await tester.tap(find.text('Neu hier? Übungen'));
+    await tester.tap(find.text('Übungen'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Zu zweit stärker'), 100);
     expect(find.text('Standard'), findsOneWidget);

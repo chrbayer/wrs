@@ -1009,7 +1009,7 @@
   "createOnlineHint": "You get a code, a link and a QR code to invite others.",
   "joinOnlineHint": "With the code or link you were given",
   "training": "Training",
-  "trainingNew": "New here? Training",
+  "trainingNew": "New here? The training shows you the game.",
   "trainingIntro": "Short tasks that show you the game. Hints appear when they help. There is no time limit, and you can play every exercise as often as you like and in any order.",
   "exerciseWon": "Exercise done",
   "exerciseLost": "Not done yet",

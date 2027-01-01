@@ -233,7 +233,7 @@ void main() {
       final store = newStore();
       await openApp(tester, store, size: size);
       await picture(tester, '$name-neu-hier');
-      await tester.tap(find.text('Neu hier? Übungen'));
+      await tester.tap(find.text('Übungen'));
       await tester.pumpAndSettle();
       await picture(tester, '$name-uebungen');
       await tester.tap(find.text('Erste Flotte'));

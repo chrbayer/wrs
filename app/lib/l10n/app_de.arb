@@ -273,7 +273,7 @@
   "createOnlineHint": "Du bekommst einen Code, einen Link und einen QR-Code zum Einladen.",
   "joinOnlineHint": "Mit dem Code oder Link, den du bekommen hast",
   "training": "Übungen",
-  "trainingNew": "Neu hier? Übungen",
+  "trainingNew": "Neu hier? Die Übungen zeigen dir das Spiel.",
   "trainingIntro": "Kurze Aufgaben, die dir das Spiel zeigen. Hinweise erscheinen, sobald sie helfen. Es gibt keine Frist, und du kannst jede Übung beliebig oft und in jeder Reihenfolge spielen.",
   "exerciseWon": "Übung geschafft",
   "exerciseLost": "Noch nicht geschafft",

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:turn_frame_app/turn_frame_app.dart' show frameTheme;
 
 const _playerColors = [
   Color(0xFF4DA3FF),
@@ -35,13 +36,12 @@ ThemeData appTheme(Brightness brightness) {
       ? seeded.copyWith(
           surface: const Color(0xFF0D1422),
           surfaceContainerLow: const Color(0xFF18233A),
+          surfaceContainer: const Color(0xFF1C2943),
         )
       : seeded.copyWith(
           surface: const Color(0xFFF5F8FD),
           surfaceContainerLow: const Color(0xFFE5ECF7),
+          surfaceContainer: const Color(0xFFE0E8F5),
         );
-  return ThemeData(
-    colorScheme: colors,
-    scaffoldBackgroundColor: colors.surface,
-  );
+  return frameTheme(colors);
 }

@@ -1758,7 +1758,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainingNew.
   ///
   /// In en, this message translates to:
-  /// **'New here? Training'**
+  /// **'New here? The training shows you the game.'**
   String get trainingNew;
 
   /// No description provided for @trainingIntro.

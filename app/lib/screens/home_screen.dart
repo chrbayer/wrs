@@ -132,75 +132,67 @@ class _HomeScreenState extends State<HomeScreen> {
           color: Colors.white,
         ),
       ),
-      children: [
-        OnlineGames(
-          store: widget.online,
-          onReturn: _refresh,
-          menu: [
-            PlayButtons(
-              onNew: _new,
-              last: last == null ? null : _describe(l, last),
-              onResume: last == null ? null : () => _open(last.id),
-            ),
-            const SizedBox(height: 12),
-            MenuButton(
-              icon: Icons.school_outlined,
-              label: isNew ? l.trainingNew : l.training,
-              onPressed: _train,
-            ),
-            const SizedBox(height: 12),
-          ],
-        ),
-        const SizedBox(height: 24),
-        SavedGames([
-          for (final g in _games ?? const <SaveInfo>[])
-            SavedGame(
-              title: _describe(l, g),
-              subtitle: [
-                if (g.isOver) l.finished,
-                MaterialLocalizations.of(context).formatShortDate(g.savedAt),
-              ].join(' · '),
-              onOpen: () => _open(g.id),
-              onDelete: () => _delete(g.id),
-            ),
-        ]),
-        const SizedBox(height: 16),
-        AwardStrip(
-          awards,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => AwardsPage(groups: awards, note: l.awardsNote),
-            ),
+      play: OnlineGames(
+        store: widget.online,
+        onReturn: _refresh,
+        menu: [
+          PlayButtons(
+            onNew: _new,
+            last: last == null
+                ? null
+                : '${_describe(l, last)} · ${l.roundN(last.round)}',
+            onResume: last == null ? null : () => _open(last.id),
+          ),
+          const SizedBox(height: 12),
+          MenuButton(
+            icon: Icons.school_outlined,
+            label: l.training,
+            invitation: isNew ? l.trainingNew : null,
+            onPressed: _train,
+          ),
+          const SizedBox(height: 12),
+        ],
+      ),
+      awards: AwardStrip(
+        awards,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => AwardsPage(groups: awards, note: l.awardsNote),
           ),
         ),
-        const SizedBox(height: 16),
-        PageLinks([
-          (Icons.menu_book, f.manual, _readManual),
-          (
-            Icons.settings,
-            f.settings,
-            () => openSettings(
-              context,
-              widget.store.settings,
-              widget.store.sounds,
-            ),
+      ),
+      saved: SavedGames([
+        for (final g in _games ?? const <SaveInfo>[])
+          SavedGame(
+            title: _describe(l, g),
+            subtitle: [
+              g.isOver ? l.finished : l.roundN(g.round),
+              MaterialLocalizations.of(context).formatShortDate(g.savedAt),
+            ].join(' · '),
+            onOpen: () => _open(g.id),
+            onDelete: () => _delete(g.id),
           ),
-          (Icons.save_alt, f.backUp, _backUp),
-          (Icons.settings_backup_restore, f.restore, _restore),
-          (
-            Icons.policy_outlined,
-            f.legal,
-            () => LegalScreen.open(context, widget.online.usualServer),
-          ),
-        ]),
-      ],
+      ]),
+      links: PageLinks([
+        (Icons.menu_book, f.manual, _readManual),
+        (
+          Icons.settings,
+          f.settings,
+          () =>
+              openSettings(context, widget.store.settings, widget.store.sounds),
+        ),
+        (Icons.save_alt, f.backUp, _backUp),
+        (Icons.settings_backup_restore, f.restore, _restore),
+        (
+          Icons.policy_outlined,
+          f.legal,
+          () => LegalScreen.open(context, widget.online.usualServer),
+        ),
+      ]),
     );
   }
 
-  String _describe(AppLocalizations l, SaveInfo game) => [
-    l.roundN(game.round),
-    l.playersN(game.players),
-    l.size(game.size),
-  ].join(' · ');
+  String _describe(AppLocalizations l, SaveInfo game) =>
+      [l.playersN(game.players), l.size(game.size)].join(' · ');
 }

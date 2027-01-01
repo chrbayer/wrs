@@ -113,10 +113,7 @@ void main() {
     expect(view.config.victory, Victory.conquest);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(
-      find.widgetWithText(Card, 'Runde 1 · 4 Spieler · Klein'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(Card, '4 Spieler · Klein'), findsOneWidget);
 
     // The next one begins with the same settings.
     await tester.tap(find.text('Neues Spiel'));
@@ -559,6 +556,8 @@ void main() {
       await tester.tap(find.text('Main menu').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('Finished · '), findsOneWidget);
+      await tester.ensureVisible(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
@@ -905,10 +904,7 @@ void main() {
     await store.delete('test');
     await tap('Sicherung einlesen');
     expect(find.text('1 Spiel übernommen.'), findsOneWidget);
-    expect(
-      find.widgetWithText(Card, 'Runde 1 · 3 Spieler · Mittel'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(Card, '3 Spieler · Mittel'), findsOneWidget);
   });
 
   testWidgets('a damaged game is no reason to crash', (tester) async {

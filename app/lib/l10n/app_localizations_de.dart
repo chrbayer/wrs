@@ -1156,7 +1156,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get training => 'Übungen';
 
   @override
-  String get trainingNew => 'Neu hier? Übungen';
+  String get trainingNew => 'Neu hier? Die Übungen zeigen dir das Spiel.';
 
   @override
   String get trainingIntro =>
